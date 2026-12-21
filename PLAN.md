@@ -58,6 +58,29 @@ Later the same morning, 20 albums and 20 chosen tracks were played from search r
 - Verified links to a playlist and a station.
 - Anything on a network. Every part of the protocol.
 
+### What M4 added
+
+The same day on the Hi-Fi Mac, between 11:35 AM and 12:35 PM: a Mac mini playing through a DAC, with RateCue 0.9.2 changing the device's format. The 20 chosen tracks of M1 were played three times over with `remotectl`, and two shorter runs were made besides. [The M4 record](Trials/M4/README.md) has every run and count, with the logs it was taken from and the tools that work its figures out. In short:
+
+- **The sequence holds on the device.** 68 of 69 sequences reached the chosen track, checked by title and album. The one that did not was ended by a fault of the tool's own, since corrected.
+- **Skips:** 486 sent one at a time, each acted on, and no skipped track was heard, by its position.
+- **RateCue learns the format from the skips.** It sees each skip in Music's log and sets the device for the track skipped to, within 25 ms. In 30 of the 41 items that needed a change over the three runs of 20, the device was running in the track's format before the track's position moved.
+- **In the other 11 the device changed as the track began.** RateCue then has the format from Music's decoder, which reports when the track starts. A change of sample rate leaves the device silent for 0.7 s, and a change of bit depth alone for 0.2 s. The track waits for the device, by its position: nothing is cut from it. Nine of the eleven were tracks of one or two skips.
+- **A track's format is Music's choice at the time.** One track was 48 kHz / 24-bit in M1, in a lossy stream at 48 kHz in one run here, and 96 kHz / 24-bit in two. Another began in a lossy stream and went on to the lossless one 8.4 s in, and RateCue changed the device a second time, in the middle of the track.
+- **Music can pause itself on the chosen track.** Twice in one run a request of Music's own failed, once with an error from Apple's store and once with a lost connection, and Music paused with the chosen track current at position 0. The sequence reported that the track did not sound. This is not the state Music does not come out of: the chosen track was current, and the choice after the two played.
+- **The system's list of running applications can leave Music out** for one look while it plays. That ended one sequence with "Music is not running". A look that finds no Music is now checked against the process found before, by asking the kernel what that process is.
+- **Another album can start** when play is sent before the link has taken. It played for 3.7 s twice in the first run. The sequence now stops it at once, before its position moves.
+- **A chosen track takes half a second longer** than the same track took on the development Mac: 2.3 to 31.0 s from the first command to sound, with 6 of 57 over the target of 5 s and a second a skip.
+- **The library and Music's volume** were the same after each run as before.
+
+**Not tried:**
+
+- What is heard. That is the owner's listening, which ends M4.
+- A play through the helper on the Hi-Fi Mac, the helper installed there, and a paired remote.
+- An album from its top across a change of format, and more than 20 seconds of a track.
+- A whole session of listening with the helper asking Music once a second.
+- Sending play again to a Music that has paused itself.
+
 ## Development plan
 
 Each milestone ends when its last line is true. A milestone that finds its approach does not hold goes back to the owner, not on to the next.
@@ -128,7 +151,7 @@ Not done, and why the milestone is open:
 
 ### Hardening, for a Mac with nobody at it
 
-Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on the development Mac, because the Hi-Fi Mac is to run the helper as an appliance. The helper was run for this Mac only, with Music 1.7.3.
+Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on the development Mac, because the Hi-Fi Mac is to run the helper as an appliance. The helper was run for this Mac only, with Music 1.7.3. [The scripts and their record](Trials/Hardening/README.md) are in the repository, for the same to be run on the Hi-Fi Mac.
 
 **Found by running it, and changed:**
 
@@ -141,7 +164,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 
 - **No command waits more than 10 seconds for Music.** Left alone, AppleScript waits two minutes, and the helper answered nobody meanwhile.
 - **A play sequence ends within 30 seconds and 2 more for each skip,** whatever Music does.
-- **The helper cannot start Music by accident.** Each command first checks that Music is running, because an Apple Event to a Music that has just quit would open it.
+- **The helper cannot start Music by accident.** Each command first checks that Music is running, because an Apple Event to a Music that has just quit would open it. That check is a second look of the kind M4 found wrong on the Hi-Fi Mac, where the system's list of running applications left Music out while it played. So when the check says no and Music's process is alive by the kernel's word, the command is sent again, twice at most: the check comes before anything is sent, so nothing is done twice. In M4's third run on the Hi-Fi Mac the check was not wrong once.
 - **One helper for an account, by a lock the system releases when the helper dies.** The file with its process number could not tell a dead helper from another program given the same number after a power cut, and the helper would then have refused to start.
 - **A list of handsets that cannot be read is moved aside, not written over.**
 - **A listener that fails under a running helper ends the helper,** so that what started it starts it again.
@@ -160,6 +183,14 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **A second helper started beside the first was refused.**
 - **Twenty minutes with a client connected throughout** and a state request over a new connection every ten seconds, Music stopped: none of the 120 requests failed. The helper's memory was 19 MB at every minute, as Activity Monitor counts it, and 34.1 to 34.4 MB resident. It held 27 open files throughout. It used 2.15 s of processor in the 20 minutes, 0.18% of a core.
 - **117 tests pass,** 83 from records and 34 over a real encrypted connection.
+
+**Run again on the Hi-Fi Mac** the same afternoon, with the helper of `main` built there and started by hand, and RateCue changing the device. [The record](Trials/Hardening/README.md#what-they-gave-on-the-hi-fi-mac) has each run.
+
+- **The five scripts gave there what they gave on the development Mac,** `music-quit.sh` only at its second run. 900 connections: none failed, with the helper's memory at 31, 30 and 30 MB after each 300. Held still for 60 seconds: the gap was logged and the client kept. Twenty minutes with Music stopped: none of the 120 requests failed, with 27 open files throughout and 2.77 s of processor.
+- **Found, and changed: a new client was not answered while Music did not answer.** Opened again after a week's running, Music answered nothing for 66 seconds. The client already watching was told `musicNotAnswering`. A new client was kept waiting for a fresh look at Music, and gave up after ten seconds with "The helper did not answer in time", twice. So the album chosen 6 seconds after Music opened was not played. Three minutes later Music was quit and opened again, answered in 2 seconds, and the album played. A client that says hello now waits three seconds at most. Then it is told that Music is not answering, and what Music says when it does answer follows as an event. Clients that wait together share one look at Music. Tried there against the real Music, held still by a signal for 28 seconds: three new clients were each answered in 3.2 seconds, and the one already watching was told how Music stood 0.3 seconds after it was let go. 135 tests pass, three of them new.
+- **Changed with it: what a look for a new client finds is told to the others.** Before, a client already watching heard of it only when something else changed.
+- **The helper's log now says when Music stops answering and when it answers again.** It said nothing of that minute.
+- **A pause was not passed on for 3.5 seconds,** once in two runs, while Music was going from a lossy stream to the lossless one. The other time both clients were told within a second.
 
 **Not tried:**
 
@@ -270,28 +301,30 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 
 ### Test cases
 
-- **Play sequence:** an album; the first, a middle and the last track; an album of more than one disc; a track Music cannot stream; a skip Music does not act on; an album whose page is slow to load; Music stopped, paused and playing when the choice is made; a second choice made while the first is under way; Music quit halfway.
+- **Play sequence:** an album; the first, a middle and the last track; an album of more than one disc; a track Music cannot stream; a skip Music does not act on; an album whose page is slow to load; Music stopped, paused and playing when the choice is made; a second choice made while the first is under way; Music quit halfway; another album starting before the link has taken; Music pausing itself on the chosen track; a look that finds no Music while it runs.
 - **Music not fit to play:** its volume at 0; the state it does not come out of.
 - **Checking what plays:** titles that differ only in case, accents or a suffix such as "Remastered"; an album whose order in Music differs from the search service's.
 - **Search:** nothing found; many found; text with accents and punctuation; the service slow, failing, and limiting.
-- **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen.
+- **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen; the device changing as the track begins, and in the middle of a track.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
 - **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
 - **Recovery:** the helper restarted; Music restarted; Music just opened; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back; the power cut with the helper running.
 
 ## Risks
 
-1. **The skips.** RateCue's own history has Music failing to act on a skip, and bursts of skips are where both Music and RateCue were least steady. The plan answers with one skip at a time and a check of what plays. In M1, on the development Mac, 153 of 153 were acted on and none was heard. M4 tries them on the real device. If they do not hold there, a chosen track from the catalog becomes "play its album", and the direct route stays for the library.
+1. **The skips.** RateCue's own history has Music failing to act on a skip, and bursts of skips are where both Music and RateCue were least steady. The plan answers with one skip at a time and a check of what plays. In M1, on the development Mac, 153 of 153 were acted on and none was heard. In M4, on the Hi-Fi Mac with RateCue changing the device, 486 of 486 were acted on and none was heard, by its position. What the ear makes of them is for the owner's listening. If they do not hold to the ear, a chosen track from the catalog becomes "play its album", and the direct route stays for the library.
 2. **Music changes.** The sequence rests on how Music 1.7.3 treats a link and a play command. A new Music may differ. The helper checks every play, and `remotectl` gets a self-test to run after an update of macOS.
-3. **Two programs asking Music questions.** The helper's questions could slow the answers RateCue depends on. M1 found nothing in 45 seconds of one question a second. A whole listening session, and the Hi-Fi Mac, are still to be tried. If it shows, the helper asks less often.
+3. **Two programs asking Music questions.** The helper's questions could slow the answers RateCue depends on. M1 found nothing in 45 seconds of one question a second. M4 does not answer it: its runs sent Music commands, skips and questions together, RateCue logged that it held playback through a failed reading of Music 73 to 79 times in each run of ten minutes, and what brought those on was not separated. None left the device in a wrong format. A whole listening session with the helper's questions alone is still to be tried. If it shows, the helper asks less often.
 4. **Apple's search service.** It is a public service for finding store items, not an Apple Music interface. By Apple's own description, as recalled and to be confirmed, it allows about 20 searches a minute. An album's order there may differ from Music's.
 5. **Consent and signing.** macOS ties the permission to control Music to the helper's signature. A helper signed differently at each build is asked again. The Hi-Fi Mac holds the signing identity RateCue uses.
 6. **The old phone.** Its Android version sets what the app can be built with, and its battery was not made to sit on a charger for years.
 7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac. The helper is packaged as an app so that macOS has a name and a reason to show. Whether an app started at login by a launch agent is asked at all, and not silently refused, is the first thing to learn on the Hi-Fi Mac.
 8. **The big screen.** A link makes Music's window show the album. Whether that suits the screen Remote Buddy uses is not known. In M1 the link did not bring Music to the front.
 9. **The state Music does not come out of.** Seen twice in M1, after a station link and after a library playlist that reported 0 tracks. A helper that causes it, or does not notice it, leaves the listener with a remote that does nothing. The helper offers neither until they are understood, checks for the state before each play, says so once Music has been in it for three seconds, and knows the one way out that worked.
-10. **A track that does not sound.** Once in 22 runs the chosen track was current and its position stayed at 0 for 10 seconds. Why is not known.
-11. **A Music that has just been opened.** Once it took more than ten seconds over an answer while it started its first album. On an appliance Music is opened at login and a remote may be picked up straight after. The helper now waits such an answer out, within the sequence's limit.
+10. **A track that does not sound.** Once in 22 runs the chosen track was current and its position stayed at 0 for 10 seconds. Why is not known. In M4 it happened twice in 68, and Music's log gave the cause both times: a request of Music's own had failed, and Music had paused itself. Whether the runs had a part in that, with more than 400 skips in the hour before, is not known. Whether to send play once more is decision 10.
+11. **A Music that has just been opened.** Once it took more than ten seconds over an answer while it started its first album. On an appliance Music is opened at login and a remote may be picked up straight after. The helper now waits such an answer out, within the sequence's limit. On the Hi-Fi Mac a Music opened again after a week's running answered nothing for 66 seconds, once, and in that time the helper answered no new client. A new client is now told within three seconds that Music is not answering. A command sent then is answered `musicTimeout` when Music's ten seconds are up.
+12. **A look that misses Music.** On the Hi-Fi Mac the system's list of running applications left Music out for one look while it played: once to end a sequence, and three times more in two runs of 20 after the correction, each followed. RateCue's log has the same thing. Any look of the kind, by whatever route, is to be checked against the process itself before the helper says that Music is not running.
+13. **The device changing as a track begins.** When RateCue has not learned the format on a skip, the device stops for 0.7 s within a quarter of a second of the track's first movement. The track waits, by its position, so nothing is cut. An album played from its top has no skips for RateCue to learn from, and that was not tried across a change of format. Whether any of it is heard, and whether anything is to be done in the remote or in RateCue, waits for M4's listening.
 
 ## Decisions for the owner
 
@@ -308,10 +341,13 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 7 | A chosen track when the first track is heard before the skips | **Settled by M1:** nothing to decide. No skipped track was heard, and `mute` cannot be used. |
 | 8 | The store's country for searches | United States |
 | 9 | iOS | Later, after the Android app is in use |
+| 10 | A chosen track that Music has paused itself on, at position 0 | Report that it did not sound, as now. Sending play once more was not tried. |
+| 11 | The device stopping for 0.7 s as a track begins | Nothing is done about it. M4's listening says whether it is heard. |
 
 The rest can wait for the milestone that needs them.
 
 ## What is needed
 
+- **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
 - **To end M3, and for M4:** a session, or the owner, on the Hi-Fi Mac, following [INSTALL.md](INSTALL.md).
 - **For M5:** the phone reachable over USB from the PC the app is built on, and then the helper on the Hi-Fi Mac to pair it with.

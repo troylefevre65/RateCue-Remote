@@ -1,0 +1,14 @@
+Music's own account of pausing itself, Dec 21, 2026, 11:34:50 AM to 12:35:30 PM, from the system's log.
+Asked for with: process == "Music" AND (eventMessage CONTAINS "Pausing for an error" OR eventMessage CONTAINS
+"Final error resolution reached" OR eventMessage CONTAINS "Notifying delegate"), with --info --debug.
+Addresses in memory are written 0x…, and each line is cut before the address of the request that failed.
+In the same hour Music's player went from playing to paused 72 times; the other 70 followed a pause or a stop the trial sent.
+
+12:32:06.592 Final error resolution reached [Stop Playback] - item:<ITMPAVItem: 0x…> (22276::22283) Institutionalized (feat. Bilal, Anna Wise & Snoop Dogg) - error:Error Domain=MPCError Code=24 "wrapped error" UserInfo={NSLocalizedDescription=wrapped error, NSUnderlyingError=0x… {Error Domain=com.apple.iTunes.errors.store-reques
+12:32:06.592 ❗️Notifying delegate [Specified first item failure] error=Error Domain=MPCError Code=24 "wrapped error" UserInfo={NSLocalizedDescription=wrapped error, NSUnderlyingError=0x… {Error Domain=com.apple.iTunes.errors.store-request Code=7507 "(null)" UserInfo={HTTPStatus=500}}}
+12:32:06.593 PLAYER CONTROLLER: Completing monitored event if required [Pausing for an error in Solo playback]
+12:33:17.517 Final error resolution reached [Stop Playback] - item:<ITMPAVItem: 0x…> (22334::22387) Non, je ne regrette rien - error:Error Domain=MPCError Code=24 "wrapped error" UserInfo={NSLocalizedDescription=wrapped error, NSUnderlyingError=0x… {Error Domain=com.apple.iTunes.errors.store-request Code=7518 "(null)" UserInfo={… Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost." …
+12:33:17.517 ❗️Notifying delegate [Specified first item failure] error=Error Domain=MPCError Code=24 "wrapped error" UserInfo={NSLocalizedDescription=wrapped error, NSUnderlyingError=0x… {Error Domain=com.apple.iTunes.errors.store-request Code=7518 "(null)" UserInfo={NSUnderlyingError=0x… {Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost." …
+12:33:17.517 PLAYER CONTROLLER: Completing monitored event if required [Pausing for an error in Solo playback]
+
+The lost connection is first logged at 12:33:17.516: Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost."

@@ -19,6 +19,8 @@ public final class MusicApp: MusicControlling {
     private var follower = MusicProcessFollower()
     /// How many times the list of running applications had no Music while Music was running.
     public private(set) var looksThatMissedMusic = 0
+    /// How many times AppleScript's own look said Music was not running while its process was alive.
+    public private(set) var scriptLooksThatMissedMusic = 0
 
     public init() {}
 
@@ -362,18 +364,25 @@ public final class MusicApp: MusicControlling {
         for (index, argument) in arguments.enumerated() { list.insert(argument, at: index + 1) }
         event.setParam(list, forKeyword: keyDirectObject)
 
-        var errorInfo: NSDictionary?
-        guard let reply = compiled?.executeAppleEvent(event, error: &errorInfo), errorInfo == nil else {
+        var refusals = 0
+        while true {
+            var errorInfo: NSDictionary?
+            if let reply = compiled?.executeAppleEvent(event, error: &errorInfo), errorInfo == nil { return reply }
             let number = errorInfo?[NSAppleScript.errorNumber] as? Int ?? 0
             let message = errorInfo?[NSAppleScript.errorMessage] as? String ?? ""
             switch number {
             case -1743: throw MusicError.notAllowed
             case -1712: throw MusicError.timedOut
-            case -600: throw MusicError.notRunning
+            case -600:
+                // The handler's own look found no Music, and so sent it nothing. If Music's process
+                // is alive all the same, that look was wrong, as the system's list has been.
+                refusals += 1
+                guard follower.shouldSendAgain(afterRefusals: refusals, isMusic: Self.isMusic) else { throw MusicError.notRunning }
+                scriptLooksThatMissedMusic += 1
+                Thread.sleep(forTimeInterval: 0.15)
             default: throw MusicError.failed(number: number, message: message)
             }
         }
-        return reply
     }
 
     private static func code(_ text: String) -> FourCharCode {

@@ -32,4 +32,20 @@ public struct MusicProcessFollower: Sendable {
         emptyLooks = 0
         return false
     }
+
+    /// How many times a command is sent again after AppleScript said that Music was not running
+    /// while Music's process was alive.
+    public static let mostRepeats = 2
+
+    /// True when a command that AppleScript refused with "not running" should be sent again.
+    ///
+    /// Every command begins with AppleScript's own look at whether Music is running, so that a
+    /// command for a Music that has just quit cannot open it. That is a second look of the kind the
+    /// list of running applications got wrong. When it says no, nothing has been sent to Music, so
+    /// the command can be sent again without doing anything twice: and it is, when the process found
+    /// before is still Music by the kernel's word, and not more than `mostRepeats` times.
+    public func shouldSendAgain(afterRefusals refusals: Int, isMusic: (Int32) -> Bool) -> Bool {
+        guard refusals <= Self.mostRepeats, let processID else { return false }
+        return isMusic(processID)
+    }
 }

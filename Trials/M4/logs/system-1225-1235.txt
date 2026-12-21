@@ -1,0 +1,815 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-21 12:25:01.906 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:25:01.906 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') - no nowPlayingItem
+2026-12-21 12:25:01.952 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:25:03.585 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:25:03.612 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:25:05.234 Df coreaudiod[811:99f550] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384460 after 1024 frames.
+2026-12-21 12:25:05.335 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:05.335 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:06.551 Df Music[1215:99f464] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2e800:0x761ed2e300] RP/RF.565 Creating AudioQueue with format:'qaac', framesPerPacket:1024, sampleRate:48000, releasePlayResourceForFormatChange:1 notificationToken: 488587a6
+2026-12-21 12:25:07.008 Df coreaudiod[811:99f5c0] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:07.023 Df coreaudiod[811:99f34f] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:25:07.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:07.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:08.578 Df Music[1215:99f5c9] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2e800:0x761ed2d500] RP/RF.566 Creating AudioQueue with format:'qaac', framesPerPacket:1024, sampleRate:48000, releasePlayResourceForFormatChange:1 notificationToken: 488587a7
+2026-12-21 12:25:09.113 Df coreaudiod[811:99f5c0] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:25:09.121 Df coreaudiod[811:99f5c0] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 90624 frames.
+2026-12-21 12:25:09.150 Df coreaudiod[811:99f4e3] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 48000.000000
+2026-12-21 12:25:09.287 Df coreaudiod[811:99f6a9] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:09.812 Df coreaudiod[811:99f4e3] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:25:09.913 Df Music[1215:99f5e6] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7604047000:0x761ed2e680] RP/RF.567 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:176400, releasePlayResourceForFormatChange:1 notificationToken: 488587a8
+2026-12-21 12:25:17.545 Df coreaudiod[811:99f6a9] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:25:17.553 Df coreaudiod[811:99f6a9] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 369664 frames.
+2026-12-21 12:25:17.593 Df coreaudiod[811:99f68e] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 176400.000000
+2026-12-21 12:25:17.752 Df coreaudiod[811:99f7e9] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:18.264 Df coreaudiod[811:99f68e] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:25:29.536 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:25:29.537 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:25:29.614 Df Music[1215:99f842] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7604047000:0x761ed2e680] RP/RF.568 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:176400, releasePlayResourceForFormatChange:1 notificationToken: 488587a9
+2026-12-21 12:25:31.618 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:25:31.618 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:25:31.620 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:25:31.620 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:25:31.683 Df coreaudiod[811:99f7e9] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:25:31.688 Df coreaudiod[811:99f7e9] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 2364928 frames.
+2026-12-21 12:25:31.708 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:25:31.717 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:25:32.433 Df coreaudiod[811:99fa09] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384481 after 1024 frames.
+2026-12-21 12:25:32.619 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:32.619 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:33.141 Df Music[1215:99f99c] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe7b8c00:0x761eebaa00] RP/RF.569 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587aa
+2026-12-21 12:25:33.331 Df coreaudiod[811:99fa31] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:33.339 Df coreaudiod[811:99f9d3] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:25:33.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:33.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:33.963 Df coreaudiod[811:99fa31] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:25:33.972 Df coreaudiod[811:99fa31] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 103424 frames.
+2026-12-21 12:25:34.005 Df coreaudiod[811:99f8dd] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:25:34.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:34.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:34.195 Df coreaudiod[811:99faf2] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:34.663 Df coreaudiod[811:99fad1] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:25:35.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:35.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:35.452 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:35.452 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:35.512 Df coreaudiod[811:99faf2] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:25:35.520 Df coreaudiod[811:99faf2] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 36352 frames.
+2026-12-21 12:25:36.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:36.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:36.669 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:36.669 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:37.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:37.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:37.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:37.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:38.742 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:38.742 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:39.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:39.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:39.902 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:25:39.902 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:25:40.755 Df Music[1215:99fab1] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606f34800:0x761eebb480] RP/RF.570 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ab
+2026-12-21 12:25:40.956 Df coreaudiod[811:99fc0d] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:25:40.962 Df coreaudiod[811:99f9d3] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:01.546 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:26:01.547 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:26:01.643 Df Music[1215:99fc36] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff2400:0x761eebb480] RP/RF.571 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ac
+2026-12-21 12:26:03.635 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:26:03.635 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:26:03.637 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:26:03.637 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:26:03.697 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:26:03.708 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:26:03.710 Df coreaudiod[811:99fc0d] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:03.716 Df coreaudiod[811:99fc0d] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1001984 frames.
+2026-12-21 12:26:04.227 Df coreaudiod[811:99ff45] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384509 after 1024 frames.
+2026-12-21 12:26:04.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:04.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:04.799 Df Music[1215:99fc5d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5ba000:0x761eed1c00] RP/RF.572 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ad
+2026-12-21 12:26:04.991 Df coreaudiod[811:99ff75] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:26:04.998 Df coreaudiod[811:99ff0b] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:05.286 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:05.286 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:06.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:06.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:06.290 Df coreaudiod[811:99ff75] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:06.297 Df coreaudiod[811:99ff75] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 55296 frames.
+2026-12-21 12:26:06.314 Df coreaudiod[811:99f9d8] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:26:06.435 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:06.435 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:06.478 Df coreaudiod[811:9a0053] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:26:06.484 Df coreaudiod[811:9a0020] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:06.695 Df Music[1215:9a0086] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76012f4400:0x761eed1500] RP/RF.573 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ae
+2026-12-21 12:26:07.329 Df Music[1215:9a0086] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c7b800:0x761eed1880] RP/RF.574 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587af
+2026-12-21 12:26:28.179 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:26:28.180 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:26:28.225 Df Music[1215:9a0097] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff3c00:0x761eed1180] RP/RF.575 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587b0
+2026-12-21 12:26:28.286 Df Music[1215:9a0097] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c7b800:0x761eed1880] RP/RF.576 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587b1
+2026-12-21 12:26:30.257 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:26:30.257 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:26:30.261 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:26:30.261 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:26:30.318 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:26:30.358 Df coreaudiod[811:9a0053] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:30.368 Df coreaudiod[811:9a0053] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1051648 frames.
+2026-12-21 12:26:31.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:26:31.871 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:26:32.130 Df coreaudiod[811:9a0364] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384537 after 1024 frames.
+2026-12-21 12:26:32.319 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:32.319 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:32.548 Df Music[1215:99ffde] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43000:0x76226d2d80] RP/RF.577 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587b2
+2026-12-21 12:26:32.751 Df coreaudiod[811:9a0392] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:26:32.759 Df coreaudiod[811:9a01b6] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:33.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:33.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:33.425 Df Music[1215:9a0415] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e41800:0x76226d3480] RP/RF.578 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587b3
+2026-12-21 12:26:34.035 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:34.035 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:34.146 Df coreaudiod[811:9a0392] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:34.154 Df coreaudiod[811:9a0392] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 59904 frames.
+2026-12-21 12:26:34.176 Df coreaudiod[811:9a030f] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 192000.000000
+2026-12-21 12:26:34.345 Df coreaudiod[811:9a04be] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:26:34.838 Df coreaudiod[811:9a030a] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:34.980 Df Music[1215:9a03f2] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42c00:0x76226d2d80] RP/RF.579 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587b4
+2026-12-21 12:26:55.747 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:26:55.747 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:26:55.825 Df Music[1215:9a06ec] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76082bf800:0x76226d2d80] RP/RF.580 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587b5
+2026-12-21 12:26:57.818 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:26:57.819 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:26:57.820 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:26:57.820 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:26:57.870 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:26:57.872 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:26:57.892 Df coreaudiod[811:9a04be] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:57.901 Df coreaudiod[811:9a04be] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 4419584 frames.
+2026-12-21 12:26:58.213 Df coreaudiod[811:9a07d7] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384558 after 1024 frames.
+2026-12-21 12:26:58.449 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:58.449 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:58.770 Df Music[1215:9a06ec] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75ff8edc00:0x761ed40e00] RP/RF.581 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587b6
+2026-12-21 12:26:58.963 Df coreaudiod[811:9a0806] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:26:58.976 Df coreaudiod[811:9a06b3] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:26:59.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:26:59.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:26:59.627 Df coreaudiod[811:9a0806] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:26:59.634 Df coreaudiod[811:9a0806] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 118784 frames.
+2026-12-21 12:26:59.668 Df coreaudiod[811:9a06b3] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:26:59.848 Df coreaudiod[811:9a08fd] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:27:00.320 Df coreaudiod[811:9a036e] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:27:00.456 Df Music[1215:9a093a] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760414ac00:0x761ed40a80] RP/RF.582 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587b7
+2026-12-21 12:27:21.286 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:27:21.286 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:27:21.369 Df Music[1215:9a092d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42400:0x761ed40a80] RP/RF.583 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587b8
+2026-12-21 12:27:23.390 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:27:23.390 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:27:23.398 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:27:23.398 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:27:23.439 Df coreaudiod[811:9a08fd] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:27:23.451 Df coreaudiod[811:9a08fd] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1018368 frames.
+2026-12-21 12:27:23.486 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:27:25.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:27:25.021 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:27:25.563 Df coreaudiod[811:9a0c43] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384586 after 1024 frames.
+2026-12-21 12:27:25.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:25.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:26.018 Df Music[1215:9a0924] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017f9000:0x761ef24000] RP/RF.584 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587b9
+2026-12-21 12:27:26.199 Df coreaudiod[811:9a0c85] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:27:26.208 Df coreaudiod[811:9a0a55] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:27:26.752 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:26.752 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:26.868 Df coreaudiod[811:9a0c85] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:27:26.875 Df coreaudiod[811:9a0c85] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 27648 frames.
+2026-12-21 12:27:26.895 Df coreaudiod[811:9a0bdb] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 96000.000000
+2026-12-21 12:27:27.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:27.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:27.043 Df coreaudiod[811:9a0d37] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:27:27.563 Df coreaudiod[811:9a0bd5] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:27:28.076 Df Music[1215:9a0d5f] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017f9000:0x761ef25180] RP/RF.585 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587ba
+2026-12-21 12:27:28.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:28.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:28.815 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:28.815 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:29.308 Df Music[1215:9a0cf7] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c78c00:0x761ef25500] RP/RF.586 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587bb
+2026-12-21 12:27:29.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:29.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:29.742 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:29.742 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:30.076 Df Music[1215:9a0d78] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2f800:0x761ef25180] RP/RF.587 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587bc
+2026-12-21 12:27:30.726 Df Music[1215:9a0cf0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0c00:0x761ef24e00] RP/RF.588 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587bd
+2026-12-21 12:27:30.735 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:30.735 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:31.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:31.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:31.383 Df Music[1215:9a0d72] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75ff8edc00:0x761ef24e00] RP/RF.589 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587be
+2026-12-21 12:27:32.008 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:32.008 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:32.269 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:32.269 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:32.558 Df Music[1215:9a0cd4] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2e800:0x761ef25880] RP/RF.590 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587bf
+2026-12-21 12:27:33.185 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:33.185 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:33.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:33.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:34.259 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:34.259 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:34.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:34.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:34.843 Df coreaudiod[811:9a0d37] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:27:34.851 Df coreaudiod[811:9a0d37] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 695808 frames.
+2026-12-21 12:27:34.887 Df Music[1215:9a0e94] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42400:0x761ef25c00] RP/RF.591 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587c0
+2026-12-21 12:27:35.057 Df coreaudiod[811:9a0edb] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:27:35.063 Df coreaudiod[811:9a0ec1] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:27:35.602 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:35.602 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:35.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:27:35.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:27:36.223 Df Music[1215:9a0f2b] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c7bc00:0x761ef25c00] RP/RF.592 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587c1
+2026-12-21 12:27:37.048 Df Music[1215:9a0f19] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2e800:0x761ef24700] RP/RF.593 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587c2
+2026-12-21 12:27:57.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:27:57.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:27:57.996 Df Music[1215:9a0d5f] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2c00:0x761ed41180] RP/RF.594 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587c3
+2026-12-21 12:27:59.993 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:27:59.993 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:28:00.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:28:00.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:28:00.067 Df coreaudiod[811:9a0edb] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:28:00.073 Df coreaudiod[811:9a0edb] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 2397184 frames.
+2026-12-21 12:28:00.085 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:28:01.669 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:28:01.672 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:28:01.878 Df coreaudiod[811:9a1226] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384614 after 1024 frames.
+2026-12-21 12:28:02.111 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:02.111 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:02.439 Df Music[1215:9a0e6c] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433e400:0x761edc5c00] RP/RF.595 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c4
+2026-12-21 12:28:02.624 Df coreaudiod[811:9a126f] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:28:02.630 Df coreaudiod[811:9a1147] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:28:03.006 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:03.006 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:03.226 Df Music[1215:9a1278] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605fc5400:0x761edc5c00] RP/RF.596 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c5
+2026-12-21 12:28:03.868 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:03.868 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:03.985 Df coreaudiod[811:9a126f] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:28:03.991 Df coreaudiod[811:9a126f] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 126464 frames.
+2026-12-21 12:28:04.022 Df coreaudiod[811:9a0eb7] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:28:04.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:04.135 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:04.198 Df coreaudiod[811:9a1391] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:28:04.676 Df coreaudiod[811:9a0eb7] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:28:04.694 Df Music[1215:9a137c] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2c00:0x761e9a8380] RP/RF.597 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c6
+2026-12-21 12:28:05.349 Df Music[1215:9a13f1] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43400:0x761e9a8e00] RP/RF.598 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c7
+2026-12-21 12:28:05.360 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:05.360 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:05.755 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:05.755 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:05.969 Df Music[1215:9a1403] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017fb800:0x761e9a8000] RP/RF.599 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c8
+2026-12-21 12:28:06.633 Df Music[1215:9a138d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7609aeb400:0x761e9a9180] RP/RF.600 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587c9
+2026-12-21 12:28:06.658 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:06.658 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:07.068 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:07.068 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:07.336 Df Music[1215:9a138d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e41c00:0x761e9a9500] RP/RF.601 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ca
+2026-12-21 12:28:07.952 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:07.952 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:08.218 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:08.219 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:08.539 Df Music[1215:9a12b3] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433e400:0x761e9a8e00] RP/RF.602 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587cb
+2026-12-21 12:28:09.256 Df Music[1215:9a12ec] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433e400:0x761e9a8700] RP/RF.603 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587cc
+2026-12-21 12:28:29.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:28:29.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:28:30.058 Df Music[1215:9a13e1] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7607e61c00:0x761e9a8700] RP/RF.604 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587cd
+2026-12-21 12:28:32.126 Df coreaudiod[811:9a1391] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:28:32.133 Df coreaudiod[811:9a1391] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1209344 frames.
+2026-12-21 12:28:32.202 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:28:32.202 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:28:32.204 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:28:32.204 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:28:32.257 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:28:32.258 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:28:32.687 Df coreaudiod[811:9a17a8] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384643 after 1024 frames.
+2026-12-21 12:28:32.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:32.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:33.236 Df Music[1215:9a177a] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605fc5c00:0x761ef7c700] RP/RF.605 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ce
+2026-12-21 12:28:33.409 Df coreaudiod[811:9a17f6] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:28:33.415 Df coreaudiod[811:9a15a9] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:28:33.825 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:33.825 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:34.168 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:34.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:34.512 Df Music[1215:9a1869] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433f400:0x761ef7ce00] RP/RF.606 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587cf
+2026-12-21 12:28:35.219 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:35.219 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:35.469 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:35.469 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:35.798 Df Music[1215:9a1858] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605fc5c00:0x761ef7ca80] RP/RF.607 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d0
+2026-12-21 12:28:36.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:36.419 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:36.668 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:36.668 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:37.535 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:28:37.535 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:28:38.088 Df coreaudiod[811:9a17f6] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:28:38.098 Df coreaudiod[811:9a17f6] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 204800 frames.
+2026-12-21 12:28:38.100 Df Music[1215:9a1807] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2800:0x761ef7c380] RP/RF.608 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d1
+2026-12-21 12:28:38.276 Df coreaudiod[811:9a1949] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:28:38.285 Df coreaudiod[811:9a1928] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:28:59.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:28:59.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:28:59.104 Df Music[1215:9a19b8] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2d800:0x761ef7c380] RP/RF.609 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d2
+2026-12-21 12:29:01.108 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:29:01.108 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:29:01.110 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:29:01.110 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:29:01.173 Df coreaudiod[811:9a1949] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:29:01.178 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:29:01.179 Df coreaudiod[811:9a1949] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1008128 frames.
+2026-12-21 12:29:01.182 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:29:01.443 Df coreaudiod[811:9a1c57] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384663 after 1024 frames.
+2026-12-21 12:29:01.693 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:01.693 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:02.034 Df Music[1215:9a1be0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c78c00:0x761ee2e680] RP/RF.610 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d3
+2026-12-21 12:29:02.226 Df coreaudiod[811:9a1c94] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:29:02.233 Df coreaudiod[811:9a1af4] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:29:02.586 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:02.586 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:02.919 Df Music[1215:9a1be3] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760a54f400:0x761ef7c380] RP/RF.611 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d4
+2026-12-21 12:29:03.626 Df Music[1215:9a1cd2] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c78800:0x761ee23b80] RP/RF.612 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d5
+2026-12-21 12:29:04.121 Df coreaudiod[811:9a1c94] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:29:04.131 Df coreaudiod[811:9a1c94] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 81920 frames.
+2026-12-21 12:29:04.156 Df coreaudiod[811:9a1c26] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:29:04.323 Df coreaudiod[811:9a1d9a] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:29:04.331 Df coreaudiod[811:9a1d7f] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:29:24.469 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:29:24.469 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:29:24.518 Df Music[1215:9a1db0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2400:0x761ee2ea00] RP/RF.613 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d6
+2026-12-21 12:29:24.580 Df Music[1215:9a1db0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760a28b000:0x761ef7ce00] RP/RF.614 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d7
+2026-12-21 12:29:26.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:29:26.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:29:26.554 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:29:26.554 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:29:26.601 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:29:26.603 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:29:26.650 Df coreaudiod[811:9a1d9a] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:29:26.656 Df coreaudiod[811:9a1d9a] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 983040 frames.
+2026-12-21 12:29:26.827 Df coreaudiod[811:9a2038] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384691 after 1024 frames.
+2026-12-21 12:29:27.391 Df Music[1215:9a1f9d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75ff8ef400:0x761ef7ce00] RP/RF.615 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d8
+2026-12-21 12:29:27.591 Df coreaudiod[811:9a207a] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:29:27.597 Df coreaudiod[811:9a1ea2] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:29:48.265 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:29:48.266 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:29:48.359 Df Music[1215:9a20f8] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760414a800:0x761eefaa00] RP/RF.616 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587d9
+2026-12-21 12:29:50.338 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:29:50.338 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:29:50.340 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:29:50.340 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:29:50.389 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:29:50.391 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:29:50.428 Df coreaudiod[811:9a207a] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:29:50.435 Df coreaudiod[811:9a207a] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1005568 frames.
+2026-12-21 12:29:50.775 Df coreaudiod[811:9a233e] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384711 after 1024 frames.
+2026-12-21 12:29:50.918 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:50.918 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:51.510 Df Music[1215:9a20b8] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2400:0x761ee58a80] RP/RF.617 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587da
+2026-12-21 12:29:51.714 Df coreaudiod[811:9a2386] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:29:51.722 Df coreaudiod[811:9a218e] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:29:52.069 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:52.069 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:52.413 Df Music[1215:9a23c8] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017fb800:0x761ee59500] RP/RF.618 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587db
+2026-12-21 12:29:53.029 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:53.029 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:53.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:29:53.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:29:53.635 Df Music[1215:9a23da] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d3800:0x761ee59500] RP/RF.619 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587dc
+2026-12-21 12:29:54.481 Df Music[1215:9a23f0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43800:0x761ee59500] RP/RF.620 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587dd
+2026-12-21 12:29:55.005 Df coreaudiod[811:9a2386] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:29:55.012 Df coreaudiod[811:9a2386] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 143360 frames.
+2026-12-21 12:29:55.051 Df coreaudiod[811:9a218f] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 192000.000000
+2026-12-21 12:29:55.221 Df coreaudiod[811:9a24fd] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:29:55.697 Df coreaudiod[811:9a2323] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:30:15.336 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:30:15.336 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:30:15.413 Df Music[1215:9a2540] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e41800:0x761ee59500] RP/RF.621 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587de
+2026-12-21 12:30:17.430 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:30:17.430 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:30:17.437 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:30:17.437 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:30:17.479 Df coreaudiod[811:9a24fd] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:30:17.485 Df coreaudiod[811:9a24fd] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 4175360 frames.
+2026-12-21 12:30:17.506 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:30:19.052 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:30:19.054 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:30:19.629 Df coreaudiod[811:9a27dd] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384739 after 1024 frames.
+2026-12-21 12:30:19.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:30:19.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:30:20.335 Df Music[1215:9a23ea] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42000:0x76202f7480] RP/RF.622 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587df
+2026-12-21 12:30:20.554 Df coreaudiod[811:9a284d] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:30:20.561 Df coreaudiod[811:9a24c0] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:30:20.918 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:30:20.918 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:30:21.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:30:21.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:30:22.614 Df Music[1215:9a28af] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d0000:0x76202f7100] RP/RF.623 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e0
+2026-12-21 12:30:22.737 Df coreaudiod[811:9a284d] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:30:22.746 Df coreaudiod[811:9a284d] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 411136 frames.
+2026-12-21 12:30:23.424 Df coreaudiod[811:9a295f] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:30:23.431 Df coreaudiod[811:9a24c0] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:30:44.128 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:30:44.129 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:30:44.203 Df Music[1215:9a28bf] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fa5d2000:0x76202f7100] RP/RF.624 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e1
+2026-12-21 12:30:46.202 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:30:46.202 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:30:46.204 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:30:46.204 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:30:46.258 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:30:46.260 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:30:46.270 Df coreaudiod[811:9a295f] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:30:46.276 Df coreaudiod[811:9a295f] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 4378112 frames.
+2026-12-21 12:30:46.627 Df coreaudiod[811:9a2c91] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384759 after 1024 frames.
+2026-12-21 12:30:46.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:30:46.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:30:47.082 Df Music[1215:9a2b7f] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c78800:0x76202e1500] RP/RF.625 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e2
+2026-12-21 12:30:47.288 Df coreaudiod[811:9a2cb4] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:30:47.296 Df coreaudiod[811:9a2c60] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:30:47.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:30:47.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:30:47.862 Df Music[1215:9a2d34] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff3c00:0x76202e1c00] RP/RF.626 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e3
+2026-12-21 12:30:48.675 Df Music[1215:9a2d38] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433ec00:0x76202e1500] RP/RF.627 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e4
+2026-12-21 12:31:09.452 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:31:09.453 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:31:09.531 Df Music[1215:9a2ced] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43800:0x76202e1500] RP/RF.628 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:192000, releasePlayResourceForFormatChange:1 notificationToken: 488587e5
+2026-12-21 12:31:11.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:31:11.552 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:31:11.554 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:31:11.554 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:31:11.598 Df coreaudiod[811:9a2cb4] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:31:11.603 Df coreaudiod[811:9a2cb4] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 4659200 frames.
+2026-12-21 12:31:11.612 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:31:11.616 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:31:12.079 Df coreaudiod[811:9a3038] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384779 after 1024 frames.
+2026-12-21 12:31:12.319 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:12.319 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:12.627 Df Music[1215:9a2d28] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c78c00:0x761e9aed80] RP/RF.629 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587e6
+2026-12-21 12:31:12.799 Df coreaudiod[811:9a307e] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:31:12.805 Df coreaudiod[811:9a2e8f] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:31:13.193 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:13.193 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:13.481 Df Music[1215:9a3102] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5b9000:0x761e9adf80] RP/RF.630 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587e7
+2026-12-21 12:31:14.218 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:14.218 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:14.339 Df coreaudiod[811:9a307e] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:31:14.347 Df coreaudiod[811:9a307e] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 287232 frames.
+2026-12-21 12:31:14.381 Df coreaudiod[811:9a3008] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 96000.000000
+2026-12-21 12:31:14.485 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:14.485 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:14.568 Df coreaudiod[811:9a3164] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:31:15.039 Df coreaudiod[811:9a300a] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:31:15.619 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:15.619 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:15.774 Df coreaudiod[811:9a3164] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:31:15.782 Df coreaudiod[811:9a3164] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 67584 frames.
+2026-12-21 12:31:16.210 Df Music[1215:9a3181] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5b8000:0x761e9ae680] RP/RF.631 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587e8
+2026-12-21 12:31:16.378 Df coreaudiod[811:9a31ff] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:31:16.385 Df coreaudiod[811:9a3008] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:31:37.012 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:31:37.012 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:31:37.100 Df Music[1215:9a3218] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0800:0x761e9ae680] RP/RF.632 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:96000, releasePlayResourceForFormatChange:1 notificationToken: 488587e9
+2026-12-21 12:31:39.085 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:31:39.085 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:31:39.087 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:31:39.087 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:31:39.144 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:31:39.146 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:31:39.163 Df coreaudiod[811:9a31ff] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:31:39.169 Df coreaudiod[811:9a31ff] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 2183680 frames.
+2026-12-21 12:31:39.378 Df coreaudiod[811:9a3514] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384807 after 1024 frames.
+2026-12-21 12:31:39.568 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:31:39.568 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:31:39.848 Df Music[1215:9a343a] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0800:0x761e9ae680] RP/RF.633 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ea
+2026-12-21 12:31:40.028 Df coreaudiod[811:9a3553] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:31:40.035 Df coreaudiod[811:9a3335] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:31:40.920 Df Music[1215:9a35d6] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff3c00:0x761ed7fb80] RP/RF.634 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587eb
+2026-12-21 12:31:41.558 Df coreaudiod[811:9a3553] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:31:41.565 Df coreaudiod[811:9a3553] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 142848 frames.
+2026-12-21 12:31:41.590 Df coreaudiod[811:9a34cc] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:31:41.744 Df coreaudiod[811:9a3647] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:31:42.257 Df coreaudiod[811:9a3417] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:01.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:32:01.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:32:01.874 Df Music[1215:9a3817] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e40800:0x761e9adf80] RP/RF.635 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ec
+2026-12-21 12:32:03.883 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:32:03.883 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:32:03.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:32:03.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:32:03.938 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:32:03.940 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:32:03.944 Df coreaudiod[811:9a3647] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:03.950 Df coreaudiod[811:9a3647] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 955392 frames.
+2026-12-21 12:32:04.531 Df coreaudiod[811:9a38e7] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384828 after 1024 frames.
+2026-12-21 12:32:04.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:04.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:05.066 Df Music[1215:9a382d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76050ed400:0x761eed0e00] RP/RF.636 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ed
+2026-12-21 12:32:05.241 Df coreaudiod[811:9a3922] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:05.249 Df coreaudiod[811:9a38b5] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:05.718 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:05.718 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:05.836 Df coreaudiod[811:9a3922] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:05.843 Df coreaudiod[811:9a3922] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 24576 frames.
+2026-12-21 12:32:05.863 Df coreaudiod[811:9a38b4] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:32:05.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:05.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:06.036 Df coreaudiod[811:9a3a14] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:06.042 Df coreaudiod[811:9a38b5] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:06.272 Df Music[1215:9a3a47] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76050ee400:0x761eed0a80] RP/RF.637 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ee
+2026-12-21 12:32:06.902 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:06.902 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:07.168 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:07.168 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:08.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:08.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:08.576 Df coreaudiod[811:9a3a14] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:08.584 Df coreaudiod[811:9a3a14] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 110592 frames.
+2026-12-21 12:32:40.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:32:40.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:32:40.921 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:32:40.921 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:32:40.974 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:32:40.980 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:32:41.505 Df coreaudiod[811:9a3ddc] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384863 after 1024 frames.
+2026-12-21 12:32:41.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:41.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:42.101 Df Music[1215:9a3da9] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43400:0x761eef9c00] RP/RF.638 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ef
+2026-12-21 12:32:42.289 Df coreaudiod[811:9a3e29] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:42.297 Df coreaudiod[811:9a3dd4] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:42.805 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:42.805 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:42.916 Df coreaudiod[811:9a3e29] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:42.923 Df coreaudiod[811:9a3e29] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 26112 frames.
+2026-12-21 12:32:42.936 Df coreaudiod[811:9a3dd4] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:32:43.052 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:43.052 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:43.109 Df coreaudiod[811:9a3edf] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:43.117 Df coreaudiod[811:9a3dd4] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:43.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:43.968 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:44.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:44.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:44.468 Df coreaudiod[811:9a3edf] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:44.475 Df coreaudiod[811:9a3edf] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 58368 frames.
+2026-12-21 12:32:44.534 Df Music[1215:9a3eeb] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0c00:0x761eef9f80] RP/RF.639 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f0
+2026-12-21 12:32:44.696 Df coreaudiod[811:9a3f5b] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:44.703 Df coreaudiod[811:9a3dd4] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:45.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:45.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:45.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:45.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:46.418 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:46.418 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:46.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:46.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:46.867 Df coreaudiod[811:9a3f5b] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:46.875 Df coreaudiod[811:9a3f5b] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 94208 frames.
+2026-12-21 12:32:46.955 Df Music[1215:9a3f9e] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c7b800:0x761eef9f80] RP/RF.640 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f1
+2026-12-21 12:32:47.118 Df coreaudiod[811:9a3fff] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:47.126 Df coreaudiod[811:9a3ecd] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:47.629 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:47.629 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:47.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:47.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:48.211 Df Music[1215:9a4056] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7606c7b800:0x761eefa680] RP/RF.641 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f2
+2026-12-21 12:32:48.861 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:48.861 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:49.085 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:49.085 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:49.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:49.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:50.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:50.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:50.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:50.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:50.495 Df coreaudiod[811:9a3fff] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:50.501 Df coreaudiod[811:9a3fff] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 147456 frames.
+2026-12-21 12:32:50.635 Df Music[1215:9a40fd] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb800:0x761eefa680] RP/RF.642 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f3
+2026-12-21 12:32:50.792 Df coreaudiod[811:9a4123] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:50.798 Df coreaudiod[811:9a3c57] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:51.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:51.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:51.652 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:51.652 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:51.876 Df Music[1215:9a4156] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43c00:0x761eef9c00] RP/RF.643 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f4
+2026-12-21 12:32:52.535 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:52.535 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:52.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:52.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:53.122 Df Music[1215:9a4171] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017f9000:0x761eefaa00] RP/RF.644 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f5
+2026-12-21 12:32:53.771 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:53.771 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:54.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:54.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:54.316 Df Music[1215:9a40f0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43800:0x761eef9500] RP/RF.645 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f6
+2026-12-21 12:32:55.018 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:55.018 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:55.027 Df Music[1215:9a40f0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43000:0x761eef9500] RP/RF.646 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f7
+2026-12-21 12:32:55.485 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:55.486 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:55.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:55.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:56.120 Df Music[1215:9a4133] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43800:0x761eefa300] RP/RF.647 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f8
+2026-12-21 12:32:56.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:56.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:57.037 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:57.037 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:57.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:57.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:58.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:58.152 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:58.394 Df coreaudiod[811:9a4123] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:32:58.401 Df coreaudiod[811:9a4123] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 333824 frames.
+2026-12-21 12:32:58.438 Df Music[1215:9a414b] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0800:0x761eefb480] RP/RF.648 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587f9
+2026-12-21 12:32:58.595 Df coreaudiod[811:9a427f] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:32:58.602 Df coreaudiod[811:9a4265] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:32:59.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:59.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:32:59.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:32:59.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:00.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:00.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:00.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:00.502 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:00.764 Df coreaudiod[811:9a427f] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:33:00.772 Df coreaudiod[811:9a427f] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 94208 frames.
+2026-12-21 12:33:01.418 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:01.418 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:01.421 Df Music[1215:9a42b0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0c00:0x761eefaa00] RP/RF.649 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587fa
+2026-12-21 12:33:01.588 Df coreaudiod[811:9a4352] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:33:01.595 Df coreaudiod[811:9a4258] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:33:01.938 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:01.938 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:02.116 Df Music[1215:9a43b9] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff0c00:0x761eef9c00] RP/RF.650 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587fb
+2026-12-21 12:33:02.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:02.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:03.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:03.102 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:03.309 Df Music[1215:9a436f] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb800:0x761eef9c00] RP/RF.651 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587fc
+2026-12-21 12:33:03.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:03.685 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:03.952 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:03.952 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:04.219 Df Music[1215:9a43b6] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb800:0x761eef9c00] RP/RF.652 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587fd
+2026-12-21 12:33:04.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:04.869 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:05.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:05.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:05.401 Df Music[1215:9a42d5] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bac00:0x761eefb480] RP/RF.653 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587fe
+2026-12-21 12:33:06.040 Df Music[1215:9a4381] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb400:0x761eefad80] RP/RF.654 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 488587ff
+2026-12-21 12:33:06.068 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:06.069 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:06.468 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:06.469 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:06.740 Df Music[1215:9a40ea] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5ba800:0x761eefad80] RP/RF.655 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858800
+2026-12-21 12:33:07.374 Df Music[1215:9a4370] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42800:0x761eefaa00] RP/RF.656 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858801
+2026-12-21 12:33:07.402 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:07.402 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:07.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:07.785 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:08.126 Df Music[1215:9a4362] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb800:0x761eef9500] RP/RF.657 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858802
+2026-12-21 12:33:08.824 Df Music[1215:9a42d5] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e41000:0x761eefa300] RP/RF.658 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858803
+2026-12-21 12:33:08.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:08.835 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:09.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:09.252 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:09.473 Df Music[1215:9a42d5] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017fb800:0x761eefa300] RP/RF.659 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858804
+2026-12-21 12:33:10.118 Df Music[1215:9a4391] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e43000:0x761eefa300] RP/RF.660 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858805
+2026-12-21 12:33:10.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:10.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:12.397 Df coreaudiod[811:9a4352] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:33:12.404 Df coreaudiod[811:9a4352] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 475136 frames.
+2026-12-21 12:33:43.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:33:43.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:33:43.237 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:33:43.237 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:33:43.297 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:33:43.298 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:33:43.619 Df coreaudiod[811:9a4926] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384905 after 1024 frames.
+2026-12-21 12:33:43.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:43.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:44.425 Df Music[1215:9a43ca] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76017fb400:0x761eed0380] RP/RF.661 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858806
+2026-12-21 12:33:45.253 Df coreaudiod[811:9a4985] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:33:45.259 Df coreaudiod[811:9a490f] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:33:45.568 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:45.568 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:45.897 Df Music[1215:9a49c6] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42800:0x761eef9c00] RP/RF.662 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858807
+2026-12-21 12:33:46.285 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:46.285 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:46.735 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:46.735 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:47.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:33:47.002 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:33:47.246 Df Music[1215:9a49ce] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff1400:0x761eefb100] RP/RF.663 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858808
+2026-12-21 12:33:47.434 Df coreaudiod[811:9a4985] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:33:47.442 Df coreaudiod[811:9a4985] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 94720 frames.
+2026-12-21 12:33:47.975 Df Music[1215:9a49fd] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e40800:0x761eefb100] RP/RF.664 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858809
+2026-12-21 12:33:48.417 Df coreaudiod[811:9a4a91] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:33:48.423 Df coreaudiod[811:9a4914] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:09.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:34:09.121 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:34:09.166 Df Music[1215:9a4d18] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75f6e42400:0x7618a63800] RP/RF.665 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 4885880a
+2026-12-21 12:34:09.225 Df Music[1215:9a4d18] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe5bb400:0x761ee22d80] RP/RF.666 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 4885880b
+2026-12-21 12:34:11.257 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:34:11.257 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:34:11.259 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:34:11.259 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:34:11.300 Df coreaudiod[811:9a4a91] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:34:11.307 Df coreaudiod[811:9a4a91] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1007616 frames.
+2026-12-21 12:34:11.337 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:34:11.341 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:34:11.789 Df coreaudiod[811:9a4e02] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384932 after 1024 frames.
+2026-12-21 12:34:12.018 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:12.019 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:12.207 Df Music[1215:9a4d17] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433f400:0x761eed1880] RP/RF.667 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 4885880c
+2026-12-21 12:34:12.401 Df coreaudiod[811:9a4e27] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:34:12.407 Df coreaudiod[811:9a4dd2] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:12.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:12.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:13.002 Df coreaudiod[811:9a4e27] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:34:13.008 Df coreaudiod[811:9a4e27] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 25088 frames.
+2026-12-21 12:34:13.028 Df coreaudiod[811:9a4dd3] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:34:13.168 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:13.168 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:13.190 Df coreaudiod[811:9a4ed6] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:34:13.196 Df coreaudiod[811:9a4dd3] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:13.391 Df Music[1215:9a4ed0] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433f400:0x761eed0e00] RP/RF.668 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:48000, releasePlayResourceForFormatChange:1 notificationToken: 4885880d
+2026-12-21 12:34:14.073 Df Music[1215:9a4f0c] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff1400:0x761eed1880] RP/RF.669 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 4885880e
+2026-12-21 12:34:14.118 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:14.119 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:14.485 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:14.485 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:14.711 Df Music[1215:9a4f0c] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff1400:0x761eed0e00] RP/RF.670 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 4885880f
+2026-12-21 12:34:15.402 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:15.402 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:15.405 Df Music[1215:9a4e6f] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7605ff3c00:0x761eed1f80] RP/RF.671 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858810
+2026-12-21 12:34:15.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:15.852 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:16.185 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:16.185 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:16.500 Df Music[1215:9a4efd] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe7b8400:0x761eed2300] RP/RF.672 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:48000, releasePlayResourceForFormatChange:1 notificationToken: 48858811
+2026-12-21 12:34:16.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:16.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:17.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:17.235 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:17.566 Df Music[1215:9a4f0b] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x7607e61c00:0x761eed1c00] RP/RF.673 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858812
+2026-12-21 12:34:18.386 Df Music[1215:9a4e84] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433f400:0x761eed2680] RP/RF.674 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858813
+2026-12-21 12:34:39.181 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:34:39.181 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:34:39.275 Df Music[1215:9a4efb] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fde2e800:0x761eed2680] RP/RF.675 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858814
+2026-12-21 12:34:41.279 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:34:41.279 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:34:41.288 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:34:41.288 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:34:41.342 Df coreaudiod[811:9a4ed6] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:34:41.348 Df coreaudiod[811:9a4ed6] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1240064 frames.
+2026-12-21 12:34:41.359 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:34:42.885 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> play command
+2026-12-21 12:34:42.888 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> startPlayback
+2026-12-21 12:34:43.244 Df coreaudiod[811:9a52a9] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 384960 after 1024 frames.
+2026-12-21 12:34:43.466 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:43.466 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:43.769 Df Music[1215:9a51dc] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76082be800:0x761ee2d880] RP/RF.676 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858815
+2026-12-21 12:34:43.972 Df coreaudiod[811:9a52e0] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:34:43.979 Df coreaudiod[811:9a51ae] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:44.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:44.352 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:44.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:44.919 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:45.035 Df coreaudiod[811:9a52e0] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:34:45.042 Df coreaudiod[811:9a52e0] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 45056 frames.
+2026-12-21 12:34:45.056 Df coreaudiod[811:9a51af] [com.apple.coreaudio:aid] [Detector.cpp:174   rtaid::Detector:0x7b15160b40] Created node -Output with nodeID 96 - reporting period = 10.000000, sample rate = 44100.000000
+2026-12-21 12:34:45.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:45.169 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:45.231 Df coreaudiod[811:9a53c9] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:34:45.240 Df coreaudiod[811:9a51af] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:46.035 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:46.035 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:46.151 Df coreaudiod[811:9a53c9] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:34:46.163 Df coreaudiod[811:9a53c9] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 38912 frames.
+2026-12-21 12:34:46.385 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:46.385 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:46.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:46.969 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:47.302 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:47.302 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:47.625 Df Music[1215:9a540d] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x76082bf800:0x761ee2e300] RP/RF.677 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858816
+2026-12-21 12:34:47.811 Df coreaudiod[811:9a548e] (CoreAudio)        HALS_IOEngine2.cpp:2467   HALS_IOEngine2::StartIO: starting IO on device <private>
+2026-12-21 12:34:47.821 Df coreaudiod[811:9a5261] [com.apple.coreaudio:AMCP]               HALS_IOEngine2.cpp:2900  		HALS_IOEngine2::_StartIO(100) succeeded on Context 246  new state: Prewarm: 0 Play: 1 State: Running
+2026-12-21 12:34:48.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> skipNext command
+2026-12-21 12:34:48.369 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> skipNext
+2026-12-21 12:34:49.034 Df Music[1215:9a54cb] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760419f400:0x761ee2e300] RP/RF.678 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858817
+2026-12-21 12:35:09.786 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> pause command (ae_Pause)
+2026-12-21 12:35:09.786 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Pause')
+2026-12-21 12:35:09.828 Df Music[1215:9a54e3] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x760433f400:0x76226d2d80] RP/RF.679 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858818
+2026-12-21 12:35:09.888 Df Music[1215:9a54e3] [com.apple.coremedia:] <<<< FAQ >>>> subaq_buildCAAudioQueue: [0x75fe7b9000:0x761ee2e300] RP/RF.680 Creating AudioQueue with format:'qlac', framesPerPacket:4096, sampleRate:44100, releasePlayResourceForFormatChange:1 notificationToken: 48858819
+2026-12-21 12:35:10.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> cmd> stop command (ae_Stop)
+2026-12-21 12:35:10.802 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='ae_Stop')
+2026-12-21 12:35:10.811 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop')
+2026-12-21 12:35:10.811 Df Music[1215:23fd] [com.apple.Music:ampplay] play> mpc> cmd> stop> stop (reason='ae_Stop') force 0
+2026-12-21 12:35:11.962 Df coreaudiod[811:9a548e] (CoreAudio)        HALS_IOEngine2.cpp:2504   HALS_IOEngine2::StopIO: stopping IO on device <private>
+2026-12-21 12:35:11.972 Df coreaudiod[811:9a548e] (CoreAudio) HALS_IOContext_Legacy_Impl.cpp:2270   IO Stopped Context 246 after 1063424 frames.
