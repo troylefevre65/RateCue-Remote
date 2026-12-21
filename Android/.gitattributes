@@ -1,0 +1,4 @@
+# The wrapper's shell script must keep its line endings on every platform, and so must the batch file.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
