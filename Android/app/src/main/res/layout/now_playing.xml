@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  Now Playing, held upright. The line at the top and the transport at the bottom keep their places
-  whatever is between them. Between them the picture takes the room that the track, the format and
-  the notices leave. When they leave little the picture is not drawn, and when they leave none the
-  middle scrolls and the transport stays where it is.
+  Now Playing, held upright: the picture, the position under it, the track and its format in the
+  middle of the screen, and the transport at the bottom.
+
+  The line at the top and the transport keep their places whatever is between them. Between them
+  the picture takes the room that the rest leaves. When that is little the picture is not drawn,
+  and when it is none the middle scrolls and the transport stays where it is.
 
   layout-land has the same pieces side by side.
 -->
@@ -20,9 +22,9 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="8dp"
         android:layout_weight="1">
 
         <!-- Paired: what plays, the format, the controls. -->
@@ -58,6 +60,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1" />
+
+                    <include layout="@layout/now_playing_scrubber" />
 
                     <include layout="@layout/now_playing_track" />
                 </LinearLayout>

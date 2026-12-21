@@ -57,6 +57,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private var dragging = false
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
+    private var artworkDrawnBack = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -103,7 +104,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 val duration = controller.state?.track?.duration ?: return
-                elapsed.text = FormatWords.time(duration * progress / POSITION_STEPS)
+                times(duration * progress / POSITION_STEPS, duration)
             }
 
             override fun onStartTrackingTouch(bar: SeekBar) {
@@ -194,7 +195,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             button.alpha = if (canAct) 1f else 0.35f
         }
         val isPlaying = state?.music?.player == Player.Playing
-        play.setImageResource(if (isPlaying) R.drawable.ic_pause_on_accent else R.drawable.ic_play_on_accent)
+        play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if (isPlaying) R.string.pause else R.string.play)
 
         title.text = track?.title.orEmpty()
@@ -213,13 +214,19 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         artwork.visibility = if (why == null) View.VISIBLE else View.INVISIBLE
         artwork.setImageBitmap(if (track == null) null else controller.artwork)
         artwork.contentDescription = if (track == null) null else getString(R.string.artwork)
+        // The picture draws back a little while its track does not play.
+        val drawnBack = track != null && !isPlaying
+        if (drawnBack != artworkDrawnBack) {
+            artworkDrawnBack = drawnBack
+            val scale = if (drawnBack) DRAWN_BACK else 1f
+            artwork.animate().scaleX(scale).scaleY(scale).setDuration(DRAW_BACK_TAKES).start()
+        }
 
         val duration = track?.duration
         val movable = canAct && duration != null && duration > 0
         position.isEnabled = movable
         position.visibility = if (track == null) View.INVISIBLE else View.VISIBLE
-        length.text = duration?.let(FormatWords::time).orEmpty()
-        if (track == null) elapsed.text = ""
+        if (track == null) times(null, null)
     }
 
     /**
@@ -304,6 +311,19 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         }
     }
 
+    /**
+     * The time gone, and the time left with a minus before it. Both are of whole seconds, so that
+     * they add up to the track's length. With no position the length itself is shown.
+     */
+    private fun times(at: Double?, duration: Double?) {
+        elapsed.text = at?.let(FormatWords::time).orEmpty()
+        length.text = when {
+            duration == null || duration <= 0 -> ""
+            at == null -> FormatWords.time(duration)
+            else -> "−" + FormatWords.time((Math.floor(duration) - Math.floor(at)).coerceAtLeast(0.0))
+        }
+    }
+
     /** Moves the position on while Music plays. The helper does not stream it: it is worked out from when it was read. */
     private fun tick() {
         ticking?.cancel()
@@ -313,7 +333,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         val now = controller.position()
         val duration = track.duration
         if (!dragging) {
-            elapsed.text = now?.let(FormatWords::time).orEmpty()
+            times(now, duration)
             position.progress = if (now != null && duration != null && duration > 0) (now / duration * POSITION_STEPS).toInt().coerceIn(0, POSITION_STEPS) else 0
         }
         if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
@@ -322,5 +342,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private companion object {
         const val POSITION_STEPS = 1_000
         const val TICK_EVERY = 500L
+
+        /** The size of the picture while its track does not play, against its size while it does. */
+        const val DRAWN_BACK = 0.86f
+        const val DRAW_BACK_TAKES = 220L
     }
 }

@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The track in words, its format, and the notices. -->
+<!-- The track in words, its format, and the notices: each line in the middle, under the picture. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
         android:id="@+id/title"
-        style="@style/Remote.Title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
-        android:maxLines="2" />
+        android:gravity="center_horizontal"
+        android:maxLines="2"
+        android:textColor="?attr/remoteText"
+        android:textSize="22sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/byline"
@@ -18,55 +21,54 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
+        android:gravity="center_horizontal"
         android:maxLines="2"
-        android:textColor="?attr/remoteTextDim"
-        android:textSize="16sp" />
+        android:textColor="?attr/remoteAccent"
+        android:textSize="17sp" />
 
     <!-- The format, as RateCue gives it. Spoken as one thing, with its certainty. -->
     <LinearLayout
         android:id="@+id/format"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:accessibilityLiveRegion="polite"
-        android:background="@drawable/bg_card"
         android:focusable="true"
-        android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="12dp">
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/format_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
             android:textColor="?attr/remoteText"
-            android:textSize="28sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/format_certainty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
             android:textColor="?attr/remoteTextDim"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/format_next"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_horizontal"
             android:textColor="?attr/remoteText"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/format_device"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:gravity="center_horizontal"
             android:textColor="?attr/remoteText"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <LinearLayout

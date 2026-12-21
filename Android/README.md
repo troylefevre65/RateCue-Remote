@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece. This is milestone [M5](../PLAN.md#development-plan). Search and choosing a track are M6 and are not here.
 
-As written on Dec 21, 2026, the app builds, its tests pass, and it has been run on emulators of Android 6 and Android 17 against a stand-in for the helper. **It has not yet run on a phone, and it has not yet met the real helper.** [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 21, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. **It has not yet met the real helper.** [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -12,6 +12,18 @@ As written on Dec 21, 2026, the app builds, its tests pass, and it has been run 
 - **Nothing without pairing.** The helper is known by its certificate, kept at pairing, and no other certificate is accepted afterwards. The token is sealed with a key in the phone's key store and is left out of backups.
 - **It is quiet when it is not looked at.** The connection is held only while one of its screens is on show.
 - **No analytics, no Google services, no account.** Its permissions are the network and, for the QR code alone, the camera.
+
+## How it looks
+
+Now Playing is arranged after Apple's Remote app for iOS, which this is to be used in place of, at the owner's wish:
+
+- **The track's picture, large,** with the position under it: the time gone at one end and the time left at the other.
+- **The title, and under it the artist and the album,** in the middle.
+- **The format under those,** green where RateCue confirms it and amber where it is an estimate, with RateCue's words for how sure it is, then the next track's and the device's.
+- **Three plain marks for the transport,** each in a large place to tap.
+- **No volume slider** where the Remote app has one. A notice says when Music's volume is below 100%, and offers to set it.
+
+The picture draws back a little while its track does not play. The marks and the rest are drawn here: nothing of Apple's is in the app. The dark look is the default, as the [specification](../SPECIFICATION.md) asks, and Settings has a light one.
 
 ## Where things are
 
@@ -71,6 +83,14 @@ A pairing link opened from outside the app is always asked about before it is us
 
 ## What was seen working, and what was not
 
+On the phone, an HTC One A9 with Android 7.0, reached through its USB cable, against the stand-in:
+
+- **Installed, opened and paired** by the link, with the question first. The stand-in lists it as "HTC One A9".
+- **Now Playing** with the picture, the position moving, and the format with the next track's and the device's.
+- **Pause, play, next and back** tapped, and the position dragged to the middle of a track: each acted on by the stand-in.
+- **Paused, a notice, three notices and Music not open,** each said. With three notices the picture gives up its room and the notices scroll over the transport.
+- **Turned on its side, the back and next buttons were cut off** at the edges of the five-inch screen, which a wider emulator had hidden. The buttons now have sizes of their own for a screen on its side, and for one 320dp wide.
+
 On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
 
 - **Pairing** by the link and by the typed code with the check number. A wrong code is refused in the helper's words and the pairing stays open for the right one.
@@ -81,13 +101,13 @@ On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the st
 - **The helper stopped:** the screen is emptied and says so. Started again, it was found in about two seconds.
 - **The handset removed at the Mac:** said, with the way back.
 - **Both looks,** and the token found sealed in the app's storage.
+- **Turned on its side,** as Now Playing is now arranged: the picture and the position at the left, and the track, its format, the notices and the transport at the right, all on the screen.
 - **The camera failing** under the scanner is said, and the typed code offered. The emulator's own camera service crashes when its picture is asked for, which is how this was seen.
 
 On an emulator of Android 17, 1080 by 2400, where the app is drawn under the system's bars: pairing by the link, Now Playing with a notice, Settings, and both looks. There too:
 
 - **The screen turned off** and the handset leaves the helper; turned on, it says hello again.
 - **The network taken away** and the screen is emptied and says the helper cannot be reached; given back, the app was connected again about four seconds later.
-- **The phone turned on its side,** where the track, the format and the notices are at the left and the picture and the transport at the right.
 - **Larger text,** at 1.3 times, with the format and the transport still on the screen.
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
 - **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted, it was read at two fifths, turned by 25 degrees, and not at a third, turned by 20.
@@ -96,9 +116,9 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 
 Not tried yet:
 
-- **A phone.** The HTC One A9 was not reachable over USB from the computer this was written on.
+- **On the phone:** a QR code read by its camera, pairing by the typed code, and the helper reached over Wi-Fi and not through the cable.
 - **The real helper,** and so Music, RateCue and a DAC.
-- **A QR code read by a real camera off a real screen.** The emulator's camera was given a clean picture of the code, with no glare, blur or focusing.
+- **A QR code read off a real screen.** The emulator's camera was given a clean picture of the code, with no glare, blur or focusing.
 - **Bonjour:** finding the helper for a typed code, and finding it again at a new address.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
 - **TalkBack.** Every control has its words, and nobody has listened to them.

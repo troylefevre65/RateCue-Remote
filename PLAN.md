@@ -207,6 +207,8 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **The app is written,** in Kotlin on the platform's own views, for Android 6.0 and later: Now Playing, pairing and settings.
 - **A stand-in for the helper was written with it,** because that PC has no Music and cannot run the helper. It speaks the protocol over TLS and pairs as the helper pairs, with a made-up Mac behind it. The app's tests read the examples in `Protocol/fixtures`, as the helper's do.
 - **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, by the typed code with the check number, and by the QR code, given to the Android 17 emulator's camera as a picture; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
+- **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open.
+- **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, the format under them, and plain marks for the transport. Nothing of Apple's is in it.
 - **65 tests pass,** 17 of them over a real encrypted connection.
 
 **Found by running it, and changed:**
@@ -215,11 +217,12 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **Paused, the app showed RateCue's "Unknown source format",** which reads as a fault. RateCue has a format only while a track plays, and the app now says that.
 - **The helper answers `musicTimeout` at 10 seconds, and the app gave up at 10 too.** It now waits 13, so that the helper's answer is the one shown.
 - **On Android 17 the space at the sides of Now Playing was lost** to the room for the system's bars.
-- **With the phone on its side the format was cut off.** Now Playing has a second arrangement for that: the track, the format and the notices at the left, the picture and the transport at the right.
+- **With the phone on its side the format was cut off.** Now Playing has a second arrangement for that: the picture and the position at the left, and the track, the format, the notices and the transport at the right.
+- **On the phone itself, on its side, the back and next buttons were cut off,** which an emulator with a wider screen had hidden. The buttons have sizes of their own for that.
 
 Not done, and why the milestone is open:
 
-- **The phone.** The HTC One A9 could not be reached over USB from that PC. Windows says the port reset failed, which points at the cable or the port.
+- **The phone over Wi-Fi.** It has reached the stand-in through its USB cable only. A first cable and a front port of the PC would not carry it: another cable in a port at the back did.
 - **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC.
 - **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it and paired: upright when the code was a quarter as wide as the picture, tilted when it was two fifths.
 - **Bonjour from the phone.** The stand-in does not announce itself.
@@ -300,7 +303,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 2 | Where the repository lives | **Decided:** a private repository beside RateCue's, made public with the first release |
 | 3 | The license | **Decided:** GPL-3.0-only, as RateCue |
 | 4 | Music's volume | No slider. A warning below 100%, and one action to set 100%. |
-| 5 | Which phone, and its Android version | **Decided:** the owner's HTC One A9, which came with Android 6.0. The app runs from 6.0. |
+| 5 | Which phone, and its Android version | **Decided:** the owner's HTC One A9, which came with Android 6.0 and now has 7.0. The app runs from 6.0. |
 | 6 | Pairing | A QR code read by the phone's camera, with a typed code as the fallback |
 | 7 | A chosen track when the first track is heard before the skips | **Settled by M1:** nothing to decide. No skipped track was heard, and `mute` cannot be used. |
 | 8 | The store's country for searches | United States |

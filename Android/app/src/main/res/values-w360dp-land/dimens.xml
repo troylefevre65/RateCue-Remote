@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The transport's places to tap with the phone on its side, where they have about half the
+  screen's width and little of its height: 232dp with their gaps. A five-inch phone leaves them
+  about 290dp.
+-->
+<resources>
+    <dimen name="transport_side">64dp</dimen>
+    <dimen name="transport_side_padding">14dp</dimen>
+    <dimen name="transport_play">84dp</dimen>
+    <dimen name="transport_play_padding">16dp</dimen>
+    <dimen name="transport_gap">10dp</dimen>
+</resources>
