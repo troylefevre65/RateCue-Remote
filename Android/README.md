@@ -37,6 +37,10 @@ cd Android
 ./gradlew :standin:installDist  # the stand-in: standin/build/install/standin/bin/standin
 ```
 
+`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is.
+
+A debug build is signed with a key made on the computer that built it. A phone takes an update only from that same computer: a build from another one is refused until the app is removed, and removing it forgets the pairing. There is no release key yet.
+
 The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the HTC One A9 came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
 
 ## Trying it without a Mac

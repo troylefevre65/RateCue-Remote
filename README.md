@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-The handset app is not built yet. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It has not yet been installed on the Hi-Fi Mac.
+The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on emulators against a stand-in for the helper, and have not yet run on the phone or met the real helper. Search from the handset is not built. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It has not yet been installed on the Hi-Fi Mac.
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
@@ -78,7 +78,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 
 ## Status
 
-Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. M3 ends on the Hi-Fi Mac, with [the installation guide](INSTALL.md). The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. M3 ends on the Hi-Fi Mac, with [the installation guide](INSTALL.md). [M5](PLAN.md#m5-the-android-app-transport-and-format), the Android app, was begun the same day on a Windows PC. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
 
 ## Trying it on one Mac
 
