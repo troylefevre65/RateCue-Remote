@@ -45,6 +45,8 @@ The records are [`record-pilot.json`](record-pilot.json), [`record-tracks.json`]
 - **When the device changed:** the system's log of the audio device, which has a line when the device stops and one when it starts again, with the sample rate it starts in. The status RateCue writes is not used for times: it is rewritten when something changes and about every 2.25 seconds besides, so it can show a change late.
 - **Why RateCue changed it:** RateCue's session log, read every 15 seconds during the runs because it keeps only its last 100 lines. Its times are to the second.
 
+The logs are kept with the record, and two tools work its figures out from them: [the logs and the tools](#the-logs-and-the-tools).
+
 ## The three runs of 20
 
 | | First run | Second run | Third run |
@@ -95,7 +97,7 @@ When RateCue had not prepared the format on a skip, it wrote it from the decoder
 - **3 items of the first run, 4 of the second, 4 of the third and 2 of the link test.** Eleven of the thirteen were tracks of 1, 2 or 3 skips. The others were of 4 skips, and the 17 skips below. Not every track of few skips went this way: others of 2 and 3 skips were prepared on a skip. The track of 1 skip went this way in all three runs.
 - **The device stopped within a quarter of a second of the track's first movement:** between 0.15 s before the sequence first saw the position move and 0.25 s after.
 - **It was then silent for 0.7 s,** or 0.2 s in the two changes of bit depth alone, and started again in the track's format.
-- **The track waits for the device, by its position.** Over the three runs of 20, after the listening time, the 46 tracks whose device did not change after their start stood at 20.3 to 20.7 s, 20.5 s in the middle. The 8 whose device stopped for 0.7 s as they began stood at 19.65 to 19.9 s: 0.6 to 0.8 s behind. So the 0.7 s is not cut from the track. RateCue does not pause Music for a change of this kind, and Music was never seen as anything but playing.
+- **The track waits for the device, by its position.** Over the pilot and the three runs of 20, after the listening time, the 51 tracks whose device did not stop for a change of sample rate once they had begun stood at 20.2 to 20.7 s, 20.5 s in the middle. The 8 whose device stopped for 0.7 s as they began stood at 19.65 to 19.9 s: 0.6 to 0.8 s behind. So the 0.7 s is not cut from the track. RateCue does not pause Music for a change of this kind, and Music was never seen as anything but playing.
 - **A track started by hand in Music is in the same position,** by RateCue's design: nothing is known of its format until the decoder reports it. That was not tried here. What the skips add is that RateCue often learns the format on the way.
 
 ### In the middle of a track
@@ -134,7 +136,7 @@ Whether Music goes on to a better stream later in a track was not watched.
 | `The predicted track change did not happen` | 4 | 3 | 3 |
 | `Predicted switch did not complete: Core Audio rejected the format write` | 1 | 1 | 0 |
 | `Music process lookup came back empty` | 4 | 4 | 0 |
-| `Automatic panel read: Music's Now Playing view is missing or ambiguous` | 162 | 169 | 170 |
+| `Automatic panel read: Music's Now Playing view is missing or ambiguous` | 159 | 166 | 167 |
 
 - **None of these left the device in a wrong format at the end of an item.**
 - **The last line** is there twice in the 47 minutes of the listener's own playing before the trials. Whether the link, the skips or the short plays bring it on was not looked into.
@@ -179,6 +181,63 @@ The helper itself was started once, as M2 left it, listening on 127.0.0.1.
 - A search of the catalog and an album's tracks were answered, and a volume of 60 was refused.
 - It sent Music four questions in all, while the listener's own music played, and RateCue's log has no line from those seconds.
 - No track was played through it here. The trials talk to Music directly, with the same play sequence.
+
+## The logs and the tools
+
+The logs the figures were taken from are in [`logs`](logs). Two tools in [`tools`](tools) work the figures out from them and from the records, so that a figure on this page can be checked, and the same can be done for a run on another day.
+
+| File | What it is |
+| --- | --- |
+| [`logs/system-1135-1208.txt`](logs/system-1135-1208.txt) | The system's log from 11:35 AM to 12:08 PM, cut down to Music's commands and the audio device's stops and starts: the pilot, the first run, the link test and the second run |
+| [`logs/system-1225-1235.txt`](logs/system-1225-1235.txt) | The same for the third run |
+| [`logs/ratecue-pilot-and-first-run.json`](logs/ratecue-pilot-and-first-run.json), [`logs/ratecue-link-test-and-second-run.json`](logs/ratecue-link-test-and-second-run.json), [`logs/ratecue-third-run.json`](logs/ratecue-third-run.json) | RateCue's session log over the same minutes, as a list of its lines |
+| [`logs/music-pauses.txt`](logs/music-pauses.txt) | Music's lines about the two times it paused itself |
+| [`tools/device_timing.py`](tools/device_timing.py) | When the device changed, against each item's last skip and the first movement of its position: the figures of [The device](#the-device) |
+| [`tools/summarise.py`](tools/summarise.py) | The counts and times of a record, RateCue's lines counted, and each track against M1: the tables of [The three runs of 20](#the-three-runs-of-20) and [What else RateCue logged](#what-else-ratecue-logged) |
+
+Both tools need only Python 3, and with no arguments they go over the runs of this page:
+
+```sh
+python3 Trials/M4/tools/summarise.py
+python3 Trials/M4/tools/device_timing.py
+```
+
+Each takes other records and logs by name. `--help` says how.
+
+**The system's log** was cut down with a command of this shape, once for each stretch, after its runs had ended:
+
+```sh
+log show --start "2026-12-21 11:35:00" --end "2026-12-21 12:08:30" --info --debug --style compact --predicate '
+  (process == "coreaudiod" AND (eventMessage CONTAINS "HALS_IOEngine2::StartIO"
+    OR eventMessage CONTAINS "HALS_IOEngine2::StopIO" OR eventMessage CONTAINS "_StartIO("
+    OR eventMessage CONTAINS "IO Stopped Context" OR eventMessage CONTAINS "Created node -Output"))
+  OR (process == "Music" AND (eventMessage CONTAINS "cmd>"
+    OR eventMessage CONTAINS "Creating AudioQueue with format"))'
+```
+
+- **`--info --debug` is needed.** The lines are not at the level `log show` gives by default.
+- **Its output is kept as `.txt`.** The repository leaves files named `.log` out.
+- **It was not run while a track played.** It keeps the Mac busy for up to a minute, and the times it reports are the system's, so nothing is lost by waiting.
+
+What its lines say:
+
+| Line | Meaning |
+| --- | --- |
+| Music, `cmd> skipNext command`, `cmd> play command`, `cmd> stop command`, `cmd> pause command` | A command reached Music, to the millisecond |
+| Music, `Creating AudioQueue with format:'qlac' … sampleRate:` | Music made a decoder for a track. `qlac` is lossless and `qaac` lossy |
+| coreaudiod, `IO Stopped Context 246 after N frames` | The device stopped |
+| coreaudiod, `_StartIO(100) succeeded on Context 246` | The device is running again |
+| coreaudiod, `Created node -Output … sample rate = X`, straight after a stop | The stop was for a change of format, and X is the new sample rate |
+
+- **Context 246 was Music's output on the DAC that day.** The number can differ on another day. The tool takes the context with the most stops unless it is told another.
+- **A stop with no such line after it** is a stop with no change of format, as when Music is paused or stopped. The tool lists those within an item apart from the changes of format. None came once a track's position was moving.
+
+**RateCue's log** was read with `RateCue app logs` every 12 to 15 seconds during the runs, and the readings were joined where they overlap.
+
+- **Its times are to the second,** so the tools use it for what RateCue did and why, and the system's log for when.
+- **The first 20 seconds of the link test are not in it.** The first reading did not reach back that far.
+
+**Where a tool and this page differ.** `summarise.py` gives 144 skips for the first run, and this page 145. The one skip of the item that ended early is in Music's log and not in the record, which is all that tool reads.
 
 ## Not tried
 
