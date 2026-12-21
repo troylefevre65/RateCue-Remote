@@ -90,7 +90,7 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The phone turned on its side,** where the track, the format and the notices are at the left and the picture and the transport at the right.
 - **Larger text,** at 1.3 times, with the format and the transport still on the screen.
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
-- **A code a third as wide as the camera's picture was not read;** one two fifths as wide was. The phone has to be brought that near.
+- **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted by 20 degrees it was read at two fifths, and not at a third.
 
 65 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 3 that read a drawn QR code from a camera frame.
 

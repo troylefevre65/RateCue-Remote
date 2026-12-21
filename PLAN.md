@@ -221,7 +221,7 @@ Not done, and why the milestone is open:
 
 - **The phone.** The HTC One A9 could not be reached over USB from that PC. Windows says the port reset failed, which points at the cable or the port.
 - **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC.
-- **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it when it was two fifths as wide as the picture, and not at a third.
+- **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it and paired: upright when the code was a quarter as wide as the picture, tilted when it was two fifths.
 - **Bonjour from the phone.** The stand-in does not announce itself.
 - **The week of listening.**
 
