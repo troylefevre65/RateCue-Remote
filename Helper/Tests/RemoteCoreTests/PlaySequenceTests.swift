@@ -108,6 +108,26 @@ import Testing
         #expect(music.sent.filter { $0.hasPrefix("open") }.count == 2)
     }
 
+    @Test func theOtherAlbumIsStoppedAtOnceAndNotLeftToPlayThroughTheWait() throws {
+        // As twice in 20 on the Hi-Fi Mac on Dec 21, 2026: play started the album the page still
+        // showed, and it played for 3.7 s until the second try stopped it.
+        let music = music()
+        music.shown = Self.kindOfBlue
+        music.linksNotActedOn = 1
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: music)
+        let link = "open \(Self.link.text)"
+        #expect(music.sent == [link, "stop", "play", "stop", link, "stop", "play"])
+        // It was stopped while Music still gave its position as 0, which is before any sound.
+        #expect(outcome.otherAlbumPosition == 0)
+        #expect(outcome.played)
+    }
+
+    @Test func noOtherAlbumIsNotedWhenTheChosenOneStarts() throws {
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: music())
+        #expect(outcome.otherAlbumPosition == nil)
+        #expect(!outcome.linkRetried)
+    }
+
     @Test func anotherAlbumIsNeverTakenForTheChosenOne() throws {
         let music = music()
         music.shown = Self.kindOfBlue

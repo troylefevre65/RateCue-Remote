@@ -1,0 +1,342 @@
+{
+  "endedAt" : "2026-12-21T18:36:24Z",
+  "libraryAfter" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "libraryBefore" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "listenSeconds" : 20,
+  "macOS" : "Version 27.3 (Build 26C62)",
+  "music" : "1.7.3",
+  "rateCueRunning" : true,
+  "rateCueSwitchesDevice" : true,
+  "results" : [
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.45199966430664,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 6830239393,
+        "albumTracks" : 1,
+        "artist" : "Rousseau",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "classical",
+        "number" : 10,
+        "request" : {
+          "album" : "Clair De Lune - Single",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6830239393?i=6830239400"
+          },
+          "skips" : 0,
+          "title" : "Clair De Lune"
+        },
+        "term" : "Clair de lune Debussy Suite bergamasque",
+        "trackID" : 6830239400,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Clair De Lune - Single",
+          "artist" : "Rousseau",
+          "databaseID" : 16268,
+          "duration" : 291,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C54FF3",
+          "title" : "Clair De Lune"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.384638416697271,
+        "secondsToSound" : 4.034923791652545,
+        "secondsTotal" : 5.116133500006981,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Clair De Lune"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0021859166445210576,
+      "secondsToRateCueFormat" : 0.002185625024139881,
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.94,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.98,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.12,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.229000091552734,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1097861387,
+        "albumTracks" : 12,
+        "artist" : "Radiohead",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "one skip",
+        "number" : 15,
+        "request" : {
+          "album" : "OK Computer",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1097861387?i=1097861770"
+          },
+          "skips" : 1,
+          "title" : "Paranoid Android"
+        },
+        "term" : "Paranoid Android Radiohead OK Computer",
+        "trackID" : 1097861770,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "OK Computer",
+          "artist" : "Radiohead",
+          "databaseID" : 16322,
+          "duration" : 387,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55001",
+          "title" : "Paranoid Android"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.0148689165944234,
+        "secondsToSound" : 3.9482048333156854,
+        "secondsTotal" : 5.038640791666694,
+        "skippedTrackPositions" : [
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 1,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Airbag",
+          "Paranoid Android"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.45497558335773647,
+      "secondsToRateCueFormat" : 0.4549749583238736,
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.92,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.34,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.5,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "176.4 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.3700008392334,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 193085545,
+        "albumTracks" : 7,
+        "artist" : "The Dave Brubeck Quartet",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "the track of the first trials",
+        "number" : 1,
+        "request" : {
+          "album" : "Time Out",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/193085545?i=193085790"
+          },
+          "skips" : 2,
+          "title" : "Take Five"
+        },
+        "term" : "Take Five Dave Brubeck Quartet Time Out",
+        "trackID" : 193085790,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Time Out",
+          "artist" : "The Dave Brubeck Quartet",
+          "databaseID" : 16371,
+          "duration" : 328,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55012",
+          "title" : "Take Five"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.8760447916574776,
+        "secondsToSound" : 3.4058157498948276,
+        "secondsTotal" : 4.503506791777909,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Blue Rondo À la Turk",
+          "Strange Meadow Lark",
+          "Take Five"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "176.4 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0014920833054929972,
+      "secondsToRateCueFormat" : 0.0014917916851118207,
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.24,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.19,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.61,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 176.4 kHz / 24-bit for the track skipped to, 13 ms after Music logged the skip…"
+          },
+          {
+            "at" : 4.2,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.51,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "format" : "176.4 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 176.4 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    }
+  ],
+  "settings" : {
+    "linkSettle" : 1,
+    "linkSettleOnRetry" : 3,
+    "playResend" : 1.5,
+    "poll" : 0.1,
+    "skipTimeout" : 3,
+    "soundTimeout" : 10,
+    "startTimeout" : 10
+  },
+  "startedAt" : "2026-12-21T18:35:05Z",
+  "volumeAfter" : 100,
+  "volumeBefore" : 100
+}
