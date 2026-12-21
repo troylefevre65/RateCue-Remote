@@ -1,41 +1,119 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import Network
 import RemoteCore
+import Security
 
-/// A client of the helper, as a handset is one: a WebSocket connection, `hello`, then requests and
-/// events. `remotectl` and the tests use it.
+/// A client of the helper, as a handset is one: a TLS connection that checks the helper's
+/// certificate, the WebSocket subprotocol, `pair` or `hello`, then requests and events. `remotectl`,
+/// the helper's own commands and the tests use it.
 public final class RemoteClient {
     public enum Failure: Error, CustomStringConvertible {
-        case noHelper(String)
         case closed
         case timedOut
         case refused(code: String, message: String, fields: [String: Any])
 
         public var description: String {
             switch self {
-            case let .noHelper(reason): "The helper could not be reached: \(reason)"
-            case .closed: "The helper closed the connection."
+            case .closed: "The helper closed the connection, or could not be reached."
             case .timedOut: "The helper did not answer in time."
             case let .refused(code, message, _): "\(message) (\(code))"
             }
         }
     }
 
-    private let session = URLSession(configuration: .ephemeral)
-    private let task: URLSessionWebSocketTask
+    /// Which certificate the client accepts.
+    public enum Trust {
+        /// The one with this SHA-256, recorded at pairing. Any other ends the connection.
+        case pinned(String)
+        /// Any, for a pairing by typed code. The person then compares the check number, and
+        /// `seenCertificate` is what gets recorded.
+        case anyToBeCompared
+    }
+
+    private let connection: NWConnection
+    private let queue = DispatchQueue(label: "org.ratecue.remote.client")
     private let condition = NSCondition()
     private var inbox: [[String: Any]] = []
     private var closed = false
     private var nextID = 1
+    private let seen = Seen()
+
+    /// What the TLS handshake saw, kept apart from the client so that the check can be set up
+    /// before the connection exists.
+    private final class Seen {
+        private let lock = NSLock()
+        private var value: String?
+        var certificate: String? {
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return value
+            }
+            set {
+                lock.lock()
+                value = newValue
+                lock.unlock()
+            }
+        }
+    }
+
+    /// SHA-256 of the certificate the helper presented, once the handshake has got that far.
+    public var seenCertificate: String? { seen.certificate }
 
     /// `protocols` and `origin` are there for the tests, which try what the helper must refuse.
-    public init(port: UInt16, protocols: [String] = [Wire.subprotocol], origin: String? = nil) {
-        var request = URLRequest(url: URL(string: "ws://127.0.0.1:\(port)/")!)
-        if !protocols.isEmpty { request.setValue(protocols.joined(separator: ", "), forHTTPHeaderField: "Sec-WebSocket-Protocol") }
-        if let origin { request.setValue(origin, forHTTPHeaderField: "Origin") }
-        task = session.webSocketTask(with: request)
-        task.resume()
-        receive()
+    ///
+    /// The address is handed to the system as a `wss://` link: its WebSocket client makes no
+    /// handshake for a bare host and port.
+    public init(host: String = "127.0.0.1", port: UInt16, trust: Trust, protocols: [String] = [Wire.subprotocol], origin: String? = nil) {
+        var components = URLComponents()
+        components.scheme = "wss"
+        components.host = host
+        components.port = Int(port)
+        components.path = "/"
+        let endpoint = NWEndpoint.url(components.url ?? URL(string: "wss://127.0.0.1:\(port)/")!)
+        let webSocket = NWProtocolWebSocket.Options()
+        webSocket.autoReplyPing = true
+        webSocket.setSubprotocols(protocols)
+        if let origin { webSocket.setAdditionalHeaders([("Origin", origin)]) }
+
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        // The helper's certificate is its own, signed by nobody: it is known by its SHA-256 alone.
+        // This has to be set before the options are handed to the connection, which copies them.
+        let seen = self.seen
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trustRef, complete in
+            let secTrust = sec_trust_copy_ref(trustRef).takeRetainedValue()
+            guard let leaf = (SecTrustCopyCertificateChain(secTrust) as? [SecCertificate])?.first else {
+                complete(false)
+                return
+            }
+            let presented = Fingerprint.sha256(SecCertificateCopyData(leaf) as Data)
+            seen.certificate = presented
+            if ProcessInfo.processInfo.environment["RATECUE_REMOTE_DEBUG"] == "1" {
+                FileHandle.standardError.write(Data("remote client: the helper presented the certificate \(presented.prefix(16))…\n".utf8))
+            }
+            switch trust {
+            case let .pinned(expected): complete(Fingerprint.same(presented, expected))
+            case .anyToBeCompared: complete(true)
+            }
+        }, queue)
+        let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
+        parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
+        connection = NWConnection(to: endpoint, using: parameters)
+
+        let debug = ProcessInfo.processInfo.environment["RATECUE_REMOTE_DEBUG"] == "1"
+        connection.stateUpdateHandler = { [weak self] state in
+            if debug { FileHandle.standardError.write(Data("remote client: \(state)\n".utf8)) }
+            switch state {
+            // Reading starts once the handshakes are done. Asked for earlier, the connection answers
+            // at once with nothing, which is not the helper going away.
+            case .ready: self?.receive()
+            case .failed, .cancelled, .waiting: self?.markClosed()
+            default: break
+            }
+        }
+        connection.start(queue: queue)
     }
 
     /// Says hello and returns the helper's answer, which holds the state.
@@ -54,7 +132,7 @@ public final class RemoteClient {
         send(Messages.text(message))
         let deadline = Date().addingTimeInterval(timeout)
         while true {
-            guard let received = next(until: deadline) else { throw closed ? Failure.closed : Failure.timedOut }
+            guard let received = next(until: deadline) else { throw isClosed ? Failure.closed : Failure.timedOut }
             guard (received["id"] as? Int) == id else {
                 onEvent(received)
                 continue
@@ -72,12 +150,26 @@ public final class RemoteClient {
     }
 
     public func send(_ text: String) {
-        task.send(.string(text)) { _ in }
+        let metadata = NWProtocolWebSocket.Metadata(opcode: .text)
+        let context = NWConnection.ContentContext(identifier: "text", metadata: [metadata])
+        connection.send(content: Data(text.utf8), contentContext: context, isComplete: true, completion: .idempotent)
     }
 
     public func close() {
-        task.cancel(with: .normalClosure, reason: nil)
-        session.invalidateAndCancel()
+        connection.cancel()
+    }
+
+    private var isClosed: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return closed
+    }
+
+    private func markClosed() {
+        condition.lock()
+        closed = true
+        condition.broadcast()
+        condition.unlock()
     }
 
     private func next(until deadline: Date) -> [String: Any]? {
@@ -90,21 +182,118 @@ public final class RemoteClient {
     }
 
     private func receive() {
-        task.receive { [weak self] result in
+        connection.receiveMessage { [weak self] data, context, isComplete, error in
             guard let self else { return }
-            self.condition.lock()
-            switch result {
-            case let .success(.string(text)):
-                if let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] {
-                    self.inbox.append(fields)
-                }
-            case .success: break
-            case .failure: self.closed = true
+            if error != nil || (data == nil && context == nil && isComplete) {
+                self.markClosed()
+                return
             }
-            self.condition.broadcast()
-            let goOn = !self.closed
-            self.condition.unlock()
-            if goOn { self.receive() }
+            let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            switch metadata?.opcode {
+            case .text?:
+                if let data, let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                    self.condition.lock()
+                    self.inbox.append(fields)
+                    self.condition.broadcast()
+                    self.condition.unlock()
+                }
+            case .close?:
+                self.markClosed()
+                return
+            default: break
+            }
+            self.receive()
         }
+    }
+}
+
+/// Finds helpers on the local network by Bonjour.
+public enum HelperBrowser {
+    public struct Found: Equatable {
+        public let name: String
+        /// The first 16 digits of the SHA-256 of the helper's certificate, from its TXT record.
+        public let id: String
+        public let endpoint: NWEndpoint
+    }
+
+    /// Looks for `seconds` and returns what answered.
+    public static func find(for seconds: Double = 1.5) -> [Found] {
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: RemoteServer.serviceType, domain: nil), using: .tcp)
+        let lock = NSLock()
+        var found: [Found] = []
+        browser.browseResultsChangedHandler = { results, _ in
+            lock.lock()
+            found = results.compactMap { result in
+                guard case let .service(name, _, _, _) = result.endpoint else { return nil }
+                var id = ""
+                if case let .bonjour(record) = result.metadata { id = record["id"] ?? "" }
+                return Found(name: name, id: id, endpoint: result.endpoint)
+            }
+            lock.unlock()
+        }
+        browser.start(queue: DispatchQueue(label: "org.ratecue.remote.browse"))
+        Thread.sleep(forTimeInterval: seconds)
+        browser.cancel()
+        lock.lock()
+        defer { lock.unlock() }
+        return found
+    }
+
+    /// The address and port behind a helper that was found, for the connection to be made to.
+    /// It is learned by opening a plain connection to the service and closing it unused.
+    public static func resolve(_ helper: Found, within seconds: Double = 3) -> (host: String, port: UInt16)? {
+        let connection = NWConnection(to: helper.endpoint, using: .tcp)
+        let done = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var answer: (host: String, port: UInt16)?
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                if case let .hostPort(host, port)? = connection.currentPath?.remoteEndpoint {
+                    var text = "\(host)"
+                    if let zone = text.firstIndex(of: "%") { text = String(text[..<zone]) }
+                    lock.lock()
+                    answer = (text, port.rawValue)
+                    lock.unlock()
+                }
+                done.signal()
+            case .failed, .waiting: done.signal()
+            default: break
+            }
+        }
+        connection.start(queue: DispatchQueue(label: "org.ratecue.remote.resolve"))
+        _ = done.wait(timeout: .now() + seconds)
+        connection.cancel()
+        lock.lock()
+        defer { lock.unlock() }
+        return answer
+    }
+}
+
+/// A helper this Mac's `remotectl` has paired with, kept as a handset keeps it: the helper's
+/// certificate and this client's token, in a file only this account can read.
+public struct ClientPairing: Codable, Equatable {
+    public let helper: String
+    public let certificate: String
+    public let token: String
+    public let host: String
+    public let port: Int
+
+    public init(helper: String, certificate: String, token: String, host: String, port: Int) {
+        self.helper = helper
+        self.certificate = certificate
+        self.token = token
+        self.host = host
+        self.port = port
+    }
+
+    public static var url: URL { HelperFile.folder.appendingPathComponent("remotectl-pairing.json") }
+
+    public static func read(from url: URL = ClientPairing.url) -> ClientPairing? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(ClientPairing.self, from: $0) }
+    }
+
+    public func write(to url: URL = ClientPairing.url) throws {
+        try HelperFile.writePrivately(try JSONEncoder().encode(self), to: url)
     }
 }

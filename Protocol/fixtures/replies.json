@@ -89,6 +89,13 @@
       }
     }
   },
+  "paired" : {
+    "handset" : "5a1b2c3d",
+    "helper" : "Hi-Fi Mac",
+    "id" : 1,
+    "ok" : true,
+    "token" : "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
   "playlists" : {
     "id" : 8,
     "ok" : true,
@@ -104,6 +111,12 @@
         "trackCount" : 12
       }
     ]
+  },
+  "refusedPairing" : {
+    "error" : "unauthorized",
+    "id" : 1,
+    "message" : "No pairing is open for this.",
+    "ok" : false
   },
   "refusedSearchLimited" : {
     "error" : "searchLimited",

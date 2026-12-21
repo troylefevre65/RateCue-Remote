@@ -46,6 +46,10 @@ import Testing
             "hello": fields(Messages.reply(id: 1, ["helper": "0.1.0", "protocols": [Wire.version], "state": state.json])),
             "state": fields(Messages.reply(id: 2, ["state": state.json])),
             "accepted": fields(Messages.reply(id: 3)),
+            "paired": fields(Messages.reply(id: 1, [
+                "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "helper": "Hi-Fi Mac", "handset": "5a1b2c3d"
+            ])),
+            "refusedPairing": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "No pairing is open for this."))),
             "searchSongs": fields(Messages.reply(id: 4, ["results": [ResultItem(track: takeFive).json]])),
             "searchAlbums": fields(Messages.reply(id: 5, ["results": [
                 ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json
@@ -90,7 +94,8 @@ import Testing
                 request: 7, stage: .failed(.musicDidNotStart),
                 reason: RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
             )),
-            "bye": fields(Messages.event("bye", ["reason": "stopping"]))
+            "bye": fields(Messages.event("bye", ["reason": "stopping"])),
+            "byeRemoved": fields(Messages.event("bye", ["reason": "removed"]))
         ]
     }
 

@@ -105,8 +105,9 @@ public final class HelperRuntime: RemoteBackend {
 
     public func handle(_ request: Request, id: Int, client: Int, reply: @escaping (String) -> Void) {
         switch request {
-        case .hello:
-            reply(Messages.reply(id: id))
+        case .hello, .pair, .openPairing, .pairingState, .handsets, .forget:
+            // The server answers these itself: they are about who may connect, not about Music.
+            reply(Messages.failure(id: id, RemoteError(.badRequest, "That request is not for here.")))
         case .state:
             reply(Messages.reply(id: id, ["state": currentState()]))
         case let .transport(action):

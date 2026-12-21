@@ -14,6 +14,7 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicNotRunning, musicRefused, musicTimeout, musicVolumeZero, musicNotResponding
     case searchUnavailable, searchLimited, notStreamable
     case wrongTrack, playFailed, replaced, volumeLocked
+    case tooManyHandsets
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -86,6 +87,9 @@ public enum SearchScope: String, Equatable, Sendable { case catalog, library }
 public enum SearchKind: String, Equatable, Sendable { case songs, albums }
 
 public enum Request: Equatable, Sendable {
+    /// From a handset that is not paired yet: the secret from the QR code or the typed code, and the
+    /// name to list the handset under.
+    case pair(offered: String, name: String)
     case hello(token: String, version: Int, app: String)
     case state
     case transport(TransportAction)
@@ -95,6 +99,20 @@ public enum Request: Equatable, Sendable {
     case play(ItemReference)
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
+
+    // From the helper's own Mac only: what the person at the Mac does.
+    case openPairing
+    case pairingState
+    case handsets
+    case forget(handset: String)
+
+    /// True for the requests only the helper's own Mac may send.
+    public var isForTheMacOnly: Bool {
+        switch self {
+        case .openPairing, .pairingState, .handsets, .forget: true
+        default: false
+        }
+    }
 }
 
 /// One line of a search answer, an album's track list or the playlists: what the handset shows, and
@@ -181,6 +199,19 @@ public enum Messages {
         }
         guard let type = fields["type"] as? String else { return bad("The request has no type.") }
         switch type {
+        case "pair":
+            let offered = (fields["secret"] as? String) ?? (fields["code"] as? String) ?? ""
+            guard PairingWindow.isSecret(offered) || PairingWindow.isCode(offered) else { return bad("pair needs a secret or a code.") }
+            return .success((id, .pair(offered: offered, name: String((fields["name"] as? String ?? "").prefix(60)))))
+        case "pairingOpen": return .success((id, .openPairing))
+        case "pairingState": return .success((id, .pairingState))
+        case "handsets": return .success((id, .handsets))
+        case "forget":
+            guard let handset = fields["handset"] as? String, handset.count == 8,
+                  handset.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else {
+                return bad("forget needs a handset's identifier.")
+            }
+            return .success((id, .forget(handset: handset)))
         case "hello":
             guard let token = fields["token"] as? String, let version = integer(fields["protocol"]) else {
                 return bad("hello needs a token and a protocol.")
@@ -296,7 +327,7 @@ public enum Messages {
         return number.doubleValue
     }
 
-    static func stamp(_ date: Date) -> String {
+    public static func stamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.string(from: date)

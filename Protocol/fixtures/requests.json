@@ -1,23 +1,145 @@
 {
-  "hello": {"type": "hello", "id": 1, "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "protocol": 0, "app": "0.1.0 (1)"},
-  "state": {"type": "state", "id": 2},
-  "transportPlay": {"type": "transport", "id": 3, "action": "play"},
-  "transportPause": {"type": "transport", "id": 4, "action": "pause"},
-  "transportPlayPause": {"type": "transport", "id": 5, "action": "playpause"},
-  "transportNext": {"type": "transport", "id": 6, "action": "next"},
-  "transportBack": {"type": "transport", "id": 7, "action": "back"},
-  "transportPrevious": {"type": "transport", "id": 8, "action": "previous"},
-  "transportSeek": {"type": "transport", "id": 9, "action": "seek", "position": 61.5},
-  "searchCatalogSongs": {"type": "search", "id": 10, "text": "take five", "scope": "catalog", "kind": "songs", "limit": 25},
-  "searchCatalogAlbums": {"type": "search", "id": 11, "text": "time out", "scope": "catalog", "kind": "albums", "limit": 25},
-  "searchLibrary": {"type": "search", "id": 12, "text": "blue", "scope": "library", "kind": "songs"},
-  "album": {"type": "album", "id": 13, "album": {"source": "catalog", "albumId": 193085545}},
-  "playlists": {"type": "playlists", "id": 14},
-  "playCatalogAlbum": {"type": "play", "id": 15, "item": {"source": "catalog", "albumId": 193085545}},
-  "playCatalogTrack": {"type": "play", "id": 16, "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}},
-  "playLibraryTrack": {"type": "play", "id": 17, "item": {"source": "library", "libraryId": "D1713CFD2CF13A31"}},
-  "playPlaylist": {"type": "play", "id": 18, "item": {"source": "playlist", "playlistId": "00000000000000AB"}},
-  "artwork": {"type": "artwork", "id": 19, "ref": "track-13976", "size": 600},
-  "musicVolume": {"type": "musicVolume", "id": 20, "percent": 100},
-  "withAFieldOfALaterVersion": {"type": "state", "id": 21, "notKnownYet": true}
+  "hello": {
+    "type": "hello",
+    "id": 1,
+    "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "protocol": 0,
+    "app": "0.1.0 (1)"
+  },
+  "state": {
+    "type": "state",
+    "id": 2
+  },
+  "transportPlay": {
+    "type": "transport",
+    "id": 3,
+    "action": "play"
+  },
+  "transportPause": {
+    "type": "transport",
+    "id": 4,
+    "action": "pause"
+  },
+  "transportPlayPause": {
+    "type": "transport",
+    "id": 5,
+    "action": "playpause"
+  },
+  "transportNext": {
+    "type": "transport",
+    "id": 6,
+    "action": "next"
+  },
+  "transportBack": {
+    "type": "transport",
+    "id": 7,
+    "action": "back"
+  },
+  "transportPrevious": {
+    "type": "transport",
+    "id": 8,
+    "action": "previous"
+  },
+  "transportSeek": {
+    "type": "transport",
+    "id": 9,
+    "action": "seek",
+    "position": 61.5
+  },
+  "searchCatalogSongs": {
+    "type": "search",
+    "id": 10,
+    "text": "take five",
+    "scope": "catalog",
+    "kind": "songs",
+    "limit": 25
+  },
+  "searchCatalogAlbums": {
+    "type": "search",
+    "id": 11,
+    "text": "time out",
+    "scope": "catalog",
+    "kind": "albums",
+    "limit": 25
+  },
+  "searchLibrary": {
+    "type": "search",
+    "id": 12,
+    "text": "blue",
+    "scope": "library",
+    "kind": "songs"
+  },
+  "album": {
+    "type": "album",
+    "id": 13,
+    "album": {
+      "source": "catalog",
+      "albumId": 193085545
+    }
+  },
+  "playlists": {
+    "type": "playlists",
+    "id": 14
+  },
+  "playCatalogAlbum": {
+    "type": "play",
+    "id": 15,
+    "item": {
+      "source": "catalog",
+      "albumId": 193085545
+    }
+  },
+  "playCatalogTrack": {
+    "type": "play",
+    "id": 16,
+    "item": {
+      "source": "catalog",
+      "albumId": 193085545,
+      "trackId": 193085790
+    }
+  },
+  "playLibraryTrack": {
+    "type": "play",
+    "id": 17,
+    "item": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31"
+    }
+  },
+  "playPlaylist": {
+    "type": "play",
+    "id": 18,
+    "item": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    }
+  },
+  "artwork": {
+    "type": "artwork",
+    "id": 19,
+    "ref": "track-13976",
+    "size": 600
+  },
+  "musicVolume": {
+    "type": "musicVolume",
+    "id": 20,
+    "percent": 100
+  },
+  "withAFieldOfALaterVersion": {
+    "type": "state",
+    "id": 21,
+    "notKnownYet": true
+  },
+  "pairBySecret": {
+    "type": "pair",
+    "id": 1,
+    "secret": "0123456789abcdef0123456789abcdef",
+    "name": "Living room remote"
+  },
+  "pairByCode": {
+    "type": "pair",
+    "id": 1,
+    "code": "123456",
+    "name": "Living room remote"
+  }
 }

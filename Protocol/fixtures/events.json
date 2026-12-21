@@ -3,6 +3,10 @@
     "reason" : "stopping",
     "type" : "bye"
   },
+  "byeRemoved" : {
+    "reason" : "removed",
+    "type" : "bye"
+  },
   "playFailed" : {
     "message" : "Music started another album than the one chosen. Music is on \"So What\" from \"Kind of Blue\".",
     "playingInstead" : {

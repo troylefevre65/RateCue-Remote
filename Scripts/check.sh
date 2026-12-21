@@ -11,8 +11,11 @@ if [ "$(uname -s)" != Darwin ]; then
     exit 1
 fi
 
+plutil -lint ../Packaging/Info.plist ../Packaging/Helper.entitlements > /dev/null
 swift build
 swift test
 bin=$(swift build --show-bin-path)
 "$bin/remotectl" --help > /dev/null
-"$bin/ratecue-remote-helper" --version > /dev/null
+# The helper says the version its package says.
+version=$(plutil -extract CFBundleShortVersionString raw -o - ../Packaging/Info.plist)
+test "$("$bin/ratecue-remote-helper" --version)" = "ratecue-remote-helper $version"

@@ -3,8 +3,8 @@ import Foundation
 import Network
 import RemoteCore
 
-/// What the server hands on: everything but the connections themselves. Each method is called on
-/// the server's queue.
+/// What the server hands on: everything but the connections and who may use them. Each method is
+/// called on the server's queue.
 public protocol RemoteBackend: AnyObject {
     func handle(_ request: Request, id: Int, client: Int, reply: @escaping (String) -> Void)
     /// Hands `reply` the state for the answer to `hello`, read afresh when none is at hand.
@@ -12,61 +12,105 @@ public protocol RemoteBackend: AnyObject {
     func clientsChanged(count: Int)
 }
 
-/// The helper's listener: WebSocket connections that speak the protocol's subprotocol and begin
-/// with a `hello` carrying the token.
+/// The helper's listener: TLS connections that speak the protocol's WebSocket subprotocol and begin
+/// with `pair` or `hello`.
 ///
-/// It listens on the loopback address only, so that nothing but this Mac can reach it. That is the
-/// specification's rule for a helper that has no pairing and no encryption yet.
+/// Every connection is encrypted with the helper's own certificate. An address that is not this Mac
+/// or the home network is refused before anything is read. Until `hello` carries a token the helper
+/// knows, the only other thing answered is `pair`, and that only while the person at the Mac has a
+/// pairing open.
 public final class RemoteServer {
-    public static let helperVersion = "0.1.0"
+    public static let helperVersion = "0.2.0"
+    public static let serviceType = "_ratecue-remote._tcp"
     static let mostClients = 8
+    static let mostStrangers = 4
     static let helloWithin = 5.0
     static let pingEvery = 15.0
     static let silentFor = 45.0
 
-    private final class Session {
-        let connection: NWConnection
-        var authorized = false
-        var lastHeard = ProcessInfo.processInfo.systemUptime
-        let opened = ProcessInfo.processInfo.systemUptime
-        init(_ connection: NWConnection) { self.connection = connection }
+    public enum Reach {
+        /// 127.0.0.1 only: nothing but this Mac can connect.
+        case thisMacOnly
+        /// Every interface, advertised on the local network under this name.
+        case homeNetwork(name: String)
     }
 
-    private let token: String
+    private final class Session {
+        let connection: NWConnection
+        let scope: PeerScope
+        var who: Gatekeeper.Who?
+        var lastHeard = ProcessInfo.processInfo.systemUptime
+        let opened = ProcessInfo.processInfo.systemUptime
+        init(_ connection: NWConnection, scope: PeerScope) {
+            self.connection = connection
+            self.scope = scope
+        }
+    }
+
     private let queue: DispatchQueue
+    private let identity: HelperIdentity
+    private var gatekeeper: Gatekeeper
     public weak var backend: (any RemoteBackend)?
     private var listener: NWListener?
+    private var port: UInt16 = 0
     private var sessions: [Int: Session] = [:]
     private var nextClient = 1
     private var timer: DispatchSourceTimer?
-    /// Called on the queue with a line for the helper's own log. It carries no search text.
-    public var log: (String) -> Void = { _ in }
 
-    public init(token: String, queue: DispatchQueue) {
-        self.token = token
+    /// Called on the queue with a line for the helper's own log. It carries no token and no search text.
+    public var log: (String) -> Void = { _ in }
+    /// Called on the queue when the list of handsets has changed, to keep it.
+    public var handsetsChanged: (HandsetList) -> Void = { _ in }
+    /// Where a connection comes from. The tests replace it, since every test connection is from this Mac.
+    public var scope: (NWEndpoint) -> PeerScope = RemoteServer.scope(of:)
+    /// Makes a new token: 256 random bits. The tests replace it.
+    public var newToken: () throws -> String = { try HelperFile.newToken() }
+
+    public init(identity: HelperIdentity, gatekeeper: Gatekeeper, queue: DispatchQueue) {
+        self.identity = identity
+        self.gatekeeper = gatekeeper
         self.queue = queue
     }
 
-    /// Starts listening on 127.0.0.1 and returns the port. Port 0 lets the system choose one.
-    public func start(port: UInt16 = 0) throws -> UInt16 {
+    /// Starts listening and returns the port. Port 0 lets the system choose one.
+    public func start(port: UInt16 = 0, reach: Reach) throws -> UInt16 {
         let webSocket = NWProtocolWebSocket.Options()
         webSocket.autoReplyPing = true
         webSocket.maximumMessageSize = Wire.longestRequest
         webSocket.setClientRequestHandler(queue) { subprotocols, headers in
             // A web page is not a handset: a browser always sends Origin, and a handset never does.
             let fromBrowser = headers.contains { $0.name.lowercased() == "origin" }
+            if ProcessInfo.processInfo.environment["RATECUE_REMOTE_DEBUG"] == "1" {
+                FileHandle.standardError.write(Data("remote server: subprotocols \(subprotocols), headers \(headers.map { "\($0.name): \($0.value)" })\n".utf8))
+            }
             guard !fromBrowser, subprotocols.contains(Wire.subprotocol) else {
                 return NWProtocolWebSocket.Response(status: .reject, subprotocol: nil)
             }
             return NWProtocolWebSocket.Response(status: .accept, subprotocol: Wire.subprotocol)
         }
-        let parameters = NWParameters.tcp
+        let tls = NWProtocolTLS.Options()
+        guard let ours = sec_identity_create(identity.identity) else { throw NWError.posix(.EINVAL) }
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, ours)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
         parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port) ?? .any)
         parameters.allowLocalEndpointReuse = true
-        parameters.acceptLocalOnly = true
 
-        let listener = try NWListener(using: parameters)
+        let wanted = NWEndpoint.Port(rawValue: port) ?? .any
+        let listener: NWListener
+        switch reach {
+        case .thisMacOnly:
+            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: wanted)
+            parameters.acceptLocalOnly = true
+            listener = try NWListener(using: parameters)
+        case let .homeNetwork(name):
+            listener = try NWListener(using: parameters, on: wanted)
+            var record = NWTXTRecord()
+            record["v"] = String(Wire.version)
+            record["id"] = String(identity.fingerprint.prefix(16))
+            listener.service = NWListener.Service(name: name, type: Self.serviceType, domain: nil, txtRecord: record)
+        }
+
         let ready = DispatchSemaphore(value: 0)
         var failure: NWError?
         listener.stateUpdateHandler = { state in
@@ -85,6 +129,7 @@ public final class RemoteServer {
             throw failure ?? NWError.posix(.ETIMEDOUT)
         }
         self.listener = listener
+        self.port = assigned
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
@@ -94,9 +139,9 @@ public final class RemoteServer {
         return assigned
     }
 
-    /// Sends an event to every handset that has said hello.
+    /// Sends an event to every client that has said hello.
     public func broadcast(_ text: String) {
-        for (client, session) in sessions where session.authorized { send(text, to: client) }
+        for (client, session) in sessions where session.who != nil { send(text, to: client) }
     }
 
     public func send(_ text: String, to client: Int) {
@@ -106,7 +151,7 @@ public final class RemoteServer {
         session.connection.send(content: Data(text.utf8), contentContext: context, isComplete: true, completion: .idempotent)
     }
 
-    /// Tells every handset the helper is going, and stops listening.
+    /// Tells every client the helper is going, and stops listening.
     public func stop(reason: String = "stopping") {
         broadcast(Messages.event("bye", ["reason": reason]))
         timer?.cancel()
@@ -114,18 +159,31 @@ public final class RemoteServer {
         for client in Array(sessions.keys) { drop(client, after: 0.2) }
     }
 
-    public var clientCount: Int { sessions.values.filter(\.authorized).count }
+    public var clientCount: Int { sessions.values.filter { $0.who != nil }.count }
+
+    /// Where a connection comes from, by the address it has.
+    public static func scope(of endpoint: NWEndpoint) -> PeerScope {
+        guard case let .hostPort(host, _) = endpoint else { return .outside }
+        switch host {
+        case let .ipv4(address): return PeerScope.classify("\(address)")
+        case let .ipv6(address): return PeerScope.classify("\(address)")
+        default: return .outside
+        }
+    }
 
     // MARK: Connections
 
     private func accept(_ connection: NWConnection) {
-        guard sessions.count < Self.mostClients else {
+        let from = scope(connection.endpoint)
+        let strangers = sessions.values.filter { $0.who == nil }.count
+        guard from != .outside, sessions.count < Self.mostClients, strangers < Self.mostStrangers else {
+            if from == .outside { log("A connection from outside the home network was refused.") }
             connection.cancel()
             return
         }
         let client = nextClient
         nextClient += 1
-        sessions[client] = Session(connection)
+        sessions[client] = Session(connection, scope: from)
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
             case .failed, .cancelled: self?.forget(client)
@@ -152,7 +210,7 @@ public final class RemoteServer {
             case .close?:
                 self.forget(client)
                 return
-            default: break  // pings are answered by the framework; pongs only say the handset is there
+            default: break  // pings are answered by the framework; pongs only say the client is there
             }
             self.receive(client)
         }
@@ -163,52 +221,149 @@ public final class RemoteServer {
         switch Messages.decode(text) {
         case let .failure(unreadable):
             send(Messages.failure(id: unreadable.id, unreadable.error), to: client)
-            if !session.authorized { drop(client, after: 0.2) }
+            if session.who == nil { drop(client, after: 0.2) }
         case let .success((id, request)):
-            if case let .hello(offered, version, app) = request {
-                guard Self.same(offered, token) else {
-                    send(Messages.failure(id: id, RemoteError(.unauthorized, "The helper does not know this handset.")), to: client)
-                    drop(client, after: 0.2)
+            switch request {
+            case let .pair(offered, name):
+                pair(offered: offered, name: name, id: id, client: client, session: session)
+            case let .hello(token, version, app):
+                hello(token: token, version: version, app: app, id: id, client: client, session: session)
+            default:
+                guard let who = session.who else {
+                    refuse(id, client, RemoteError(.unauthorized, "Say hello first."))
                     return
                 }
-                guard version == Wire.version else {
-                    send(Messages.failure(id: id, RemoteError(.unsupportedProtocol, "The helper speaks protocol \(Wire.version).")), to: client)
-                    drop(client, after: 0.2)
-                    return
-                }
-                session.authorized = true
-                log("A handset said hello (\(app.prefix(40))). \(clientCount) connected.")
-                backend?.clientsChanged(count: clientCount)
-                let answer: ([String: Any]) -> Void = { [weak self] state in
-                    self?.queue.async {
-                        self?.send(Messages.reply(id: id, [
-                            "helper": Self.helperVersion, "protocols": [Wire.version], "state": state
-                        ]), to: client)
+                if request.isForTheMacOnly {
+                    guard who == .thisMac else {
+                        send(Messages.failure(id: id, RemoteError(.unauthorized, "That is done at the Mac.")), to: client)
+                        return
                     }
+                    atTheMac(request, id: id, client: client)
+                    return
                 }
-                if let backend { backend.greet(reply: answer) } else { answer([:]) }
-                return
-            }
-            guard session.authorized else {
-                send(Messages.failure(id: id, RemoteError(.unauthorized, "Say hello first.")), to: client)
-                drop(client, after: 0.2)
-                return
-            }
-            backend?.handle(request, id: id, client: client) { [weak self] answer in
-                self?.queue.async { self?.send(answer, to: client) }
+                backend?.handle(request, id: id, client: client) { [weak self] answer in
+                    self?.queue.async { self?.send(answer, to: client) }
+                }
             }
         }
+    }
+
+    private func hello(token: String, version: Int, app: String, id: Int, client: Int, session: Session) {
+        guard let who = gatekeeper.admit(token: token, from: session.scope) else {
+            refuse(id, client, RemoteError(.unauthorized, "The helper does not know this handset."))
+            return
+        }
+        guard version == Wire.version else {
+            refuse(id, client, RemoteError(.unsupportedProtocol, "The helper speaks protocol \(Wire.version)."))
+            return
+        }
+        session.who = who
+        switch who {
+        case .thisMac: log("A client on this Mac said hello (\(app.prefix(40))). \(clientCount) connected.")
+        case let .handset(handset): log("The handset \"\(handset.name)\" said hello (\(app.prefix(40))). \(clientCount) connected.")
+        }
+        backend?.clientsChanged(count: clientCount)
+        let answer: ([String: Any]) -> Void = { [weak self] state in
+            self?.queue.async {
+                self?.send(Messages.reply(id: id, [
+                    "helper": Self.helperVersion, "protocols": [Wire.version], "state": state
+                ]), to: client)
+            }
+        }
+        if let backend { backend.greet(reply: answer) } else { answer([:]) }
+    }
+
+    private func pair(offered: String, name: String, id: Int, client: Int, session: Session) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard gatekeeper.pairingIsOpen(at: now), let token = try? newToken() else {
+            refuse(id, client, RemoteError(.unauthorized, "No pairing is open for this."))
+            return
+        }
+        switch gatekeeper.pair(offered: offered, name: name, token: token, from: session.scope, at: now, date: Date()) {
+        case let .success(handset):
+            handsetsChanged(gatekeeper.handsets)
+            log("Paired the handset \"\(handset.name)\" (\(handset.id)).")
+            send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
+        case let .failure(error):
+            if !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
+            refuse(id, client, error)
+        }
+    }
+
+    /// What the person at the Mac asks through the helper's own commands.
+    private func atTheMac(_ request: Request, id: Int, client: Int) {
+        let now = ProcessInfo.processInfo.systemUptime
+        switch request {
+        case .openPairing:
+            guard let secret = try? newToken() else {
+                send(Messages.failure(id: id, RemoteError(.playFailed, "No random numbers could be had.")), to: client)
+                return
+            }
+            let code = String(format: "%06d", UInt32.random(in: 0..<1_000_000))
+            let window = gatekeeper.openPairing(code: code, secret: String(secret.prefix(32)), at: now)
+            log("A pairing was opened at the Mac, for \(Int(PairingWindow.lifetime)) seconds.")
+            send(Messages.reply(id: id, pairingFields(window, now: now)), to: client)
+        case .pairingState:
+            var fields: [String: Any] = ["open": gatekeeper.pairingIsOpen(at: now), "seconds": gatekeeper.window?.secondsLeft(at: now) ?? 0]
+            if let paired = gatekeeper.lastPaired { fields["paired"] = ["id": paired.id, "name": paired.name] }
+            send(Messages.reply(id: id, fields), to: client)
+        case .handsets:
+            let connected = Set(sessions.values.compactMap { session -> String? in
+                if case let .handset(handset)? = session.who { return handset.id }
+                return nil
+            })
+            send(Messages.reply(id: id, ["handsets": gatekeeper.handsets.handsets.map { handset in
+                ["id": handset.id, "name": handset.name, "pairedAt": Messages.stamp(handset.pairedAt), "connected": connected.contains(handset.id)] as [String: Any]
+            }]), to: client)
+        case let .forget(handsetID):
+            guard gatekeeper.forget(id: handsetID) else {
+                send(Messages.failure(id: id, RemoteError(.badRequest, "No handset has that identifier.")), to: client)
+                return
+            }
+            handsetsChanged(gatekeeper.handsets)
+            log("The handset \(handsetID) was removed at the Mac.")
+            // A handset that was removed is told so, and its connections are closed.
+            for (other, session) in sessions {
+                if case let .handset(handset)? = session.who, handset.id == handsetID {
+                    send(Messages.event("bye", ["reason": "removed"]), to: other)
+                    drop(other, after: 0.2)
+                }
+            }
+            send(Messages.reply(id: id), to: client)
+        default: break
+        }
+    }
+
+    private func pairingFields(_ window: PairingWindow, now: Double) -> [String: Any] {
+        let hosts = LocalAddresses.ipv4()
+        var fields: [String: Any] = [
+            "code": window.code, "seconds": window.secondsLeft(at: now), "certificate": identity.fingerprint,
+            "check": Fingerprint.checkNumber(forCertificate: identity.fingerprint), "port": Int(port), "hosts": hosts
+        ]
+        if let host = hosts.first {
+            fields["link"] = PairingLink(host: host, port: Int(port), certificate: identity.fingerprint, secret: window.secret).text
+        }
+        return fields
+    }
+
+    private func helperName() -> String {
+        listener?.service?.name ?? Host.current().localizedName ?? "RateCue Remote helper"
+    }
+
+    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError) {
+        send(Messages.failure(id: id, error), to: client)
+        drop(client, after: 0.2)
     }
 
     /// Once a second: close what has not said hello in time or has gone silent, and ping the rest.
     private func tend() {
         let now = ProcessInfo.processInfo.systemUptime
         for (client, session) in sessions {
-            if !session.authorized, now - session.opened > Self.helloWithin {
+            if session.who == nil, now - session.opened > Self.helloWithin {
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
                 drop(client, after: 0)
-            } else if session.authorized, Int(now - session.opened) % Int(Self.pingEvery) == 0, now - session.opened >= 1 {
+            } else if session.who != nil, Int(now - session.opened) % Int(Self.pingEvery) == 0, now - session.opened >= 1 {
                 let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
                 let context = NWConnection.ContentContext(identifier: "ping", metadata: [metadata])
                 session.connection.send(content: Data(), contentContext: context, isComplete: true, completion: .idempotent)
@@ -226,16 +381,9 @@ public final class RemoteServer {
     private func forget(_ client: Int) {
         guard let session = sessions.removeValue(forKey: client) else { return }
         session.connection.cancel()
-        if session.authorized {
-            log("A handset left. \(clientCount) connected.")
+        if session.who != nil {
+            log("A client left. \(clientCount) connected.")
             backend?.clientsChanged(count: clientCount)
         }
-    }
-
-    /// Compares two tokens in a time that does not depend on where they differ.
-    static func same(_ a: String, _ b: String) -> Bool {
-        let x = Array(a.utf8), y = Array(b.utf8)
-        guard x.count == y.count, !x.isEmpty else { return false }
-        return zip(x, y).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
     }
 }

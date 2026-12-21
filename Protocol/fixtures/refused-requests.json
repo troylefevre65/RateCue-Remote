@@ -1,18 +1,100 @@
 {
-  "noId": {"type": "state"},
-  "idIsText": {"type": "state", "id": "7"},
-  "noType": {"id": 7},
-  "unknownType": {"type": "dance", "id": 7},
-  "unknownAction": {"type": "transport", "id": 7, "action": "eject"},
-  "seekWithoutPosition": {"type": "transport", "id": 7, "action": "seek"},
-  "seekBeforeTheStart": {"type": "transport", "id": 7, "action": "seek", "position": -1},
-  "searchWithNoText": {"type": "search", "id": 7, "text": "  "},
-  "searchLibraryForAlbums": {"type": "search", "id": 7, "text": "blue", "scope": "library", "kind": "albums"},
-  "albumOfTheLibrary": {"type": "album", "id": 7, "album": {"source": "library", "libraryId": "D1713CFD2CF13A31"}},
-  "playWithNoItem": {"type": "play", "id": 7},
-  "playAStation": {"type": "play", "id": 7, "item": {"source": "station", "id": "ra.978194965"}},
-  "playWithABuiltReference": {"type": "play", "id": 7, "item": {"source": "library", "libraryId": "D1713CFD2CF13A31\" of playlist 1"}},
-  "playAlbumZero": {"type": "play", "id": 7, "item": {"source": "catalog", "albumId": 0}},
-  "volumeAbove100": {"type": "musicVolume", "id": 7, "percent": 101},
-  "helloWithoutProtocol": {"type": "hello", "id": 1, "token": "abc"}
+  "noId": {
+    "type": "state"
+  },
+  "idIsText": {
+    "type": "state",
+    "id": "7"
+  },
+  "noType": {
+    "id": 7
+  },
+  "unknownType": {
+    "type": "dance",
+    "id": 7
+  },
+  "unknownAction": {
+    "type": "transport",
+    "id": 7,
+    "action": "eject"
+  },
+  "seekWithoutPosition": {
+    "type": "transport",
+    "id": 7,
+    "action": "seek"
+  },
+  "seekBeforeTheStart": {
+    "type": "transport",
+    "id": 7,
+    "action": "seek",
+    "position": -1
+  },
+  "searchWithNoText": {
+    "type": "search",
+    "id": 7,
+    "text": "  "
+  },
+  "searchLibraryForAlbums": {
+    "type": "search",
+    "id": 7,
+    "text": "blue",
+    "scope": "library",
+    "kind": "albums"
+  },
+  "albumOfTheLibrary": {
+    "type": "album",
+    "id": 7,
+    "album": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31"
+    }
+  },
+  "playWithNoItem": {
+    "type": "play",
+    "id": 7
+  },
+  "playAStation": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "station",
+      "id": "ra.978194965"
+    }
+  },
+  "playWithABuiltReference": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31\" of playlist 1"
+    }
+  },
+  "playAlbumZero": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "catalog",
+      "albumId": 0
+    }
+  },
+  "volumeAbove100": {
+    "type": "musicVolume",
+    "id": 7,
+    "percent": 101
+  },
+  "helloWithoutProtocol": {
+    "type": "hello",
+    "id": 1,
+    "token": "abc"
+  },
+  "pairWithNeitherSecretNorCode": {
+    "type": "pair",
+    "id": 1,
+    "name": "Living room remote"
+  },
+  "pairWithAShortCode": {
+    "type": "pair",
+    "id": 1,
+    "code": "12345"
+  }
 }

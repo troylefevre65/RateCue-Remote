@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestones M1 and M2 were run the same day: the helper and `remotectl` exist and speak the protocol to each other on one Mac. Nothing reaches a network yet, and there is no handset app.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. It has not been installed on the Hi-Fi Mac, no second device has connected to it, and there is no handset app.
 
 ## What this rests on
 
@@ -107,6 +107,25 @@ Bonjour, the certificate, pairing, tokens, the list of handsets, and the launch 
 
 Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-Fi Mac, and an unpaired one gets nothing.
 
+**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part is still to do, so the milestone is not ended.
+
+- **The helper listened on every interface, port 47826, over TLS,** with a certificate of its own that it made with the system's `openssl` and keeps in files only its account can read. The system's `openssl` and `curl` both completed a handshake with it.
+- **`remotectl` found it by Bonjour,** by the first 16 digits of its certificate's SHA-256.
+- **Pairing by the typed code:** `remotectl` found the helper, paired, and showed the same check number as the Mac, 6 digits of 6.
+- **Pairing by the link the QR code holds:** `remotectl` connected to the Mac's network address, accepted only the certificate the link named, and paired.
+- **As a paired client, over the network address:** the state, a transport command and a search were answered. The four requests of the person at the Mac were refused.
+- **Removed at the Mac, the client was refused** at its next connection.
+- **105 tests pass.** 78 are from records, among them the pairing window, the list of handsets and which addresses are served. 27 run the helper over a real encrypted connection with a stand-in for Music, among them a pairing used twice, five wrong codes, the Mac's own token used from elsewhere, a client that expects another certificate, and a handset removed while connected.
+- **Packaged:** `Packaging/build-helper.sh` makes the helper a small background app, and `Packaging/install.sh` writes its launch agent. The build was run. The install was run only with `--dry-run`.
+
+Not done, and why the milestone is open:
+
+- **The launch agent has been installed nowhere.** Whether macOS asks for control of Music and for the local network as [the installation guide](INSTALL.md) says, for an app started at login, is not known.
+- **No second device has connected.** Every connection so far came from the Mac the helper ran on, to its own network address.
+- **The Hi-Fi Mac.** `remotectl` here, paired, controlling Music there.
+- **A firewall that is on.** The development Mac's is off.
+- **The QR code read by a camera.** It was drawn and its link used as text.
+
 ### M4. The Hi-Fi
 
 The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.
@@ -162,7 +181,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Search:** nothing found; many found; text with accents and punctuation; the service slow, failing, and limiting.
 - **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
-- **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network.
+- **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
 - **Recovery:** the helper restarted; Music restarted; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back.
 
 ## Risks
@@ -173,7 +192,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 4. **Apple's search service.** It is a public service for finding store items, not an Apple Music interface. By Apple's own description, as recalled and to be confirmed, it allows about 20 searches a minute. An album's order there may differ from Music's.
 5. **Consent and signing.** macOS ties the permission to control Music to the helper's signature. A helper signed differently at each build is asked again. The Hi-Fi Mac holds the signing identity RateCue uses.
 6. **The old phone.** Its Android version sets what the app can be built with, and its battery was not made to sit on a charger for years.
-7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac.
+7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac. The helper is packaged as an app so that macOS has a name and a reason to show. Whether an app started at login by a launch agent is asked at all, and not silently refused, is the first thing to learn on the Hi-Fi Mac.
 8. **The big screen.** A link makes Music's window show the album. Whether that suits the screen Remote Buddy uses is not known. In M1 the link did not bring Music to the front.
 9. **The state Music does not come out of.** Seen twice in M1, after a station link and after a library playlist that reported 0 tracks. A helper that causes it, or does not notice it, leaves the listener with a remote that does nothing. The helper offers neither until they are understood, checks for the state before each play, and knows the one way out that worked.
 10. **A track that does not sound.** Once in 22 runs the chosen track was current and its position stayed at 0 for 10 seconds. Why is not known.
@@ -198,5 +217,5 @@ Decision 5 blocks M5. The rest can wait for the milestone that needs them.
 
 ## What is needed
 
-- **For M3 and M4:** a session, or the owner, on the Hi-Fi Mac.
+- **To end M3, and for M4:** a session, or the owner, on the Hi-Fi Mac, following [INSTALL.md](INSTALL.md).
 - **For M5:** Android Studio on a Mac, installed by the owner, and the phone with its developer options on.
