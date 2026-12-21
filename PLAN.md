@@ -158,6 +158,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **900 connections, each sending a command to a stopped Music:** none failed, and the helper's memory was 27, 26 and 23 MB after each 300, with 40 MB resident.
 - **Held still for 60 seconds with a client connected:** the helper logged the gap, kept the client, and went on telling it of changes.
 - **A second helper started beside the first was refused.**
+- **Twenty minutes with a client connected throughout** and a state request over a new connection every ten seconds, Music stopped: none of the 120 requests failed. The helper's memory was 19 MB at every minute, as Activity Monitor counts it, and 34.1 to 34.4 MB resident. It held 27 open files throughout. It used 2.15 s of processor in the 20 minutes, 0.18% of a core.
 - **117 tests pass,** 83 from records and 34 over a real encrypted connection.
 
 **Not tried:**
@@ -166,7 +167,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **A listener that fails.** Nothing here made one fail, so the helper ending and being started again has not been seen.
 - **The slow first answer, with the change.** It happened once, before the change, and not again after.
 - **Music's volume at 0 and the state it does not come out of, against the real Music.**
-- **Hours.** The helper has not been left running for longer than these runs took.
+- **Hours, and Music playing.** The longest run was 20 minutes, with Music stopped. While Music plays the helper asks it a question a second, and that has not been run for longer than a few seconds at a time since M1's 45.
 
 ### M4. The Hi-Fi
 
