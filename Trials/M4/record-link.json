@@ -1,0 +1,775 @@
+{
+  "endedAt" : "2026-12-21T18:57:45Z",
+  "libraryAfter" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "libraryBefore" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "listenSeconds" : 4,
+  "looksThatMissedMusic" : 0,
+  "macOS" : "Version 27.3 (Build 26C62)",
+  "music" : "1.7.3",
+  "rateCueRunning" : true,
+  "rateCueSwitchesDevice" : true,
+  "results" : [
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 4.453000068664551,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 6781023399,
+        "albumTracks" : 12,
+        "artist" : "Queen",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "late in the album",
+        "number" : 7,
+        "request" : {
+          "album" : "A Night At The Opera",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6781023399?i=6781023657"
+          },
+          "skips" : 10,
+          "title" : "Bohemian Rhapsody"
+        },
+        "term" : "Bohemian Rhapsody Queen A Night at the Opera",
+        "trackID" : 6781023657,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "A Night At The Opera",
+          "artist" : "Queen",
+          "databaseID" : 17457,
+          "duration" : 354,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55128",
+          "title" : "Bohemian Rhapsody"
+        },
+        "linkRetried" : true,
+        "otherAlbumPosition" : 0,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 0.83322970836889,
+        "secondsToSound" : 7.868918458349071,
+        "secondsTotal" : 12.549759708344936,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 10,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Death On Two Legs (Dedicated To...)",
+          "Lazing On A Sunday Afternoon",
+          "I'm In Love With My Car",
+          "You're My Best Friend",
+          "'39",
+          "Sweet Lady",
+          "Seaside Rendezvous",
+          "The Prophet's Song",
+          "Love Of My Life",
+          "Good Company",
+          "Bohemian Rhapsody"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.002076833276078105,
+      "secondsToRateCueFormat" : 0.0020764999790117145,
+      "startedAt" : "2026-12-21T18:56:27Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 1.82,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.33,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 3.62,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 5.05,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 5.72,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 12.55,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 4.546999931335449,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1377826053,
+        "albumTracks" : 51,
+        "artist" : "Guns N' Roses",
+        "discs" : 4,
+        "kind" : "track",
+        "note" : "apostrophes",
+        "number" : 8,
+        "request" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1377826053?i=1377826892"
+          },
+          "skips" : 8,
+          "title" : "Sweet Child O' Mine"
+        },
+        "term" : "Sweet Child O' Mine Guns N' Roses",
+        "trackID" : 1377826892,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "artist" : "Guns N' Roses",
+          "databaseID" : 17684,
+          "duration" : 356,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55157",
+          "title" : "Sweet Child O' Mine"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.4404337916057557,
+        "secondsToSound" : 8.227979416609742,
+        "secondsTotal" : 8.382452541729435,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 8,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Welcome To The Jungle",
+          "It's So Easy",
+          "Nightrain",
+          "Out Ta Get Me",
+          "Mr. Brownstone",
+          "Paradise City",
+          "My Michelle",
+          "Think About You",
+          "Sweet Child O' Mine"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0024853332433849573,
+      "secondsToRateCueFormat" : 0.002485124976374209,
+      "startedAt" : "2026-12-21T18:56:45Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 0.41,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.29,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.84,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 8.39,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 4.695000171661377,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 594061854,
+        "albumTracks" : 11,
+        "artist" : "Fleetwood Mac",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 3,
+        "request" : {
+          "album" : "Rumours",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/594061854?i=594061859"
+          },
+          "skips" : 4,
+          "title" : "Go Your Own Way"
+        },
+        "term" : "Go Your Own Way Fleetwood Mac Rumours",
+        "trackID" : 594061859,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Rumours",
+          "artist" : "Fleetwood Mac",
+          "databaseID" : 16634,
+          "duration" : 223,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C5506F",
+          "title" : "Go Your Own Way"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.5002117917174473,
+        "secondsToSound" : 6.6509734583087265,
+        "secondsTotal" : 6.80586924997624,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 4,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Second Hand News",
+          "Dreams",
+          "Never Going Back Again",
+          "Don't Stop",
+          "Go Your Own Way"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0023539583198726177,
+      "secondsToRateCueFormat" : 0.0023537499364465475,
+      "startedAt" : "2026-12-21T18:56:58Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 0.83,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.36,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.9,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.91,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 44.1 kHz / 16-bit for the track skipped to, 8 ms after Music logged the skip…"
+          },
+          {
+            "at" : 5.41,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6.51,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "192 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 3.937999963760376,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1065973975,
+        "albumTracks" : 5,
+        "artist" : "Pink Floyd",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title that is also the album's",
+        "number" : 4,
+        "request" : {
+          "album" : "Wish You Were Here",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1065973975?i=1065973980"
+          },
+          "skips" : 3,
+          "title" : "Wish You Were Here"
+        },
+        "term" : "Wish You Were Here Pink Floyd",
+        "trackID" : 1065973980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Wish You Were Here",
+          "artist" : "Pink Floyd",
+          "databaseID" : 16688,
+          "duration" : 338,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55084",
+          "title" : "Wish You Were Here"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.471482208231464,
+        "secondsToSound" : 5.337106124963611,
+        "secondsTotal" : 5.489494125009514,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 3,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Shine On You Crazy Diamond (Pts. 1-5)",
+          "Welcome to the Machine",
+          "Have a Cigar",
+          "Wish You Were Here"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "192 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0032898333156481385,
+      "secondsToRateCueFormat" : 0.003289500018581748,
+      "startedAt" : "2026-12-21T18:57:11Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 0.52,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.31,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.83,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.5,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 192 kHz / 24-bit from decoder evidence…"
+          },
+          {
+            "at" : 6.21,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 192 kHz / 24-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "192 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 3.759000062942505,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1447486974,
+        "albumTracks" : 11,
+        "artist" : "Sigur Rós",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "accents",
+        "number" : 9,
+        "request" : {
+          "album" : "Takk...",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1447486974?i=1447486980"
+          },
+          "skips" : 2,
+          "title" : "Hoppípolla"
+        },
+        "term" : "Hoppípolla Sigur Rós",
+        "trackID" : 1447486980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Takk...",
+          "artist" : "Sigur Rós",
+          "databaseID" : 17744,
+          "duration" : 268,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55168",
+          "title" : "Hoppípolla"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.6038153333356604,
+        "secondsToSound" : 4.9956003749975935,
+        "secondsTotal" : 5.168077250011265,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Takk...",
+          "Glósóli",
+          "Hoppípolla"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.45494325004983693,
+      "secondsToRateCueFormat" : 0.4549427500460297,
+      "startedAt" : "2026-12-21T18:57:21Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 0.51,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.29,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.99,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.63,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 44.1 kHz / 16-bit from decoder evidence…"
+          },
+          {
+            "at" : 6.14,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 44.1 kHz / 16-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "96 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 4.431000232696533,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1440808973,
+        "albumTracks" : 10,
+        "artist" : "Stevie Wonder",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 14,
+        "request" : {
+          "album" : "Talking Book",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440808973?i=1440808985"
+          },
+          "skips" : 5,
+          "title" : "Superstition"
+        },
+        "term" : "Superstition Stevie Wonder Talking Book",
+        "trackID" : 1440808985,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Talking Book",
+          "artist" : "Stevie Wonder",
+          "databaseID" : 18042,
+          "duration" : 266,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C551C9",
+          "title" : "Superstition"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.5269708749838173,
+        "secondsToSound" : 7.0614719584118575,
+        "secondsTotal" : 7.233647791668773,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 5,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "You Are the Sunshine of My Life",
+          "Maybe Your Baby",
+          "You and I",
+          "Tuesday Heartbreak",
+          "You've Got It Bad Girl",
+          "Superstition"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "96 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.003285208367742598,
+      "secondsToRateCueFormat" : 0.003284999984316528,
+      "startedAt" : "2026-12-21T18:57:32Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 0.46,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.36,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.9,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.35,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 96 kHz / 24-bit for the track skipped to, 2 ms after Music logged the skip…"
+          },
+          {
+            "at" : 6.64,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 7.24,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "format" : "96 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 96 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    }
+  ],
+  "settings" : {
+    "linkSettle" : 0.1,
+    "linkSettleOnRetry" : 3,
+    "playResend" : 1.5,
+    "poll" : 0.1,
+    "skipTimeout" : 3,
+    "soundTimeout" : 10,
+    "startTimeout" : 10
+  },
+  "startedAt" : "2026-12-21T18:56:26Z",
+  "volumeAfter" : 100,
+  "volumeBefore" : 100
+}

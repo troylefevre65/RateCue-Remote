@@ -75,8 +75,11 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     public var leftOn: TrackInfo?
     public var albumMatch: TitleMatch?
     public var titleMatch: TitleMatch?
-    /// True when Music played another album at the first try and the link was handed over again.
+    /// True when Music started another album at the first try and the link was handed over again.
     public var linkRetried = false
+    /// How far that other album was seen to have played when it was stopped, in seconds. Nil when
+    /// no other album started. Above 0 means some of it was heard.
+    public var otherAlbumPosition: Double?
     /// How many times play was sent before Music started. More than 1 means the album's page was
     /// still loading when the first went out.
     public var playCommands = 0
@@ -218,12 +221,15 @@ public struct PlaySequence {
             // Until Music has loaded the album's page, play does nothing, and how long the page takes
             // varies. So play is sent again until Music starts. It does nothing once a track is playing.
             var begun: TrackInfo?
+            var positionAtStart: Double?
             while begun == nil {
                 try music.play()
                 outcome.playCommands += 1
                 let left = playCommandAt + settings.startTimeout - pacing.now()
                 begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
-                    now.state == .playing ? now.track : nil
+                    guard now.state == .playing else { return nil }
+                    positionAtStart = now.position
+                    return now.track
                 })
                 if pacing.now() >= playCommandAt + settings.startTimeout { break }
             }
@@ -236,8 +242,15 @@ public struct PlaySequence {
             outcome.albumMatch = Titles.compare(track.album, request.album)
             started = track
             if outcome.albumMatch != .different { break }
-            // Music played something else: the link had not taken. One more try, with a longer wait.
-            if attempt == 0 { outcome.linkRetried = true }
+            // Music started the album its page still showed: the link had not taken. One more try,
+            // with a longer wait. That album is stopped first, at once: Music says "playing" before
+            // its position moves, and a stop sent then found the position still at 0. Left to play
+            // through the wait, it played for 3.7 seconds, twice in 20 on the Hi-Fi Mac on Dec 21, 2026.
+            if attempt == 0 {
+                outcome.linkRetried = true
+                outcome.otherAlbumPosition = positionAtStart ?? 0
+                try music.stop()
+            }
         }
         guard var current = started else { return }
         outcome.leftOn = current

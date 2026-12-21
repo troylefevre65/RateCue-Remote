@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import AppKit
+import Darwin
 import Foundation
 import RemoteCore
 
@@ -15,11 +16,29 @@ public final class MusicApp: MusicControlling {
     public static let bundleIdentifier = "com.apple.Music"
 
     private var compiled: NSAppleScript?
+    private var follower = MusicProcessFollower()
+    /// How many times the list of running applications had no Music while Music was running.
+    public private(set) var looksThatMissedMusic = 0
 
     public init() {}
 
+    /// True while Music is running. The list of running applications has left Music out for one look
+    /// while it played, so a look that finds none is checked against the process found before.
     public var isRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).isEmpty
+        let lookup = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first?.processIdentifier
+        let running = follower.isRunning(lookup: lookup, isMusic: Self.isMusic)
+        if running, lookup == nil { looksThatMissedMusic += 1 }
+        return running
+    }
+
+    /// True while `pid` is a live process running Music's executable. This asks the kernel, and not
+    /// the list of running applications.
+    static func isMusic(_ pid: Int32) -> Bool {
+        guard pid > 0 else { return false }
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = Int(proc_pidpath(pid, &buffer, UInt32(buffer.count)))
+        guard length > 0, length <= buffer.count else { return false }
+        return String(decoding: buffer[..<length], as: UTF8.self).hasSuffix("/Music.app/Contents/MacOS/Music")
     }
 
     // MARK: MusicControlling
