@@ -35,6 +35,15 @@ repository:
 
   Kotlin standard library                 Apache-2.0   https://kotlinlang.org
   kotlinx.serialization (JSON)            Apache-2.0   https://github.com/Kotlin/kotlinx.serialization
+  OkHttp                                  Apache-2.0   https://square.github.io/okhttp
+  Okio, which OkHttp uses                 Apache-2.0   https://square.github.io/okio
+
+Its tests, and the stand-in for the helper that they run against, also use
+these. Neither is part of the app:
+
+  OkHttp's MockWebServer and okhttp-tls   Apache-2.0   https://square.github.io/okhttp
+  ZXing core, to draw a QR code           Apache-2.0   https://github.com/zxing/zxing
+  JUnit, through kotlin-test              EPL-2.0      https://junit.org
 
 Android/gradle/wrapper/gradle-wrapper.jar and the gradlew scripts beside it are
 the Gradle Wrapper, Apache-2.0, https://gradle.org. They fetch the build tool

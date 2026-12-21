@@ -18,4 +18,6 @@ dependencyResolutionManagement {
 rootProject.name = "RateCueRemote"
 
 // core     what the protocol says, with no input or output: messages, the state, the session
-include(":core")
+// link     the connection to the helper: a WebSocket over TLS that accepts one certificate
+// standin  a stand-in for the helper, for the tests and for trying the app with no Mac
+include(":core", ":link", ":standin")
