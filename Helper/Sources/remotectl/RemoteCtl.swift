@@ -41,9 +41,10 @@ enum RemoteCtl {
           direct <now|search|album|play|pause|stop|next|back|counts> ...
                                              Talk to Music itself, as in milestone M1.
           trial prepare <queries.json> <plan.json>
-          trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>]
-                                             The M1 trials: play every item of a plan for a moment
-                                             and record what Music did.
+          trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>] [--items <n,n,…>]
+                                             The trials of M1 and M4: play every item of a plan for a
+                                             moment, or the items named, and record what Music did and
+                                             what RateCue's status showed of the track and the device.
 
         `choose`, the transport commands, `direct play` and `trial run` make Music play.
         `--country <cc>` sets the store for `direct` and `trial`, `us` by default.

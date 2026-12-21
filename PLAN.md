@@ -175,6 +175,27 @@ The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where th
 
 Ends when 20 chosen tracks have been played across changes of format with no wrong track left playing, and the owner has listened to it and said what was heard.
 
+**Started on Dec 21, 2026, on the Hi-Fi Mac.** [The M4 record](Trials/M4/README.md) has it all. The owner has not yet listened and said what was heard, so the milestone is not ended.
+
+- **20 of 20 chosen tracks played as chosen,** each for 20 seconds, through the DAC with RateCue changing the device. They are the 20 that M1 played. A first run played 19 of 20, and found the two faults below. A third, of the code with the hardening above, played 18 of 20.
+- **No wrong track was left playing,** and the device ended in the track's format every time: 66 tracks over five runs, and 52 changes of the device's format.
+- **486 skips, each acted on,** none sent twice and none heard by its position.
+- **The skips are how RateCue learns the format in time.** It sees a skip in Music's log and prepares the device for the track skipped to. In 11 of the 15 items that needed a change in the second run, the device was running in the track's format 0.6 s or more before the track's position moved.
+- **In the other 4 the device changed as the track began,** and was silent for 0.7 s at the track's very start. The track waits for it, by its position: nothing is cut. They were tracks of one or two skips. RateCue's log has no preparation on a skip for them: it wrote the format from the decoder's report, which comes when the track starts. Whether that is heard is for the listening test.
+- **Fault: "Music is not running" while it ran.** The system's list of running applications left Music out for one look, which ended a sequence with the album's second track playing. A look that finds no Music is now checked against the process found before. The second run met two such looks and played on.
+- **Fault: another album played for 3.7 seconds,** twice, while the sequence waited to hand the link over again. It is now stopped at once: 0.83 s after Music started it, in a test made to bring it about, with its position still at 0.
+- **Music paused itself twice in the third run,** on the chosen track, when a request of its own failed: an HTTP 500 from Apple's store, and a lost connection a minute later. The sequence reported `noSound` and left nothing wrong playing. Whether it should send play once more before giving up is not decided.
+- **Once the device changed in the middle of a track,** 8.4 s in, when Music went from a lossy stream to the lossless one. Neither is of the remote's making: Music chooses the stream, and RateCue follows it.
+- **The hardening and the corrections ran together** in the third run. The hardening's own look for Music, made before every command, never missed it.
+- **A chosen track takes half a second longer here** than the same track on the development Mac, and 3 of 19, 2 of 20 and 1 of 18 were over the target of 5 s and a second a skip.
+- **131 tests pass,** 14 of them new: the two corrections, and the timeline of RateCue's status that the trial now records.
+
+Not done:
+
+- **The owner's listening,** which is what ends the milestone. The record says [what to listen for](Trials/M4/README.md#what-to-listen-for).
+- **A play through the helper on the Hi-Fi Mac.** The trials talk to Music directly, with the same play sequence. The helper was started there once and answered the state, a search and an album.
+- **What M3 still needs there:** the helper installed with its launch agent, and a paired remote on another Mac.
+
 ### M5. The Android app: transport and format
 
 Pairing, Now Playing, the transport controls, the format, the state of each piece.
