@@ -25,13 +25,31 @@ enum class SearchKind(val wire: String) { Songs("songs"), Albums("albums") }
  */
 data class ItemReference(val fields: JsonObject)
 
+/** What a handset offers to be paired: what the person at the Mac was shown. */
+sealed class Proof {
+    /** The one-time secret the camera read from the QR code: 32 hexadecimal digits. */
+    data class Secret(val text: String) : Proof()
+
+    /** The six digits a person typed. */
+    data class Code(val digits: String) : Proof()
+
+    companion object {
+        fun isSecret(text: String): Boolean = text.length == 32 && text.all { it in '0'..'9' || it in 'a'..'f' }
+
+        fun isCode(text: String): Boolean = text.length == 6 && text.all { it in '0'..'9' }
+    }
+}
+
 /** What a handset asks of the helper. */
 sealed class Request {
     /** The first message on a connection. */
     data class Hello(val token: String, val app: String, val protocol: Int = Wire.VERSION) : Request()
 
-    /** The one thing a handset that has not paired may ask. `secret` is from the QR code. */
-    data class Pair(val secret: String, val name: String) : Request()
+    /**
+     * The one thing a handset that has not paired may ask, and the first message on its connection.
+     * `name` is what the Mac's list of handsets calls this one, of 60 characters at most.
+     */
+    data class Pair(val proof: Proof, val name: String) : Request()
     data object State : Request()
     data class Transport(val action: TransportAction) : Request()
     data class Seek(val position: Double) : Request()
@@ -54,8 +72,11 @@ sealed class Request {
             }
             is Pair -> {
                 put("type", "pair")
-                put("secret", request.secret)
-                put("name", request.name)
+                when (val proof = request.proof) {
+                    is Proof.Secret -> put("secret", proof.text)
+                    is Proof.Code -> put("code", proof.digits)
+                }
+                put("name", shortened(request.name))
             }
             State -> put("type", "state")
             is Transport -> {
@@ -94,6 +115,19 @@ sealed class Request {
             }
         }
     }.toString()
+
+    companion object {
+        /** The longest name the helper lists a handset under. */
+        const val LONGEST_NAME = 60
+
+        /** `name` cut to the longest the helper keeps, and never through the middle of a character. */
+        internal fun shortened(name: String): String {
+            val one = name.trim()
+            if (one.length <= LONGEST_NAME) return one
+            val cut = if (Character.isHighSurrogate(one[LONGEST_NAME - 1])) LONGEST_NAME - 1 else LONGEST_NAME
+            return one.substring(0, cut)
+        }
+    }
 }
 
 /** A failure as the helper tells of it: a code from the protocol and words for the screen. */
@@ -123,6 +157,7 @@ object Errors {
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
     const val VOLUME_LOCKED = "volumeLocked"
+    const val TOO_MANY_HANDSETS = "tooManyHandsets"
 }
 
 enum class PlayStage { Opening, Starting, Skipping, Playing, Failed }
@@ -161,6 +196,9 @@ sealed class Incoming {
 
         /** The token for this handset, in the reply to `pair`. */
         val token: String? get() = fields.text("token")
+
+        /** What the Mac's list calls this handset by, in the reply to `pair`: eight hexadecimal digits. */
+        val handset: String? get() = fields.text("handset")
 
         /** The picture in the reply to `artwork`, still in base64. */
         val artworkData: String? get() = fields.text("data")

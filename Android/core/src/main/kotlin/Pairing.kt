@@ -3,7 +3,6 @@ package org.ratecue.remote.core
 
 import java.net.URI
 import java.security.MessageDigest
-import kotlin.io.encoding.Base64
 
 /**
  * The SHA-256 of the helper's certificate. It is what identifies the helper: a paired handset
@@ -32,30 +31,32 @@ class Fingerprint private constructor(private val bytes: ByteArray) {
         fun of(certificate: ByteArray): Fingerprint = Fingerprint(sha256(certificate))
 
         /**
-         * Reads a fingerprint written as 64 hexadecimal digits, with or without colons between the
-         * bytes, or as base64. Null when `text` is neither.
+         * Reads a fingerprint as the protocol writes it: 64 hexadecimal digits. Capital letters are
+         * read too, since they name the same bytes. Null for anything else.
          */
         fun parse(text: String): Fingerprint? {
-            val plain = text.trim().replace(":", "")
-            if (plain.length == 64 && plain.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
-                return Fingerprint(ByteArray(32) { plain.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
-            }
-            val decoded = try {
-                Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
-                    .decode(plain.replace('+', '-').replace('/', '_'))
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
-            return if (decoded.size == 32) Fingerprint(decoded) else null
+            if (text.length != 64 || !text.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+            return Fingerprint(ByteArray(32) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
         }
     }
+
+    /**
+     * The six digits that two screens show for a person to compare, when the handset paired by a
+     * typed code and so had no way of its own to know the helper's certificate: the first eight
+     * hexadecimal digits of the fingerprint, read as a number, modulo 1,000,000.
+     */
+    val checkNumber: String
+        get() {
+            val value = hex.substring(0, 8).toLong(16) % 1_000_000
+            return value.toString().padStart(6, '0')
+        }
 }
 
 /**
  * What a pairing QR code holds: where the helper is, which certificate is its own, and a secret
  * that is good once and for two minutes.
  *
- * `ratecue-remote://pair?host=…&port=…&cert=…&secret=…`
+ * `ratecue-remote://pair?host=192.168.1.20&port=47826&cert=<64 digits>&secret=<32 digits>`
  */
 data class PairingLink(val host: String, val port: Int, val certificate: Fingerprint, val secret: String) {
     companion object {
@@ -78,7 +79,7 @@ data class PairingLink(val host: String, val port: Int, val certificate: Fingerp
             val host = fields["host"]?.trim()?.removeSurrounding("[", "]")?.takeIf { it.isNotEmpty() && it.length <= 255 }
             val port = fields["port"]?.toIntOrNull()?.takeIf { it in 1..65_535 }
             val certificate = fields["cert"]?.let(Fingerprint::parse)
-            val secret = fields["secret"]?.takeIf { it.isNotEmpty() && it.length <= 256 }
+            val secret = fields["secret"]?.takeIf(Proof::isSecret)
             if (host == null || port == null || certificate == null || secret == null) return null
             if (host.any { it.isWhitespace() || it == '/' || it == '@' || it == '?' || it == '#' }) return null
             return PairingLink(host, port, certificate, secret)
@@ -86,7 +87,7 @@ data class PairingLink(val host: String, val port: Int, val certificate: Fingerp
 
         /**
          * Undoes percent-escapes and nothing else. A `+` stays a `+`: the helper writes the link
-         * as a URL and not as a web form, and a `+` may be part of a base64 value.
+         * as a URL and not as a web form.
          */
         private fun unescape(text: String): String? {
             if ('%' !in text) return text

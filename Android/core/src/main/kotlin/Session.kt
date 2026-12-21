@@ -297,19 +297,25 @@ class Session(
 }
 
 /**
- * Pairing, from the handset's side: on a connection that accepts only the certificate the QR code
- * named, it sends the secret and is given a token.
+ * Pairing, from the handset's side: it sends what the person at the Mac was shown, and is given a
+ * token. `pair` is the first and only request on its connection. The session that follows opens a
+ * connection of its own and says hello there.
+ *
+ * With the secret from the QR code, the line accepts only the certificate the code named. With a
+ * typed code the line takes whatever certificate it is shown, and the pairing is not to be kept
+ * until a person has compared that certificate's check number with the one on the Mac.
  */
 class PairingAttempt(
     private val line: Line,
     private val timer: Timer,
-    private val secret: String,
+    private val proof: Proof,
     /** What the Mac's list of handsets calls this one. */
     private val name: String,
     private val done: (Result) -> Unit,
 ) {
     sealed class Result {
-        data class Paired(val token: String, val helper: String) : Result()
+        /** `helper` is the helper's name, and `handset` what the Mac's list calls this handset by. */
+        data class Paired(val token: String, val helper: String, val handset: String) : Result()
 
         /** The helper answered, and would not pair. */
         data class Refused(val message: String) : Result()
@@ -325,7 +331,7 @@ class PairingAttempt(
         timeout = timer.after(Session.ANSWER_WITHIN) { end(Result.Failed("The helper did not answer.")) }
         line.open(object : Line.Events {
             override fun opened() {
-                if (!finished && !line.send(Request.Pair(secret, name).text(1))) end(Result.Failed(null))
+                if (!finished && !line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
             }
 
             override fun text(message: String) {
@@ -336,7 +342,7 @@ class PairingAttempt(
                 when {
                     error != null -> end(Result.Refused(error.message))
                     token.isNullOrEmpty() -> end(Result.Refused("The helper gave no token."))
-                    else -> end(Result.Paired(token, reply.helper.orEmpty()))
+                    else -> end(Result.Paired(token, reply.helper.orEmpty(), reply.handset.orEmpty()))
                 }
             }
 

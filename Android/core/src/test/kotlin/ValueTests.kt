@@ -96,46 +96,82 @@ class ValueTests {
     private val der = byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x05)
     private val hex = "8d44b8aaa0c1171bd9ea1ecb1fd0e7fe1b3f2a04a61a2ed3a3a8e5a8f3c2e0f1"
 
+    private val secret = "0123456789abcdef0123456789abcdef"
+
     @Test
-    fun aFingerprintIsReadFromHexWithOrWithoutColonsAndFromBase64() {
+    fun aFingerprintIsReadFromItsSixtyFourDigits() {
         val print = Fingerprint.of(der)
         assertEquals(64, print.hex.length)
+        assertEquals(print.hex, print.hex.lowercase())
         assertEquals(print.hex.substring(0, 16), print.id)
         assertTrue(print.matches(der))
         assertFalse(print.matches(byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x06)))
 
         assertEquals(print, Fingerprint.parse(print.hex))
-        assertEquals(print, Fingerprint.parse(print.hex.uppercase().chunked(2).joinToString(":")))
-        val bytes = ByteArray(32) { print.hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
-        assertEquals(print, Fingerprint.parse(java.util.Base64.getEncoder().encodeToString(bytes)))
-        assertEquals(print, Fingerprint.parse(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)))
-        for (text in listOf("", "abc", hex.dropLast(1), hex + "0", "z".repeat(64), "AAAA")) assertNull(Fingerprint.parse(text), text)
+        assertEquals(print, Fingerprint.parse(print.hex.uppercase()))
+        for (text in listOf("", "abc", hex.dropLast(1), hex + "0", "z".repeat(64), " $hex", hex.chunked(2).joinToString(":"))) {
+            assertNull(Fingerprint.parse(text), text)
+        }
+    }
+
+    @Test
+    fun theCheckNumberIsMadeAsTheHelperMakesIt() {
+        // The protocol's own example: a SHA-256 that begins 000000ff gives 000255.
+        assertEquals("000255", Fingerprint.parse("000000ff" + "0".repeat(56))?.checkNumber)
+        // ffffffff is 4 294 967 295.
+        assertEquals("967295", Fingerprint.parse("ffffffff" + "a".repeat(56))?.checkNumber)
+        assertEquals("000000", Fingerprint.parse("000f4240" + "1".repeat(56))?.checkNumber)
+        // Only the first eight digits count.
+        assertEquals(Fingerprint.parse(hex)?.checkNumber, Fingerprint.parse(hex.substring(0, 8) + "0".repeat(56))?.checkNumber)
+    }
+
+    @Test
+    fun aSecretIsThirtyTwoDigitsAndACodeIsSix() {
+        assertTrue(Proof.isSecret(secret))
+        for (text in listOf("", secret.dropLast(1), secret + "0", secret.uppercase(), "g".repeat(32))) assertFalse(Proof.isSecret(text), text)
+        assertTrue(Proof.isCode("000000"))
+        assertTrue(Proof.isCode("123456"))
+        // The last is six digits that are not the digits 0 to 9.
+        for (text in listOf("", "12345", "1234567", "12345a", " 12345", "١٢٣٤٥٦")) assertFalse(Proof.isCode(text), text)
+    }
+
+    @Test
+    fun aHandsetsNameIsSentNoLongerThanTheHelperKeeps() {
+        fun sent(name: String): String =
+            (kotlinx.serialization.json.Json.parseToJsonElement(Request.Pair(Proof.Code("123456"), name).text(1)) as kotlinx.serialization.json.JsonObject)
+                .text("name")!!
+        assertEquals("Living room remote", sent("  Living room remote \n"))
+        assertEquals("x".repeat(60), sent("x".repeat(80)))
+        // A character that takes two places is not cut in half.
+        assertEquals("x".repeat(59), sent("x".repeat(59) + "\uD83C\uDFB5" + "y"))
     }
 
     @Test
     fun aPairingLinkGivesTheHelperItsCertificateAndTheSecret() {
-        val link = assertNotNull(PairingLink.parse("ratecue-remote://pair?host=192.168.1.9&port=52110&cert=$hex&secret=c2VjcmV0K3dpdGgvcGx1cw=="))
-        assertEquals("192.168.1.9", link.host)
-        assertEquals(52_110, link.port)
+        val link = assertNotNull(PairingLink.parse("ratecue-remote://pair?host=192.168.1.20&port=47826&cert=$hex&secret=$secret"))
+        assertEquals("192.168.1.20", link.host)
+        assertEquals(47_826, link.port)
         assertEquals(hex, link.certificate.hex)
-        assertEquals("c2VjcmV0K3dpdGgvcGx1cw==", link.secret)
+        assertEquals(secret, link.secret)
 
-        // A plus sign stays a plus sign, and a percent-escape is undone.
-        assertEquals("a+b/c", PairingLink.parse("ratecue-remote://pair?host=Hi-Fi-Mac.local&port=1&cert=$hex&secret=a+b%2Fc")?.secret)
-        assertEquals("Hi-Fi-Mac.local", PairingLink.parse("RateCue-Remote://PAIR?secret=s&cert=$hex&port=1&host=Hi-Fi-Mac.local&later=1")?.host)
-        assertEquals("fe80::1", PairingLink.parse("ratecue-remote://pair?host=%5Bfe80::1%5D&port=1&cert=$hex&secret=s")?.host)
+        // The parts may come in any order, a part of a later version is passed over, and a percent-escape is undone.
+        assertEquals("Hi-Fi-Mac.local", PairingLink.parse("RateCue-Remote://PAIR?secret=$secret&cert=$hex&port=1&host=Hi-Fi-Mac.local&later=1")?.host)
+        assertEquals("fe80::1", PairingLink.parse("ratecue-remote://pair?host=%5Bfe80::1%5D&port=1&cert=$hex&secret=$secret")?.host)
+        assertEquals(link, PairingLink.parse("  ratecue-remote://pair?host=192.168.1.20&port=47826&cert=$hex&secret=$secret\n"))
     }
 
     @Test
     fun aLinkThatIsNotAPairingLinkIsRefused() {
-        val good = "host=192.168.1.9&port=52110&cert=$hex&secret=s"
+        val good = "host=192.168.1.9&port=52110&cert=$hex&secret=$secret"
         for (text in listOf(
             "", "https://example.com/pair?$good", "ratecue-remote://other?$good", "ratecue-remote://pair",
-            "ratecue-remote://pair?port=52110&cert=$hex&secret=s", "ratecue-remote://pair?host=h&port=0&cert=$hex&secret=s",
-            "ratecue-remote://pair?host=h&port=70000&cert=$hex&secret=s", "ratecue-remote://pair?host=h&port=1&cert=abc&secret=s",
+            "ratecue-remote://pair?port=52110&cert=$hex&secret=$secret", "ratecue-remote://pair?host=h&port=0&cert=$hex&secret=$secret",
+            "ratecue-remote://pair?host=h&port=70000&cert=$hex&secret=$secret", "ratecue-remote://pair?host=h&port=1&cert=abc&secret=$secret",
             "ratecue-remote://pair?host=h&port=1&cert=$hex", "ratecue-remote://pair?host=h&port=1&cert=$hex&secret=",
-            "ratecue-remote://pair?host=h&host=i&port=1&cert=$hex&secret=s", "ratecue-remote://pair?host=evil.example/x&port=1&cert=$hex&secret=s",
-            "ratecue-remote://pair?host=a%40b&port=1&cert=$hex&secret=s", "ratecue-remote://pair?host=h&port=1&cert=$hex&secret=%zz",
+            "ratecue-remote://pair?host=h&port=1&cert=$hex&secret=tooshort", "ratecue-remote://pair?host=h&port=1&cert=$hex&secret=${secret.uppercase()}",
+            "ratecue-remote://pair?host=h&host=i&port=1&cert=$hex&secret=$secret",
+            "ratecue-remote://pair?host=evil.example/x&port=1&cert=$hex&secret=$secret",
+            "ratecue-remote://pair?host=a%40b&port=1&cert=$hex&secret=$secret", "ratecue-remote://pair?host=h&port=1&cert=$hex&secret=%zz",
         )) {
             assertNull(PairingLink.parse(text), text)
         }

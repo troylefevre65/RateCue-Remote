@@ -50,6 +50,8 @@ class FixtureTests {
             "playPlaylist" to Request.Play(reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(18),
             "artwork" to Request.Artwork("track-13976", 600).text(19),
             "musicVolume" to Request.MusicVolume(100).text(20),
+            "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
+            "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
         val kept = Fixtures.read("requests.json")
         // This one is for the helper: a field of a later version, which it must ignore.
@@ -69,11 +71,21 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "album", "artwork", "hello", "playlists", "refusedSearchLimited", "refusedUnauthorized",
-                "refusedUnsupportedProtocol", "refusedVolumeLocked", "searchAlbums", "searchLibrary", "searchSongs", "state",
+                "accepted", "album", "artwork", "hello", "paired", "playlists", "refusedPairing", "refusedSearchLimited",
+                "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked", "searchAlbums", "searchLibrary",
+                "searchSongs", "state",
             ),
             replies.keys,
         )
+
+        val paired = reply("paired", replies)
+        assertTrue(paired.ok)
+        assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", paired.token)
+        assertEquals("Hi-Fi Mac", paired.helper)
+        assertEquals("5a1b2c3d", paired.handset)
+        val refusedPairing = assertNotNull(reply("refusedPairing", replies).error)
+        assertEquals(Errors.UNAUTHORIZED, refusedPairing.code)
+        assertEquals("No pairing is open for this.", refusedPairing.message)
 
         val accepted = reply("accepted", replies)
         assertTrue(accepted.ok)
@@ -136,13 +148,14 @@ class FixtureTests {
         val events = Fixtures.read("events.json")
         assertEquals(
             setOf(
-                "bye", "playFailed", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping", "playStarting",
-                "state", "stateMusicNotAllowed", "stateMusicNotRunning", "stateWithoutRateCue",
+                "bye", "byeRemoved", "playFailed", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping",
+                "playStarting", "state", "stateMusicNotAllowed", "stateMusicNotRunning", "stateWithoutRateCue",
             ),
             events.keys,
         )
 
         assertEquals(Incoming.Bye("stopping"), event("bye", events))
+        assertEquals(Incoming.Bye("removed"), event("byeRemoved", events))
         assertEquals(PlayEvent(7, PlayStage.Opening), assertIs<Incoming.Play>(event("playOpening", events)).event)
         assertEquals(PlayEvent(7, PlayStage.Starting), assertIs<Incoming.Play>(event("playStarting", events)).event)
         assertEquals(PlayEvent(7, PlayStage.Skipping, track = 2, of = 3), assertIs<Incoming.Play>(event("playSkipping", events)).event)

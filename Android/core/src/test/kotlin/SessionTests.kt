@@ -243,29 +243,63 @@ class SessionTests {
     @Test
     fun pairingSendsTheSecretAndIsGivenAToken() {
         var result: PairingAttempt.Result? = null
-        PairingAttempt(line, timer, "the secret", "Living room remote") { result = it }.start()
+        val secret = "0123456789abcdef0123456789abcdef"
+        PairingAttempt(line, timer, Proof.Secret(secret), "Living room remote") { result = it }.start()
         line.events!!.opened()
         val pair = line.last()
         assertEquals("pair", pair.text("type"))
-        assertEquals("the secret", pair.text("secret"))
+        assertEquals(1, pair.whole("id"))
+        assertEquals(secret, pair.text("secret"))
+        assertNull(pair.text("code"))
         assertEquals("Living room remote", pair.text("name"))
-        line.events!!.text("""{"id":1,"ok":true,"token":"abc","helper":"Hi-Fi Mac"}""")
-        assertEquals(PairingAttempt.Result.Paired("abc", "Hi-Fi Mac"), result)
-        assertEquals(1, line.closes)
+        line.events!!.text(Fixtures.read("replies.json").getValue("paired").toString())
+        assertEquals(
+            PairingAttempt.Result.Paired("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "Hi-Fi Mac", "5a1b2c3d"),
+            result,
+        )
+        assertEquals(1, line.closes, "The pairing's connection is closed. The session opens its own.")
+    }
+
+    @Test
+    fun pairingByTheTypedCodeSendsTheCodeAndNoSecret() {
+        var result: PairingAttempt.Result? = null
+        PairingAttempt(line, timer, Proof.Code("123456"), "Remote") { result = it }.start()
+        line.events!!.opened()
+        assertEquals("123456", line.last().text("code"))
+        assertNull(line.last().text("secret"))
+        line.events!!.text("""{"id":1,"ok":true,"token":"abc","helper":"Hi-Fi Mac","handset":"5a1b2c3d"}""")
+        assertEquals(PairingAttempt.Result.Paired("abc", "Hi-Fi Mac", "5a1b2c3d"), result)
     }
 
     @Test
     fun pairingThatIsRefusedOrUnansweredSaysWhich() {
         var result: PairingAttempt.Result? = null
-        PairingAttempt(line, timer, "wrong", "Remote") { result = it }.start()
+        PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
         line.events!!.opened()
-        line.events!!.text("""{"id":1,"ok":false,"error":"unauthorized","message":"No pairing is open."}""")
-        assertEquals(PairingAttempt.Result.Refused("No pairing is open."), result)
+        line.events!!.text(Fixtures.read("replies.json").getValue("refusedPairing").toString())
+        assertEquals(PairingAttempt.Result.Refused("No pairing is open for this."), result)
 
         result = null
-        PairingAttempt(line, timer, "secret", "Remote") { result = it }.start()
+        PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
         line.events!!.opened()
         timer.pass(10_000)
         assertEquals(PairingAttempt.Result.Failed("The helper did not answer."), result)
+
+        result = null
+        PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
+        line.events!!.closed("The helper cannot be reached.")
+        assertEquals(PairingAttempt.Result.Failed("The helper cannot be reached."), result)
+    }
+
+    @Test
+    fun aPairingThatWasCancelledSaysNothingMore() {
+        var result: PairingAttempt.Result? = null
+        val attempt = PairingAttempt(line, timer, Proof.Code("123456"), "Remote") { result = it }
+        attempt.start()
+        line.events!!.opened()
+        attempt.cancel()
+        line.events!!.text("""{"id":1,"ok":true,"token":"abc","helper":"Hi-Fi Mac","handset":"5a1b2c3d"}""")
+        timer.pass(20_000)
+        assertNull(result)
     }
 }
