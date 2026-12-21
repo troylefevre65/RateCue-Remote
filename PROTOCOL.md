@@ -17,6 +17,7 @@ The helper's tests and the app's tests both read the example messages in [`Proto
 - **Unknown fields are ignored** by both sides, and so is an unknown event. A field may be added without a new version. Removing a field, or changing what one means, takes a new version and a new subprotocol name.
 - **Times** are ISO 8601 in UTC with milliseconds. **Durations and positions** are seconds as numbers.
 - **A request is 16 KB at most.** The helper serves eight connections at most.
+- **Forty requests in two seconds at most** from one connection. One that sends more is answered `badRequest` and closed: a remote sends a handful, and one that sends without end is broken.
 
 ## 2. Finding the helper, and the connection
 
@@ -77,7 +78,9 @@ The first message on a connection is `hello`, with the token from pairing. A con
 
 A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
 
-After that the handset may send any request in section 5, and the helper sends events as things change. The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45.
+After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one.
+
+The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45. After the Mac has slept, the helper does not count the sleep as silence: it keeps the connections it had, pings each at once, and drops only those that do not answer. A handset should still expect its connection to be gone after a sleep, and connect again.
 
 ### On the helper's own Mac
 
@@ -151,6 +154,7 @@ The values below are made up to show the shape.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
+- `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.
 - `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `musicNotAnswering`, `otherRateSwitcher`, `logHelperNotRunning`.
 
 **`play`** follows a `play` request, once for each stage:
@@ -174,7 +178,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `badRequest` | A field is missing or has a value the helper does not accept. |
 | `musicNotRunning` | Music is not open. The helper does not start it unasked. |
 | `musicRefused` | macOS has not let the helper control Music. |
-| `musicTimeout` | Music did not answer in time. |
+| `musicTimeout` | Music did not answer a command within 10 seconds. Music may still act on it. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
 | `musicNotResponding` | Music is "paused" with nothing loaded and does not act on play. `message` says what brought it back in the trials. |
 | `tooManyHandsets` | The helper has 16 handsets paired already. One has to be removed at the Mac. |
@@ -182,7 +186,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
 | `wrongTrack` | Music is playing something other than what was chosen. |
-| `playFailed` | The play sequence ended without Music playing. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 

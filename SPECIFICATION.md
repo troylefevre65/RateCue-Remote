@@ -33,6 +33,8 @@ Non-goals:
 The helper is one program on the Hi-Fi Mac. It runs in the session of the account that runs Music, starts at login, and has no window.
 
 - **It needs one permission:** Automation, to control Music. macOS asks for it once. It asks for no Accessibility access, no log access, and no administrator rights to run.
+- **It never starts Music.** A remote that asks for something while Music is not open is told so, and Music stays closed.
+- **It keeps going with nobody at the Mac.** One helper runs for an account, and a second is refused. When Music quits, is opened again, or is slow to answer, the helper says which and goes on. When the Mac wakes, the remotes that were connected are kept if they are still there. If its listener fails, the helper ends and is started again by what started it. Its log is kept under two megabytes.
 - **It talks to Music through Music's scripting interface only.** Every command it sends is one in Music's scripting dictionary.
 - **It reads RateCue's status and nothing else of RateCue's.** It trusts a status only as RateCue's own command does: written by a running RateCue, and no more than five seconds old.
 - **It keeps its questions to Music few.** Music's scripting interface answers slowly under load, and RateCue depends on it. The helper asks Music for the playing track at most once a second while Music plays and at most once every five seconds while it does not, and as often as a play sequence needs while one runs. In a 90-second test on the development Mac, a question a second left RateCue's log as it was without. A whole listening session on the Hi-Fi Mac is [still to be tried](PLAN.md#test-cases).
@@ -67,7 +69,7 @@ Music offers no command that plays a catalog track by its identifier. The produc
 - **A chosen track is reached by skipping,** one skip at a time. After each skip the helper waits until Music's current track has changed before sending the next, and it never sends skips in a burst.
 - **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
 - **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library.
-- **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops.
+- **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops: 30 seconds and 2 more for each skip, whatever Music does. No single command waits more than 10 seconds for Music.
 - **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
 - **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.
 - **After the chosen track, Music goes on as Music does.** The product does not manage the queue in the first release.
@@ -130,7 +132,7 @@ Proposed targets, on the Hi-Fi Mac with the handset on the same Wi-Fi network. E
 | Playing a chosen track | The chosen track is playing, checked by title, within 5 s plus 1 s for each skip. A wrong track is never left playing without the handset saying so. |
 | The library | The number of tracks, streams and playlists in the library is the same after any sequence of the product's operations as before. |
 | RateCue | With the helper running, RateCue's own acceptance criteria hold as they do without it. |
-| The helper at rest | Less than 1% of one CPU core and less than 30 MB of memory with a handset connected and Music stopped. |
+| The helper at rest | Less than 1% of one CPU core and less than 30 MB of memory, as Activity Monitor counts it, with a handset connected and Music stopped. |
 | Pairing and access | Without a paired key, no request is answered but a pairing started at the Mac. Five wrong codes end the pairing. |
 | A handset left alone | After the helper, Music or the network has been away and come back, the handset is connected again within 10 s without being touched. |
 

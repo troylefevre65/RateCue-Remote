@@ -92,7 +92,7 @@ A removed remote's key stops working at once.
 
 - **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.
 - **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
-- **In `~/Library/Logs/RateCueRemote/helper.log`:** when remotes connect, pair and are removed. No key and no search text. Nothing trims it yet.
+- **In `~/Library/Logs/RateCueRemote`:** `helper.log` says when remotes connect, pair and are removed, and what went wrong. No key and no search text. The helper keeps it under a megabyte, with the megabyte before it in `helper.previous.log`. `launch.log` has whatever was printed before the helper could write its own log, which is normally nothing.
 - **It sends search text to Apple's search service** and makes no other connection out.
 
 An old phone used as a remote gets no security updates. Keep accounts off it, and if the network allows, put it where it can reach only port 47826 on this Mac.
@@ -117,7 +117,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 
 ## If something goes wrong
 
-- **`helper status` says no helper is running:** read `~/Library/Logs/RateCueRemote/helper.log`. "Could not listen on port 47826" means another program has the port.
+- **`helper status` says no helper is running:** read `~/Library/Logs/RateCueRemote/helper.log`, and `launch.log` beside it. "Could not listen on port 47826" means another program has the port. "A helper is already running for this account" means one is, perhaps started by hand in a terminal.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

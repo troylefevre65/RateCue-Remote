@@ -28,6 +28,10 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     public var startTimeout = 10.0
     /// How long to wait for Music to start before sending play again.
     public var playResend = 1.5
+    /// The longest a whole sequence may take, whatever Music does: this much, and `longestPerSkip`
+    /// more for each skip. A sequence that reaches it sends Music nothing more.
+    public var longest = 30.0
+    public var longestPerSkip = 2.0
     /// How long Music may take to change track after a skip, before the skip is sent once more.
     public var skipTimeout = 3.0
     /// How long the chosen track's position may stay at 0 once Music says it is playing.
@@ -51,6 +55,8 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     case noSound
     /// The listener chose something else, or sent a transport command, while this was under way.
     case replaced
+    /// The sequence reached the longest time it is allowed.
+    case tookTooLong
 }
 
 public enum PlayStage: Equatable, Sendable {
@@ -88,6 +94,9 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     public var secondsToSound: Double?
     /// From the first command to the end of the sequence.
     public var secondsTotal = 0.0
+    /// How many times Music did not answer in time when asked what was playing. The sequence asks
+    /// again: a Music that has just been opened can take ten seconds over its first answer.
+    public var readsUnanswered = 0
 
     /// The most that any skipped-over track had played. 0 when none was heard.
     public var heardOnTheWay: Double { skippedTrackPositions.max() ?? 0 }
@@ -116,14 +125,17 @@ public struct PlaySequence {
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
+        unanswered.count = 0
         let begun = pacing.now()
+        let deadline = begun + settings.longest + settings.longestPerSkip * Double(request.skips)
         do {
-            try perform(request, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled, report: report)
+            try perform(request, music: music, pacing: pacing, outcome: &outcome, isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report)
         } catch is Replaced {
-            outcome.failure = .replaced
+            outcome.failure = isCancelled() ? .replaced : .tookTooLong
             outcome.played = false
         }
         outcome.secondsTotal = pacing.now() - begun
+        outcome.readsUnanswered = unanswered.count
         report(outcome.failure.map(PlayStage.failed) ?? .playing)
         return outcome
     }
@@ -135,7 +147,11 @@ public struct PlaySequence {
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
+        unanswered.count = 0
         let begun = pacing.now()
+        let deadline = begun + settings.longest
+        let asked = isCancelled
+        let isCancelled = { asked() || pacing.now() >= deadline }
         do {
             report(.starting)
             try music.stop()
@@ -152,7 +168,7 @@ public struct PlaySequence {
             let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
                 now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
             })
-            outcome.leftOn = try heard ?? music.nowPlaying().track
+            outcome.leftOn = heard ?? (try? music.nowPlaying())?.track
             if let heard {
                 outcome.secondsToSound = pacing.now() - playCommandAt
                 outcome.titlesPassed = [heard.title]
@@ -165,14 +181,22 @@ public struct PlaySequence {
                 outcome.failure = outcome.leftOn == nil ? .musicDidNotStart : .noSound
             }
         } catch is Replaced {
-            outcome.failure = .replaced
+            outcome.failure = asked() ? .replaced : .tookTooLong
         }
         outcome.secondsTotal = pacing.now() - begun
+        outcome.readsUnanswered = unanswered.count
         report(outcome.failure.map(PlayStage.failed) ?? .playing)
         return outcome
     }
 
     private struct Replaced: Error {}
+
+    /// Counts unanswered questions across the steps of one run.
+    private final class Unanswered {
+        var count = 0
+    }
+
+    private let unanswered = Unanswered()
 
     private func perform(
         _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing,
@@ -205,7 +229,7 @@ public struct PlaySequence {
             }
             guard let track = begun else {
                 outcome.failure = .musicDidNotStart
-                outcome.leftOn = try music.nowPlaying().track
+                outcome.leftOn = (try? music.nowPlaying())?.track
                 return
             }
             outcome.secondsToPlayingState = pacing.now() - playCommandAt
@@ -286,10 +310,25 @@ public struct PlaySequence {
         where accept: (NowPlaying) -> TrackInfo?
     ) throws -> TrackInfo? {
         let deadline = pacing.now() + timeout
+        var askedOnceMore = false
         while true {
             if isCancelled() { throw Replaced() }
-            if let track = accept(try music.nowPlaying()) { return track }
-            if pacing.now() >= deadline { return nil }
+            var wentUnanswered = false
+            do {
+                if let track = accept(try music.nowPlaying()) { return track }
+            } catch MusicError.timedOut {
+                // Asking again changes nothing in Music, so an unanswered question is asked again.
+                unanswered.count += 1
+                wentUnanswered = true
+            }
+            if pacing.now() >= deadline {
+                // A question Music left unanswered used up this step's time by itself, and says
+                // nothing of what Music did meanwhile. So it is asked once more before the step is
+                // given up. The whole sequence's limit still holds.
+                guard wentUnanswered, !askedOnceMore else { return nil }
+                askedOnceMore = true
+                continue
+            }
             pacing.sleep(settings.poll)
         }
     }

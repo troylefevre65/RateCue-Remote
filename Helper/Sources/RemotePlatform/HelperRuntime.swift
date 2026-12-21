@@ -40,12 +40,18 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
+    private var lastStateAt = 0.0
     private var clients = 0
+    /// How old a state may be and still be the first thing a client is told.
+    public static let freshFor = 2.0
 
     // Owned by the Music queue.
     private var timer: DispatchSourceTimer?
     private var ticksSincePoll = 0
     private var lastPlayer = PlayerState.stopped
+    /// When Music was first seen "paused" with nothing loaded, if it still is.
+    private var stuckSince: Double?
+    static let stuckAfter = 3.0
 
     // Owned by the search queue.
     private var limiter = SearchLimiter()
@@ -57,6 +63,8 @@ public final class HelperRuntime: RemoteBackend {
     /// number has moved on from its own.
     private let generationLock = NSLock()
     private var generation = 0
+    /// True while a play sequence holds the Music queue. Guarded by the same lock.
+    private var sequenceRunning = false
 
     /// `musicQueue` is the main queue in the helper, because AppleScript is run on the main thread.
     public init(parts: Parts, server: RemoteServer, serverQueue: DispatchQueue, musicQueue: DispatchQueue) {
@@ -80,8 +88,11 @@ public final class HelperRuntime: RemoteBackend {
     // MARK: RemoteBackend, on the server's queue
 
     public func greet(reply: @escaping ([String: Any]) -> Void) {
-        if let lastState {
-            // What was last sent, at once. A fresh look follows, and is sent if it differs.
+        // With no client connected the helper does not look at Music, so what it last saw may be
+        // hours old. That is told only when it is fresh, or when the Music queue is held by a play
+        // sequence and a fresh look would keep the client waiting for the sequence to end.
+        let fresh = Clocks.continuous() - lastStateAt <= Self.freshFor
+        if let lastState, fresh || isSequenceRunning() {
             reply(lastState.json)
             musicQueue.async { self.poll() }
         } else {
@@ -89,6 +100,7 @@ public final class HelperRuntime: RemoteBackend {
                 let state = self.readState()
                 self.serverQueue.async {
                     self.lastState = state
+                    self.lastStateAt = Clocks.continuous()
                     reply(state.json)
                 }
             }
@@ -162,6 +174,8 @@ public final class HelperRuntime: RemoteBackend {
                     failed(RemoteError(.replaced, "Another choice took this one's place."))
                     return
                 }
+                self.setSequenceRunning(true)
+                defer { self.setSequenceRunning(false) }
                 do {
                     let result = try self.service.play(
                         reference, album: album, country: self.parts.country,
@@ -213,6 +227,18 @@ public final class HelperRuntime: RemoteBackend {
         return generation
     }
 
+    private func setSequenceRunning(_ running: Bool) {
+        generationLock.lock()
+        sequenceRunning = running
+        generationLock.unlock()
+    }
+
+    private func isSequenceRunning() -> Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return sequenceRunning
+    }
+
     // MARK: Music, on the Music queue
 
     /// Runs `work` on the Music queue, answers with what it returns or with its error, and looks at
@@ -236,7 +262,9 @@ public final class HelperRuntime: RemoteBackend {
     /// and again shortly, without waiting for the next tick.
     private func pollNowAndAgain() {
         poll()
+        // Most often Music has caught up in under half a second. Now and then it takes longer.
         musicQueue.asyncAfter(deadline: .now() + 0.4) { self.poll() }
+        musicQueue.asyncAfter(deadline: .now() + 1.0) { self.poll() }
     }
 
     /// Music is asked once a second while it plays and once every five seconds while it does not.
@@ -252,6 +280,7 @@ public final class HelperRuntime: RemoteBackend {
     private func poll() {
         let state = readState()
         serverQueue.async {
+            self.lastStateAt = Clocks.continuous()
             if let last = self.lastState, state.looksTheSame(as: last) { return }
             self.lastState = state
             self.server.broadcast(Messages.event("state", state.json))
@@ -270,7 +299,19 @@ public final class HelperRuntime: RemoteBackend {
             music = .failure(.unreadableReply)
         }
         if case let .success(now) = music { lastPlayer = now.state } else { lastPlayer = .stopped }
-        return StateBuilder.make(music: music, rateCue: parts.rateCue(), now: parts.clock())
+        // Music passes through "paused" with nothing loaded for a moment as it quits. Only a Music
+        // that stays there is said to be not responding.
+        var confirmed = false
+        if case let .success(now) = music, MusicFitness.looksStuck(now) {
+            let since = stuckSince ?? Clocks.continuous()
+            stuckSince = since
+            confirmed = Clocks.continuous() - since >= Self.stuckAfter
+            // Looked at again soon, so that the notice comes when it is due and not five seconds late.
+            if !confirmed { lastPlayer = .playing }
+        } else {
+            stuckSince = nil
+        }
+        return StateBuilder.make(music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed)
     }
 
     // MARK: The catalog, on the search queue

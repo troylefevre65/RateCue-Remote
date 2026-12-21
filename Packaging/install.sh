@@ -56,9 +56,9 @@ plist=$(cat <<PLIST
 	<key>ProcessType</key>
 	<string>Interactive</string>
 	<key>StandardOutPath</key>
-	<string>$logs/helper.log</string>
+	<string>$logs/launch.log</string>
 	<key>StandardErrorPath</key>
-	<string>$logs/helper.log</string>
+	<string>$logs/launch.log</string>
 </dict>
 </plist>
 PLIST
@@ -88,4 +88,5 @@ printf 'on the local network. Allow both. Music must be open for the first.\n\n'
 printf 'To pair a handset:    "%s" pair\n' "$helper"
 printf 'To see how it runs:   "%s" status\n' "$helper"
 printf 'Its log:              %s/helper.log\n' "$logs"
+printf '                      (what is printed before the helper can write there: %s/launch.log)\n' "$logs"
 printf 'To remove it:         sh Packaging/uninstall.sh\n'

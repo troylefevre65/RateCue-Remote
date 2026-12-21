@@ -193,6 +193,78 @@ import Testing
         #expect(music.sent.filter { $0.hasPrefix("open") }.allSatisfy { $0.hasPrefix("open music://") })
     }
 
+    @Test func aSequenceEndsWithinItsLongestTimeWhateverMusicDoes() throws {
+        let music = music()
+        // This Music acts on no skip at all: each is sent twice and waited for, three seconds a time.
+        music.skipsNotActedOn = Set(1...500)
+        var settings = PlaySettings()
+        settings.longest = 8
+        settings.longestPerSkip = 0
+        let slow = FakeMusic.Album(title: "Time Out", tracks: (1...100).map { "Track \($0)" })
+        music.albums = [Self.link.text: slow]
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Track 90", skips: 89), on: music, settings: settings)
+        #expect(!outcome.played)
+        // The first skip, sent twice, ends it before the limit. With every skip failing so it would
+        // otherwise go on for minutes, so the limit is put where the first failure does not reach.
+        #expect(outcome.failure == .skipNotActedOn || outcome.failure == .tookTooLong)
+        #expect(outcome.secondsTotal <= 8.5)
+        #expect(stages.last == .failed(outcome.failure!))
+    }
+
+    @Test func aMusicThatIsSlowAtEveryStepIsGivenUpOnAtTheLimit() throws {
+        let music = music()
+        // Each skip takes just under the three seconds allowed, so none fails and none is quick.
+        music.skipTakes = 2.9
+        var settings = PlaySettings()
+        settings.longest = 10
+        settings.longestPerSkip = 0
+        let long = FakeMusic.Album(title: "Time Out", tracks: (1...50).map { "Track \($0)" })
+        music.albums = [Self.link.text: long]
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Track 40", skips: 39), on: music, settings: settings)
+        #expect(!outcome.played)
+        #expect(outcome.failure == .tookTooLong)
+        #expect(outcome.secondsTotal >= 10 && outcome.secondsTotal <= 10.5)
+        // It stopped sending skips when it gave up: far fewer than the 39 asked for.
+        #expect(outcome.skipsSent < 6)
+        #expect(MusicService.error(for: outcome)?.code == .playFailed)
+    }
+
+    @Test func theLimitGrowsWithTheSkipsSoThatADeepTrackIsNotCutShort() throws {
+        let music = music()
+        let long = FakeMusic.Album(title: "Time Out", tracks: (1...72).map { "Track \($0)" })
+        music.albums = [Self.link.text: long]
+        // As measured on Dec 21, 2026: about half a second a skip, 48 skips deep.
+        music.skipTakes = 0.5
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Track 49", skips: 48), on: music)
+        #expect(outcome.played)
+        #expect(outcome.secondsTotal > 25)
+    }
+
+    @Test func aMusicThatIsSlowToAnswerAfterItWasOpenedIsWaitedFor() throws {
+        let music = music()
+        // As on Dec 21, 2026, twelve seconds after Music was opened: it started the album, and its
+        // first answer about what was playing took longer than the ten seconds allowed.
+        music.readsUnanswered = 1
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: music)
+        #expect(outcome.played)
+        #expect(outcome.readsUnanswered == 1)
+        #expect(outcome.leftOn?.title == "Blue Rondo À la Turk")
+        #expect(stages.last == .playing)
+        // Nothing was sent twice because of it but play, which does nothing once a track is playing.
+        #expect(music.sent.filter { $0 == "stop" }.count == 1)
+        #expect(music.sent.filter { $0.hasPrefix("open") }.count == 1)
+    }
+
+    @Test func aMusicThatNeverAnswersEndsTheSequenceAtItsLimit() throws {
+        let music = music()
+        music.readsUnanswered = 1_000
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out"), on: music)
+        #expect(!outcome.played)
+        #expect(outcome.failure == .musicDidNotStart || outcome.failure == .tookTooLong)
+        #expect(outcome.readsUnanswered >= 1)
+        #expect(outcome.secondsTotal <= 45)
+    }
+
     @Test func aCommandMusicRefusesEndsTheSequenceWithItsError() throws {
         let music = music()
         music.refuses = "next"

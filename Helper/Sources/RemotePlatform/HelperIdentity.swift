@@ -116,12 +116,22 @@ public enum HandsetFile {
     public static var url: URL { HelperFile.folder.appendingPathComponent("handsets.json") }
 
     public static func read(from url: URL = HandsetFile.url) -> HandsetList {
+        load(from: url).list
+    }
+
+    /// The list, and what went wrong reading it, if anything did. A file that is there and cannot be
+    /// read is moved aside under a name that says so, and not written over: the helper then starts
+    /// with no handsets, and what the file held can still be looked at.
+    public static func load(from url: URL = HandsetFile.url) -> (list: HandsetList, problem: String?) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return (HandsetList(), nil) }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let data = try? Data(contentsOf: url), let list = try? decoder.decode(HandsetList.self, from: data) else {
-            return HandsetList()
+        if let data = try? Data(contentsOf: url), let list = try? decoder.decode(HandsetList.self, from: data) {
+            return (list, nil)
         }
-        return list
+        let aside = url.deletingLastPathComponent().appendingPathComponent("handsets.unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        try? FileManager.default.moveItem(at: url, to: aside)
+        return (HandsetList(), "The list of handsets could not be read. It was kept as \(aside.lastPathComponent), and every handset has to pair again.")
     }
 
     public static func write(_ list: HandsetList, to url: URL = HandsetFile.url) throws {

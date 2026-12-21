@@ -53,6 +53,8 @@ enum HelperMain {
             }
         } catch {
             log("\(error)")
+            // The log is a file once the helper runs. Whoever started it by hand is told here as well.
+            if logFile != nil, isatty(STDERR_FILENO) == 0 { FileHandle.standardError.write(Data("\(error)\n".utf8)) }
             exit(1)
         }
     }
@@ -60,20 +62,28 @@ enum HelperMain {
     // MARK: Running
 
     static func run(_ arguments: inout [String]) throws {
+        logFile = HelperLog()
         let country = value(of: "--country", in: &arguments) ?? "us"
         let thisMacOnly = flag("--this-mac-only", in: &arguments)
         let name = value(of: "--name", in: &arguments) ?? Host.current().localizedName ?? "RateCue Remote helper"
         let port = value(of: "--port", in: &arguments).flatMap(UInt16.init) ?? (thisMacOnly ? 0 : defaultPort)
-        if let running = try? HelperFile.read(), kill(running.processIdentifier, 0) == 0,
-           running.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            throw Problem("A helper is already running, as process \(running.processIdentifier).")
+        guard try HelperFile.takeLock() else {
+            throw Problem("A helper is already running for this account.")
         }
 
         let identity = try HelperIdentity.loadOrMake()
         let token = try HelperFile.newToken()
         let serverQueue = DispatchQueue(label: "org.ratecue.remote.server")
-        let server = RemoteServer(identity: identity, gatekeeper: Gatekeeper(localToken: token, handsets: HandsetFile.read()), queue: serverQueue)
+        let kept = HandsetFile.load()
+        if let problem = kept.problem { log(problem) }
+        let server = RemoteServer(identity: identity, gatekeeper: Gatekeeper(localToken: token, handsets: kept.list), queue: serverQueue)
         server.log = { log($0) }
+        server.listenerFailed = { reason in
+            // Nothing can reach a helper with no listener. It ends, and what started it starts it again.
+            log("The listener failed (\(reason)). The helper is ending, to be started again.")
+            HelperFile.remove()
+            exit(1)
+        }
         server.handsetsChanged = { list in
             do { try HandsetFile.write(list) } catch { log("The list of handsets could not be kept: \(error)") }
         }
@@ -96,7 +106,7 @@ enum HelperMain {
         try HelperFile(port: listening, token: token, certificate: identity.fingerprint).write()
         runtime.start()
         Self.runtime = runtime
-        let handsets = HandsetFile.read().handsets.count
+        let handsets = kept.list.handsets.count
         log("ratecue-remote-helper \(RemoteServer.helperVersion) is listening on port \(listening), "
             + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
             + " \(handsets) handset\(handsets == 1 ? "" : "s") paired.")
@@ -120,7 +130,7 @@ enum HelperMain {
 
     /// A connection to the helper running on this Mac, as this Mac's own client.
     static func local() throws -> RemoteClient {
-        guard let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 else {
+        guard HelperFile.isRunning(), let file = try? HelperFile.read() else {
             throw Problem("No helper is running on this Mac. Start one with: ratecue-remote-helper run")
         }
         let client = RemoteClient(port: file.port, trust: .pinned(file.certificate))
@@ -184,7 +194,7 @@ enum HelperMain {
     }
 
     static func status() {
-        guard let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 else {
+        guard HelperFile.isRunning(), let file = try? HelperFile.read() else {
             print("No helper is running on this Mac.")
             return
         }
@@ -201,10 +211,16 @@ enum HelperMain {
         init(_ description: String) { self.description = description }
     }
 
-    /// The helper's own log, on standard error. It holds what the helper did, and no token and no search text.
+    /// The running helper's log, which it keeps and trims itself. The commands of the person at the
+    /// Mac say what they have to say on the terminal.
+    nonisolated(unsafe) static var logFile: HelperLog?
+
     static func log(_ line: String) {
-        let stamp = ISO8601DateFormatter().string(from: Date())
-        FileHandle.standardError.write(Data("\(stamp)  \(line)\n".utf8))
+        if let logFile {
+            logFile.write(line)
+        } else {
+            FileHandle.standardError.write(Data("\(line)\n".utf8))
+        }
     }
 
     static func value(of name: String, in arguments: inout [String]) -> String? {

@@ -97,6 +97,7 @@ public struct MusicService {
         case .skipNotActedOn: return RemoteError(.playFailed, "Music did not act on a skip, sent twice." + left)
         case .noSound: return RemoteError(.playFailed, "Music says it is playing and the track has not begun." + left)
         case .replaced: return RemoteError(.replaced, "Another choice took this one's place.")
+        case .tookTooLong: return RemoteError(.playFailed, "Music took too long, and the helper stopped waiting." + left)
         }
     }
 

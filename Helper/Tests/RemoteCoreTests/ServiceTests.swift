@@ -83,6 +83,9 @@ import Testing
         #expect(!refused.music.allowed)
         let stuck = StateBuilder.make(music: .success(NowPlaying(state: .paused, volume: 100)), rateCue: nil, now: Self.now)
         #expect(stuck.notices.contains("musicNotResponding"))
+        // Music passes through that state as it quits. Seen only just now, it is not yet said.
+        let passing = StateBuilder.make(music: .success(NowPlaying(state: .paused, volume: 100)), rateCue: nil, now: Self.now, stuckIsConfirmed: false)
+        #expect(!passing.notices.contains("musicNotResponding"))
     }
 
     @Test func aPositionThatOnlyTimeMovedIsNoChange() {
