@@ -3,6 +3,24 @@ import Foundation
 import Testing
 @testable import RemoteCore
 
+@Suite struct MusicRefusalTests {
+    @Test func aCommandAppleScriptRefusedIsSentAgainOnlyWhileMusicsProcessLives() {
+        var follower = MusicProcessFollower()
+        // Nothing is known of Music yet: a refusal stands.
+        #expect(!follower.shouldSendAgain(afterRefusals: 1, isMusic: { _ in true }))
+
+        let found = follower.isRunning(lookup: 1934, isMusic: { _ in true })
+        #expect(found)
+        // Music's process is alive, so AppleScript's look was wrong, and the command goes again.
+        #expect(follower.shouldSendAgain(afterRefusals: 1, isMusic: { $0 == 1934 }))
+        #expect(follower.shouldSendAgain(afterRefusals: 2, isMusic: { $0 == 1934 }))
+        // Not without end.
+        #expect(!follower.shouldSendAgain(afterRefusals: 3, isMusic: { $0 == 1934 }))
+        // Music has quit: the refusal was right, and nothing is sent that could open it again.
+        #expect(!follower.shouldSendAgain(afterRefusals: 1, isMusic: { _ in false }))
+    }
+}
+
 @Suite struct MusicProcessTests {
     @Test func musicInTheListIsRunning() {
         var follower = MusicProcessFollower()

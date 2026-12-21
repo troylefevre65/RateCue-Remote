@@ -151,7 +151,7 @@ Not done, and why the milestone is open:
 
 ### Hardening, for a Mac with nobody at it
 
-Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on the development Mac, because the Hi-Fi Mac is to run the helper as an appliance. The helper was run for this Mac only, with Music 1.7.3.
+Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on the development Mac, because the Hi-Fi Mac is to run the helper as an appliance. The helper was run for this Mac only, with Music 1.7.3. [The scripts and their record](Trials/Hardening/README.md) are in the repository, for the same to be run on the Hi-Fi Mac.
 
 **Found by running it, and changed:**
 
@@ -164,7 +164,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 
 - **No command waits more than 10 seconds for Music.** Left alone, AppleScript waits two minutes, and the helper answered nobody meanwhile.
 - **A play sequence ends within 30 seconds and 2 more for each skip,** whatever Music does.
-- **The helper cannot start Music by accident.** Each command first checks that Music is running, because an Apple Event to a Music that has just quit would open it.
+- **The helper cannot start Music by accident.** Each command first checks that Music is running, because an Apple Event to a Music that has just quit would open it. That check is a second look of the kind M4 found wrong on the Hi-Fi Mac, where the system's list of running applications left Music out while it played. So when the check says no and Music's process is alive by the kernel's word, the command is sent again, twice at most: the check comes before anything is sent, so nothing is done twice. In M4's third run on the Hi-Fi Mac the check was not wrong once.
 - **One helper for an account, by a lock the system releases when the helper dies.** The file with its process number could not tell a dead helper from another program given the same number after a power cut, and the helper would then have refused to start.
 - **A list of handsets that cannot be read is moved aside, not written over.**
 - **A listener that fails under a running helper ends the helper,** so that what started it starts it again.
