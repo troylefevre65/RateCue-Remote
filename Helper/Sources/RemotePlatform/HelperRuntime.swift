@@ -18,6 +18,9 @@ public final class HelperRuntime: RemoteBackend {
         public var artwork: () throws -> (databaseID: Int, data: Data)?
         public var country = "us"
         public var clock: () -> Date = { Date() }
+        /// The longest a client that has said hello waits for a fresh look at Music. After it the
+        /// client is told that Music is not answering.
+        public var helloWithin = 3.0
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -44,6 +47,26 @@ public final class HelperRuntime: RemoteBackend {
     private var clients = 0
     /// How old a state may be and still be the first thing a client is told.
     public static let freshFor = 2.0
+    /// The clients that have said hello and wait for a fresh look at Music.
+    private var greetings: [Greeting] = []
+    /// True while a look at Music asked for by a hello is queued or under way.
+    private var lookQueuedForHello = false
+    /// When the first question Music left unanswered was put to it, while it still does not answer.
+    private var unansweredSince: Double?
+
+    /// A client that has said hello and has yet to be told the state. Owned by the server's queue.
+    private final class Greeting {
+        private var reply: (([String: Any]) -> Void)?
+
+        init(_ reply: @escaping ([String: Any]) -> Void) { self.reply = reply }
+
+        var isAnswered: Bool { reply == nil }
+
+        func answer(_ state: [String: Any]) {
+            reply?(state)
+            reply = nil
+        }
+    }
 
     // Owned by the Music queue.
     private var timer: DispatchSourceTimer?
@@ -95,16 +118,54 @@ public final class HelperRuntime: RemoteBackend {
         if let lastState, fresh || isSequenceRunning() {
             reply(lastState.json)
             musicQueue.async { self.poll() }
-        } else {
-            musicQueue.async {
-                let state = self.readState()
-                self.serverQueue.async {
-                    self.lastState = state
-                    self.lastStateAt = Clocks.continuous()
-                    reply(state.json)
-                }
+            return
+        }
+        // A fresh look, then, and Music may keep it waiting. Opened again on the Hi-Fi Mac on
+        // Dec 21, 2026, Music answered nothing for 66 seconds, each question to it waited its ten,
+        // and two clients gave up on a helper that was waiting with them. So the client waits
+        // `helloWithin` at most. Then it is told that Music is not answering, and what Music says
+        // when it does answer follows as an event.
+        let greeting = Greeting(reply)
+        greetings.append(greeting)
+        serverQueue.asyncAfter(deadline: .now() + parts.helloWithin) { [weak self] in self?.greetWithoutMusic(greeting) }
+        // One look serves every client that waits. More would only queue behind it.
+        guard !lookQueuedForHello else { return }
+        lookQueuedForHello = true
+        musicQueue.async {
+            let asked = Clocks.continuous()
+            let state = self.readState()
+            self.serverQueue.async {
+                self.lookQueuedForHello = false
+                self.took(state, asked: asked)
             }
         }
+    }
+
+    /// The client has waited `helloWithin` and no look at Music has come back. On the server's queue.
+    private func greetWithoutMusic(_ greeting: Greeting) {
+        guard !greeting.isAnswered else { return }
+        greetings.removeAll { $0 === greeting }
+        // The same state a look gives when Music leaves it unanswered.
+        let state = StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.clock())
+        greeting.answer(state.json)
+        server.log("Music had not answered in \(Self.seconds(parts.helloWithin)) seconds. A client that said hello was told so.")
+        // It is how things stand for every client, and what the next look is held against.
+        tell(state, greeted: 1)
+    }
+
+    /// Keeps `state` as the last one told when it differs from that one, and sends it when there are
+    /// clients besides the `greeted`, who have it in their answer to hello. On the server's queue.
+    private func tell(_ state: RemoteState, greeted: Int) {
+        if let last = lastState, state.looksTheSame(as: last) { return }
+        lastState = state
+        guard clients > greeted else { return }
+        // Sent in its turn on this queue, and so after the answers to hello just handed over.
+        let event = Messages.event("state", state.json)
+        serverQueue.async { self.server.broadcast(event) }
+    }
+
+    private static func seconds(_ interval: Double) -> String {
+        interval == interval.rounded() ? String(Int(interval)) : String(format: "%.1f", interval)
     }
 
     public func clientsChanged(count: Int) {
@@ -278,12 +339,33 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     private func poll() {
+        let asked = Clocks.continuous()
         let state = readState()
-        serverQueue.async {
-            self.lastStateAt = Clocks.continuous()
-            if let last = self.lastState, state.looksTheSame(as: last) { return }
-            self.lastState = state
-            self.server.broadcast(Messages.event("state", state.json))
+        serverQueue.async { self.took(state, asked: asked) }
+    }
+
+    /// A look at Music, begun at `asked`, has come back. On the server's queue.
+    private func took(_ state: RemoteState, asked: Double) {
+        lastStateAt = Clocks.continuous()
+        noteWhetherMusicAnswers(state, asked: asked)
+        // Whoever has said hello and waits is answered with it. The others are told when it differs
+        // from what they were last told, as a client told that Music was not answering then is.
+        let waiting = greetings
+        greetings = []
+        waiting.forEach { $0.answer(state.json) }
+        tell(state, greeted: waiting.count)
+    }
+
+    /// Writes to the helper's log when Music stops answering and when it answers again. Without
+    /// these two lines the log said nothing of a minute in which the helper could do nothing.
+    private func noteWhetherMusicAnswers(_ state: RemoteState, asked: Double) {
+        let unanswered = state.notices.contains("musicNotAnswering")
+        if unanswered, unansweredSince == nil {
+            unansweredSince = asked
+            server.log("Music did not answer when asked what is playing.")
+        } else if !unanswered, let since = unansweredSince {
+            unansweredSince = nil
+            server.log("Music answers again, \(Int((Clocks.continuous() - since).rounded())) seconds after the first question it left unanswered.")
         }
     }
 

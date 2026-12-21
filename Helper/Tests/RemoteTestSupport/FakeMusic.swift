@@ -44,6 +44,18 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// that has just been opened does.
     public var readsUnanswered = 0
     public var unansweredTakes = 10.0
+    /// When above 0, a Music that answers nothing: every question about what is playing waits this
+    /// many seconds of real time, holding the queue it was asked on, and then goes unanswered.
+    public var holdsEachReadFor = 0.0
+    /// How many questions about what is playing have been put, answered or not. It can be read from
+    /// any thread, since a question that is being held keeps the queue that owns the rest.
+    public var questionsAsked: Int {
+        asked.lock()
+        defer { asked.unlock() }
+        return questions
+    }
+    private let asked = NSLock()
+    private var questions = 0
 
     // What it is doing.
     public private(set) var clock = 0.0
@@ -80,6 +92,13 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func nowPlaying() throws -> NowPlaying {
         try note("now")
+        asked.lock()
+        questions += 1
+        asked.unlock()
+        if holdsEachReadFor > 0 {
+            Thread.sleep(forTimeInterval: holdsEachReadFor)
+            throw MusicError.timedOut
+        }
         if readsUnanswered > 0, state == .playing || !pending.isEmpty {
             readsUnanswered -= 1
             sleep(unansweredTakes)

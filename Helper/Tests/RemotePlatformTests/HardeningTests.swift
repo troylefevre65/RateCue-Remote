@@ -107,6 +107,90 @@ import Testing
         #expect((state["track"] as? [String: Any])?["title"] as? String == "So What")
     }
 
+    @Test func aClientIsAnsweredWhileMusicDoesNotAnswer() throws {
+        let rig = try Rig(helloWithin: 0.4)
+        defer { rig.stop() }
+        // A Music that answers nothing, as one just opened has done for a minute: each question
+        // about what is playing waits two seconds and goes unanswered.
+        rig.musicQueue.sync { rig.music.holdsEachReadFor = 2 }
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+
+        let client = rig.connection()
+        defer { client.close() }
+        let asked = Clocks.continuous()
+        let state = try #require(try client.hello(token: Rig.token)["state"] as? [String: Any])
+        // It is answered when its own wait is over, not when Music's is, and told how things stand.
+        #expect(Clocks.continuous() - asked < 1.5)
+        #expect((state["notices"] as? [String])?.contains("musicNotAnswering") == true)
+        #expect(state["track"] == nil)
+        // Asked again, the helper says the same, and not what it last saw before Music fell silent.
+        let again = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((again["notices"] as? [String])?.contains("musicNotAnswering") == true)
+
+        // Music comes to life, once the question it holds has gone unanswered. The client is then
+        // told what is playing without asking again.
+        rig.musicQueue.async {
+            rig.music.holdsEachReadFor = 0
+            rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"]))
+        }
+        var told: [String: Any]?
+        while let event = client.nextEvent(timeout: 12) {
+            if event["type"] as? String == "state", (event["track"] as? [String: Any])?["title"] as? String == "So What" {
+                told = event
+                break
+            }
+        }
+        #expect((told?["music"] as? [String: Any])?["player"] as? String == "playing")
+        #expect((told?["notices"] as? [String])?.contains("musicNotAnswering") == false)
+        // The helper's log has the three moments: the client told, Music silent, Music back.
+        let lines = rig.serverQueue.sync { log }
+        #expect(lines.contains { $0.hasPrefix("Music had not answered in 0.4 seconds.") })
+        #expect(lines.contains("Music did not answer when asked what is playing."))
+        #expect(lines.contains { $0.hasPrefix("Music answers again, ") })
+    }
+
+    @Test func clientsThatSayHelloTogetherShareOneLookAtMusic() throws {
+        let rig = try Rig(helloWithin: 0.4)
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.holdsEachReadFor = 1.5 }
+        let first = rig.connection()
+        defer { first.close() }
+        let second = rig.connection()
+        defer { second.close() }
+        _ = try first.hello(token: Rig.token)
+        _ = try second.hello(token: Rig.token)
+        // Both were answered while the one question to Music was still waiting. A second question
+        // would only have queued behind it and kept the Music queue for as long again.
+        #expect(rig.music.questionsAsked == 1)
+    }
+
+    @Test func whatALookForANewClientFindsIsToldToTheOthers() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let watching = try rig.client()
+        defer { watching.close() }
+        // Past the time a state stays fresh, so that Music is looked at again for the next hello.
+        Thread.sleep(forTimeInterval: HelperRuntime.freshFor + 0.3)
+        rig.musicQueue.sync { rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"])) }
+        let newcomer = rig.connection()
+        defer { newcomer.close() }
+        let state = try #require(try newcomer.hello(token: Rig.token)["state"] as? [String: Any])
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "So What")
+        // The look that answered the newcomer found Music playing. The client already watching is
+        // told too, and at once: left to the next look, it would hear only when something else
+        // changed. The stand-in's position stands still, which a later look takes for a change, so
+        // only an event within the second counts here.
+        var told = false
+        while let event = watching.nextEvent(timeout: 1) {
+            if event["type"] as? String == "state", (event["track"] as? [String: Any])?["title"] as? String == "So What" {
+                told = true
+                break
+            }
+        }
+        #expect(told)
+    }
+
     @Test func theClockForPairingCountsOn() {
         let first = Clocks.continuous()
         Thread.sleep(forTimeInterval: 0.05)

@@ -1,0 +1,22 @@
+minute 0 | footprint 26 MB | resident 30.6 MB | cpu time 0:19.89 | open files 27
+minute 1 | footprint 26 MB | resident 30.7 MB | cpu time 0:20.02 | open files 27
+minute 2 | footprint 25 MB | resident 30.5 MB | cpu time 0:20.14 | open files 27
+minute 3 | footprint 25 MB | resident 30.2 MB | cpu time 0:20.28 | open files 27
+minute 4 | footprint 25 MB | resident 30.1 MB | cpu time 0:20.42 | open files 27
+minute 5 | footprint 25 MB | resident 22.9 MB | cpu time 0:20.56 | open files 27
+minute 6 | footprint 25 MB | resident 20.5 MB | cpu time 0:20.69 | open files 27
+minute 7 | footprint 25 MB | resident 20.5 MB | cpu time 0:20.83 | open files 27
+minute 8 | footprint 25 MB | resident 20.5 MB | cpu time 0:20.95 | open files 27
+minute 9 | footprint 25 MB | resident 20.3 MB | cpu time 0:21.10 | open files 27
+minute 10 | footprint 25 MB | resident 20.4 MB | cpu time 0:21.22 | open files 27
+minute 11 | footprint 25 MB | resident 20.4 MB | cpu time 0:21.36 | open files 27
+minute 12 | footprint 25 MB | resident 20.5 MB | cpu time 0:21.50 | open files 27
+minute 13 | footprint 22 MB | resident 20.6 MB | cpu time 0:21.64 | open files 27
+minute 14 | footprint 22 MB | resident 19.0 MB | cpu time 0:21.79 | open files 27
+minute 15 | footprint 22 MB | resident 19.1 MB | cpu time 0:21.93 | open files 27
+minute 16 | footprint 22 MB | resident 19.4 MB | cpu time 0:22.07 | open files 27
+minute 17 | footprint 22 MB | resident 19.5 MB | cpu time 0:22.22 | open files 27
+minute 18 | footprint 22 MB | resident 19.5 MB | cpu time 0:22.37 | open files 27
+minute 19 | footprint 22 MB | resident 19.5 MB | cpu time 0:22.51 | open files 27
+minute 20 | footprint 22 MB | resident 19.5 MB | cpu time 0:22.66 | open files 27
+done
