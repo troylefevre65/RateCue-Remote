@@ -57,14 +57,13 @@
 
             <EditText
                 android:id="@+id/name"
+                style="@style/Remote.Field"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:importantForAutofill="no"
                 android:inputType="textCapWords"
                 android:maxLength="60"
-                android:minHeight="56dp"
-                android:singleLine="true"
-                android:textSize="18sp" />
+                android:singleLine="true" />
 
             <Button
                 android:id="@+id/scan"
@@ -97,37 +96,38 @@
                 android:id="@+id/by_hand"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal"
                 android:visibility="gone">
 
                 <EditText
                     android:id="@+id/address"
+                    style="@style/Remote.Field"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:hint="@string/pair_address_hint"
                     android:importantForAutofill="no"
                     android:inputType="textNoSuggestions|textVisiblePassword"
-                    android:minHeight="56dp"
-                    android:singleLine="true"
-                    android:textSize="18sp" />
+                    android:singleLine="true" />
 
                 <EditText
                     android:id="@+id/port"
+                    style="@style/Remote.Field"
                     android:layout_width="96dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:hint="@string/pair_port_hint"
                     android:importantForAutofill="no"
                     android:inputType="number"
                     android:maxLength="5"
-                    android:minHeight="56dp"
                     android:singleLine="true"
-                    android:text="@string/pair_port_usual"
-                    android:textSize="18sp" />
+                    android:text="@string/pair_port_usual" />
             </LinearLayout>
 
             <EditText
                 android:id="@+id/code"
+                style="@style/Remote.Field"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -150,13 +150,11 @@
 
             <Button
                 android:id="@+id/by_hand_toggle"
-                style="@style/Remote.Button"
+                style="@style/Remote.Button.Plain"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:text="@string/pair_address_toggle"
-                android:textColor="?attr/remoteAccent" />
+                android:text="@string/pair_address_toggle" />
         </LinearLayout>
 
         <!-- The camera, looking for the QR code. -->

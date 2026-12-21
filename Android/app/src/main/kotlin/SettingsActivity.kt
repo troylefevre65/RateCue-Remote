@@ -148,18 +148,34 @@ class SettingsActivity : Activity(), Controller.Watcher {
         shown = lines
         rows.removeAllViews()
         val density = resources.displayMetrics.density
+        val side = (16 * density).toInt()
+        // Each heading is over a card, and the lines under it are the card's rows.
+        var card: LinearLayout = rows
         for ((label, value) in lines) {
             if (label == null) {
                 val heading = TextView(this, null, 0, R.style.Remote_Heading)
                 heading.text = value
+                heading.setPadding(side, heading.paddingTop, side, heading.paddingBottom)
                 rows.addView(heading)
+                card = LinearLayout(this)
+                card.orientation = LinearLayout.VERTICAL
+                card.setBackgroundResource(R.drawable.bg_card)
+                rows.addView(card)
                 continue
+            }
+            if (card.childCount > 0) {
+                // A hair's line between two rows, from where their words begin.
+                val line = View(this)
+                line.setBackgroundColor(color(R.attr.remoteTextDim) and 0x00FFFFFF or 0x30000000)
+                val place = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                place.marginStart = side
+                card.addView(line, place)
             }
             // Read out as one thing: the label, then what is so.
             val row = LinearLayout(this)
             row.orientation = LinearLayout.VERTICAL
             row.isFocusable = true
-            row.setPadding(0, (6 * density).toInt(), 0, (6 * density).toInt())
+            row.setPadding(side, (9 * density).toInt(), side, (10 * density).toInt())
             row.contentDescription = if (label.isEmpty()) value else getString(R.string.row_spoken, label, value)
             if (label.isNotEmpty()) {
                 val name = TextView(this)
@@ -173,7 +189,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
             what.textSize = 17f
             what.setTextColor(color(if (label.isEmpty()) R.attr.remoteWarning else R.attr.remoteText))
             row.addView(what)
-            rows.addView(row)
+            card.addView(row)
         }
     }
 }

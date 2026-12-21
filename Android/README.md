@@ -23,6 +23,8 @@ Now Playing is arranged after Apple's Remote app for iOS, which this is to be us
 - **Three plain marks for the transport,** each in a large place to tap.
 - **No volume slider** where the Remote app has one. A notice says when Music's volume is below 100%, and offers to set it.
 
+Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners.
+
 The picture draws back a little while its track does not play. The marks and the rest are drawn here: nothing of Apple's is in the app. The dark look is the default, as the [specification](../SPECIFICATION.md) asks, and Settings has a light one.
 
 ## Where things are
