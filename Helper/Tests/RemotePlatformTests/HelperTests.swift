@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import Network
 import RemoteCore
 import RemotePlatform
 import RemoteTestSupport
@@ -50,6 +51,12 @@ final class Rig {
     /// The smallest PNG: one pixel.
     static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
 
+    /// One certificate for all the tests, made by the system's openssl in a folder of its own.
+    static let identity: HelperIdentity = {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-tests-\(ProcessInfo.processInfo.processIdentifier)")
+        return try! HelperIdentity.loadOrMake(in: folder)
+    }()
+
     let music = FakeMusic()
     let catalog = FakeCatalog()
     let musicQueue = DispatchQueue(label: "test.music")
@@ -57,27 +64,58 @@ final class Rig {
     let server: RemoteServer
     let runtime: HelperRuntime
     let port: UInt16
+    private let kept = NSLock()
+    private var keptHandsets = HandsetList()
+    /// The list of handsets as the helper last asked for it to be kept.
+    var handsets: HandsetList {
+        kept.lock()
+        defer { kept.unlock() }
+        return keptHandsets
+    }
 
-    init() throws {
+    init(handsets: HandsetList = HandsetList()) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
         music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
-        server = RemoteServer(token: Self.token, queue: serverQueue)
+        server = RemoteServer(identity: Self.identity, gatekeeper: Gatekeeper(localToken: Self.token, handsets: handsets), queue: serverQueue)
         let music = self.music
         let parts = HelperRuntime.Parts(
             music: music, pacing: music, rateCue: { nil }, catalog: catalog,
             artwork: { try music.nowPlaying().track.map { ($0.databaseID, Rig.png) } }
         )
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
-        port = try server.start()
+        port = try server.start(reach: .thisMacOnly)
         runtime.start()
+        server.handsetsChanged = { [weak self] list in
+            self?.kept.lock()
+            self?.keptHandsets = list
+            self?.kept.unlock()
+        }
     }
 
+    /// A connection that checks the helper's certificate and has not said anything yet.
+    func connection() -> RemoteClient {
+        RemoteClient(port: port, trust: .pinned(Self.identity.fingerprint))
+    }
+
+    /// This Mac's own client, having said hello.
     func client() throws -> RemoteClient {
-        let client = RemoteClient(port: port)
+        let client = connection()
         try client.hello(token: Self.token)
         return client
+    }
+
+    /// Opens a pairing as the person at the Mac does, and returns what the Mac would show.
+    func openPairing() throws -> [String: Any] {
+        let mac = try client()
+        defer { mac.close() }
+        return try mac.request(["type": "pairingOpen"])
+    }
+
+    /// Makes every connection look as if it came from another device on the home network.
+    func treatConnectionsAsFromTheHomeNetwork() {
+        serverQueue.sync { server.scope = { _ in .home } }
     }
 
     /// What Music was sent, read on the queue that owns the stand-in.
@@ -103,7 +141,7 @@ func code(_ body: () throws -> Void) -> String? {
     @Test func helloIsAnsweredWithTheState() throws {
         let rig = try Rig()
         defer { rig.stop() }
-        let client = RemoteClient(port: rig.port)
+        let client = rig.connection()
         defer { client.close() }
         let reply = try client.hello(token: Rig.token)
         #expect(reply["helper"] as? String == RemoteServer.helperVersion)
@@ -117,7 +155,7 @@ func code(_ body: () throws -> Void) -> String? {
     @Test func aWrongTokenGetsNothing() throws {
         let rig = try Rig()
         defer { rig.stop() }
-        let client = RemoteClient(port: rig.port)
+        let client = rig.connection()
         defer { client.close() }
         #expect(code { try client.hello(token: String(repeating: "f", count: 64)) } == "unauthorized")
         // The helper closed the connection, so nothing more is answered.
@@ -128,7 +166,7 @@ func code(_ body: () throws -> Void) -> String? {
     @Test func nothingIsAnsweredBeforeHello() throws {
         let rig = try Rig()
         defer { rig.stop() }
-        let client = RemoteClient(port: rig.port)
+        let client = rig.connection()
         defer { client.close() }
         #expect(code { try client.request(["type": "transport", "action": "play"], timeout: 5) } == "unauthorized")
         #expect(rig.sent.isEmpty)
@@ -137,7 +175,7 @@ func code(_ body: () throws -> Void) -> String? {
     @Test func aHelloForAnotherVersionIsRefused() throws {
         let rig = try Rig()
         defer { rig.stop() }
-        let client = RemoteClient(port: rig.port)
+        let client = rig.connection()
         defer { client.close() }
         #expect(code { try client.request(["type": "hello", "token": Rig.token, "protocol": 7], timeout: 5) } == "unsupportedProtocol")
     }
@@ -145,11 +183,11 @@ func code(_ body: () throws -> Void) -> String? {
     @Test func aConnectionThatDoesNotSpeakTheProtocolIsNotAccepted() throws {
         let rig = try Rig()
         defer { rig.stop() }
-        let noProtocol = RemoteClient(port: rig.port, protocols: [])
+        let noProtocol = RemoteClient(port: rig.port, trust: .pinned(Rig.identity.fingerprint), protocols: [])
         defer { noProtocol.close() }
         #expect(code { try noProtocol.hello(token: Rig.token) } != nil)
         // A web page in a browser on this Mac sends an Origin, and is not a handset.
-        let browser = RemoteClient(port: rig.port, origin: "https://example.com")
+        let browser = RemoteClient(port: rig.port, trust: .pinned(Rig.identity.fingerprint), origin: "https://example.com")
         defer { browser.close() }
         #expect(code { try browser.hello(token: Rig.token) } != nil)
         #expect(rig.sent.isEmpty)

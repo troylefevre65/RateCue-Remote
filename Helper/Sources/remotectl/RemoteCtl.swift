@@ -12,7 +12,8 @@ enum RemoteCtl {
 
         Usage: remotectl <command>
 
-        Through the helper, which must be running on this Mac (ratecue-remote-helper run):
+        Through the helper: the one running on this Mac, or with --paired the one this Mac's
+        remotectl has paired with, found on the home network as a handset finds it.
           state                              What is playing, the format RateCue shows, and the notices.
           watch [<seconds>]                  Print each event the helper sends, for 60 seconds or as given.
           play | pause | playpause | next | back | previous
@@ -29,6 +30,13 @@ enum RemoteCtl {
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
 
+        Pairing, as a handset does it:
+          helpers                            List the helpers found on the home network.
+          pair <link or code> [--name <name>] [--host <address> --port <n>]
+                                             Pair with a helper whose Mac has a pairing open: with the
+                                             link its QR code holds, or with the six-digit code.
+          unpair                             Forget the helper this Mac paired with.
+
         Without the helper:
           direct <now|search|album|play|pause|stop|next|back|counts> ...
                                              Talk to Music itself, as in milestone M1.
@@ -42,9 +50,12 @@ enum RemoteCtl {
         """
 
     static func main() {
+        // Each line is written as it is printed, also when the output goes to a file or a pipe.
+        setvbuf(stdout, nil, _IOLBF, 0)
         var arguments = Array(CommandLine.arguments.dropFirst())
         do {
             let country = try option("--country", in: &arguments) ?? "us"
+            usePairing = flag("--paired", in: &arguments)
             guard let command = arguments.first else {
                 print(usage)
                 return
@@ -52,6 +63,11 @@ enum RemoteCtl {
             arguments.removeFirst()
             switch command {
             case "--help", "-h", "help": print(usage)
+            case "helpers": helpers()
+            case "pair": try pair(&arguments)
+            case "unpair":
+                try? FileManager.default.removeItem(at: ClientPairing.url)
+                print("This Mac's pairing is forgotten. The helper still lists it until it is removed there.")
             case "direct": try Direct.command(&arguments, country: country)
             case "trial": try Trial.command(&arguments, country: country)
             default: try throughHelper(command, &arguments)
@@ -133,18 +149,86 @@ enum RemoteCtl {
         try afterReply?(reply, client)
     }
 
+    /// True when --paired was given: use the pairing even when a helper runs on this Mac.
+    nonisolated(unsafe) static var usePairing = false
+
     static func connect() throws -> RemoteClient {
-        guard let file = try? HelperFile.read() else {
-            throw Problem("No helper is running on this Mac. Start one with: ratecue-remote-helper run")
+        if !usePairing, let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 {
+            let client = RemoteClient(port: file.port, trust: .pinned(file.certificate))
+            do {
+                try client.hello(token: file.token)
+            } catch {
+                client.close()
+                throw Problem("The helper at port \(file.port) did not accept this client: \(error)")
+            }
+            return client
         }
-        let client = RemoteClient(port: file.port)
+        guard let pairing = ClientPairing.read() else {
+            throw Problem(usePairing
+                ? "This Mac has paired with no helper. Pair with: remotectl pair <link or code>"
+                : "No helper is running on this Mac, and this Mac has paired with none.")
+        }
+        // As a handset does: by the helper's certificate, wherever the helper is now. Its address at
+        // pairing is the fallback.
+        let found = HelperBrowser.find().first { !$0.id.isEmpty && pairing.certificate.hasPrefix($0.id) }
+        let address = found.flatMap { HelperBrowser.resolve($0) } ?? (pairing.host, UInt16(clamping: pairing.port))
+        let client = RemoteClient(host: address.0, port: address.1, trust: .pinned(pairing.certificate))
         do {
-            try client.hello(token: file.token)
+            try client.hello(token: pairing.token)
         } catch {
             client.close()
-            throw Problem("The helper at port \(file.port) did not accept this client: \(error)")
+            throw Problem("The helper \"\(pairing.helper)\" did not accept this client: \(error)")
         }
         return client
+    }
+
+    // MARK: Pairing
+
+    static func helpers() {
+        let found = HelperBrowser.find(for: 2)
+        if found.isEmpty { print("No helper was found on the home network.") }
+        for helper in found { print("\(helper.name)  (certificate begins \(helper.id))") }
+    }
+
+    static func pair(_ arguments: inout [String]) throws {
+        let name = try option("--name", in: &arguments) ?? "remotectl on \(Host.current().localizedName ?? "a Mac")"
+        let host = try option("--host", in: &arguments)
+        let port = try option("--port", in: &arguments).flatMap(UInt16.init)
+        guard let offered = arguments.first else { throw Problem("pair needs the link or the six-digit code.") }
+
+        if let link = PairingLink(text: offered) {
+            // The link names the helper's certificate, so no other is accepted.
+            let client = RemoteClient(host: link.host, port: UInt16(link.port), trust: .pinned(link.certificate))
+            defer { client.close() }
+            let reply = try client.request(["type": "pair", "secret": link.secret, "name": name], timeout: 10)
+            guard let token = reply["token"] as? String else { throw Problem("The helper sent no token.") }
+            try ClientPairing(helper: reply["helper"] as? String ?? "", certificate: link.certificate, token: token, host: link.host, port: link.port).write()
+            print("Paired with \"\(reply["helper"] ?? "the helper")\" by its link. Its certificate was checked against the link.")
+            return
+        }
+
+        guard PairingWindow.isCode(offered) else { throw Problem("That is neither a pairing link nor a six-digit code.") }
+        let address: (host: String, port: UInt16)
+        if let host, let port {
+            address = (host, port)
+        } else {
+            let found = HelperBrowser.find(for: 2)
+            guard found.count == 1, let helper = found.first else {
+                throw Problem(found.isEmpty ? "No helper was found on the home network. Give --host and --port." : "More than one helper was found. Give --host and --port.")
+            }
+            guard let resolved = HelperBrowser.resolve(helper) else { throw Problem("The helper \"\(helper.name)\" could not be reached.") }
+            address = resolved
+        }
+        let client = RemoteClient(host: address.host, port: address.port, trust: .anyToBeCompared)
+        defer { client.close() }
+        let reply = try client.request(["type": "pair", "code": offered, "name": name], timeout: 10)
+        guard let token = reply["token"] as? String, let certificate = client.seenCertificate else {
+            throw Problem("The helper sent no token.")
+        }
+        try ClientPairing(helper: reply["helper"] as? String ?? "", certificate: certificate, token: token, host: address.host, port: Int(address.port)).write()
+        print("Paired with \"\(reply["helper"] ?? address.host)\" by the typed code.")
+        print("Check number: \(Fingerprint.checkNumber(forCertificate: certificate))")
+        print("It must be the number the helper's Mac shows. If it is not, something stands between: run remotectl unpair, and remove this client at the Mac.")
     }
 
     /// After a `play` request is accepted: print each stage until the sequence ends.

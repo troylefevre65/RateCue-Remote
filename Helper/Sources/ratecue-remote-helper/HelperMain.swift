@@ -3,22 +3,30 @@ import Foundation
 import RemoteCore
 import RemotePlatform
 
-/// `ratecue-remote-helper`: the helper. In milestone M2 it listens on this Mac's loopback address
-/// only, and `remotectl` on the same Mac is its one kind of client.
+/// `ratecue-remote-helper`: the helper, and the commands of the person at its Mac.
 @main
 enum HelperMain {
+    static let defaultPort: UInt16 = 47826
+
     static let usage = """
         ratecue-remote-helper: lets a remote control Apple Music on this Mac
 
         Usage: ratecue-remote-helper <command>
 
-          run [--port <n>] [--country <cc>]   Run in the foreground until interrupted.
-          --version                           Print the version.
-          --help                              Print this.
+          run [--this-mac-only] [--port <n>] [--name <name>] [--country <cc>]
+                              Run until interrupted. It listens on the home network, encrypted, on
+                              port \(defaultPort) unless told otherwise, and is found there by its name.
+                              With --this-mac-only it listens on 127.0.0.1 alone.
+          pair                Open a pairing for two minutes and show its QR code and its code.
+                              A handset pairs with either. Only this command starts a pairing.
+          handsets            List the paired handsets.
+          forget <id>         Remove a handset. Its token stops working at once.
+          status              Say whether the helper is running, and how it is reached.
+          --version           Print the version.
 
-        It listens on 127.0.0.1 only: nothing but this Mac can reach it. It writes the port and a
-        token to a file only this account can read, which is how remotectl finds it. It needs
-        Music running and macOS's consent to control it, which macOS asks for once.
+        `pair`, `handsets`, `forget` and `status` talk to the running helper from this Mac. The helper
+        keeps its certificate, its list of handsets and its port in a folder only this account can
+        read. It needs Music running and macOS's consent to control it, which macOS asks for once.
         """
 
     /// Kept for as long as the helper runs.
@@ -26,36 +34,49 @@ enum HelperMain {
     nonisolated(unsafe) static var signals: [DispatchSourceSignal] = []
 
     static func main() {
+        // Each line is written as it is printed, also when the output goes to a file or a pipe.
+        setvbuf(stdout, nil, _IOLBF, 0)
         var arguments = Array(CommandLine.arguments.dropFirst())
-        switch arguments.first {
-        case "--version":
-            print("ratecue-remote-helper \(RemoteServer.helperVersion)")
-        case "run":
-            arguments.removeFirst()
-            do {
+        let command = arguments.first
+        if !arguments.isEmpty { arguments.removeFirst() }
+        do {
+            switch command {
+            case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
+            case "run":
                 try run(&arguments)
-            } catch {
-                log("Could not start: \(error)")
-                exit(1)
+                dispatchMain()
+            case "pair": try pair()
+            case "handsets": try handsets()
+            case "forget": try forget(arguments)
+            case "status": status()
+            default: print(usage)
             }
-            dispatchMain()
-        default:
-            print(usage)
+        } catch {
+            log("\(error)")
+            exit(1)
         }
     }
 
+    // MARK: Running
+
     static func run(_ arguments: inout [String]) throws {
         let country = value(of: "--country", in: &arguments) ?? "us"
-        let port = value(of: "--port", in: &arguments).flatMap(UInt16.init) ?? 0
+        let thisMacOnly = flag("--this-mac-only", in: &arguments)
+        let name = value(of: "--name", in: &arguments) ?? Host.current().localizedName ?? "RateCue Remote helper"
+        let port = value(of: "--port", in: &arguments).flatMap(UInt16.init) ?? (thisMacOnly ? 0 : defaultPort)
         if let running = try? HelperFile.read(), kill(running.processIdentifier, 0) == 0,
            running.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             throw Problem("A helper is already running, as process \(running.processIdentifier).")
         }
 
+        let identity = try HelperIdentity.loadOrMake()
         let token = try HelperFile.newToken()
         let serverQueue = DispatchQueue(label: "org.ratecue.remote.server")
-        let server = RemoteServer(token: token, queue: serverQueue)
+        let server = RemoteServer(identity: identity, gatekeeper: Gatekeeper(localToken: token, handsets: HandsetFile.read()), queue: serverQueue)
         server.log = { log($0) }
+        server.handsetsChanged = { list in
+            do { try HandsetFile.write(list) } catch { log("The list of handsets could not be kept: \(error)") }
+        }
 
         // Music is talked to on the main thread only, which is where AppleScript must run.
         let music = MusicApp()
@@ -66,11 +87,19 @@ enum HelperMain {
         )
         parts.country = country
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)
-        let listening = try server.start(port: port)
-        try HelperFile(port: listening, token: token).write()
+        let listening: UInt16
+        do {
+            listening = try server.start(port: port, reach: thisMacOnly ? .thisMacOnly : .homeNetwork(name: name))
+        } catch {
+            throw Problem("Could not listen on port \(port): \(error). Is another program using it? Try --port.")
+        }
+        try HelperFile(port: listening, token: token, certificate: identity.fingerprint).write()
         runtime.start()
         Self.runtime = runtime
-        log("ratecue-remote-helper \(RemoteServer.helperVersion) is listening on 127.0.0.1:\(listening), for this Mac only.")
+        let handsets = HandsetFile.read().handsets.count
+        log("ratecue-remote-helper \(RemoteServer.helperVersion) is listening on port \(listening), "
+            + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
+            + " \(handsets) handset\(handsets == 1 ? "" : "s") paired.")
 
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)
@@ -87,12 +116,92 @@ enum HelperMain {
         }
     }
 
+    // MARK: At the Mac
+
+    /// A connection to the helper running on this Mac, as this Mac's own client.
+    static func local() throws -> RemoteClient {
+        guard let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 else {
+            throw Problem("No helper is running on this Mac. Start one with: ratecue-remote-helper run")
+        }
+        let client = RemoteClient(port: file.port, trust: .pinned(file.certificate))
+        do {
+            try client.hello(token: file.token, app: "ratecue-remote-helper \(RemoteServer.helperVersion)")
+        } catch {
+            client.close()
+            throw Problem("The helper at port \(file.port) did not accept this command: \(error)")
+        }
+        return client
+    }
+
+    static func pair() throws {
+        let client = try local()
+        defer { client.close() }
+        let opened = try client.request(["type": "pairingOpen"])
+        let code = opened["code"] as? String ?? "?"
+        let check = opened["check"] as? String ?? "?"
+        print("A pairing is open for \(opened["seconds"] ?? 120) seconds, for one handset.\n")
+        if let link = opened["link"] as? String, let picture = QRCode.terminal(link) {
+            print("With the handset's camera, read this:\n")
+            print(picture)
+            print("\nThe same as text, for remotectl pair on another Mac:\n\(link)\n")
+        } else {
+            print("This Mac has no address on a home network, so there is no QR code to show.\n")
+        }
+        print("Or type this code on the handset:  \(code)")
+        print("A handset that pairs by the typed code shows a check number. It must read:  \(check)\n")
+
+        while true {
+            Thread.sleep(forTimeInterval: 1)
+            let state = try client.request(["type": "pairingState"])
+            if let paired = state["paired"] as? [String: Any] {
+                print("Paired: \(paired["name"] ?? "a handset") (\(paired["id"] ?? "?")).")
+                return
+            }
+            if state["open"] as? Bool != true {
+                print("The pairing closed with no handset paired.")
+                exit(2)
+            }
+        }
+    }
+
+    static func handsets() throws {
+        let client = try local()
+        defer { client.close() }
+        let list = try client.request(["type": "handsets"])["handsets"] as? [[String: Any]] ?? []
+        if list.isEmpty { print("No handset is paired.") }
+        for handset in list {
+            let connected = handset["connected"] as? Bool == true ? ", connected now" : ""
+            print("\(handset["id"] ?? "?")  \(handset["name"] ?? "")  (paired \(handset["pairedAt"] ?? "?")\(connected))")
+        }
+    }
+
+    static func forget(_ arguments: [String]) throws {
+        guard let id = arguments.first else { throw Problem("forget needs a handset's identifier, from: ratecue-remote-helper handsets") }
+        let client = try local()
+        defer { client.close() }
+        try client.request(["type": "forget", "handset": id])
+        print("Removed \(id). Its token no longer works.")
+    }
+
+    static func status() {
+        guard let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 else {
+            print("No helper is running on this Mac.")
+            return
+        }
+        print("The helper is running as process \(file.processIdentifier), on port \(file.port).")
+        print("Its certificate's SHA-256: \(file.certificate)")
+        print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
+        print("Handsets paired: \(HandsetFile.read().handsets.count)")
+    }
+
+    // MARK: Small things
+
     struct Problem: Error, CustomStringConvertible {
         let description: String
         init(_ description: String) { self.description = description }
     }
 
-    /// The helper's own log, on standard error. It holds what the helper did and no search text.
+    /// The helper's own log, on standard error. It holds what the helper did, and no token and no search text.
     static func log(_ line: String) {
         let stamp = ISO8601DateFormatter().string(from: Date())
         FileHandle.standardError.write(Data("\(stamp)  \(line)\n".utf8))
@@ -103,5 +212,11 @@ enum HelperMain {
         let value = arguments[index + 1]
         arguments.removeSubrange(index...(index + 1))
         return value
+    }
+
+    static func flag(_ name: String, in arguments: inout [String]) -> Bool {
+        guard let index = arguments.firstIndex(of: name) else { return false }
+        arguments.remove(at: index)
+        return true
     }
 }

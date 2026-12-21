@@ -1,0 +1,91 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Usage: sh Packaging/install.sh [--dry-run]
+#
+# Installs the helper for the account that runs this, which must be the account that runs Music:
+#   - the app, to ~/Applications/RateCue Remote Helper.app
+#   - a launch agent, ~/Library/LaunchAgents/org.ratecue.remote.helper.plist, which starts the helper
+#     at login and starts it again whenever it stops
+# Nothing is installed for the whole Mac, nothing runs as root, and no administrator is needed, unless
+# macOS's firewall is on and asks for one to let the helper accept connections.
+#
+# Build first: sh Packaging/build-helper.sh. With --dry-run it prints what it would do and does nothing.
+set -eu
+
+cd "$(dirname "$0")/.."
+dry=
+[ "${1:-}" = "--dry-run" ] && dry=1
+
+label=org.ratecue.remote.helper
+source_app="dist/RateCue Remote Helper.app"
+apps="$HOME/Applications"
+app="$apps/RateCue Remote Helper.app"
+agent="$HOME/Library/LaunchAgents/$label.plist"
+logs="$HOME/Library/Logs/RateCueRemote"
+domain="gui/$(id -u)"
+
+if [ ! -x "$source_app/Contents/MacOS/ratecue-remote-helper" ]; then
+    printf '%s\n' 'There is no built helper. Run: sh Packaging/build-helper.sh' >&2
+    exit 1
+fi
+
+plist=$(cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>$label</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>$app/Contents/MacOS/ratecue-remote-helper</string>
+		<string>run</string>
+	</array>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>$label</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>$logs/helper.log</string>
+	<key>StandardErrorPath</key>
+	<string>$logs/helper.log</string>
+</dict>
+</plist>
+PLIST
+)
+
+if [ -n "$dry" ]; then
+    printf 'Would stop the helper if it is loaded: launchctl bootout %s/%s\n' "$domain" "$label"
+    printf 'Would copy  %s\n        to  %s\n' "$source_app" "$app"
+    printf 'Would write %s:\n%s\n' "$agent" "$plist"
+    printf 'Would start it: launchctl bootstrap %s %s\n' "$domain" "$agent"
+    exit 0
+fi
+
+launchctl bootout "$domain/$label" 2>/dev/null || true
+mkdir -p "$apps" "$HOME/Library/LaunchAgents" "$logs"
+rm -rf "$app"
+cp -R "$source_app" "$app"
+codesign --verify --strict "$app"
+printf '%s\n' "$plist" > "$agent"
+plutil -lint "$agent" > /dev/null
+launchctl bootstrap "$domain" "$agent"
+
+helper="$app/Contents/MacOS/ratecue-remote-helper"
+printf '\nInstalled. The helper starts now and at every login.\n\n'
+printf 'macOS will ask twice, the first time the helper needs each: to control Music, and to be found\n'
+printf 'on the local network. Allow both. Music must be open for the first.\n\n'
+printf 'To pair a handset:    "%s" pair\n' "$helper"
+printf 'To see how it runs:   "%s" status\n' "$helper"
+printf 'Its log:              %s/helper.log\n' "$logs"
+printf 'To remove it:         sh Packaging/uninstall.sh\n'

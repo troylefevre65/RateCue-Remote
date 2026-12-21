@@ -1,0 +1,123 @@
+# RateCue Remote: installing the helper
+
+**For the Mac that plays the music**
+
+This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. What it describes was built and run on a development Mac. **The launch agent has not been installed on any Mac yet**, so the steps from 3 on are untried as written: say what happens where they differ.
+
+There is no handset app yet. Until there is, the remote is `remotectl` on another Mac.
+
+## What you need
+
+- macOS 15 or later, with Music, on the Mac that plays.
+- The account that runs Music. The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
+- Swift, to build it: Xcode or Apple's Command Line Tools.
+- RateCue, for the format. Without it the remote still controls Music and shows no format.
+
+## 1. Get it and check it
+
+```sh
+git clone https://github.com/troylefevre65/RateCueRemote.git
+cd RateCueRemote
+sh Scripts/check.sh
+```
+
+The check builds everything and runs the tests. It needs no Music and makes no sound.
+
+## 2. Build the app
+
+```sh
+sh Packaging/build-helper.sh
+```
+
+This makes `dist/RateCue Remote Helper.app`, a small app with no window and no Dock icon, with `remotectl` inside it.
+
+**Signing.** macOS ties the helper's permissions to its signature. The script signs with the identity RateCue uses, `RateCue Local Development`, when the Mac has it, and the permissions then last across updates. Without it the app is signed ad hoc, and macOS asks for the permissions again after every build.
+
+## 3. Install it
+
+```sh
+sh Packaging/install.sh --dry-run    # prints what it would do, and does nothing
+sh Packaging/install.sh
+```
+
+It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgents`. The helper starts at once, starts at every login, and is started again whenever it stops. No administrator is needed.
+
+## 4. Allow what macOS asks
+
+Have Music open. macOS asks twice, the first time the helper needs each:
+
+- **To control Music.** Without this the remote can do nothing, and says so.
+- **To find devices on the local network.** Without this a handset cannot find the helper.
+
+If the Mac's firewall is on, macOS may also ask whether the helper may accept incoming connections. That one needs an administrator.
+
+Then check:
+
+```sh
+alias helper="$HOME/Applications/RateCue\ Remote\ Helper.app/Contents/MacOS/ratecue-remote-helper"
+helper status
+```
+
+## 5. Pair a remote
+
+On the Hi-Fi Mac:
+
+```sh
+helper pair
+```
+
+It shows a QR code, the same as a line of text, a six-digit code and a check number, for two minutes and for one remote.
+
+Until the handset app exists, pair `remotectl` on another Mac on the same network, built there with step 1:
+
+```sh
+cd RateCueRemote/Helper
+swift run remotectl pair 'ratecue-remote://pair?…'    # the line of text from the Hi-Fi Mac
+swift run remotectl --paired state
+swift run remotectl --paired search take five
+```
+
+With the six-digit code in place of the link, `remotectl` finds the helper by itself and prints a check number. It must be the one the Hi-Fi Mac shows.
+
+To see the paired remotes, and to remove one:
+
+```sh
+helper handsets
+helper forget <id>
+```
+
+A removed remote's key stops working at once.
+
+## What it opens, and what it keeps
+
+- **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.
+- **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
+- **In `~/Library/Logs/RateCueRemote/helper.log`:** when remotes connect, pair and are removed. No key and no search text. Nothing trims it yet.
+- **It sends search text to Apple's search service** and makes no other connection out.
+
+An old phone used as a remote gets no security updates. Keep accounts off it, and if the network allows, put it where it can reach only port 47826 on this Mac.
+
+## Updating
+
+```sh
+git pull
+sh Scripts/check.sh
+sh Packaging/build-helper.sh
+sh Packaging/install.sh
+```
+
+The certificate and the paired remotes are kept, so nothing has to pair again.
+
+## Removing
+
+```sh
+sh Packaging/uninstall.sh                       # keeps the certificate and the paired remotes
+sh Packaging/uninstall.sh --forget-everything   # removes them too
+```
+
+## If something goes wrong
+
+- **`helper status` says no helper is running:** read `~/Library/Logs/RateCueRemote/helper.log`. "Could not listen on port 47826" means another program has the port.
+- **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
+- **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
+- **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

@@ -11,10 +11,13 @@ public struct HelperFile: Codable, Equatable {
     public let port: UInt16
     public let token: String
     public let processIdentifier: Int32
+    /// SHA-256 of the helper's certificate, which a client on this Mac checks as a handset does.
+    public let certificate: String
 
-    public init(port: UInt16, token: String, processIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier) {
+    public init(port: UInt16, token: String, certificate: String, processIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier) {
         self.port = port
         self.token = token
+        self.certificate = certificate
         self.processIdentifier = processIdentifier
     }
 
@@ -34,12 +37,16 @@ public struct HelperFile: Codable, Equatable {
     }
 
     public func write(to url: URL = HelperFile.url) throws {
+        try Self.writePrivately(try JSONEncoder().encode(self), to: url)
+    }
+
+    /// Writes a file only this account can read, in a folder only this account can open. The file
+    /// is made with its permissions already narrow, and then moved into place.
+    public static func writePrivately(_ data: Data, to url: URL) throws {
         let folder = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
-        let data = try JSONEncoder().encode(self)
-        // Made with its permissions already narrow, and then moved into place.
-        let temporary = folder.appendingPathComponent(".helper-\(processIdentifier).json")
+        let temporary = folder.appendingPathComponent(".\(url.lastPathComponent)-\(ProcessInfo.processInfo.processIdentifier)")
         try? FileManager.default.removeItem(at: temporary)
         guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown)

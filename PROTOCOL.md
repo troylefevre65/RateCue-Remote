@@ -4,13 +4,13 @@
 
 This is version 0. It may change freely until the first handset build. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes between the helper and a handset to do it.
 
-**What has been run.** Sections 1 and 4 to 7 were run on Dec 21, 2026, in milestone M2: the helper and `remotectl` spoke every request and event here to each other on one Mac. Sections 2 and 3, finding the helper on a network and pairing, are not built, and neither is TLS. Until they are, the helper listens to its own Mac only: see [On the helper's own Mac](#on-the-helpers-own-mac).
+**What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device has connected yet, and no handset app exists.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
 
-- **One connection per handset:** a WebSocket to the helper that names the subprotocol `ratecue-remote.v0`. The helper refuses a connection that does not name it, and one that carries an `Origin`, as a web page in a browser does. On a network the connection is over TLS.
+- **One connection per handset:** a WebSocket over TLS to the helper that names the subprotocol `ratecue-remote.v0`. The helper refuses a connection that does not name it, and one that carries an `Origin`, as a web page in a browser does. [Section 2](#2-finding-the-helper-and-the-connection) has the rest.
 - **Messages are JSON objects** in text frames, UTF-8. Every message has a `type`.
 - **A request** from the handset carries an `id`, an integer the handset chooses. The helper answers each request with one **reply** that carries the same `id` and `ok`, true or false.
 - **An event** is sent by the helper unasked and carries no `id`.
@@ -18,7 +18,7 @@ The helper's tests and the app's tests both read the example messages in [`Proto
 - **Times** are ISO 8601 in UTC with milliseconds. **Durations and positions** are seconds as numbers.
 - **A request is 16 KB at most.** The helper serves eight connections at most.
 
-## 2. Finding the helper
+## 2. Finding the helper, and the connection
 
 The helper advertises itself on the local network with Bonjour.
 
@@ -26,32 +26,49 @@ The helper advertises itself on the local network with Bonjour.
 | --- | --- |
 | Service type | `_ratecue-remote._tcp` |
 | Name | The helper's name, by default the Mac's name |
+| Port | 47826 unless the helper was started with another |
 | `v` | The highest protocol version the helper speaks, `0` |
 | `id` | The first 16 hexadecimal digits of the SHA-256 of the helper's certificate |
 
-A paired handset connects only to a helper whose `id` matches the certificate it recorded, and then checks the whole certificate.
+A paired handset connects only to a helper whose `id` matches the certificate it recorded, and then checks the whole certificate. The helper's address may change from day to day. Its certificate does not, so the handset finds the helper by `id` each time and keeps the address from pairing only as a fallback.
+
+**The connection** is a WebSocket over TLS, to `wss://<address>:<port>/`.
+
+- **TLS 1.2 at least.** TLS 1.3 is used when the handset has it.
+- **The helper's certificate is its own,** signed by nobody: a P-256 key, made on the helper's Mac the first time it runs, good for ten years. No authority vouches for it and its name means nothing. A handset knows it by one thing, the SHA-256 of the certificate in DER, as 64 lowercase hexadecimal digits, and accepts no other.
+- **The handset names the subprotocol** in `Sec-WebSocket-Protocol: ratecue-remote.v0` and sends no `Origin`.
+- **Only this Mac and the home network are served.** The helper closes a connection whose address is not this Mac's own, a private one (10.x, 172.16 to 172.31, 192.168.x, 169.254.x) or a local IPv6 one (`fe80::/10`, `fc00::/7`), before reading anything from it.
+- **Four connections at most** may be open that have not said `hello`, and each has five seconds to.
 
 ## 3. Pairing
 
 Pairing is started at the Mac and never by a handset.
 
-1. The person at the Mac runs the helper's `pair` command. The helper shows a QR code and a six-digit code. Both are good for 120 seconds and for one handset.
-2. **With the camera.** The handset reads the QR code, which holds the helper's address and port, the SHA-256 of its certificate, and a one-time secret of 128 bits:
-   `ratecue-remote://pair?host=…&port=…&cert=…&secret=…`
+1. The person at the Mac runs `ratecue-remote-helper pair`. The helper shows a QR code, a six-digit code and a six-digit check number. The QR code and the code are good for 120 seconds and for one handset.
+2. **With the camera.** The handset reads the QR code, which holds the helper's address and port, the SHA-256 of its certificate, and a one-time secret of 128 bits as 32 hexadecimal digits:
+   `ratecue-remote://pair?host=192.168.1.20&port=47826&cert=<64 digits>&secret=<32 digits>`
    The handset connects, accepts only that certificate, and sends the secret.
-3. **Without the camera.** The handset finds the helper by Bonjour, connects, and sends the six-digit code. Both screens then show a six-digit check number made from the helper's certificate. The person compares them and confirms on the handset. This comparison is what identifies the helper, so the handset does not treat the pairing as made until it is confirmed.
-4. The helper answers with a **token** of 256 random bits, made for this handset. The handset keeps the token and the certificate in the phone's protected storage. The helper keeps only a hash of the token, with the handset's name and the time.
+3. **Without the camera.** The handset finds the helper by Bonjour, connects, takes whatever certificate it is shown, and sends the six-digit code. It then shows a check number made from that certificate. The person compares it with the one on the Mac and confirms on the handset. This comparison is what identifies the helper, so the handset does not keep the pairing until it is confirmed.
+4. The helper answers with a **token** of 256 random bits as 64 hexadecimal digits, made for this handset, and with its own name and the identifier it lists the handset under. The handset keeps the token and the certificate's SHA-256 in the phone's protected storage. The helper keeps the SHA-256 of the token, the handset's name and the time, and not the token.
+
+`pair` is the first message on its connection, in place of `hello`. It carries `secret` or `code`, and the `name` to list the handset under, of 60 characters at most.
 
 ```json
-{"type": "pair", "id": 1, "secret": "…", "name": "Living room remote"}
-{"id": 1, "ok": true, "token": "…", "helper": "Hi-Fi Mac"}
+{"type": "pair", "id": 1, "secret": "0123456789abcdef0123456789abcdef", "name": "Living room remote"}
+{"id": 1, "ok": true, "token": "…", "helper": "Hi-Fi Mac", "handset": "5a1b2c3d"}
 ```
 
-Five wrong codes or secrets end the pairing. While no pairing is open the helper refuses `pair` without saying more.
+After the reply the handset closes that connection and opens a new one, which begins with `hello` and the token.
+
+**The check number** is the first eight hexadecimal digits of the certificate's SHA-256, read as a number, modulo 1,000,000, written with six digits. A certificate whose SHA-256 begins `000000ff` gives `000255`.
+
+**Refusals.** A wrong secret or code, a pairing that has run out or been used, and no pairing open at all are answered alike: `unauthorized`, "No pairing is open for this.", and the connection is closed. Five wrong tries end the pairing. A seventeenth handset is refused with `tooManyHandsets`.
+
+**Removing a handset** is done at the Mac, with `ratecue-remote-helper forget`. The helper sends that handset `bye` with the reason `removed` and closes its connections, and its token is refused from then on.
 
 ## 4. A session
 
-The first message on a connection is `hello`. A connection that has not sent a good one within five seconds is closed.
+The first message on a connection is `hello`, with the token from pairing. A connection that has not sent a good one within five seconds is closed.
 
 ```json
 {"type": "hello", "id": 1, "token": "…", "protocol": 0, "app": "0.1.0 (1)"}
@@ -64,7 +81,11 @@ After that the handset may send any request in section 5, and the helper sends e
 
 ### On the helper's own Mac
 
-Until pairing exists, the helper listens on `127.0.0.1` only, on a port the system chooses, and makes a new token each time it starts. It writes the port and the token to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read, and removes the file when it stops. `remotectl` on the same Mac reads that file and says `hello` with the token. A handset never does this.
+Each time it starts, the helper makes a token for its own Mac and writes it, with its port and its certificate's SHA-256, to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read. It removes the file when it stops. `remotectl` and the helper's own commands on that Mac read the file, connect as a handset does, and say `hello` with that token. The token counts only on a connection from the Mac itself: read off the file and used from another device, it is refused.
+
+Four requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets` and `forget`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
+
+Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a port the system chooses, and is not advertised.
 
 ## 5. Requests
 
@@ -156,6 +177,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `musicTimeout` | Music did not answer in time. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
 | `musicNotResponding` | Music is "paused" with nothing loaded and does not act on play. `message` says what brought it back in the trials. |
+| `tooManyHandsets` | The helper has 16 handsets paired already. One has to be removed at the Mac. |
 | `searchUnavailable` | Apple's search service did not answer. |
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
