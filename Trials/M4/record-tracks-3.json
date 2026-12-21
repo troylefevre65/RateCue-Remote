@@ -1,0 +1,2491 @@
+{
+  "endedAt" : "2026-12-21T19:35:10Z",
+  "libraryAfter" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "libraryBefore" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "listenSeconds" : 20,
+  "looksThatMissedMusic" : 1,
+  "macOS" : "Version 27.3 (Build 26C62)",
+  "music" : "1.7.3",
+  "rateCueRunning" : true,
+  "rateCueSwitchesDevice" : true,
+  "results" : [
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "176.4 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 19.17300033569336,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 193085545,
+        "albumTracks" : 7,
+        "artist" : "The Dave Brubeck Quartet",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "the track of the first trials",
+        "number" : 1,
+        "request" : {
+          "album" : "Time Out",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/193085545?i=193085790"
+          },
+          "skips" : 2,
+          "title" : "Take Five"
+        },
+        "term" : "Take Five Dave Brubeck Quartet Time Out",
+        "trackID" : 193085790,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Time Out",
+          "artist" : "The Dave Brubeck Quartet",
+          "databaseID" : 16371,
+          "duration" : 328,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55012",
+          "title" : "Take Five"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 3.3969855833565816,
+        "secondsToSound" : 7.20051787502598,
+        "secondsTotal" : 8.311346875037998,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Blue Rondo À la Turk",
+          "Strange Meadow Lark",
+          "Take Five"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "176.4 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0009472499368712306,
+      "secondsToRateCueFormat" : 0.0009471249068155885,
+      "startedAt" : "2026-12-21T19:25:00Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.48,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 4.75,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 8.31,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "48 kHz / lossy",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 48 kHz from decoder evidence…"
+          },
+          {
+            "at" : 9.28,
+            "available" : true,
+            "device" : "48 kHz / 16-bit",
+            "format" : "48 kHz / lossy",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 48 kHz / 16-bit; no change needed."
+          },
+          {
+            "at" : 16.51,
+            "available" : true,
+            "device" : "48 kHz / 16-bit",
+            "format" : "176.4 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 176.4 kHz / 24-bit from decoder evidence…"
+          },
+          {
+            "at" : 17.49,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "format" : "176.4 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 176.4 kHz / 24-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "176.4 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.365999221801758,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1441164604,
+        "albumTracks" : 13,
+        "artist" : "The Beatles",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "the last track of an album",
+        "number" : 2,
+        "request" : {
+          "album" : "Sgt. Pepper's Lonely Hearts Club Band",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1441164604?i=1441165168"
+          },
+          "skips" : 12,
+          "title" : "A Day In the Life"
+        },
+        "term" : "A Day in the Life Beatles Sgt. Pepper",
+        "trackID" : 1441165168,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Sgt. Pepper's Lonely Hearts Club Band",
+          "artist" : "The Beatles",
+          "databaseID" : 16561,
+          "duration" : 335,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55055",
+          "title" : "A Day In the Life"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.9652401667553931,
+        "secondsToSound" : 9.669990375055932,
+        "secondsTotal" : 10.763903791666962,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 12,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Sgt. Pepper's Lonely Hearts Club Band",
+          "With a Little Help From My Friends",
+          "Lucy In the Sky with Diamonds",
+          "Getting Better",
+          "Fixing a Hole",
+          "She's Leaving Home",
+          "Being For the Benefit of Mr. Kite!",
+          "Within You Without You",
+          "When I'm Sixty-Four",
+          "Lovely Rita",
+          "Good Morning Good Morning",
+          "Sgt. Pepper's Lonely Hearts Club Band (Reprise)",
+          "A Day In the Life"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.004540916648693383,
+      "secondsToRateCueFormat" : 0.00454045832157135,
+      "startedAt" : "2026-12-21T19:25:30Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 2.29,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.6,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.78,
+            "available" : true,
+            "device" : "176.4 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Prepared 44.1 kHz / 24-bit ahead of the next track; awaiting its decoder report."
+          },
+          {
+            "at" : 5.12,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 10.77,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.514999389648438,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 594061854,
+        "albumTracks" : 11,
+        "artist" : "Fleetwood Mac",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 3,
+        "request" : {
+          "album" : "Rumours",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/594061854?i=594061859"
+          },
+          "skips" : 4,
+          "title" : "Go Your Own Way"
+        },
+        "term" : "Go Your Own Way Fleetwood Mac Rumours",
+        "trackID" : 594061859,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Rumours",
+          "artist" : "Fleetwood Mac",
+          "databaseID" : 16634,
+          "duration" : 223,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C5506F",
+          "title" : "Go Your Own Way"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.7487743749516085,
+        "secondsToSound" : 4.152309958357364,
+        "secondsTotal" : 5.248047208413482,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 4,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Second Hand News",
+          "Dreams",
+          "Never Going Back Again",
+          "Don't Stop",
+          "Go Your Own Way"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0024877083487808704,
+      "secondsToRateCueFormat" : 0.002487416728399694,
+      "startedAt" : "2026-12-21T19:26:02Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 2.07,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.08,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 44.1 kHz / 16-bit for the track skipped to, 2 ms after Music logged the skip…"
+          },
+          {
+            "at" : 4.44,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.26,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "192 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.415000915527344,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1065973975,
+        "albumTracks" : 5,
+        "artist" : "Pink Floyd",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title that is also the album's",
+        "number" : 4,
+        "request" : {
+          "album" : "Wish You Were Here",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1065973975?i=1065973980"
+          },
+          "skips" : 3,
+          "title" : "Wish You Were Here"
+        },
+        "term" : "Wish You Were Here Pink Floyd",
+        "trackID" : 1065973980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Wish You Were Here",
+          "artist" : "Pink Floyd",
+          "databaseID" : 16688,
+          "duration" : 338,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55084",
+          "title" : "Wish You Were Here"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 2.02423683332745,
+        "secondsToSound" : 5.074246083386242,
+        "secondsTotal" : 6.164959624991752,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 3,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Shine On You Crazy Diamond (Pts. 1-5)",
+          "Welcome to the Machine",
+          "Have a Cigar",
+          "Wish You Were Here"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "192 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0019495832966640592,
+      "secondsToRateCueFormat" : 0.001949416589923203,
+      "startedAt" : "2026-12-21T19:26:29Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.44,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.35,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.87,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6.17,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 192 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "192 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.481000900268555,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1347894082,
+        "albumTracks" : 10,
+        "artist" : "David Bowie",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title that may carry a remaster suffix",
+        "number" : 5,
+        "request" : {
+          "album" : "\"Heroes\" (2017 Remaster)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1347894082?i=1347894092"
+          },
+          "skips" : 2,
+          "title" : "\"Heroes\" (2017 Remaster)"
+        },
+        "term" : "Heroes David Bowie",
+        "trackID" : 1347894092,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "\"Heroes\" (2017 Remaster)",
+          "artist" : "David Bowie",
+          "databaseID" : 16747,
+          "duration" : 371,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55094",
+          "title" : "\"Heroes\" (2017 Remaster)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.6036549166310579,
+        "secondsToSound" : 3.1683355416171253,
+        "secondsTotal" : 4.255375166656449,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Beauty and the Beast (2017 Remaster)",
+          "Joe the Lion (2017 Remaster)",
+          "\"Heroes\" (2017 Remaster)"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0038637500256299973,
+      "secondsToRateCueFormat" : 0.0038629999617114663,
+      "startedAt" : "2026-12-21T19:26:56Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.9,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.21,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 44.1 kHz / 24-bit for the track skipped to, 2 ms after Music logged the skip…"
+          },
+          {
+            "at" : 3.94,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.26,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "96 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.51799964904785,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1436905161,
+        "albumTracks" : 107,
+        "artist" : "The Beatles",
+        "discs" : 6,
+        "kind" : "track",
+        "note" : "the second disc: many skips",
+        "number" : 6,
+        "request" : {
+          "album" : "The Beatles (White Album) (Super Deluxe Edition) [2018 Remix & Remaster]",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1436905161?i=1436905383"
+          },
+          "skips" : 17,
+          "title" : "Birthday (2018 Mix)"
+        },
+        "term" : "Birthday Beatles White Album",
+        "trackID" : 1436905383,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Beatles (White Album) (Super Deluxe Edition) [2018 Remix & Remaster]",
+          "artist" : "The Beatles",
+          "databaseID" : 17108,
+          "duration" : 161,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C550EF",
+          "title" : "Birthday (2018 Mix)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 2.4247963749803603,
+        "secondsToSound" : 14.04157791659236,
+        "secondsTotal" : 15.136435458320193,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 17,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Back In the U.S.S.R. (2018 Mix)",
+          "Dear Prudence (2018 Mix)",
+          "Glass Onion (2018 Mix)",
+          "Ob-La-Di, Ob-La-Da (2018 Mix)",
+          "Wild Honey Pie (2018 Mix)",
+          "The Continuing Story of Bungalow Bill (2018 Mix)",
+          "While My Guitar Gently Weeps (2018 Mix)",
+          "Happiness Is a Warm Gun (2018 Mix)",
+          "Martha My Dear (2018 Mix)",
+          "I'm So Tired (2018 Mix)",
+          "Blackbird (2018 Mix)",
+          "Piggies (2018 Mix)",
+          "Rocky Raccoon (2018 Mix)",
+          "Don't Pass Me By (2018 Mix)",
+          "Why Don't We Do It In the Road? (2018 Mix)",
+          "I Will (2018 Mix)",
+          "Julia (2018 Mix)",
+          "Birthday (2018 Mix)"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "96 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.435443083406426,
+      "secondsToRateCueFormat" : 0.4354430000530556,
+      "startedAt" : "2026-12-21T19:27:22Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.78,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.23,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 3.77,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.89,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Prepared 96 kHz / 24-bit ahead of the next track; awaiting its decoder report."
+          },
+          {
+            "at" : 6.16,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 15.58,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "format" : "96 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 96 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "96 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.365999221801758,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 6781023399,
+        "albumTracks" : 12,
+        "artist" : "Queen",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "late in the album",
+        "number" : 7,
+        "request" : {
+          "album" : "A Night At The Opera",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6781023399?i=6781023657"
+          },
+          "skips" : 10,
+          "title" : "Bohemian Rhapsody"
+        },
+        "term" : "Bohemian Rhapsody Queen A Night at the Opera",
+        "trackID" : 6781023657,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "A Night At The Opera",
+          "artist" : "Queen",
+          "databaseID" : 17457,
+          "duration" : 354,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55128",
+          "title" : "Bohemian Rhapsody"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 2.0933535000076517,
+        "secondsToSound" : 9.728694666759111,
+        "secondsTotal" : 10.814427749952301,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 10,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Death On Two Legs (Dedicated To...)",
+          "Lazing On A Sunday Afternoon",
+          "I'm In Love With My Car",
+          "You're My Best Friend",
+          "'39",
+          "Sweet Lady",
+          "Seaside Rendezvous",
+          "The Prophet's Song",
+          "Love Of My Life",
+          "Good Company",
+          "Bohemian Rhapsody"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0024383333511650562,
+      "secondsToRateCueFormat" : 0.0024379583774134517,
+      "startedAt" : "2026-12-21T19:27:58Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.8,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.38,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 7.03,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 10.82,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.538000106811523,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1377826053,
+        "albumTracks" : 51,
+        "artist" : "Guns N' Roses",
+        "discs" : 4,
+        "kind" : "track",
+        "note" : "apostrophes",
+        "number" : 8,
+        "request" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1377826053?i=1377826892"
+          },
+          "skips" : 8,
+          "title" : "Sweet Child O' Mine"
+        },
+        "term" : "Sweet Child O' Mine Guns N' Roses",
+        "trackID" : 1377826892,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "artist" : "Guns N' Roses",
+          "databaseID" : 17684,
+          "duration" : 356,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55157",
+          "title" : "Sweet Child O' Mine"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.7321332916617393,
+        "secondsToSound" : 6.399239624966867,
+        "secondsTotal" : 7.644806666648947,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 8,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Welcome To The Jungle",
+          "It's So Easy",
+          "Nightrain",
+          "Out Ta Get Me",
+          "Mr. Brownstone",
+          "Paradise City",
+          "My Michelle",
+          "Think About You",
+          "Sweet Child O' Mine"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.001769999973475933,
+      "secondsToRateCueFormat" : 0.0017697499133646488,
+      "startedAt" : "2026-12-21T19:28:30Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 2.22,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 7.65,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.503000259399414,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1447486974,
+        "albumTracks" : 11,
+        "artist" : "Sigur Rós",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "accents",
+        "number" : 9,
+        "request" : {
+          "album" : "Takk...",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1447486974?i=1447486980"
+          },
+          "skips" : 2,
+          "title" : "Hoppípolla"
+        },
+        "term" : "Hoppípolla Sigur Rós",
+        "trackID" : 1447486980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Takk...",
+          "artist" : "Sigur Rós",
+          "databaseID" : 17744,
+          "duration" : 268,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55168",
+          "title" : "Hoppípolla"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.5416034166701138,
+        "secondsToSound" : 3.0124209583736956,
+        "secondsTotal" : 4.09237037494313,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Takk...",
+          "Glósóli",
+          "Hoppípolla"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0012174999574199319,
+      "secondsToRateCueFormat" : 0.0012173749273642898,
+      "startedAt" : "2026-12-21T19:29:00Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.17,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 1.86,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.1,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 44.1 kHz / 16-bit from decoder evidence…"
+          },
+          {
+            "at" : 4.55,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 44.1 kHz / 16-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.445999145507812,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 6830239393,
+        "albumTracks" : 1,
+        "artist" : "Rousseau",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "classical",
+        "number" : 10,
+        "request" : {
+          "album" : "Clair De Lune - Single",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6830239393?i=6830239400"
+          },
+          "skips" : 0,
+          "title" : "Clair De Lune"
+        },
+        "term" : "Clair de lune Debussy Suite bergamasque",
+        "trackID" : 6830239400,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Clair De Lune - Single",
+          "artist" : "Rousseau",
+          "databaseID" : 16268,
+          "duration" : 291,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C54FF3",
+          "title" : "Clair De Lune"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.40201399999205023,
+        "secondsToSound" : 1.436775958398357,
+        "secondsTotal" : 2.5295575415948406,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Clair De Lune"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.002841416746377945,
+      "secondsToRateCueFormat" : 0.0028410833328962326,
+      "startedAt" : "2026-12-21T19:29:25Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.68,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.54,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "192 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 19.746000289916992,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 268443092,
+        "albumTracks" : 5,
+        "artist" : "Miles Davis",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "late in the album",
+        "number" : 11,
+        "request" : {
+          "album" : "Kind of Blue",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/268443092?i=268443216"
+          },
+          "skips" : 4,
+          "title" : "Flamenco Sketches"
+        },
+        "term" : "Flamenco Sketches Miles Davis Kind of Blue",
+        "trackID" : 268443216,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "databaseID" : 17817,
+          "duration" : 561,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55183",
+          "title" : "Flamenco Sketches"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.5472843333845958,
+        "secondsToSound" : 4.770523541723378,
+        "secondsTotal" : 5.854633375070989,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 4,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "So What",
+          "Freddie Freeloader",
+          "Blue In Green",
+          "All Blues",
+          "Flamenco Sketches"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "192 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0022667499724775553,
+      "secondsToRateCueFormat" : 0.002266416558995843,
+      "startedAt" : "2026-12-21T19:29:49Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.32,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 1.87,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.86,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 192 kHz / 24-bit from decoder evidence…"
+          },
+          {
+            "at" : 6.55,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 192 kHz / 24-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "192 kHz / 24-bit",
+      "deviceBefore" : "192 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.49799919128418,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1706428459,
+        "albumTracks" : 7,
+        "artist" : "Steely Dan",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 12,
+        "request" : {
+          "album" : "Aja",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1706428459?i=1706428468"
+          },
+          "skips" : 3,
+          "title" : "Peg"
+        },
+        "term" : "Peg Steely Dan Aja",
+        "trackID" : 1706428468,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Aja",
+          "artist" : "Steely Dan",
+          "databaseID" : 17878,
+          "duration" : 237,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55199",
+          "title" : "Peg"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 2.3203430416760966,
+        "secondsToSound" : 6.286129958345555,
+        "secondsTotal" : 7.376160208368674,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 3,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Black Cow",
+          "Aja",
+          "Deacon Blues",
+          "Peg"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "192 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.004304083297029138,
+      "secondsToRateCueFormat" : 0.004303583293221891,
+      "startedAt" : "2026-12-21T19:30:16Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.78,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 3.65,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6.8,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "≈192 kHz / —",
+            "level" : "estimated",
+            "playback" : "playing"
+          },
+          {
+            "at" : 7.38,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 192 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "192 kHz / 24-bit",
+      "deviceBefore" : "192 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.450000762939453,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1293903288,
+        "albumTracks" : 19,
+        "artist" : "Eagles",
+        "discs" : 2,
+        "kind" : "track",
+        "number" : 13,
+        "request" : {
+          "album" : "Hotel California (40th Anniversary Expanded Edition)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1293903288?i=1293903291"
+          },
+          "skips" : 2,
+          "title" : "Life In the Fast Lane (Remastered)"
+        },
+        "term" : "Life in the Fast Lane Eagles Hotel California",
+        "trackID" : 1293903291,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Hotel California (40th Anniversary Expanded Edition)",
+          "artist" : "Eagles",
+          "databaseID" : 17953,
+          "duration" : 286,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C551A9",
+          "title" : "Life In the Fast Lane (Remastered)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.6377415416063741,
+        "secondsToSound" : 2.832900916575454,
+        "secondsTotal" : 3.9165454583708197,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Hotel California (Remastered)",
+          "New Kid In Town (Remastered)",
+          "Life In the Fast Lane (Remastered)"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "192 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.4573539582779631,
+      "secondsToRateCueFormat" : 0.45735345827415586,
+      "startedAt" : "2026-12-21T19:30:45Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.19,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 1.94,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.38,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "format" : "192 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 192 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "96 kHz / 24-bit",
+      "deviceBefore" : "192 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.429000854492188,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1440808973,
+        "albumTracks" : 10,
+        "artist" : "Stevie Wonder",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 14,
+        "request" : {
+          "album" : "Talking Book",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440808973?i=1440808985"
+          },
+          "skips" : 5,
+          "title" : "Superstition"
+        },
+        "term" : "Superstition Stevie Wonder Talking Book",
+        "trackID" : 1440808985,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Talking Book",
+          "artist" : "Stevie Wonder",
+          "databaseID" : 18042,
+          "duration" : 266,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C551C9",
+          "title" : "Superstition"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.7392282916698605,
+        "secondsToSound" : 5.131536083412357,
+        "secondsTotal" : 6.222218375070952,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 5,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "You Are the Sunshine of My Life",
+          "Maybe Your Baby",
+          "You and I",
+          "Tuesday Heartbreak",
+          "You've Got It Bad Girl",
+          "Superstition"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "96 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0021712917368859053,
+      "secondsToRateCueFormat" : 0.0021709584398195148,
+      "startedAt" : "2026-12-21T19:31:10Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 2.05,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.21,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Prepared 96 kHz / 24-bit ahead of the next track; awaiting its decoder report."
+          },
+          {
+            "at" : 4.83,
+            "available" : true,
+            "device" : "192 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "The predicted track change did not happen."
+          },
+          {
+            "at" : 5.61,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6.23,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "format" : "96 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 96 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "96 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 19.81999969482422,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1097861387,
+        "albumTracks" : 12,
+        "artist" : "Radiohead",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "one skip",
+        "number" : 15,
+        "request" : {
+          "album" : "OK Computer",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1097861387?i=1097861770"
+          },
+          "skips" : 1,
+          "title" : "Paranoid Android"
+        },
+        "term" : "Paranoid Android Radiohead OK Computer",
+        "trackID" : 1097861770,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "OK Computer",
+          "artist" : "Radiohead",
+          "databaseID" : 16322,
+          "duration" : 387,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55001",
+          "title" : "Paranoid Android"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.4530225833877921,
+        "secondsToSound" : 2.3862061667023227,
+        "secondsTotal" : 3.4706535000586882,
+        "skippedTrackPositions" : [
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 1,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Airbag",
+          "Paranoid Android"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.002735708258114755,
+      "secondsToRateCueFormat" : 0.0027353749610483646,
+      "startedAt" : "2026-12-21T19:31:38Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0.01,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.76,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.48,
+            "available" : true,
+            "device" : "96 kHz / 24-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Switching to 44.1 kHz / 16-bit from decoder evidence…"
+          },
+          {
+            "at" : 4.44,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device set to 44.1 kHz / 16-bit."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 17,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "ending" : {
+        "chosen" : true,
+        "position" : 0,
+        "state" : "paused"
+      },
+      "item" : {
+        "albumID" : 1440871877,
+        "albumTracks" : 16,
+        "artist" : "Kendrick Lamar",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 16,
+        "request" : {
+          "album" : "To Pimp a Butterfly",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440871877?i=1440871886"
+          },
+          "skips" : 6,
+          "title" : "Alright"
+        },
+        "term" : "Alright Kendrick Lamar To Pimp a Butterfly",
+        "trackID" : 1440871886,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "failure" : "noSound",
+        "leftOn" : {
+          "album" : "To Pimp a Butterfly",
+          "artist" : "Kendrick Lamar",
+          "databaseID" : 18181,
+          "duration" : 219,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C551EE",
+          "title" : "Alright"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : false,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.8852973332395777,
+        "secondsTotal" : 15.653807999915443,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 6,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Wesley's Theory (feat. George Clinton & Thundercat)",
+          "For Free? (Interlude)",
+          "King Kunta",
+          "Institutionalized (feat. Bilal, Anna Wise & Snoop Dogg)",
+          "These Walls (feat. Bilal, Anna Wise & Thundercat)",
+          "u",
+          "Alright"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "unknown",
+      "startedAt" : "2026-12-21T19:32:02Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 2.24,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.36,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Prepared 44.1 kHz / 24-bit ahead of the next track; awaiting its decoder report."
+          },
+          {
+            "at" : 3.79,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 4.56,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 17,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "ending" : {
+        "chosen" : true,
+        "position" : 0,
+        "state" : "paused"
+      },
+      "item" : {
+        "albumID" : 726378402,
+        "albumTracks" : 72,
+        "artist" : "Edith PIAF",
+        "discs" : 3,
+        "kind" : "track",
+        "note" : "accents and a comma",
+        "number" : 17,
+        "request" : {
+          "album" : "The Best of Édith Piaf",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/726378402?i=726380514"
+          },
+          "skips" : 48,
+          "title" : "Non, je ne regrette rien"
+        },
+        "term" : "Non, je ne regrette rien Édith Piaf",
+        "trackID" : 726380514,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "failure" : "noSound",
+        "leftOn" : {
+          "album" : "The Best of Édith Piaf",
+          "artist" : "Edith PIAF",
+          "databaseID" : 18737,
+          "duration" : 142,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C552ED",
+          "title" : "Non, je ne regrette rien"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : false,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.9156185833271593,
+        "secondsTotal" : 40.914826249936596,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 48,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "La vie en rose",
+          "J'm'en fous pas mal",
+          "Le petit homme",
+          "Un refrain courait dans les rues",
+          "Les trois cloches",
+          "Adieu mon coeur",
+          "Un homme comme les autres",
+          "Qu'as-tu fait John ?",
+          "Les amants de Paris",
+          "Bal dans ma rue",
+          "Paris",
+          "Tous les Amoureux chantent",
+          "Hymne à l'amour (Live)",
+          "Le chevalier de Paris",
+          "C'est un gars",
+          "Chante moi",
+          "Jézébel",
+          "Si si si si",
+          "Du matin jusqu'aù soir",
+          "Demain il fera jour",
+          "Rien de rien",
+          "La chanson de Catherine",
+          "Je hais Les dimanches",
+          "Le Noël de la rue",
+          "Padam Padam",
+          "Plus bleu que tes yeux",
+          "Au bal de la chance",
+          "Notre Dame de Paris",
+          "Bravo pour le clown !",
+          "Johnny tu n'es pas un ange",
+          "Heureuse",
+          "L'effet qu'tu m'fais",
+          "La goualante du pauvre Jean",
+          "Enfin le printemps (Vise mon Jules) [Live]",
+          "Sous le ciel de Paris",
+          "L'accordéoniste",
+          "C'est à Hambourg",
+          "Miséricorde",
+          "L'homme à la moto",
+          "Avant nous",
+          "Les amants d'un jour",
+          "La foule",
+          "Comme moi",
+          "Je sais comment",
+          "Mon manège à moi (Tu me fais tourner la tête)",
+          "Un étranger (voix de Robert Chauvigny)",
+          "Milord",
+          "T'es beau tu sais",
+          "Non, je ne regrette rien"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "unknown",
+      "startedAt" : "2026-12-21T19:32:39Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.7,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 2.24,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.42,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Preparing 44.1 kHz / 16-bit for the track skipped to, 1 ms after Music logged the skip…"
+          },
+          {
+            "at" : 3.79,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 38.04,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.488000869750977,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1542182291,
+        "albumTracks" : 9,
+        "artist" : "YOASOBI",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title in Japanese",
+        "number" : 18,
+        "request" : {
+          "album" : "THE BOOK",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1542182291?i=1542182767"
+          },
+          "skips" : 5,
+          "title" : "Gunjou"
+        },
+        "term" : "YOASOBI 群青 THE BOOK",
+        "trackID" : 1542182767,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "THE BOOK",
+          "artist" : "YOASOBI",
+          "databaseID" : 18819,
+          "duration" : 248,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C5530D",
+          "title" : "Gunjou"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.5270722083514556,
+        "secondsToSound" : 5.484532375005074,
+        "secondsTotal" : 6.5981294583762065,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 5,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Epilogue",
+          "Encore",
+          "Harujion",
+          "Ano yume wo nazotte",
+          "Probably",
+          "Gunjou"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0032775000436231494,
+      "secondsToRateCueFormat" : 0.0032768333330750465,
+      "startedAt" : "2026-12-21T19:33:42Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.34,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 1.89,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 2.77,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "≈44.1 kHz / —",
+            "level" : "estimated",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.65,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.46,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "≈44.1 kHz / —",
+            "level" : "estimated",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 6.61,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 24-bit",
+      "deviceBefore" : "44.1 kHz / 16-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.459999084472656,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 1129446206,
+        "albumTracks" : 46,
+        "artist" : "Lin-Manuel Miranda, Leslie Odom, Jr., Phillipa Soo, Daveed Diggs & Christopher Jackson",
+        "discs" : 2,
+        "kind" : "track",
+        "note" : "a cast recording",
+        "number" : 19,
+        "request" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1129446206?i=1129446691"
+          },
+          "skips" : 10,
+          "title" : "Satisfied"
+        },
+        "term" : "Satisfied Hamilton Original Broadway Cast Recording",
+        "trackID" : 1129446691,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "artist" : "Renée Elise Goldsberry & Original Broadway Cast of \"Hamilton\"",
+          "databaseID" : 19032,
+          "duration" : 329,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C55358",
+          "title" : "Satisfied"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 0.7335439999587834,
+        "secondsToSound" : 7.561820958275348,
+        "secondsTotal" : 8.679342291667126,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 10,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Alexander Hamilton",
+          "Aaron Burr, Sir",
+          "My Shot",
+          "The Story of Tonight",
+          "The Schuyler Sisters",
+          "Farmer Refuted",
+          "You'll Be Back",
+          "Right Hand Man",
+          "A Winter's Ball",
+          "Helpless",
+          "Satisfied"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.479110624990426,
+      "secondsToRateCueFormat" : 0.47911041672341526,
+      "startedAt" : "2026-12-21T19:34:10Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.33,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.08,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 2.42,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "≈44.1 kHz / —",
+            "level" : "estimated",
+            "playback" : "playing"
+          },
+          {
+            "at" : 3.22,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 9.16,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "format" : "44.1 kHz / 24-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 24-bit; no change needed."
+          }
+        ]
+      }
+    },
+    {
+      "answersNotPlaying" : 0,
+      "deviceAfter" : "44.1 kHz / 16-bit",
+      "deviceBefore" : "44.1 kHz / 24-bit",
+      "deviceMatches" : true,
+      "ending" : {
+        "chosen" : true,
+        "position" : 20.384000778198242,
+        "state" : "playing"
+      },
+      "item" : {
+        "albumID" : 201439672,
+        "albumTracks" : 16,
+        "artist" : "Royal Philharmonic Orchestra",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a movement in the middle of a work",
+        "number" : 20,
+        "request" : {
+          "album" : "Vivaldi: The Four Seasons - Bach: Brandenburg Concerto No. 3",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/201439672?i=201439834"
+          },
+          "skips" : 9,
+          "title" : "Seasons (Winter): I. Allegro Con Molto"
+        },
+        "term" : "Vivaldi Four Seasons Winter Largo",
+        "trackID" : 201439834,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Vivaldi: The Four Seasons - Bach: Brandenburg Concerto No. 3",
+          "artist" : "Jonathan Carney & Royal Philharmonic Orchestra",
+          "databaseID" : 21224,
+          "duration" : 198,
+          "fromCatalog" : true,
+          "persistentID" : "65162A6BD0C5538E",
+          "title" : "Seasons (Winter): I. Allegro Con Molto"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "readsUnanswered" : 0,
+        "secondsToPlayingState" : 2.158361249952577,
+        "secondsToSound" : 8.11714262503665,
+        "secondsTotal" : 9.22562458331231,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 9,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Seasons (Spring): I. Allegro",
+          "Seasons (Spring): II. Largo e Pianissimo Sempre",
+          "Seasons (Spring): III. Danza Pastorale, Allegro",
+          "Seasons (Summer): I.  Allegro Con Molto",
+          "Seasons (Summer): II.  Adagio",
+          "Seasons (Summer): III. Presto",
+          "Seasons (Autumn): I. Allegro",
+          "Seasons (Autumn): II. Adagio",
+          "Seasons (Autumn): III. Allegro 2",
+          "Seasons (Winter): I. Allegro Con Molto"
+        ]
+      },
+      "positionWentBack" : false,
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.46153225004673004,
+      "secondsToRateCueFormat" : 0.46153166668955237,
+      "startedAt" : "2026-12-21T19:34:40Z",
+      "timeline" : {
+        "readings" : [
+          {
+            "at" : 0,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "paused"
+          },
+          {
+            "at" : 1.92,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "stopped"
+          },
+          {
+            "at" : 2.92,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown"
+          },
+          {
+            "at" : 3.48,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 5.18,
+            "available" : true,
+            "device" : "44.1 kHz / 24-bit",
+            "level" : "unknown",
+            "playback" : "playing",
+            "switcher" : "Prepared 44.1 kHz / 16-bit ahead of the next track; awaiting its decoder report."
+          },
+          {
+            "at" : 5.53,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "level" : "unknown",
+            "playback" : "playing"
+          },
+          {
+            "at" : 9.69,
+            "available" : true,
+            "device" : "44.1 kHz / 16-bit",
+            "format" : "44.1 kHz / 16-bit",
+            "level" : "decoderConfirmed",
+            "playback" : "playing",
+            "switcher" : "Device already at 44.1 kHz / 16-bit; no change needed."
+          }
+        ]
+      }
+    }
+  ],
+  "settings" : {
+    "linkSettle" : 1,
+    "linkSettleOnRetry" : 3,
+    "longest" : 30,
+    "longestPerSkip" : 2,
+    "playResend" : 1.5,
+    "poll" : 0.1,
+    "skipTimeout" : 3,
+    "soundTimeout" : 10,
+    "startTimeout" : 10
+  },
+  "startedAt" : "2026-12-21T19:25:00Z",
+  "volumeAfter" : 100,
+  "volumeBefore" : 100
+}

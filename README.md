@@ -79,7 +79,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 
 ## Status
 
-Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. M3 ends on the Hi-Fi Mac, with [the installation guide](INSTALL.md). [M4](PLAN.md#m4-the-hi-fi) was started there the same day: 20 of 20 chosen tracks played as chosen through the DAC, with RateCue changing the device, and [the M4 record](Trials/M4/README.md) says what the logs showed and what is left for the owner to listen to. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. M3 ends on the Hi-Fi Mac, with [the installation guide](INSTALL.md). [M4](PLAN.md#m4-the-hi-fi) was started there the same day: chosen tracks were played through the DAC with RateCue changing the device, 20 of 20 at best, and [the M4 record](Trials/M4/README.md) says what the logs showed and what is left for the owner to listen to. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
 
 ## Trying it on one Mac
 
