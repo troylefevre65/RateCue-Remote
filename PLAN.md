@@ -206,7 +206,7 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 
 - **The app is written,** in Kotlin on the platform's own views, for Android 6.0 and later: Now Playing, pairing and settings.
 - **A stand-in for the helper was written with it,** because that PC has no Music and cannot run the helper. It speaks the protocol over TLS and pairs as the helper pairs, with a made-up Mac behind it. The app's tests read the examples in `Protocol/fixtures`, as the helper's do.
-- **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, and by the typed code with the check number; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
+- **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, by the typed code with the check number, and by the QR code, given to the Android 17 emulator's camera as a picture; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
 - **65 tests pass,** 17 of them over a real encrypted connection.
 
 **Found by running it, and changed:**
@@ -221,7 +221,7 @@ Not done, and why the milestone is open:
 
 - **The phone.** The HTC One A9 could not be reached over USB from that PC. Windows says the port reset failed, which points at the cable or the port.
 - **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC.
-- **A QR code read by a camera,** which M3 left open too. The reading is tested on frames drawn by the tests.
+- **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it when it was two fifths as wide as the picture, and not at a third.
 - **Bonjour from the phone.** The stand-in does not announce itself.
 - **The week of listening.**
 

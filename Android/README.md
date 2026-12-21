@@ -89,6 +89,8 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The network taken away** and the screen is emptied and says the helper cannot be reached; given back, the app was connected again about four seconds later.
 - **The phone turned on its side,** where the track, the format and the notices are at the left and the picture and the transport at the right.
 - **Larger text,** at 1.3 times, with the format and the transport still on the screen.
+- **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
+- **A code a third as wide as the camera's picture was not read;** one two fifths as wide was. The phone has to be brought that near.
 
 65 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 3 that read a drawn QR code from a camera frame.
 
@@ -96,7 +98,7 @@ Not tried yet:
 
 - **A phone.** The HTC One A9 was not reachable over USB from the computer this was written on.
 - **The real helper,** and so Music, RateCue and a DAC.
-- **A QR code read by a real camera.** The reading is tested on frames drawn by the tests.
+- **A QR code read by a real camera off a real screen.** The emulator's camera was given a clean picture of the code, with no glare, blur or focusing.
 - **Bonjour:** finding the helper for a typed code, and finding it again at a new address.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
 - **TalkBack.** Every control has its words, and nobody has listened to them.
