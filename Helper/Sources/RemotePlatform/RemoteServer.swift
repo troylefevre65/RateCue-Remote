@@ -27,6 +27,8 @@ public final class RemoteServer {
     static let helloWithin = 5.0
     static let pingEvery = 15.0
     static let silentFor = 45.0
+    /// The most requests one client may send in two seconds. A remote sends a handful.
+    static let mostRequestsInTwoSeconds = 40
 
     public enum Reach {
         /// 127.0.0.1 only: nothing but this Mac can connect.
@@ -39,8 +41,10 @@ public final class RemoteServer {
         let connection: NWConnection
         let scope: PeerScope
         var who: Gatekeeper.Who?
-        var lastHeard = ProcessInfo.processInfo.systemUptime
-        let opened = ProcessInfo.processInfo.systemUptime
+        var lastHeard = Clocks.continuous()
+        var lastPing = Clocks.continuous()
+        var recentRequests: [Double] = []
+        let opened = Clocks.continuous()
         init(_ connection: NWConnection, scope: PeerScope) {
             self.connection = connection
             self.scope = scope
@@ -56,6 +60,8 @@ public final class RemoteServer {
     private var sessions: [Int: Session] = [:]
     private var nextClient = 1
     private var timer: DispatchSourceTimer?
+    private var stopping = false
+    private var lastTended = Clocks.continuous()
 
     /// Called on the queue with a line for the helper's own log. It carries no token and no search text.
     public var log: (String) -> Void = { _ in }
@@ -63,6 +69,9 @@ public final class RemoteServer {
     public var handsetsChanged: (HandsetList) -> Void = { _ in }
     /// Where a connection comes from. The tests replace it, since every test connection is from this Mac.
     public var scope: (NWEndpoint) -> PeerScope = RemoteServer.scope(of:)
+    /// Called on the queue when the listener has failed after it had started, as it may when the
+    /// network under it goes. The helper then ends, and is started again by what started it.
+    public var listenerFailed: (String) -> Void = { _ in }
     /// Makes a new token: 256 random bits. The tests replace it.
     public var newToken: () throws -> String = { try HelperFile.newToken() }
 
@@ -130,6 +139,18 @@ public final class RemoteServer {
         }
         self.listener = listener
         self.port = assigned
+        // From here on a failure is not a failure to start: it is the listener going away under a
+        // helper that is running, and nothing would be heard again if it were left at that.
+        listener.stateUpdateHandler = { [weak self] state in
+            guard let self, !self.stopping else { return }
+            switch state {
+            case let .failed(error): self.listenerFailed("\(error)")
+            case .cancelled: self.listenerFailed("it was cancelled")
+            case let .waiting(error): self.log("The listener is waiting for the network: \(error)")
+            case .ready: self.log("The listener is ready again.")
+            default: break
+            }
+        }
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
@@ -153,6 +174,7 @@ public final class RemoteServer {
 
     /// Tells every client the helper is going, and stops listening.
     public func stop(reason: String = "stopping") {
+        stopping = true
         broadcast(Messages.event("bye", ["reason": reason]))
         timer?.cancel()
         listener?.cancel()
@@ -202,7 +224,7 @@ public final class RemoteServer {
                 self.forget(client)
                 return
             }
-            session.lastHeard = ProcessInfo.processInfo.systemUptime
+            session.lastHeard = Clocks.continuous()
             let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
             switch metadata?.opcode {
             case .text?:
@@ -231,6 +253,15 @@ public final class RemoteServer {
             default:
                 guard let who = session.who else {
                     refuse(id, client, RemoteError(.unauthorized, "Say hello first."))
+                    return
+                }
+                // A remote sends a handful of requests. One that sends them without end is broken,
+                // and is let go before its requests pile up in front of everyone else's.
+                let now = Clocks.continuous()
+                session.recentRequests = session.recentRequests.filter { now - $0 < 2 } + [now]
+                guard session.recentRequests.count <= Self.mostRequestsInTwoSeconds else {
+                    log("A client sent more than \(Self.mostRequestsInTwoSeconds) requests in two seconds and was dropped.")
+                    refuse(id, client, RemoteError(.badRequest, "Too many requests at once."))
                     return
                 }
                 if request.isForTheMacOnly {
@@ -274,7 +305,7 @@ public final class RemoteServer {
     }
 
     private func pair(offered: String, name: String, id: Int, client: Int, session: Session) {
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = Clocks.continuous()
         guard gatekeeper.pairingIsOpen(at: now), let token = try? newToken() else {
             refuse(id, client, RemoteError(.unauthorized, "No pairing is open for this."))
             return
@@ -292,7 +323,7 @@ public final class RemoteServer {
 
     /// What the person at the Mac asks through the helper's own commands.
     private func atTheMac(_ request: Request, id: Int, client: Int) {
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = Clocks.continuous()
         switch request {
         case .openPairing:
             guard let secret = try? newToken() else {
@@ -357,13 +388,25 @@ public final class RemoteServer {
 
     /// Once a second: close what has not said hello in time or has gone silent, and ping the rest.
     private func tend() {
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = Clocks.continuous()
+        // This runs every second. A long gap means the helper was not running: the Mac slept, or the
+        // helper was held. No client could have been heard in that time, so none is blamed for it:
+        // each is given the full silence again, and pinged at once to learn whether it is still there.
+        if now - lastTended > 10 {
+            log("The helper was not running for \(Int(now - lastTended)) seconds. \(sessions.count) connection\(sessions.count == 1 ? "" : "s") kept, to be checked.")
+            for session in sessions.values {
+                session.lastHeard = now
+                session.lastPing = now - Self.pingEvery
+            }
+        }
+        lastTended = now
         for (client, session) in sessions {
             if session.who == nil, now - session.opened > Self.helloWithin {
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
                 drop(client, after: 0)
-            } else if session.who != nil, Int(now - session.opened) % Int(Self.pingEvery) == 0, now - session.opened >= 1 {
+            } else if session.who != nil, now - session.lastPing >= Self.pingEvery {
+                session.lastPing = now
                 let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
                 let context = NWConnection.ContentContext(identifier: "ping", metadata: [metadata])
                 session.connection.send(content: Data(), contentContext: context, isComplete: true, completion: .idempotent)

@@ -153,7 +153,7 @@ enum RemoteCtl {
     nonisolated(unsafe) static var usePairing = false
 
     static func connect() throws -> RemoteClient {
-        if !usePairing, let file = try? HelperFile.read(), kill(file.processIdentifier, 0) == 0 {
+        if !usePairing, HelperFile.isRunning(), let file = try? HelperFile.read() {
             let client = RemoteClient(port: file.port, trust: .pinned(file.certificate))
             do {
                 try client.hello(token: file.token)
@@ -309,6 +309,14 @@ enum RemoteCtl {
             let title = track.map { "\($0["title"] ?? "") | \($0["album"] ?? "")" } ?? "no current track"
             let position = (track?["position"] as? Double).map { String(format: " at %.1f s", $0) } ?? ""
             let notices = (event["notices"] as? [String] ?? []).joined(separator: ", ")
+            if music?["running"] as? Bool == false {
+                print("state: Music is not running")
+                return
+            }
+            if music?["allowed"] as? Bool == false {
+                print("state: macOS has not let the helper control Music")
+                return
+            }
             print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))" + (notices.isEmpty ? "" : " | \(notices)"))
         default:
             print(Messages.text(event))

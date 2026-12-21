@@ -99,7 +99,7 @@ Ends when every request and event in the protocol works from `remotectl` on the 
 - **At rest,** with one client connected and Music stopped, the release build used 0.04 s of processor in 30 s, about 0.1% of a core. Its memory was 19 MB by the footprint Activity Monitor shows and 30.7 MB resident, against a target of 30.
 - **Two things the first live run showed, both changed:** the state lagged a pause by up to a second, so Music is now looked at again 0.4 s after each command; and the next track's format was given while Music was stopped, so it is now given only while Music plays.
 
-Not tried in M2: the helper left running for hours, two real clients at once, Music quit or restarted under it, the Mac asleep and awake, and the checks for Music's volume at 0 and for the state it does not come out of against the real Music. Those two are tested against the stand-in only: bringing them about on purpose is what M1 did by accident.
+Not tried in M2: the helper left running for hours, two real clients at once, Music quit or restarted under it, the Mac asleep and awake, and the checks for Music's volume at 0 and for the state it does not come out of against the real Music. Those two are tested against the stand-in only: bringing them about on purpose is what M1 did by accident. Two clients, Music quit and reopened, and a stand-in for sleep were tried later the same day: see [Hardening](#hardening-for-a-mac-with-nobody-at-it).
 
 ### M3. The network
 
@@ -125,6 +125,49 @@ Not done, and why the milestone is open:
 - **The Hi-Fi Mac.** `remotectl` here, paired, controlling Music there.
 - **A firewall that is on.** The development Mac's is off.
 - **The QR code read by a camera.** It was drawn and its link used as text.
+
+### Hardening, for a Mac with nobody at it
+
+Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on the development Mac, because the Hi-Fi Mac is to run the helper as an appliance. The helper was run for this Mac only, with Music 1.7.3.
+
+**Found by running it, and changed:**
+
+- **Chosen 12 seconds after Music was opened, an album was reported as failed while Music went on to play it.** Music had started the album and then took more than ten seconds over its first answer about what was playing. A question Music leaves unanswered is now asked again, and the step is not given up until it has been asked once more. Once. It did not happen again when the album was chosen 6 seconds after opening.
+- **As Music quit, the remote was told for a moment that Music was "not responding".** Music passes through "paused" with nothing loaded on its way out. The notice is now given only when Music has stayed there for three seconds.
+- **A pause was once not passed on for more than a second.** Music had gone on reporting "playing" for longer than the 0.4 seconds the helper waited. The helper now looks a third time, one second after each command.
+- **After 60 seconds held still, the helper would have dropped every connection as silent.** It now tells a gap in its own running from a client's silence, keeps the connections it had and pings each at once.
+
+**Changed by reading it over, each with a test:**
+
+- **No command waits more than 10 seconds for Music.** Left alone, AppleScript waits two minutes, and the helper answered nobody meanwhile.
+- **A play sequence ends within 30 seconds and 2 more for each skip,** whatever Music does.
+- **The helper cannot start Music by accident.** Each command first checks that Music is running, because an Apple Event to a Music that has just quit would open it.
+- **One helper for an account, by a lock the system releases when the helper dies.** The file with its process number could not tell a dead helper from another program given the same number after a power cut, and the helper would then have refused to start.
+- **A list of handsets that cannot be read is moved aside, not written over.**
+- **A listener that fails under a running helper ends the helper,** so that what started it starts it again.
+- **A client that sends more than 40 requests in two seconds is dropped.**
+- **The first thing a client is told is no more than two seconds old.** With no client connected the helper does not look at Music, so its last look could be hours old.
+- **The helper keeps its own log, and keeps it under two megabytes.**
+- **The pairing's two minutes and a connection's silence are counted on a clock that runs while the Mac sleeps.**
+
+**Seen working:**
+
+- **Music quit:** the watching client was told Music was not running. Asked to play, the helper answered `musicNotRunning`, twice, and Music stayed closed.
+- **Music opened again:** an album chosen 6 seconds later played, and the watching client saw it.
+- **Two clients watching while a third chose an album:** both were told.
+- **900 connections, each sending a command to a stopped Music:** none failed, and the helper's memory was 27, 26 and 23 MB after each 300, with 40 MB resident.
+- **Held still for 60 seconds with a client connected:** the helper logged the gap, kept the client, and went on telling it of changes.
+- **A second helper started beside the first was refused.**
+- **Twenty minutes with a client connected throughout** and a state request over a new connection every ten seconds, Music stopped: none of the 120 requests failed. The helper's memory was 19 MB at every minute, as Activity Monitor counts it, and 34.1 to 34.4 MB resident. It held 27 open files throughout. It used 2.15 s of processor in the 20 minutes, 0.18% of a core.
+- **117 tests pass,** 83 from records and 34 over a real encrypted connection.
+
+**Not tried:**
+
+- **Real sleep.** The helper was held still with a signal, which stops its clocks' owner and not the network under it. A lid closed for a night is still to be seen.
+- **A listener that fails.** Nothing here made one fail, so the helper ending and being started again has not been seen.
+- **The slow first answer, with the change.** It happened once, before the change, and not again after.
+- **Music's volume at 0 and the state it does not come out of, against the real Music.**
+- **Hours, and Music playing.** The longest run was 20 minutes, with Music stopped. While Music plays the helper asks it a question a second, and that has not been run for longer than a few seconds at a time since M1's 45.
 
 ### M4. The Hi-Fi
 
@@ -182,7 +225,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
 - **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
-- **Recovery:** the helper restarted; Music restarted; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back.
+- **Recovery:** the helper restarted; Music restarted; Music just opened; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back; the power cut with the helper running.
 
 ## Risks
 
@@ -194,8 +237,9 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 6. **The old phone.** Its Android version sets what the app can be built with, and its battery was not made to sit on a charger for years.
 7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac. The helper is packaged as an app so that macOS has a name and a reason to show. Whether an app started at login by a launch agent is asked at all, and not silently refused, is the first thing to learn on the Hi-Fi Mac.
 8. **The big screen.** A link makes Music's window show the album. Whether that suits the screen Remote Buddy uses is not known. In M1 the link did not bring Music to the front.
-9. **The state Music does not come out of.** Seen twice in M1, after a station link and after a library playlist that reported 0 tracks. A helper that causes it, or does not notice it, leaves the listener with a remote that does nothing. The helper offers neither until they are understood, checks for the state before each play, and knows the one way out that worked.
+9. **The state Music does not come out of.** Seen twice in M1, after a station link and after a library playlist that reported 0 tracks. A helper that causes it, or does not notice it, leaves the listener with a remote that does nothing. The helper offers neither until they are understood, checks for the state before each play, says so once Music has been in it for three seconds, and knows the one way out that worked.
 10. **A track that does not sound.** Once in 22 runs the chosen track was current and its position stayed at 0 for 10 seconds. Why is not known.
+11. **A Music that has just been opened.** Once it took more than ten seconds over an answer while it started its first album. On an appliance Music is opened at login and a remote may be picked up straight after. The helper now waits such an answer out, within the sequence's limit.
 
 ## Decisions for the owner
 

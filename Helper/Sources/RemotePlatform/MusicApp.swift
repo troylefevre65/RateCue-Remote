@@ -118,11 +118,21 @@ public final class MusicApp: MusicControlling {
 
     // MARK: AppleScript
 
-    /// The whole of what is ever said to Music. Each handler waits 15 seconds at most for Music.
+    /// The whole of what is ever said to Music.
+    ///
+    /// Every handler does two things before anything else. It checks that Music is running, because
+    /// an Apple Event to a Music that has just quit would start it again, and the helper never
+    /// starts Music. And it sets how long it will wait: left alone, AppleScript waits two minutes
+    /// for a Music that does not answer, and the helper would answer nobody meanwhile.
     private static let source = """
+        on ensure()
+            if application "Music" is not running then error "Music is not running." number -600
+        end ensure
+
         on nowplaying()
+            ensure()
             tell application "Music"
-                with timeout of 15 seconds
+                with timeout of 10 seconds
                     set theState to (player state as text)
                     set theVolume to sound volume
                     try
@@ -136,50 +146,97 @@ public final class MusicApp: MusicControlling {
         end nowplaying
 
         on openlink(theLink)
+            ensure()
             tell application "Music"
-                with timeout of 15 seconds
+                with timeout of 10 seconds
                     open location theLink
                 end timeout
             end tell
         end openlink
 
         on stopmusic()
-            tell application "Music" to stop
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    stop
+                end timeout
+            end tell
         end stopmusic
 
         on playmusic()
-            tell application "Music" to play
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    play
+                end timeout
+            end tell
         end playmusic
 
         on pausemusic()
-            tell application "Music" to pause
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    pause
+                end timeout
+            end tell
         end pausemusic
 
         on playpausemusic()
-            tell application "Music" to playpause
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    playpause
+                end timeout
+            end tell
         end playpausemusic
 
         on skipforward()
-            tell application "Music" to next track
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    next track
+                end timeout
+            end tell
         end skipforward
 
         on skipback()
-            tell application "Music" to back track
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    back track
+                end timeout
+            end tell
         end skipback
 
         on skipprevious()
-            tell application "Music" to previous track
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    previous track
+                end timeout
+            end tell
         end skipprevious
 
         on seekto(thePosition)
-            tell application "Music" to set player position to thePosition
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set player position to thePosition
+                end timeout
+            end tell
         end seekto
 
         on setvolume(thePercent)
-            tell application "Music" to set sound volume to thePercent
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set sound volume to thePercent
+                end timeout
+            end tell
         end setvolume
 
         on searchlibrary(theText, theLimit)
+            ensure()
             tell application "Music"
                 with timeout of 30 seconds
                     set found to (search library playlist 1 for theText)
@@ -196,6 +253,7 @@ public final class MusicApp: MusicControlling {
         end searchlibrary
 
         on userplaylists()
+            ensure()
             tell application "Music"
                 with timeout of 30 seconds
                     set out to {}
@@ -212,16 +270,27 @@ public final class MusicApp: MusicControlling {
         end userplaylists
 
         on playlibrarytrack(theID)
-            tell application "Music" to play (first track of library playlist 1 whose persistent ID is theID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    play (first track of library playlist 1 whose persistent ID is theID)
+                end timeout
+            end tell
         end playlibrarytrack
 
         on playuserplaylist(theID)
-            tell application "Music" to play (first user playlist whose persistent ID is theID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    play (first user playlist whose persistent ID is theID)
+                end timeout
+            end tell
         end playuserplaylist
 
         on currentartwork()
+            ensure()
             tell application "Music"
-                with timeout of 15 seconds
+                with timeout of 10 seconds
                     try
                         set t to current track
                         if (count of artworks of t) is 0 then return {}
@@ -234,13 +303,21 @@ public final class MusicApp: MusicControlling {
         end currentartwork
 
         on librarycounts()
+            ensure()
             tell application "Music"
-                return {count of tracks of library playlist 1, count of URL tracks of library playlist 1, count of user playlists}
+                with timeout of 30 seconds
+                    return {count of tracks of library playlist 1, count of URL tracks of library playlist 1, count of user playlists}
+                end timeout
             end tell
         end librarycounts
 
         on musicversion()
-            tell application "Music" to return version
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    return version
+                end timeout
+            end tell
         end musicversion
         """
 

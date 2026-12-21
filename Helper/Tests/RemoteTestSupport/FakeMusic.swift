@@ -40,6 +40,10 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var playlists: [LibraryEntry] = []
     /// True for the state Music does not come out of.
     public var stuck = false
+    /// How many questions about what is playing go unanswered, each taking this long, as a Music
+    /// that has just been opened does.
+    public var readsUnanswered = 0
+    public var unansweredTakes = 10.0
 
     // What it is doing.
     public private(set) var clock = 0.0
@@ -76,6 +80,11 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func nowPlaying() throws -> NowPlaying {
         try note("now")
+        if readsUnanswered > 0, state == .playing || !pending.isEmpty {
+            readsUnanswered -= 1
+            sleep(unansweredTakes)
+            throw MusicError.timedOut
+        }
         if stuck { return NowPlaying(state: .paused, volume: volume) }
         guard let current else { return NowPlaying(state: state, volume: volume) }
         let position = state == .playing ? max(0, clock - current.since - buffering) : 0

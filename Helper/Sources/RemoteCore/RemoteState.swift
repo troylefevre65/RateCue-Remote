@@ -115,7 +115,11 @@ public struct RemoteState: Equatable, Sendable {
 public enum StateBuilder {
     /// Puts what Music says and what RateCue's status says into one state. `rateCue` is nil when
     /// RateCue is not running or its status is not to be trusted, and the state then has no format.
-    public static func make(music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date) -> RemoteState {
+    ///
+    /// `stuckIsConfirmed` is false when Music has only just been seen "paused" with nothing loaded.
+    /// It passes through that state for a moment as it quits, and the notice is for a Music that
+    /// stays there.
+    public static func make(music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true) -> RemoteState {
         var notices: [String] = []
         var playing: NowPlaying?
         var musicState = RemoteState.Music(running: true, allowed: true, player: .stopped, volume: nil)
@@ -158,7 +162,7 @@ public enum StateBuilder {
         if let volume = musicState.volume {
             if volume == 0 { notices.append("musicVolumeZero") } else if volume < 100 { notices.append("musicVolumeBelowFull") }
         }
-        if let playing, MusicFitness.looksStuck(playing) { notices.append("musicNotResponding") }
+        if let playing, MusicFitness.looksStuck(playing), stuckIsConfirmed { notices.append("musicNotResponding") }
 
         // RateCue's menu gives the next track's format only while Music plays, and so does the remote.
         let next = musicState.player == .playing ? rateCue?.next : nil
