@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import RemoteTestSupport
 import Testing
 @testable import RemoteCore
 

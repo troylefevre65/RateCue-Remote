@@ -53,6 +53,21 @@ public struct CatalogAlbum: Codable, Equatable, Sendable {
     }
 }
 
+/// An album as a search answer lists it, without its tracks.
+public struct CatalogAlbumSummary: Codable, Equatable, Sendable {
+    public let albumID: Int
+    public let title: String
+    public let artist: String
+    public let trackCount: Int?
+
+    public init(albumID: Int, title: String, artist: String, trackCount: Int? = nil) {
+        self.albumID = albumID
+        self.title = title
+        self.artist = artist
+        self.trackCount = trackCount
+    }
+}
+
 /// Reads the answers of Apple's public search service (`itunes.apple.com/search` and `/lookup`).
 /// It takes only what it recognizes: a result that is not a song, or that lacks an identifier or a
 /// name, is left out.
@@ -64,6 +79,17 @@ public enum CatalogParser {
 
     public static func tracks(fromSearch data: Data) throws -> [CatalogTrack] {
         try results(in: data).compactMap(track)
+    }
+
+    public static func albums(fromSearch data: Data) throws -> [CatalogAlbumSummary] {
+        try results(in: data).compactMap { item in
+            guard item["wrapperType"] as? String == "collection", let albumID = item["collectionId"] as? Int,
+                  let title = item["collectionName"] as? String else { return nil }
+            return CatalogAlbumSummary(
+                albumID: albumID, title: title, artist: item["artistName"] as? String ?? "",
+                trackCount: item["trackCount"] as? Int
+            )
+        }
     }
 
     public static func album(fromLookup data: Data) throws -> CatalogAlbum {

@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import RemoteCore
+import RemotePlatform
+import RemoteTestSupport
+import Testing
+
+/// The catalog, answered from fixed values and counting what it is asked.
+final class FakeCatalog: CatalogSearching {
+    static let album = CatalogAlbum(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", tracks: [
+        CatalogTrack(trackID: 1, albumID: 193085545, title: "Blue Rondo À la Turk", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 1),
+        CatalogTrack(trackID: 2, albumID: 193085545, title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 2),
+        CatalogTrack(trackID: 3, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3)
+    ])
+
+    private let lock = NSLock()
+    private var asked = 0
+    var questions: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return asked
+    }
+
+    private func count() {
+        lock.lock()
+        asked += 1
+        lock.unlock()
+    }
+
+    func songs(matching text: String, limit: Int) throws -> [CatalogTrack] {
+        count()
+        return Array(Self.album.tracks.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(limit))
+    }
+
+    func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary] {
+        count()
+        return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3)]
+    }
+
+    func album(_ albumID: Int) throws -> CatalogAlbum {
+        count()
+        guard albumID == Self.album.albumID else { throw CatalogParser.Failure.noAlbum }
+        return Self.album
+    }
+}
+
+/// A helper with a stand-in for Music, listening on a port of its own on this Mac.
+final class Rig {
+    static let token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    /// The smallest PNG: one pixel.
+    static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+
+    let music = FakeMusic()
+    let catalog = FakeCatalog()
+    let musicQueue = DispatchQueue(label: "test.music")
+    let serverQueue = DispatchQueue(label: "test.server")
+    let server: RemoteServer
+    let runtime: HelperRuntime
+    let port: UInt16
+
+    init() throws {
+        let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
+        music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
+        music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
+        server = RemoteServer(token: Self.token, queue: serverQueue)
+        let music = self.music
+        let parts = HelperRuntime.Parts(
+            music: music, pacing: music, rateCue: { nil }, catalog: catalog,
+            artwork: { try music.nowPlaying().track.map { ($0.databaseID, Rig.png) } }
+        )
+        runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
+        port = try server.start()
+        runtime.start()
+    }
+
+    func client() throws -> RemoteClient {
+        let client = RemoteClient(port: port)
+        try client.hello(token: Self.token)
+        return client
+    }
+
+    /// What Music was sent, read on the queue that owns the stand-in.
+    var sent: [String] { musicQueue.sync { music.sent } }
+
+    func stop() {
+        serverQueue.sync { server.stop() }
+    }
+}
+
+func code(_ body: () throws -> Void) -> String? {
+    do {
+        try body()
+        return nil
+    } catch let RemoteClient.Failure.refused(code, _, _) {
+        return code
+    } catch {
+        return "\(error)"
+    }
+}
+
+@Suite struct HelperTests {
+    @Test func helloIsAnsweredWithTheState() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = RemoteClient(port: rig.port)
+        defer { client.close() }
+        let reply = try client.hello(token: Rig.token)
+        #expect(reply["helper"] as? String == RemoteServer.helperVersion)
+        #expect(reply["protocols"] as? [Int] == [0])
+        let state = try #require(reply["state"] as? [String: Any])
+        #expect((state["music"] as? [String: Any])?["player"] as? String == "stopped")
+        #expect((state["format"] as? [String: Any])?["available"] as? Bool == false)
+        #expect(state["notices"] as? [String] == ["ratecueNotRunning"])
+    }
+
+    @Test func aWrongTokenGetsNothing() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = RemoteClient(port: rig.port)
+        defer { client.close() }
+        #expect(code { try client.hello(token: String(repeating: "f", count: 64)) } == "unauthorized")
+        // The helper closed the connection, so nothing more is answered.
+        #expect(code { try client.request(["type": "state"], timeout: 3) } != nil)
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func nothingIsAnsweredBeforeHello() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = RemoteClient(port: rig.port)
+        defer { client.close() }
+        #expect(code { try client.request(["type": "transport", "action": "play"], timeout: 5) } == "unauthorized")
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func aHelloForAnotherVersionIsRefused() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = RemoteClient(port: rig.port)
+        defer { client.close() }
+        #expect(code { try client.request(["type": "hello", "token": Rig.token, "protocol": 7], timeout: 5) } == "unsupportedProtocol")
+    }
+
+    @Test func aConnectionThatDoesNotSpeakTheProtocolIsNotAccepted() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let noProtocol = RemoteClient(port: rig.port, protocols: [])
+        defer { noProtocol.close() }
+        #expect(code { try noProtocol.hello(token: Rig.token) } != nil)
+        // A web page in a browser on this Mac sends an Origin, and is not a handset.
+        let browser = RemoteClient(port: rig.port, origin: "https://example.com")
+        defer { browser.close() }
+        #expect(code { try browser.hello(token: Rig.token) } != nil)
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func aTransportCommandReachesMusic() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        try client.request(["type": "transport", "action": "pause"])
+        try client.request(["type": "transport", "action": "seek", "position": 30])
+        #expect(rig.sent == ["pause", "seek 30.0"])
+        #expect(code { try client.request(["type": "transport", "action": "eject"]) } == "badRequest")
+    }
+
+    @Test func aCatalogSearchGivesResultsAndIsNotAskedTwice() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let reply = try client.request(["type": "search", "text": "take", "scope": "catalog", "kind": "songs"])
+        let results = try #require(reply["results"] as? [[String: Any]])
+        #expect(results.count == 1)
+        #expect(results[0]["title"] as? String == "Take Five")
+        #expect(ItemReference(json: results[0]["item"]) == .catalog(albumID: 193085545, trackID: 3))
+        try client.request(["type": "search", "text": "Take", "scope": "catalog", "kind": "songs"])
+        #expect(rig.catalog.questions == 1)
+
+        let albums = try client.request(["type": "search", "text": "time out", "kind": "albums"])
+        #expect(((albums["results"] as? [[String: Any]])?.first)?["kind"] as? String == "album")
+    }
+
+    @Test func theTwentyFirstSearchInAMinuteIsToldToWait() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        for number in 1...20 { try client.request(["type": "search", "text": "query \(number)"]) }
+        do {
+            try client.request(["type": "search", "text": "query 21"])
+            Issue.record("The 21st search was answered.")
+        } catch let RemoteClient.Failure.refused(code, _, fields) {
+            #expect(code == "searchLimited")
+            #expect((fields["retryAfter"] as? Int ?? 0) > 0)
+        }
+        #expect(rig.catalog.questions == 20)
+    }
+
+    @Test func anAlbumListsItsTracks() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let reply = try client.request(["type": "album", "album": ["source": "catalog", "albumId": 193085545]])
+        let album = try #require(reply["album"] as? [String: Any])
+        #expect(album["title"] as? String == "Time Out")
+        #expect((album["tracks"] as? [[String: Any]])?.map { $0["title"] as? String } == ["Blue Rondo À la Turk", "Strange Meadow Lark", "Take Five"])
+        #expect(code { try client.request(["type": "album", "album": ["source": "catalog", "albumId": 5]]) } == "searchUnavailable")
+    }
+
+    /// Sends a play request and gathers the `play` events that follow, to the one that ends them.
+    func play(_ item: [String: Any], on client: RemoteClient) throws -> [[String: Any]] {
+        var events: [[String: Any]] = []
+        let keep: ([String: Any]) -> Void = { if $0["type"] as? String == "play" { events.append($0) } }
+        try client.request(["type": "play", "item": item], onEvent: keep)
+        while !events.contains(where: { ["playing", "failed"].contains($0["stage"] as? String ?? "") }) {
+            guard let event = client.nextEvent(timeout: 10) else { break }
+            keep(event)
+        }
+        return events
+    }
+
+    @Test func aChosenTrackPlaysAndEachStageIsSaid() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let events = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        #expect(events.map { $0["stage"] as? String } == ["opening", "starting", "skipping", "skipping", "playing"])
+        #expect(events[2]["track"] as? Int == 2)
+        #expect(events[2]["of"] as? Int == 3)
+        #expect(rig.sent == ["open music://music.apple.com/us/album/193085545?i=3", "stop", "play", "next", "next"])
+
+        // The state then shows the track, and its picture can be asked for.
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let track = try #require(state["track"] as? [String: Any])
+        #expect(track["title"] as? String == "Take Five")
+        let picture = try client.request(["type": "artwork", "ref": try #require(track["artwork"] as? String), "size": 64])
+        #expect(picture["mime"] as? String == "image/jpeg")
+        #expect(Data(base64Encoded: picture["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true)
+        #expect(code { try client.request(["type": "artwork", "ref": "track-0"]) } == "badRequest")
+    }
+
+    @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.volume = 0 }
+        let client = try rig.client()
+        defer { client.close() }
+        let events = try play(["source": "catalog", "albumId": 193085545], on: client)
+        #expect(events.count == 1)
+        #expect(events[0]["stage"] as? String == "failed")
+        #expect(events[0]["reason"] as? String == "musicVolumeZero")
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func theVolumeIsSetTo100Only() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.volume = 40 }
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(code { try client.request(["type": "musicVolume", "percent": 60]) } == "volumeLocked")
+        try client.request(["type": "musicVolume", "percent": 100])
+        #expect(rig.musicQueue.sync { rig.music.volume } == 100)
+    }
+
+    @Test func theLibraryIsSearchedListedAndPlayed() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let found = try #require(try client.request(["type": "search", "text": "blue", "scope": "library"])["results"] as? [[String: Any]])
+        #expect(found.first?["title"] as? String == "Blue in Green")
+        let playlists = try #require(try client.request(["type": "playlists"])["playlists"] as? [[String: Any]])
+        #expect(playlists.first?["title"] as? String == "Evening")
+        let events = try play(try #require(found.first?["item"] as? [String: Any]), on: client)
+        #expect(events.last?["stage"] as? String == "playing")
+        #expect(rig.sent.suffix(2) == ["stop", "play library D1713CFD2CF13A31"])
+        // The catalog was not asked: the library needs no network.
+        #expect(rig.catalog.questions == 0)
+    }
+
+    @Test func aChangeInMusicIsSentToEveryHandset() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let first = try rig.client()
+        defer { first.close() }
+        let second = try rig.client()
+        defer { second.close() }
+        _ = try play(["source": "catalog", "albumId": 193085545], on: first)
+        // The other handset did not ask for anything, and is told what is playing.
+        var told: [String: Any]?
+        while let event = second.nextEvent(timeout: 5) {
+            if event["type"] as? String == "state", (event["track"] as? [String: Any])?["title"] as? String == "Blue Rondo À la Turk" {
+                told = event
+                break
+            }
+        }
+        #expect(told != nil)
+        #expect((told?["music"] as? [String: Any])?["player"] as? String == "playing")
+    }
+
+    @Test func aStoppingHelperSaysGoodbye() throws {
+        let rig = try Rig()
+        let client = try rig.client()
+        defer { client.close() }
+        rig.stop()
+        var goodbye: [String: Any]?
+        while let event = client.nextEvent(timeout: 3) {
+            if event["type"] as? String == "bye" { goodbye = event }
+        }
+        #expect(goodbye?["reason"] as? String == "stopping")
+    }
+}

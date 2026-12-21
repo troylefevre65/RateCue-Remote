@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Testing
+@testable import RemoteCore
+
+/// The example messages in `Protocol/fixtures`, which the handset app's tests read too. The requests
+/// there must be read by this helper, and the replies and events there must be exactly what this
+/// helper writes, so that the two sides cannot drift apart unnoticed.
+///
+/// To write the replies and events afresh after a deliberate change of the protocol:
+/// `RATECUE_REMOTE_WRITE_FIXTURES=1 swift test --filter FixtureTests`.
+@Suite struct FixtureTests {
+    static let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Protocol/fixtures")
+
+    static func read(_ name: String) throws -> Any {
+        try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(name)))
+    }
+
+    static func fields(_ text: String) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
+    }
+
+    // The values the examples are made from.
+    static let at = Date(timeIntervalSince1970: 1_797_871_325.12)
+    static let takeFive = CatalogTrack(trackID: 193085790, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3, duration: 328.832)
+    static let playing = NowPlaying(
+        state: .playing, position: 12.5,
+        track: TrackInfo(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, databaseID: 13976, persistentID: "D1713CFD2CF13A31"),
+        volume: 100
+    )
+
+    static func rateCue() throws -> RateCueStatus {
+        try RateCueStatus.parse(Data("""
+            {"schemaVersion": 2, "snapshotAt": "2026-12-21T16:47:13Z", "processIdentifier": 70548, "playbackState": "playing",
+             "displayRateHz": 96000, "displayBitDepth": 24, "displayLossy": false, "certaintyLevel": "decoderConfirmed",
+             "certainty": "Confirmed by Music's decoder", "deviceRateHz": 96000, "deviceBitDepth": 24, "switchesDevice": true,
+             "musicVolume": 100, "upcoming": {"stage": "prebuffered", "rateHz": 44100, "bitDepth": 16}}
+            """.utf8))
+    }
+
+    static func replies() throws -> [String: [String: Any]] {
+        let state = StateBuilder.make(music: .success(playing), rateCue: try rateCue(), now: at)
+        return [
+            "hello": fields(Messages.reply(id: 1, ["helper": "0.1.0", "protocols": [Wire.version], "state": state.json])),
+            "state": fields(Messages.reply(id: 2, ["state": state.json])),
+            "accepted": fields(Messages.reply(id: 3)),
+            "searchSongs": fields(Messages.reply(id: 4, ["results": [ResultItem(track: takeFive).json]])),
+            "searchAlbums": fields(Messages.reply(id: 5, ["results": [
+                ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json
+            ]])),
+            "searchLibrary": fields(Messages.reply(id: 6, ["results": [
+                ResultItem(libraryTrack: LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)).json
+            ]])),
+            "album": fields(Messages.reply(id: 7, ["album": [
+                "title": "Time Out", "artist": "The Dave Brubeck Quartet",
+                "item": ItemReference.catalog(albumID: 193085545, trackID: nil).json, "tracks": [ResultItem(track: takeFive).json]
+            ] as [String: Any]])),
+            "playlists": fields(Messages.reply(id: 8, ["playlists": [
+                ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json
+            ]])),
+            "artwork": fields(Messages.reply(id: 9, ["mime": "image/jpeg", "data": Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])),
+            "refusedSearchLimited": fields(Messages.failure(id: 10, RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: 12))),
+            "refusedUnsupportedProtocol": fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0."))),
+            "refusedUnauthorized": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "The helper does not know this handset."))),
+            "refusedVolumeLocked": fields(Messages.failure(id: 11, RemoteError(.volumeLocked, "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings.")))
+        ]
+    }
+
+    static func events() throws -> [String: [String: Any]] {
+        let state = StateBuilder.make(music: .success(playing), rateCue: try rateCue(), now: at)
+        let paused = NowPlaying(state: .paused, position: 12.5, track: playing.track, volume: 70)
+        let left = TrackInfo(title: "So What", artist: "Miles Davis", album: "Kind of Blue", databaseID: 1)
+        return [
+            "state": fields(Messages.event("state", state.json)),
+            "stateWithoutRateCue": fields(Messages.event("state", StateBuilder.make(music: .success(paused), rateCue: nil, now: at).json)),
+            "stateMusicNotRunning": fields(Messages.event("state", StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: at).json)),
+            "stateMusicNotAllowed": fields(Messages.event("state", StateBuilder.make(music: .failure(.notAllowed), rateCue: nil, now: at).json)),
+            "playOpening": fields(Messages.playEvent(request: 7, stage: .opening)),
+            "playStarting": fields(Messages.playEvent(request: 7, stage: .starting)),
+            "playSkipping": fields(Messages.playEvent(request: 7, stage: .skipping(track: 2, of: 3))),
+            "playPlaying": fields(Messages.playEvent(request: 7, stage: .playing)),
+            "playFailed": fields(Messages.playEvent(
+                request: 7, stage: .failed(.wrongAlbum),
+                reason: RemoteError(.wrongTrack, "Music started another album than the one chosen. Music is on \"So What\" from \"Kind of Blue\"."),
+                leftOn: left
+            )),
+            "playFailedVolumeZero": fields(Messages.playEvent(
+                request: 7, stage: .failed(.musicDidNotStart),
+                reason: RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
+            )),
+            "bye": fields(Messages.event("bye", ["reason": "stopping"]))
+        ]
+    }
+
+    static func check(_ made: [String: [String: Any]], against name: String) throws {
+        let url = folder.appendingPathComponent(name)
+        if ProcessInfo.processInfo.environment["RATECUE_REMOTE_WRITE_FIXTURES"] == "1" {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var data = try JSONSerialization.data(withJSONObject: made, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            data.append(0x0A)
+            try data.write(to: url, options: .atomic)
+            return
+        }
+        let kept = try #require(read(name) as? [String: [String: Any]])
+        #expect(Set(kept.keys) == Set(made.keys))
+        for (key, message) in made {
+            #expect(NSDictionary(dictionary: message).isEqual(to: kept[key] ?? [:]), "\(name): \(key) is not what the helper writes")
+        }
+    }
+
+    @Test func theRepliesAreWhatTheHelperWrites() throws {
+        try Self.check(Self.replies(), against: "replies.json")
+    }
+
+    @Test func theEventsAreWhatTheHelperWrites() throws {
+        try Self.check(Self.events(), against: "events.json")
+    }
+
+    @Test func everyExampleRequestIsRead() throws {
+        let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
+        #expect(requests.count >= 12)
+        for (name, message) in requests {
+            let text = Messages.text(message)
+            if case let .failure(unreadable) = Messages.decode(text) {
+                Issue.record("\(name) was refused: \(unreadable.error.message)")
+            }
+        }
+    }
+
+    @Test func everyExampleOfABadRequestIsRefused() throws {
+        let requests = try #require(Self.read("refused-requests.json") as? [String: [String: Any]])
+        #expect(requests.count >= 8)
+        for (name, message) in requests {
+            if case .success = Messages.decode(Messages.text(message)) {
+                Issue.record("\(name) was read as a request.")
+            }
+        }
+    }
+}

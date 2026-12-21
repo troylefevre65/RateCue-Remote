@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Testing
+@testable import RemoteCore
+
+@Suite struct MessagesTests {
+    func request(_ text: String) throws -> (id: Int, request: Request) {
+        try Messages.decode(text).get()
+    }
+
+    func refusal(_ text: String) -> Messages.Unreadable? {
+        if case let .failure(unreadable) = Messages.decode(text) { return unreadable }
+        return nil
+    }
+
+    @Test func eachRequestIsRead() throws {
+        #expect(try request(#"{"type":"hello","id":1,"token":"abc","protocol":0,"app":"0.1.0 (1)"}"#).request == .hello(token: "abc", version: 0, app: "0.1.0 (1)"))
+        #expect(try request(#"{"type":"state","id":2}"#).request == .state)
+        #expect(try request(#"{"type":"transport","id":3,"action":"playpause"}"#).request == .transport(.playpause))
+        #expect(try request(#"{"type":"transport","id":3,"action":"seek","position":61.5}"#).request == .transport(.seek(61.5)))
+        #expect(try request(#"{"type":"search","id":4,"text":"take five","scope":"catalog","kind":"songs","limit":25}"#).request == .search(text: "take five", scope: .catalog, kind: .songs, limit: 25))
+        #expect(try request(#"{"type":"album","id":5,"album":{"source":"catalog","albumId":193085545}}"#).request == .album(.catalog(albumID: 193085545, trackID: nil)))
+        #expect(try request(#"{"type":"playlists","id":6}"#).request == .playlists)
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"catalog","albumId":193085545,"trackId":193085790}}"#).request == .play(.catalog(albumID: 193085545, trackID: 193085790)))
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#).request == .play(.library(persistentID: "D1713CFD2CF13A31")))
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"playlist","playlistId":"00000000000000AB"}}"#).request == .play(.playlist(persistentID: "00000000000000AB")))
+        #expect(try request(#"{"type":"artwork","id":8,"ref":"track-13976","size":300}"#).request == .artwork(ref: "track-13976", size: 300))
+        #expect(try request(#"{"type":"musicVolume","id":9,"percent":100}"#).request == .musicVolume(100))
+        #expect(try request(#"{"type":"state","id":42,"aFieldOfALaterVersion":true}"#).id == 42)
+    }
+
+    @Test func searchHasDefaultsAndLimits() throws {
+        #expect(try request(#"{"type":"search","id":1,"text":"blue"}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 25))
+        #expect(try request(#"{"type":"search","id":1,"text":"blue","limit":500}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 50))
+        #expect(refusal(#"{"type":"search","id":1,"text":"   "}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"search","id":1,"text":"blue","scope":"library","kind":"albums"}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"search","id":1,"text":"\#(String(repeating: "a", count: 201))"}"#)?.error.code == .badRequest)
+    }
+
+    @Test func whatIsNotARequestIsRefusedWithItsIdWhenItHasOne() {
+        #expect(refusal("not json")?.id == nil)
+        #expect(refusal("[1,2]")?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"state"}"#)?.id == nil)
+        #expect(refusal(#"{"type":"state","id":"7"}"#)?.id == nil)
+        #expect(refusal(#"{"type":"state","id":true}"#)?.id == nil)
+        #expect(refusal(#"{"type":"dance","id":7}"#)?.id == 7)
+        #expect(refusal(#"{"id":7}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"transport","id":7,"action":"eject"}"#)?.id == 7)
+        #expect(refusal(#"{"type":"transport","id":7,"action":"seek","position":-1}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"musicVolume","id":7,"percent":101}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"hello","id":1,"token":"abc"}"#)?.error.code == .badRequest)
+        #expect(refusal(String(repeating: " ", count: Wire.longestRequest + 1))?.error.code == .badRequest)
+    }
+
+    @Test func aReferenceThatTheHelperDidNotMakeIsRefused() {
+        // What is handed back to Music is checked again: numbers above 0, and 16 hexadecimal digits.
+        #expect(ItemReference(json: ["source": "catalog", "albumId": 0]) == nil)
+        #expect(ItemReference(json: ["source": "catalog", "albumId": 12, "trackId": -3]) == nil)
+        #expect(ItemReference(json: ["source": "catalog", "albumId": "12"]) == nil)
+        #expect(ItemReference(json: ["source": "catalog", "albumId": 1.5]) == nil)
+        #expect(ItemReference(json: ["source": "library", "libraryId": "D1713CFD2CF13A3"]) == nil)
+        #expect(ItemReference(json: ["source": "library", "libraryId": "D1713CFD2CF13A31\" of x"]) == nil)
+        #expect(ItemReference(json: ["source": "library", "libraryId": "d1713cfd2cf13a31"]) == nil)
+        #expect(ItemReference(json: ["source": "station", "id": "ra.1"]) == nil)
+        #expect(ItemReference(json: "catalog") == nil)
+        #expect(refusal(#"{"type":"album","id":5,"album":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"play","id":5,"item":{"source":"catalog"}}"#)?.error.code == .badRequest)
+    }
+
+    @Test func aReferenceComesBackAsItWent() {
+        for reference in [ItemReference.catalog(albumID: 5, trackID: nil), .catalog(albumID: 5, trackID: 9),
+                          .library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB")] {
+            #expect(ItemReference(json: reference.json) == reference)
+        }
+    }
+
+    @Test func repliesAndFailuresCarryTheId() throws {
+        func fields(_ text: String) throws -> [String: Any] {
+            try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        }
+        let reply = try fields(Messages.reply(id: 7, ["results": []]))
+        #expect(reply["id"] as? Int == 7)
+        #expect(reply["ok"] as? Bool == true)
+
+        let failure = try fields(Messages.failure(id: 8, RemoteError(.searchLimited, "Too many searches.", retryAfter: 12)))
+        #expect(failure["id"] as? Int == 8)
+        #expect(failure["ok"] as? Bool == false)
+        #expect(failure["error"] as? String == "searchLimited")
+        #expect(failure["retryAfter"] as? Int == 12)
+
+        let unsupported = try fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0.")))
+        #expect(unsupported["protocols"] as? [Int] == [0])
+        #expect(try fields(Messages.failure(id: nil, RemoteError(.badRequest, "x")))["id"] == nil)
+    }
+
+    @Test func aPlayEventSaysTheStageAndWhatWentWrong() throws {
+        func fields(_ text: String) throws -> [String: Any] {
+            try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        }
+        let skipping = try fields(Messages.playEvent(request: 7, stage: .skipping(track: 2, of: 3)))
+        #expect(skipping["type"] as? String == "play")
+        #expect(skipping["request"] as? Int == 7)
+        #expect(skipping["stage"] as? String == "skipping")
+        #expect(skipping["track"] as? Int == 2)
+        #expect(skipping["of"] as? Int == 3)
+
+        let left = TrackInfo(title: "Take Five", artist: "", album: "Time Out", databaseID: 1)
+        let failed = try fields(Messages.playEvent(
+            request: 7, stage: .failed(.wrongTrack), reason: RemoteError(.wrongTrack, "Not the one chosen."), leftOn: left
+        ))
+        #expect(failed["stage"] as? String == "failed")
+        #expect(failed["reason"] as? String == "wrongTrack")
+        #expect((failed["playingInstead"] as? [String: String])?["title"] == "Take Five")
+    }
+
+    @Test func aResultCarriesWhatIsShownAndTheReferenceThatPlaysIt() {
+        let track = CatalogTrack(trackID: 193085790, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3, duration: 328.8)
+        let song = ResultItem(track: track).json
+        #expect(song["kind"] as? String == "song")
+        #expect(song["title"] as? String == "Take Five")
+        #expect(song["trackNumber"] as? Int == 3)
+        #expect(ItemReference(json: song["item"]) == .catalog(albumID: 193085545, trackID: 193085790))
+        #expect(song["streamable"] == nil)
+
+        let unstreamable = CatalogTrack(trackID: 1, albumID: 2, title: "A", artist: "", album: "B", trackNumber: 1, streamable: false)
+        #expect(ResultItem(track: unstreamable).json["streamable"] as? Bool == false)
+
+        let album = ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json
+        #expect(album["kind"] as? String == "album")
+        #expect(ItemReference(json: album["item"]) == .catalog(albumID: 193085545, trackID: nil))
+
+        let playlist = ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json
+        #expect(playlist["kind"] as? String == "playlist")
+        #expect(playlist["trackCount"] as? Int == 12)
+    }
+
+    @Test func albumsInASearchAnswerAreRead() throws {
+        let answer = #"{"results": [{"wrapperType": "collection", "collectionType": "Album", "collectionId": 193085545, "collectionName": "Time Out", "artistName": "The Dave Brubeck Quartet", "trackCount": 7}, {"wrapperType": "track", "kind": "song"}]}"#
+        let albums = try CatalogParser.albums(fromSearch: Data(answer.utf8))
+        #expect(albums == [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)])
+    }
+}

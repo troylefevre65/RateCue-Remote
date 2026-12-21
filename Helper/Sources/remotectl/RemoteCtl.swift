@@ -3,31 +3,42 @@ import Foundation
 import RemoteCore
 import RemotePlatform
 
-/// `remotectl`: the command-line client. In milestone M1 it talks to Music directly, with no
-/// helper process and no network listener, to find out what Music will do.
+/// `remotectl`: the command-line client of the helper. It does what a handset can, over the same
+/// protocol. Under `direct` and `trial` it still talks to Music itself, as it did in milestone M1.
 @main
 enum RemoteCtl {
     static let usage = """
-        remotectl: control Apple Music and try out the play sequence (milestone M1)
+        remotectl: a command-line remote for Apple Music, through the helper
 
         Usage: remotectl <command>
 
-          now                               What Music is playing, and the format RateCue shows.
-          search <text> [--limit <n>]       Search Apple Music's catalog for songs.
-          album <album id>                  List an album's tracks in playing order.
-          play <album id> [<track id>] [--settle <seconds>]
-                                            Make Music play the album, or one track of it.
-          pause | stop | next | back        Send Music the one command.
-          counts                            Count the library's tracks, streams and playlists.
-          trial prepare <queries.json> <plan.json>
-                                            Look up each query and write what a trial will play.
-          trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>]
-                                            Play every item of the plan for a moment, record what
-                                            Music did, and leave Music stopped.
+        Through the helper, which must be running on this Mac (ratecue-remote-helper run):
+          state                              What is playing, the format RateCue shows, and the notices.
+          watch [<seconds>]                  Print each event the helper sends, for 60 seconds or as given.
+          play | pause | playpause | next | back | previous
+                                             Send Music the one command.
+          seek <seconds>                     Move within the track.
+          search <text> [--albums] [--library] [--limit <n>]
+                                             Search Apple Music's catalog, or the library.
+          album <album id>                   List a catalog album's tracks.
+          playlists                          List the listener's own playlists.
+          choose <album id> [<track id>]     Play a catalog album, or one track of it.
+          choose-library <id>                Play a library track by the id a library search gave.
+          choose-playlist <id>               Play one of the listener's playlists.
+          artwork <file.jpg> [--size <n>]    Save the current track's picture.
+          volume <percent>                   Set Music's volume. Only 100 is accepted.
+          raw <json>                         Send any request as written, and print the answer.
 
-        Every command but `search`, `album` and `trial prepare` needs Music running and macOS's
-        consent to control it. `play` and `trial run` make sound. `--country <cc>` sets the store,
-        `us` by default.
+        Without the helper:
+          direct <now|search|album|play|pause|stop|next|back|counts> ...
+                                             Talk to Music itself, as in milestone M1.
+          trial prepare <queries.json> <plan.json>
+          trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>]
+                                             The M1 trials: play every item of a plan for a moment
+                                             and record what Music did.
+
+        `choose`, the transport commands, `direct play` and `trial run` make Music play.
+        `--country <cc>` sets the store for `direct` and `trial`, `us` by default.
         """
 
     static func main() {
@@ -41,17 +52,9 @@ enum RemoteCtl {
             arguments.removeFirst()
             switch command {
             case "--help", "-h", "help": print(usage)
-            case "now": try now()
-            case "search": try search(&arguments, country: country)
-            case "album": try album(arguments, country: country)
-            case "play": try play(&arguments, country: country)
-            case "pause": try MusicApp().pause()
-            case "stop": try MusicApp().stop()
-            case "next": try MusicApp().nextTrack()
-            case "back": try MusicApp().backTrack()
-            case "counts": try counts()
+            case "direct": try Direct.command(&arguments, country: country)
             case "trial": try Trial.command(&arguments, country: country)
-            default: throw Problem("Unknown command \"\(command)\". Run remotectl --help.")
+            default: try throughHelper(command, &arguments)
             }
         } catch {
             FileHandle.standardError.write(Data("remotectl: \(error)\n".utf8))
@@ -59,94 +62,182 @@ enum RemoteCtl {
         }
     }
 
-    // MARK: Commands
+    // MARK: Through the helper
 
-    static func now() throws {
-        let playing = try MusicApp().nowPlaying()
-        if let track = playing.track {
-            let position = playing.position.map { String(format: "%.1f s", $0) } ?? "no position"
-            print("\(playing.state.rawValue): \(track.title) | \(track.artist) | \(track.album) | \(position)")
+    static func throughHelper(_ command: String, _ arguments: inout [String]) throws {
+        let request: [String: Any]
+        var afterReply: (([String: Any], RemoteClient) throws -> Void)?
+        switch command {
+        case "state": request = ["type": "state"]
+        case "watch": request = ["type": "state"]
+        case "play", "pause", "playpause", "next", "back", "previous":
+            request = ["type": "transport", "action": command]
+        case "seek":
+            guard let position = arguments.first.flatMap(Double.init) else { throw Problem("seek needs a number of seconds.") }
+            request = ["type": "transport", "action": "seek", "position": position]
+        case "search":
+            let albums = flag("--albums", in: &arguments)
+            let library = flag("--library", in: &arguments)
+            let limit = try option("--limit", in: &arguments).flatMap(Int.init) ?? 10
+            request = [
+                "type": "search", "text": arguments.joined(separator: " "), "scope": library ? "library" : "catalog",
+                "kind": albums ? "albums" : "songs", "limit": limit
+            ]
+        case "album":
+            guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
+            request = ["type": "album", "album": ["source": "catalog", "albumId": albumID]]
+        case "playlists": request = ["type": "playlists"]
+        case "choose":
+            guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("choose needs an album id.") }
+            var item: [String: Any] = ["source": "catalog", "albumId": albumID]
+            if let trackID = arguments.dropFirst().first.flatMap(Int.init) { item["trackId"] = trackID }
+            request = ["type": "play", "item": item]
+            afterReply = followPlay
+        case "choose-library":
+            guard let id = arguments.first else { throw Problem("choose-library needs an id.") }
+            request = ["type": "play", "item": ["source": "library", "libraryId": id]]
+            afterReply = followPlay
+        case "choose-playlist":
+            guard let id = arguments.first else { throw Problem("choose-playlist needs an id.") }
+            request = ["type": "play", "item": ["source": "playlist", "playlistId": id]]
+            afterReply = followPlay
+        case "artwork":
+            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 600
+            guard let path = arguments.first else { throw Problem("artwork needs a file to write.") }
+            request = ["type": "artwork", "ref": "", "size": size]
+            afterReply = { _, _ in }
+            try saveArtwork(to: path, size: size)
+            return
+        case "volume":
+            guard let percent = arguments.first.flatMap(Int.init) else { throw Problem("volume needs a percent.") }
+            request = ["type": "musicVolume", "percent": percent]
+        case "raw":
+            guard let text = arguments.first, let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
+                throw Problem("raw needs a JSON object.")
+            }
+            request = fields
+        default: throw Problem("Unknown command \"\(command)\". Run remotectl --help.")
+        }
+
+        let client = try connect()
+        defer { client.close() }
+        let reply = try client.request(request, onEvent: { printEvent($0) })
+        if command == "watch" {
+            printJSON(reply["state"] ?? reply)
+            let seconds = arguments.first.flatMap(Double.init) ?? 60
+            let until = Date().addingTimeInterval(seconds)
+            while Date() < until, let event = client.nextEvent(timeout: until.timeIntervalSinceNow) { printEvent(event) }
+            return
+        }
+        printReply(command, reply)
+        try afterReply?(reply, client)
+    }
+
+    static func connect() throws -> RemoteClient {
+        guard let file = try? HelperFile.read() else {
+            throw Problem("No helper is running on this Mac. Start one with: ratecue-remote-helper run")
+        }
+        let client = RemoteClient(port: file.port)
+        do {
+            try client.hello(token: file.token)
+        } catch {
+            client.close()
+            throw Problem("The helper at port \(file.port) did not accept this client: \(error)")
+        }
+        return client
+    }
+
+    /// After a `play` request is accepted: print each stage until the sequence ends.
+    static func followPlay(_ reply: [String: Any], _ client: RemoteClient) throws {
+        let until = Date().addingTimeInterval(90)
+        while let event = client.nextEvent(timeout: until.timeIntervalSinceNow) {
+            printEvent(event)
+            if event["type"] as? String == "play", let stage = event["stage"] as? String, stage == "playing" || stage == "failed" {
+                if stage == "failed" { exit(2) }
+                return
+            }
+        }
+        throw Problem("The helper sent no end to the play sequence within 90 seconds.")
+    }
+
+    static func saveArtwork(to path: String, size: Int) throws {
+        let client = try connect()
+        defer { client.close() }
+        let state = try client.request(["type": "state"])["state"] as? [String: Any]
+        guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else {
+            throw Problem("Music has no current track.")
+        }
+        let reply = try client.request(["type": "artwork", "ref": ref, "size": size])
+        guard let encoded = reply["data"] as? String, let data = Data(base64Encoded: encoded) else {
+            throw Problem("The helper sent no picture.")
+        }
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+    }
+
+    // MARK: Printing
+
+    static func printReply(_ command: String, _ reply: [String: Any]) {
+        if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
+            for result in results { print(line(for: result)) }
+            print("\(results.count) found.")
+        } else if let album = reply["album"] as? [String: Any] {
+            print("\(album["title"] ?? "") | \(album["artist"] ?? "")")
+            for track in album["tracks"] as? [[String: Any]] ?? [] { print("  " + line(for: track)) }
+        } else if let state = reply["state"] {
+            printJSON(state)
         } else {
-            print("\(playing.state.rawValue): no current track")
-        }
-        print("RateCue: " + formatLine(RateCueStatusReader().read()))
-    }
-
-    static func search(_ arguments: inout [String], country: String) throws {
-        let limit = try option("--limit", in: &arguments).flatMap(Int.init) ?? 10
-        let text = arguments.joined(separator: " ")
-        guard !text.isEmpty else { throw Problem("search needs some text.") }
-        for track in try SearchService(country: country).songs(matching: text, limit: limit) {
-            let mark = track.streamable ? " " : "✗"
-            print("\(mark) album \(track.albumID) track \(track.trackID)  \(track.title) | \(track.artist) | \(track.album) | no. \(track.trackNumber)")
+            var rest = reply
+            rest["id"] = nil
+            printJSON(rest)
         }
     }
 
-    static func album(_ arguments: [String], country: String) throws {
-        guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
-        let album = try SearchService(country: country).album(albumID)
-        print("\(album.title) | \(album.artist) | \(album.tracks.count) tracks")
-        for track in album.tracks {
-            print("  disc \(track.discNumber) no. \(track.trackNumber)  track \(track.trackID)  \(track.title)\(track.streamable ? "" : "  (cannot be streamed)")")
+    static func line(for result: [String: Any]) -> String {
+        let item = result["item"] as? [String: Any] ?? [:]
+        let id: String
+        switch item["source"] as? String {
+        case "catalog": id = "album \(item["albumId"] ?? "?")" + (item["trackId"].map { " track \($0)" } ?? "")
+        case "library": id = "library \(item["libraryId"] ?? "?")"
+        case "playlist": id = "playlist \(item["playlistId"] ?? "?")"
+        default: id = "?"
+        }
+        var parts = ["\(result["title"] ?? "")"]
+        if let artist = result["artist"] as? String, !artist.isEmpty { parts.append(artist) }
+        if let album = result["album"] as? String { parts.append(album) }
+        if let number = result["trackNumber"] { parts.append("no. \(number)") }
+        if let count = result["trackCount"] { parts.append("\(count) tracks") }
+        if result["streamable"] as? Bool == false { parts.append("cannot be streamed") }
+        return "\(id)  " + parts.joined(separator: " | ")
+    }
+
+    static func printEvent(_ event: [String: Any]) {
+        switch event["type"] as? String {
+        case "play":
+            var text = "play: \(event["stage"] ?? "?")"
+            if let track = event["track"], let of = event["of"] { text += " to track \(track) of \(of)" }
+            if let message = event["message"] { text += ": \(message) (\(event["reason"] ?? "?"))" }
+            print(text)
+        case "state":
+            let track = event["track"] as? [String: Any]
+            let music = event["music"] as? [String: Any]
+            let format = event["format"] as? [String: Any]
+            let title = track.map { "\($0["title"] ?? "") | \($0["album"] ?? "")" } ?? "no current track"
+            let position = (track?["position"] as? Double).map { String(format: " at %.1f s", $0) } ?? ""
+            let notices = (event["notices"] as? [String] ?? []).joined(separator: ", ")
+            print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))" + (notices.isEmpty ? "" : " | \(notices)"))
+        default:
+            print(Messages.text(event))
         }
     }
 
-    static func play(_ arguments: inout [String], country: String) throws {
-        var settings = PlaySettings()
-        if let settle = try option("--settle", in: &arguments).flatMap(Double.init) { settings.linkSettle = settle }
-        guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("play needs an album id.") }
-        let trackID = arguments.dropFirst().first.flatMap(Int.init)
-        let album = try SearchService(country: country).album(albumID)
-        let request = try Self.request(album: album, trackID: trackID, country: country)
-        let outcome = try PlaySequence(settings: settings).run(request, music: MusicApp(), pacing: RealPacing()) { stage in
-            print("  \(describe(stage))")
+    static func printJSON(_ value: Any) {
+        guard JSONSerialization.isValidJSONObject(value),
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
+            print(value)
+            return
         }
-        print(summary(of: outcome))
-    }
-
-    static func counts() throws {
-        let counts = try MusicApp().libraryCounts()
-        print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
-    }
-
-    // MARK: Shared pieces
-
-    /// The request for an album from its top, or for one of its tracks.
-    static func request(album: CatalogAlbum, trackID: Int?, country: String) throws -> PlayRequest {
-        guard let link = MusicLink.album(album.albumID, track: trackID, country: country) else {
-            throw Problem("No link could be made for album \(album.albumID).")
-        }
-        guard let trackID else { return PlayRequest(link: link, album: album.title, title: album.tracks.first?.title) }
-        guard let position = album.position(ofTrack: trackID) else {
-            throw Problem("Track \(trackID) is not on album \(album.albumID).")
-        }
-        return PlayRequest(link: link, album: album.title, title: album.tracks[position].title, skips: position)
-    }
-
-    static func describe(_ stage: PlayStage) -> String {
-        switch stage {
-        case .opening: "opening the album"
-        case .starting: "starting"
-        case let .skipping(track, of): "skipping to track \(track) of \(of)"
-        case .playing: "playing"
-        case let .failed(failure): "failed: \(failure.rawValue)"
-        }
-    }
-
-    static func summary(of outcome: PlayOutcome) -> String {
-        let left = outcome.leftOn.map { "\($0.title) | \($0.album)" } ?? "nothing"
-        let sound = outcome.secondsToSound.map { String(format: "sound after %.2f s", $0) } ?? "no sound seen"
-        return (outcome.played ? "Played" : "Not played (\(outcome.failure?.rawValue ?? "unknown"))")
-            + ": \(left); \(sound); \(outcome.skipsSent) skips"
-            + (outcome.skipsRepeated > 0 ? ", \(outcome.skipsRepeated) sent twice" : "")
-            + (outcome.linkRetried ? "; link handed over twice" : "")
-            + (outcome.heardOnTheWay > 0 ? String(format: "; %.2f s of a skipped track heard", outcome.heardOnTheWay) : "")
-            + String(format: "; %.2f s in all", outcome.secondsTotal)
-    }
-
-    static func formatLine(_ status: RateCueStatus?) -> String {
-        guard let status else { return "not running, or its status is stale" }
-        return (status.text ?? "no format") + " (\(status.level ?? "no level"))"
+        print(String(decoding: data, as: UTF8.self))
     }
 
     // MARK: Arguments

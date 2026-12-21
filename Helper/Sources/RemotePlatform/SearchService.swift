@@ -2,10 +2,17 @@
 import Foundation
 import RemoteCore
 
+/// What the helper asks of the catalog. The tests answer it from records.
+public protocol CatalogSearching {
+    func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
+    func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
+    func album(_ albumID: Int) throws -> CatalogAlbum
+}
+
 /// Apple's public search service, `itunes.apple.com`. It needs no key and no account. A request
 /// carries the search text or an album's identifier, and the store's country. It carries no cookie
 /// and no identifier, and nothing is kept between requests.
-public struct SearchService {
+public struct SearchService: CatalogSearching {
     public enum Failure: Error, Equatable, CustomStringConvertible {
         case badCountry
         case noAnswer(String)
@@ -33,6 +40,14 @@ public struct SearchService {
         try CatalogParser.tracks(fromSearch: fetch("search", [
             URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
             URLQueryItem(name: "entity", value: "song"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
+            URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    public func albums(matching text: String, limit: Int = 25) throws -> [CatalogAlbumSummary] {
+        try CatalogParser.albums(fromSearch: fetch("search", [
+            URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "album"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
             URLQueryItem(name: "country", value: country)
         ]))
     }

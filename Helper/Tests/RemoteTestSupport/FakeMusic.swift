@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import RemoteCore
+
+/// A stand-in for Music and for the clock, behaving as Music 1.7.3 did in the trials of Dec 21, 2026:
+/// a link sets the album that `play` will start, and takes a moment to do so; until then `play` does
+/// nothing, as it does nothing while a track is playing; Music says "playing" before the position
+/// moves; a skip changes the track a moment after it is sent, or not at all when Music does not act
+/// on it; with its volume at 0 Music does not start; and it can be left "paused" with nothing loaded,
+/// where stop and play do nothing.
+public final class FakeMusic: MusicControlling, Pacing {
+    public struct Album {
+        public let title: String
+        public let tracks: [String]
+
+        public init(title: String, tracks: [String]) {
+            self.title = title
+            self.tracks = tracks
+        }
+    }
+
+    public struct Refusal: Error {}
+
+    // How this Music behaves.
+    public var albums: [String: Album] = [:]
+    public var linkTakes = 0.4
+    public var startTakes = 0.1
+    public var skipTakes = 0.3
+    public var buffering = 1.2
+    /// Which skip commands, counted from 1, Music does not act on.
+    public var skipsNotActedOn: Set<Int> = []
+    /// How many links Music takes no notice of, staying on the page it shows.
+    public var linksNotActedOn = 0
+    /// A command this Music answers with an error, such as "next".
+    public var refuses: String?
+    /// What every command is answered with, when set: Music not running, or not allowed.
+    public var fails: MusicError?
+    /// The library: tracks by their lasting identifier, and the listener's playlists.
+    public var library: [LibraryEntry] = []
+    public var playlists: [LibraryEntry] = []
+    /// True for the state Music does not come out of.
+    public var stuck = false
+
+    // What it is doing.
+    public private(set) var clock = 0.0
+    public private(set) var state = PlayerState.stopped
+    public var volume = 100
+    public private(set) var commands: [String] = []
+    /// The album `play` starts: the one on the page Music shows.
+    public var shown: Album?
+    private var current: (album: Album, index: Int, since: Double, persistentID: String, catalog: Bool)?
+    private var skipCommands = 0
+    private var pending: [(at: Double, change: () -> Void)] = []
+
+    public init() {}
+
+    /// Starts this Music playing `album`, as when the listener already has something on.
+    public func startPlaying(_ album: Album) {
+        shown = album
+        state = .playing
+        current = (album, 0, clock - 60, "", true)
+    }
+
+    // MARK: Pacing
+
+    public func now() -> Double { clock }
+
+    public func sleep(_ seconds: Double) {
+        clock += seconds
+        let due = pending.filter { $0.at <= clock }.sorted { $0.at < $1.at }
+        pending.removeAll { $0.at <= clock }
+        due.forEach { $0.change() }
+    }
+
+    // MARK: MusicControlling
+
+    public func nowPlaying() throws -> NowPlaying {
+        try note("now")
+        if stuck { return NowPlaying(state: .paused, volume: volume) }
+        guard let current else { return NowPlaying(state: state, volume: volume) }
+        let position = state == .playing ? max(0, clock - current.since - buffering) : 0
+        let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
+        return NowPlaying(state: state, position: position, track: TrackInfo(
+            title: current.album.tracks[current.index], artist: "", album: current.album.title,
+            databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
+            fromCatalog: current.catalog
+        ), volume: volume)
+    }
+
+    public func openLocation(_ link: MusicLink) throws {
+        try note("open \(link.text)")
+        if linksNotActedOn > 0 {
+            linksNotActedOn -= 1
+            return
+        }
+        guard let album = albums[link.text] else { return }
+        // Music leaves the page it showed at once, and has nothing to play until the new one has loaded.
+        shown = nil
+        pending.append((clock + linkTakes, { self.shown = album }))
+    }
+
+    public func stop() throws {
+        try note("stop")
+        guard !stuck else { return }
+        state = .stopped
+        current = nil
+    }
+
+    public func play() throws {
+        try note("play")
+        guard !stuck, volume > 0 else { return }
+        if state == .paused, current != nil {
+            state = .playing
+            return
+        }
+        guard state != .playing else { return }
+        pending.append((clock + startTakes, {
+            guard let album = self.shown else { return }
+            self.state = .playing
+            self.current = (album, 0, self.clock, "", true)
+        }))
+    }
+
+    public func pause() throws {
+        try note("pause")
+        if state == .playing { state = .paused }
+    }
+
+    public func nextTrack() throws {
+        try note("next")
+        skipCommands += 1
+        guard !skipsNotActedOn.contains(skipCommands) else { return }
+        pending.append((clock + skipTakes, {
+            guard let current = self.current, current.index + 1 < current.album.tracks.count else { return }
+            self.current = (current.album, current.index + 1, self.clock, "", true)
+        }))
+    }
+
+    public func playPause() throws {
+        try note("playpause")
+        if state == .playing { state = .paused } else if state == .paused { state = .playing }
+    }
+
+    public func backTrack() throws { try note("back") }
+    public func previousTrack() throws { try note("previous") }
+    public func seek(to seconds: Double) throws { try note("seek \(seconds)") }
+
+    public func setVolume(_ percent: Int) throws {
+        try note("volume \(percent)")
+        volume = percent
+    }
+
+    public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
+        try note("search library")
+        return Array(library.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(limit))
+    }
+
+    public func userPlaylists() throws -> [LibraryEntry] {
+        try note("playlists")
+        return playlists
+    }
+
+    public func playLibraryTrack(persistentID: String) throws {
+        try note("play library \(persistentID)")
+        guard !stuck, volume > 0, let item = library.first(where: { $0.persistentID == persistentID }) else { return }
+        pending.append((clock + startTakes, {
+            self.state = .playing
+            self.current = (Album(title: item.album, tracks: [item.title]), 0, self.clock, item.persistentID, false)
+        }))
+    }
+
+    public func playPlaylist(persistentID: String) throws {
+        try note("play playlist \(persistentID)")
+        guard !stuck, volume > 0, let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { return }
+        pending.append((clock + startTakes, {
+            self.state = .playing
+            self.current = (Album(title: "", tracks: ["First of \(playlist.title)"]), 0, self.clock, "AAAAAAAAAAAAAAAA", false)
+        }))
+    }
+
+    /// The commands sent, without the questions about what is playing.
+    public var sent: [String] { commands.filter { $0 != "now" } }
+
+    private func note(_ command: String) throws {
+        commands.append(command)
+        if let fails { throw fails }
+        if let refuses, command.hasPrefix(refuses) { throw Refusal() }
+    }
+}

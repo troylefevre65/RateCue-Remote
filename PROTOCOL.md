@@ -2,18 +2,21 @@
 
 **The contract between the helper and a handset**
 
-This is version 0, a proposal written on Dec 21, 2026 before any code. It may change freely until the first handset build. No message here has been sent between two programs yet: milestone M1 tried what the helper will do to Music, not the network. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes over the network to do it.
+This is version 0. It may change freely until the first handset build. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes between the helper and a handset to do it.
 
-The helper's tests and the app's tests both read the example messages in `Protocol/fixtures/`, so that the two sides cannot drift apart unnoticed. Those files are written with the first code.
+**What has been run.** Sections 1 and 4 to 7 were run on Dec 21, 2026, in milestone M2: the helper and `remotectl` spoke every request and event here to each other on one Mac. Sections 2 and 3, finding the helper on a network and pairing, are not built, and neither is TLS. Until they are, the helper listens to its own Mac only: see [On the helper's own Mac](#on-the-helpers-own-mac).
+
+The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
 
-- **One connection per handset:** a WebSocket over TLS to the helper, at the path `/v0`.
+- **One connection per handset:** a WebSocket to the helper that names the subprotocol `ratecue-remote.v0`. The helper refuses a connection that does not name it, and one that carries an `Origin`, as a web page in a browser does. On a network the connection is over TLS.
 - **Messages are JSON objects** in text frames, UTF-8. Every message has a `type`.
 - **A request** from the handset carries an `id`, an integer the handset chooses. The helper answers each request with one **reply** that carries the same `id` and `ok`, true or false.
 - **An event** is sent by the helper unasked and carries no `id`.
-- **Unknown fields are ignored** by both sides, and so is an unknown event. A field may be added without a new version. Removing a field, or changing what one means, takes a new version and a new path.
+- **Unknown fields are ignored** by both sides, and so is an unknown event. A field may be added without a new version. Removing a field, or changing what one means, takes a new version and a new subprotocol name.
 - **Times** are ISO 8601 in UTC with milliseconds. **Durations and positions** are seconds as numbers.
+- **A request is 16 KB at most.** The helper serves eight connections at most.
 
 ## 2. Finding the helper
 
@@ -52,22 +55,28 @@ The first message on a connection is `hello`. A connection that has not sent a g
 
 ```json
 {"type": "hello", "id": 1, "token": "…", "protocol": 0, "app": "0.1.0 (1)"}
-{"id": 1, "ok": true, "helper": "0.1.0 (1)", "protocols": [0], "state": { … }}
+{"id": 1, "ok": true, "helper": "0.1.0", "protocols": [0], "state": { … }}
 ```
 
-After that the handset may send any request in section 5, and the helper sends events as things change. The helper sends a WebSocket ping every 15 seconds, and either side drops a connection that has been silent for 45.
+A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
+
+After that the handset may send any request in section 5, and the helper sends events as things change. The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45.
+
+### On the helper's own Mac
+
+Until pairing exists, the helper listens on `127.0.0.1` only, on a port the system chooses, and makes a new token each time it starts. It writes the port and the token to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read, and removes the file when it stops. `remotectl` on the same Mac reads that file and says `hello` with the token. A handset never does this.
 
 ## 5. Requests
 
 | `type` | Fields | Reply | Does |
 | --- | --- | --- | --- |
-| `state` | | `state` | Returns the whole state now. |
+| `state` | | `state` | Returns the state as the helper last read it. The position in it is worked out as for an event. |
 | `transport` | `action`: `play`, `pause`, `playpause`, `next`, `back`, `previous` or `seek`; `position` with `seek` | | Sends Music the one command. `back` goes to the start of the track, or to the track before when already at the start, as Music's own command does. |
-| `search` | `text`; `scope`: `catalog` or `library`; `kind`: `songs` or `albums`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library. |
+| `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs` or `albums`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library. The library is searched for songs only. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
 | `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
 | `play` | `item`, a reference from a result, an album's track or a playlist | | Starts the play sequence. The reply says only that it was accepted. `play` events follow. |
-| `artwork` | `ref`, from the state or a result; `size` in pixels | `mime`, `data` in base64 | Returns one picture, no larger than 600 pixels square. |
+| `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. Results carry no picture yet. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 
 A **reference** is an object the helper made and the handset hands back unchanged. The handset does not build one or read into it.
@@ -82,8 +91,8 @@ A **result** carries what the handset shows and the reference to play it:
 
 ```json
 {"kind": "song", "title": "Take Five", "artist": "The Dave Brubeck Quartet",
- "album": "Time Out", "trackNumber": 3, "duration": 324.0,
- "artwork": "…", "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}}
+ "album": "Time Out", "trackNumber": 3, "discNumber": 1, "duration": 328.832,
+ "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}}
 ```
 
 The handset does not send a `search` for every key pressed. It sends one when the listener submits, or when typing has paused for 400 ms. The helper keeps recent answers and may give one again.
@@ -119,8 +128,9 @@ The values below are made up to show the shape.
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `track` is absent when Music has no current track.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
-- `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none.
-- `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `otherRateSwitcher`, `logHelperNotRunning`, `searchUnavailable`.
+- `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
+- The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
+- `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `musicNotAnswering`, `otherRateSwitcher`, `logHelperNotRunning`.
 
 **`play`** follows a `play` request, once for each stage:
 
@@ -160,5 +170,6 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Browsing the library by artist, album or genre.
 - Shuffle and repeat. Music's scripting dictionary has both, and they are simple to add.
 - Choosing an AirPlay output.
+- Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
 - Radio stations, artists' pages and Apple Music's own playlists. In the trials of Dec 21, 2026 a station link left Music not responding.
 - Anything that changes RateCue.

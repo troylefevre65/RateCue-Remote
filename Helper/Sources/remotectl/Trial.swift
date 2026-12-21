@@ -97,7 +97,7 @@ enum Trial {
             let album = try service.album(found.albumID)
             Thread.sleep(forTimeInterval: spacing)
             let trackID = query.kind == "track" ? found.trackID : nil
-            let request = try RemoteCtl.request(album: album, trackID: trackID, country: country)
+            let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
             let item = Item(
                 number: items.count + 1, kind: query.kind, term: query.term, note: query.note,
                 albumID: album.albumID, trackID: trackID, artist: album.artist, albumTracks: album.tracks.count,
@@ -130,7 +130,7 @@ enum Trial {
         var record = Record(
             startedAt: Date(), macOS: ProcessInfo.processInfo.operatingSystemVersionString, music: try music.version(),
             settings: settings, listenSeconds: listen, libraryBefore: try music.libraryCounts(),
-            volumeBefore: try music.soundVolume()
+            volumeBefore: try music.nowPlaying().volume ?? -1
         )
 
         for item in plan.items {
@@ -165,7 +165,7 @@ enum Trial {
         // Music is left stopped, whatever happened above.
         try? music.stop()
         record.libraryAfter = try? music.libraryCounts()
-        record.volumeAfter = try? music.soundVolume()
+        record.volumeAfter = (try? music.nowPlaying())?.volume
         record.endedAt = Date()
         try write(record, to: arguments[1])
         print(summary(of: record))

@@ -1,0 +1,237 @@
+{
+  "accepted" : {
+    "id" : 3,
+    "ok" : true
+  },
+  "album" : {
+    "album" : {
+      "artist" : "The Dave Brubeck Quartet",
+      "item" : {
+        "albumId" : 193085545,
+        "source" : "catalog"
+      },
+      "title" : "Time Out",
+      "tracks" : [
+        {
+          "album" : "Time Out",
+          "artist" : "The Dave Brubeck Quartet",
+          "discNumber" : 1,
+          "duration" : 328.83199999999999,
+          "item" : {
+            "albumId" : 193085545,
+            "source" : "catalog",
+            "trackId" : 193085790
+          },
+          "kind" : "song",
+          "title" : "Take Five",
+          "trackNumber" : 3
+        }
+      ]
+    },
+    "id" : 7,
+    "ok" : true
+  },
+  "artwork" : {
+    "data" : "/9j/2Q==",
+    "id" : 9,
+    "mime" : "image/jpeg",
+    "ok" : true
+  },
+  "hello" : {
+    "helper" : "0.1.0",
+    "id" : 1,
+    "ok" : true,
+    "protocols" : [
+      0
+    ],
+    "state" : {
+      "at" : "2026-12-21T16:42:05.120Z",
+      "device" : {
+        "bitDepth" : 24,
+        "rateHz" : 96000,
+        "switching" : true
+      },
+      "format" : {
+        "available" : true,
+        "bitDepth" : 24,
+        "certainty" : "Confirmed by Music's decoder",
+        "confirmed" : true,
+        "dolbyAtmos" : false,
+        "level" : "decoderConfirmed",
+        "lossy" : false,
+        "rateHz" : 96000,
+        "text" : "96 kHz / 24-bit"
+      },
+      "music" : {
+        "allowed" : true,
+        "player" : "playing",
+        "running" : true,
+        "volume" : 100
+      },
+      "next" : {
+        "bitDepth" : 16,
+        "dolbyAtmos" : false,
+        "rateHz" : 44100,
+        "stage" : "prebuffered"
+      },
+      "notices" : [
+
+      ],
+      "track" : {
+        "album" : "Time Out",
+        "artist" : "The Dave Brubeck Quartet",
+        "artwork" : "track-13976",
+        "duration" : 328.83199999999999,
+        "from" : "catalog",
+        "position" : 12.5,
+        "positionAt" : "2026-12-21T16:42:05.120Z",
+        "title" : "Take Five"
+      }
+    }
+  },
+  "playlists" : {
+    "id" : 8,
+    "ok" : true,
+    "playlists" : [
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AB",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "title" : "Evening",
+        "trackCount" : 12
+      }
+    ]
+  },
+  "refusedSearchLimited" : {
+    "error" : "searchLimited",
+    "id" : 10,
+    "message" : "Too many searches in a short time.",
+    "ok" : false,
+    "retryAfter" : 12
+  },
+  "refusedUnauthorized" : {
+    "error" : "unauthorized",
+    "id" : 1,
+    "message" : "The helper does not know this handset.",
+    "ok" : false
+  },
+  "refusedUnsupportedProtocol" : {
+    "error" : "unsupportedProtocol",
+    "id" : 1,
+    "message" : "The helper speaks protocol 0.",
+    "ok" : false,
+    "protocols" : [
+      0
+    ]
+  },
+  "refusedVolumeLocked" : {
+    "error" : "volumeLocked",
+    "id" : 11,
+    "message" : "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings.",
+    "ok" : false
+  },
+  "searchAlbums" : {
+    "id" : 5,
+    "ok" : true,
+    "results" : [
+      {
+        "artist" : "The Dave Brubeck Quartet",
+        "item" : {
+          "albumId" : 193085545,
+          "source" : "catalog"
+        },
+        "kind" : "album",
+        "title" : "Time Out",
+        "trackCount" : 7
+      }
+    ]
+  },
+  "searchLibrary" : {
+    "id" : 6,
+    "ok" : true,
+    "results" : [
+      {
+        "album" : "Kind of Blue",
+        "artist" : "Miles Davis",
+        "duration" : 337,
+        "item" : {
+          "libraryId" : "D1713CFD2CF13A31",
+          "source" : "library"
+        },
+        "kind" : "song",
+        "title" : "Blue in Green"
+      }
+    ]
+  },
+  "searchSongs" : {
+    "id" : 4,
+    "ok" : true,
+    "results" : [
+      {
+        "album" : "Time Out",
+        "artist" : "The Dave Brubeck Quartet",
+        "discNumber" : 1,
+        "duration" : 328.83199999999999,
+        "item" : {
+          "albumId" : 193085545,
+          "source" : "catalog",
+          "trackId" : 193085790
+        },
+        "kind" : "song",
+        "title" : "Take Five",
+        "trackNumber" : 3
+      }
+    ]
+  },
+  "state" : {
+    "id" : 2,
+    "ok" : true,
+    "state" : {
+      "at" : "2026-12-21T16:42:05.120Z",
+      "device" : {
+        "bitDepth" : 24,
+        "rateHz" : 96000,
+        "switching" : true
+      },
+      "format" : {
+        "available" : true,
+        "bitDepth" : 24,
+        "certainty" : "Confirmed by Music's decoder",
+        "confirmed" : true,
+        "dolbyAtmos" : false,
+        "level" : "decoderConfirmed",
+        "lossy" : false,
+        "rateHz" : 96000,
+        "text" : "96 kHz / 24-bit"
+      },
+      "music" : {
+        "allowed" : true,
+        "player" : "playing",
+        "running" : true,
+        "volume" : 100
+      },
+      "next" : {
+        "bitDepth" : 16,
+        "dolbyAtmos" : false,
+        "rateHz" : 44100,
+        "stage" : "prebuffered"
+      },
+      "notices" : [
+
+      ],
+      "track" : {
+        "album" : "Time Out",
+        "artist" : "The Dave Brubeck Quartet",
+        "artwork" : "track-13976",
+        "duration" : 328.83199999999999,
+        "from" : "catalog",
+        "position" : 12.5,
+        "positionAt" : "2026-12-21T16:42:05.120Z",
+        "title" : "Take Five"
+      }
+    }
+  }
+}

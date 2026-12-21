@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+
+/// Everything a handset shows, as one value. The helper sends it whole whenever it changes.
+public struct RemoteState: Equatable, Sendable {
+    public struct Music: Equatable, Sendable {
+        public var running: Bool
+        /// False when macOS has refused the helper control of Music.
+        public var allowed: Bool
+        public var player: PlayerState
+        public var volume: Int?
+    }
+
+    public struct Track: Equatable, Sendable {
+        public var title: String
+        public var artist: String
+        public var album: String
+        public var duration: Double?
+        public var position: Double?
+        /// When `position` was read. The handset works the position out from the two and the state.
+        public var positionAt: Date
+        public var fromCatalog: Bool
+        /// What to ask `artwork` for. It changes when the track does.
+        public var artwork: String
+    }
+
+    /// The format, from RateCue's status and from nowhere else.
+    public struct Format: Equatable, Sendable {
+        public var available: Bool
+        public var text: String?
+        public var rateHz: Int?
+        public var bitDepth: Int?
+        public var lossy = false
+        public var dolbyAtmos = false
+        public var level: String?
+        public var confirmed = false
+        public var certainty: String?
+    }
+
+    public struct Device: Equatable, Sendable {
+        public var rateHz: Int
+        public var bitDepth: Int?
+        public var switching: Bool
+    }
+
+    public var at: Date
+    public var music: Music
+    public var track: Track?
+    public var format: Format
+    public var next: RateCueStatus.Upcoming?
+    public var device: Device?
+    public var notices: [String]
+
+    /// True when a listener would see no difference: nothing changed but the clock, and the position
+    /// is where the passing of time alone would have put it.
+    public func looksTheSame(as earlier: RemoteState) -> Bool {
+        guard music == earlier.music, format == earlier.format, next == earlier.next, device == earlier.device,
+              notices == earlier.notices else { return false }
+        switch (track, earlier.track) {
+        case (nil, nil): return true
+        case let (now?, before?):
+            var a = now, b = before
+            a.position = nil
+            b.position = nil
+            a.positionAt = b.positionAt
+            guard a == b else { return false }
+            guard let position = now.position, let was = before.position else { return now.position == before.position }
+            let elapsed = music.player == .playing ? now.positionAt.timeIntervalSince(before.positionAt) : 0
+            return abs(position - (was + elapsed)) <= 1.5
+        default: return false
+        }
+    }
+
+    public var json: [String: Any] {
+        var music: [String: Any] = ["running": self.music.running, "allowed": self.music.allowed, "player": self.music.player.rawValue]
+        if let volume = self.music.volume { music["volume"] = volume }
+        var state: [String: Any] = ["at": Messages.stamp(at), "music": music, "notices": notices]
+        if let track {
+            var fields: [String: Any] = [
+                "title": track.title, "artist": track.artist, "album": track.album,
+                "positionAt": Messages.stamp(track.positionAt), "from": track.fromCatalog ? "catalog" : "library",
+                "artwork": track.artwork
+            ]
+            if let duration = track.duration { fields["duration"] = duration }
+            if let position = track.position { fields["position"] = position }
+            state["track"] = fields
+        }
+        var format: [String: Any] = ["available": self.format.available]
+        if self.format.available {
+            format["lossy"] = self.format.lossy
+            format["dolbyAtmos"] = self.format.dolbyAtmos
+            format["confirmed"] = self.format.confirmed
+            if let text = self.format.text { format["text"] = text }
+            if let rateHz = self.format.rateHz { format["rateHz"] = rateHz }
+            if let bitDepth = self.format.bitDepth { format["bitDepth"] = bitDepth }
+            if let level = self.format.level { format["level"] = level }
+            if let certainty = self.format.certainty { format["certainty"] = certainty }
+        }
+        state["format"] = format
+        if let next {
+            var fields: [String: Any] = ["stage": next.stage, "dolbyAtmos": next.dolbyAtmos]
+            if let rateHz = next.rateHz { fields["rateHz"] = rateHz }
+            if let bitDepth = next.bitDepth { fields["bitDepth"] = bitDepth }
+            state["next"] = fields
+        }
+        if let device {
+            var fields: [String: Any] = ["rateHz": device.rateHz, "switching": device.switching]
+            if let bitDepth = device.bitDepth { fields["bitDepth"] = bitDepth }
+            state["device"] = fields
+        }
+        return state
+    }
+}
+
+public enum StateBuilder {
+    /// Puts what Music says and what RateCue's status says into one state. `rateCue` is nil when
+    /// RateCue is not running or its status is not to be trusted, and the state then has no format.
+    public static func make(music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date) -> RemoteState {
+        var notices: [String] = []
+        var playing: NowPlaying?
+        var musicState = RemoteState.Music(running: true, allowed: true, player: .stopped, volume: nil)
+        switch music {
+        case let .success(now):
+            playing = now
+            musicState.player = now.state
+            musicState.volume = now.volume
+        case .failure(.notRunning): musicState.running = false
+        case .failure(.notAllowed): musicState.allowed = false
+        case .failure: notices.append("musicNotAnswering")
+        }
+
+        var track: RemoteState.Track?
+        if let info = playing?.track {
+            track = RemoteState.Track(
+                title: info.title, artist: info.artist, album: info.album, duration: info.duration,
+                position: playing?.position, positionAt: now, fromCatalog: info.fromCatalog,
+                artwork: "track-\(info.databaseID)"
+            )
+        }
+
+        var format = RemoteState.Format(available: false)
+        var device: RemoteState.Device?
+        if let rateCue {
+            format = RemoteState.Format(
+                available: true, text: rateCue.text, rateHz: rateCue.rateHz, bitDepth: rateCue.bitDepth,
+                lossy: rateCue.lossy, dolbyAtmos: rateCue.dolbyAtmos, level: rateCue.level,
+                confirmed: rateCue.confirmed, certainty: rateCue.certainty
+            )
+            if let rateHz = rateCue.deviceRateHz {
+                device = RemoteState.Device(rateHz: rateHz, bitDepth: rateCue.deviceBitDepth, switching: rateCue.switchesDevice)
+            }
+            if rateCue.switchesDevice, !rateCue.otherRateSwitchers.isEmpty { notices.append("otherRateSwitcher") }
+            if !rateCue.logHelperRunning { notices.append("logHelperNotRunning") }
+        } else {
+            notices.append("ratecueNotRunning")
+        }
+
+        if let volume = musicState.volume {
+            if volume == 0 { notices.append("musicVolumeZero") } else if volume < 100 { notices.append("musicVolumeBelowFull") }
+        }
+        if let playing, MusicFitness.looksStuck(playing) { notices.append("musicNotResponding") }
+
+        // RateCue's menu gives the next track's format only while Music plays, and so does the remote.
+        let next = musicState.player == .playing ? rateCue?.next : nil
+        return RemoteState(
+            at: now, music: musicState, track: track, format: format, next: next, device: device,
+            notices: notices.sorted()
+        )
+    }
+}
+
+/// Whether Music is fit to be told to play. The trials of Dec 21, 2026 found two states in which it
+/// is not: its own volume at 0, where it does not start, and "paused" with no current track, where
+/// stop and play do nothing.
+public enum MusicFitness {
+    public static func looksStuck(_ now: NowPlaying) -> Bool {
+        now.state == .paused && now.track == nil
+    }
+
+    /// Throws the protocol's error when Music is in one of the two states. For the second it sends
+    /// stop once first: a Music that is merely paused with nothing loaded then reads as stopped.
+    public static func check(_ music: any MusicControlling) throws {
+        var now = try music.nowPlaying()
+        if now.volume == 0 {
+            throw RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
+        }
+        guard looksStuck(now) else { return }
+        try music.stop()
+        now = try music.nowPlaying()
+        if looksStuck(now) {
+            throw RemoteError(
+                .musicNotResponding,
+                "Music is paused with nothing loaded and does not act on play. In the trials, playing a track of the library in Music itself brought it back."
+            )
+        }
+    }
+}

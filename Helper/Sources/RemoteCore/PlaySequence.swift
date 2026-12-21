@@ -49,6 +49,8 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     case wrongTrack
     /// Music says it is playing and the position did not move.
     case noSound
+    /// The listener chose something else, or sent a transport command, while this was under way.
+    case replaced
 }
 
 public enum PlayStage: Equatable, Sendable {
@@ -107,29 +109,84 @@ public struct PlaySequence {
         self.settings = settings
     }
 
+    /// `isCancelled` is asked between steps and while waiting. Once it answers true the sequence sends
+    /// Music nothing more and ends as `replaced`.
     public func run(
         _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing,
-        report: (PlayStage) -> Void = { _ in }
+        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
         let begun = pacing.now()
-        try perform(request, music: music, pacing: pacing, outcome: &outcome, report: report)
+        do {
+            try perform(request, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled, report: report)
+        } catch is Replaced {
+            outcome.failure = .replaced
+            outcome.played = false
+        }
         outcome.secondsTotal = pacing.now() - begun
         report(outcome.failure.map(PlayStage.failed) ?? .playing)
         return outcome
     }
 
+    /// Plays a track or a playlist of the library directly: stop, the one play command, and a wait
+    /// for the position to move. A track is checked by its lasting identifier.
+    public func runLibrary(
+        _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing,
+        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+    ) throws -> PlayOutcome {
+        var outcome = PlayOutcome()
+        let begun = pacing.now()
+        do {
+            report(.starting)
+            try music.stop()
+            let playCommandAt = pacing.now()
+            var chosen: String?
+            switch reference {
+            case let .library(persistentID):
+                try music.playLibraryTrack(persistentID: persistentID)
+                chosen = persistentID
+            case let .playlist(persistentID): try music.playPlaylist(persistentID: persistentID)
+            case .catalog: preconditionFailure("A catalog item is played with run(_:).")
+            }
+            outcome.playCommands = 1
+            let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
+                now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
+            })
+            outcome.leftOn = try heard ?? music.nowPlaying().track
+            if let heard {
+                outcome.secondsToSound = pacing.now() - playCommandAt
+                outcome.titlesPassed = [heard.title]
+                if let chosen, heard.persistentID != chosen {
+                    outcome.failure = .wrongTrack
+                } else {
+                    outcome.played = true
+                }
+            } else {
+                outcome.failure = outcome.leftOn == nil ? .musicDidNotStart : .noSound
+            }
+        } catch is Replaced {
+            outcome.failure = .replaced
+        }
+        outcome.secondsTotal = pacing.now() - begun
+        report(outcome.failure.map(PlayStage.failed) ?? .playing)
+        return outcome
+    }
+
+    private struct Replaced: Error {}
+
     private func perform(
         _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing,
-        outcome: inout PlayOutcome, report: (PlayStage) -> Void
+        outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
     ) throws {
         // The album, from its first track.
         var playCommandAt = 0.0
         var started: TrackInfo?
         for (attempt, settle) in [settings.linkSettle, settings.linkSettleOnRetry].enumerated() {
+            if isCancelled() { throw Replaced() }
             report(.opening)
             try music.openLocation(request.link)
             pacing.sleep(settle)
+            if isCancelled() { throw Replaced() }
             // Play does nothing while a track is playing, so Music is stopped first.
             try music.stop()
             report(.starting)
@@ -141,7 +198,7 @@ public struct PlaySequence {
                 try music.play()
                 outcome.playCommands += 1
                 let left = playCommandAt + settings.startTimeout - pacing.now()
-                begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), where: { now in
+                begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
                     now.state == .playing ? now.track : nil
                 })
                 if pacing.now() >= playCommandAt + settings.startTimeout { break }
@@ -178,7 +235,7 @@ public struct PlaySequence {
                     outcome.skipsSent += 1
                     if attempt == 2 { outcome.skipsRepeated += 1 }
                     let before = current
-                    next = try waitFor(music: music, pacing: pacing, timeout: settings.skipTimeout, where: { now in
+                    next = try waitFor(music: music, pacing: pacing, timeout: settings.skipTimeout, isCancelled: isCancelled, where: { now in
                         guard let track = now.track else { return nil }
                         guard track.databaseID != before.databaseID else {
                             heard = max(heard, now.position ?? 0)
@@ -211,7 +268,7 @@ public struct PlaySequence {
 
         // Music says "playing" before any sound. The position moving is what says it is heard.
         let playing = current
-        let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, where: { now in
+        let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
             guard let track = now.track, track.databaseID == playing.databaseID, (now.position ?? 0) > 0 else { return nil }
             return track
         })
@@ -225,10 +282,12 @@ public struct PlaySequence {
 
     /// Asks Music what is playing until `accept` returns a track or the time is up.
     private func waitFor(
-        music: any MusicControlling, pacing: any Pacing, timeout: Double, where accept: (NowPlaying) -> TrackInfo?
+        music: any MusicControlling, pacing: any Pacing, timeout: Double, isCancelled: () -> Bool,
+        where accept: (NowPlaying) -> TrackInfo?
     ) throws -> TrackInfo? {
         let deadline = pacing.now() + timeout
         while true {
+            if isCancelled() { throw Replaced() }
             if let track = accept(try music.nowPlaying()) { return track }
             if pacing.now() >= deadline { return nil }
             pacing.sleep(settings.poll)

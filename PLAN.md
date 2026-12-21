@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestone M1 was run the same day: its tool, `remotectl`, and its tests exist, and nothing else is built.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day: the helper and `remotectl` exist and speak the protocol to each other on one Mac. Nothing reaches a network yet, and there is no handset app.
 
 ## What this rests on
 
@@ -89,6 +89,17 @@ Ends when 20 albums and 20 chosen tracks have been played from search results wi
 The helper proper: it reads Music and RateCue's status, searches, runs the play sequence, and answers the whole protocol to `remotectl` over a connection to its own Mac only.
 
 Ends when every request and event in the protocol works from `remotectl` on the development Mac, and the check script passes.
+
+**Run on Dec 21, 2026**, on the development Mac with Music 1.7.3 and RateCue 0.9.2.
+
+- **Every request was sent to the real Music through the helper:** the state, each transport command, a search of the catalog for songs and for albums, an album's tracks, the playlists, a search of the library, a chosen catalog track, a library track, the current track's picture, and the volume, where 60 was refused and 100 accepted.
+- **Every event was seen:** the state after a change, each stage of a play sequence, and the goodbye when the helper stopped.
+- **80 tests pass.** 65 are from records. 15 run the helper over a real connection on the Mac with a stand-in for Music, among them the refusals: a wrong token, a request before `hello`, a connection that does not name the protocol, and one that looks like a web page.
+- **The helper listened on 127.0.0.1 only,** and its file of port and token was readable by its own account alone.
+- **At rest,** with one client connected and Music stopped, the release build used 0.04 s of processor in 30 s, about 0.1% of a core. Its memory was 19 MB by the footprint Activity Monitor shows and 30.7 MB resident, against a target of 30.
+- **Two things the first live run showed, both changed:** the state lagged a pause by up to a second, so Music is now looked at again 0.4 s after each command; and the next track's format was given while Music was stopped, so it is now given only while Music plays.
+
+Not tried in M2: the helper left running for hours, two real clients at once, Music quit or restarted under it, the Mac asleep and awake, and the checks for Music's volume at 0 and for the state it does not come out of against the real Music. Those two are tested against the stand-in only: bringing them about on purpose is what M1 did by accident.
 
 ### M3. The network
 
@@ -187,6 +198,5 @@ Decision 5 blocks M5. The rest can wait for the milestone that needs them.
 
 ## What is needed
 
-- **For M2:** nothing new. The development Mac has Swift, Music and RateCue, and macOS already lets a script there control Music.
 - **For M3 and M4:** a session, or the owner, on the Hi-Fi Mac.
 - **For M5:** Android Studio on a Mac, installed by the owner, and the phone with its developer options on.

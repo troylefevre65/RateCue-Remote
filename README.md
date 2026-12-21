@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-The remote is not built yet. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the first piece of code: `remotectl`, the command-line tool that found out what Music will do.
+The handset app is not built yet. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. So far the helper listens to its own Mac only.
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
@@ -58,7 +58,7 @@ RateCueRemote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the four documents, the license and the notice, `Trials/M1`, `Scripts/check.sh`, and in `Helper/` the parts milestone M1 needed: `RemoteCore`, `RemotePlatform` without any network listener, `remotectl` and the tests. The helper itself, `Protocol/fixtures`, `Android/` and `Packaging/` are made as each is started.
+Today there are the four documents, the license and the notice, `Trials/M1`, `Protocol/fixtures`, `Scripts/check.sh`, and all of `Helper/`. `Android/` and `Packaging/` are made as each is started.
 
 ## What it rests on
 
@@ -76,16 +76,21 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 
 ## Status
 
-Milestone M1 was run on Dec 21, 2026, on a MacBook Air with no DAC: [its record](Trials/M1/README.md) says what Music did. The next work is [milestone M2](PLAN.md#m2-the-helper-on-one-mac), the helper on one Mac. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#m2-the-helper-on-one-mac) what the helper did in M2. The next work is [milestone M3](PLAN.md#m3-the-network): Bonjour, the certificate and pairing. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
 
-## Trying `remotectl`
+## Trying it on one Mac
 
 ```sh
-sh Scripts/check.sh                      # build, and run the tests: no Music, no network, no sound
-cd Helper && swift run remotectl --help
+sh Scripts/check.sh                          # build, and run the tests: no Music, no sound
+cd Helper
+swift run ratecue-remote-helper run          # the helper, until Control-C. It listens on 127.0.0.1 only.
+swift run remotectl state                    # in another window: what is playing, and RateCue's format
+swift run remotectl search take five         # search Apple Music
+swift run remotectl choose 193085545 193085790   # play that track of that album
+swift run remotectl --help
 ```
 
-`remotectl search` and `remotectl album` only ask Apple's search service. `remotectl now` asks Music what is playing, and macOS asks once whether to allow that. `remotectl play` and `remotectl trial run` make Music play.
+The helper asks Music what is playing only while a client is connected, and macOS asks once whether to allow it. `remotectl choose` and the transport commands make Music play. `remotectl direct` and `remotectl trial` talk to Music with no helper, as in M1.
 
 ## License
 

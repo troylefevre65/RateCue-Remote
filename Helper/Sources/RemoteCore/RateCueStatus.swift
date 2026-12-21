@@ -18,6 +18,22 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     public let deviceRateHz: Int?
     public let deviceBitDepth: Int?
     public let musicVolume: Int?
+    /// What Music has prepared to play next, when RateCue has it.
+    public let next: Upcoming?
+    /// True while RateCue is set to change the device's format itself.
+    public let switchesDevice: Bool
+    /// Other programs RateCue found switching the device's rate.
+    public let otherRateSwitchers: [String]
+    /// False when RateCue reads Music's records through its log helper and the helper is not running.
+    public let logHelperRunning: Bool
+
+    public struct Upcoming: Codable, Equatable, Sendable {
+        public let stage: String
+        /// Nil for a Dolby Atmos item, for which RateCue's snapshot gives the stage alone.
+        public let rateHz: Int?
+        public let bitDepth: Int?
+        public let dolbyAtmos: Bool
+    }
 
     /// True for the two levels RateCue shows as confirmed, in green.
     public var confirmed: Bool { level == "verified" || level == "decoderConfirmed" }
@@ -61,8 +77,23 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
             lossy: root["displayLossy"] as? Bool ?? false, dolbyAtmos: root["displayDolbyAtmos"] as? Bool ?? false,
             level: root["certaintyLevel"] as? String, certainty: root["certainty"] as? String,
             deviceRateHz: root["deviceRateHz"] as? Int, deviceBitDepth: root["deviceBitDepth"] as? Int,
-            musicVolume: root["musicVolume"] as? Int
+            musicVolume: root["musicVolume"] as? Int, next: upcoming(root),
+            switchesDevice: root["switchesDevice"] as? Bool ?? false,
+            otherRateSwitchers: root["otherRateSwitchers"] as? [String] ?? [],
+            logHelperRunning: root["logHelper"] as? String != "notRunning"
         )
+    }
+
+    /// RateCue's `upcoming`, or its `upcomingDolbyAtmos` when the next item is a Dolby Atmos stream.
+    private static func upcoming(_ root: [String: Any]) -> Upcoming? {
+        if let item = root["upcoming"] as? [String: Any], let stage = item["stage"] as? String,
+           let rateHz = item["rateHz"] as? Int {
+            return Upcoming(stage: stage, rateHz: rateHz, bitDepth: item["bitDepth"] as? Int, dolbyAtmos: false)
+        }
+        if let stage = root["upcomingDolbyAtmos"] as? String {
+            return Upcoming(stage: stage, rateHz: nil, bitDepth: nil, dolbyAtmos: true)
+        }
+        return nil
     }
 
     private static func date(_ text: String) -> Date? {

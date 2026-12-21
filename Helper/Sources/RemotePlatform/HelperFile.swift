@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Security
+
+/// Where a running helper says how to reach it from its own Mac: the port it listens on and the
+/// token a client must present. Only the account that runs the helper can read the file.
+///
+/// This is how `remotectl` finds the helper before pairing exists. A handset on the network never
+/// reads it.
+public struct HelperFile: Codable, Equatable {
+    public let port: UInt16
+    public let token: String
+    public let processIdentifier: Int32
+
+    public init(port: UInt16, token: String, processIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier) {
+        self.port = port
+        self.token = token
+        self.processIdentifier = processIdentifier
+    }
+
+    public static var folder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/RateCueRemote")
+    }
+
+    public static var url: URL { folder.appendingPathComponent("helper.json") }
+
+    /// 256 random bits from the system, as 64 hexadecimal digits.
+    public static func newToken() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw CocoaError(.featureUnsupported)
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    public func write(to url: URL = HelperFile.url) throws {
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        let data = try JSONEncoder().encode(self)
+        // Made with its permissions already narrow, and then moved into place.
+        let temporary = folder.appendingPathComponent(".helper-\(processIdentifier).json")
+        try? FileManager.default.removeItem(at: temporary)
+        guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+    }
+
+    public static func read(from url: URL = HelperFile.url) throws -> HelperFile {
+        try JSONDecoder().decode(HelperFile.self, from: Data(contentsOf: url))
+    }
+
+    /// Removes the file if it is this process's own.
+    public static func remove(at url: URL = HelperFile.url) {
+        guard let file = try? read(from: url), file.processIdentifier == ProcessInfo.processInfo.processIdentifier else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}

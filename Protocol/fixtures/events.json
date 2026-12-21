@@ -1,0 +1,148 @@
+{
+  "bye" : {
+    "reason" : "stopping",
+    "type" : "bye"
+  },
+  "playFailed" : {
+    "message" : "Music started another album than the one chosen. Music is on \"So What\" from \"Kind of Blue\".",
+    "playingInstead" : {
+      "album" : "Kind of Blue",
+      "title" : "So What"
+    },
+    "reason" : "wrongTrack",
+    "request" : 7,
+    "stage" : "failed",
+    "type" : "play"
+  },
+  "playFailedVolumeZero" : {
+    "message" : "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.",
+    "reason" : "musicVolumeZero",
+    "request" : 7,
+    "stage" : "failed",
+    "type" : "play"
+  },
+  "playOpening" : {
+    "request" : 7,
+    "stage" : "opening",
+    "type" : "play"
+  },
+  "playPlaying" : {
+    "request" : 7,
+    "stage" : "playing",
+    "type" : "play"
+  },
+  "playSkipping" : {
+    "of" : 3,
+    "request" : 7,
+    "stage" : "skipping",
+    "track" : 2,
+    "type" : "play"
+  },
+  "playStarting" : {
+    "request" : 7,
+    "stage" : "starting",
+    "type" : "play"
+  },
+  "state" : {
+    "at" : "2026-12-21T16:42:05.120Z",
+    "device" : {
+      "bitDepth" : 24,
+      "rateHz" : 96000,
+      "switching" : true
+    },
+    "format" : {
+      "available" : true,
+      "bitDepth" : 24,
+      "certainty" : "Confirmed by Music's decoder",
+      "confirmed" : true,
+      "dolbyAtmos" : false,
+      "level" : "decoderConfirmed",
+      "lossy" : false,
+      "rateHz" : 96000,
+      "text" : "96 kHz / 24-bit"
+    },
+    "music" : {
+      "allowed" : true,
+      "player" : "playing",
+      "running" : true,
+      "volume" : 100
+    },
+    "next" : {
+      "bitDepth" : 16,
+      "dolbyAtmos" : false,
+      "rateHz" : 44100,
+      "stage" : "prebuffered"
+    },
+    "notices" : [
+
+    ],
+    "track" : {
+      "album" : "Time Out",
+      "artist" : "The Dave Brubeck Quartet",
+      "artwork" : "track-13976",
+      "duration" : 328.83199999999999,
+      "from" : "catalog",
+      "position" : 12.5,
+      "positionAt" : "2026-12-21T16:42:05.120Z",
+      "title" : "Take Five"
+    },
+    "type" : "state"
+  },
+  "stateMusicNotAllowed" : {
+    "at" : "2026-12-21T16:42:05.120Z",
+    "format" : {
+      "available" : false
+    },
+    "music" : {
+      "allowed" : false,
+      "player" : "stopped",
+      "running" : true
+    },
+    "notices" : [
+      "ratecueNotRunning"
+    ],
+    "type" : "state"
+  },
+  "stateMusicNotRunning" : {
+    "at" : "2026-12-21T16:42:05.120Z",
+    "format" : {
+      "available" : false
+    },
+    "music" : {
+      "allowed" : true,
+      "player" : "stopped",
+      "running" : false
+    },
+    "notices" : [
+      "ratecueNotRunning"
+    ],
+    "type" : "state"
+  },
+  "stateWithoutRateCue" : {
+    "at" : "2026-12-21T16:42:05.120Z",
+    "format" : {
+      "available" : false
+    },
+    "music" : {
+      "allowed" : true,
+      "player" : "paused",
+      "running" : true,
+      "volume" : 70
+    },
+    "notices" : [
+      "musicVolumeBelowFull",
+      "ratecueNotRunning"
+    ],
+    "track" : {
+      "album" : "Time Out",
+      "artist" : "The Dave Brubeck Quartet",
+      "artwork" : "track-13976",
+      "duration" : 328.83199999999999,
+      "from" : "catalog",
+      "position" : 12.5,
+      "positionAt" : "2026-12-21T16:42:05.120Z",
+      "title" : "Take Five"
+    },
+    "type" : "state"
+  }
+}
