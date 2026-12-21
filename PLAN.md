@@ -1,0 +1,176 @@
+# RateCue Remote: development and test plan
+
+The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
+
+Written on Dec 21, 2026. Nothing is built.
+
+## What this rests on
+
+One morning of trials on the development Mac: a MacBook Air playing through its own speakers, macOS 27.3, Music 1.7.3, RateCue 0.9.2, on Dec 21, 2026 between 9:19 and 9:23 AM. Everything was done with Music's scripting interface from a script, with macOS having allowed the script to control Music. No Accessibility access was used. Eight short plays were made.
+
+**Music's scripting dictionary**, read from the file inside Music:
+
+- It has `play`, `pause`, `playpause`, `stop`, `next track`, `back track`, `previous track`, `fast forward`, `rewind`, and the properties `player position`, `player state`, `sound volume`, `mute`, `shuffle enabled` and `song repeat`.
+- Its `search` command searches a playlist of the library. Nothing in it searches the catalog or plays a catalog track by its identifier.
+- `open location` is described as opening "an iTunes Store or audio stream URL".
+
+**Apple's public search service** (`itunes.apple.com/search`), with no key and no account:
+
+- Three searches, all answered. Each result had the track's and the album's identifiers, the track number, a `music.apple.com` link and whether the track can be streamed.
+
+**Making Music play a result:**
+
+- **An `https://` link does harm.** Handed one for a catalog track, Music took it for an audio stream, added it to the library as a stream named after the album's identifier, and stood paused on it. Once, and the entry was deleted afterwards.
+- **A `music://` link alone plays nothing.** In 5 readings of 5, Music stayed stopped with no current track after the link.
+- **Link, then stop, then play, plays the linked album from its first track.** 7 runs of 7, over 3 albums. In 5 the link named a track of the album and in 2 it was the link of the song's own page. In every one Music played the first track of the album, not the track named. Music reported that it was playing within a quarter of a second of the command in the 5 runs where that was timed.
+- **Play does nothing while a track is playing.** With a track playing, a link and then play left that track playing. Stop and then play started the linked album. Once.
+- **The wait after the link** was 6 seconds once, 3 seconds five times and 1 second once. All worked.
+- **A chosen track was reached by skipping.** Play, then `next track` twice, 0.4 and 0.6 seconds apart, landed on the third track of an album. Once. Music gave the position as 0.0 before each skip.
+- **A pause sent straight after play came too early.** Music had not started, and went on to play.
+- **A catalog album's tracks cannot be addressed.** Asked for its current playlist while a catalog album was current, Music answered with an error, so there is no "play track 3 of" for it.
+- **Music gave track number 0 for every catalog track,** and the class `URL track`. What plays has to be checked by title and album.
+
+**RateCue during the trials:**
+
+- Its session log has the line `Device matches the track format`, which it writes for a format Music's decoder confirmed, at 9:19:52 and 9:22:05 among others.
+- Twice, in the second where the trial script paused Music, it logged `Holding current playback through transient Music observation failure`. Whether the script's own questions to Music caused that was not looked into.
+
+**Not tried:**
+
+- Whether any of the first track is heard before the skips.
+- The Hi-Fi Mac, the DAC, and RateCue's switching while the helper skips.
+- A link to a playlist, an artist or a station. What Music plays when the album ends.
+- The library: its `search` command, and playing a library track or a playlist directly.
+- Artwork for a catalog track, through Music or through the search service.
+- Music's window closed, hidden or on another desktop, and whether the link brings Music to the front.
+- Music paused, not stopped, when the link arrives, with no stop sent.
+- The `mute` property.
+- Anything on a network. Every part of the protocol.
+
+## Development plan
+
+Each milestone ends when its last line is true. A milestone that finds its approach does not hold goes back to the owner, not on to the next.
+
+### M0. Organize
+
+The four documents, the layout and the decisions.
+
+Ends when the owner has made the first three [decisions](#decisions-for-the-owner), which was on Dec 21, 2026, and the project has a repository.
+
+### M1. Find out what Music will do
+
+A command-line tool on the development Mac, `remotectl`, that talks to Music directly. No network, no helper process. It settles the unknowns the design hangs on, and writes down each result with its count.
+
+- The play sequence as the specification wants it: one skip at a time, waiting for Music's track to change, checking title and album.
+- Whether the first track is heard, and whether `mute` hides it.
+- Library search, and playing a library track and a playlist directly.
+- Playlist, artist and station links.
+- Artwork: what Music gives for a catalog track.
+- The effect on RateCue: its readings with the tool asking Music once a second, against without.
+- One look for a route that plays a single track with no skips. Shortcuts' Music actions are the candidate. If none is found in a day, the skips stand.
+
+Ends when 20 albums and 20 chosen tracks have been played from search results with the outcome of each recorded, and the owner has seen the record.
+
+### M2. The helper, on one Mac
+
+The helper proper: it reads Music and RateCue's status, searches, runs the play sequence, and answers the whole protocol to `remotectl` over a connection to its own Mac only.
+
+Ends when every request and event in the protocol works from `remotectl` on the development Mac, and the check script passes.
+
+### M3. The network
+
+Bonjour, the certificate, pairing, tokens, the list of handsets, and the launch agent with its install and uninstall scripts.
+
+Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-Fi Mac, and an unpaired one gets nothing.
+
+### M4. The Hi-Fi
+
+The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.
+
+Ends when 20 chosen tracks have been played across changes of format with no wrong track left playing, and the owner has listened to it and said what was heard.
+
+### M5. The Android app: transport and format
+
+Pairing, Now Playing, the transport controls, the format, the state of each piece.
+
+Ends when the owner has used it in place of iTunes Remote for a week of listening.
+
+### M6. The Android app: search and play
+
+Search of the catalog and the library, the album screen, playlists, the play sequence's progress.
+
+Ends when the owner has had an evening of listening with no Remote Desktop.
+
+### M7. First release
+
+Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
+
+### Later
+
+An iOS app. Browsing the library. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
+
+## Test plan
+
+### Environments
+
+| | Development Mac | Hi-Fi Mac | Handset |
+| --- | --- | --- | --- |
+| What | MacBook Air, own speakers | Mac mini, DAC | An old Android phone |
+| Used for | Writing the helper, M1 to M3 | M3 onward, and every listening test | M5 onward |
+| Account | Standard | Administrator | None |
+
+The sessions that wrote this plan run on the development Mac and cannot reach the Hi-Fi Mac. Work there is done in a session on that Mac, or by the owner.
+
+### Kinds of test
+
+- **Tests from records.** Music's replies and the search service's answers are saved as they came and replayed. The play sequence, the search results, the protocol and the reading of RateCue's status are tested this way, with no Music and no network. These run in the check script and in CI.
+- **Contract tests.** The helper and the app both read the example messages in `Protocol/fixtures/`.
+- **Live tests.** They need Music and make sound, so they run only when asked for, and each says what it leaves behind. Every live test counts the tracks, streams and playlists in the library before and after.
+- **Listening tests.** On the Hi-Fi Mac, by the owner. The record is what was heard.
+
+On the development Mac, `swift test` sometimes fails to build with a missing-macro error. With RateCue this was the toolchain and not the tests, and a rerun got through.
+
+### Test cases
+
+- **Play sequence:** an album; the first, a middle and the last track; an album of more than one disc; a track Music cannot stream; a skip Music does not act on; Music stopped, paused and playing when the choice is made; a second choice made while the first is under way; Music quit halfway.
+- **Checking what plays:** titles that differ only in case, accents or a suffix such as "Remastered"; an album whose order in Music differs from the search service's.
+- **Search:** nothing found; many found; text with accents and punctuation; the service slow, failing, and limiting.
+- **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen.
+- **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
+- **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network.
+- **Recovery:** the helper restarted; Music restarted; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back.
+
+## Risks
+
+1. **The skips.** RateCue's own history has Music failing to act on a skip, and bursts of skips are where both Music and RateCue were least steady. The plan answers with one skip at a time and a check of what plays, and with M4 on the real device. If it does not hold, a chosen track from the catalog becomes "play its album", and the direct route stays for the library.
+2. **Music changes.** The sequence rests on how Music 1.7.3 treats a link and a play command. A new Music may differ. The helper checks every play, and `remotectl` gets a self-test to run after an update of macOS.
+3. **Two programs asking Music questions.** The helper's questions could slow the answers RateCue depends on. M1 measures it. If it shows, the helper asks less often.
+4. **Apple's search service.** It is a public service for finding store items, not an Apple Music interface. By Apple's own description, as recalled and to be confirmed, it allows about 20 searches a minute. An album's order there may differ from Music's.
+5. **Consent and signing.** macOS ties the permission to control Music to the helper's signature. A helper signed differently at each build is asked again. The Hi-Fi Mac holds the signing identity RateCue uses.
+6. **The old phone.** Its Android version sets what the app can be built with, and its battery was not made to sit on a charger for years.
+7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac.
+8. **The big screen.** A link makes Music's window show the album. Whether that suits the screen Remote Buddy uses, and whether Music comes to the front, is not known.
+
+## Decisions for the owner
+
+The first three were made on Dec 21, 2026. Each of the others has the answer this plan assumes.
+
+| | Decision | Decided, or assumed |
+| --- | --- | --- |
+| 1 | The name | **Decided:** RateCue Remote |
+| 2 | Where the repository lives | **Decided:** a private repository beside RateCue's, made public with the first release |
+| 3 | The license | **Decided:** GPL-3.0-only, as RateCue |
+| 4 | Music's volume | No slider. A warning below 100%, and one action to set 100%. |
+| 5 | Which phone, and its Android version | Not known. It sets the oldest version the app supports. |
+| 6 | Pairing | A QR code read by the phone's camera, with a typed code as the fallback |
+| 7 | A chosen track when the first track is heard before the skips | Mute for that moment, if M1 shows `mute` hides it |
+| 8 | The store's country for searches | United States |
+| 9 | iOS | Later, after the Android app is in use |
+
+Decision 5 blocks M5. The rest can wait for the milestone that needs them.
+
+## What is needed
+
+- **For M1 and M2:** nothing new. The development Mac has Swift, Music and RateCue, and macOS already lets a script there control Music.
+- **For M3 and M4:** a session, or the owner, on the Hi-Fi Mac.
+- **For M5:** Android Studio on a Mac, installed by the owner, and the phone with its developer options on.

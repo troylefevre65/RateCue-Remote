@@ -1,0 +1,132 @@
+# RateCue Remote: specification
+
+**A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
+
+This specification says what a listener can observe and what the product must never do. It does not prescribe internal modules. The [protocol](PROTOCOL.md) defines what passes between the helper and a handset, and the [plan](PLAN.md) says how the product is built and tested and what is known so far.
+
+These are requirements, not a description of something that exists. Nothing is built. Where a requirement rests on something that was tried, the plan gives the run. Where it rests on nothing yet, this page says "to be established".
+
+## 1. Scope
+
+RateCue Remote controls Apple Music on one Mac from a handset on the same home network. It has three jobs:
+
+1. **Transport.** Play, pause, skip, step back and move within a track, and show what is playing.
+2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, and have Music play it.
+3. **Format.** Show the sample rate and bit depth of the playing track, and of the next one when it is known, exactly as RateCue reports them.
+
+Music does all the playing. RateCue does all the reading of formats and all the setting of the DAC. The product adds a helper on the Mac and an app on the handset, and nothing else.
+
+Non-goals:
+
+- **Playing audio.** The product never decodes, plays, routes or processes sound, on the Mac or on the handset. A design that plays through Apple's MusicKit is out: the sound would not come from Music, so RateCue would not see it and the DAC would not follow.
+- **Changing the library.** No track, playlist, rating or setting in the listener's library is added, removed or edited.
+- **Setting the device.** Sample rate, bit depth and output device are RateCue's. The product does not write to any audio device.
+- **Changing RateCue.** The product reads RateCue's status. It does not change RateCue's settings or send it commands.
+- **Operating Music's window.** No Accessibility access and no clicking of Music's interface.
+- **Use from outside the home network.** No cloud service, no account, no relay.
+- **Other players and services.** Apple Music in the Music app only.
+- **A full library browser in the first release.** Search, and the listener's playlists, come first. Browsing by artist, album and genre as iTunes Remote does is later work.
+- **Bit-perfect claims.** A matched format is not proof that the samples are unprocessed. The product repeats RateCue's wording and adds none of its own.
+
+## 2. The helper
+
+The helper is one program on the Hi-Fi Mac. It runs in the session of the account that runs Music, starts at login, and has no window.
+
+- **It needs one permission:** Automation, to control Music. macOS asks for it once. It asks for no Accessibility access, no log access, and no administrator rights to run.
+- **It talks to Music through Music's scripting interface only.** Every command it sends is one in Music's scripting dictionary.
+- **It reads RateCue's status and nothing else of RateCue's.** It trusts a status only as RateCue's own command does: written by a running RateCue, and no more than five seconds old.
+- **It keeps its questions to Music few.** Music's scripting interface answers slowly under load, and RateCue depends on it. The helper asks Music for the playing track at most once a second while Music plays and at most once every five seconds while it does not, and once after each command it sends. Whether this leaves RateCue's own readings as they were is [to be established](PLAN.md#test-cases).
+- **It uses the network for two things.** It listens for paired handsets on the home network, and it sends search text to Apple's public search service. It makes no other connection. It sends no identifier, account or library content anywhere.
+- **It does nothing while no handset is connected**, other than listen.
+- **It says what it cannot do.** When Music is not running, when macOS has refused it control of Music, when RateCue is not running or when Apple's search service does not answer, the handset says which, in words.
+
+## 3. The handset app
+
+The app is a native Android app for a phone kept as a dedicated remote. It needs no Google account and no Google services, and it is installed from a file. The oldest Android version it must run on is [decided with the phone](PLAN.md#decisions-for-the-owner).
+
+It has four screens.
+
+| Screen | Shows | Does |
+| --- | --- | --- |
+| **Now Playing** | Artwork, title, artist, album, position, the format and its certainty, the next track's format, the device's format | Play or pause, skip, step back, move within the track |
+| **Search** | A search field, a choice of Apple Music or the library, results as songs and albums | Open an album. Play a song or an album. |
+| **Album** | The album's tracks in order | Play the album from the top, or from a chosen track |
+| **Settings** | The helper it is paired with and the state of each piece | Pair, forget the helper, keep the screen on, choose the look |
+
+- **It finds the helper by itself.** No address is typed.
+- **It always says what state it is in:** looking for the helper, connected, the helper cannot be reached, Music is not running, RateCue is not running.
+- **It works as a remote without RateCue.** Transport and search do not need RateCue. Only the format does, and its place then says that RateCue is not running.
+- **It is usable in a dark room at arm's length:** a dark look by default, large controls, and nothing that needs a precise tap.
+- **It is usable by someone who cannot see it.** Every control has a spoken label, and the format is spoken with its certainty, as RateCue speaks it.
+
+## 4. Playing a search result
+
+Music offers no command that plays a catalog track by its identifier. The product plays a result with the sequence the [trials of Dec 21, 2026](PLAN.md#what-this-rests-on) established, and with these rules.
+
+- **An album plays from its first track.** The helper hands Music a link to the album, stops Music and tells it to play.
+- **A chosen track is reached by skipping,** one skip at a time. After each skip the helper waits until Music's current track has changed before sending the next, and it never sends skips in a burst.
+- **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
+- **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library.
+- **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops.
+- **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
+- **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.
+- **After the chosen track, Music goes on as Music does.** The product does not manage the queue in the first release.
+
+To be established, each with a test in the plan: whether any of the first track is heard before the skips, and whether it should be muted for that moment; what Music does with a link to a playlist, an artist or a station; whether another route plays one track exactly, without skips.
+
+## 5. The format on display
+
+The format belongs to RateCue. The product shows it and does not interpret it.
+
+- **Same values, same certainty.** The handset shows the rate and bit depth RateCue shows, as text in RateCue's form, such as `96 kHz / 24-bit`. A format RateCue confirms is shown as confirmed. One RateCue gives as an estimate is shown as an estimate, with `≈`. Lossy and Dolby Atmos are shown as RateCue shows them.
+- **Never a format of its own.** The product does not work out a format from the catalog, from Music's track rate or from the device. When RateCue has none, the handset has none.
+- **Never stale.** When RateCue is not running or its status is older than five seconds, the handset shows no format and says why.
+- **The next track's format** is shown when RateCue has it, marked as what Music has prepared and not as what is playing.
+- **The device's format** is shown beside the track's when RateCue has a device chosen, so that a mismatch can be seen from the chair.
+- **RateCue's warnings are passed on,** in RateCue's words: Music's volume below full scale, another rate switcher running, the log helper not running.
+- **No format in search results.** Apple's public search service does not give one. The format is known when the track plays.
+
+## 6. Music's volume
+
+Music's volume slider is a digital control. Below 100% it makes every sample smaller before the audio reaches the device, and RateCue warns of it while it sets the DAC. The iTunes Remote app's slider moves this control.
+
+- **The app has no volume slider by default.** The Hi-Fi's own volume control is the one to use.
+- **The app shows when Music's volume is below 100%,** and offers one action, to set it to 100%. It asks before doing so, because the system may then play louder.
+- **A setting may add a slider** for a listener who wants one. It is off by default and says what it costs.
+- The phone's volume keys do not change Music's volume unless that setting is on.
+
+This default is a [decision for the owner](PLAN.md#decisions-for-the-owner).
+
+## 7. Security and privacy boundaries
+
+The helper can start and stop music in someone's home and sends what they type to Apple. A handset is an old phone that no longer gets security updates. The boundaries follow from both.
+
+- **Home network only.** The helper listens on the local network. It never opens a port on a router, registers with a service or accepts a connection routed from outside.
+- **Nothing without pairing.** Until a handset has paired, the only thing the helper will do for it is pair. A helper that has no pairing and encryption yet listens to its own Mac only.
+- **Pairing starts at the Mac.** A handset cannot begin it. The person at the Mac asks the helper to pair, and the helper shows a code for two minutes. The code works once.
+- **Every connection is encrypted and the helper is identified.** At pairing the handset records the helper's certificate, and afterwards it talks to no other.
+- **Each handset has its own key, and it can be taken away.** The Mac lists the paired handsets and can remove any one. The helper keeps no key in a form that would let a reader of its files act as a handset.
+- **A handset can do only what the protocol offers.** It cannot run a command, read a file, change a setting of the Mac, of Music's library or of RateCue, or reach anything on the Mac but the helper.
+- **The helper runs as the listener, never as root.** Installing it needs no administrator unless macOS asks for one to let it accept connections.
+- **What leaves the home.** Search text goes to Apple's public search service, with the country of the store. Nothing else leaves: no identifier, no account, no listening history, no library content. The handset itself needs no internet access, and may be kept on a part of the network that reaches only the helper.
+- **What is kept.** The helper keeps its certificate, the paired handsets, its settings, and a short log of its own actions for diagnosis. It keeps no history of what was played or searched. The log holds no search text.
+- **No analytics and no update check** in the first release.
+
+## 8. Acceptance criteria
+
+Proposed targets, on the Hi-Fi Mac with the handset on the same Wi-Fi network. Each is confirmed or changed when it is first measured.
+
+| Measure | Requirement |
+| --- | --- |
+| A transport command | Music has acted within 300 ms of the tap. |
+| A change of track or of play state | On the handset within 1.5 s of Music's change. |
+| The format | The handset shows what RateCue's status shows within 1 s of the status changing, and never shows a format RateCue does not. |
+| Playing an album from a search result | Music is playing its first track within 5 s of the tap. |
+| Playing a chosen track | The chosen track is playing, checked by title, within 5 s plus 1 s for each skip. A wrong track is never left playing without the handset saying so. |
+| The library | The number of tracks, streams and playlists in the library is the same after any sequence of the product's operations as before. |
+| RateCue | With the helper running, RateCue's own acceptance criteria hold as they do without it. |
+| The helper at rest | Less than 1% of one CPU core and less than 30 MB of memory with a handset connected and Music stopped. |
+| Pairing and access | Without a paired key, no request is answered but a pairing started at the Mac. Five wrong codes end the pairing. |
+| A handset left alone | After the helper, Music or the network has been away and come back, the handset is connected again within 10 s without being touched. |
+
+The first release is reported with the Music version, the macOS version and the handset it was tried on, and with what was not tried.

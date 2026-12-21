@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Swift (Helper/)
+.build/
+.swiftpm/
+xcuserdata/
+*.app/
+*.xcarchive/
+
+# Android (Android/)
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.idea/
+*.iml
+
+# Keys, certificates and signing material never belong in the repository
+*.p12
+*.pem
+*.key
+*.jks
+*.keystore
+*.mobileprovision
+
+# Release archives and logs
+dist/
+*.zip
+*.sha256
+*.log

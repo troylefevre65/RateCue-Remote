@@ -1,0 +1,36 @@
+RateCue Remote
+Copyright (C) 2026 the RateCue Remote contributors
+
+RateCue Remote is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3 only (GPL-3.0-only), as
+published by the Free Software Foundation. It is distributed in the hope that
+it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for the
+complete license text.
+
+Source:  https://github.com/troylefevre65/RateCueRemote
+
+Related work and attribution
+
+RateCue Remote is a companion to RateCue, which reads the format Apple Music
+plays and sets the output device to match. RateCue Remote shows the format
+RateCue publishes in its status and works out none of its own.
+
+Project:      https://github.com/troylefevre65/RateCue
+License:      GPL-3.0-only
+
+This repository includes no RateCue source.
+
+Apple's iTunes Remote app is the model for the remote's controls. RateCue
+Remote does not use its protocol and includes nothing of it.
+
+Third-party components
+
+None so far. Any that is added is listed here with its license.
+
+Trademarks
+
+Apple, Apple Music, iTunes and macOS are trademarks of Apple Inc. Android is a
+trademark of Google LLC. RateCue Remote is not affiliated with, sponsored by,
+or endorsed by Apple Inc. or Google LLC. Product names are used only to
+describe compatibility.
