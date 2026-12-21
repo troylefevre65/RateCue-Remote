@@ -1,0 +1,98 @@
+# The Android app
+
+The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece. This is milestone [M5](../PLAN.md#development-plan). Search and choosing a track are M6 and are not here.
+
+As written on Dec 21, 2026, the app builds, its tests pass, and it has been run on emulators of Android 6 and Android 17 against a stand-in for the helper. **It has not yet run on a phone, and it has not yet met the real helper.** [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+
+## What it holds to
+
+- **It works no format out and remembers none.** The format on the screen is the text the helper sent from RateCue's status, with RateCue's own words for how sure it is. When the connection is lost the track, the format and the notices go, and the line at the top says what is happening.
+- **It plays nothing and changes nothing in the library.** It sends the transport commands, a position, and Music's volume set to 100% after asking. It has no volume slider.
+- **Home network only.** It connects to private addresses and to nothing else, and a pairing link that names any other address is refused.
+- **Nothing without pairing.** The helper is known by its certificate, kept at pairing, and no other certificate is accepted afterwards. The token is sealed with a key in the phone's key store and is left out of backups.
+- **It is quiet when it is not looked at.** The connection is held only while one of its screens is on show.
+- **No analytics, no Google services, no account.** Its permissions are the network and, for the QR code alone, the camera.
+
+## Where things are
+
+```
+Android/
+  core/      Kotlin with no Android in it: the protocol's messages, the state, the session and its
+             reconnecting, pairing, the words the app says. Tested on this computer.
+  link/      The connection: a WebSocket over TLS that accepts the paired helper's certificate only.
+  standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
+  app/       The app: three screens on the platform's own views.
+```
+
+`core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
+
+## Building
+
+It needs a JDK, 17 or later, and the Android SDK with platform 37.0. Android Studio brings both. `ANDROID_HOME` names the SDK, or `local.properties` does.
+
+```sh
+cd Android
+./gradlew build                 # every module's tests, lint, and the app in both variants
+./gradlew :app:assembleDebug    # the app alone: app/build/outputs/apk/debug/app-debug.apk
+./gradlew :standin:installDist  # the stand-in: standin/build/install/standin/bin/standin
+```
+
+The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the HTC One A9 came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
+
+## Trying it without a Mac
+
+The stand-in speaks the helper's protocol over TLS and pairs as the helper pairs. Behind it is a made-up Mac with one album. It plays nothing, and the formats it reports are invented.
+
+```sh
+standin/build/install/standin/bin/standin            # this computer only, port 47826
+standin/build/install/standin/bin/standin --network  # every interface, for a phone on the same Wi-Fi
+```
+
+Type `pair` and it shows a QR code, the same as a link, a six-digit code and a check number. `help` lists what else it takes: `play`, `next`, `report estimated`, `volume 70`, `ratecue quit`, `music quit`, `music stuck`, `forget ID` and so on, each of which the app should show at once.
+
+- **An emulator** reaches this computer at `10.0.2.2`: type `pair 10.0.2.2` and hand the link over with `adb shell "am start -a android.intent.action.VIEW -d '<the link>'"`, or type the code into the app with that address given by hand.
+- **A phone on USB:** `adb reverse tcp:47826 tcp:47826`, then `pair 127.0.0.1`.
+- **A phone on Wi-Fi:** start the stand-in with `--network`, let this computer's firewall admit it, and scan the QR code.
+
+The stand-in does not announce itself with Bonjour, so the app's list of helpers found on the network stays empty with it.
+
+## With the real helper
+
+On the Mac, `ratecue-remote-helper pair`, as [INSTALL.md](../INSTALL.md#5-pair-a-remote) has it. In the app, **Pair with the helper**, then either:
+
+- **Scan the QR code.** The link in it holds the address, the certificate and a secret, and nothing more is asked.
+- **Type the code.** The app lists the helpers Bonjour shows, or takes an address by hand. The helper then shows itself by a certificate the app has no way to know yet, so the app shows the check number of that certificate and keeps nothing until the person says it is the number the Mac shows.
+
+A pairing link opened from outside the app is always asked about before it is used, and the app does not offer itself to a browser for such links.
+
+## What was seen working, and what was not
+
+On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
+
+- **Pairing** by the link and by the typed code with the check number. A wrong code is refused in the helper's words and the pairing stays open for the right one.
+- **Now Playing:** the track, its picture, the position moving, play, pause, next, back and a new position sent and acted on.
+- **The format:** verified, confirmed by the decoder, reported by the decoder, estimated, lossy, Dolby Atmos, none while Music is paused, the next track's and the device's.
+- **Each notice in words:** Music's volume below 100%, with the question before it is set; RateCue's log helper not running; another rate switcher; Music with nothing loaded.
+- **Each piece away:** RateCue not running, Music not open, Music not allowed, Music not answering.
+- **The helper stopped:** the screen is emptied and says so. Started again, it was found in about two seconds.
+- **The handset removed at the Mac:** said, with the way back.
+- **Both looks,** and the token found sealed in the app's storage.
+- **The camera failing** under the scanner is said, and the typed code offered. The emulator's own camera service crashes when its picture is asked for, which is how this was seen.
+
+On an emulator of Android 17, 1080 by 2400, where the app is drawn under the system's bars: pairing by the link, Now Playing with a notice, Settings, and both looks.
+
+65 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 3 that read a drawn QR code from a camera frame.
+
+Not tried yet:
+
+- **A phone.** The HTC One A9 was not reachable over USB from the computer this was written on.
+- **The real helper,** and so Music, RateCue and a DAC.
+- **A QR code read by a real camera.** The reading is tested on frames drawn by the tests.
+- **Bonjour:** finding the helper for a typed code, and finding it again at a new address.
+- **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
+- **TalkBack.** Every control has its words, and nobody has listened to them.
+
+## Open
+
+- **A typed code rests on six digits twice.** The check number is worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays the code to the real helper could make a certificate with the same check number in little time. The QR code is not open to this, because it carries the whole fingerprint. Until the protocol gives the typed code more to compare, the QR code is the pairing to prefer.
+- **`otherRateSwitcher` names no program,** so the app can only say that there is one.
