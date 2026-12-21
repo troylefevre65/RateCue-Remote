@@ -78,7 +78,7 @@ The first message on a connection is `hello`, with the token from pairing. A con
 
 A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
 
-After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one.
+After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one. It waits three seconds at most for that look. A Music that has not answered by then is reported as such: the reply's state has the notice `musicNotAnswering` and no track, and a `state` event follows when Music answers.
 
 The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45. After the Mac has slept, the helper does not count the sleep as silence: it keeps the connections it had, pings each at once, and drops only those that do not answer. A handset should still expect its connection to be gone after a sleep, and connect again.
 
