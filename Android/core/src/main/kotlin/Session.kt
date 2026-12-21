@@ -285,8 +285,11 @@ class Session(
         /** A connection that has not been greeted within this is given up, as the helper gives up one that has not said hello. */
         const val HELLO_WITHIN = 5_000L
 
-        /** A request with no reply within this is told so. */
-        const val ANSWER_WITHIN = 10_000L
+        /**
+         * A request with no reply within this is told so. It is longer than the ten seconds the
+         * helper waits for Music, so that the helper's own answer is the one that is shown.
+         */
+        const val ANSWER_WITHIN = 13_000L
 
         /**
          * How long to wait before each new try, in milliseconds. The last is repeated, so that a
@@ -317,8 +320,8 @@ class PairingAttempt(
         /** `helper` is the helper's name, and `handset` what the Mac's list calls this handset by. */
         data class Paired(val token: String, val helper: String, val handset: String) : Result()
 
-        /** The helper answered, and would not pair. */
-        data class Refused(val message: String) : Result()
+        /** The helper answered, and would not pair. `code` is one of [Errors], and `message` is in words for the screen. */
+        data class Refused(val code: String, val message: String) : Result()
 
         /** The helper could not be reached, or did not answer. */
         data class Failed(val why: String?) : Result()
@@ -340,8 +343,8 @@ class PairingAttempt(
                 val error = reply.error
                 val token = reply.token
                 when {
-                    error != null -> end(Result.Refused(error.message))
-                    token.isNullOrEmpty() -> end(Result.Refused("The helper gave no token."))
+                    error != null -> end(Result.Refused(error.code, error.message))
+                    token.isNullOrEmpty() -> end(Result.Refused(Errors.BAD_REQUEST, "The helper gave no token."))
                     else -> end(Result.Paired(token, reply.helper.orEmpty(), reply.handset.orEmpty()))
                 }
             }

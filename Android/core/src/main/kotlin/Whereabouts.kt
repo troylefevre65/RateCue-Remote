@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+/**
+ * A helper that Bonjour found on the network. `id` is what it advertises as its `id`, the first 16
+ * hexadecimal digits of its certificate's SHA-256. It is null when the phone's Android does not
+ * pass the advertisement's text on, as some old versions do not.
+ */
+data class Sighting(val name: String, val host: String, val port: Int, val id: String?)
+
+/**
+ * Where to look for the paired helper. Its address may change from day to day and its certificate
+ * does not, so the helper is found by its `id` each time, and the address kept from pairing is
+ * only what is tried when Bonjour shows nothing.
+ *
+ * Nothing here decides whether what answers is the helper. The connection does, by the whole
+ * certificate. A wrong place costs one failed try and no more.
+ */
+class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: Int) {
+    data class Place(val host: String, val port: Int)
+
+    /** The address that last answered as the helper: the one from pairing, until another has. */
+    var kept = Place(keptHost, keptPort)
+        private set
+
+    private var tries = 0
+    private var last: Place? = null
+
+    /**
+     * The places worth a try, the likeliest first: a helper advertising this helper's `id`, then
+     * one whose `id` could not be read, then the address kept. A helper that advertises another
+     * `id` is another helper and is left out, and so is any address outside the home network.
+     */
+    fun places(seen: Collection<Sighting>): List<Place> {
+        val ours = seen.filter { it.id != null && it.id.equals(helper.id, ignoreCase = true) }
+        val unread = seen.filter { it.id == null }
+        return ((ours + unread).map { Place(it.host, it.port) } + kept)
+            .filter { HomeNetwork.allows(it.host) && it.port in 1..65_535 }
+            .distinct()
+    }
+
+    /** The place to try now. Each call moves on to the next, and round again. Null when there is none. */
+    fun next(seen: Collection<Sighting>): Place? {
+        val all = places(seen)
+        if (all.isEmpty()) return null
+        val place = all[tries % all.size]
+        tries += 1
+        last = place
+        return place
+    }
+
+    /** The place last tried answered as the helper. It is kept, and the next search starts from the top. */
+    fun reached(): Place? {
+        tries = 0
+        last?.let { kept = it }
+        return last
+    }
+}

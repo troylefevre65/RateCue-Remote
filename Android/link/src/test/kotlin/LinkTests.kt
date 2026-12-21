@@ -334,7 +334,7 @@ class LinkTests {
     @Test
     fun aPairingWorksOnceAndFiveWrongTriesEndIt() {
         val helper = helper()
-        val refusal = PairingAttempt.Result.Refused("No pairing is open for this.")
+        val refusal = PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this.")
         assertEquals(refusal, pair(endpoint(helper), Proof.Code("123456")).result, "No pairing is open at all.")
 
         val first = helper.openPairing()

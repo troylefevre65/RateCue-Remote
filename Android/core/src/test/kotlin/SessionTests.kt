@@ -167,11 +167,13 @@ class SessionTests {
     }
 
     @Test
-    fun aRequestWithNoReplyIsToldSoAfterTenSeconds() {
+    fun aRequestWithNoReplyIsToldSoOnceTheHelperWouldHaveAnswered() {
         connect()
         var outcome: Outcome? = null
         session.request(Request.State) { outcome = it }
-        timer.pass(9_999)
+        // The helper answers `musicTimeout` at ten seconds. The handset waits for that answer.
+        assertTrue(Session.ANSWER_WITHIN > 10_000)
+        timer.pass(Session.ANSWER_WITHIN - 1)
         assertNull(outcome)
         timer.pass(1)
         assertEquals(Outcome.Lost(connected = true), outcome)
@@ -277,12 +279,12 @@ class SessionTests {
         PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
         line.events!!.opened()
         line.events!!.text(Fixtures.read("replies.json").getValue("refusedPairing").toString())
-        assertEquals(PairingAttempt.Result.Refused("No pairing is open for this."), result)
+        assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), result)
 
         result = null
         PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
         line.events!!.opened()
-        timer.pass(10_000)
+        timer.pass(Session.ANSWER_WITHIN)
         assertEquals(PairingAttempt.Result.Failed("The helper did not answer."), result)
 
         result = null
