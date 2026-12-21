@@ -1,0 +1,982 @@
+{
+  "endedAt" : "2026-12-21T16:59:33Z",
+  "libraryAfter" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "libraryBefore" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "listenSeconds" : 3,
+  "macOS" : "Version 27.3 (Build 26C62)",
+  "music" : "1.7.3",
+  "results" : [
+    {
+      "item" : {
+        "albumID" : 300865074,
+        "albumTracks" : 21,
+        "artist" : "Miles Davis",
+        "discs" : 2,
+        "kind" : "album",
+        "note" : "jazz",
+        "number" : 1,
+        "request" : {
+          "album" : "Kind of Blue (Legacy Edition)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/300865074"
+          },
+          "skips" : 0,
+          "title" : "So What"
+        },
+        "term" : "Kind of Blue Miles Davis So What",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Kind of Blue (Legacy Edition)",
+          "artist" : "Miles Davis",
+          "databaseID" : 14362,
+          "duration" : 562,
+          "fromCatalog" : true,
+          "title" : "So What"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.8417250000056811,
+        "secondsToSound" : 2.2588902916759253,
+        "secondsTotal" : 3.3508707500295714,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "So What"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.5114661249681376,
+      "secondsToRateCueFormat" : 0.5114649166353047
+    },
+    {
+      "item" : {
+        "albumID" : 594061854,
+        "albumTracks" : 11,
+        "artist" : "Fleetwood Mac",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "an album with several editions",
+        "number" : 2,
+        "request" : {
+          "album" : "Rumours",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/594061854"
+          },
+          "skips" : 0,
+          "title" : "Second Hand News"
+        },
+        "term" : "Rumours Fleetwood Mac Dreams",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Rumours",
+          "artist" : "Fleetwood Mac",
+          "databaseID" : 14400,
+          "duration" : 176,
+          "fromCatalog" : true,
+          "title" : "Second Hand News"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5114900000044145,
+        "secondsToSound" : 1.4615143749979325,
+        "secondsTotal" : 2.523778583330568,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Second Hand News"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.001550750050228089,
+      "secondsToRateCueFormat" : 0.0015495833358727396
+    },
+    {
+      "item" : {
+        "albumID" : 1474815798,
+        "albumTracks" : 17,
+        "artist" : "The Beatles",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "titles that may carry a remaster suffix",
+        "number" : 3,
+        "request" : {
+          "album" : "Abbey Road (2019 Mix)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1474815798"
+          },
+          "skips" : 0,
+          "title" : "Come Together (2019 Mix)"
+        },
+        "term" : "Abbey Road Come Together Beatles",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Abbey Road (2019 Mix)",
+          "artist" : "The Beatles",
+          "databaseID" : 14451,
+          "duration" : 260,
+          "fromCatalog" : true,
+          "title" : "Come Together (2019 Mix)"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5928253333549947,
+        "secondsToSound" : 1.5603825833532028,
+        "secondsTotal" : 2.6265419999836013,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Come Together (2019 Mix)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.001627291669137776,
+      "secondsToRateCueFormat" : 0.001625916629564017
+    },
+    {
+      "item" : {
+        "albumID" : 1065973699,
+        "albumTracks" : 10,
+        "artist" : "Pink Floyd",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "tracks that run into each other",
+        "number" : 4,
+        "request" : {
+          "album" : "The Dark Side of the Moon",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1065973699"
+          },
+          "skips" : 0,
+          "title" : "Speak to Me"
+        },
+        "term" : "Dark Side of the Moon Money Pink Floyd",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Dark Side of the Moon",
+          "artist" : "Pink Floyd",
+          "databaseID" : 14489,
+          "duration" : 64,
+          "fromCatalog" : true,
+          "title" : "Speak to Me"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.49417379166698083,
+        "secondsToSound" : 1.1939146249787882,
+        "secondsTotal" : 2.2616345416754484,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Speak to Me"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0013918333570472896,
+      "secondsToRateCueFormat" : 0.0013902916689403355
+    },
+    {
+      "item" : {
+        "albumID" : 1492263092,
+        "albumTracks" : 10,
+        "artist" : "Joni Mitchell",
+        "discs" : 1,
+        "kind" : "album",
+        "number" : 5,
+        "request" : {
+          "album" : "Blue",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1492263092"
+          },
+          "skips" : 0,
+          "title" : "All I Want"
+        },
+        "term" : "Blue Joni Mitchell A Case of You",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "failure" : "musicDidNotStart",
+        "linkRetried" : false,
+        "played" : false,
+        "secondsTotal" : 11.236406291660387,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titlesPassed" : [
+
+        ]
+      },
+      "rateCueLevel" : "unknown"
+    },
+    {
+      "item" : {
+        "albumID" : 1706428459,
+        "albumTracks" : 7,
+        "artist" : "Steely Dan",
+        "discs" : 1,
+        "kind" : "album",
+        "number" : 6,
+        "request" : {
+          "album" : "Aja",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1706428459"
+          },
+          "skips" : 0,
+          "title" : "Black Cow"
+        },
+        "term" : "Aja Steely Dan Deacon Blues",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Aja",
+          "artist" : "Steely Dan",
+          "databaseID" : 14519,
+          "duration" : 310,
+          "fromCatalog" : true,
+          "title" : "Black Cow"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.3254048333619721,
+        "secondsToSound" : 1.025705583335366,
+        "secondsTotal" : 2.0909330416470766,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Black Cow"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0014124999870546162,
+      "secondsToRateCueFormat" : 0.0014113750075921416
+    },
+    {
+      "item" : {
+        "albumID" : 1644892939,
+        "albumTracks" : 8,
+        "artist" : "Vienna Philharmonic & Carlos Kleiber",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "classical, long titles",
+        "number" : 7,
+        "request" : {
+          "album" : "Beethoven: Symphonies Nos. 5 & 7",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1644892939"
+          },
+          "skips" : 0,
+          "title" : "Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio"
+        },
+        "term" : "Beethoven Symphony No. 5 Carlos Kleiber",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "failure" : "musicDidNotStart",
+        "linkRetried" : false,
+        "played" : false,
+        "secondsTotal" : 11.19635962502798,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titlesPassed" : [
+
+        ]
+      },
+      "rateCueLevel" : "unknown"
+    },
+    {
+      "item" : {
+        "albumID" : 594521223,
+        "albumTracks" : 64,
+        "artist" : "Glenn Gould",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "classical, many short tracks",
+        "number" : 8,
+        "request" : {
+          "album" : "Bach: Goldberg Variations, BWV 988 (The 1955 & 1981 Recordings)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/594521223"
+          },
+          "skips" : 0,
+          "title" : "Goldberg Variations, BWV 988 (1955 Recording): Aria"
+        },
+        "term" : "Goldberg Variations Glenn Gould 1981 Aria",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Bach: Goldberg Variations, BWV 988 (The 1955 & 1981 Recordings)",
+          "artist" : "Glenn Gould",
+          "databaseID" : 14664,
+          "duration" : 112,
+          "fromCatalog" : true,
+          "title" : "Goldberg Variations, BWV 988 (1955 Recording): Aria"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5756324166432023,
+        "secondsToSound" : 1.4921994582982734,
+        "secondsTotal" : 2.566246666596271,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Goldberg Variations, BWV 988 (1955 Recording): Aria"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0013576250057667494,
+      "secondsToRateCueFormat" : 0.0013565417611971498
+    },
+    {
+      "item" : {
+        "albumID" : 1422655717,
+        "albumTracks" : 8,
+        "artist" : "Stan Getz & João Gilberto",
+        "discs" : 1,
+        "kind" : "album",
+        "number" : 9,
+        "request" : {
+          "album" : "Getz/Gilberto",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1422655717"
+          },
+          "skips" : 0,
+          "title" : "The Girl from Ipanema"
+        },
+        "term" : "Getz Gilberto The Girl from Ipanema",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Getz/Gilberto",
+          "artist" : "Stan Getz & João Gilberto",
+          "databaseID" : 14697,
+          "duration" : 317,
+          "fromCatalog" : true,
+          "title" : "The Girl from Ipanema"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.4907523333095014,
+        "secondsToSound" : 1.1912330415798351,
+        "secondsTotal" : 2.259778958396055,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "The Girl from Ipanema"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0020550000481307507,
+      "secondsToRateCueFormat" : 0.0020542083075270057
+    },
+    {
+      "item" : {
+        "albumID" : 1673536063,
+        "albumTracks" : 22,
+        "artist" : "Daft Punk",
+        "discs" : 2,
+        "kind" : "album",
+        "number" : 10,
+        "request" : {
+          "album" : "Random Access Memories (10th Anniversary Edition)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1673536063"
+          },
+          "skips" : 0,
+          "title" : "Give Life Back to Music"
+        },
+        "term" : "Random Access Memories Get Lucky Daft Punk",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Random Access Memories (10th Anniversary Edition)",
+          "artist" : "Daft Punk",
+          "databaseID" : 14758,
+          "duration" : 274,
+          "fromCatalog" : true,
+          "title" : "Give Life Back to Music"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.4803180833114311,
+        "secondsToSound" : 1.4470488749211654,
+        "secondsTotal" : 2.5250859999796376,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Give Life Back to Music"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0020093750208616257,
+      "secondsToRateCueFormat" : 0.0020084166899323463
+    },
+    {
+      "item" : {
+        "albumID" : 273048762,
+        "albumTracks" : 31,
+        "artist" : "Michael Jackson",
+        "discs" : 1,
+        "kind" : "album",
+        "number" : 11,
+        "request" : {
+          "album" : "Thriller (25th Anniversary) [Deluxe Edition]",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/273048762"
+          },
+          "skips" : 0,
+          "title" : "Wanna Be Startin' Somethin'"
+        },
+        "term" : "Thriller Billie Jean Michael Jackson",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Thriller (25th Anniversary) [Deluxe Edition]",
+          "artist" : "Michael Jackson",
+          "databaseID" : 14846,
+          "duration" : 362,
+          "fromCatalog" : true,
+          "title" : "Wanna Be Startin' Somethin'"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5745044583454728,
+        "secondsToSound" : 1.5077289167093113,
+        "secondsTotal" : 2.5799668333493173,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Wanna Be Startin' Somethin'"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0017914582276716828,
+      "secondsToRateCueFormat" : 0.0017907082801684737
+    },
+    {
+      "item" : {
+        "albumID" : 574050396,
+        "albumTracks" : 10,
+        "artist" : "AC/DC",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "punctuation in the artist's name",
+        "number" : 12,
+        "request" : {
+          "album" : "Back In Black",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/574050396"
+          },
+          "skips" : 0,
+          "title" : "Hells Bells"
+        },
+        "term" : "Back in Black AC/DC",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Back In Black",
+          "artist" : "AC/DC",
+          "databaseID" : 14882,
+          "duration" : 312,
+          "fromCatalog" : true,
+          "title" : "Hells Bells"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.3592126666335389,
+        "secondsToSound" : 1.043469833326526,
+        "secondsTotal" : 2.107342000002973,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Hells Bells"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0020831667352467775,
+      "secondsToRateCueFormat" : 0.002082041697576642
+    },
+    {
+      "item" : {
+        "albumID" : 20833577,
+        "albumTracks" : 10,
+        "artist" : "Björk",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "accents",
+        "number" : 13,
+        "request" : {
+          "album" : "Homogenic",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/20833577"
+          },
+          "skips" : 0,
+          "title" : "Hunter"
+        },
+        "term" : "Homogenic Björk Jóga",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Homogenic",
+          "artist" : "Björk",
+          "databaseID" : 14920,
+          "duration" : 253,
+          "fromCatalog" : true,
+          "title" : "Hunter"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.44082954165060073,
+        "secondsToSound" : 1.3909070832887664,
+        "secondsTotal" : 2.451890291646123,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Hunter"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0019897916354238987,
+      "secondsToRateCueFormat" : 0.0019882082706317306
+    },
+    {
+      "item" : {
+        "albumID" : 1447442814,
+        "albumTracks" : 10,
+        "artist" : "Sigur Rós",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "accents in the album's title",
+        "number" : 14,
+        "request" : {
+          "album" : "Ágætis Byrjun",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1447442814"
+          },
+          "skips" : 0,
+          "title" : "Intro"
+        },
+        "term" : "Ágætis byrjun Sigur Rós Svefn-g-englar",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Ágætis Byrjun",
+          "artist" : "Sigur Rós",
+          "databaseID" : 14957,
+          "duration" : 96,
+          "fromCatalog" : true,
+          "title" : "Intro"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.32225624995771796,
+        "secondsToSound" : 1.255794791621156,
+        "secondsTotal" : 2.3253622916527092,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Intro"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.00163162499666214,
+      "secondsToRateCueFormat" : 0.0016305833123624325
+    },
+    {
+      "item" : {
+        "albumID" : 1443781297,
+        "albumTracks" : 12,
+        "artist" : "Elis Regina",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "an ampersand and accents",
+        "number" : 15,
+        "request" : {
+          "album" : "Elis",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1443781297"
+          },
+          "skips" : 0,
+          "title" : "20 Anos Blue"
+        },
+        "term" : "Elis & Tom Águas de Março",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Elis",
+          "artist" : "Elis Regina",
+          "databaseID" : 15000,
+          "duration" : 189,
+          "fromCatalog" : true,
+          "title" : "20 Anos Blue"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.4649784999201074,
+        "secondsToSound" : 1.415114541654475,
+        "secondsTotal" : 2.4752290833275765,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "20 Anos Blue"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.001499166595749557,
+      "secondsToRateCueFormat" : 0.0014983749715611339
+    },
+    {
+      "item" : {
+        "albumID" : 1129446206,
+        "albumTracks" : 46,
+        "artist" : "Lin-Manuel Miranda, Leslie Odom, Jr., Phillipa Soo, Daveed Diggs & Christopher Jackson",
+        "discs" : 2,
+        "kind" : "album",
+        "note" : "two discs, many tracks",
+        "number" : 16,
+        "request" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1129446206"
+          },
+          "skips" : 0,
+          "title" : "Alexander Hamilton"
+        },
+        "term" : "Hamilton Original Broadway Cast Recording My Shot",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "artist" : "Leslie Odom, Jr., Anthony Ramos, Daveed Diggs, Okieriete Onaodowan, Lin-Manuel Miranda, Phillipa Soo, Christopher Jackson & Original Broadway Cast of \"Hamilton\"",
+          "databaseID" : 15110,
+          "duration" : 236,
+          "fromCatalog" : true,
+          "title" : "Alexander Hamilton"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5802081249421462,
+        "secondsToSound" : 1.398063916596584,
+        "secondsTotal" : 2.4752829999197274,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Alexander Hamilton"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0013807500945404172,
+      "secondsToRateCueFormat" : 0.001379833440296352
+    },
+    {
+      "item" : {
+        "albumID" : 1422672706,
+        "albumTracks" : 6,
+        "artist" : "Charlie Parker, Dizzy Gillespie, Bud Powell, Max Roach & Charles Mingus",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "a live album",
+        "number" : 17,
+        "request" : {
+          "album" : "The Quintet: Jazz At Massey Hall (Live) [1953]",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1422672706"
+          },
+          "skips" : 0,
+          "title" : "Perdido (Live)"
+        },
+        "term" : "Jazz at Massey Hall Salt Peanuts",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Quintet: Jazz At Massey Hall (Live) [1953]",
+          "artist" : "Charlie Parker, Dizzy Gillespie, Bud Powell, Max Roach & Charles Mingus",
+          "databaseID" : 15138,
+          "duration" : 463,
+          "fromCatalog" : true,
+          "title" : "Perdido (Live)"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.4470032916869968,
+        "secondsToSound" : 1.6135625833412632,
+        "secondsTotal" : 2.6916274999966845,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Perdido (Live)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0015842916909605265,
+      "secondsToRateCueFormat" : 0.001583208329975605
+    },
+    {
+      "item" : {
+        "albumID" : 1524793738,
+        "albumTracks" : 16,
+        "artist" : "Taylor Swift",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "a recent release",
+        "number" : 18,
+        "request" : {
+          "album" : "folklore",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1524793738"
+          },
+          "skips" : 0,
+          "title" : "the 1"
+        },
+        "term" : "folklore Taylor Swift cardigan",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "folklore",
+          "artist" : "Taylor Swift",
+          "databaseID" : 15189,
+          "duration" : 210,
+          "fromCatalog" : true,
+          "title" : "the 1"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.4426592084346339,
+        "secondsToSound" : 1.2093721251003444,
+        "secondsTotal" : 2.26892195828259,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "the 1"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.26190345839131624,
+      "secondsToRateCueFormat" : 0.2619026249740273
+    },
+    {
+      "item" : {
+        "albumID" : 1498699296,
+        "albumTracks" : 11,
+        "artist" : "Joe Hisaishi",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "titles that may be in Japanese",
+        "number" : 19,
+        "request" : {
+          "album" : "ENCORE",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1498699296"
+          },
+          "skips" : 0,
+          "title" : "Summer"
+        },
+        "term" : "Joe Hisaishi Summer Kikujiro",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "failure" : "musicDidNotStart",
+        "linkRetried" : false,
+        "played" : false,
+        "secondsTotal" : 11.242378375027329,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titlesPassed" : [
+
+        ]
+      },
+      "rateCueLevel" : "unknown"
+    },
+    {
+      "item" : {
+        "albumID" : 1440840566,
+        "albumTracks" : 4,
+        "artist" : "Keith Jarrett",
+        "discs" : 1,
+        "kind" : "album",
+        "note" : "a few long tracks",
+        "number" : 20,
+        "request" : {
+          "album" : "The Köln Concert (Live)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440840566"
+          },
+          "skips" : 0,
+          "title" : "Köln, January 24, 1975, Pt. I (Live)"
+        },
+        "term" : "The Köln Concert Keith Jarrett",
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Köln Concert (Live)",
+          "artist" : "Keith Jarrett",
+          "databaseID" : 15214,
+          "duration" : 1584,
+          "fromCatalog" : true,
+          "title" : "Köln, January 24, 1975, Pt. I (Live)"
+        },
+        "linkRetried" : false,
+        "played" : true,
+        "secondsToPlayingState" : 0.5089917916338891,
+        "secondsToSound" : 1.4431502500083297,
+        "secondsTotal" : 2.5081205000169575,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Köln, January 24, 1975, Pt. I (Live)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0015249582938849926,
+      "secondsToRateCueFormat" : 0.0015242500230669975
+    }
+  ],
+  "settings" : {
+    "linkSettle" : 1,
+    "linkSettleOnRetry" : 3,
+    "poll" : 0.1,
+    "skipTimeout" : 3,
+    "soundTimeout" : 10,
+    "startTimeout" : 10
+  },
+  "startedAt" : "2026-12-21T16:56:55Z",
+  "volumeAfter" : 100,
+  "volumeBefore" : 100
+}

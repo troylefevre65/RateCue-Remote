@@ -2,7 +2,7 @@
 
 **The contract between the helper and a handset**
 
-This is version 0, a proposal written on Dec 21, 2026 before any code. It may change freely until the first handset build. Nothing here has been run. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes over the network to do it.
+This is version 0, a proposal written on Dec 21, 2026 before any code. It may change freely until the first handset build. No message here has been sent between two programs yet: milestone M1 tried what the helper will do to Music, not the network. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes over the network to do it.
 
 The helper's tests and the app's tests both read the example messages in `Protocol/fixtures/`, so that the two sides cannot drift apart unnoticed. Those files are written with the first code.
 
@@ -65,7 +65,7 @@ After that the handset may send any request in section 5, and the helper sends e
 | `transport` | `action`: `play`, `pause`, `playpause`, `next`, `back`, `previous` or `seek`; `position` with `seek` | | Sends Music the one command. `back` goes to the start of the track, or to the track before when already at the start, as Music's own command does. |
 | `search` | `text`; `scope`: `catalog` or `library`; `kind`: `songs` or `albums`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
-| `playlists` | | `playlists` | Lists the listener's playlists. |
+| `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
 | `play` | `item`, a reference from a result, an album's track or a playlist | | Starts the play sequence. The reply says only that it was accepted. `play` events follow. |
 | `artwork` | `ref`, from the state or a result; `size` in pixels | `mime`, `data` in base64 | Returns one picture, no larger than 600 pixels square. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
@@ -120,7 +120,7 @@ The values below are made up to show the shape.
 - `track` is absent when Music has no current track.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none.
-- `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `otherRateSwitcher`, `logHelperNotRunning`, `searchUnavailable`.
+- `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `otherRateSwitcher`, `logHelperNotRunning`, `searchUnavailable`.
 
 **`play`** follows a `play` request, once for each stage:
 
@@ -128,7 +128,7 @@ The values below are made up to show the shape.
 {"type": "play", "request": 7, "stage": "skipping", "track": 2, "of": 3}
 ```
 
-`stage` is `opening`, `starting`, `skipping`, `playing` or `failed`. `playing` and `failed` end the sequence. `failed` carries a `reason` from section 7, and `playingInstead` with the title and album when something else is left playing.
+`stage` is `opening`, `starting`, `skipping`, `playing` or `failed`. `playing` is sent when the track's position has moved, not when Music first says it is playing. `playing` and `failed` end the sequence. `failed` carries a `reason` from section 7, and `playingInstead` with the title and album when something else is left playing.
 
 **`bye`** is sent before the helper closes a connection on purpose, with a `reason`: `stopping`, `removed` when the handset's token was taken away, or `protocol`.
 
@@ -144,6 +144,8 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `musicNotRunning` | Music is not open. The helper does not start it unasked. |
 | `musicRefused` | macOS has not let the helper control Music. |
 | `musicTimeout` | Music did not answer in time. |
+| `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
+| `musicNotResponding` | Music is "paused" with nothing loaded and does not act on play. `message` says what brought it back in the trials. |
 | `searchUnavailable` | Apple's search service did not answer. |
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
@@ -158,4 +160,5 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Browsing the library by artist, album or genre.
 - Shuffle and repeat. Music's scripting dictionary has both, and they are simple to add.
 - Choosing an AirPlay output.
+- Radio stations, artists' pages and Apple Music's own playlists. In the trials of Dec 21, 2026 a station link left Music not responding.
 - Anything that changes RateCue.

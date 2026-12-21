@@ -1,0 +1,22 @@
+[
+  {"term": "Kind of Blue Miles Davis So What", "kind": "album", "note": "jazz"},
+  {"term": "Rumours Fleetwood Mac Dreams", "kind": "album", "note": "an album with several editions"},
+  {"term": "Abbey Road Come Together Beatles", "kind": "album", "note": "titles that may carry a remaster suffix"},
+  {"term": "Dark Side of the Moon Money Pink Floyd", "kind": "album", "note": "tracks that run into each other"},
+  {"term": "Blue Joni Mitchell A Case of You", "kind": "album", "note": null},
+  {"term": "Aja Steely Dan Deacon Blues", "kind": "album", "note": null},
+  {"term": "Beethoven Symphony No. 5 Carlos Kleiber", "kind": "album", "note": "classical, long titles"},
+  {"term": "Goldberg Variations Glenn Gould 1981 Aria", "kind": "album", "note": "classical, many short tracks"},
+  {"term": "Getz Gilberto The Girl from Ipanema", "kind": "album", "note": null},
+  {"term": "Random Access Memories Get Lucky Daft Punk", "kind": "album", "note": null},
+  {"term": "Thriller Billie Jean Michael Jackson", "kind": "album", "note": null},
+  {"term": "Back in Black AC/DC", "kind": "album", "note": "punctuation in the artist's name"},
+  {"term": "Homogenic Björk Jóga", "kind": "album", "note": "accents"},
+  {"term": "Ágætis byrjun Sigur Rós Svefn-g-englar", "kind": "album", "note": "accents in the album's title"},
+  {"term": "Elis & Tom Águas de Março", "kind": "album", "note": "an ampersand and accents"},
+  {"term": "Hamilton Original Broadway Cast Recording My Shot", "kind": "album", "note": "two discs, many tracks"},
+  {"term": "Jazz at Massey Hall Salt Peanuts", "kind": "album", "note": "a live album"},
+  {"term": "folklore Taylor Swift cardigan", "kind": "album", "note": "a recent release"},
+  {"term": "Joe Hisaishi Summer Kikujiro", "kind": "album", "note": "titles that may be in Japanese"},
+  {"term": "The Köln Concert Keith Jarrett", "kind": "album", "note": "a few long tracks"}
+]

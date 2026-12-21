@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import RemoteCore
+
+/// Apple's public search service, `itunes.apple.com`. It needs no key and no account. A request
+/// carries the search text or an album's identifier, and the store's country. It carries no cookie
+/// and no identifier, and nothing is kept between requests.
+public struct SearchService {
+    public enum Failure: Error, Equatable, CustomStringConvertible {
+        case badCountry
+        case noAnswer(String)
+        case status(Int)
+
+        public var description: String {
+            switch self {
+            case .badCountry: "The store's country must be a two-letter code."
+            case let .noAnswer(reason): "Apple's search service did not answer: \(reason)"
+            case let .status(code): "Apple's search service answered with status \(code)."
+            }
+        }
+    }
+
+    public let country: String
+
+    public init(country: String = "us") throws {
+        guard country.count == 2, country.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) }) else {
+            throw Failure.badCountry
+        }
+        self.country = country
+    }
+
+    public func songs(matching text: String, limit: Int = 25) throws -> [CatalogTrack] {
+        try CatalogParser.tracks(fromSearch: fetch("search", [
+            URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
+            URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    public func album(_ albumID: Int) throws -> CatalogAlbum {
+        try CatalogParser.album(fromLookup: fetch("lookup", [
+            URLQueryItem(name: "id", value: String(albumID)), URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    private func fetch(_ path: String, _ query: [URLQueryItem]) throws -> Data {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "itunes.apple.com"
+        components.path = "/" + path
+        components.queryItems = query
+        guard let url = components.url else { throw Failure.noAnswer("the request could not be formed") }
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 15
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        // `remotectl` runs one request at a time and waits for it.
+        final class Box: @unchecked Sendable {
+            var result: Result<Data, Failure> = .failure(.noAnswer("no reply"))
+        }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        session.dataTask(with: url) { data, response, error in
+            if let error {
+                box.result = .failure(.noAnswer(error.localizedDescription))
+            } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                box.result = .failure(.status(http.statusCode))
+            } else if let data {
+                box.result = .success(data)
+            }
+            done.signal()
+        }.resume()
+        done.wait()
+        return try box.result.get()
+    }
+}

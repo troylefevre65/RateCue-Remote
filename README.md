@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-Nothing here is built yet. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026.
+The remote is not built yet. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the first piece of code: `remotectl`, the command-line tool that found out what Music will do.
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
@@ -40,6 +40,8 @@ RateCueRemote/
   SPECIFICATION.md     what the product must do, and what it must never do
   PROTOCOL.md          the contract between the helper and a handset
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
+  Trials/
+    M1/                the record of milestone M1, with what was played and what Music did
   Protocol/
     fixtures/          example messages as JSON; the helper's tests and the app's tests both read them
   Helper/              one Swift package
@@ -56,15 +58,15 @@ RateCueRemote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Only the four documents, the license and the notice exist today. The folders are made as each piece is started.
+Today there are the four documents, the license and the notice, `Trials/M1`, `Scripts/check.sh`, and in `Helper/` the parts milestone M1 needed: `RemoteCore`, `RemotePlatform` without any network listener, `remotectl` and the tests. The helper itself, `Protocol/fixtures`, `Android/` and `Packaging/` are made as each is started.
 
 ## What it rests on
 
-Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) has the runs and the counts.
+Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) has the first runs, and [the M1 record](Trials/M1/README.md) the 40 that followed.
 
 - **Music can be controlled by script**, and its scripting dictionary has every control iTunes Remote offers.
 - **Apple's public search service finds catalog tracks** with no key and no account.
-- **Music can be made to play a search result** with ordinary scripting commands: a `music://` link, then stop, then play. No Accessibility access is used. Reaching one chosen track of an album takes skips, and that part has been run once.
+- **Music can be made to play a search result** with ordinary scripting commands: a `music://` link, then stop, then play. No Accessibility access is used. Reaching one chosen track of an album takes skips: in M1, 20 of 20 chosen tracks were reached, with 153 skips all acted on and none heard.
 
 ## Documents
 
@@ -74,7 +76,16 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 
 ## Status
 
-Planning. No code yet. The name, the repository and the license were decided on Dec 21, 2026, and the repository stays private until the first release. The next work is [milestone M1](PLAN.md#m1-find-out-what-music-will-do): finding out what Music will do. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+Milestone M1 was run on Dec 21, 2026, on a MacBook Air with no DAC: [its record](Trials/M1/README.md) says what Music did. The next work is [milestone M2](PLAN.md#m2-the-helper-on-one-mac), the helper on one Mac. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+
+## Trying `remotectl`
+
+```sh
+sh Scripts/check.sh                      # build, and run the tests: no Music, no network, no sound
+cd Helper && swift run remotectl --help
+```
+
+`remotectl search` and `remotectl album` only ask Apple's search service. `remotectl now` asks Music what is playing, and macOS asks once whether to allow that. `remotectl play` and `remotectl trial run` make Music play.
 
 ## License
 

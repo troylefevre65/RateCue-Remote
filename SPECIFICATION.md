@@ -35,7 +35,7 @@ The helper is one program on the Hi-Fi Mac. It runs in the session of the accoun
 - **It needs one permission:** Automation, to control Music. macOS asks for it once. It asks for no Accessibility access, no log access, and no administrator rights to run.
 - **It talks to Music through Music's scripting interface only.** Every command it sends is one in Music's scripting dictionary.
 - **It reads RateCue's status and nothing else of RateCue's.** It trusts a status only as RateCue's own command does: written by a running RateCue, and no more than five seconds old.
-- **It keeps its questions to Music few.** Music's scripting interface answers slowly under load, and RateCue depends on it. The helper asks Music for the playing track at most once a second while Music plays and at most once every five seconds while it does not, and once after each command it sends. Whether this leaves RateCue's own readings as they were is [to be established](PLAN.md#test-cases).
+- **It keeps its questions to Music few.** Music's scripting interface answers slowly under load, and RateCue depends on it. The helper asks Music for the playing track at most once a second while Music plays and at most once every five seconds while it does not, and as often as a play sequence needs while one runs. In a 90-second test on the development Mac, a question a second left RateCue's log as it was without. A whole listening session on the Hi-Fi Mac is [still to be tried](PLAN.md#test-cases).
 - **It uses the network for two things.** It listens for paired handsets on the home network, and it sends search text to Apple's public search service. It makes no other connection. It sends no identifier, account or library content anywhere.
 - **It does nothing while no handset is connected**, other than listen.
 - **It says what it cannot do.** When Music is not running, when macOS has refused it control of Music, when RateCue is not running or when Apple's search service does not answer, the handset says which, in words.
@@ -63,7 +63,7 @@ It has four screens.
 
 Music offers no command that plays a catalog track by its identifier. The product plays a result with the sequence the [trials of Dec 21, 2026](PLAN.md#what-this-rests-on) established, and with these rules.
 
-- **An album plays from its first track.** The helper hands Music a link to the album, stops Music and tells it to play.
+- **An album plays from its first track.** The helper hands Music a link to the album, stops Music and tells it to play. Until Music has loaded the album's page, play does nothing, so the helper sends it again until Music starts or the time allowed is up.
 - **A chosen track is reached by skipping,** one skip at a time. After each skip the helper waits until Music's current track has changed before sending the next, and it never sends skips in a burst.
 - **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
 - **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library.
@@ -71,8 +71,11 @@ Music offers no command that plays a catalog track by its identifier. The produc
 - **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
 - **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.
 - **After the chosen track, Music goes on as Music does.** The product does not manage the queue in the first release.
+- **Nothing is muted.** In the trials no skipped track was heard: each was still at position 0 when Music left it. Music's `mute` is never set, because setting it puts Music's volume at 0 and clearing it does not bring the volume back.
+- **Music must be fit to play.** With its volume at 0, Music does not start. And Music can be left "paused" with no current track, where every play does nothing. The helper checks for both before a sequence, says which it found, and does not send the sequence into either.
+- **Albums and library items only, in the first release.** A link to an artist's page plays nothing. A link to a radio station, and a library playlist of Apple Music's that reported no tracks, each left Music in the state above, so the product offers neither until that is understood.
 
-To be established, each with a test in the plan: whether any of the first track is heard before the skips, and whether it should be muted for that moment; what Music does with a link to a playlist, an artist or a station; whether another route plays one track exactly, without skips.
+Still to be established: what is heard that Music's position does not show, the same on the Hi-Fi Mac with the DAC, and a track the catalog lists that Music cannot stream.
 
 ## 5. The format on display
 
@@ -92,6 +95,7 @@ Music's volume slider is a digital control. Below 100% it makes every sample sma
 
 - **The app has no volume slider by default.** The Hi-Fi's own volume control is the one to use.
 - **The app shows when Music's volume is below 100%,** and offers one action, to set it to 100%. It asks before doing so, because the system may then play louder.
+- **At 0% it says more:** Music will not start playing until the volume is raised.
 - **A setting may add a slider** for a listener who wants one. It is off by default and says what it costs.
 - The phone's volume keys do not change Music's volume unless that setting is on.
 

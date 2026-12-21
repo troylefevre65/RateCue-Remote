@@ -1,0 +1,1349 @@
+{
+  "endedAt" : "2026-12-21T17:05:10Z",
+  "libraryAfter" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "libraryBefore" : {
+    "playlists" : 13,
+    "streams" : 0,
+    "tracks" : 28
+  },
+  "listenSeconds" : 3,
+  "macOS" : "Version 27.3 (Build 26C62)",
+  "music" : "1.7.3",
+  "results" : [
+    {
+      "item" : {
+        "albumID" : 193085545,
+        "albumTracks" : 7,
+        "artist" : "The Dave Brubeck Quartet",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "the track of the first trials",
+        "number" : 1,
+        "request" : {
+          "album" : "Time Out",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/193085545?i=193085790"
+          },
+          "skips" : 2,
+          "title" : "Take Five"
+        },
+        "term" : "Take Five Dave Brubeck Quartet Time Out",
+        "trackID" : 193085790,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Time Out",
+          "artist" : "The Dave Brubeck Quartet",
+          "databaseID" : 14139,
+          "duration" : 328,
+          "fromCatalog" : true,
+          "title" : "Take Five"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.2761956666363403,
+        "secondsToSound" : 4.825905416626483,
+        "secondsTotal" : 5.883612041710876,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Blue Rondo À la Turk",
+          "Strange Meadow Lark",
+          "Take Five"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / lossy",
+      "secondsToRateCueConfirmed" : 0.00445091666188091,
+      "secondsToRateCueFormat" : 0.0044501665979623795
+    },
+    {
+      "item" : {
+        "albumID" : 1441164604,
+        "albumTracks" : 13,
+        "artist" : "The Beatles",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "the last track of an album",
+        "number" : 2,
+        "request" : {
+          "album" : "Sgt. Pepper's Lonely Hearts Club Band",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1441164604?i=1441165168"
+          },
+          "skips" : 12,
+          "title" : "A Day In the Life"
+        },
+        "term" : "A Day in the Life Beatles Sgt. Pepper",
+        "trackID" : 1441165168,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "failure" : "noSound",
+        "leftOn" : {
+          "album" : "Sgt. Pepper's Lonely Hearts Club Band",
+          "artist" : "The Beatles",
+          "databaseID" : 15537,
+          "duration" : 335,
+          "fromCatalog" : true,
+          "title" : "A Day In the Life"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : false,
+        "secondsToPlayingState" : 0.46743720839731395,
+        "secondsTotal" : 18.134269458358176,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 12,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Sgt. Pepper's Lonely Hearts Club Band",
+          "With a Little Help From My Friends",
+          "Lucy In the Sky with Diamonds",
+          "Getting Better",
+          "Fixing a Hole",
+          "She's Leaving Home",
+          "Being For the Benefit of Mr. Kite!",
+          "Within You Without You",
+          "When I'm Sixty-Four",
+          "Lovely Rita",
+          "Good Morning Good Morning",
+          "Sgt. Pepper's Lonely Hearts Club Band (Reprise)",
+          "A Day In the Life"
+        ]
+      },
+      "rateCueLevel" : "unknown"
+    },
+    {
+      "item" : {
+        "albumID" : 594061854,
+        "albumTracks" : 11,
+        "artist" : "Fleetwood Mac",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 3,
+        "request" : {
+          "album" : "Rumours",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/594061854?i=594061859"
+          },
+          "skips" : 4,
+          "title" : "Go Your Own Way"
+        },
+        "term" : "Go Your Own Way Fleetwood Mac Rumours",
+        "trackID" : 594061859,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Rumours",
+          "artist" : "Fleetwood Mac",
+          "databaseID" : 15601,
+          "duration" : 223,
+          "fromCatalog" : true,
+          "title" : "Go Your Own Way"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.30907375004608184,
+        "secondsToSound" : 3.925959416665137,
+        "secondsTotal" : 4.999436291749589,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 4,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Second Hand News",
+          "Dreams",
+          "Never Going Back Again",
+          "Don't Stop",
+          "Go Your Own Way"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.001410833327099681,
+      "secondsToRateCueFormat" : 0.0014101667329668999
+    },
+    {
+      "item" : {
+        "albumID" : 1065973975,
+        "albumTracks" : 5,
+        "artist" : "Pink Floyd",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title that is also the album's",
+        "number" : 4,
+        "request" : {
+          "album" : "Wish You Were Here",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1065973975?i=1065973980"
+          },
+          "skips" : 3,
+          "title" : "Wish You Were Here"
+        },
+        "term" : "Wish You Were Here Pink Floyd",
+        "trackID" : 1065973980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Wish You Were Here",
+          "artist" : "Pink Floyd",
+          "databaseID" : 15652,
+          "duration" : 338,
+          "fromCatalog" : true,
+          "title" : "Wish You Were Here"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 1.8605607083300129,
+        "secondsToSound" : 4.544460500008427,
+        "secondsTotal" : 5.6212425417033955,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 3,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Shine On You Crazy Diamond (Pts. 1-5)",
+          "Welcome to the Machine",
+          "Have a Cigar",
+          "Wish You Were Here"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0014151250943541527,
+      "secondsToRateCueFormat" : 0.0014142083236947656
+    },
+    {
+      "item" : {
+        "albumID" : 1347894082,
+        "albumTracks" : 10,
+        "artist" : "David Bowie",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title that may carry a remaster suffix",
+        "number" : 5,
+        "request" : {
+          "album" : "\"Heroes\" (2017 Remaster)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1347894082?i=1347894092"
+          },
+          "skips" : 2,
+          "title" : "\"Heroes\" (2017 Remaster)"
+        },
+        "term" : "Heroes David Bowie",
+        "trackID" : 1347894092,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "\"Heroes\" (2017 Remaster)",
+          "artist" : "David Bowie",
+          "databaseID" : 15707,
+          "duration" : 371,
+          "fromCatalog" : true,
+          "title" : "\"Heroes\" (2017 Remaster)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.34265366673935205,
+        "secondsToSound" : 2.6593024167232215,
+        "secondsTotal" : 3.72406375000719,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Beauty and the Beast (2017 Remaster)",
+          "Joe the Lion (2017 Remaster)",
+          "\"Heroes\" (2017 Remaster)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.2589969582622871,
+      "secondsToRateCueFormat" : 0.2589956249576062
+    },
+    {
+      "item" : {
+        "albumID" : 1436905161,
+        "albumTracks" : 107,
+        "artist" : "The Beatles",
+        "discs" : 6,
+        "kind" : "track",
+        "note" : "the second disc: many skips",
+        "number" : 6,
+        "request" : {
+          "album" : "The Beatles (White Album) (Super Deluxe Edition) [2018 Remix & Remaster]",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1436905161?i=1436905383"
+          },
+          "skips" : 17,
+          "title" : "Birthday (2018 Mix)"
+        },
+        "term" : "Birthday Beatles White Album",
+        "trackID" : 1436905383,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Beatles (White Album) (Super Deluxe Edition) [2018 Remix & Remaster]",
+          "artist" : "The Beatles",
+          "databaseID" : 16071,
+          "duration" : 161,
+          "fromCatalog" : true,
+          "title" : "Birthday (2018 Mix)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.6926539583364502,
+        "secondsToSound" : 10.592491958290339,
+        "secondsTotal" : 11.663462625001557,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 17,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Back In the U.S.S.R. (2018 Mix)",
+          "Dear Prudence (2018 Mix)",
+          "Glass Onion (2018 Mix)",
+          "Ob-La-Di, Ob-La-Da (2018 Mix)",
+          "Wild Honey Pie (2018 Mix)",
+          "The Continuing Story of Bungalow Bill (2018 Mix)",
+          "While My Guitar Gently Weeps (2018 Mix)",
+          "Happiness Is a Warm Gun (2018 Mix)",
+          "Martha My Dear (2018 Mix)",
+          "I'm So Tired (2018 Mix)",
+          "Blackbird (2018 Mix)",
+          "Piggies (2018 Mix)",
+          "Rocky Raccoon (2018 Mix)",
+          "Don't Pass Me By (2018 Mix)",
+          "Why Don't We Do It In the Road? (2018 Mix)",
+          "I Will (2018 Mix)",
+          "Julia (2018 Mix)",
+          "Birthday (2018 Mix)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.2556377917062491,
+      "secondsToRateCueFormat" : 0.25563720834907144
+    },
+    {
+      "item" : {
+        "albumID" : 6781023399,
+        "albumTracks" : 12,
+        "artist" : "Queen",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "late in the album",
+        "number" : 7,
+        "request" : {
+          "album" : "A Night At The Opera",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6781023399?i=6781023657"
+          },
+          "skips" : 10,
+          "title" : "Bohemian Rhapsody"
+        },
+        "term" : "Bohemian Rhapsody Queen A Night at the Opera",
+        "trackID" : 6781023657,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "A Night At The Opera",
+          "artist" : "Queen",
+          "databaseID" : 16190,
+          "duration" : 354,
+          "fromCatalog" : true,
+          "title" : "Bohemian Rhapsody"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 1.975824874942191,
+        "secondsToSound" : 8.709210291621275,
+        "secondsTotal" : 9.788759708404541,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 10,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Death On Two Legs (Dedicated To...)",
+          "Lazing On A Sunday Afternoon",
+          "I'm In Love With My Car",
+          "You're My Best Friend",
+          "'39",
+          "Sweet Lady",
+          "Seaside Rendezvous",
+          "The Prophet's Song",
+          "Love Of My Life",
+          "Good Company",
+          "Bohemian Rhapsody"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.5126000416930765,
+      "secondsToRateCueFormat" : 0.5125987083883956
+    },
+    {
+      "item" : {
+        "albumID" : 1377826053,
+        "albumTracks" : 51,
+        "artist" : "Guns N' Roses",
+        "discs" : 4,
+        "kind" : "track",
+        "note" : "apostrophes",
+        "number" : 8,
+        "request" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1377826053?i=1377826892"
+          },
+          "skips" : 8,
+          "title" : "Sweet Child O' Mine"
+        },
+        "term" : "Sweet Child O' Mine Guns N' Roses",
+        "trackID" : 1377826892,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Appetite For Destruction (Super Deluxe)",
+          "artist" : "Guns N' Roses",
+          "databaseID" : 16375,
+          "duration" : 356,
+          "fromCatalog" : true,
+          "title" : "Sweet Child O' Mine"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.6392256249673665,
+        "secondsToSound" : 6.0391299582552165,
+        "secondsTotal" : 7.115617333329283,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 8,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Welcome To The Jungle",
+          "It's So Easy",
+          "Nightrain",
+          "Out Ta Get Me",
+          "Mr. Brownstone",
+          "Paradise City",
+          "My Michelle",
+          "Think About You",
+          "Sweet Child O' Mine"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.5152107917238027,
+      "secondsToRateCueFormat" : 0.0018745000706985593
+    },
+    {
+      "item" : {
+        "albumID" : 1447486974,
+        "albumTracks" : 11,
+        "artist" : "Sigur Rós",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "accents",
+        "number" : 9,
+        "request" : {
+          "album" : "Takk...",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1447486974?i=1447486980"
+          },
+          "skips" : 2,
+          "title" : "Hoppípolla"
+        },
+        "term" : "Hoppípolla Sigur Rós",
+        "trackID" : 1447486980,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Takk...",
+          "artist" : "Sigur Rós",
+          "databaseID" : 16430,
+          "duration" : 268,
+          "fromCatalog" : true,
+          "title" : "Hoppípolla"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 1.9424215001054108,
+        "secondsToSound" : 4.142683000070974,
+        "secondsTotal" : 5.218853208352812,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Takk...",
+          "Glósóli",
+          "Hoppípolla"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0020042499527335167,
+      "secondsToRateCueFormat" : 0.0020032916218042374
+    },
+    {
+      "item" : {
+        "albumID" : 6830239393,
+        "albumTracks" : 1,
+        "artist" : "Rousseau",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "classical",
+        "number" : 10,
+        "request" : {
+          "album" : "Clair De Lune - Single",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/6830239393?i=6830239400"
+          },
+          "skips" : 0,
+          "title" : "Clair De Lune"
+        },
+        "term" : "Clair de lune Debussy Suite bergamasque",
+        "trackID" : 6830239400,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Clair De Lune - Single",
+          "artist" : "Rousseau",
+          "databaseID" : 16449,
+          "duration" : 291,
+          "fromCatalog" : true,
+          "title" : "Clair De Lune"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.309246874996461,
+        "secondsToSound" : 1.259545458247885,
+        "secondsTotal" : 2.3407644582912326,
+        "skippedTrackPositions" : [
+
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 0,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Clair De Lune"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0015675000613555312,
+      "secondsToRateCueFormat" : 0.0015667916741222143
+    },
+    {
+      "item" : {
+        "albumID" : 268443092,
+        "albumTracks" : 5,
+        "artist" : "Miles Davis",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "late in the album",
+        "number" : 11,
+        "request" : {
+          "album" : "Kind of Blue",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/268443092?i=268443216"
+          },
+          "skips" : 4,
+          "title" : "Flamenco Sketches"
+        },
+        "term" : "Flamenco Sketches Miles Davis Kind of Blue",
+        "trackID" : 268443216,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "databaseID" : 16505,
+          "duration" : 561,
+          "fromCatalog" : true,
+          "title" : "Flamenco Sketches"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.0052279999945313,
+        "secondsToSound" : 5.221746458322741,
+        "secondsTotal" : 6.295219833380543,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 4,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "So What",
+          "Freddie Freeloader",
+          "Blue In Green",
+          "All Blues",
+          "Flamenco Sketches"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.001660750014707446,
+      "secondsToRateCueFormat" : 0.0016602083342149854
+    },
+    {
+      "item" : {
+        "albumID" : 1706428459,
+        "albumTracks" : 7,
+        "artist" : "Steely Dan",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 12,
+        "request" : {
+          "album" : "Aja",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1706428459?i=1706428468"
+          },
+          "skips" : 3,
+          "title" : "Peg"
+        },
+        "term" : "Peg Steely Dan Aja",
+        "trackID" : 1706428468,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Aja",
+          "artist" : "Steely Dan",
+          "databaseID" : 16554,
+          "duration" : 237,
+          "fromCatalog" : true,
+          "title" : "Peg"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.3113630000734702,
+        "secondsToSound" : 2.6948464167071506,
+        "secondsTotal" : 3.7725070000160486,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 3,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Black Cow",
+          "Aja",
+          "Deacon Blues",
+          "Peg"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.2621538749663159,
+      "secondsToRateCueFormat" : 0.2621530416654423
+    },
+    {
+      "item" : {
+        "albumID" : 1293903288,
+        "albumTracks" : 19,
+        "artist" : "Eagles",
+        "discs" : 2,
+        "kind" : "track",
+        "number" : 13,
+        "request" : {
+          "album" : "Hotel California (40th Anniversary Expanded Edition)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1293903288?i=1293903291"
+          },
+          "skips" : 2,
+          "title" : "Life In the Fast Lane (Remastered)"
+        },
+        "term" : "Life in the Fast Lane Eagles Hotel California",
+        "trackID" : 1293903291,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Hotel California (40th Anniversary Expanded Edition)",
+          "artist" : "Eagles",
+          "databaseID" : 16625,
+          "duration" : 286,
+          "fromCatalog" : true,
+          "title" : "Life In the Fast Lane (Remastered)"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.47610641666688025,
+        "secondsToSound" : 3.1595338333863765,
+        "secondsTotal" : 4.235453708330169,
+        "skippedTrackPositions" : [
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 2,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Hotel California (Remastered)",
+          "New Kid In Town (Remastered)",
+          "Life In the Fast Lane (Remastered)"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / Dolby Atmos",
+      "secondsToRateCueConfirmed" : 0.0015880833379924297,
+      "secondsToRateCueFormat" : 0.0015871250070631504
+    },
+    {
+      "item" : {
+        "albumID" : 1440808973,
+        "albumTracks" : 10,
+        "artist" : "Stevie Wonder",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 14,
+        "request" : {
+          "album" : "Talking Book",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440808973?i=1440808985"
+          },
+          "skips" : 5,
+          "title" : "Superstition"
+        },
+        "term" : "Superstition Stevie Wonder Talking Book",
+        "trackID" : 1440808985,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Talking Book",
+          "artist" : "Stevie Wonder",
+          "databaseID" : 16703,
+          "duration" : 266,
+          "fromCatalog" : true,
+          "title" : "Superstition"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 1.9792517082532868,
+        "secondsToSound" : 5.405190791585483,
+        "secondsTotal" : 6.482495708274655,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 5,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "You Are the Sunshine of My Life",
+          "Maybe Your Baby",
+          "You and I",
+          "Tuesday Heartbreak",
+          "You've Got It Bad Girl",
+          "Superstition"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "48 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.0016313333762809634,
+      "secondsToRateCueFormat" : 0.0016306249890476465
+    },
+    {
+      "item" : {
+        "albumID" : 1097861387,
+        "albumTracks" : 12,
+        "artist" : "Radiohead",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "one skip",
+        "number" : 15,
+        "request" : {
+          "album" : "OK Computer",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1097861387?i=1097861770"
+          },
+          "skips" : 1,
+          "title" : "Paranoid Android"
+        },
+        "term" : "Paranoid Android Radiohead OK Computer",
+        "trackID" : 1097861770,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "OK Computer",
+          "artist" : "Radiohead",
+          "databaseID" : 16755,
+          "duration" : 387,
+          "fromCatalog" : true,
+          "title" : "Paranoid Android"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.1030110000865534,
+        "secondsToSound" : 3.5363753334386274,
+        "secondsTotal" : 4.618200791650452,
+        "skippedTrackPositions" : [
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 1,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Airbag",
+          "Paranoid Android"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.001532500027678907,
+      "secondsToRateCueFormat" : 0.0015319583471864462
+    },
+    {
+      "item" : {
+        "albumID" : 1440871877,
+        "albumTracks" : 16,
+        "artist" : "Kendrick Lamar",
+        "discs" : 1,
+        "kind" : "track",
+        "number" : 16,
+        "request" : {
+          "album" : "To Pimp a Butterfly",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1440871877?i=1440871886"
+          },
+          "skips" : 6,
+          "title" : "Alright"
+        },
+        "term" : "Alright Kendrick Lamar To Pimp a Butterfly",
+        "trackID" : 1440871886,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "To Pimp a Butterfly",
+          "artist" : "Kendrick Lamar",
+          "databaseID" : 16856,
+          "duration" : 219,
+          "fromCatalog" : true,
+          "title" : "Alright"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.4776709583820775,
+        "secondsToSound" : 4.477603291743435,
+        "secondsTotal" : 5.567557916743681,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 6,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Wesley's Theory (feat. George Clinton & Thundercat)",
+          "For Free? (Interlude)",
+          "King Kunta",
+          "Institutionalized (feat. Bilal, Anna Wise & Snoop Dogg)",
+          "These Walls (feat. Bilal, Anna Wise & Thundercat)",
+          "u",
+          "Alright"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.2616457500262186,
+      "secondsToRateCueFormat" : 0.26164491660892963
+    },
+    {
+      "item" : {
+        "albumID" : 726378402,
+        "albumTracks" : 72,
+        "artist" : "Edith PIAF",
+        "discs" : 3,
+        "kind" : "track",
+        "note" : "accents and a comma",
+        "number" : 17,
+        "request" : {
+          "album" : "The Best of Édith Piaf",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/726378402?i=726380514"
+          },
+          "skips" : 48,
+          "title" : "Non, je ne regrette rien"
+        },
+        "term" : "Non, je ne regrette rien Édith Piaf",
+        "trackID" : 726380514,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "The Best of Édith Piaf",
+          "artist" : "Edith PIAF",
+          "databaseID" : 17403,
+          "duration" : 142,
+          "fromCatalog" : true,
+          "title" : "Non, je ne regrette rien"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.6135033334139735,
+        "secondsToSound" : 26.20615254167933,
+        "secondsTotal" : 27.296450916677713,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 48,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "La vie en rose",
+          "J'm'en fous pas mal",
+          "Le petit homme",
+          "Un refrain courait dans les rues",
+          "Les trois cloches",
+          "Adieu mon coeur",
+          "Un homme comme les autres",
+          "Qu'as-tu fait John ?",
+          "Les amants de Paris",
+          "Bal dans ma rue",
+          "Paris",
+          "Tous les Amoureux chantent",
+          "Hymne à l'amour (Live)",
+          "Le chevalier de Paris",
+          "C'est un gars",
+          "Chante moi",
+          "Jézébel",
+          "Si si si si",
+          "Du matin jusqu'aù soir",
+          "Demain il fera jour",
+          "Rien de rien",
+          "La chanson de Catherine",
+          "Je hais Les dimanches",
+          "Le Noël de la rue",
+          "Padam Padam",
+          "Plus bleu que tes yeux",
+          "Au bal de la chance",
+          "Notre Dame de Paris",
+          "Bravo pour le clown !",
+          "Johnny tu n'es pas un ange",
+          "Heureuse",
+          "L'effet qu'tu m'fais",
+          "La goualante du pauvre Jean",
+          "Enfin le printemps (Vise mon Jules) [Live]",
+          "Sous le ciel de Paris",
+          "L'accordéoniste",
+          "C'est à Hambourg",
+          "Miséricorde",
+          "L'homme à la moto",
+          "Avant nous",
+          "Les amants d'un jour",
+          "La foule",
+          "Comme moi",
+          "Je sais comment",
+          "Mon manège à moi (Tu me fais tourner la tête)",
+          "Un étranger (voix de Robert Chauvigny)",
+          "Milord",
+          "T'es beau tu sais",
+          "Non, je ne regrette rien"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.001027333433739841,
+      "secondsToRateCueFormat" : 0.001026625046506524
+    },
+    {
+      "item" : {
+        "albumID" : 1542182291,
+        "albumTracks" : 9,
+        "artist" : "YOASOBI",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a title in Japanese",
+        "number" : 18,
+        "request" : {
+          "album" : "THE BOOK",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1542182291?i=1542182767"
+          },
+          "skips" : 5,
+          "title" : "Gunjou"
+        },
+        "term" : "YOASOBI 群青 THE BOOK",
+        "trackID" : 1542182767,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "THE BOOK",
+          "artist" : "YOASOBI",
+          "databaseID" : 17483,
+          "duration" : 248,
+          "fromCatalog" : true,
+          "title" : "Gunjou"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.44222916662693024,
+        "secondsToSound" : 3.709393833298236,
+        "secondsTotal" : 4.762215250055306,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 5,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Epilogue",
+          "Encore",
+          "Harujion",
+          "Ano yume wo nazotte",
+          "Probably",
+          "Gunjou"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.0014415832702070475,
+      "secondsToRateCueFormat" : 0.0014409166760742664
+    },
+    {
+      "item" : {
+        "albumID" : 1129446206,
+        "albumTracks" : 46,
+        "artist" : "Lin-Manuel Miranda, Leslie Odom, Jr., Phillipa Soo, Daveed Diggs & Christopher Jackson",
+        "discs" : 2,
+        "kind" : "track",
+        "note" : "a cast recording",
+        "number" : 19,
+        "request" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/1129446206?i=1129446691"
+          },
+          "skips" : 10,
+          "title" : "Satisfied"
+        },
+        "term" : "Satisfied Hamilton Original Broadway Cast Recording",
+        "trackID" : 1129446691,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+          "artist" : "Renée Elise Goldsberry & Original Broadway Cast of \"Hamilton\"",
+          "databaseID" : 17687,
+          "duration" : 329,
+          "fromCatalog" : true,
+          "title" : "Satisfied"
+        },
+        "linkRetried" : false,
+        "playCommands" : 1,
+        "played" : true,
+        "secondsToPlayingState" : 0.32607966661453247,
+        "secondsToSound" : 6.16715708328411,
+        "secondsTotal" : 7.229141375049949,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 10,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Alexander Hamilton",
+          "Aaron Burr, Sir",
+          "My Shot",
+          "The Story of Tonight",
+          "The Schuyler Sisters",
+          "Farmer Refuted",
+          "You'll Be Back",
+          "Right Hand Man",
+          "A Winter's Ball",
+          "Helpless",
+          "Satisfied"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 24-bit",
+      "secondsToRateCueConfirmed" : 0.26339625008404255,
+      "secondsToRateCueFormat" : 0.26339491666294634
+    },
+    {
+      "item" : {
+        "albumID" : 201439672,
+        "albumTracks" : 16,
+        "artist" : "Royal Philharmonic Orchestra",
+        "discs" : 1,
+        "kind" : "track",
+        "note" : "a movement in the middle of a work",
+        "number" : 20,
+        "request" : {
+          "album" : "Vivaldi: The Four Seasons - Bach: Brandenburg Concerto No. 3",
+          "link" : {
+            "text" : "music://music.apple.com/us/album/201439672?i=201439834"
+          },
+          "skips" : 9,
+          "title" : "Seasons (Winter): I. Allegro Con Molto"
+        },
+        "term" : "Vivaldi Four Seasons Winter Largo",
+        "trackID" : 201439834,
+        "unstreamableBefore" : 0
+      },
+      "outcome" : {
+        "albumMatch" : "exact",
+        "leftOn" : {
+          "album" : "Vivaldi: The Four Seasons - Bach: Brandenburg Concerto No. 3",
+          "artist" : "Jonathan Carney & Royal Philharmonic Orchestra",
+          "databaseID" : 17813,
+          "duration" : 198,
+          "fromCatalog" : true,
+          "title" : "Seasons (Winter): I. Allegro Con Molto"
+        },
+        "linkRetried" : false,
+        "playCommands" : 2,
+        "played" : true,
+        "secondsToPlayingState" : 2.0347802500473335,
+        "secondsToSound" : 7.701289833290502,
+        "secondsTotal" : 8.773797791684046,
+        "skippedTrackPositions" : [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipsRepeated" : 0,
+        "skipsSent" : 9,
+        "titleMatch" : "exact",
+        "titlesPassed" : [
+          "Seasons (Spring): I. Allegro",
+          "Seasons (Spring): II. Largo e Pianissimo Sempre",
+          "Seasons (Spring): III. Danza Pastorale, Allegro",
+          "Seasons (Summer): I.  Allegro Con Molto",
+          "Seasons (Summer): II.  Adagio",
+          "Seasons (Summer): III. Presto",
+          "Seasons (Autumn): I. Allegro",
+          "Seasons (Autumn): II. Adagio",
+          "Seasons (Autumn): III. Allegro 2",
+          "Seasons (Winter): I. Allegro Con Molto"
+        ]
+      },
+      "rateCueLevel" : "decoderConfirmed",
+      "rateCueText" : "44.1 kHz / 16-bit",
+      "secondsToRateCueConfirmed" : 0.002120333374477923,
+      "secondsToRateCueFormat" : 0.002119499957188964
+    }
+  ],
+  "settings" : {
+    "linkSettle" : 1,
+    "linkSettleOnRetry" : 3,
+    "playResend" : 1.5,
+    "poll" : 0.1,
+    "skipTimeout" : 3,
+    "soundTimeout" : 10,
+    "startTimeout" : 10
+  },
+  "startedAt" : "2026-12-21T17:01:14Z",
+  "volumeAfter" : 100,
+  "volumeBefore" : 100
+}

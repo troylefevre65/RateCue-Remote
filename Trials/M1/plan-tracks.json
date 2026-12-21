@@ -1,0 +1,404 @@
+{
+  "country" : "us",
+  "items" : [
+    {
+      "albumID" : 193085545,
+      "albumTracks" : 7,
+      "artist" : "The Dave Brubeck Quartet",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "the track of the first trials",
+      "number" : 1,
+      "request" : {
+        "album" : "Time Out",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/193085545?i=193085790"
+        },
+        "skips" : 2,
+        "title" : "Take Five"
+      },
+      "term" : "Take Five Dave Brubeck Quartet Time Out",
+      "trackID" : 193085790,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1441164604,
+      "albumTracks" : 13,
+      "artist" : "The Beatles",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "the last track of an album",
+      "number" : 2,
+      "request" : {
+        "album" : "Sgt. Pepper's Lonely Hearts Club Band",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1441164604?i=1441165168"
+        },
+        "skips" : 12,
+        "title" : "A Day In the Life"
+      },
+      "term" : "A Day in the Life Beatles Sgt. Pepper",
+      "trackID" : 1441165168,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 594061854,
+      "albumTracks" : 11,
+      "artist" : "Fleetwood Mac",
+      "discs" : 1,
+      "kind" : "track",
+      "number" : 3,
+      "request" : {
+        "album" : "Rumours",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/594061854?i=594061859"
+        },
+        "skips" : 4,
+        "title" : "Go Your Own Way"
+      },
+      "term" : "Go Your Own Way Fleetwood Mac Rumours",
+      "trackID" : 594061859,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1065973975,
+      "albumTracks" : 5,
+      "artist" : "Pink Floyd",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "a title that is also the album's",
+      "number" : 4,
+      "request" : {
+        "album" : "Wish You Were Here",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1065973975?i=1065973980"
+        },
+        "skips" : 3,
+        "title" : "Wish You Were Here"
+      },
+      "term" : "Wish You Were Here Pink Floyd",
+      "trackID" : 1065973980,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1347894082,
+      "albumTracks" : 10,
+      "artist" : "David Bowie",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "a title that may carry a remaster suffix",
+      "number" : 5,
+      "request" : {
+        "album" : "\"Heroes\" (2017 Remaster)",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1347894082?i=1347894092"
+        },
+        "skips" : 2,
+        "title" : "\"Heroes\" (2017 Remaster)"
+      },
+      "term" : "Heroes David Bowie",
+      "trackID" : 1347894092,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1436905161,
+      "albumTracks" : 107,
+      "artist" : "The Beatles",
+      "discs" : 6,
+      "kind" : "track",
+      "note" : "the second disc: many skips",
+      "number" : 6,
+      "request" : {
+        "album" : "The Beatles (White Album) (Super Deluxe Edition) [2018 Remix & Remaster]",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1436905161?i=1436905383"
+        },
+        "skips" : 17,
+        "title" : "Birthday (2018 Mix)"
+      },
+      "term" : "Birthday Beatles White Album",
+      "trackID" : 1436905383,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 6781023399,
+      "albumTracks" : 12,
+      "artist" : "Queen",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "late in the album",
+      "number" : 7,
+      "request" : {
+        "album" : "A Night At The Opera",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/6781023399?i=6781023657"
+        },
+        "skips" : 10,
+        "title" : "Bohemian Rhapsody"
+      },
+      "term" : "Bohemian Rhapsody Queen A Night at the Opera",
+      "trackID" : 6781023657,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1377826053,
+      "albumTracks" : 51,
+      "artist" : "Guns N' Roses",
+      "discs" : 4,
+      "kind" : "track",
+      "note" : "apostrophes",
+      "number" : 8,
+      "request" : {
+        "album" : "Appetite For Destruction (Super Deluxe)",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1377826053?i=1377826892"
+        },
+        "skips" : 8,
+        "title" : "Sweet Child O' Mine"
+      },
+      "term" : "Sweet Child O' Mine Guns N' Roses",
+      "trackID" : 1377826892,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1447486974,
+      "albumTracks" : 11,
+      "artist" : "Sigur Rós",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "accents",
+      "number" : 9,
+      "request" : {
+        "album" : "Takk...",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1447486974?i=1447486980"
+        },
+        "skips" : 2,
+        "title" : "Hoppípolla"
+      },
+      "term" : "Hoppípolla Sigur Rós",
+      "trackID" : 1447486980,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 6830239393,
+      "albumTracks" : 1,
+      "artist" : "Rousseau",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "classical",
+      "number" : 10,
+      "request" : {
+        "album" : "Clair De Lune - Single",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/6830239393?i=6830239400"
+        },
+        "skips" : 0,
+        "title" : "Clair De Lune"
+      },
+      "term" : "Clair de lune Debussy Suite bergamasque",
+      "trackID" : 6830239400,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 268443092,
+      "albumTracks" : 5,
+      "artist" : "Miles Davis",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "late in the album",
+      "number" : 11,
+      "request" : {
+        "album" : "Kind of Blue",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/268443092?i=268443216"
+        },
+        "skips" : 4,
+        "title" : "Flamenco Sketches"
+      },
+      "term" : "Flamenco Sketches Miles Davis Kind of Blue",
+      "trackID" : 268443216,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1706428459,
+      "albumTracks" : 7,
+      "artist" : "Steely Dan",
+      "discs" : 1,
+      "kind" : "track",
+      "number" : 12,
+      "request" : {
+        "album" : "Aja",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1706428459?i=1706428468"
+        },
+        "skips" : 3,
+        "title" : "Peg"
+      },
+      "term" : "Peg Steely Dan Aja",
+      "trackID" : 1706428468,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1293903288,
+      "albumTracks" : 19,
+      "artist" : "Eagles",
+      "discs" : 2,
+      "kind" : "track",
+      "number" : 13,
+      "request" : {
+        "album" : "Hotel California (40th Anniversary Expanded Edition)",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1293903288?i=1293903291"
+        },
+        "skips" : 2,
+        "title" : "Life In the Fast Lane (Remastered)"
+      },
+      "term" : "Life in the Fast Lane Eagles Hotel California",
+      "trackID" : 1293903291,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1440808973,
+      "albumTracks" : 10,
+      "artist" : "Stevie Wonder",
+      "discs" : 1,
+      "kind" : "track",
+      "number" : 14,
+      "request" : {
+        "album" : "Talking Book",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1440808973?i=1440808985"
+        },
+        "skips" : 5,
+        "title" : "Superstition"
+      },
+      "term" : "Superstition Stevie Wonder Talking Book",
+      "trackID" : 1440808985,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1097861387,
+      "albumTracks" : 12,
+      "artist" : "Radiohead",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "one skip",
+      "number" : 15,
+      "request" : {
+        "album" : "OK Computer",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1097861387?i=1097861770"
+        },
+        "skips" : 1,
+        "title" : "Paranoid Android"
+      },
+      "term" : "Paranoid Android Radiohead OK Computer",
+      "trackID" : 1097861770,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1440871877,
+      "albumTracks" : 16,
+      "artist" : "Kendrick Lamar",
+      "discs" : 1,
+      "kind" : "track",
+      "number" : 16,
+      "request" : {
+        "album" : "To Pimp a Butterfly",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1440871877?i=1440871886"
+        },
+        "skips" : 6,
+        "title" : "Alright"
+      },
+      "term" : "Alright Kendrick Lamar To Pimp a Butterfly",
+      "trackID" : 1440871886,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 726378402,
+      "albumTracks" : 72,
+      "artist" : "Edith PIAF",
+      "discs" : 3,
+      "kind" : "track",
+      "note" : "accents and a comma",
+      "number" : 17,
+      "request" : {
+        "album" : "The Best of Édith Piaf",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/726378402?i=726380514"
+        },
+        "skips" : 48,
+        "title" : "Non, je ne regrette rien"
+      },
+      "term" : "Non, je ne regrette rien Édith Piaf",
+      "trackID" : 726380514,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1542182291,
+      "albumTracks" : 9,
+      "artist" : "YOASOBI",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "a title in Japanese",
+      "number" : 18,
+      "request" : {
+        "album" : "THE BOOK",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1542182291?i=1542182767"
+        },
+        "skips" : 5,
+        "title" : "Gunjou"
+      },
+      "term" : "YOASOBI 群青 THE BOOK",
+      "trackID" : 1542182767,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 1129446206,
+      "albumTracks" : 46,
+      "artist" : "Lin-Manuel Miranda, Leslie Odom, Jr., Phillipa Soo, Daveed Diggs & Christopher Jackson",
+      "discs" : 2,
+      "kind" : "track",
+      "note" : "a cast recording",
+      "number" : 19,
+      "request" : {
+        "album" : "Hamilton: An American Musical (Original Broadway Cast Recording)",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/1129446206?i=1129446691"
+        },
+        "skips" : 10,
+        "title" : "Satisfied"
+      },
+      "term" : "Satisfied Hamilton Original Broadway Cast Recording",
+      "trackID" : 1129446691,
+      "unstreamableBefore" : 0
+    },
+    {
+      "albumID" : 201439672,
+      "albumTracks" : 16,
+      "artist" : "Royal Philharmonic Orchestra",
+      "discs" : 1,
+      "kind" : "track",
+      "note" : "a movement in the middle of a work",
+      "number" : 20,
+      "request" : {
+        "album" : "Vivaldi: The Four Seasons - Bach: Brandenburg Concerto No. 3",
+        "link" : {
+          "text" : "music://music.apple.com/us/album/201439672?i=201439834"
+        },
+        "skips" : 9,
+        "title" : "Seasons (Winter): I. Allegro Con Molto"
+      },
+      "term" : "Vivaldi Four Seasons Winter Largo",
+      "trackID" : 201439834,
+      "unstreamableBefore" : 0
+    }
+  ],
+  "notFound" : [
+
+  ],
+  "preparedAt" : "2026-12-21T16:59:20Z"
+}

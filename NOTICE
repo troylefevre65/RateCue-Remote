@@ -28,6 +28,11 @@ Third-party components
 
 None so far. Any that is added is listed here with its license.
 
+The two files in Helper/Tests/RemoteCoreTests/Fixtures are answers of Apple's
+public search service, kept as they came on Dec 21, 2026. They describe
+Apple's catalog, are there so that the tests read what the service really
+sends, and are not covered by this project's license.
+
 Trademarks
 
 Apple, Apple Music, iTunes and macOS are trademarks of Apple Inc. Android is a

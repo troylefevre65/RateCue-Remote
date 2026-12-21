@@ -1,0 +1,22 @@
+[
+  {"term": "Take Five Dave Brubeck Quartet Time Out", "kind": "track", "note": "the track of the first trials"},
+  {"term": "A Day in the Life Beatles Sgt. Pepper", "kind": "track", "note": "the last track of an album"},
+  {"term": "Go Your Own Way Fleetwood Mac Rumours", "kind": "track", "note": null},
+  {"term": "Wish You Were Here Pink Floyd", "kind": "track", "note": "a title that is also the album's"},
+  {"term": "Heroes David Bowie", "kind": "track", "note": "a title that may carry a remaster suffix"},
+  {"term": "Birthday Beatles White Album", "kind": "track", "note": "the second disc: many skips"},
+  {"term": "Bohemian Rhapsody Queen A Night at the Opera", "kind": "track", "note": "late in the album"},
+  {"term": "Sweet Child O' Mine Guns N' Roses", "kind": "track", "note": "apostrophes"},
+  {"term": "Hoppípolla Sigur Rós", "kind": "track", "note": "accents"},
+  {"term": "Clair de lune Debussy Suite bergamasque", "kind": "track", "note": "classical"},
+  {"term": "Flamenco Sketches Miles Davis Kind of Blue", "kind": "track", "note": "late in the album"},
+  {"term": "Peg Steely Dan Aja", "kind": "track", "note": null},
+  {"term": "Life in the Fast Lane Eagles Hotel California", "kind": "track", "note": null},
+  {"term": "Superstition Stevie Wonder Talking Book", "kind": "track", "note": null},
+  {"term": "Paranoid Android Radiohead OK Computer", "kind": "track", "note": "one skip"},
+  {"term": "Alright Kendrick Lamar To Pimp a Butterfly", "kind": "track", "note": null},
+  {"term": "Non, je ne regrette rien Édith Piaf", "kind": "track", "note": "accents and a comma"},
+  {"term": "YOASOBI 群青 THE BOOK", "kind": "track", "note": "a title in Japanese"},
+  {"term": "Satisfied Hamilton Original Broadway Cast Recording", "kind": "track", "note": "a cast recording"},
+  {"term": "Vivaldi Four Seasons Winter Largo", "kind": "track", "note": "a movement in the middle of a work"}
+]
