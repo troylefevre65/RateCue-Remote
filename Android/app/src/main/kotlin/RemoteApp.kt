@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.WindowManager
+import org.ratecue.remote.core.Timer
+
+/** The app. It holds the one [Controller], which every screen shows and none owns. */
+class RemoteApp : Application() {
+    lateinit var controller: Controller
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        controller = Controller(this)
+    }
+}
+
+val Activity.controller: Controller get() = (application as RemoteApp).controller
+
+/** The session's clock and its thread: the app's main thread. */
+class MainTimer : Timer {
+    private val handler = Handler(Looper.getMainLooper())
+
+    override fun tick(): Long = SystemClock.elapsedRealtime()
+
+    override fun after(millis: Long, action: () -> Unit): Timer.Pending {
+        val work = Runnable(action)
+        handler.postDelayed(work, millis)
+        return Timer.Pending { handler.removeCallbacks(work) }
+    }
+
+    fun post(action: () -> Unit) {
+        handler.post(action)
+    }
+}
+
+/** What the listener chose in Settings. None of it is secret. */
+class Options(context: Context) {
+    private val kept = context.getSharedPreferences("options", Context.MODE_PRIVATE)
+
+    /** Off unless chosen: a screen left on for hours can keep a faint image of what it showed. */
+    var keepScreenOn: Boolean
+        get() = kept.getBoolean("keepScreenOn", false)
+        set(value) = kept.edit().putBoolean("keepScreenOn", value).apply()
+
+    /** Dark unless chosen: the remote is used in a dark room. */
+    var light: Boolean
+        get() = kept.getBoolean("light", false)
+        set(value) = kept.edit().putBoolean("light", value).apply()
+}
+
+/** Gives a screen the look that was chosen, and keeps it on when that was chosen. Called before the screen's views are made. */
+fun Activity.dress() {
+    val options = controller.options
+    setTheme(if (options.light) R.style.Theme_Remote_Light else R.style.Theme_Remote_Dark)
+    if (options.keepScreenOn) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+}
+
+/** One of the look's colors, such as `R.attr.remoteConfirmed`. */
+fun Context.color(attribute: Int): Int {
+    val value = TypedValue()
+    theme.resolveAttribute(attribute, value, true)
+    return value.data
+}

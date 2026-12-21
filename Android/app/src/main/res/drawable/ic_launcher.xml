@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The icon before Android 8, which has no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/launcher_background" />
+        </shape>
+    </item>
+    <item
+        android:bottom="-18dp"
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:left="-18dp"
+        android:right="-18dp"
+        android:top="-18dp" />
+</layer-list>

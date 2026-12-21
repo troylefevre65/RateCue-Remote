@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <style name="Theme.Remote.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">@color/dark_background</item>
+        <item name="android:windowBackground">@color/dark_background</item>
+        <item name="android:statusBarColor">@color/dark_background</item>
+        <item name="android:navigationBarColor">@color/dark_background</item>
+        <item name="android:colorAccent">@color/dark_accent</item>
+        <item name="android:colorControlActivated">@color/dark_accent</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/dark_text_dim</item>
+        <item name="remoteBackground">@color/dark_background</item>
+        <item name="remoteSurface">@color/dark_surface</item>
+        <item name="remoteText">@color/dark_text</item>
+        <item name="remoteTextDim">@color/dark_text_dim</item>
+        <item name="remoteAccent">@color/dark_accent</item>
+        <item name="remoteOnAccent">@color/dark_on_accent</item>
+        <item name="remoteConfirmed">@color/dark_confirmed</item>
+        <item name="remoteEstimate">@color/dark_estimate</item>
+        <item name="remoteWarning">@color/dark_warning</item>
+    </style>
+
+    <style name="Theme.Remote.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">@color/light_background</item>
+        <item name="android:windowBackground">@color/light_background</item>
+        <item name="android:statusBarColor">@color/light_background</item>
+        <item name="android:navigationBarColor">@color/light_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/light_accent</item>
+        <item name="android:colorControlActivated">@color/light_accent</item>
+        <item name="android:textColorPrimary">@color/light_text</item>
+        <item name="android:textColorSecondary">@color/light_text_dim</item>
+        <item name="remoteBackground">@color/light_background</item>
+        <item name="remoteSurface">@color/light_surface</item>
+        <item name="remoteText">@color/light_text</item>
+        <item name="remoteTextDim">@color/light_text_dim</item>
+        <item name="remoteAccent">@color/light_accent</item>
+        <item name="remoteOnAccent">@color/light_on_accent</item>
+        <item name="remoteConfirmed">@color/light_confirmed</item>
+        <item name="remoteEstimate">@color/light_estimate</item>
+        <item name="remoteWarning">@color/light_warning</item>
+    </style>
+
+    <!-- The styles named Remote.Something take this one as their parent by their name. -->
+    <style name="Remote" />
+
+    <!-- A button to be found at arm's length in a dark room: tall, wide and plainly worded. -->
+    <style name="Remote.Button" parent="android:Widget.Material.Button">
+        <item name="android:minHeight">60dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+    </style>
+
+    <style name="Remote.Button.Main" parent="Remote.Button">
+        <item name="android:backgroundTint">?attr/remoteAccent</item>
+        <item name="android:textColor">?attr/remoteOnAccent</item>
+    </style>
+
+    <style name="Remote.Heading">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/remoteTextDim</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <style name="Remote.Body">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">?attr/remoteText</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <style name="Remote.Title">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">?attr/remoteText</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- The colors of a look. Each look, dark or light, gives every one. -->
+    <attr name="remoteBackground" format="color" />
+    <attr name="remoteSurface" format="color" />
+    <attr name="remoteText" format="color" />
+    <attr name="remoteTextDim" format="color" />
+    <attr name="remoteAccent" format="color" />
+    <attr name="remoteOnAccent" format="color" />
+    <!-- A format RateCue confirms, as RateCue shows it in green. -->
+    <attr name="remoteConfirmed" format="color" />
+    <!-- A format RateCue gives as an estimate, as RateCue shows it in amber. -->
+    <attr name="remoteEstimate" format="color" />
+    <attr name="remoteWarning" format="color" />
+</resources>

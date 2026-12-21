@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A play mark inside a ring, with the two strokes of the sign RateCue puts before an estimate. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30 a24,24 0 1,0 0.01,0 Z"
+        android:strokeColor="@color/launcher_mark"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="@color/launcher_mark"
+        android:pathData="M48,43 L66,54 L48,65 Z" />
+</vector>
