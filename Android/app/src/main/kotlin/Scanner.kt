@@ -107,6 +107,12 @@ class Scanner(
                 Camera.getCameraInfo(id, info)
                 val opened = Camera.open(id)
                 camera = opened
+                // A camera that stops by itself, or whose service ends, is said to have failed:
+                // the person is not left looking at a still picture.
+                opened.setErrorCallback { _, _ ->
+                    release()
+                    main.post { if (!stopped) failed() }
+                }
                 val settings = opened.parameters
                 // About 1280 by 720: enough to read a code off a screen, and quick on an old phone.
                 val size = settings.supportedPreviewSizes.minByOrNull { Math.abs(it.width * it.height - 1280 * 720) }

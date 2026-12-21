@@ -43,7 +43,7 @@
             android:name=".PairActivity"
             android:exported="true"
             android:label="@string/pair_title"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

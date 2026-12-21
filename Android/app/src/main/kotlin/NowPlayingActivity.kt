@@ -154,8 +154,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             unpaired.visibility = View.VISIBLE
             when {
                 link == Link.Removed -> {
-                    this.link.text = Says.link(link, paired?.helper)
-                    unpairedTitle.setText(R.string.pair_again)
+                    this.link.text = ""
+                    unpairedTitle.setText(R.string.removed_title)
                     unpairedText.text = Says.link(link, paired?.helper)
                     pair.setText(R.string.pair_again)
                 }
@@ -199,6 +199,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
         title.text = track?.title.orEmpty()
         byline.text = track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty()
+        // With no track their lines are given to what says why there is none, and to the notices.
+        title.visibility = if (track == null) View.GONE else View.VISIBLE
+        byline.visibility = if (byline.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
         // With no track, the place of its picture says why there is none.
         val why = when {
@@ -238,7 +241,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             formatCertainty.visibility = View.VISIBLE
             formatNext.visibility = View.GONE
             formatDevice.visibility = View.GONE
-            format.contentDescription = getString(R.string.format_spoken, "${getString(R.string.format_none)}. $why")
+            format.contentDescription = spoken(getString(R.string.format_spoken, getString(R.string.format_none)), why)
             return
         }
         val text = given.text
@@ -252,8 +255,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                 },
             ),
         )
-        formatCertainty.text = given.certainty.orEmpty()
-        formatCertainty.visibility = if (given.certainty.isNullOrBlank()) View.GONE else View.VISIBLE
+        // While Music does not play RateCue has no format, and the line says so in place of
+        // RateCue's word for a format it could not find.
+        val certainty = Says.idleFormat(state) ?: given.certainty
+        formatCertainty.text = certainty.orEmpty()
+        formatCertainty.visibility = if (certainty.isNullOrBlank()) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
         val next = state.next?.let(FormatWords::upNext)
@@ -264,11 +270,13 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         formatDevice.visibility = if (device == null) View.GONE else View.VISIBLE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
-        val spoken = FormatWords.spoken(given) ?: given.certainty ?: getString(R.string.format_none)
-        format.contentDescription = listOfNotNull(getString(R.string.format_spoken, spoken), formatNext.text?.toString(), formatDevice.text?.toString())
-            .filter { it.isNotBlank() }
-            .joinToString(". ")
+        val said = if (text == null) getString(R.string.format_none) else getString(R.string.format_spoken, text)
+        format.contentDescription = spoken(said, certainty, formatNext.text?.toString(), formatDevice.text?.toString())
     }
+
+    /** The parts as sentences, one after another, for a screen reader. */
+    private fun spoken(vararg parts: String?): String =
+        parts.filterNotNull().map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ") + "."
 
     private fun notices(state: RemoteState?) {
         val wanted = state?.notices.orEmpty().mapNotNull { notice -> state?.let { Says.notice(notice, it) }?.let { notice to it } }

@@ -17,7 +17,7 @@ object Says {
         is Link.Looking ->
             if (link.failures == 0) "Looking for the helper…" else "${link.why ?: "The helper cannot be reached."} Looking for it…"
         is Link.Connected -> if (helper.isNullOrBlank()) "Connected." else "Connected to $helper."
-        Link.Removed -> "This handset was removed at the Mac. To use it again, pair it again."
+        Link.Removed -> "This remote was removed at the Mac. To use it again, pair it again."
         is Link.Unsupported -> {
             val theirs = if (link.helperSpeaks.isEmpty()) "another version of the protocol" else "protocol ${link.helperSpeaks.joinToString(", ")}"
             "The helper speaks $theirs and this app speaks ${Wire.VERSION}. One of the two has to be updated."
@@ -42,6 +42,16 @@ object Says {
     fun noFormat(state: RemoteState): String? = when {
         !state.format.available -> "RateCue is not running on the Mac, or its status is more than five seconds old. Without it there is no format to show."
         else -> null
+    }
+
+    /**
+     * What to say where RateCue runs and its status has no format because Music is not playing.
+     * Null while Music plays: a format RateCue could not find then is said in RateCue's own words.
+     */
+    fun idleFormat(state: RemoteState): String? = when {
+        !state.format.available || state.format.text != null -> null
+        state.music.player == Player.Playing -> null
+        else -> "RateCue gives a format while a track plays."
     }
 
     /** True for a notice that is about Music's own volume, which the app offers to set to 100%. */

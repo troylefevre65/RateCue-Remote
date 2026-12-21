@@ -22,8 +22,9 @@
     <string name="format_device">Device: %1$s</string>
     <!-- How the format is spoken, as RateCue speaks it: its name, the format, the certainty. -->
     <string name="format_spoken">RateCue: %1$s</string>
-    <string name="set_to_full">Set to 100%%</string>
-    <string name="full_volume_title">Set Music\'s volume to 100%%?</string>
+    <!-- Neither is a pattern: each is shown as it is written. -->
+    <string name="set_to_full" formatted="false">Set to 100%</string>
+    <string name="full_volume_title" formatted="false">Set Music\'s volume to 100%?</string>
     <string name="cancel">Cancel</string>
     <string name="not_paired_title">This remote is not paired</string>
     <string name="not_paired_text">RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin.</string>
@@ -31,6 +32,7 @@
     <string name="unreadable_text">This phone\'s key store no longer gives the key that kept this remote\'s token. Pair it again.</string>
     <string name="pair">Pair with the helper</string>
     <string name="pair_again">Pair again</string>
+    <string name="removed_title">This remote was removed</string>
 
     <!-- Pairing -->
     <string name="pair_title">Pair with the helper</string>

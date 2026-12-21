@@ -104,7 +104,7 @@ class PlaceTests {
         assertEquals("The helper has stopped. Looking for it…", Says.link(Link.Looking(1, "The helper has stopped."), "Hi-Fi Mac"))
         assertEquals("Connected to Hi-Fi Mac.", Says.link(Link.Connected("0.2.0"), "Hi-Fi Mac"))
         assertEquals("Connected.", Says.link(Link.Connected("0.2.0"), null))
-        assertTrue(Says.link(Link.Removed, "Hi-Fi Mac").startsWith("This handset was removed at the Mac."))
+        assertTrue(Says.link(Link.Removed, "Hi-Fi Mac").startsWith("This remote was removed at the Mac."))
         assertEquals(
             "The helper speaks protocol 1, 2 and this app speaks 0. One of the two has to be updated.",
             Says.link(Link.Unsupported(listOf(1, 2)), "Hi-Fi Mac"),
@@ -122,6 +122,18 @@ class PlaceTests {
 
         assertNull(Says.noFormat(state()))
         assertTrue(Says.noFormat(state(format = false))!!.startsWith("RateCue is not running on the Mac, or its status is more than five seconds old."))
+    }
+
+    @Test
+    fun aFormatThatIsAbsentBecauseMusicIsNotPlayingIsSaidToBeThat() {
+        // RateCue runs and gives no format: while Music plays, RateCue's own words say why.
+        assertNull(Says.idleFormat(state()))
+        assertEquals("RateCue gives a format while a track plays.", Says.idleFormat(state(player = Player.Paused)))
+        assertEquals("RateCue gives a format while a track plays.", Says.idleFormat(state(player = Player.Stopped, track = false)))
+        // RateCue not running is said in another place, and a format that is there needs no reason.
+        assertNull(Says.idleFormat(state(player = Player.Paused, format = false)))
+        val given = state(player = Player.Paused).let { it.copy(format = it.format.copy(text = "96 kHz / 24-bit")) }
+        assertNull(Says.idleFormat(given))
     }
 
     @Test

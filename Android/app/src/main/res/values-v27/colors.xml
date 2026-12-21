@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- From Android 8.1 the navigation bar can have dark buttons, so the light look has a light bar. -->
+<resources>
+    <color name="light_navigation_bar">@color/light_background</color>
+</resources>
