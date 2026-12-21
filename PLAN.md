@@ -194,6 +194,7 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **Paused, the app showed RateCue's "Unknown source format",** which reads as a fault. RateCue has a format only while a track plays, and the app now says that.
 - **The helper answers `musicTimeout` at 10 seconds, and the app gave up at 10 too.** It now waits 13, so that the helper's answer is the one shown.
 - **On Android 17 the space at the sides of Now Playing was lost** to the room for the system's bars.
+- **With the phone on its side the format was cut off.** Now Playing has a second arrangement for that: the track, the format and the notices at the left, the picture and the transport at the right.
 
 Not done, and why the milestone is open:
 

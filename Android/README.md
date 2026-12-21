@@ -83,7 +83,12 @@ On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the st
 - **Both looks,** and the token found sealed in the app's storage.
 - **The camera failing** under the scanner is said, and the typed code offered. The emulator's own camera service crashes when its picture is asked for, which is how this was seen.
 
-On an emulator of Android 17, 1080 by 2400, where the app is drawn under the system's bars: pairing by the link, Now Playing with a notice, Settings, and both looks.
+On an emulator of Android 17, 1080 by 2400, where the app is drawn under the system's bars: pairing by the link, Now Playing with a notice, Settings, and both looks. There too:
+
+- **The screen turned off** and the handset leaves the helper; turned on, it says hello again.
+- **The network taken away** and the screen is emptied and says the helper cannot be reached; given back, the app was connected again about four seconds later.
+- **The phone turned on its side,** where the track, the format and the notices are at the left and the picture and the transport at the right.
+- **Larger text,** at 1.3 times, with the format and the transport still on the screen.
 
 65 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 3 that read a drawn QR code from a camera frame.
 
