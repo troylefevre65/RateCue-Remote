@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The position in the track: a thin line under the picture, the time gone at its start and
-     the time left at its end. -->
+<!-- The position in the track: a thin line under the picture, and under that the time gone at
+     its start, the time left at its end, and between them the format in its small place.
+     layout-land has the two times alone, and the format with the track's words. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <SeekBar
@@ -17,26 +18,42 @@
         android:progressTint="?attr/remoteText"
         android:thumbTint="?attr/remoteText" />
 
+    <!-- The times have the same width, so that the format is in the middle of the screen. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-6dp"
+        android:layout_marginTop="-10dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/elapsed"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:importantForAccessibility="no"
+            android:minWidth="52dp"
             android:textColor="?attr/remoteTextDim"
             android:textSize="13sp" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <include
+                layout="@layout/now_playing_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_gravity="center_horizontal" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/length"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:gravity="end"
             android:importantForAccessibility="no"
+            android:minWidth="52dp"
             android:textColor="?attr/remoteTextDim"
             android:textSize="13sp" />
     </LinearLayout>

@@ -5,8 +5,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -46,8 +48,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var back: ImageButton
     private lateinit var play: ImageButton
     private lateinit var next: ImageButton
-    private lateinit var format: View
-    private lateinit var formatText: TextView
+    private lateinit var format: TextView
+    private lateinit var formatDetails: View
     private lateinit var formatCertainty: TextView
     private lateinit var formatNext: TextView
     private lateinit var formatDevice: TextView
@@ -58,6 +60,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
     private var artworkDrawnBack = false
+
+    /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
+    private var detailsAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -83,7 +88,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         play = findViewById(R.id.play)
         next = findViewById(R.id.next)
         format = findViewById(R.id.format)
-        formatText = findViewById(R.id.format_text)
+        formatDetails = findViewById(R.id.format_details)
         formatCertainty = findViewById(R.id.format_certainty)
         formatNext = findViewById(R.id.format_next)
         formatDevice = findViewById(R.id.format_device)
@@ -91,6 +96,15 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+        detailsAsked = savedInstanceState?.getBoolean(DETAILS) == true
+        // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
+        val showOrHide = View.OnClickListener {
+            detailsAsked = !detailsAsked
+            (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+            format(controller.state)
+        }
+        format.setOnClickListener(showOrHide)
+        formatDetails.setOnClickListener(showOrHide)
         back.setOnClickListener { controller.transport(TransportAction.Back) }
         next.setOnClickListener { controller.transport(TransportAction.Next) }
         play.setOnClickListener {
@@ -117,6 +131,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                 controller.seek(duration * bar.progress / POSITION_STEPS)
             }
         })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(DETAILS, detailsAsked)
     }
 
     override fun onStart() {
@@ -230,30 +249,33 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     }
 
     /**
-     * The format is RateCue's. Its text and its certainty are shown as they came. When RateCue
-     * gave none, none is shown, and the place says why.
+     * The format is RateCue's. Its text and its certainty are shown as they came: the format in
+     * its small place, and the rest when it is tapped. When RateCue gave none, none is shown, and
+     * why is said without a tap.
      */
     private fun format(state: RemoteState?) {
         if (state == null) {
             format.visibility = View.GONE
+            formatDetails.visibility = View.GONE
             return
         }
         format.visibility = View.VISIBLE
         val given = state.format
         val why = Says.noFormat(state)
         if (why != null) {
-            formatText.setText(R.string.format_none)
-            formatText.setTextColor(color(R.attr.remoteTextDim))
+            format.setText(R.string.format_none)
+            format.setTextColor(color(R.attr.remoteTextDim))
             formatCertainty.text = why
             formatCertainty.visibility = View.VISIBLE
             formatNext.visibility = View.GONE
             formatDevice.visibility = View.GONE
+            formatDetails.visibility = View.VISIBLE
             format.contentDescription = spoken(getString(R.string.format_spoken, getString(R.string.format_none)), why)
             return
         }
         val text = given.text
-        formatText.text = text ?: getString(R.string.format_dash)
-        formatText.setTextColor(
+        format.text = text ?: getString(R.string.format_dash)
+        format.setTextColor(
             color(
                 when {
                     text == null -> R.attr.remoteTextDim
@@ -275,6 +297,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         val device = state.device?.let(FormatWords::device)
         formatDevice.text = device?.let { getString(R.string.format_device, it) }
         formatDevice.visibility = if (device == null) View.GONE else View.VISIBLE
+        val more = !certainty.isNullOrBlank() || next != null || device != null
+        formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
         val said = if (text == null) getString(R.string.format_none) else getString(R.string.format_spoken, text)
@@ -340,6 +364,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     }
 
     private companion object {
+        const val DETAILS = "details"
         const val POSITION_STEPS = 1_000
         const val TICK_EVERY = 500L
 
