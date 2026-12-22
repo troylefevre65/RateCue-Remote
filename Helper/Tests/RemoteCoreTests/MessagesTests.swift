@@ -21,9 +21,9 @@ import Testing
         #expect(try request(#"{"type":"search","id":4,"text":"take five","scope":"catalog","kind":"songs","limit":25}"#).request == .search(text: "take five", scope: .catalog, kind: .songs, limit: 25))
         #expect(try request(#"{"type":"album","id":5,"album":{"source":"catalog","albumId":193085545}}"#).request == .album(.catalog(albumID: 193085545, trackID: nil)))
         #expect(try request(#"{"type":"playlists","id":6}"#).request == .playlists)
-        #expect(try request(#"{"type":"play","id":7,"item":{"source":"catalog","albumId":193085545,"trackId":193085790}}"#).request == .play(.catalog(albumID: 193085545, trackID: 193085790)))
-        #expect(try request(#"{"type":"play","id":7,"item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#).request == .play(.library(persistentID: "D1713CFD2CF13A31")))
-        #expect(try request(#"{"type":"play","id":7,"item":{"source":"playlist","playlistId":"00000000000000AB"}}"#).request == .play(.playlist(persistentID: "00000000000000AB")))
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"catalog","albumId":193085545,"trackId":193085790}}"#).request == .play(.catalog(albumID: 193085545, trackID: 193085790), shuffled: false))
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#).request == .play(.library(persistentID: "D1713CFD2CF13A31"), shuffled: false))
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"playlist","playlistId":"00000000000000AB"}}"#).request == .play(.playlist(persistentID: "00000000000000AB"), shuffled: false))
         #expect(try request(#"{"type":"artwork","id":8,"ref":"track-13976","size":300}"#).request == .artwork(ref: "track-13976", size: 300))
         #expect(try request(#"{"type":"musicVolume","id":9,"percent":100}"#).request == .musicVolume(100))
         #expect(try request(#"{"type":"state","id":42,"aFieldOfALaterVersion":true}"#).id == 42)
@@ -60,7 +60,7 @@ import Testing
         #expect(refusal(#"{"type":"play","id":7,"item":{"source":"librarySet","artist":"Miles Davis","album":"Kind of Blue"}}"#)?.error.code == .badRequest)
         // A playlist is played from one of its tracks, by the track and its place.
         #expect(try request(#"{"type":"play","id":7,"item":{"source":"playlistTrack","playlistId":"00000000000000AB","libraryId":"D1713CFD2CF13A31","index":3}}"#).request
-            == .play(.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 3)))
+            == .play(.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 3), shuffled: false))
         #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "D1713CFD2CF13A31"]) == nil)
         #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "D1713CFD2CF13A31", "index": 0]) == nil)
         #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "d1713cfd2cf13a31", "index": 1]) == nil)
@@ -71,6 +71,58 @@ import Testing
         #expect(ItemReference(json: ["source": "librarySet", "album": String(repeating: "a", count: 301)]) == nil)
         #expect(ItemReference(json: ["source": "librarySet", "album": String(repeating: "a", count: 300)]) != nil)
         #expect(ItemReference(json: ["source": "librarySet", "station": "ra.1"]) == nil)
+    }
+
+    @Test func playNextIsARequestOfItsOwnAndTakesOneTrack() throws {
+        #expect(try request(#"{"type":"playNext","id":31,"item":{"source":"catalog","albumId":193085545,"trackId":193085790}}"#).request
+            == .playNext(.catalog(albumID: 193085545, trackID: 193085790)))
+        #expect(try request(#"{"type":"playNext","id":31,"item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#).request
+            == .playNext(.library(persistentID: "D1713CFD2CF13A31")))
+        // A track of a playlist is taken as the track alone, and its place in the playlist is not used.
+        let track = #"{"source":"playlistTrack","playlistId":"00000000000000AB","libraryId":"D1713CFD2CF13A31","index":3}"#
+        #expect(try request(#"{"type":"playNext","id":31,"item":\#(track)}"#).request
+            == .playNext(.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 3)))
+        // An album, a playlist and a part of the library are more than one track, and are refused.
+        let words = "playNext needs one track: a song from a result, or a track of an album or of a playlist."
+        for item in [
+            #"{"source":"catalog","albumId":193085545}"#, #"{"source":"playlist","playlistId":"00000000000000AB"}"#,
+            #"{"source":"librarySet","artist":"Miles Davis"}"#, #""Take Five""#
+        ] {
+            let refused = refusal(#"{"type":"playNext","id":31,"item":\#(item)}"#)
+            #expect(refused?.id == 31)
+            #expect(refused?.error == RemoteError(.badRequest, words))
+        }
+        #expect(refusal(#"{"type":"playNext","id":31}"#)?.error.code == .badRequest)
+        // It is not a word of `play`: a helper built before it would pass a word over and play the track at once.
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"library","libraryId":"D1713CFD2CF13A31"},"next":true}"#).request
+            == .play(.library(persistentID: "D1713CFD2CF13A31"), shuffled: false))
+    }
+
+    @Test func shuffleIsARequestOfItsOwnAndSoIsAPlaylistPlayedShuffled() throws {
+        #expect(try request(#"{"type":"shuffle","id":7,"on":true}"#).request == .shuffle(true))
+        #expect(try request(#"{"type":"shuffle","id":7,"on":false}"#).request == .shuffle(false))
+        #expect(refusal(#"{"type":"shuffle","id":7}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"shuffle","id":7,"on":1}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"shuffle","id":7,"on":"true"}"#)?.id == 7)
+
+        let evening = ItemReference.playlist(persistentID: "00000000000000AB")
+        let item = #""item":{"source":"playlist","playlistId":"00000000000000AB"}"#
+        #expect(try request(#"{"type":"playShuffled","id":41,\#(item)}"#).request == .play(evening, shuffled: true))
+        // Every `play` is in its order, whatever else it carries.
+        #expect(try request(#"{"type":"play","id":7,\#(item)}"#).request == .play(evening, shuffled: false))
+        #expect(try request(#"{"type":"play","id":7,\#(item),"shuffle":true}"#).request == .play(evening, shuffled: false))
+        // A playlist is what is shuffled: a track, an album and a part of the library are refused.
+        let words = RemoteError(.badRequest, "playShuffled needs the reference of a playlist.")
+        for other in [
+            #"{"source":"playlistTrack","playlistId":"00000000000000AB","libraryId":"D1713CFD2CF13A31","index":3}"#,
+            #"{"source":"library","libraryId":"D1713CFD2CF13A31"}"#, #"{"source":"catalog","albumId":193085545}"#,
+            #"{"source":"librarySet","album":"Kind of Blue"}"#
+        ] {
+            let refused = refusal(#"{"type":"playShuffled","id":41,"item":\#(other)}"#)
+            #expect(refused?.id == 41)
+            #expect(refused?.error == words)
+        }
+        #expect(refusal(#"{"type":"playShuffled","id":41}"#)?.error == words)
     }
 
     @Test func searchHasDefaultsAndLimits() throws {

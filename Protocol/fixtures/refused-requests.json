@@ -129,6 +129,66 @@
       "libraryId": "D1713CFD2CF13A31"
     }
   },
+  "shuffleWithoutOn": {
+    "type": "shuffle",
+    "id": 7
+  },
+  "shuffleOnAsANumber": {
+    "type": "shuffle",
+    "id": 7,
+    "on": 1
+  },
+  "playShuffledWithoutAnItem": {
+    "type": "playShuffled",
+    "id": 7
+  },
+  "playShuffledOfAnAlbum": {
+    "type": "playShuffled",
+    "id": 7,
+    "item": {
+      "source": "catalog",
+      "albumId": 193085545
+    }
+  },
+  "playShuffledOfATrack": {
+    "type": "playShuffled",
+    "id": 7,
+    "item": {
+      "source": "playlistTrack",
+      "playlistId": "00000000000000AB",
+      "libraryId": "D1713CFD2CF13A31",
+      "index": 3
+    }
+  },
+  "playNextWithoutAnItem": {
+    "type": "playNext",
+    "id": 1
+  },
+  "playNextOfAnAlbum": {
+    "type": "playNext",
+    "id": 1,
+    "item": {
+      "source": "catalog",
+      "albumId": 193085545
+    }
+  },
+  "playNextOfAPlaylist": {
+    "type": "playNext",
+    "id": 1,
+    "item": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    }
+  },
+  "playNextOfAPartOfTheLibrary": {
+    "type": "playNext",
+    "id": 1,
+    "item": {
+      "source": "librarySet",
+      "artist": "Miles Davis",
+      "album": "Kind of Blue"
+    }
+  },
   "volumeAbove100": {
     "type": "musicVolume",
     "id": 7,

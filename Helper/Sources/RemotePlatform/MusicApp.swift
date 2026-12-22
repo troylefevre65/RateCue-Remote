@@ -7,6 +7,10 @@ import RemoteCore
 /// Music, through its scripting interface. Every command sent is one of Music's scripting
 /// dictionary. Music is never started from here: a command for a Music that is not running fails.
 ///
+/// `playNext` is the one thing done besides: Music's scripting has no command for its queue, so
+/// the track is shown in Music's window by the scripting, and Play Next is chosen for it there, by
+/// `MusicWindow`.
+///
 /// Text from a handset is never put into AppleScript source. The script below is fixed, and what a
 /// handset sent reaches it as a parameter of one of its handlers.
 ///
@@ -52,15 +56,16 @@ public final class MusicApp: MusicControlling {
         guard reply.numberOfItems >= 2, let stateText = reply.atIndex(1)?.stringValue else { throw MusicError.unreadableReply }
         let state = PlayerState(rawValue: stateText) ?? .other
         let volume = reply.atIndex(2).map { Int($0.int32Value) }
-        guard reply.numberOfItems >= 10, let title = reply.atIndex(4)?.stringValue else {
-            return NowPlaying(state: state, volume: volume)
+        let shuffle = reply.atIndex(3).flatMap(Self.flag)
+        guard reply.numberOfItems >= 11, let title = reply.atIndex(5)?.stringValue else {
+            return NowPlaying(state: state, volume: volume, shuffle: shuffle)
         }
         let track = TrackInfo(
-            title: title, artist: reply.atIndex(5)?.stringValue ?? "", album: reply.atIndex(6)?.stringValue ?? "",
-            duration: reply.atIndex(7).flatMap(Self.number), databaseID: Int(reply.atIndex(8)?.int32Value ?? 0),
-            persistentID: reply.atIndex(9)?.stringValue ?? "", fromCatalog: reply.atIndex(10)?.stringValue == "URL track"
+            title: title, artist: reply.atIndex(6)?.stringValue ?? "", album: reply.atIndex(7)?.stringValue ?? "",
+            duration: reply.atIndex(8).flatMap(Self.number), databaseID: Int(reply.atIndex(9)?.int32Value ?? 0),
+            persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: reply.atIndex(11)?.stringValue == "URL track"
         )
-        return NowPlaying(state: state, position: reply.atIndex(3).flatMap(Self.number), track: track, volume: volume)
+        return NowPlaying(state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle)
     }
 
     public func openLocation(_ link: MusicLink) throws { try call("openlink", [.init(string: link.text)]) }
@@ -75,6 +80,40 @@ public final class MusicApp: MusicControlling {
 
     public func setVolume(_ percent: Int) throws {
         try call("setvolume", [.init(int32: Int32(min(max(percent, 0), 100)))])
+    }
+
+    public func setShuffle(_ on: Bool) throws { try call("setshuffle", [.init(boolean: on)]) }
+
+    /// True once macOS has been asked, in this run, to list the program under Accessibility.
+    private var askedForTheWindow = false
+
+    public func playNext(_ item: NextItem) throws {
+        guard MusicWindow.isAllowed else {
+            // macOS is asked once in each run to put the program in its list, where it can be allowed.
+            if !askedForTheWindow {
+                askedForTheWindow = true
+                MusicWindow.askToBeAllowed()
+            }
+            throw MusicError.windowNotAllowed
+        }
+        guard isRunning, let pid = follower.processID else { throw MusicError.notRunning }
+        let window = MusicWindow(processIdentifier: pid)
+        try window.checkAccess()
+        // Music shows the track, selected, and says what it is called.
+        let title: String
+        switch item {
+        case let .catalog(link, chosen):
+            try openLocation(link)
+            title = chosen
+        case let .library(persistentID):
+            guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
+            title = try call("revealtrack", [.init(string: persistentID)]).stringValue ?? ""
+        case let .playlistTrack(playlistID, trackID):
+            guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID) else { throw MusicError.unreadableReply }
+            title = try call("revealplaylisttrack", [.init(string: playlistID), .init(string: trackID)]).stringValue ?? ""
+        }
+        guard !title.isEmpty else { throw MusicError.window("The track has no title to find it by in Music's window.") }
+        try window.choosePlayNext(forRowTitled: title, activate: { try self.call("activatemusic") })
     }
 
     public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
@@ -239,12 +278,18 @@ public final class MusicApp: MusicControlling {
                 with timeout of 10 seconds
                     set theState to (player state as text)
                     set theVolume to sound volume
+                    set theShuffle to missing value
                     try
-                        set t to current track
-                        return {theState, theVolume, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text)}
+                        set theShuffle to shuffle enabled
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                        return {theState, theVolume}
+                    end try
+                    try
+                        set t to current track
+                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text)}
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return {theState, theVolume, theShuffle}
                     end try
                 end timeout
             end tell
@@ -339,6 +384,47 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end setvolume
+
+        on setshuffle(theFlag)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set shuffle enabled to theFlag
+                end timeout
+            end tell
+        end setshuffle
+
+        on activatemusic()
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    activate
+                end timeout
+            end tell
+        end activatemusic
+
+        on revealtrack(theID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set t to (first track of library playlist 1 whose persistent ID is theID)
+                    reveal t
+                    return name of t
+                end timeout
+            end tell
+        end revealtrack
+
+        on revealplaylisttrack(thePlaylistID, theTrackID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set p to (first user playlist whose persistent ID is thePlaylistID)
+                    set t to (first track of p whose persistent ID is theTrackID)
+                    reveal t
+                    return name of t
+                end timeout
+            end tell
+        end revealplaylisttrack
 
         on searchlibrary(theText, theLimit)
             ensure()
@@ -562,6 +648,16 @@ public final class MusicApp: MusicControlling {
         switch descriptor.descriptorType {
         case typeNull, typeType: nil
         default: descriptor.stringValue
+        }
+    }
+
+    /// True or false. Nil for anything else, `missing value` among it.
+    private static func flag(_ descriptor: NSAppleEventDescriptor) -> Bool? {
+        switch descriptor.descriptorType {
+        case typeTrue: true
+        case typeFalse: false
+        case typeBoolean: descriptor.booleanValue
+        default: nil
         }
     }
 

@@ -9,6 +9,8 @@ public struct RemoteState: Equatable, Sendable {
         public var allowed: Bool
         public var player: PlayerState
         public var volume: Int?
+        /// True while Music's shuffle is on. Nil when Music was not read.
+        public var shuffle: Bool?
     }
 
     public struct Track: Equatable, Sendable {
@@ -74,6 +76,7 @@ public struct RemoteState: Equatable, Sendable {
     public var json: [String: Any] {
         var music: [String: Any] = ["running": self.music.running, "allowed": self.music.allowed, "player": self.music.player.rawValue]
         if let volume = self.music.volume { music["volume"] = volume }
+        if let shuffle = self.music.shuffle { music["shuffle"] = shuffle }
         var state: [String: Any] = ["at": Messages.stamp(at), "music": music, "notices": notices]
         if let track {
             var fields: [String: Any] = [
@@ -128,6 +131,7 @@ public enum StateBuilder {
             playing = now
             musicState.player = now.state
             musicState.volume = now.volume
+            musicState.shuffle = now.shuffle
         case .failure(.notRunning): musicState.running = false
         case .failure(.notAllowed): musicState.allowed = false
         case .failure: notices.append("musicNotAnswering")
@@ -183,12 +187,14 @@ public enum MusicFitness {
 
     /// Throws the protocol's error when Music is in one of the two states. For the second it sends
     /// stop once first: a Music that is merely paused with nothing loaded then reads as stopped.
-    public static func check(_ music: any MusicControlling) throws {
+    /// It returns what Music said of itself, so that whoever asked need not ask again.
+    @discardableResult
+    public static func check(_ music: any MusicControlling) throws -> NowPlaying {
         var now = try music.nowPlaying()
         if now.volume == 0 {
             throw RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
         }
-        guard looksStuck(now) else { return }
+        guard looksStuck(now) else { return now }
         try music.stop()
         now = try music.nowPlaying()
         if looksStuck(now) {
@@ -197,5 +203,6 @@ public enum MusicFitness {
                 "Music is paused with nothing loaded and does not act on play. In the trials, playing a track of the library in Music itself brought it back."
             )
         }
+        return now
     }
 }

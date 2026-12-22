@@ -42,12 +42,15 @@ public struct NowPlaying: Codable, Equatable, Sendable {
     public let track: TrackInfo?
     /// Music's own volume, 0 to 100. Nil when it was not read.
     public let volume: Int?
+    /// True while Music's shuffle is on. Nil when it was not read.
+    public let shuffle: Bool?
 
-    public init(state: PlayerState, position: Double? = nil, track: TrackInfo? = nil, volume: Int? = nil) {
+    public init(state: PlayerState, position: Double? = nil, track: TrackInfo? = nil, volume: Int? = nil, shuffle: Bool? = nil) {
         self.state = state
         self.position = position
         self.track = track
         self.volume = volume
+        self.shuffle = shuffle
     }
 }
 
@@ -85,6 +88,14 @@ public enum MusicError: Error, Equatable, CustomStringConvertible, Sendable {
     case timedOut
     case failed(number: Int, message: String)
     case unreadableReply
+    /// macOS has not let this program work Music's window: it has not been given the access that
+    /// macOS calls Accessibility.
+    case windowNotAllowed
+    /// The access is given, and macOS refuses the program Music's window all the same. macOS 27.3
+    /// does so while its own question about the program and Music is unanswered.
+    case windowWithheld
+    /// What was to be done in Music's window could not be, in words for the screen.
+    case window(String)
 
     public var description: String {
         switch self {
@@ -93,13 +104,28 @@ public enum MusicError: Error, Equatable, CustomStringConvertible, Sendable {
         case .timedOut: "Music did not answer in time."
         case let .failed(number, message): "Music answered with error \(number): \(message)"
         case .unreadableReply: "Music's answer could not be read."
+        case .windowNotAllowed: "macOS has not let this program use Music's window."
+        case .windowWithheld: "macOS is keeping this program from Music's window."
+        case let .window(message): message
         }
     }
 }
 
+/// A track to be put after the one that plays, by how Music is made to show it.
+public enum NextItem: Equatable, Sendable {
+    /// A track of a catalog album: its link, and its title, which the row Music shows is checked against.
+    case catalog(link: MusicLink, title: String)
+    case library(persistentID: String)
+    /// A track of one of the listener's playlists. It is the track that is put next, and not the playlist.
+    case playlistTrack(playlistID: String, trackID: String)
+}
+
 /// Everything the product asks of Music. Each is one command or property of Music's scripting
 /// dictionary. Nothing here sets Music's `mute` property, and the volume is set only by `setVolume`,
-/// which the service allows for 100 alone unless the listener has turned the slider on.
+/// which the service allows for 100 alone unless the listener has turned the slider on. Music's
+/// shuffle is set only by `setShuffle`, and its repeat is never set.
+///
+/// One thing is not in the dictionary, and is done in Music's window: `playNext`.
 public protocol MusicControlling {
     func nowPlaying() throws -> NowPlaying
 
@@ -117,6 +143,13 @@ public protocol MusicControlling {
     func previousTrack() throws
     func seek(to seconds: Double) throws
     func setVolume(_ percent: Int) throws
+    /// Turns Music's shuffle on or off: its property `shuffle enabled`. What is playing goes on.
+    func setShuffle(_ on: Bool) throws
+
+    /// Puts a track after the one that plays, with Music's own Play Next. Music's scripting has no
+    /// command for its queue, so Music is made to show the track in its window, and Play Next is
+    /// chosen from the menu Music has for the track's row. What is playing goes on.
+    func playNext(_ item: NextItem) throws
 
     // The library.
     func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry]

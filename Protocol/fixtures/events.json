@@ -69,6 +69,7 @@
       "allowed" : true,
       "player" : "playing",
       "running" : true,
+      "shuffle" : false,
       "volume" : 100
     },
     "next" : {
@@ -131,6 +132,7 @@
       "allowed" : true,
       "player" : "paused",
       "running" : true,
+      "shuffle" : true,
       "volume" : 70
     },
     "notices" : [

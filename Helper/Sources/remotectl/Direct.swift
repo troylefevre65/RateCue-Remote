@@ -37,6 +37,7 @@ enum Direct {
             print("\(playing.state.rawValue): no current track")
         }
         print("Music's volume: \(playing.volume.map(String.init) ?? "not read")")
+        print("Music's shuffle: \(playing.shuffle.map { $0 ? "on" : "off" } ?? "not read")")
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
     }
 

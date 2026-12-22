@@ -340,6 +340,217 @@ import Testing
         #expect(music.sent == ["library"])
     }
 
+    // MARK: Play Next
+
+    /// A Music with an album on, as the listener has when a track is put next.
+    func musicWithAnAlbumOn() -> FakeMusic {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What", "Freddie Freeloader", "Blue in Green"]))
+        return music
+    }
+
+    @Test func aFoundTrackIsPutAfterTheOneThatPlaysAndTheListGoesOnAfterIt() throws {
+        let music = musicWithAnAlbumOn()
+        let service = MusicService(music: music, pacing: music)
+        try service.playNext(.catalog(albumID: 193085545, trackID: 3), album: Self.album, country: "us")
+        // The one thing Music is sent: no stop, no play and no skip.
+        #expect(music.sent == ["play next music://music.apple.com/us/album/193085545?i=3"])
+        #expect(music.linedUpNext == ["Take Five"])
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.title == "So What")
+        // It plays when the track that was playing is over, and the album goes on after it.
+        try music.nextTrack()
+        music.sleep(1)
+        #expect(try music.nowPlaying().track?.title == "Take Five")
+        #expect(music.linedUpNext.isEmpty)
+        try music.nextTrack()
+        music.sleep(1)
+        #expect(try music.nowPlaying().track?.title == "Freddie Freeloader")
+    }
+
+    @Test func aTrackOfTheLibraryAndOneOfAPlaylistArePutNextAsTheTrackAlone() throws {
+        let music = musicWithAnAlbumOn()
+        let service = MusicService(music: music, pacing: music)
+        try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us")
+        // Music is asked whether it has the track before its window is changed for it.
+        #expect(music.sent == ["look for library D1713CFD2CF13A31", "play next library D1713CFD2CF13A31"])
+        try service.playNext(.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 1), album: nil, country: "us")
+        #expect(music.sent.suffix(2) == ["look for playlist 00000000000000AB track 00000000000000A1", "play next playlist 00000000000000AB track 00000000000000A1"])
+        // Of two put next, the later plays first.
+        #expect(music.linedUpNext == ["So What", "Blue in Green"])
+        // A Music that is paused on a track takes one as well.
+        try music.pause()
+        try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us")
+        #expect(music.linedUpNext.count == 3)
+        #expect(try music.nowPlaying().state == .paused)
+    }
+
+    @Test func withNothingPlayingNothingIsPutNextAndMusicIsSentNothing() {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let nothing = RemoteError(.playFailed, "Nothing is playing to put it after.")
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: 3), album: Self.album, country: "us") } == nothing)
+        #expect(error { try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us") } == nothing)
+        #expect(music.sent.isEmpty)
+        #expect(music.linedUpNext.isEmpty)
+    }
+
+    @Test func whatCannotBePutNextIsRefusedBeforeMusicsWindowIsChanged() {
+        let music = musicWithAnAlbumOn()
+        let service = MusicService(music: music, pacing: music)
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: 4), album: Self.album, country: "us") }?.code == .notStreamable)
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: 99), album: Self.album, country: "us") }?.code == .badRequest)
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: 3), album: nil, country: "us") }?.code == .badRequest)
+        // More than one track: an album, a playlist, a part of the library.
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: nil), album: Self.album, country: "us") }?.code == .badRequest)
+        #expect(error { try service.playNext(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us") }?.code == .badRequest)
+        #expect(error { try service.playNext(.librarySet(LibraryScope(album: "Kind of Blue")), album: nil, country: "us") }?.code == .badRequest)
+        // A track that has left the library, and one that has left its playlist, since they were listed.
+        let gone = RemoteError(.playFailed, "Music no longer has what was chosen.")
+        #expect(error { try service.playNext(.library(persistentID: "00000000000000FF"), album: nil, country: "us") } == gone)
+        #expect(error { try service.playNext(.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000FF", index: 2), album: nil, country: "us") } == gone)
+        #expect(!music.sent.contains { $0.hasPrefix("play next") })
+        #expect(music.linedUpNext.isEmpty)
+        #expect((try? music.nowPlaying())?.track?.title == "So What")
+    }
+
+    @Test func aMacThatHasNotAllowedMusicsWindowIsSaidInWordsAndSoIsATrackThatDidNotComeUp() {
+        let music = musicWithAnAlbumOn()
+        let service = MusicService(music: music, pacing: music)
+        music.windowAllowed = false
+        let refused = error { try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us") }
+        #expect(refused?.code == .musicRefused)
+        #expect(refused?.message.contains("System & App Protection Override") == true)
+        // Given and withheld, as macOS 27.3 does while its own question waits at the Mac.
+        music.fails = .windowWithheld
+        let withheld = error { try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us") }
+        #expect(withheld?.code == .musicRefused)
+        #expect(withheld?.message.contains("may be waiting on the Mac's screen") == true)
+        music.fails = nil
+        #expect(music.linedUpNext.isEmpty)
+        // The window allowed, and the track not shown in it: Music's stand-in has no page for this link.
+        music.windowAllowed = true
+        #expect(error { try service.playNext(.catalog(albumID: 193085545, trackID: 1), album: Self.album, country: "us") }
+            == RemoteError(.playFailed, "The track did not come up in Music's window."))
+        // A Music that is not running is named as for any request.
+        music.fails = .notRunning
+        #expect(error { try service.playNext(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us") }?.code == .musicNotRunning)
+        #expect(music.linedUpNext.isEmpty)
+    }
+
+    // MARK: Shuffle
+
+    @Test func shuffleIsOneCommandAndAFailureOfMusicIsNamed() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        try service.setShuffle(true)
+        #expect(music.shuffle)
+        try service.setShuffle(false)
+        #expect(!music.shuffle)
+        #expect(music.sent == ["shuffle on", "shuffle off"])
+        music.fails = .notRunning
+        #expect(error { try service.setShuffle(true) }?.code == .musicNotRunning)
+    }
+
+    @Test func aPlaylistChosenShuffledHasShuffleTurnedOnBeforeMusicIsStopped() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true)
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        // After the question that says there is something to play, and before the stop.
+        #expect(music.sent == ["look for playlist 00000000000000AB", "shuffle on", "stop", "play playlist 00000000000000AB"])
+        #expect(result.outcome.leftOn?.title == "One of Evening")
+        #expect(music.shuffle)
+    }
+
+    @Test func aPlaylistChosenInItsOwnOrderHasShuffleTurnedOff() throws {
+        let music = music()
+        music.shuffle = true
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.played)
+        #expect(music.sent == ["look for playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB"])
+        #expect(result.outcome.leftOn?.title == "First of Evening")
+        #expect(!music.shuffle)
+    }
+
+    @Test func aChoiceThatSaysNothingOfShuffleLeavesItAndOneThatAsksForWhatMusicHasSendsNothing() throws {
+        let music = music()
+        music.shuffle = true
+        let service = MusicService(music: music, pacing: music)
+        _ = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us")
+        _ = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true)
+        #expect(!music.sent.contains { $0.hasPrefix("shuffle") })
+        #expect(music.shuffle)
+    }
+
+    @Test func aPlaylistWithNoTracksChosenShuffledChangesNothing() throws {
+        let music = music()
+        music.playlists.append(LibraryEntry(persistentID: "00000000000000EE", title: "Nothing yet", trackCount: 0))
+        music.playlistContents["00000000000000EE"] = []
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000EE"), album: nil, country: "us", shuffle: true)
+        #expect(result.outcome.failure == .emptyPlaylist)
+        // Nothing to play, so nothing is set either.
+        #expect(music.sent == ["look for playlist 00000000000000EE"])
+        #expect(!music.shuffle)
+    }
+
+    @Test func aPlaylistPlayedFromOneOfItsTracksShuffledStillBeginsWithThatTrack() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        let result = try service.play(second, album: nil, country: "us", shuffle: true)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        #expect(music.sent == [
+            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "shuffle on", "stop",
+            "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
+        ])
+    }
+
+    @Test func aCatalogTrackChosenWhileMusicIsShuffledIsReachedAndShuffleIsOnAgainAfter() throws {
+        let music = music()
+        music.shuffle = true
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.catalog(albumID: 193085545, trackID: 3), album: Self.album, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.leftOn?.title == "Take Five")
+        #expect(music.sent.first == "shuffle off")
+        #expect(music.sent.last == "shuffle on")
+        #expect(music.shuffle)
+    }
+
+    @Test func aCatalogAlbumChosenShuffledBeginsWhereMusicPicksAndOneInOrderAtItsTop() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let shuffled = try service.play(.catalog(albumID: 193085545, trackID: nil), album: Self.album, country: "us", shuffle: true)
+        #expect(shuffled.error == nil)
+        #expect(shuffled.outcome.leftOn?.title == "Not To Be Streamed")
+        #expect(music.shuffle)
+        let inOrder = try service.play(.catalog(albumID: 193085545, trackID: nil), album: Self.album, country: "us", shuffle: false)
+        #expect(inOrder.error == nil)
+        #expect(inOrder.outcome.leftOn?.title == "Blue Rondo À la Turk")
+        #expect(!music.shuffle)
+    }
+
+    @Test func theStateSaysHowMusicsShuffleStands() throws {
+        let music = music()
+        #expect(StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date()).music.shuffle == false)
+        music.shuffle = true
+        let state = StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date())
+        #expect(state.music.shuffle == true)
+        #expect((state.json["music"] as? [String: Any])?["shuffle"] as? Bool == true)
+        // A Music that was not read has no shuffle to tell, and one read by an older reading has none either.
+        let unread = StateBuilder.make(music: .failure(.timedOut), rateCue: nil, now: Date())
+        #expect((unread.json["music"] as? [String: Any])?["shuffle"] == nil)
+        let without = StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100)), rateCue: nil, now: Date())
+        #expect((without.json["music"] as? [String: Any])?["shuffle"] == nil)
+        // A change of shuffle alone is a change of the state, and so is sent.
+        #expect(!state.looksTheSame(as: StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100, shuffle: false)), rateCue: nil, now: Date())))
+    }
+
     @Test func aNewChoiceEndsTheOneUnderWay() throws {
         let music = music()
         let service = MusicService(music: music, pacing: music)

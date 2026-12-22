@@ -11,7 +11,7 @@ These are requirements, not a description of something that exists. Nothing is b
 RateCue Remote controls Apple Music on one Mac from a handset on the same home network. It has three jobs:
 
 1. **Transport.** Play, pause, skip, step back and move within a track, and show what is playing.
-2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen.
+2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen, at once or after the track that plays.
 3. **Format.** Show the sample rate and bit depth of the playing track, and of the next one when it is known, exactly as RateCue reports them.
 
 Music does all the playing. RateCue does all the reading of formats and all the setting of the DAC. The product adds a helper on the Mac and an app on the handset, and nothing else.
@@ -22,7 +22,7 @@ Non-goals:
 - **Changing the library.** No track, playlist, rating or setting in the listener's library is added, removed or edited.
 - **Setting the device.** Sample rate, bit depth and output device are RateCue's. The product does not write to any audio device.
 - **Changing RateCue.** The product reads RateCue's status. It does not change RateCue's settings or send it commands.
-- **Operating Music's window.** No Accessibility access and no clicking of Music's interface.
+- **Operating Music's window, but for one thing.** Play Next is Music's own and its scripting has no command for it, so the helper chooses it from Music's menu for a track that Music shows. Nothing else in Music's window is pressed, and nothing is typed there.
 - **Use from outside the home network.** No cloud service, no account, no relay.
 - **Other players and services.** Apple Music in the Music app only.
 - **Playing an album, an artist or a genre of the library as one.** The library is listed by artist, album, genre, composer and playlist, as iTunes Remote lists it, and a track or a playlist is played from the lists. Music's scripting plays a track or a playlist and nothing between the two. A playlist made for the purpose would change the library.
@@ -32,10 +32,10 @@ Non-goals:
 
 The helper is one program on the Hi-Fi Mac. It runs in the session of the account that runs Music, starts at login, and has no window.
 
-- **It needs one permission:** Automation, to control Music. macOS asks for it once. It asks for no Accessibility access, no log access, and no administrator rights to run.
+- **It needs one permission, and a second for Play Next.** Automation, to control Music: macOS asks for it once. The access that macOS calls Accessibility, for Music's window: the person at the Mac gives it in System Settings. Without the second the helper does everything else, and says why a track was not put next. It asks for no log access, and no administrator rights to run.
 - **It never starts Music.** A remote that asks for something while Music is not open is told so, and Music stays closed.
 - **It keeps going with nobody at the Mac.** One helper runs for an account, and a second is refused. When Music quits, is opened again, or is slow to answer, the helper says which and goes on. When the Mac wakes, the remotes that were connected are kept if they are still there. If its listener fails, the helper ends and is started again by what started it. Its log is kept under two megabytes.
-- **It talks to Music through Music's scripting interface only.** Every command it sends is one in Music's scripting dictionary.
+- **It talks to Music through Music's scripting interface, with one exception.** Every command it sends is one in Music's scripting dictionary. Play Next is not in the dictionary. For it the helper has Music show the track, through the scripting, and chooses Play Next from the menu of the track's row, through Accessibility. Music comes to the front while that menu is open.
 - **It reads RateCue's status and nothing else of RateCue's.** It trusts a status only as RateCue's own command does: written by a running RateCue, and no more than five seconds old.
 - **It keeps its questions to Music few.** Music's scripting interface answers slowly under load, and RateCue depends on it. The helper asks Music for the playing track at most once a second while Music plays and at most once every five seconds while it does not, and as often as a play sequence needs while one runs. In a 90-second test on the development Mac, a question a second left RateCue's log as it was without. A whole listening session on the Hi-Fi Mac is [still to be tried](PLAN.md#test-cases).
 - **It uses the network for two things.** It listens for paired handsets on the home network, and it sends search text to Apple's public search service. It makes no other connection. It sends no identifier, account or library content anywhere. Pictures for search results would need a third, Apple's image host, and are left out until that is decided: the picture of the playing track comes from Music.
@@ -70,11 +70,13 @@ Music offers no command that plays a catalog track by its identifier. The produc
 - **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
 - **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library. What Music plays after it is the next in Music's own order of the library, which is not known to be the album's.
 - **A playlist is played from its top, or from one of its tracks,** and goes on from there in its own order.
+- **A playlist can be played shuffled,** in an order of Music's making, from a track Music picks. The helper turns Music's shuffle on for it, through Music's scripting, and holds no order of its own. Every other choice plays in its order: when Music's shuffle is on, the helper turns it off first. That also undoes a shuffle turned on at the Mac. The handset is told how Music's shuffle stands. The helper has set it against the stand-in for Music only: what Music then plays is to be established.
 - **Music is not stopped for a choice with nothing to play.** Before the helper stops Music for a track of the library or for a playlist, it asks Music whether it still has it, and how many tracks a playlist holds. A playlist with no tracks, and a track or a playlist that has left the library, is refused, and what was playing goes on.
 - **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops: 30 seconds and 2 more for each skip, whatever Music does. No single command waits more than 10 seconds for Music.
 - **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
 - **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.
-- **After the chosen track, Music goes on as Music does.** The product does not manage the queue in the first release.
+- **A track can be put after the one that plays,** which is Music's Play Next. What plays is not touched, and what Music had lined up goes on after the track. It needs a track playing, or paused, to be put after. The helper does it in Music's window, which then shows the track, and [the protocol](PROTOCOL.md#play-next) has how. Done once by hand on the Hi-Fi Mac, the track played next and Music's list went on after it. The helper's own code for it is to be tried there.
+- **After the chosen track, Music goes on as Music does.** The product does not show Music's queue, and takes nothing out of it.
 - **Nothing is muted.** In the trials no skipped track was heard: each was still at position 0 when Music left it. Music's `mute` is never set, because setting it puts Music's volume at 0 and clearing it does not bring the volume back.
 - **Music must be fit to play.** With its volume at 0, Music does not start. And Music can be left "paused" with no current track, where every play does nothing. The helper checks for both before a sequence, says which it found, and does not send the sequence into either.
 - **Albums and library items only, in the first release.** A link to an artist's page plays nothing. A link to a radio station, and a library playlist of Apple Music's that reported no tracks, each left Music in the state above, so the product offers neither until that is understood.
@@ -116,6 +118,7 @@ The helper can start and stop music in someone's home and sends what they type t
 - **Each handset has its own key, and it can be taken away.** The Mac lists the paired handsets, 16 at most, and can remove any one. A removed handset is told so, its connections are closed, and its key is refused from then on. The helper keeps no handset's key, only the SHA-256 of each, so a reader of its files cannot act as a handset.
 - **The helper's own certificate and key are in files only its account can read,** and not in the keychain. A keychain asks the person at the Mac before a changed program may use a key, and the Hi-Fi Mac has nobody at it. So the helper's key is as safe as the account that runs it, and no safer.
 - **A handset can do only what the protocol offers.** It cannot run a command, read a file, change a setting of the Mac, of Music's library or of RateCue, or reach anything on the Mac but the helper.
+- **The access to Music's window is wide, and is used for one thing.** With it a program can read and work the interface of an application as a person would. The helper uses it on Music alone: it finds the row Music has selected and chooses Play Next from that row's menu. A handset names a track and no more, as for a track to play. On macOS 27.3 the access is given for one application at a time, and the helper is given Music only. The owner of the Mac can leave it out, and loses Play Next alone.
 - **The helper runs as the listener, never as root.** Installing it needs no administrator unless macOS asks for one to let it accept connections.
 - **What leaves the home.** Search text goes to Apple's public search service, with the country of the store. Nothing else leaves: no identifier, no account, no listening history, no library content. The handset itself needs no internet access, and may be kept on a part of the network that reaches only the helper.
 - **What is kept.** The helper keeps its certificate, the paired handsets, its settings, and a short log of its own actions for diagnosis. It keeps no history of what was played or searched. The log holds no search text.
@@ -132,6 +135,7 @@ Proposed targets, on the Hi-Fi Mac with the handset on the same Wi-Fi network. E
 | The format | The handset shows what RateCue's status shows within 1 s of the status changing, and never shows a format RateCue does not. |
 | Playing an album from a search result | Music is playing its first track within 5 s of the tap. |
 | Playing a chosen track | The chosen track is playing, checked by title, within 5 s plus 1 s for each skip. A wrong track is never left playing without the handset saying so. |
+| A track put next | Music has taken it within 5 s of the tap. The track that plays is not interrupted, and what was lined up plays after the track put next. |
 | The library | The number of tracks, streams and playlists in the library is the same after any sequence of the product's operations as before. |
 | RateCue | With the helper running, RateCue's own acceptance criteria hold as they do without it. |
 | The helper at rest | Less than 1% of one CPU core and less than 30 MB of memory, as Activity Monitor counts it, with a handset connected and Music stopped. |
