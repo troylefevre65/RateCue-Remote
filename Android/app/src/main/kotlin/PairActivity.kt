@@ -58,6 +58,13 @@ class PairActivity : Activity(), Controller.Watcher {
     private lateinit var confirmNo: Button
 
     private var scanner: Scanner? = null
+
+    /**
+     * The person asked for the camera and has neither stopped it nor had a code read. The camera
+     * is let go whenever this screen is not on show, and is taken up again when it is: a phone
+     * lifted to a screen is often turned on its side on the way, which makes the screen anew.
+     */
+    private var looking = false
     private var attempt: PairingAttempt? = null
     private var line: HelperLine? = null
     private var shownHelpers: List<Sighting> = emptyList()
@@ -91,6 +98,7 @@ class PairActivity : Activity(), Controller.Watcher {
 
         findViewById<View>(R.id.scan).setOnClickListener { scan() }
         findViewById<View>(R.id.stop_scanning).setOnClickListener {
+            looking = false
             stopScanning()
             show(choose)
         }
@@ -101,7 +109,13 @@ class PairActivity : Activity(), Controller.Watcher {
         helpers.setOnCheckedChangeListener { group, id -> chosen = (group.findViewById<View>(id)?.tag as? Sighting)?.name ?: chosen }
 
         show(choose)
+        looking = savedInstanceState?.getBoolean(LOOKING) == true
         if (savedInstanceState == null) opened(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(LOOKING, looking)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -143,6 +157,7 @@ class PairActivity : Activity(), Controller.Watcher {
         controller.watch(this)
         controller.shown()
         changed()
+        if (looking && scanner == null) scan()
     }
 
     override fun onStop() {
@@ -196,6 +211,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun startScanning() {
         say(null)
         show(scanning)
+        looking = true
         @Suppress("DEPRECATION")
         val turned = windowManager.defaultDisplay.rotation
         val scanner = Scanner(
@@ -203,12 +219,14 @@ class PairActivity : Activity(), Controller.Watcher {
             read = { text ->
                 val link = usable(text)
                 if (link != null) {
+                    looking = false
                     stopScanning()
                     pair(Endpoint(link.host, link.port, link.certificate), Proof.Secret(link.secret), found = null)
                 }
                 link != null
             },
             failed = {
+                looking = false
                 stopScanning()
                 show(choose)
                 say(getString(R.string.pair_no_camera))
@@ -343,5 +361,6 @@ class PairActivity : Activity(), Controller.Watcher {
 
     private companion object {
         const val CAMERA_ASKED = 1
+        const val LOOKING = "looking"
     }
 }

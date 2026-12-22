@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper, and have not yet met the real helper. Search from the handset is not built. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It has not yet been installed on the Hi-Fi Mac.
+The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper. The phone has paired with the real helper on the Hi-Fi Mac, the owner has started Music playing from it, and it has shown the track and its format as RateCue reports it. The week of listening that ends its milestone has not begun. Search from the handset is not built. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It was installed on the Hi-Fi Mac on Dec 22.
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
@@ -60,7 +60,7 @@ RateCueRemote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents, the license and the notice, `Trials/M1`, `Trials/M4`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/` and all of `Helper/`. `Android/` is made when it is started.
+Today there are the five documents, the license and the notice, `Trials/M1`, `Trials/M4`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) has taken it.
 
 ## What it rests on
 

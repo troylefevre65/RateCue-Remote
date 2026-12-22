@@ -157,36 +157,8 @@
                 android:text="@string/pair_address_toggle" />
         </LinearLayout>
 
-        <!-- The camera, looking for the QR code. -->
-        <LinearLayout
-            android:id="@+id/scanning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                style="@style/Remote.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/pair_scan_hint" />
-
-            <TextureView
-                android:id="@+id/camera"
-                android:layout_width="match_parent"
-                android:layout_height="360dp"
-                android:layout_marginTop="12dp"
-                android:contentDescription="@string/pair_scan_hint" />
-
-            <Button
-                android:id="@+id/stop_scanning"
-                style="@style/Remote.Button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/pair_stop_scanning" />
-        </LinearLayout>
+        <!-- The camera, looking for the QR code. Arranged another way for a phone on its side. -->
+        <include layout="@layout/pair_scanning" />
 
         <!-- Asked before a link from outside the app is used, and before a typed code's pairing is kept. -->
         <LinearLayout

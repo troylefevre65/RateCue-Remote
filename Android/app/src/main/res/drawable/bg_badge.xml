@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The format's small place on Now Playing: a pill the color of a card. It is drawn lower than
+     the place to tap, which is as tall as any other. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:attr/colorControlHighlight">
+    <item android:bottom="8dp" android:top="8dp">
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/remoteSurface" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

@@ -2,14 +2,17 @@
 package org.ratecue.remote
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkRequest
 import android.util.Base64
+import android.util.Log
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Outcome
+import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Session
@@ -82,8 +85,13 @@ class Controller(private val context: Context) : Session.Listener {
     private var running = false
     private var leaving: Timer.Pending? = null
     private var unsaying: Timer.Pending? = null
-    private var artworkOf: String? = null
-    private var artworkAsked: String? = null
+    private val pictures = PictureWatch(timer, ::askForPicture)
+
+    /** The picture last shown. [PictureWatch] says when its track is back, and it is shown again without a wait. */
+    private var lastPicture: Bitmap? = null
+
+    /** True in a build made for trying the app out. Such a build says in the phone's own log what it did about pictures. */
+    private val chatty = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -203,7 +211,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     override fun linkChanged(link: Link) {
         this.link = link
+        note { "link: ${link::class.simpleName}" }
         if (link is Link.Connected) {
+            pictures.anew()
             // The address that answered as the helper is the one to start from next time.
             val reached = whereabouts?.reached()
             val paired = pairing
@@ -221,34 +231,60 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    /** Fetches the playing track's picture when the track has changed. The old one is not shown for the new track. */
+    /** Has the playing track's picture asked for when the track has changed. The old one is not shown for the new track. */
     private fun picture() {
-        val wanted = state?.track?.artwork
-        if (wanted == null) {
-            artwork = null
-            artworkOf = null
-            artworkAsked = null
-            return
+        val track = state?.track
+        val of = track?.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) }
+        val then = pictures.track(of)
+        when (then) {
+            PictureWatch.Then.STAYS -> return
+            PictureWatch.Then.GOES -> artwork = null
+            PictureWatch.Then.RETURNS -> artwork = lastPicture
         }
-        if (wanted == artworkOf || wanted == artworkAsked) return
-        artwork = null
-        artworkOf = null
-        artworkAsked = wanted
+        note {
+            val now = state
+            when {
+                of != null && then == PictureWatch.Then.RETURNS -> "picture: the track is ${of.ref} again, and its picture is back"
+                of != null -> "picture: the track is now ${of.ref}, words ${of.copy(ref = "").hashCode()}"
+                now == null -> "picture: no state, and so no track"
+                now.track != null -> "picture: the track has no name for its picture"
+                else -> "picture: the state has no track. Music running ${now.music.running}, allowed ${now.music.allowed}, ${now.music.player}"
+            }
+        }
+    }
+
+    /** Asks the helper for a picture. [PictureWatch] says when to, and whether what comes is shown. */
+    private fun askForPicture(asking: PictureWatch.Asking) {
+        val of = asking.of
         val size = minOf(Wire.LARGEST_ARTWORK, context.resources.displayMetrics.widthPixels)
-        session.request(Request.Artwork(wanted, size)) { outcome ->
-            if (artworkAsked != wanted) return@request
-            artworkAsked = null
-            val data = (outcome as? Outcome.Done)?.reply?.artworkData
-            val picture = try {
-                data?.let { Base64.decode(it, Base64.DEFAULT) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        session.request(Request.Artwork(of.ref, size)) { outcome ->
+            val bytes = try {
+                (outcome as? Outcome.Done)?.reply?.artworkData?.let { Base64.decode(it, Base64.DEFAULT) }
             } catch (_: Exception) {
                 null
             }
-            // A track with no picture is not asked about again until the track changes.
-            if (outcome !is Outcome.Lost) artworkOf = wanted
-            artwork = picture
-            tell()
+            val picture = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            val mark = if (picture == null) null else bytes.contentHashCode()
+            val show = pictures.answered(asking, mark)
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> if (picture == null) "nothing that is a picture" else "${bytes.size} bytes, mark $mark"
+                    is Outcome.Refused -> "refused, \"${outcome.error.message}\""
+                    is Outcome.Lost -> "no answer"
+                }
+                "picture: ${of.ref}, asking ${asking.attempt + 1}: $came. ${if (show) "Shown." else "Not shown."}"
+            }
+            if (show) {
+                artwork = picture
+                lastPicture = picture
+                tell()
+            }
         }
+    }
+
+    /** Words for the phone's own log, from a build made for trying the app out, and from no other. */
+    private inline fun note(words: () -> String) {
+        if (chatty) Log.d(TAG, words())
     }
 
     private fun tell() {
@@ -256,6 +292,9 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     private companion object {
+        /** The name its lines have in the phone's log. */
+        const val TAG = "RateCueRemote"
+
         /** Long enough for one screen to give way to another, or for the phone to be turned. */
         const val LEAVE_AFTER = 1_500L
         const val SAID_FOR = 7_000L

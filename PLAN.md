@@ -250,9 +250,13 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **The app is written,** in Kotlin on the platform's own views, for Android 6.0 and later: Now Playing, pairing and settings.
 - **A stand-in for the helper was written with it,** because that PC has no Music and cannot run the helper. It speaks the protocol over TLS and pairs as the helper pairs, with a made-up Mac behind it. The app's tests read the examples in `Protocol/fixtures`, as the helper's do.
 - **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, by the typed code with the check number, and by the QR code, given to the Android 17 emulator's camera as a picture; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
-- **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open.
-- **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, the format under them, and plain marks for the transport. Nothing of Apple's is in it.
-- **65 tests pass,** 17 of them over a real encrypted connection.
+- **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open. A first cable and a front port of the PC would not carry the phone: another cable in a port at the back did.
+- **Seen working on the phone over Wi-Fi,** on Dec 22, against the stand-in: pairing by the QR code, read by the phone's own camera off the PC's screen, then Now Playing with the track, its format and the position moving. It was paired this way twice, the second time with the cable taken out.
+- **The phone has met the real helper,** on Dec 22, on the Hi-Fi Mac. It found the helper by Bonjour, was paired with it by the owner, connected, and showed the Mac's own track with its picture and the device's format from RateCue, with Music paused. Android 7.0 has TLS 1.2 and no later, and the helper takes that.
+- **It showed a track playing there,** after the owner tapped play on the phone: the track and its picture, the format with "Confirmed by Music's decoder", the next track's format marked as queued, the device's format, and the position in step with the clock.
+- **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, and plain marks for the transport. Nothing of Apple's is in it.
+- **The format is in a small rounded place that opens at a tap,** at the owner's wish on seeing the app with the real helper: the picture was to have more of the screen and the format less. The place is between the two times under the position, and holds the format in its colour. A tap shows how sure RateCue is, the next track's format and the device's.
+- **83 tests pass,** 17 of them over a real encrypted connection.
 
 **Found by running it, and changed:**
 
@@ -262,19 +266,31 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **On Android 17 the space at the sides of Now Playing was lost** to the room for the system's bars.
 - **With the phone on its side the format was cut off.** Now Playing has a second arrangement for that: the picture and the position at the left, and the track, the format, the notices and the transport at the right.
 - **On the phone itself, on its side, the back and next buttons were cut off,** which an emulator with a wider screen had hidden. The buttons have sizes of their own for that.
+- **The phone's camera did not read the QR code** when it was held a little to one side of it, though its picture of the code was large and sharp. ZXing, which the app reads the code with, takes a wrong place for the fourth corner of a code seen at a slant. The app now reads such a code its own way, with ZXing's parts. Of 3200 frames drawn on the PC, square on and at seven slants, ZXing alone read 2237 and the app reads them all.
+- **With the phone on its side the scanner's picture was taller than the screen,** and the phone had to be turned upright to pair. The scanner has a second arrangement for that.
+- **The picture did not change with the track,** which the owner saw on the phone with the real helper. The helper had given the picture of an earlier track under the new track's name, as [the helper's part](#for-the-helper-from-the-phones-first-morning-with-it) has it. The app now asks for a new track's picture three times, knows a picture by what is in it, and does not show the picture last shown for another album. That track is then without a picture.
+- **The app took the picture away and asked again each time the state came without its track,** which with the real helper was for a quarter of a second, three times in one minute at worst. A track that is gone and back now has its picture back with it, and on one connection a track is asked about three times and no more.
 
 Not done, and why the milestone is open:
 
-- **The phone over Wi-Fi.** It has reached the stand-in through its USB cable only. A first cable and a front port of the PC would not carry it: another cable in a port at the back did.
-- **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC.
-- **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it and paired: upright when the code was a quarter as wide as the picture, tilted when it was two fifths.
-- **Bonjour from the phone.** The stand-in does not announce itself.
+- **The real helper in use.** The phone has paired with it and shown a track playing with its format. The owner tapped play there and the Mac played. Pause, next, back and a new position watched from the phone to the Mac, the notices, and the helper stopped and found again have met the stand-in only.
+- **The helper's own QR code read by a camera,** which M3 left open, unless that is how the phone was paired: the way was not noted. The QR code the phone's camera is known to have read is the stand-in's.
+- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair.
 - **The week of listening.**
 
 **For the protocol, from writing its second client:**
 
 - **The typed code's check number is short of what it guards.** It is six digits worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays a typed code to the real helper could make a certificate with the same check number in little time. The QR code carries the whole fingerprint and is not open to this.
 - **`otherRateSwitcher` names no program,** so a handset can only say that there is one.
+
+#### For the helper, from the phone's first morning with it
+
+Seen from the phone on Dec 22, between 9:30 and 9:50, in the app's own log of what it asked and what came. The times are the phone's. None of it can be looked into from the PC the app is built on, and each is for a session on the Hi-Fi Mac.
+
+- **Music gives the picture of an earlier track under a new track's name.** For two tracks from different albums, each streamed from the catalog, `artwork` answered with the same 232,021 bytes, under two `ref`s, on every asking from 9:36:49 to 9:39:36. It is not the picture of the second track's album. The `ref` matched each time, so the helper's check of the track's identifier passed: it is `artwork 1 of current track` that had not caught up. For three other tracks in the same half hour the right picture came with the first asking. The app's rule keeps a known wrong picture off the screen and cannot supply the right one. A picture that goes with what plays would have to come from the helper, which for a catalog track could ask the catalog.
+- **The state comes without its track when one look at Music fails,** and with it again a quarter of a second later: at 9:37:14.997, 9:37:28.056 and 9:37:38.546, and once more some minutes before. The connection stayed up. On the phone the track's names and its picture go and come back. A state that kept the track through one failed look, or said that Music was slow and no more, would not show as a fault.
+- **An asking for the picture and a failed look at Music came together.** An `artwork` request sent at 9:37:17.97 was answered at 9:37:28.26, and one sent at 9:37:28.36 at 9:37:38.73: ten seconds each, where the others took 0.2 to 0.4. In both cases the state lost its track 0.2 seconds before the answer came. One sent at 9:40:10.5 had no answer in 13 seconds; the state lost its track 3.5 seconds after it was sent and had it back at 9:40:34.4. The track had changed twice within a second at 9:39:57. Whether asking Music for a picture holds its other answers, or both waited on the same thing, is not known, and neither is whether this has to do with the looks held at 9:15:52 and 9:16:34 in [M3](#m3-the-network). The phone asks for the picture as soon as it has a state with a track. It was asking three times for each track and again each time the track came back. It now asks three times in all.
+- **The owner heard a stutter at the start of a track,** on the hi-fi, after tapping play on the phone. Before it the phone had shown a paused track at 176.4 kHz / 24-bit with the device set to that. The track the owner was hearing, two minutes in when the phone was next looked at, was at 96 kHz / 24-bit, confirmed, with the device at that. So the device had changed between the two, and a track that changes the device as it begins is the first thing [the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for). Whether what was heard was that change is for RateCue's log on that Mac to say. The phone kept no log yet.
 
 ### M6. The Android app: search and play
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The format, as RateCue gives it, in a small place of its own. A tap shows the rest of what
+     RateCue says of it. It is spoken as one thing, with its certainty, whether the rest is shown
+     or not. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/format"
+    android:layout_width="wrap_content"
+    android:layout_height="48dp"
+    android:accessibilityLiveRegion="polite"
+    android:background="@drawable/bg_badge"
+    android:clickable="true"
+    android:ellipsize="end"
+    android:focusable="true"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center"
+    android:maxLines="1"
+    android:minWidth="64dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:textColor="?attr/remoteText"
+    android:textSize="14sp" />
