@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The camera, looking for the QR code, on a phone on its side. The camera's picture is beside the
+  words and no taller than a five-inch screen has room for: all of it has to be on the screen, or
+  a code is aimed at by the part that shows and lies half out of the picture.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scanning"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:visibility="gone">
+
+    <TextureView
+        android:id="@+id/camera"
+        android:layout_width="0dp"
+        android:layout_height="230dp"
+        android:layout_weight="2"
+        android:contentDescription="@string/pair_scan_hint"
+        android:keepScreenOn="true" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Remote.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/pair_scan_hint" />
+
+        <Button
+            android:id="@+id/stop_scanning"
+            style="@style/Remote.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/pair_stop_scanning" />
+    </LinearLayout>
+</LinearLayout>
