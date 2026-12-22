@@ -254,7 +254,8 @@ The build with Shuffle, on the phone, later that afternoon:
 - **Put on the phone over USB at 16:06 by its clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there, with its date of that morning.
 - **The phone was left asleep,** and nothing was tapped from the PC, then or after.
 - **The owner opened the app at 16:10 and tapped Shuffle,** on a playlist of 19 tracks. The PC read the screen 26 seconds after the last touch: the two buttons side by side, each with its words on one line, and the bar at the foot with the track that played and no words of a choice. The words stay a quarter of a minute, and had gone.
-- **Nothing was changed at the Mac.** The app's log had no `play` event, and the track that played went on. What the app said of it was not seen. A debug build keeps what it says of a choice in its log since then, and that build is not on the phone.
+- **Nothing was changed at the Mac.** The app's log had no `play` event, and the track that played went on. What the app said of it was not seen. A debug build keeps what it says of a choice in its log since then.
+- **That build was put on the phone at 16:23 by its clock,** at the owner's word. The file on the phone was compared with the one built, and the pairing was kept. The app was open on Now Playing, and the install closed it. Nothing had been chosen with it when this was written.
 
 174 tests pass: 131 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and the picture, 38 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
