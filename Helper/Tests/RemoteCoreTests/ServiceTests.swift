@@ -121,7 +121,15 @@ import Testing
             MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake
         ]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
-        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 2)]
+        music.playlistContents = ["00000000000000AB": [
+            LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue"),
+            LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")
+        ]]
+        music.wholeLibrary = [
+            LibraryTrack(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", trackNumber: 3),
+            LibraryTrack(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", trackNumber: 1)
+        ]
         return music
     }
 
@@ -232,6 +240,48 @@ import Testing
         #expect(result.outcome.played)
         #expect(music.sent == ["stop", "play playlist 00000000000000AB"])
         #expect(try service.playlists().map(\.title) == ["Evening"])
+    }
+
+    @Test func aPlaylistIsPlayedFromOneOfItsTracksAndCheckedByThatTrack() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let contents = try service.playlist("00000000000000AB")
+        #expect(contents.title == "Evening")
+        #expect(contents.tracks.map(\.title) == ["So What", "Blue in Green"])
+        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        let result = try service.play(second, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        // The one command, to the playlist and not to the library: the playlist goes on from there.
+        #expect(music.sent == ["playlist tracks 00000000000000AB", "stop", "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"])
+    }
+
+    @Test func whatMusicNoLongerHasIsSaidInWords() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        // A track that has left the playlist since it was listed.
+        let gone = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000FF", index: 2)
+        #expect(error { _ = try service.play(gone, album: nil, country: "us") } == RemoteError(.playFailed, "Music no longer has what was chosen."))
+        // A playlist that Music does not have.
+        #expect(error { _ = try service.playlist("00000000000000CD") }?.code == .badRequest)
+        // An error of Music's that is not that one keeps its own words.
+        music.fails = .notRunning
+        #expect(error { _ = try service.playlist("00000000000000AB") }?.code == .musicNotRunning)
+        #expect(error { _ = try service.library() }?.code == .musicNotRunning)
+    }
+
+    @Test func theLibraryIsReadWholeAndAPartOfItIsNotPlayed() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        let index = try service.library()
+        #expect(index.trackCount == 2)
+        #expect(index.page(.songs, within: LibraryScope(album: "Kind of Blue")).items.map(\.title) == ["So What", "Blue in Green"])
+        #expect(music.sent == ["library"])
+        let album = ItemReference.librarySet(LibraryScope(artist: "Miles Davis", album: "Kind of Blue"))
+        #expect(error { _ = try service.play(album, album: nil, country: "us") }?.code == .badRequest)
+        // Music was sent nothing for it: not even the stop that comes before a play.
+        #expect(music.sent == ["library"])
     }
 
     @Test func aNewChoiceEndsTheOneUnderWay() throws {

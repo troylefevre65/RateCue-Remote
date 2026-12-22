@@ -89,6 +89,7 @@ cd Helper
 swift run ratecue-remote-helper run --this-mac-only   # the helper, until Control-C, on 127.0.0.1 alone
 swift run remotectl state                    # in another window: what is playing, and RateCue's format
 swift run remotectl search take five         # search Apple Music
+swift run remotectl library albums           # the library's albums; also artists, songs, genres, composers
 swift run remotectl choose 193085545 193085790   # play that track of that album
 swift run remotectl --help
 ```

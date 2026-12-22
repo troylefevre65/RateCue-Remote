@@ -125,6 +125,64 @@
     "id": 20,
     "percent": 100
   },
+  "libraryArtists": {
+    "type": "library",
+    "id": 22,
+    "list": "artists",
+    "offset": 0,
+    "limit": 100
+  },
+  "libraryAlbumsOfAnArtist": {
+    "type": "library",
+    "id": 23,
+    "list": "albums",
+    "within": {
+      "source": "librarySet",
+      "artist": "Miles Davis"
+    },
+    "offset": 0,
+    "limit": 100
+  },
+  "librarySongsOfAnAlbum": {
+    "type": "library",
+    "id": 24,
+    "list": "songs",
+    "within": {
+      "source": "librarySet",
+      "artist": "Miles Davis",
+      "album": "Kind of Blue"
+    },
+    "offset": 0,
+    "limit": 100
+  },
+  "libraryGenresFresh": {
+    "type": "library",
+    "id": 25,
+    "list": "genres",
+    "offset": 0,
+    "limit": 100,
+    "fresh": true
+  },
+  "playlist": {
+    "type": "playlist",
+    "id": 26,
+    "playlist": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    },
+    "offset": 0,
+    "limit": 100
+  },
+  "playPlaylistTrack": {
+    "type": "play",
+    "id": 27,
+    "item": {
+      "source": "playlistTrack",
+      "playlistId": "00000000000000AB",
+      "libraryId": "D1713CFD2CF13A31",
+      "index": 2
+    }
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

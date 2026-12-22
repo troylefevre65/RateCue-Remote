@@ -89,12 +89,183 @@
       }
     }
   },
+  "libraryAlbumsOfAnArtist" : {
+    "id" : 23,
+    "library" : {
+      "items" : [
+        {
+          "artist" : "Miles Davis",
+          "item" : {
+            "album" : "Kind of Blue",
+            "artist" : "Miles Davis",
+            "source" : "librarySet"
+          },
+          "kind" : "album",
+          "title" : "Kind of Blue",
+          "trackCount" : 2,
+          "year" : 1959
+        }
+      ],
+      "list" : "albums",
+      "offset" : 0,
+      "revision" : "de94706d886f",
+      "total" : 1
+    },
+    "ok" : true
+  },
+  "libraryArtists" : {
+    "id" : 22,
+    "library" : {
+      "items" : [
+        {
+          "albumCount" : 1,
+          "artist" : "",
+          "item" : {
+            "artist" : "The Dave Brubeck Quartet",
+            "source" : "librarySet"
+          },
+          "kind" : "artist",
+          "title" : "The Dave Brubeck Quartet",
+          "trackCount" : 1
+        },
+        {
+          "albumCount" : 1,
+          "artist" : "",
+          "item" : {
+            "artist" : "Miles Davis",
+            "source" : "librarySet"
+          },
+          "kind" : "artist",
+          "title" : "Miles Davis",
+          "trackCount" : 2
+        },
+        {
+          "albumCount" : 1,
+          "artist" : "",
+          "item" : {
+            "artist" : "",
+            "source" : "librarySet"
+          },
+          "kind" : "artist",
+          "title" : "",
+          "trackCount" : 1
+        }
+      ],
+      "list" : "artists",
+      "offset" : 0,
+      "revision" : "de94706d886f",
+      "total" : 3
+    },
+    "ok" : true
+  },
+  "libraryGenres" : {
+    "id" : 25,
+    "library" : {
+      "items" : [
+        {
+          "albumCount" : 2,
+          "artist" : "",
+          "item" : {
+            "genre" : "Jazz",
+            "source" : "librarySet"
+          },
+          "kind" : "genre",
+          "title" : "Jazz",
+          "trackCount" : 3
+        }
+      ],
+      "list" : "genres",
+      "offset" : 0,
+      "revision" : "de94706d886f",
+      "total" : 1
+    },
+    "ok" : true
+  },
+  "librarySongsOfAnAlbum" : {
+    "id" : 24,
+    "library" : {
+      "items" : [
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "discNumber" : 1,
+          "duration" : 562,
+          "item" : {
+            "libraryId" : "00000000000000A1",
+            "source" : "library"
+          },
+          "kind" : "song",
+          "title" : "So What",
+          "trackNumber" : 1
+        },
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "discNumber" : 1,
+          "duration" : 337,
+          "item" : {
+            "libraryId" : "D1713CFD2CF13A31",
+            "source" : "library"
+          },
+          "kind" : "song",
+          "title" : "Blue in Green",
+          "trackNumber" : 3
+        }
+      ],
+      "list" : "songs",
+      "offset" : 0,
+      "revision" : "de94706d886f",
+      "total" : 2
+    },
+    "ok" : true
+  },
   "paired" : {
     "handset" : "5a1b2c3d",
     "helper" : "Hi-Fi Mac",
     "id" : 1,
     "ok" : true,
     "token" : "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "playlist" : {
+    "id" : 26,
+    "ok" : true,
+    "playlist" : {
+      "item" : {
+        "playlistId" : "00000000000000AB",
+        "source" : "playlist"
+      },
+      "offset" : 0,
+      "title" : "Evening",
+      "total" : 2,
+      "tracks" : [
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 562,
+          "item" : {
+            "index" : 1,
+            "libraryId" : "00000000000000A1",
+            "playlistId" : "00000000000000AB",
+            "source" : "playlistTrack"
+          },
+          "kind" : "song",
+          "title" : "So What"
+        },
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 337,
+          "item" : {
+            "index" : 2,
+            "libraryId" : "D1713CFD2CF13A31",
+            "playlistId" : "00000000000000AB",
+            "source" : "playlistTrack"
+          },
+          "kind" : "song",
+          "title" : "Blue in Green"
+        }
+      ]
+    }
   },
   "playlists" : {
     "id" : 8,

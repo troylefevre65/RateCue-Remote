@@ -29,6 +29,50 @@ import Testing
         #expect(try request(#"{"type":"state","id":42,"aFieldOfALaterVersion":true}"#).id == 42)
     }
 
+    @Test func theLibrarysListsAreAskedForByNameAndNarrowedByAReference() throws {
+        #expect(try request(#"{"type":"library","id":1,"list":"artists"}"#).request
+            == .library(list: .artists, within: LibraryScope(), offset: 0, limit: 100, fresh: false))
+        #expect(try request(#"{"type":"library","id":1,"list":"albums","within":{"source":"librarySet","artist":"Miles Davis"},"offset":100,"limit":50,"fresh":true}"#).request
+            == .library(list: .albums, within: LibraryScope(artist: "Miles Davis"), offset: 100, limit: 50, fresh: true))
+        // 200 lines at most, and never from before the first.
+        #expect(try request(#"{"type":"library","id":1,"list":"songs","offset":-5,"limit":5000}"#).request
+            == .library(list: .songs, within: LibraryScope(), offset: 0, limit: 200, fresh: false))
+        #expect(try request(#"{"type":"library","id":1,"list":"genres","within":null}"#).request
+            == .library(list: .genres, within: LibraryScope(), offset: 0, limit: 100, fresh: false))
+        for list in LibraryList.allCases {
+            #expect(try request(#"{"type":"library","id":1,"list":"\#(list.rawValue)"}"#).request
+                == .library(list: list, within: LibraryScope(), offset: 0, limit: 100, fresh: false))
+        }
+        #expect(refusal(#"{"type":"library","id":1}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"library","id":1,"list":"stations"}"#)?.error.code == .badRequest)
+        // What narrows a list is a part of the library, and nothing else.
+        #expect(refusal(#"{"type":"library","id":1,"list":"songs","within":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"library","id":1,"list":"songs","within":{"source":"librarySet"}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"library","id":1,"list":"songs","within":"Miles Davis"}"#)?.error.code == .badRequest)
+
+        #expect(try request(#"{"type":"playlist","id":2,"playlist":{"source":"playlist","playlistId":"00000000000000AB"}}"#).request
+            == .playlist(.playlist(persistentID: "00000000000000AB"), offset: 0, limit: 100, fresh: false))
+        #expect(refusal(#"{"type":"playlist","id":2,"playlist":{"source":"catalog","albumId":193085545}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"playlist","id":2}"#)?.error.code == .badRequest)
+    }
+
+    @Test func aPartOfTheLibraryIsListedAndNotPlayed() throws {
+        #expect(refusal(#"{"type":"play","id":7,"item":{"source":"librarySet","artist":"Miles Davis","album":"Kind of Blue"}}"#)?.error.code == .badRequest)
+        // A playlist is played from one of its tracks, by the track and its place.
+        #expect(try request(#"{"type":"play","id":7,"item":{"source":"playlistTrack","playlistId":"00000000000000AB","libraryId":"D1713CFD2CF13A31","index":3}}"#).request
+            == .play(.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 3)))
+        #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "D1713CFD2CF13A31"]) == nil)
+        #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "D1713CFD2CF13A31", "index": 0]) == nil)
+        #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "d1713cfd2cf13a31", "index": 1]) == nil)
+        #expect(ItemReference(json: ["source": "playlistTrack", "playlistId": "AB", "libraryId": "D1713CFD2CF13A31", "index": 1]) == nil)
+        // A name is text of 300 characters at most. An empty one is a name: what Music has none for.
+        #expect(ItemReference(json: ["source": "librarySet", "artist": ""]) == .librarySet(LibraryScope(artist: "")))
+        #expect(ItemReference(json: ["source": "librarySet", "artist": 7]) == nil)
+        #expect(ItemReference(json: ["source": "librarySet", "album": String(repeating: "a", count: 301)]) == nil)
+        #expect(ItemReference(json: ["source": "librarySet", "album": String(repeating: "a", count: 300)]) != nil)
+        #expect(ItemReference(json: ["source": "librarySet", "station": "ra.1"]) == nil)
+    }
+
     @Test func searchHasDefaultsAndLimits() throws {
         #expect(try request(#"{"type":"search","id":1,"text":"blue"}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 25))
         #expect(try request(#"{"type":"search","id":1,"text":"blue","limit":500}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 50))
@@ -69,7 +113,10 @@ import Testing
 
     @Test func aReferenceComesBackAsItWent() {
         for reference in [ItemReference.catalog(albumID: 5, trackID: nil), .catalog(albumID: 5, trackID: 9),
-                          .library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB")] {
+                          .library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB"),
+                          .playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 12),
+                          .librarySet(LibraryScope(artist: "Miles Davis", album: "Kind of Blue")),
+                          .librarySet(LibraryScope(genre: "Jazz", composer: "Miles Davis & Bill Evans"))] {
             #expect(ItemReference(json: reference.json) == reference)
         }
     }

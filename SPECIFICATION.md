@@ -11,7 +11,7 @@ These are requirements, not a description of something that exists. Nothing is b
 RateCue Remote controls Apple Music on one Mac from a handset on the same home network. It has three jobs:
 
 1. **Transport.** Play, pause, skip, step back and move within a track, and show what is playing.
-2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, and have Music play it.
+2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen.
 3. **Format.** Show the sample rate and bit depth of the playing track, and of the next one when it is known, exactly as RateCue reports them.
 
 Music does all the playing. RateCue does all the reading of formats and all the setting of the DAC. The product adds a helper on the Mac and an app on the handset, and nothing else.
@@ -25,7 +25,7 @@ Non-goals:
 - **Operating Music's window.** No Accessibility access and no clicking of Music's interface.
 - **Use from outside the home network.** No cloud service, no account, no relay.
 - **Other players and services.** Apple Music in the Music app only.
-- **A full library browser in the first release.** Search, and the listener's playlists, come first. Browsing by artist, album and genre as iTunes Remote does is later work.
+- **Playing an album, an artist or a genre of the library as one.** The library is listed by artist, album, genre, composer and playlist, as iTunes Remote lists it, and a track or a playlist is played from the lists. Music's scripting plays a track or a playlist and nothing between the two. A playlist made for the purpose would change the library.
 - **Bit-perfect claims.** A matched format is not proof that the samples are unprocessed. The product repeats RateCue's wording and adds none of its own.
 
 ## 2. The helper
@@ -68,7 +68,8 @@ Music offers no command that plays a catalog track by its identifier. The produc
 - **An album plays from its first track.** The helper hands Music a link to the album, stops Music and tells it to play. Until Music has loaded the album's page, play does nothing, so the helper sends it again until Music starts or the time allowed is up.
 - **A chosen track is reached by skipping,** one skip at a time. After each skip the helper waits until Music's current track has changed before sending the next, and it never sends skips in a burst.
 - **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
-- **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library.
+- **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library. What Music plays after it is the next in Music's own order of the library, which is not known to be the album's.
+- **A playlist is played from its top, or from one of its tracks,** and goes on from there in its own order.
 - **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops: 30 seconds and 2 more for each skip, whatever Music does. No single command waits more than 10 seconds for Music.
 - **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
 - **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.

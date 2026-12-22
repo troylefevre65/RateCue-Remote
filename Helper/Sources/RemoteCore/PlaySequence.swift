@@ -143,8 +143,9 @@ public struct PlaySequence {
         return outcome
     }
 
-    /// Plays a track or a playlist of the library directly: stop, the one play command, and a wait
-    /// for the position to move. A track is checked by its lasting identifier.
+    /// Plays a track or a playlist of the library directly, or a playlist from one of its tracks:
+    /// stop, the one play command, and a wait for the position to move. A track is checked by its
+    /// lasting identifier.
     public func runLibrary(
         _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
@@ -165,7 +166,11 @@ public struct PlaySequence {
                 try music.playLibraryTrack(persistentID: persistentID)
                 chosen = persistentID
             case let .playlist(persistentID): try music.playPlaylist(persistentID: persistentID)
+            case let .playlistTrack(playlistID, trackID, index):
+                try music.playPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
+                chosen = trackID
             case .catalog: preconditionFailure("A catalog item is played with run(_:).")
+            case .librarySet: preconditionFailure("A part of the library is listed, and not played.")
             }
             outcome.playCommands = 1
             let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in

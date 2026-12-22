@@ -77,6 +77,58 @@
       "albumId": 0
     }
   },
+  "libraryWithNoList": {
+    "type": "library",
+    "id": 7
+  },
+  "libraryOfStations": {
+    "type": "library",
+    "id": 7,
+    "list": "stations"
+  },
+  "libraryWithinATrack": {
+    "type": "library",
+    "id": 7,
+    "list": "songs",
+    "within": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31"
+    }
+  },
+  "libraryWithinNothingNamed": {
+    "type": "library",
+    "id": 7,
+    "list": "songs",
+    "within": {
+      "source": "librarySet"
+    }
+  },
+  "playlistOfTheCatalog": {
+    "type": "playlist",
+    "id": 7,
+    "playlist": {
+      "source": "catalog",
+      "albumId": 193085545
+    }
+  },
+  "playAnAlbumOfTheLibrary": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "librarySet",
+      "artist": "Miles Davis",
+      "album": "Kind of Blue"
+    }
+  },
+  "playAPlaylistTrackWithNoPlace": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "playlistTrack",
+      "playlistId": "00000000000000AB",
+      "libraryId": "D1713CFD2CF13A31"
+    }
+  },
   "volumeAbove100": {
     "type": "musicVolume",
     "id": 7,

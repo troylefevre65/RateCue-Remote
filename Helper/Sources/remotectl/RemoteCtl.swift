@@ -23,9 +23,17 @@ enum RemoteCtl {
                                              Search Apple Music's catalog, or the library.
           album <album id>                   List a catalog album's tracks.
           playlists                          List the listener's own playlists.
+          playlist <id> [--offset <n>] [--limit <n>] [--fresh]
+                                             List the tracks of one of the listener's playlists.
+          library <artists|albums|songs|genres|composers> [--artist <name>] [--album <title>]
+                  [--genre <name>] [--composer <name>] [--offset <n>] [--limit <n>] [--fresh]
+                                             List the library, or the part of it the names given narrow
+                                             it to. Each line begins with the options that open it.
           choose <album id> [<track id>]     Play a catalog album, or one track of it.
-          choose-library <id>                Play a library track by the id a library search gave.
-          choose-playlist <id>               Play one of the listener's playlists.
+          choose-library <id>                Play a library track by the id a list or a search gave.
+          choose-playlist <id> [<track id> <place>]
+                                             Play one of the listener's playlists, or play it from the
+                                             track that the playlist's list gave with that place.
           artwork <file.jpg> [--size <n>]    Save the current track's picture.
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
@@ -38,7 +46,7 @@ enum RemoteCtl {
           unpair                             Forget the helper this Mac paired with.
 
         Without the helper:
-          direct <now|search|album|play|pause|stop|next|back|counts> ...
+          direct <now|search|album|play|pause|stop|next|back|counts|library|playlist> ...
                                              Talk to Music itself, as in milestone M1.
           trial prepare <queries.json> <plan.json>
           trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>] [--items <n,n,…>]
@@ -46,6 +54,7 @@ enum RemoteCtl {
                                              moment, or the items named, and record what Music did and
                                              what RateCue's status showed of the track and the device.
 
+        `--json` prints a reply from the helper as it came, and not as lines.
         `choose`, the transport commands, `direct play` and `trial run` make Music play.
         `--country <cc>` sets the store for `direct` and `trial`, `us` by default.
         """
@@ -57,6 +66,7 @@ enum RemoteCtl {
         do {
             let country = try option("--country", in: &arguments) ?? "us"
             usePairing = flag("--paired", in: &arguments)
+            printsJSON = flag("--json", in: &arguments)
             guard let command = arguments.first else {
                 print(usage)
                 return
@@ -104,6 +114,17 @@ enum RemoteCtl {
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
             request = ["type": "album", "album": ["source": "catalog", "albumId": albumID]]
         case "playlists": request = ["type": "playlists"]
+        case "playlist":
+            let page = try pageOptions(&arguments)
+            guard let id = arguments.first else { throw Problem("playlist needs a playlist's id.") }
+            request = ["type": "playlist", "playlist": ["source": "playlist", "playlistId": id]].merging(page) { first, _ in first }
+        case "library":
+            let page = try pageOptions(&arguments)
+            let within = try partOptions(&arguments)
+            guard let list = arguments.first else { throw Problem("library needs a list: artists, albums, songs, genres or composers.") }
+            var fields: [String: Any] = ["type": "library", "list": list]
+            if !within.isEmpty { fields["within"] = within.merging(["source": "librarySet"]) { first, _ in first } }
+            request = fields.merging(page) { first, _ in first }
         case "choose":
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("choose needs an album id.") }
             var item: [String: Any] = ["source": "catalog", "albumId": albumID]
@@ -116,7 +137,13 @@ enum RemoteCtl {
             afterReply = followPlay
         case "choose-playlist":
             guard let id = arguments.first else { throw Problem("choose-playlist needs an id.") }
-            request = ["type": "play", "item": ["source": "playlist", "playlistId": id]]
+            if arguments.count >= 3, let place = Int(arguments[2]) {
+                request = ["type": "play", "item": ["source": "playlistTrack", "playlistId": id, "libraryId": arguments[1], "index": place]]
+            } else if arguments.count > 1 {
+                throw Problem("choose-playlist takes a playlist's id alone, or with a track's id and its place.")
+            } else {
+                request = ["type": "play", "item": ["source": "playlist", "playlistId": id]]
+            }
             afterReply = followPlay
         case "artwork":
             let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 600
@@ -149,6 +176,9 @@ enum RemoteCtl {
         printReply(command, reply)
         try afterReply?(reply, client)
     }
+
+    /// True when --json was given: a reply is printed as it came.
+    nonisolated(unsafe) static var printsJSON = false
 
     /// True when --paired was given: use the pairing even when a helper runs on this Mac.
     nonisolated(unsafe) static var usePairing = false
@@ -263,12 +293,23 @@ enum RemoteCtl {
     // MARK: Printing
 
     static func printReply(_ command: String, _ reply: [String: Any]) {
-        if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
+        if printsJSON {
+            printJSON(reply)
+        } else if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
             for result in results { print(line(for: result)) }
             print("\(results.count) found.")
         } else if let album = reply["album"] as? [String: Any] {
             print("\(album["title"] ?? "") | \(album["artist"] ?? "")")
             for track in album["tracks"] as? [[String: Any]] ?? [] { print("  " + line(for: track)) }
+        } else if let library = reply["library"] as? [String: Any] {
+            let items = library["items"] as? [[String: Any]] ?? []
+            for item in items { print(line(for: item)) }
+            print("\(items.count) of \(library["total"] ?? "?") \(library["list"] ?? ""), from number \((library["offset"] as? Int ?? 0) + 1). Revision \(library["revision"] ?? "?").")
+        } else if let playlist = reply["playlist"] as? [String: Any] {
+            let tracks = playlist["tracks"] as? [[String: Any]] ?? []
+            print("\(playlist["title"] ?? "")")
+            for track in tracks { print("  " + line(for: track)) }
+            print("\(tracks.count) of \(playlist["total"] ?? "?") tracks, from number \((playlist["offset"] as? Int ?? 0) + 1).")
         } else if let state = reply["state"] {
             printJSON(state)
         } else {
@@ -285,12 +326,20 @@ enum RemoteCtl {
         case "catalog": id = "album \(item["albumId"] ?? "?")" + (item["trackId"].map { " track \($0)" } ?? "")
         case "library": id = "library \(item["libraryId"] ?? "?")"
         case "playlist": id = "playlist \(item["playlistId"] ?? "?")"
+        case "playlistTrack": id = "playlist \(item["playlistId"] ?? "?") \(item["libraryId"] ?? "?") \(item["index"] ?? "?")"
+        case "librarySet":
+            // As the options that open it, so that a line can be copied into the next command.
+            id = ["artist", "album", "genre", "composer"].compactMap { key in
+                (item[key] as? String).map { "--\(key) \"\($0)\"" }
+            }.joined(separator: " ")
         default: id = "?"
         }
         var parts = ["\(result["title"] ?? "")"]
         if let artist = result["artist"] as? String, !artist.isEmpty { parts.append(artist) }
         if let album = result["album"] as? String { parts.append(album) }
         if let number = result["trackNumber"] { parts.append("no. \(number)") }
+        if let year = result["year"] { parts.append("\(year)") }
+        if let count = result["albumCount"] { parts.append("\(count) albums") }
         if let count = result["trackCount"] { parts.append("\(count) tracks") }
         if result["streamable"] as? Bool == false { parts.append("cannot be streamed") }
         return "\(id)  " + parts.joined(separator: " | ")
@@ -347,6 +396,24 @@ enum RemoteCtl {
         let value = arguments[index + 1]
         arguments.removeSubrange(index...(index + 1))
         return value
+    }
+
+    /// Removes --offset, --limit and --fresh from the arguments and returns them as a request's fields.
+    static func pageOptions(_ arguments: inout [String]) throws -> [String: Any] {
+        var fields: [String: Any] = [:]
+        if let offset = try option("--offset", in: &arguments).flatMap(Int.init) { fields["offset"] = offset }
+        if let limit = try option("--limit", in: &arguments).flatMap(Int.init) { fields["limit"] = limit }
+        if flag("--fresh", in: &arguments) { fields["fresh"] = true }
+        return fields
+    }
+
+    /// Removes --artist, --album, --genre and --composer from the arguments and returns the names given.
+    static func partOptions(_ arguments: inout [String]) throws -> [String: Any] {
+        var names: [String: Any] = [:]
+        for key in ["artist", "album", "genre", "composer"] {
+            if let name = try option("--\(key)", in: &arguments) { names[key] = name }
+        }
+        return names
     }
 
     /// Removes `name` from the arguments and says whether it was there.

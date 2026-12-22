@@ -31,6 +31,28 @@ import Testing
         volume: 100
     )
 
+    /// A small library: two albums, one of them under an artist Music has sort words for, and a
+    /// track that Music has no artist and no album for.
+    static let library = LibraryIndex(tracks: [
+        LibraryTrack(
+            persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", genre: "Jazz",
+            composer: "Miles Davis & Bill Evans", trackNumber: 3, discNumber: 1, year: 1959, duration: 337
+        ),
+        LibraryTrack(
+            persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", genre: "Jazz",
+            composer: "Miles Davis", trackNumber: 1, discNumber: 1, year: 1959, duration: 562
+        ),
+        LibraryTrack(
+            persistentID: "00000000000000C3", title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", genre: "Jazz",
+            composer: "Paul Desmond", trackNumber: 3, discNumber: 1, year: 1959, duration: 324, sortArtist: "Dave Brubeck Quartet"
+        ),
+        LibraryTrack(persistentID: "00000000000000E1", title: "Untitled Recording", duration: 61)
+    ])
+    static let evening = PlaylistContents(persistentID: "00000000000000AB", title: "Evening", tracks: [
+        LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", duration: 562),
+        LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)
+    ])
+
     static func rateCue() throws -> RateCueStatus {
         try RateCueStatus.parse(Data("""
             {"schemaVersion": 2, "snapshotAt": "2026-12-21T16:47:13Z", "processIdentifier": 70548, "playbackState": "playing",
@@ -64,6 +86,15 @@ import Testing
             "playlists": fields(Messages.reply(id: 8, ["playlists": [
                 ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json
             ]])),
+            "libraryArtists": fields(Messages.reply(id: 22, ["library": library.page(.artists).json])),
+            "libraryAlbumsOfAnArtist": fields(Messages.reply(id: 23, [
+                "library": library.page(.albums, within: LibraryScope(artist: "Miles Davis")).json
+            ])),
+            "librarySongsOfAnAlbum": fields(Messages.reply(id: 24, [
+                "library": library.page(.songs, within: LibraryScope(artist: "Miles Davis", album: "Kind of Blue")).json
+            ])),
+            "libraryGenres": fields(Messages.reply(id: 25, ["library": library.page(.genres).json])),
+            "playlist": fields(Messages.reply(id: 26, ["playlist": evening.json(offset: 0, limit: 100)])),
             "artwork": fields(Messages.reply(id: 9, ["mime": "image/jpeg", "data": Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])),
             "refusedSearchLimited": fields(Messages.failure(id: 10, RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: 12))),
             "refusedUnsupportedProtocol": fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0."))),
@@ -125,7 +156,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 12)
+        #expect(requests.count >= 18)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {
@@ -136,7 +167,7 @@ import Testing
 
     @Test func everyExampleOfABadRequestIsRefused() throws {
         let requests = try #require(Self.read("refused-requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 8)
+        #expect(requests.count >= 15)
         for (name, message) in requests {
             if case .success = Messages.decode(Messages.text(message)) {
                 Issue.record("\(name) was read as a request.")
