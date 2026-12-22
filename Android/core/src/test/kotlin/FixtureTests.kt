@@ -101,9 +101,41 @@ class FixtureTests {
         assertEquals("image/jpeg", artwork.artworkMime)
         assertEquals("/9j/2Q==", artwork.artworkData)
 
-        for (name in listOf("album", "playlists", "searchAlbums", "searchLibrary", "searchSongs")) {
-            assertTrue(reply(name, replies).ok, name)
-        }
+        val timeOut = reference("source" to "catalog", "albumId" to 193085545)
+        val takeFive = Entry(
+            kind = EntryKind.Song, title = "Take Five", artist = "The Dave Brubeck Quartet", album = "Time Out",
+            trackNumber = 3, discNumber = 1, duration = 328.832,
+            item = reference("source" to "catalog", "albumId" to 193085545, "trackId" to 193085790),
+        )
+        assertEquals(listOf(takeFive), reply("searchSongs", replies).results)
+        assertEquals(
+            listOf(Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, item = timeOut)),
+            reply("searchAlbums", replies).results,
+        )
+        assertEquals(
+            listOf(
+                Entry(
+                    EntryKind.Song, "Blue in Green", "Miles Davis", album = "Kind of Blue", duration = 337.0,
+                    item = reference("source" to "library", "libraryId" to "D1713CFD2CF13A31"),
+                ),
+            ),
+            reply("searchLibrary", replies).results,
+        )
+        assertEquals(AlbumListing("Time Out", "The Dave Brubeck Quartet", timeOut, listOf(takeFive)), reply("album", replies).album)
+        assertEquals(
+            listOf(
+                Entry(
+                    EntryKind.Playlist, "Evening", "", trackCount = 12,
+                    item = reference("source" to "playlist", "playlistId" to "00000000000000AB"),
+                ),
+            ),
+            reply("playlists", replies).playlists,
+        )
+        // A reply to something else has none of these.
+        assertNull(accepted.results)
+        assertNull(accepted.playlists)
+        assertNull(accepted.album)
+        assertNull(reply("searchSongs", replies).album)
 
         val limited = assertNotNull(reply("refusedSearchLimited", replies).error)
         assertEquals(Errors.SEARCH_LIMITED, limited.code)

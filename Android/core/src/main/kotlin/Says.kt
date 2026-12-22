@@ -93,4 +93,72 @@ object Says {
     /** What is asked before Music's volume is set to 100%. */
     const val BEFORE_FULL_VOLUME =
         "Music's volume will be set to 100%. Below that, Music makes the sound smaller before it reaches the device. The system may then play louder, so turn the amplifier down first."
+
+    // MARK: Choosing what to play
+
+    /**
+     * A stage of a play sequence, said while it happens, in the specification's own words: opening
+     * the album, starting, skipping to track 3 of 7, playing. The 7 is the chosen track's place on
+     * the album, and the 3 the track the skip goes to. A failure is said in the helper's own words,
+     * which name what Music was left playing when it is something else.
+     */
+    fun stage(event: PlayEvent): String = when (event.stage) {
+        PlayStage.Opening -> "Opening the album…"
+        PlayStage.Starting -> "Starting…"
+        PlayStage.Skipping -> {
+            val to = event.of
+            val at = event.track
+            when {
+                to != null && at != null -> "Skipping to track $at of $to…"
+                to != null -> "Skipping to track $to…"
+                else -> "Skipping to the track…"
+            }
+        }
+        PlayStage.Playing -> "Playing."
+        PlayStage.Failed -> event.message?.takeIf { it.isNotBlank() } ?: "Music did not play what was chosen."
+    }
+
+    const val PLAY_ASKED = "Asking the helper…"
+    const val PLAY_NOT_CONNECTED = "Not connected to the helper, so nothing was asked."
+    const val PLAY_NO_ANSWER = "The helper did not answer."
+    const val PLAY_NO_END = "The helper has not said how it ended. Now Playing shows what Music is doing."
+    const val PLAY_LOST = "The connection was lost before the helper said how it ended."
+
+    /**
+     * Why a search, an album or the list of playlists has nothing to show, in the helper's words.
+     * With `searchLimited` the helper says how long to wait, and the search is then sent again.
+     */
+    fun refused(error: RemoteError): String {
+        val wait = error.retryAfter
+        if (error.code != Errors.SEARCH_LIMITED || wait == null || wait <= 0) return error.message
+        return error.message.trim().trimEnd('.') + ". Searching again in " + (if (wait == 1) "a second." else "$wait seconds.")
+    }
+
+    /** A request with no answer, where the screen has no result to show for it. */
+    fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
+
+    /** What a search that found nothing says. */
+    fun nothingFound(text: String, scope: SearchScope): String = when (scope) {
+        SearchScope.Catalog -> "Apple Music has nothing for \"$text\"."
+        SearchScope.Library -> "The library has nothing for \"$text\"."
+    }
+
+    /** How many tracks, in words: `1 track`, `7 tracks`. */
+    fun tracks(count: Int): String = if (count == 1) "1 track" else "$count tracks"
+
+    /** The line under a result's title: whose it is, and for a song its album. */
+    fun under(entry: Entry): String = when (entry.kind) {
+        EntryKind.Song -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.album).joinToString(" — ")
+        EntryKind.Album -> entry.artist
+        EntryKind.Playlist -> ""
+    }
+
+    /** What is at the end of a result's line: a song's length, or how many tracks an album or a playlist has. */
+    fun beside(entry: Entry): String = when (entry.kind) {
+        EntryKind.Song -> entry.duration?.let(FormatWords::time).orEmpty()
+        EntryKind.Album, EntryKind.Playlist -> entry.trackCount?.let(::tracks).orEmpty()
+    }
+
+    /** Said of what Apple Music has in its catalog and does not stream. The helper does not play it. */
+    const val NOT_STREAMED = "Apple Music does not stream it."
 }

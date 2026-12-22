@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+import org.ratecue.remote.core.SearchWatch.Query
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SearchTests {
+    private val timer = FakeTimer()
+    private val sent = ArrayList<SearchWatch.Asking>()
+    private val watch = SearchWatch(timer) { sent.add(it) }
+
+    private fun songs(text: String) = Query(text, SearchScope.Catalog, SearchKind.Songs)
+
+    /** What was sent, in order, as its words. */
+    private fun texts() = sent.map { it.query.text }
+
+    @Test
+    fun aSearchIsSentWhenTypingHasPausedAndNotForEveryKey() {
+        for (text in listOf("ta", "tak", "take", "take ", "take f")) {
+            assertTrue(watch.typed(songs(text)))
+            timer.pass(120)
+        }
+        assertEquals(emptyList(), texts())
+        assertTrue(watch.waiting)
+        timer.pass(SearchWatch.PAUSE - 120 - 1)
+        assertEquals(emptyList(), texts())
+        timer.pass(1)
+        assertEquals(listOf("take f"), texts())
+        assertFalse(watch.waiting)
+    }
+
+    @Test
+    fun aSubmittedSearchIsSentAtOnce() {
+        watch.typed(songs("take five"))
+        assertTrue(watch.submitted(songs("take five")))
+        assertEquals(listOf("take five"), texts())
+        // The pause that was running sends nothing more.
+        timer.pass(5_000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun theSameSearchIsNotSentTwice() {
+        watch.submitted(songs("take five"))
+        watch.submitted(songs("take five"))
+        watch.typed(songs("  take five "))
+        timer.pass(5_000)
+        assertEquals(1, sent.size)
+        // Another kind or another place is another search.
+        watch.submitted(Query("take five", SearchScope.Catalog, SearchKind.Albums))
+        watch.submitted(Query("take five", SearchScope.Library, SearchKind.Songs))
+        assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun theWordsAreSentWithoutTheSpaceAroundThemAndNoLongerThanTheHelperTakes() {
+        watch.submitted(songs("  time out  "))
+        assertEquals("time out", sent.last().query.text)
+        watch.submitted(songs("x".repeat(500)))
+        assertEquals(SearchWatch.LONGEST, sent.last().query.text.length)
+    }
+
+    @Test
+    fun oneLetterIsSearchedForWhenSubmittedAndNotWhileTyping() {
+        assertFalse(watch.typed(songs("t")))
+        timer.pass(5_000)
+        assertEquals(0, sent.size)
+        assertTrue(watch.submitted(songs("t")))
+        assertEquals(listOf("t"), texts())
+    }
+
+    @Test
+    fun withTheFieldEmptiedNothingIsSentAndWhatIsOnItsWayIsDropped() {
+        watch.submitted(songs("take five"))
+        val asking = sent.last()
+        assertTrue(watch.counts(asking))
+        assertFalse(watch.typed(songs("")))
+        assertFalse(watch.counts(asking))
+        assertFalse(watch.submitted(songs("   ")))
+        timer.pass(5_000)
+        assertEquals(1, sent.size)
+        // The same words typed again are a new search.
+        watch.submitted(songs("take five"))
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun anAnswerToAnEarlierSearchDoesNotCount() {
+        watch.submitted(songs("take"))
+        val first = sent.last()
+        // More is typed, and the first answer comes before the pause is over: it is still the last sent.
+        watch.typed(songs("take five"))
+        assertTrue(watch.counts(first))
+        timer.pass(SearchWatch.PAUSE)
+        assertFalse(watch.counts(first))
+        assertTrue(watch.counts(sent.last()))
+    }
+
+    @Test
+    fun toldToWaitTheSearchIsSentAgainWhenTheWaitIsOver() {
+        watch.submitted(songs("take five"))
+        watch.limited(sent.last(), 12)
+        assertTrue(watch.waiting)
+        timer.pass(11_999)
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        assertEquals(listOf("take five", "take five"), texts())
+        assertTrue(watch.counts(sent.last()))
+    }
+
+    @Test
+    fun anotherSearchAskedForDuringTheWaitIsSentWhenItIsOverAndInItsPlace() {
+        watch.submitted(songs("take five"))
+        watch.limited(sent.last(), 12)
+        timer.pass(2_000)
+        watch.submitted(songs("time out"))
+        timer.pass(9_999)
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        assertEquals(listOf("take five", "time out"), texts())
+        timer.pass(60_000)
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun aWaitWithNoLengthIsShortAndAnAbsurdOneIsCut() {
+        watch.submitted(songs("take five"))
+        watch.limited(sent.last(), null)
+        timer.pass(SearchWatch.USUAL_WAIT * 1_000L)
+        assertEquals(2, sent.size)
+        watch.limited(sent.last(), 86_400)
+        timer.pass(SearchWatch.LONGEST_WAIT * 1_000L)
+        assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun aSearchThatFailedIsSentAgainWhenAskedForAgain() {
+        watch.submitted(songs("take five"))
+        watch.failed(sent.last())
+        watch.submitted(songs("take five"))
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun whatIsSaidOfASearch() {
+        assertEquals("Apple Music has nothing for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog))
+        assertEquals("The library has nothing for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library))
+        val limited = RemoteError(Errors.SEARCH_LIMITED, "Too many searches in a short time.", retryAfter = 12)
+        assertEquals("Too many searches in a short time. Searching again in 12 seconds.", Says.refused(limited))
+        assertEquals("Too many searches in a short time. Searching again in a second.", Says.refused(limited.copy(retryAfter = 1)))
+        assertEquals("Too many searches in a short time.", Says.refused(limited.copy(retryAfter = null)))
+        // Any other refusal is said in the helper's words as they came.
+        assertEquals("Apple's search cannot be reached.", Says.refused(RemoteError(Errors.SEARCH_UNAVAILABLE, "Apple's search cannot be reached.")))
+        assertEquals("The helper did not answer.", Says.unanswered(connected = true))
+        assertEquals("Not connected to the helper.", Says.unanswered(connected = false))
+    }
+}

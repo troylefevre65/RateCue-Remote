@@ -136,19 +136,24 @@ class Session(
         connect(looking.why)
     }
 
-    /** Sends a request. `done` is called once, on the session's thread, however it ends. */
-    fun request(request: Request, done: (Outcome) -> Unit = {}) {
+    /**
+     * Sends a request. `done` is called once, on the session's thread, however it ends. What is
+     * given back is the request's `id`, by which a `play` event names the request it follows, or
+     * null when the request could not be sent, and `done` has then been called already.
+     */
+    fun request(request: Request, done: (Outcome) -> Unit = {}): Int? {
         if (link !is Link.Connected) {
             done(Outcome.Lost(connected = false))
-            return
+            return null
         }
         val id = nextId++
         if (!line.send(request.text(id))) {
             done(Outcome.Lost(connected = false))
-            return
+            return null
         }
         val timeout = timer.after(ANSWER_WITHIN) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
         waiting[id] = Waiting(done, timeout)
+        return id
     }
 
     private fun connect(why: String?) {

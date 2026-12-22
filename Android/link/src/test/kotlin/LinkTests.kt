@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.PairingLink
+import org.ratecue.remote.core.PlayEvent
+import org.ratecue.remote.core.PlayStage
 import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
+import org.ratecue.remote.core.SearchKind
+import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.TransportAction
 import org.ratecue.remote.core.positionAt
@@ -41,6 +47,9 @@ import kotlin.test.fail
 class LinkTests {
     private val closers = ArrayList<() -> Unit>()
 
+    /** What the stand-in wrote to its log, which a test that fails then shows. */
+    private val said = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     @AfterTest
     fun letGo() {
         for (close in closers.reversed()) {
@@ -60,6 +69,8 @@ class LinkTests {
     ): StandInHelper {
         val helper = StandInHelper(identity, "Hi-Fi Mac", clock, handsets)
         helper.lag = 20
+        helper.pace = 30
+        helper.log = { line -> said.add(line) }
         helper.start(port)
         closers.add(helper::stop)
         return helper
@@ -103,6 +114,9 @@ class LinkTests {
         var state: RemoteState? = null
         val links = java.util.concurrent.CopyOnWriteArrayList<Link>()
 
+        /** Every stage of a play sequence the helper has told of, in the order they came. */
+        val plays = java.util.concurrent.CopyOnWriteArrayList<PlayEvent>()
+
         init {
             closers.add {
                 timer.ask {
@@ -122,6 +136,10 @@ class LinkTests {
             this.state = state
         }
 
+        override fun played(event: PlayEvent) {
+            plays.add(event)
+        }
+
         fun start(token: String) = timer.run { session.start(token) }
 
         fun moveTo(endpoint: Endpoint?) = timer.ask { to = endpoint }
@@ -130,6 +148,28 @@ class LinkTests {
             val outcomes = ArrayBlockingQueue<Outcome>(1)
             timer.run { session.request(request) { outcomes.put(it) } }
             return outcomes.poll(15, TimeUnit.SECONDS) ?: fail("The request was never answered: $request")
+        }
+
+        /** What a search found. */
+        fun search(text: String, scope: SearchScope = SearchScope.Catalog, kind: SearchKind = SearchKind.Songs, limit: Int? = null) =
+            assertNotNull(assertIs<Outcome.Done>(ask(Request.Search(text, scope, kind, limit))).reply.results)
+
+        /**
+         * Chooses something to play, and waits until the helper has said how it ended. What is given
+         * back is every stage it told of for that choice.
+         */
+        fun play(item: ItemReference): List<PlayEvent> {
+            val id = choose(item)
+            await("the play sequence should have ended") { plays.any { it.request == id && it.ends } }
+            return plays.filter { it.request == id }
+        }
+
+        /** Chooses something to play, and gives back the request's id once the helper has accepted it. */
+        fun choose(item: ItemReference): Int {
+            val outcomes = ArrayBlockingQueue<Outcome>(1)
+            val id = timer.ask { session.request(Request.Play(item)) { outcomes.put(it) } }
+            assertIs<Outcome.Done>(outcomes.poll(15, TimeUnit.SECONDS) ?: fail("The choice was never answered."))
+            return assertNotNull(id)
         }
 
         /** Where the track is now, as the screen would show it. */
@@ -141,7 +181,7 @@ class LinkTests {
                 if (met()) return
                 Thread.sleep(15)
             }
-            fail("After $within ms: $what. The link is $link, after $links. The state is $state.")
+            fail("After $within ms: $what. The link is $link, after $links. The state is $state. The stand-in last said: ${said.takeLast(8)}.")
         }
 
         fun awaitConnected() = await("the session should be connected") { link is Link.Connected && state != null }
@@ -281,6 +321,226 @@ class LinkTests {
         assertEquals(listOf(0xFF, 0xD8), picture.take(2).map { it.toInt() and 0xFF }, "A JPEG begins FF D8.")
         val gone = assertIs<Outcome.Refused>(remote.ask(Request.Artwork("track-1", 300)))
         assertEquals(Errors.BAD_REQUEST, gone.error.code)
+    }
+
+    @Test
+    fun theCatalogIsSearchedForSongsAndForAlbums() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val takeFive = remote.search("take five").single()
+        assertEquals(EntryKind.Song, takeFive.kind)
+        assertEquals("Take Five", takeFive.title)
+        assertEquals("The Dave Brubeck Quartet", takeFive.artist)
+        assertEquals("Time Out", takeFive.album)
+        assertEquals(3, takeFive.trackNumber)
+        assertEquals(1, takeFive.discNumber)
+        assertEquals(328.832, takeFive.duration)
+        assertTrue(takeFive.streamable)
+
+        val albums = remote.search("miles davis", kind = SearchKind.Albums)
+        assertEquals(listOf("Kind of Blue" to 5, "Bitches Brew" to 6), albums.map { it.title to it.trackCount })
+        assertTrue(albums.all { it.kind == EntryKind.Album && it.artist == "Miles Davis" })
+
+        assertEquals(listOf("Desafinado"), remote.search("JOAO desafinado").map { it.title }, "Case and accents are nothing to a search.")
+        assertEquals(emptyList(), remote.search("nothing of the kind"))
+        assertFalse(remote.search("doralice").single().streamable)
+        assertEquals(3, remote.search("blue", limit = 3).size)
+        assertTrue(remote.search("blue").size > 3)
+
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Library, SearchKind.Albums)))
+        assertEquals(Errors.BAD_REQUEST, refused.error.code)
+        assertEquals("The library is searched for songs.", refused.error.message)
+    }
+
+    @Test
+    fun theLibraryIsSearchedWhileMusicIsThereToAsk() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val found = remote.search("blue in green", SearchScope.Library).single()
+        assertEquals(EntryKind.Song, found.kind)
+        assertEquals(listOf("Blue in Green", "Miles Davis", "Kind of Blue"), listOf(found.title, found.artist, found.album))
+        assertEquals(337.0, found.duration)
+        assertNull(found.trackNumber, "Music gives the library's tracks no number here.")
+        assertEquals("""{"source":"library","libraryId":"D1713CFD2CF13A31"}""", found.item.fields.toString())
+        assertEquals(listOf("Evening Rain"), remote.search("harbor rain", SearchScope.Library).map { it.title }, "What is in no catalog is in the library.")
+        assertEquals(emptyList(), remote.search("harbor rain"))
+
+        helper.change { quitMusic() }
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Library, SearchKind.Songs)))
+        assertEquals(Errors.MUSIC_NOT_RUNNING, refused.error.code)
+        assertTrue(remote.search("blue").isNotEmpty(), "The catalog is searched without Music.")
+    }
+
+    @Test
+    fun anAlbumIsListedAndOneOfItsTracksIsPlayedWithEachStageSaid() {
+        val helper = helper()
+        val remote = connected(helper)
+        val before = assertNotNull(remote.state?.track?.artwork)
+
+        val found = remote.search("time out", kind = SearchKind.Albums).single()
+        val album = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(found.item))).reply.album)
+        assertEquals(listOf("Time Out", "The Dave Brubeck Quartet"), listOf(album.title, album.artist))
+        assertEquals(found.item, album.item)
+        assertEquals(7, album.tracks.size)
+        assertEquals((1..7).toList(), album.tracks.map { it.trackNumber })
+        assertFalse(album.discs)
+
+        val stages = remote.play(album.tracks[3].item)
+        assertEquals(
+            listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Skipping, PlayStage.Skipping, PlayStage.Skipping, PlayStage.Playing),
+            stages.map { it.stage },
+        )
+        assertEquals(listOf(2 to 4, 3 to 4, 4 to 4), stages.filter { it.stage == PlayStage.Skipping }.map { it.track to it.of })
+        remote.await("the chosen track should be playing") {
+            remote.state?.track?.title == "Three to Get Ready" && remote.state?.music?.player == Player.Playing
+        }
+        assertEquals("44.1 kHz / 16-bit", remote.state?.format?.text)
+        assertNotEquals(before, remote.state?.track?.artwork, "Another track has another picture to ask for.")
+
+        // The album from its top: nothing to skip.
+        val other = remote.search("blue train", kind = SearchKind.Albums).single()
+        assertEquals(listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Playing), remote.play(other.item).map { it.stage })
+        remote.await("the album's first track should be playing") { remote.state?.track?.title == "Blue Train" }
+        assertEquals("John Coltrane", remote.state?.track?.artist)
+        assertEquals("96 kHz / 24-bit", remote.state?.format?.text)
+
+        val two = remote.search("bitches brew", kind = SearchKind.Albums).single()
+        assertTrue(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(two.item))).reply.album).discs)
+        val notAnAlbum = assertIs<Outcome.Refused>(remote.ask(Request.Album(remote.search("blue", SearchScope.Library).first().item)))
+        assertEquals(Errors.BAD_REQUEST, notAnAlbum.error.code)
+    }
+
+    @Test
+    fun aNewChoiceTakesThePlaceOfOneUnderWay() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.pace = 400
+        val last = remote.search("pick up sticks").single()
+        val album = remote.search("kind of blue", kind = SearchKind.Albums).single()
+
+        val first = remote.choose(last.item)
+        remote.await("the first sequence should have begun") { remote.plays.any { it.request == first } }
+        helper.pace = 30
+        val second = remote.play(album.item)
+        assertEquals(PlayStage.Playing, second.last().stage)
+        val ofTheFirst = remote.plays.filter { it.request == first }.last()
+        assertEquals(PlayStage.Failed, ofTheFirst.stage)
+        assertEquals(Errors.REPLACED, ofTheFirst.reason)
+        assertEquals("Another choice took this one's place.", ofTheFirst.message)
+        assertEquals(1, remote.plays.count { it.request == first && it.ends }, "A sequence is told of its end once.")
+        remote.await("the second choice should be playing") { remote.state?.track?.title == "So What" }
+
+        // A transport command ends a sequence as a new choice does.
+        helper.pace = 400
+        val third = remote.choose(last.item)
+        remote.await("the third sequence should have begun") { remote.plays.any { it.request == third } }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Pause)))
+        remote.await("the third sequence should have ended") { remote.plays.any { it.request == third && it.ends } }
+        assertEquals(Errors.REPLACED, remote.plays.last { it.request == third }.reason)
+    }
+
+    @Test
+    fun whatCannotBePlayedIsSaidWithItsReason() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val unstreamed = remote.play(remote.search("doralice").single().item).single()
+        assertEquals(PlayStage.Failed, unstreamed.stage)
+        assertEquals(Errors.NOT_STREAMABLE, unstreamed.reason)
+        assertEquals("Apple Music does not stream \"Doralice\".", unstreamed.message)
+        assertEquals("Take Five", remote.state?.track?.title, "Music was not touched.")
+
+        val takeFive = remote.search("take five").single()
+        helper.change { volume = 0 }
+        assertEquals(Errors.MUSIC_VOLUME_ZERO, remote.play(takeFive.item).single().reason)
+        helper.change { volume = 100 }
+
+        // Music goes on with the album it had: the link is handed over twice, and then it is said.
+        helper.change { keepsWhatItHad = true }
+        val wrong = remote.play(remote.search("kind of blue", kind = SearchKind.Albums).single().item)
+        assertEquals(
+            listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Opening, PlayStage.Starting, PlayStage.Failed),
+            wrong.map { it.stage },
+        )
+        assertEquals(Errors.WRONG_TRACK, wrong.last().reason)
+        assertEquals(PlayEvent.Left("Blue Rondo à la Turk", "Time Out"), wrong.last().playingInstead)
+        assertEquals(
+            "Music started another album than the one chosen. Music is on \"Blue Rondo à la Turk\" from \"Time Out\".",
+            wrong.last().message,
+        )
+        helper.change { keepsWhatItHad = false }
+
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, remote.play(takeFive.item).single().reason)
+    }
+
+    @Test
+    fun thePlaylistsAreListedAndOneIsPlayed() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        assertEquals(
+            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse" to 2, "Not Yet Filled" to 0),
+            playlists.map { it.title to it.trackCount },
+        )
+        assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })
+
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[2].item).map { it.stage })
+        remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "Evening Rain" }
+        assertEquals(false, remote.state?.track?.fromCatalog)
+
+        val empty = remote.play(playlists[3].item)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Failed), empty.map { it.stage })
+        assertEquals(Errors.PLAY_FAILED, empty.last().reason)
+
+        // A track of the library is played by itself.
+        val owned = remote.search("flamenco", SearchScope.Library).single()
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(owned.item).map { it.stage })
+        remote.await("the library's track should be playing") { remote.state?.track?.title == "Flamenco Sketches" }
+    }
+
+    @Test
+    fun aSearchOverTheLimitIsToldHowLongToWait() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        helper.limitSearches(30)
+        val told = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Catalog, SearchKind.Songs)))
+        assertEquals(Errors.SEARCH_LIMITED, told.error.code)
+        assertTrue(assertNotNull(told.error.retryAfter) in 29..30, "Told to wait ${told.error.retryAfter} seconds.")
+        assertTrue(remote.search("blue", SearchScope.Library).isNotEmpty(), "The library is Music's to search, and has no such limit.")
+        helper.limitSearches(0)
+
+        // The helper's own limit: twenty searches go out to the service in a minute, and a kept answer is not one of them.
+        repeat(StandInHelper.MOST_SEARCHES) { remote.search("blue $it") }
+        val over = assertIs<Outcome.Refused>(remote.ask(Request.Search("one more", SearchScope.Catalog, SearchKind.Songs)))
+        assertEquals(Errors.SEARCH_LIMITED, over.error.code)
+        assertTrue(assertNotNull(over.error.retryAfter) in 50..60, "Told to wait ${over.error.retryAfter} seconds.")
+        remote.search("blue 7")
+    }
+
+    @Test
+    fun aSearchServiceThatDoesNotAnswerIsSaidSo() {
+        val helper = helper()
+        val remote = connected(helper)
+        val album = remote.search("blue train", kind = SearchKind.Albums).single()
+
+        helper.searchAnswers = false
+        val search = assertIs<Outcome.Refused>(remote.ask(Request.Search("coltrane", SearchScope.Catalog, SearchKind.Songs)))
+        assertEquals(Errors.SEARCH_UNAVAILABLE, search.error.code)
+        val listing = assertIs<Outcome.Refused>(remote.ask(Request.Album(album.item)))
+        assertEquals(Errors.SEARCH_UNAVAILABLE, listing.error.code)
+        // The helper looks the album up before it plays it, so a choice ends there too, and Music is not touched.
+        val played = remote.play(album.item).single()
+        assertEquals(PlayStage.Failed, played.stage)
+        assertEquals(Errors.SEARCH_UNAVAILABLE, played.reason)
+        assertEquals("Take Five", remote.state?.track?.title)
+
+        helper.searchAnswers = true
+        assertEquals(5, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(album.item))).reply.album).tracks.size)
     }
 
     @Test

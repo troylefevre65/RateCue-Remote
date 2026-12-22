@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class EntryTests {
+    private fun fields(text: String) = Json.parseToJsonElement(text) as JsonObject
+
+    private fun reply(text: String) = assertIs<Incoming.Reply>(Messages.read(text))
+
+    @Test
+    fun whatCannotBeReadIsLeftOutOfAListAndTheRestIsKept() {
+        val results = reply(
+            """
+            {"id": 4, "ok": true, "results": [
+              {"kind": "song", "title": "One", "artist": "A", "item": {"source": "library", "libraryId": "1"}},
+              {"kind": "station", "title": "A kind of a later version", "artist": "", "item": {"source": "station"}},
+              {"kind": "song", "title": "No reference", "artist": "A"},
+              "not a result",
+              {"kind": "album", "title": "Two", "artist": "B", "trackCount": 9, "soon": true, "item": {"source": "catalog", "albumId": 2}}
+            ]}
+            """,
+        ).results
+        assertEquals(listOf("One", "Two"), assertNotNull(results).map { it.title })
+        assertEquals(EntryKind.Album, results[1].kind)
+    }
+
+    @Test
+    fun aSearchThatFoundNothingIsAnEmptyListAndNotTheLackOfOne() {
+        assertEquals(emptyList(), reply("""{"id": 4, "ok": true, "results": []}""").results)
+        assertNull(reply("""{"id": 4, "ok": true}""").results)
+        assertNull(reply("""{"id": 4, "ok": true, "results": "many"}""").results)
+    }
+
+    @Test
+    fun whatIsNotStreamedIsMarkedAndTheRestIsTakenToBe() {
+        val not = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "streamable": false, "item": {"source": "catalog"}}""")))
+        assertFalse(not.streamable)
+        val usual = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "item": {"source": "catalog"}}""")))
+        assertTrue(usual.streamable)
+    }
+
+    @Test
+    fun numbersThatMakeNoSenseAreReadAsAbsent() {
+        val entry = assertNotNull(
+            Entry.read(
+                fields(
+                    """{"kind": "song", "title": "T", "artist": "A", "album": "", "trackNumber": 0, "discNumber": -1,
+                       "duration": 0, "trackCount": "seven", "item": {"source": "catalog"}}""",
+                ),
+            ),
+        )
+        assertNull(entry.album)
+        assertNull(entry.trackNumber)
+        assertNull(entry.discNumber)
+        assertNull(entry.duration)
+        assertNull(entry.trackCount)
+    }
+
+    @Test
+    fun theReferenceIsHandedBackAsItCame() {
+        val item = """{"source":"catalog","albumId":193085545,"trackId":193085790,"ofALaterVersion":[1,2]}"""
+        val entry = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "item": $item}""")))
+        val sent = fields(Request.Play(entry.item).text(9))
+        assertEquals(fields(item), sent["item"])
+        assertEquals("play", (sent["type"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
+
+    @Test
+    fun anAlbumIsReadWithItsTracksInOrder() {
+        val album = assertNotNull(
+            reply(
+                """
+                {"id": 7, "ok": true, "album": {"title": "Two Discs", "artist": "A", "item": {"source": "catalog", "albumId": 5}, "tracks": [
+                  {"kind": "song", "title": "First", "artist": "A", "trackNumber": 1, "discNumber": 1, "item": {"source": "catalog", "albumId": 5, "trackId": 51}},
+                  {"kind": "song", "title": "Second", "artist": "A", "trackNumber": 1, "discNumber": 2, "item": {"source": "catalog", "albumId": 5, "trackId": 52}}
+                ]}}
+                """,
+            ).album,
+        )
+        assertEquals(listOf("First", "Second"), album.tracks.map { it.title })
+        assertTrue(album.discs)
+        // An album with no reference cannot be played from the top, and is not one.
+        assertNull(reply("""{"id": 7, "ok": true, "album": {"title": "T", "artist": "A", "tracks": []}}""").album)
+        val one = assertNotNull(reply("""{"id": 7, "ok": true, "album": {"title": "T", "artist": "A", "item": {"source": "catalog"}}}""").album)
+        assertEquals(emptyList(), one.tracks)
+        assertFalse(one.discs)
+    }
+
+    @Test
+    fun whatIsWrittenUnderAndBesideAResult() {
+        val item = ItemReference(JsonObject(emptyMap()))
+        val song = Entry(EntryKind.Song, "Take Five", "The Dave Brubeck Quartet", album = "Time Out", duration = 328.832, item = item)
+        assertEquals("The Dave Brubeck Quartet — Time Out", Says.under(song))
+        assertEquals("5:28", Says.beside(song))
+        assertEquals("Time Out", Says.under(song.copy(artist = "")))
+        assertEquals("The Dave Brubeck Quartet", Says.under(song.copy(album = null)))
+        assertEquals("", Says.beside(song.copy(duration = null)))
+
+        val album = Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, item = item)
+        assertEquals("The Dave Brubeck Quartet", Says.under(album))
+        assertEquals("7 tracks", Says.beside(album))
+        assertEquals("1 track", Says.beside(album.copy(trackCount = 1)))
+        assertEquals("", Says.beside(album.copy(trackCount = null)))
+
+        val playlist = Entry(EntryKind.Playlist, "Evening", "", trackCount = 12, item = item)
+        assertEquals("", Says.under(playlist))
+        assertEquals("12 tracks", Says.beside(playlist))
+    }
+}

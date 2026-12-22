@@ -2,6 +2,7 @@
 package org.ratecue.remote.standin
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -33,6 +34,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /**
  * A stand-in for the helper: it speaks the protocol to the app as the helper does, over TLS with a
@@ -67,6 +69,16 @@ class StandInHelper(
         var handset: Handset? = null
     }
 
+    /** What a handset handed back to be played or listed, read as the helper reads it. */
+    private sealed class Chosen {
+        class OfTheCatalog(val albumId: Int, val trackId: Int?) : Chosen()
+        class OfTheLibrary(val persistentId: String) : Chosen()
+        class Playlist(val persistentId: String) : Chosen()
+    }
+
+    /** One play sequence under way: who asked for it, and in which request. */
+    private class Run(val client: Client, val request: Int)
+
     /** SHA-256 of the certificate: what a handset records at pairing. */
     val fingerprint: Fingerprint = Fingerprint.of(identity.certificate.encoded)
 
@@ -85,6 +97,18 @@ class StandInHelper(
     @Volatile
     var lag = 150L
 
+    /**
+     * How long each step of a play sequence takes, in milliseconds: the album's page opening, Music
+     * starting, each skip, and the position beginning to move. On the Hi-Fi Mac a step took a
+     * second or two.
+     */
+    @Volatile
+    var pace = 900L
+
+    /** False while Apple's search service does not answer, which a search of the catalog and an album's listing then say. */
+    @Volatile
+    var searchAnswers = true
+
     private val world = World(clock)
     private val thread = Executors.newSingleThreadScheduledExecutor { work ->
         Thread(work, "ratecue-remote-standin").apply { isDaemon = true }
@@ -95,6 +119,18 @@ class StandInHelper(
     private var window: Window? = null
     private var lastSaid: JsonObject? = null
     private val random = SecureRandom()
+
+    /** The play sequence under way, if there is one. A new choice or a transport command ends it. */
+    private var sequence: Run? = null
+
+    /** When each search that went out to the service was made, for the helper's limit of 20 a minute. */
+    private val searched = ArrayDeque<Long>()
+
+    /** Until when every search is told to wait, when a person at the stand-in has asked for that. */
+    private var limitedUntil = 0L
+
+    /** The answers kept for five minutes, as the helper keeps them, by what was asked. */
+    private val kept = LinkedHashMap<String, kotlin.Pair<Long, JsonElement>>()
 
     /** The port, once started. */
     val port: Int get() = server.port
@@ -151,6 +187,11 @@ class StandInHelper(
         val result = world.action()
         announce()
         result
+    }
+
+    /** Has every search of the catalog told to wait, for so many seconds from now, as the helper tells one that is over its limit. */
+    fun limitSearches(seconds: Int) = ask {
+        limitedUntil = tick() + seconds * 1_000L
     }
 
     /** Opens a pairing, replacing one that was open, as `ratecue-remote-helper pair` does. */
@@ -351,6 +392,8 @@ class StandInHelper(
                     fail(client, id, "badRequest", "seek needs a position that is not before the start.")
                     return
                 }
+                // A transport command ends a play sequence that is under way, as a new choice does.
+                replace()
                 val refusal = world.transport(action, position)
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
                 thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
@@ -370,10 +413,11 @@ class StandInHelper(
                 val index = world.index
                 if (fields.text("ref") == null || size == null || size < 1) {
                     fail(client, id, "badRequest", "artwork needs a ref and a size.")
-                } else if (index == null || fields.text("ref") != world.artworkRef()) {
+                } else if (index == null || fields.text("ref") != world.artworkRef() || !world.hasPictures) {
                     fail(client, id, "badRequest", "There is no picture for that.")
                 } else {
-                    val picture = Pictures.cover(index, world.songs[index].title, world.album, minOf(size, Wire.LARGEST_ARTWORK))
+                    val song = world.songs[index]
+                    val picture = Pictures.cover(index, song.title, song.album, minOf(size, Wire.LARGEST_ARTWORK))
                     reply(client, id) {
                         put("mime", "image/jpeg")
                         put("data", Base64.getEncoder().encodeToString(picture))
@@ -382,9 +426,340 @@ class StandInHelper(
             }
             // What the person at the Mac does. A handset that asks is told so, and stays connected.
             "pairingOpen", "pairingState", "handsets", "forget" -> fail(client, id, "unauthorized", "That is done at the Mac.")
-            "search", "album", "playlists", "play" -> fail(client, id, "searchUnavailable", "The stand-in has no search and no play sequence yet.")
+            "search" -> search(client, id, fields)
+            "album" -> {
+                val album = chosen(fields["album"]) as? Chosen.OfTheCatalog
+                if (album == null) {
+                    fail(client, id, "badRequest", "album needs the reference of a catalog album.")
+                    return
+                }
+                later(lag) {
+                    when (val found = lookUp(album.albumId)) {
+                        is Looked.Found -> reply(client, id) { put("album", listing(found.album)) }
+                        is Looked.Refused -> fail(client, id, found.refusal.code, found.refusal.message) { found.retryAfter?.let { put("retryAfter", it) } }
+                    }
+                }
+            }
+            "playlists" -> {
+                val refusal = world.unasked()
+                if (refusal != null) {
+                    fail(client, id, refusal.code, refusal.message)
+                } else {
+                    reply(client, id) { put("playlists", buildJsonArray { for (one in Shelf.playlists) add(line(one)) }) }
+                }
+            }
+            "play" -> {
+                val item = chosen(fields["item"])
+                if (item == null) {
+                    fail(client, id, "badRequest", "play needs an item from a result.")
+                    return
+                }
+                // The reply says only that the choice was accepted. What becomes of it follows in events.
+                replace()
+                val running = Run(client, id)
+                sequence = running
+                reply(client, id)
+                play(running, item)
+            }
             else -> fail(client, id, "badRequest", "The helper does not know the request \"${type.take(40)}\".")
         }
+    }
+
+    // MARK: Searching and listing
+
+    private fun search(client: Client, id: Int, fields: JsonObject) {
+        val text = fields.text("text")
+        if (text == null || text.isBlank() || text.length > 200) {
+            fail(client, id, "badRequest", "search needs some text, of 200 characters at most.")
+            return
+        }
+        val scope = fields.text("scope") ?: "catalog"
+        val kind = fields.text("kind") ?: "songs"
+        if (scope !in setOf("catalog", "library") || kind !in setOf("songs", "albums")) {
+            fail(client, id, "badRequest", "search needs a scope of catalog or library and a kind of songs or albums.")
+            return
+        }
+        if (scope == "library" && kind == "albums") {
+            fail(client, id, "badRequest", "The library is searched for songs.")
+            return
+        }
+        val limit = (fields.whole("limit") ?: 25).coerceIn(1, 50)
+        if (scope == "library") {
+            // The library is Music's to search, and Music has to be there to be asked.
+            val refusal = world.unasked()
+            if (refusal != null) {
+                fail(client, id, refusal.code, refusal.message)
+            } else {
+                val found = Shelf.owned(text, limit)
+                log("Searched the library for \"${text.take(40)}\": ${found.size} found.")
+                later(lag) { reply(client, id) { put("results", buildJsonArray { for (one in found) add(line(one)) }) } }
+            }
+            return
+        }
+        val key = "$kind|$limit|${text.lowercase()}"
+        val results = recent(key) ?: run {
+            val refusal = admit()
+            if (refusal != null) {
+                log("A search of the catalog was told to wait ${refusal.retryAfter ?: 0} seconds, or that the service does not answer.")
+                later(lag) { fail(client, id, refusal.refusal.code, refusal.refusal.message) { refusal.retryAfter?.let { put("retryAfter", it) } } }
+                return
+            }
+            val found = buildJsonArray {
+                if (kind == "songs") {
+                    for ((album, track) in Shelf.songs(text, limit)) add(line(album, track))
+                } else {
+                    for (album in Shelf.albums(text, limit)) add(line(album))
+                }
+            }
+            keep(key, found)
+            log("Searched the catalog for $kind matching \"${text.take(40)}\": ${found.size} found. ${searched.size} of the $MOST_SEARCHES searches a minute are used.")
+            found
+        }
+        later(lag) { reply(client, id) { put("results", results) } }
+    }
+
+    private sealed class Looked {
+        class Found(val album: Shelf.Album) : Looked()
+        class Refused(val refusal: World.Refusal, val retryAfter: Int? = null) : Looked()
+    }
+
+    /** Looks an album up, as the helper does at Apple's search service for a listing and before it plays one. */
+    private fun lookUp(albumId: Int): Looked {
+        val key = "album|$albumId"
+        val album = Shelf.album(albumId)
+        if (recent(key) != null && album != null) return Looked.Found(album)
+        admit()?.let { return it }
+        // An album the service does not have is an answer the helper cannot use.
+        if (album == null) return Looked.Refused(World.Refusal("searchUnavailable", "Apple's search service did not answer."))
+        keep(key, JsonPrimitive(albumId))
+        return Looked.Found(album)
+    }
+
+    /** Null when a search may go out to the service now, and it is then counted. Otherwise why not. */
+    private fun admit(): Looked.Refused? {
+        if (!searchAnswers) return Looked.Refused(World.Refusal("searchUnavailable", "Apple's search service did not answer."))
+        val now = tick()
+        val limited = World.Refusal("searchLimited", "Too many searches in a short time.")
+        if (now < limitedUntil) return Looked.Refused(limited, maxOf(1, ceil((limitedUntil - now) / 1000.0).toInt()))
+        while (searched.isNotEmpty() && now - searched.first() >= SEARCHES_WITHIN) searched.removeFirst()
+        if (searched.size < MOST_SEARCHES) {
+            searched.addLast(now)
+            return null
+        }
+        return Looked.Refused(limited, maxOf(1, ceil((SEARCHES_WITHIN - (now - searched.first())) / 1000.0).toInt()))
+    }
+
+    private fun recent(key: String): JsonElement? {
+        val now = tick()
+        kept.values.removeAll { now - it.first >= ANSWERS_KEPT_FOR }
+        return kept[key]?.second
+    }
+
+    private fun keep(key: String, answer: JsonElement) {
+        kept.remove(key)
+        kept[key] = tick() to answer
+        while (kept.size > MOST_ANSWERS_KEPT) kept.remove(kept.keys.first())
+    }
+
+    /** Reads a reference as the helper does. Null for one it would not take. */
+    private fun chosen(reference: JsonElement?): Chosen? {
+        val fields = reference as? JsonObject ?: return null
+        return when (fields.text("source")) {
+            "catalog" -> {
+                val albumId = fields.whole("albumId")?.takeIf { it > 0 } ?: return null
+                val trackId = fields.whole("trackId")
+                if (fields["trackId"] != null && (trackId ?: 0) <= 0) return null
+                Chosen.OfTheCatalog(albumId, trackId)
+            }
+            "library" -> fields.text("libraryId")?.takeIf(::isPersistentId)?.let { Chosen.OfTheLibrary(it) }
+            "playlist" -> fields.text("playlistId")?.takeIf(::isPersistentId)?.let { Chosen.Playlist(it) }
+            else -> null
+        }
+    }
+
+    private fun line(album: Shelf.Album, track: Shelf.Track) = buildJsonObject {
+        put("kind", "song")
+        put("title", track.title)
+        put("artist", album.artist)
+        put("album", album.title)
+        put("trackNumber", track.number)
+        put("discNumber", track.disc)
+        put("duration", track.duration)
+        if (!track.streamable) put("streamable", false)
+        put("item", buildJsonObject {
+            put("source", "catalog")
+            put("albumId", album.albumId)
+            put("trackId", track.trackId)
+        })
+    }
+
+    private fun line(album: Shelf.Album) = buildJsonObject {
+        put("kind", "album")
+        put("title", album.title)
+        put("artist", album.artist)
+        put("trackCount", album.tracks.size)
+        put("item", reference(album))
+    }
+
+    private fun line(owned: Shelf.Owned) = buildJsonObject {
+        put("kind", "song")
+        put("title", owned.title)
+        put("artist", owned.artist)
+        put("album", owned.album)
+        put("duration", owned.duration)
+        put("item", buildJsonObject {
+            put("source", "library")
+            put("libraryId", owned.persistentId)
+        })
+    }
+
+    private fun line(playlist: Shelf.Playlist) = buildJsonObject {
+        put("kind", "playlist")
+        put("title", playlist.title)
+        put("artist", "")
+        put("trackCount", playlist.tracks.size)
+        put("item", buildJsonObject {
+            put("source", "playlist")
+            put("playlistId", playlist.persistentId)
+        })
+    }
+
+    private fun reference(album: Shelf.Album) = buildJsonObject {
+        put("source", "catalog")
+        put("albumId", album.albumId)
+    }
+
+    private fun listing(album: Shelf.Album) = buildJsonObject {
+        put("title", album.title)
+        put("artist", album.artist)
+        put("item", reference(album))
+        put("tracks", buildJsonArray { for (track in album.tracks) add(line(album, track)) })
+    }
+
+    // MARK: The play sequence
+
+    /** Ends a play sequence that is under way. Whoever asked for it is told at once that another choice took its place. */
+    private fun replace() {
+        sequence?.let { end(it, World.Refusal("replaced", "Another choice took this one's place.")) }
+    }
+
+    /**
+     * Begins the sequence for what was chosen, in the helper's order: the album is looked up, Music
+     * is looked at, and then come the stages, each said in an event as it begins.
+     */
+    private fun play(running: Run, item: Chosen) {
+        when (item) {
+            is Chosen.OfTheCatalog -> {
+                val album = when (val found = lookUp(item.albumId)) {
+                    is Looked.Found -> found.album
+                    is Looked.Refused -> return end(running, found.refusal)
+                }
+                step(running, lag) {
+                    world.unfit()?.let { return@step end(running, it) }
+                    val skips = if (item.trackId == null) 0 else album.tracks.indexOfFirst { it.trackId == item.trackId }
+                    if (skips < 0) return@step end(running, World.Refusal("badRequest", "That track is not on that album."))
+                    if (item.trackId != null && !album.tracks[skips].streamable) {
+                        return@step end(running, World.Refusal("notStreamable", "Apple Music does not stream \"${album.tracks[skips].title}\"."))
+                    }
+                    open(running, album, skips, again = false)
+                }
+            }
+            // What the library no longer has, Music does not start.
+            is Chosen.OfTheLibrary -> direct(running, listOfNotNull(Shelf.owned(item.persistentId)))
+            is Chosen.Playlist -> direct(running, Shelf.playlist(item.persistentId)?.tracks.orEmpty())
+        }
+    }
+
+    /** A track or a playlist of the library is played directly: stop, the one play command, and a wait for the position to move. */
+    private fun direct(running: Run, lined: List<Shelf.Owned>) = step(running, lag) {
+        world.unfit()?.let { return@step end(running, it) }
+        say(running, "starting")
+        world.handOver(World.lined(lined))
+        world.transport("play", null)
+        announce()
+        step(running, pace) {
+            if (world.song == null) end(running, World.Refusal("playFailed", "Music did not start playing.")) else played(running)
+        }
+    }
+
+    /** The album's page, stop, play. When Music starts another album the link is handed over once more, as the helper does. */
+    private fun open(running: Run, album: Shelf.Album, skips: Int, again: Boolean) {
+        say(running, "opening")
+        step(running, if (again) pace * 3 else pace) {
+            world.handOver(World.lined(album))
+            say(running, "starting")
+            world.transport("play", null)
+            announce()
+            step(running, pace) {
+                val started = world.song
+                when {
+                    started == null -> end(running, World.Refusal("playFailed", "Music did not start playing."))
+                    started.album == album.title -> skip(running, skips, done = 0)
+                    !again -> {
+                        // The album before is stopped at once, and not left to play through the wait.
+                        world.stop()
+                        announce()
+                        open(running, album, skips, again = true)
+                    }
+                    else -> end(running, World.Refusal("wrongTrack", "Music started another album than the one chosen."), leftOn = started)
+                }
+            }
+        }
+    }
+
+    /** One skip at a time, until the chosen track is the current one. */
+    private fun skip(running: Run, skips: Int, done: Int) {
+        if (done == skips) {
+            // Music says it is playing before any sound. The position moving is what says the track is heard.
+            step(running, pace) { played(running) }
+            return
+        }
+        say(running, "skipping") {
+            put("track", done + 2)
+            put("of", skips + 1)
+        }
+        world.transport("next", null)
+        announce()
+        step(running, pace) { skip(running, skips, done + 1) }
+    }
+
+    private fun played(running: Run) {
+        sequence = null
+        say(running, "playing")
+        announce()
+    }
+
+    /** Ends a sequence that did not play, with the reason, and with what Music is left on when that is something else. */
+    private fun end(running: Run, refusal: World.Refusal, leftOn: World.Song? = null) {
+        if (sequence === running) sequence = null
+        val left = leftOn?.let { " Music is on \"${it.title}\" from \"${it.album}\"." }.orEmpty()
+        say(running, "failed") {
+            put("reason", refusal.code)
+            put("message", refusal.message + left)
+            if (leftOn != null) {
+                put("playingInstead", buildJsonObject {
+                    put("title", leftOn.title)
+                    put("album", leftOn.album)
+                })
+            }
+        }
+        announce()
+    }
+
+    /** A `play` event, to the handset that asked and to no other. */
+    private fun say(running: Run, stage: String, more: JsonObjectBuilder.() -> Unit = {}) {
+        if (clients[running.client.socket] !== running.client) return
+        running.client.socket.send(buildJsonObject {
+            put("type", "play")
+            put("request", running.request)
+            put("stage", stage)
+            more()
+        }.toString())
+    }
+
+    /** The next step of a sequence, unless the turn has moved on by then. */
+    private fun step(running: Run, after: Long, action: () -> Unit) = later(after) {
+        if (sequence === running) action()
     }
 
     /** Sends the state to every handset when a listener would see a difference. */
@@ -450,6 +825,14 @@ class StandInHelper(
         }
     }
 
+    private fun later(after: Long, action: () -> Unit) {
+        try {
+            thread.schedule({ guarded(action) }, after, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // Stopped: nobody is left to answer.
+        }
+    }
+
     private fun guarded(action: () -> Unit) {
         try {
             action()
@@ -472,6 +855,17 @@ class StandInHelper(
         const val MOST_CLIENTS = 8
         const val MOST_STRANGERS = 4
         const val HELLO_WITHIN = 5_000L
+
+        /** The helper's own limit on what it asks Apple's search service: 20 searches in 60 seconds. */
+        const val MOST_SEARCHES = 20
+        const val SEARCHES_WITHIN = 60_000L
+
+        /** How many answers the helper keeps, and for how long, so that the same question is not asked twice. */
+        const val MOST_ANSWERS_KEPT = 40
+        const val ANSWERS_KEPT_FOR = 300_000L
+
+        /** Music's lasting identifiers are 16 hexadecimal digits. Nothing else is taken for one. */
+        private fun isPersistentId(text: String): Boolean = text.length == 16 && text.all { it in '0'..'9' || it in 'A'..'F' }
 
         /** A P-256 key and a certificate for it that nobody signed, good for ten years, as the helper's is. */
         fun newIdentity(): HeldCertificate = HeldCertificate.Builder()
