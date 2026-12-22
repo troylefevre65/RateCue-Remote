@@ -275,6 +275,77 @@ class PlayTests {
     }
 
     @Test
+    fun playShuffledIsARequestOfItsOwnAndCarriesThePlaylistsReferenceUnchanged() {
+        val item = ItemReference(JsonObject(mapOf("source" to JsonPrimitive("playlist"), "playlistId" to JsonPrimitive("00000000000000AB"))))
+        assertEquals("""{"id":14,"type":"playShuffled","item":{"source":"playlist","playlistId":"00000000000000AB"}}""", Request.PlayShuffled(item).text(14))
+        // Not a field of play: a helper built before it would pass the field over and play the playlist in its own order.
+        assertEquals("""{"id":15,"type":"play","item":{"source":"playlist","playlistId":"00000000000000AB"}}""", Request.Play(item).text(15))
+    }
+
+    @Test
+    fun aPlaylistAskedForShuffledIsFollowedInItsStagesAndSaidShuffledAtItsEnd() {
+        val choice = watch.choose("Evening", shuffled = true)
+        assertEquals(PlayWatch.Progress("Evening", "Asking the helper…", failed = false, underWay = true), shown())
+        watch.sent(choice, 7)
+        // Accepted, as a play is: what becomes of it follows in events.
+        watch.answered(choice, accepted)
+        assertTrue(shown().underWay)
+        watch.event(PlayEvent(7, PlayStage.Starting))
+        assertEquals("Starting…", shown().words)
+        watch.event(PlayEvent(7, PlayStage.Playing))
+        assertEquals(PlayWatch.Progress("Evening", "Playing, shuffled.", failed = false, underWay = false), shown())
+        timer.pass(PlayWatch.END_STAYS)
+        assertNull(watch.progress)
+
+        // The same playlist played from its top is not said shuffled.
+        chosen("Evening", 8)
+        watch.event(PlayEvent(8, PlayStage.Playing))
+        assertEquals("Playing.", shown().words)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeShuffleIsSaidInTheAppsWords() {
+        val choice = watch.choose("Evening", shuffled = true)
+        watch.sent(choice, 7)
+        watch.answered(choice, Outcome.Refused(RemoteError(Errors.BAD_REQUEST, "The helper does not know the request \"playShuffled\".")))
+        assertEquals(PlayWatch.Progress("Evening", Says.SHUFFLE_OLDER_HELPER, failed = true, underWay = false), shown())
+        timer.pass(PlayWatch.END_STAYS)
+        assertNotNull(watch.progress, "What was not done stays as long as a failure does.")
+        timer.pass(PlayWatch.FAILURE_STAYS)
+        assertNull(watch.progress)
+        // Nothing follows under that id: the helper sent Music nothing.
+        watch.event(PlayEvent(7, PlayStage.Playing))
+        assertNull(watch.progress)
+    }
+
+    @Test
+    fun aPlaylistThatCannotBeShuffledIsSaidInTheHelpersWords() {
+        // Refused when the request was read.
+        val bad = watch.choose("Time Out", shuffled = true)
+        watch.sent(bad, 7)
+        watch.answered(bad, Outcome.Refused(RemoteError(Errors.BAD_REQUEST, "playShuffled needs the reference of a playlist.")))
+        assertEquals(PlayWatch.Progress("Time Out", "playShuffled needs the reference of a playlist.", failed = true, underWay = false), shown())
+
+        // Accepted, and then failed in an event.
+        val empty = watch.choose("Not Yet Filled", shuffled = true)
+        watch.sent(empty, 8)
+        watch.answered(empty, accepted)
+        watch.event(PlayEvent(8, PlayStage.Failed, reason = Errors.PLAY_FAILED, message = "That playlist has no tracks to play."))
+        assertEquals(PlayWatch.Progress("Not Yet Filled", "That playlist has no tracks to play.", failed = true, underWay = false), shown())
+
+        // No answer, and a sequence that never says how it ended, are said as of any choice to play.
+        val unanswered = watch.choose("Evening", shuffled = true)
+        watch.sent(unanswered, 9)
+        watch.answered(unanswered, Outcome.Lost(connected = true))
+        assertEquals(Says.PLAY_NO_ANSWER, shown().words)
+        val quiet = watch.choose("Evening", shuffled = true)
+        watch.sent(quiet, 10)
+        watch.answered(quiet, accepted)
+        timer.pass(PlayWatch.QUIET_FOR)
+        assertEquals(PlayWatch.Progress("Evening", Says.PLAY_NO_END, failed = true, underWay = false), shown())
+    }
+
+    @Test
     fun aSkipWithPartOfItsNumbersIsStillSaid() {
         assertEquals("Skipping to track 3…", Says.stage(PlayEvent(1, PlayStage.Skipping, of = 3)))
         assertEquals("Skipping to the track…", Says.stage(PlayEvent(1, PlayStage.Skipping)))

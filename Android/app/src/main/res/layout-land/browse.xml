@@ -90,14 +90,33 @@
                 android:textColor="?attr/remoteTextDim"
                 android:textSize="14sp" />
 
-            <!-- For a playlist: plays it from its top. -->
-            <Button
-                android:id="@+id/play_playlist"
-                style="@style/Remote.Button.Main"
+            <!--
+              For a playlist: one button plays it from its top, and one shuffled, in an order
+              Music makes up. The side is narrow, so the second is under the first.
+            -->
+            <LinearLayout
+                android:id="@+id/playlist_buttons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="@string/playlist_play" />
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/play_playlist"
+                    style="@style/Remote.Button.Main"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/playlist_play" />
+
+                <Button
+                    android:id="@+id/shuffle_playlist"
+                    style="@style/Remote.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/playlist_shuffle_spoken"
+                    android:text="@string/playlist_shuffle" />
+            </LinearLayout>
 
             <!-- For an album of the library: what a tap on a track does, and what it does not. -->
             <TextView

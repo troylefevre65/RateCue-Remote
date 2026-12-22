@@ -161,16 +161,19 @@ class LinkTests {
          * Chooses something to play, and waits until the helper has said how it ended. What is given
          * back is every stage it told of for that choice.
          */
-        fun play(item: ItemReference): List<PlayEvent> {
-            val id = choose(item)
+        fun play(item: ItemReference, shuffled: Boolean = false): List<PlayEvent> {
+            val id = choose(item, shuffled)
             await("the play sequence should have ended") { plays.any { it.request == id && it.ends } }
             return plays.filter { it.request == id }
         }
 
-        /** Chooses something to play, and gives back the request's id once the helper has accepted it. */
-        fun choose(item: ItemReference): Int {
+        /**
+         * Chooses something to play, and gives back the request's id once the helper has accepted
+         * it. `shuffled` asks for a playlist in an order Music makes up, with the request for that.
+         */
+        fun choose(item: ItemReference, shuffled: Boolean = false): Int {
             val outcomes = ArrayBlockingQueue<Outcome>(1)
-            val id = timer.ask { session.request(Request.Play(item)) { outcomes.put(it) } }
+            val id = timer.ask { session.request(if (shuffled) Request.PlayShuffled(item) else Request.Play(item)) { outcomes.put(it) } }
             assertIs<Outcome.Done>(outcomes.poll(15, TimeUnit.SECONDS) ?: fail("The choice was never answered."))
             return assertNotNull(id)
         }
@@ -906,6 +909,115 @@ class LinkTests {
         assertTrue(remote.plays.isEmpty())
         // It has the library's lists, as the helper on the Hi-Fi Mac had on Dec 22.
         assertTrue(remote.library(LibraryList.Artists).lines.isNotEmpty())
+    }
+
+    @Test
+    fun aPlaylistIsPlayedShuffledWithEveryTrackOfItInAnotherOrder() {
+        val helper = helper()
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun next() {
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+        fun listed(item: ItemReference) =
+            assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(item))).reply.playlist).page.lines.map { it.title }
+
+        // What the stand-in's Music has lined up, in order.
+        fun lined() = helper.change { songs.map { it.title } }
+        val own = listed(playlists[1].item)
+        assertEquals(7, own.size)
+
+        // Accepted at once, and told of in the events a play has.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[1].item, shuffled = true).map { it.stage })
+        val mixed = lined()
+        assertEquals(own.sorted(), mixed.sorted(), "Every track of the playlist is lined up, and nothing else.")
+        assertNotEquals(own, mixed, "The stand-in's order is never the playlist's own.")
+        remote.await("the first of the made-up order should be playing") { remote.state?.track?.title == mixed[0] }
+        assertEquals(false, remote.state?.track?.fromCatalog)
+        next()
+        remote.await("and the second of it after that") { remote.state?.track?.title == mixed[1] }
+
+        // Played from its top after that, the playlist is in its own order again.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[1].item).map { it.stage })
+        assertEquals(own, lined())
+        remote.await("the playlist's first track should be playing") { remote.state?.track?.title == own[0] }
+
+        // One track twice stays twice.
+        remote.play(playlists[4].item, shuffled = true)
+        assertEquals(listOf("Evening Rain", "Evening Rain", "Ferry Song", "Rehearsal Take"), lined().sorted())
+
+        // It takes the place of a sequence under way, as any choice does.
+        helper.pace = 400
+        val first = remote.choose(remote.search("pick up sticks").single().item)
+        remote.await("the first sequence should have begun") { remote.plays.any { it.request == first } }
+        helper.pace = 30
+        val boathouse = listed(playlists[2].item)
+        assertEquals(PlayStage.Playing, remote.play(playlists[2].item, shuffled = true).last().stage)
+        assertEquals(Errors.REPLACED, remote.plays.last { it.request == first }.reason)
+        assertEquals(boathouse.reversed(), lined(), "Two tracks have one other order.")
+        remote.await("the playlist's second track should be playing first") { remote.state?.track?.title == boathouse[1] }
+    }
+
+    @Test
+    fun whatCannotBePlayedShuffledIsRefusedInWordsAndMusicIsLeftAsItWas() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun at(item: ItemReference, vararg changed: kotlin.Pair<String, kotlinx.serialization.json.JsonElement>) =
+            ItemReference(kotlinx.serialization.json.JsonObject(item.fields + changed))
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.music?.player == Player.Playing }
+
+        // A playlist is what is shuffled: not an album, not a song, not a track of a playlist, and not a part of the library.
+        val album = remote.search("kind of blue", kind = SearchKind.Albums).single()
+        val song = remote.search("flamenco", SearchScope.Library).single()
+        val track = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(playlists[0].item))).reply.playlist).page.lines.first()
+        val artist = remote.library(LibraryList.Artists).lines.first()
+        for (item in listOf(album.item, song.item, track.item, artist.item)) {
+            val error = assertIs<Outcome.Refused>(remote.ask(Request.PlayShuffled(item))).error
+            assertEquals(Errors.BAD_REQUEST, error.code, "$item")
+            assertEquals("playShuffled needs the reference of a playlist.", error.message)
+            assertFalse(error.unknownRequest, "The helper knows the request, and says what it needs.")
+            assertEquals(error.message, Says.notShuffled(error))
+        }
+        assertTrue(remote.plays.isEmpty(), "What is refused when it is read has no events.")
+
+        // Music is asked before it is stopped. With nothing to play the failure is the only event, and what played goes on.
+        val empty = remote.play(playlists[3].item, shuffled = true).single()
+        assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, "That playlist has no tracks to play."), listOf(empty.stage, empty.reason, empty.message))
+        val gone = remote.play(at(playlists[0].item, "playlistId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FF")), shuffled = true).single()
+        assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, "Music no longer has what was chosen."), listOf(gone.stage, gone.reason, gone.message))
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // A Music that cannot be asked is sent nothing, as for a play.
+        helper.change { musicAnswers = false }
+        assertEquals(Errors.MUSIC_TIMEOUT, remote.play(playlists[0].item, shuffled = true).single().reason)
+        helper.change { musicAnswers = true }
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, remote.play(playlists[0].item, shuffled = true).single().reason)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeShuffleSaysItDoesNotKnowItAndPlaysNothing() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.knowsShuffle = false
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.PlayShuffled(playlists[0].item))).error
+        assertEquals(Errors.BAD_REQUEST, error.code)
+        assertEquals("The helper does not know the request \"playShuffled\".", error.message)
+        assertTrue(error.unknownRequest)
+        assertEquals(Says.SHUFFLE_OLDER_HELPER, Says.notShuffled(error))
+        // The playlist did not play in its own order in what was there, as it would have had the request been a field of play.
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertTrue(remote.plays.isEmpty())
+
+        // What it had before, it still has: the playlist is played from its top.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[0].item).map { it.stage })
+        remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "So What" }
     }
 
     @Test

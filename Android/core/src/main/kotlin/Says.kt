@@ -100,9 +100,10 @@ object Says {
      * A stage of a play sequence, said while it happens, in the specification's own words: opening
      * the album, starting, skipping to track 3 of 7, playing. The 7 is the chosen track's place on
      * the album, and the 3 the track the skip goes to. A failure is said in the helper's own words,
-     * which name what Music was left playing when it is something else.
+     * which name what Music was left playing when it is something else. `shuffled` is true for a
+     * playlist that was asked for shuffled, and its last stage then says so.
      */
-    fun stage(event: PlayEvent): String = when (event.stage) {
+    fun stage(event: PlayEvent, shuffled: Boolean = false): String = when (event.stage) {
         PlayStage.Opening -> "Opening the album…"
         PlayStage.Starting -> "Starting…"
         PlayStage.Skipping -> {
@@ -114,7 +115,7 @@ object Says {
                 else -> "Skipping to the track…"
             }
         }
-        PlayStage.Playing -> "Playing."
+        PlayStage.Playing -> if (shuffled) SHUFFLED else "Playing."
         PlayStage.Failed -> event.message?.takeIf { it.isNotBlank() } ?: "Music did not play what was chosen."
     }
 
@@ -138,6 +139,20 @@ object Says {
 
     /** Why a track was not taken to play next, in the helper's words, or in the app's for a helper that has no such request. */
     fun notNext(error: RemoteError): String = if (error.unknownRequest) NEXT_OLDER_HELPER else error.message
+
+    // MARK: Having a playlist play shuffled
+
+    /**
+     * The last stage of a sequence that was asked for shuffled. The helper says only that it
+     * plays. That the order is not the playlist's own is what was asked of it and what it accepted.
+     */
+    const val SHUFFLED = "Playing, shuffled."
+
+    /** Said where a helper built before Shuffle is asked for it. Such a helper sends Music nothing for a request it does not know. */
+    const val SHUFFLE_OLDER_HELPER = "The helper on the Mac does not have Shuffle yet. Nothing was changed."
+
+    /** Why a playlist was not played shuffled, in the helper's words, or in the app's for a helper that has no such request. */
+    fun notShuffled(error: RemoteError): String = if (error.unknownRequest) SHUFFLE_OLDER_HELPER else error.message
 
     /**
      * Why a search, an album or the list of playlists has nothing to show, in the helper's words.

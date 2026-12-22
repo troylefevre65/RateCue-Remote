@@ -131,6 +131,14 @@ class StandInHelper(
     var knowsPlayNext = true
 
     /**
+     * False to answer as a helper built before Shuffle: `playShuffled` is then a request it does
+     * not know. The helper on the Hi-Fi Mac was such a one on Dec 22, 2026, when the app got its
+     * Shuffle button.
+     */
+    @Volatile
+    var knowsShuffle = true
+
+    /**
      * How long what was read of the library, or of a playlist, answers before Music is asked again,
      * in milliseconds, and the same for a request that asks for a fresh reading. The helper's
      * figures are a minute and five seconds.
@@ -532,6 +540,26 @@ class StandInHelper(
                 play(running, item)
             }
             "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+            "playShuffled" -> {
+                if (!knowsShuffle) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                // A playlist is what is shuffled. Anything else is refused when the request is read, and Music is sent nothing.
+                val playlist = chosen(fields["item"]) as? Chosen.Playlist
+                if (playlist == null) {
+                    fail(client, id, "badRequest", "playShuffled needs the reference of a playlist.")
+                    return
+                }
+                // Accepted and then followed in events, as a play is, and it takes the place of a sequence under way as a play does.
+                replace()
+                val running = Run(client, id)
+                sequence = running
+                reply(client, id)
+                val mixed = Shelf.playlist(playlist.persistentId)?.tracks?.let(::shuffled)
+                if (!mixed.isNullOrEmpty()) log("Play $id: shuffled, in the order ${mixed.joinToString { "\"${it.title}\"" }}.")
+                direct(running, mixed)
+            }
             else -> fail(client, id, "badRequest", "The helper does not know the request \"${type.take(40)}\".")
         }
     }
@@ -939,6 +967,20 @@ class StandInHelper(
         step(running, pace) {
             if (world.song == null) end(running, World.Refusal("playFailed", "Music did not start playing.")) else played(running)
         }
+    }
+
+    /**
+     * A playlist's tracks in an order made up for one playing, as Music is taken to line them up
+     * with its shuffle on. That was not seen in Music: the plan has it for a trial at a Mac. Every
+     * other play here lines its tracks up in their own order, as a helper does that turns Music's
+     * shuffle off before any play that was not asked for shuffled.
+     *
+     * The order made here is never the playlist's own where it has two tracks that differ, so
+     * that a trial shows the difference. Music's may be the playlist's own by chance.
+     */
+    private fun shuffled(tracks: List<Shelf.Owned>): List<Shelf.Owned> {
+        val mixed = tracks.shuffled(random)
+        return if (mixed == tracks && tracks.distinct().size > 1) tracks.drop(1) + tracks.first() else mixed
     }
 
     /** The album's page, stop, play. When Music starts another album the link is handed over once more, as the helper does. */

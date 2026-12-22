@@ -94,6 +94,17 @@ sealed class Request {
      * helper, and a helper built before it answers that it does not know the request.
      */
     data class PlayNext(val item: ItemReference) : Request()
+
+    /**
+     * Plays a playlist in an order Music makes up for the one playing, and not in the playlist's
+     * own. The reference is a playlist's, handed back unchanged. It is answered as `play` is: the
+     * helper accepts it at once, and what becomes of it follows in `play` events that name this
+     * request.
+     *
+     * The protocol as written does not have it yet. The plan has it as what the app asks of the
+     * helper, and a helper built before it answers that it does not know the request.
+     */
+    data class PlayShuffled(val item: ItemReference) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -158,6 +169,10 @@ sealed class Request {
             }
             is PlayNext -> {
                 put("type", "playNext")
+                put("item", request.item.fields)
+            }
+            is PlayShuffled -> {
+                put("type", "playShuffled")
                 put("item", request.item.fields)
             }
             is Artwork -> {

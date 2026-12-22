@@ -56,6 +56,9 @@
     <string name="browse_back">Back</string>
     <string name="browse_refresh">Have this list read from Music again</string>
     <string name="playlist_play">Play playlist</string>
+    <!-- The button beside it, which plays the playlist in an order Music makes up, and how that button is spoken. -->
+    <string name="playlist_shuffle">Shuffle</string>
+    <string name="playlist_shuffle_spoken">Shuffle playlist</string>
     <string name="now_playing">Now Playing</string>
     <!-- How the bar at the foot is spoken begins: where it leads. What it names and what is said of it follow. -->
     <string name="bar_spoken">To Now Playing</string>

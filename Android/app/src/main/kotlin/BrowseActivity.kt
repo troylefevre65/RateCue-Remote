@@ -22,9 +22,10 @@ import org.ratecue.remote.core.Says
  *
  * A tap on a song plays it, and a tap on any other line opens it as the next screen, to the right.
  * The mark at the end of a song's line, or a press held on the line, offers to play it next
- * instead: by itself, after the track that plays. A playlist is played from its top by the button,
- * and from one of its tracks by a tap on the track. An album of the library has no button: the helper plays a track of the library and not an
- * album of it, and the screen says so.
+ * instead: by itself, after the track that plays. A playlist has two buttons: one plays it from
+ * its top, and one shuffled, in an order Music makes up. A tap on one of its tracks plays it from
+ * that track. An album of the library has no button: the helper plays a track of the library and
+ * not an album of it, and the screen says so.
  *
  * The lines come a page at a time, and the next page is asked for as the listener nears the end of
  * what has come. The list is the [Controller]'s. This screen shows the one at its depth.
@@ -35,7 +36,9 @@ class BrowseActivity : Activity(), Controller.Watcher {
     private lateinit var title: TextView
     private lateinit var by: TextView
     private lateinit var count: TextView
+    private lateinit var buttons: View
     private lateinit var play: Button
+    private lateinit var shuffle: Button
     private lateinit var note: TextView
     private lateinit var lists: RadioGroup
     private lateinit var choices: List<Pair<View, LibraryList>>
@@ -70,7 +73,9 @@ class BrowseActivity : Activity(), Controller.Watcher {
         title = findViewById(R.id.part_title)
         by = findViewById(R.id.part_by)
         count = findViewById(R.id.part_count)
+        buttons = findViewById(R.id.playlist_buttons)
         play = findViewById(R.id.play_playlist)
+        shuffle = findViewById(R.id.shuffle_playlist)
         note = findViewById(R.id.part_note)
         lists = findViewById(R.id.lists)
         choices = listOf(
@@ -92,7 +97,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
 
         findViewById<View>(R.id.back).setOnClickListener { finish() }
         refresh.setOnClickListener { part?.let(controller::afresh) }
-        play.setOnClickListener { part?.let(controller::playWhole) }
+        play.setOnClickListener { part?.let { controller.playWhole(it) } }
+        shuffle.setOnClickListener { part?.let { controller.playWhole(it, shuffled = true) } }
         lists.setOnCheckedChangeListener { _, id ->
             val chosen = choices.firstOrNull { it.first.id == id }?.second
             val shown = part
@@ -198,9 +204,12 @@ class BrowseActivity : Activity(), Controller.Watcher {
         }
         count.say(counted)
         count.visibility = if (counted.isEmpty()) View.GONE else View.VISIBLE
-        play.visibility = if (part.playlist) View.VISIBLE else View.GONE
-        play.isEnabled = part.playable
-        play.alpha = if (part.playable) 1f else 0.4f
+        buttons.visibility = if (part.playlist) View.VISIBLE else View.GONE
+        // A playlist with no tracks is neither played nor shuffled: the helper would have nothing to start.
+        for (button in listOf(play, shuffle)) {
+            button.isEnabled = part.playable
+            button.alpha = if (part.playable) 1f else 0.4f
+        }
         note.visibility = if (album) View.VISIBLE else View.GONE
         // While a page is on its way the list is not asked for afresh as well.
         refresh.isEnabled = !part.asking
