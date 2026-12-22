@@ -50,8 +50,9 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|newer  answer as a helper built before the library's lists, as one built
-                    with them and before Play next, or as one with both
+  helper older|lists|shuffles|newer  answer as a helper built before the library's lists, as
+                    one built with them and with neither Shuffle nor Play next, as one with
+                    Shuffle and without Play next, or as one with all three
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -196,18 +197,27 @@ private class Console(
                 "helper" -> when (argument) {
                     "older" -> {
                         helper.knowsTheLists = false
+                        helper.knowsShuffle = false
                         helper.knowsPlayNext = false
                     }
                     // The helper as it was on the Hi-Fi Mac on Dec 22, 2026.
                     "lists" -> {
                         helper.knowsTheLists = true
+                        helper.knowsShuffle = false
+                        helper.knowsPlayNext = false
+                    }
+                    // Shuffle is in Music's scripting and Play next is not, so a helper may well have the one before the other.
+                    "shuffles" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
                         helper.knowsPlayNext = false
                     }
                     "newer" -> {
                         helper.knowsTheLists = true
+                        helper.knowsShuffle = true
                         helper.knowsPlayNext = true
                     }
-                    else -> return say("helper takes older, lists or newer.")
+                    else -> return say("helper takes older, lists, shuffles or newer.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

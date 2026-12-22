@@ -10,6 +10,9 @@ package org.ratecue.remote.core
  * says of the old one is dropped. The specification has a sequence end within 30 seconds and two
  * more for each track skipped, so one that has said nothing for longer than that is told so.
  *
+ * A playlist asked for shuffled is such a sequence, with the same stages. What differs is what is
+ * said at its end, and of a helper that does not have the request.
+ *
  * A track asked to play after the one that plays is a choice too, and one with no stages: the
  * helper answers once, when it has taken the track or cannot, and that answer is its end.
  *
@@ -19,8 +22,11 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
     /** What the screens show of the choice. `failed` is for the color of a warning. */
     data class Progress(val title: String, val words: String, val failed: Boolean, val underWay: Boolean)
 
-    /** One choice of the listener's. `next` is true for a track to play after the one that plays. */
-    class Choice internal constructor(internal val title: String, internal val next: Boolean = false)
+    /**
+     * One choice of the listener's. `next` is true for a track to play after the one that plays,
+     * and `shuffled` for a playlist to be played in an order Music makes up.
+     */
+    class Choice internal constructor(internal val title: String, internal val next: Boolean = false, internal val shuffled: Boolean = false)
 
     var progress: Progress? = null
         private set
@@ -31,9 +37,12 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
     private var request: Int? = null
     private var ending: Timer.Pending? = null
 
-    /** The listener chose something to play, by this name. It takes the place of any choice before it. */
-    fun choose(title: String): Choice {
-        val choice = Choice(title)
+    /**
+     * The listener chose something to play, by this name. It takes the place of any choice before
+     * it. `shuffled` is true for a playlist chosen to be played in an order Music makes up.
+     */
+    fun choose(title: String, shuffled: Boolean = false): Choice {
+        val choice = Choice(title, shuffled = shuffled)
         current = choice
         request = null
         show(choice, Says.PLAY_ASKED, failed = false, underWay = true)
@@ -71,7 +80,15 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         if (choice !== current) return
         when (outcome) {
             is Outcome.Done -> if (choice.next) show(choice, Says.NEXT_TAKEN, failed = false, underWay = false)
-            is Outcome.Refused -> show(choice, if (choice.next) Says.notNext(outcome.error) else outcome.error.message, failed = true, underWay = false)
+            is Outcome.Refused -> {
+                // A helper that does not know the request is said in the app's words, and any other refusal in the helper's.
+                val words = when {
+                    choice.next -> Says.notNext(outcome.error)
+                    choice.shuffled -> Says.notShuffled(outcome.error)
+                    else -> outcome.error.message
+                }
+                show(choice, words, failed = true, underWay = false)
+            }
             is Outcome.Lost -> {
                 val words = when {
                     outcome.connected -> if (choice.next) Says.NEXT_NO_ANSWER else Says.PLAY_NO_ANSWER
@@ -90,7 +107,7 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         if (choice.next || event.request != request || progress?.underWay != true) return
         show(
             choice,
-            Says.stage(event),
+            Says.stage(event, choice.shuffled),
             // Another choice in this one's place is no fault: somebody chose it.
             failed = event.stage == PlayStage.Failed && event.reason != Errors.REPLACED,
             underWay = !event.ends,

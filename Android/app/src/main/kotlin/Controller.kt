@@ -236,7 +236,8 @@ class Controller(private val context: Context) : Session.Listener {
     /**
      * What the helper says of the listener's last choice, while it happens and for a moment after.
      * What it says of a track asked to play next comes first: it is one answer and soon put away,
-     * and a play sequence still under way is in sight again after it.
+     * and a play sequence still under way is in sight again after it. A choice made after that
+     * answer puts it away at once, so that the choice's own stages are what is seen.
      */
     val progress: PlayWatch.Progress? get() = nexts.progress ?: plays.progress
 
@@ -538,12 +539,17 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    /** Plays the playlist a screen shows, from its top. */
-    fun playWhole(part: Part) {
+    /**
+     * Plays the playlist a screen shows: from its top and in its own order, or `shuffled`, which
+     * is in an order Music makes up for the one playing. Shuffled is asked of the helper with a
+     * request of its own. A helper built before that request says so and changes nothing, and
+     * the app says that in its own words.
+     */
+    fun playWhole(part: Part, shuffled: Boolean = false) {
         val entry = part.of ?: return
         if (!part.playable) return
         val listing = part.listing
-        choose(listing?.title?.takeIf { it.isNotBlank() } ?: entry.title, listing?.item ?: entry.item)
+        choose(listing?.title?.takeIf { it.isNotBlank() } ?: entry.title, listing?.item ?: entry.item, shuffled)
     }
 
     /** Asks the helper for a page of a list. [ListWatch] says when to, and whether the answer still counts. */
@@ -589,9 +595,14 @@ class Controller(private val context: Context) : Session.Listener {
         plays.dismiss()
     }
 
-    private fun choose(title: String, item: ItemReference) {
-        val choice = plays.choose(title)
-        val id = session.request(Request.Play(item)) { plays.answered(choice, it) }
+    /** Asks the helper to play what was chosen. Either request is accepted at once and followed in the same events. */
+    private fun choose(title: String, item: ItemReference, shuffled: Boolean = false) {
+        // What was said of a track asked to play next lies over a choice's stages. Once it has
+        // ended, a new choice puts it away: the listener has gone on, and is to see this one.
+        nexts.dismiss()
+        val choice = plays.choose(title, shuffled)
+        val request = if (shuffled) Request.PlayShuffled(item) else Request.Play(item)
+        val id = session.request(request) { plays.answered(choice, it) }
         plays.sent(choice, id)
     }
 
