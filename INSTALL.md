@@ -2,9 +2,9 @@
 
 **For the Mac that plays the music**
 
-This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. What it describes was built and run on a development Mac. **The launch agent has not been installed on any Mac yet**, so the steps from 3 on are untried as written: say what happens where they differ.
+This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. **On Dec 22 it was followed on the Hi-Fi Mac,** with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. Step 4 now says when each question comes, which is where the day differed from what was written. [The plan](PLAN.md#m3-the-network) has the record. Updating and removing have not been tried, nor a login after the install: say what happens where they differ.
 
-There is no handset app yet. Until there is, the remote is `remotectl` on another Mac.
+The handset app is [being built](Android/README.md), and pairs as step 5 says. `remotectl` on another Mac is a remote too.
 
 ## What you need
 
@@ -40,22 +40,26 @@ sh Packaging/install.sh --dry-run    # prints what it would do, and does nothing
 sh Packaging/install.sh
 ```
 
-It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgents`. The helper starts at once, starts at every login, and is started again whenever it stops. No administrator is needed.
+It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgents`. The helper starts at once, starts at every login, and is started again whenever it stops. No administrator is needed. macOS registers it as an item that runs in the background, under the helper's name.
 
 ## 4. Allow what macOS asks
 
-Have Music open. macOS asks twice, the first time the helper needs each:
+Have Music open, and stay at the Mac until each question has come and been answered. macOS asks once for each, on the screen, the first time the helper needs it:
 
-- **To control Music.** Without this the remote can do nothing, and says so.
-- **To find devices on the local network.** Without this a handset cannot find the helper.
+- **To find devices on the local network,** as the helper starts. Without this a handset cannot find the helper.
+- **To control Music,** when the first client says hello, and not before: the helper looks at Music only while a client is connected. `helper handsets`, below, is such a client and brings the question up. Without this the remote can do nothing, and says so. While the question waits, a client is told that Music is not answering.
+- **To accept incoming connections,** if the Mac's firewall is on, at the first connection to the Mac's address on the network, and not when the helper starts. That one needs an administrator. Left alone, it should come when the first handset connects. To have it now, connect from the Mac to its own address, which counts:
 
-If the Mac's firewall is on, macOS may also ask whether the helper may accept incoming connections. That one needs an administrator.
+```sh
+nc -z "$(ipconfig getifaddr en0)" 47826    # en1 where that is the interface on the network
+```
 
 Then check:
 
 ```sh
 alias helper="$HOME/Applications/RateCue\ Remote\ Helper.app/Contents/MacOS/ratecue-remote-helper"
-helper status
+helper status      # running, its port, and how many handsets are paired
+helper handsets    # says hello to the helper, which then looks at Music
 ```
 
 ## 5. Pair a remote
@@ -118,6 +122,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 ## If something goes wrong
 
 - **`helper status` says no helper is running:** read `~/Library/Logs/RateCueRemote/helper.log`, and `launch.log` beside it. "Could not listen on port 47826" means another program has the port. "A helper is already running for this account" means one is, perhaps started by hand in a terminal.
+- **The remote says Music is not answering, straight after the install:** macOS's question about Music may be waiting on the Mac's screen. The look at Music that was waiting when it is answered still runs out its ten seconds. The next one finds Music.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).
