@@ -19,6 +19,16 @@ enum class SearchScope(val wire: String) { Catalog("catalog"), Library("library"
 
 enum class SearchKind(val wire: String) { Songs("songs"), Albums("albums") }
 
+/** The lists the helper makes of the listener's library. Each may be of the whole library or of a part of it. */
+enum class LibraryList(val wire: String) {
+    Artists("artists"), Albums("albums"), Songs("songs"), Genres("genres"), Composers("composers");
+
+    companion object {
+        /** Null for a list this build does not know. */
+        fun of(wire: String?): LibraryList? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
 /**
  * What the helper made to stand for something that can be played. The handset hands one back
  * unchanged. It does not build one or read into it.
@@ -56,6 +66,23 @@ sealed class Request {
     data class Search(val text: String, val scope: SearchScope, val kind: SearchKind, val limit: Int? = null) : Request()
     data class Album(val album: ItemReference) : Request()
     data object Playlists : Request()
+
+    /**
+     * One list of the listener's library, or of the part of it that `within` names: the reference
+     * of an artist, an album, a genre or a composer from an earlier list, handed back unchanged.
+     * The helper passes over `offset` lines and sends `limit` at most. `fresh` has it read the
+     * library from Music again, for a listener who wants to see what was just added.
+     */
+    data class Library(
+        val list: LibraryList,
+        val within: ItemReference? = null,
+        val offset: Int = 0,
+        val limit: Int = Wire.PAGE,
+        val fresh: Boolean = false,
+    ) : Request()
+
+    /** The tracks of one of the listener's playlists, in the playlist's own order, a page at a time. */
+    data class Playlist(val playlist: ItemReference, val offset: Int = 0, val limit: Int = Wire.PAGE, val fresh: Boolean = false) : Request()
     data class Play(val item: ItemReference) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
@@ -100,6 +127,21 @@ sealed class Request {
                 put("album", request.album.fields)
             }
             Playlists -> put("type", "playlists")
+            is Library -> {
+                put("type", "library")
+                put("list", request.list.wire)
+                request.within?.let { put("within", it.fields) }
+                put("offset", request.offset)
+                put("limit", request.limit)
+                if (request.fresh) put("fresh", true)
+            }
+            is Playlist -> {
+                put("type", "playlist")
+                put("playlist", request.playlist.fields)
+                put("offset", request.offset)
+                put("limit", request.limit)
+                if (request.fresh) put("fresh", true)
+            }
             is Play -> {
                 put("type", "play")
                 put("item", request.item.fields)
@@ -139,7 +181,19 @@ data class RemoteError(
     val retryAfter: Int? = null,
     /** With `unsupportedProtocol`: the versions the helper speaks. */
     val protocols: List<Int> = emptyList(),
-)
+) {
+    /**
+     * True when the helper says it does not know the request. A helper built before a request was
+     * added answers so, in these words, and by them a handset tells that the helper it has found
+     * is the older of the two. The helper's version does not say it.
+     */
+    val unknownRequest: Boolean get() = code == Errors.BAD_REQUEST && message.startsWith(UNKNOWN_REQUEST)
+
+    companion object {
+        /** How the helper begins when it refuses a request it does not know, by the protocol. */
+        const val UNKNOWN_REQUEST = "The helper does not know the request"
+    }
+}
 
 object Errors {
     const val UNAUTHORIZED = "unauthorized"
@@ -212,6 +266,12 @@ sealed class Incoming {
 
         /** The album and its tracks, in the reply to `album`. */
         val album: AlbumListing? get() = fields.part("album")?.let(AlbumListing::read)
+
+        /** Some lines of one list of the library, in the reply to `library`. */
+        val library: LibraryPage? get() = fields.part("library")?.let(LibraryPage::read)
+
+        /** A playlist and some of its tracks, in the reply to `playlist`. */
+        val playlist: PlaylistListing? get() = fields.part("playlist")?.let(PlaylistListing::read)
     }
 
     data class State(val state: RemoteState) : Incoming()

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  One of the library's lists, held upright: the way back, what the list is of, the lists that part
+  of the library offers, the list itself, and at the foot the same bar the library has.
+
+  It shows a list of the whole library, what an artist, a genre or a composer has, an album's
+  songs, or a playlist's tracks. What does not belong to the one on show is gone.
+
+  layout-land has the same pieces side by side.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <!-- The line is in the middle, between the way back and the mark that has the list read afresh. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/browse_back"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left" />
+
+        <TextView
+            android:id="@+id/link"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center_horizontal"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="14sp" />
+
+        <ImageButton
+            android:id="@+id/refresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/browse_refresh"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_refresh" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/part_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="?attr/remoteText"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- Whose an album is, and of what year. -->
+        <TextView
+            android:id="@+id/part_by"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/remoteAccent"
+            android:textSize="17sp" />
+
+        <!-- How many lines the list has, once the helper has said. -->
+        <TextView
+            android:id="@+id/part_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="14sp" />
+
+        <!-- For a playlist: plays it from its top. -->
+        <Button
+            android:id="@+id/play_playlist"
+            style="@style/Remote.Button.Main"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/playlist_play" />
+
+        <!-- For an album of the library: what a tap on a track does, and what it does not. -->
+        <TextView
+            android:id="@+id/part_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <RadioGroup
+        android:id="@+id/lists"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <RadioButton
+            android:id="@+id/list_artists"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="40dp"
+            android:text="@string/list_artists" />
+
+        <RadioButton
+            android:id="@+id/list_albums"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="40dp"
+            android:text="@string/list_albums" />
+
+        <RadioButton
+            android:id="@+id/list_songs"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="40dp"
+            android:text="@string/list_songs" />
+    </RadioGroup>
+
+    <!-- What the list is waiting for, or why it is empty. -->
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:accessibilityLiveRegion="polite"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp"
+        android:textColor="?attr/remoteTextDim"
+        android:textSize="15sp" />
+
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fadeScrollbars="false" />
+
+    <include
+        layout="@layout/play_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="8dp" />
+</LinearLayout>

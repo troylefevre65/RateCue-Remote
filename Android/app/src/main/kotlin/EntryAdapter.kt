@@ -13,8 +13,9 @@ import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
 
 /**
- * The lines of a list: a search's results, an album's tracks, or the playlists. Each is shown as
- * the helper gave it. A line carries no format: RateCue has one for what plays and for nothing else.
+ * The lines of a list: a search's results, an album's tracks, the playlists, or a list of the
+ * library. Each is shown as the helper gave it. A line carries no format: RateCue has one for what
+ * plays and for nothing else.
  */
 class EntryAdapter(private val context: Context) : BaseAdapter() {
     private class Row(view: View) {
@@ -41,7 +42,7 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
         // The state comes once a second while Music plays, and a list is not drawn again for the same lines.
         val mark = playing?.takeIf { now -> entries.any { isPlaying(it, now) } }
         val marked = this.playing?.takeIf { now -> this.entries.any { isPlaying(it, now) } }
-        if (entries == this.entries && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
+        if ((entries === this.entries || entries == this.entries) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
             this.playing = playing
             return
         }
@@ -70,7 +71,9 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
         val albumArtist = ofAlbumBy
         val now = playing?.takeIf { isPlaying(entry, it) }
 
-        row.title.text = entry.title
+        // The artist and the album of the tracks Music has no name for come with no title, and are named here.
+        val title = Says.named(entry)
+        row.title.text = title
         row.title.setTextColor(context.color(if (now != null) R.attr.remoteAccent else R.attr.remoteText))
 
         val number = entry.trackNumber?.takeIf { albumArtist != null }
@@ -92,11 +95,11 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
         row.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE
 
         row.beside.text = Says.beside(entry)
-        row.opens.visibility = if (entry.kind == EntryKind.Album) View.VISIBLE else View.GONE
+        row.opens.visibility = if (entry.opens) View.VISIBLE else View.GONE
         view.alpha = if (why == null) 1f else 0.5f
 
         // Read out as one thing, and as the playing track where it is that.
-        val spoken = listOf(row.number.text, entry.title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        val spoken = listOf(row.number.text, title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         view.contentDescription = if (now != null) context.getString(R.string.row_playing, spoken) else spoken
         return view
     }

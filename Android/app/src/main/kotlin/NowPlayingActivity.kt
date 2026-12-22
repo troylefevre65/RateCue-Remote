@@ -30,6 +30,10 @@ import org.ratecue.remote.core.TransportAction
  * Whatever is on this screen came from the helper while it was connected. When the connection is
  * lost the track, the controls and the format go, and the line at the top says what is happening.
  * The app works no format out and remembers none.
+ *
+ * It is the screen the app starts on, with the library to its left. It also comes over an album
+ * or one of the library's lists when the bar at their foot is tapped, and its way back then leads
+ * to that screen, which is as the listener left it.
  */
 class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var link: TextView
@@ -59,6 +63,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var notices: LinearLayout
 
     private var light = false
+
+    /** True when this screen came over an album or a list, which is under it still. */
+    private var over = false
     private var dragging = false
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
@@ -75,6 +82,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         light = controller.options.light
         super.onCreate(savedInstanceState)
         setContentView(R.layout.now_playing)
+        over = intent.getBooleanExtra(OVER, false)
 
         link = findViewById(R.id.link)
         library = findViewById(R.id.library)
@@ -105,8 +113,12 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         // The library is to the left of Now Playing: the way to it is a way back.
         library.setOnClickListener {
-            startActivity(Intent(this, LibraryActivity::class.java))
-            slide(toTheRight = false)
+            if (over) {
+                finish()
+            } else {
+                startActivity(Intent(this, LibraryActivity::class.java))
+                slide(toTheRight = false)
+            }
         }
         // What is said of a choice that has ended is put away with a tap.
         choice.setOnClickListener { controller.putAway() }
@@ -172,6 +184,12 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         ticking = null
         controller.unwatch(this)
         controller.hidden()
+    }
+
+    /** What Now Playing came over is to its left. The screen the app starts on leaves as any app does. */
+    override fun finish() {
+        super.finish()
+        if (over) slide(toTheRight = false)
     }
 
     override fun changed() {
@@ -408,13 +426,16 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
     }
 
-    private companion object {
-        const val DETAILS = "details"
-        const val POSITION_STEPS = 1_000
-        const val TICK_EVERY = 500L
+    companion object {
+        /** The extra that says this Now Playing came over an album or a list, and leads back to it. */
+        const val OVER = "over"
+
+        private const val DETAILS = "details"
+        private const val POSITION_STEPS = 1_000
+        private const val TICK_EVERY = 500L
 
         /** The size of the picture while its track does not play, against its size while it does. */
-        const val DRAWN_BACK = 0.86f
-        const val DRAW_BACK_TAKES = 220L
+        private const val DRAWN_BACK = 0.86f
+        private const val DRAW_BACK_TAKES = 220L
     }
 }

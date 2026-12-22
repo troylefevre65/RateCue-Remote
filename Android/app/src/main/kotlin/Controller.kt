@@ -15,12 +15,15 @@ import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.ItemReference
+import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
+import org.ratecue.remote.core.PlaylistListing
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
@@ -40,8 +43,8 @@ import org.ratecue.remote.link.HelperLine
 /**
  * What every screen shows: the pairing, the connection to the helper, the state it last sent, the
  * picture of the playing track, and what the listener is choosing from: a search's results, an
- * album, the playlists. The screens watch it and ask it to do things. None of them talks to the
- * helper itself.
+ * album, the playlists, the library's lists. The screens watch it and ask it to do things. None of
+ * them talks to the helper itself.
  *
  * It is connected only while a screen of the app is on show. A remote that is not being looked at
  * holds no connection, and the helper then asks Music nothing.
@@ -73,6 +76,62 @@ class Controller(private val context: Context) : Session.Listener {
         /** True when [said] tells of something that went wrong. */
         var failed = false
             internal set
+    }
+
+    /**
+     * One screen of the library's lists: a list of the whole library, what an artist, a genre or a
+     * composer has, an album's songs, or a playlist's tracks. Its lines come a page at a time.
+     */
+    class Part internal constructor(
+        /** The line this was opened from: an artist, an album, a genre, a composer or a playlist. Null for a list of the whole library. */
+        val of: Entry?,
+        /** The lists the screen offers, in the order it offers them. A playlist has its tracks, and no lists. */
+        val lists: List<LibraryList>,
+        list: LibraryList,
+    ) {
+        /** The list in front. */
+        var list: LibraryList = list
+            internal set
+
+        internal lateinit var watch: ListWatch
+
+        /** True for a playlist's tracks. */
+        val playlist: Boolean get() = of?.kind == EntryKind.Playlist
+
+        /** The lines that have come. */
+        val lines: List<Entry> get() = watch.lines
+
+        /** How many lines the list has. Null until the helper has said. */
+        val total: Int? get() = watch.total
+
+        /** True while a page is on its way. */
+        val asking: Boolean get() = watch.asking
+
+        /** True when every line of the list has come. */
+        val complete: Boolean get() = watch.complete
+
+        /** Why there is nothing to show, or why no more came. */
+        var said: String? = null
+            private set
+
+        /** True when [said] tells of something that went wrong. */
+        var failed = false
+            private set
+
+        /** A playlist's name, and the reference that plays it from its top, as the helper last gave them with its tracks. */
+        var listing: PlaylistListing? = null
+            internal set
+
+        /**
+         * True for a playlist that has tracks to play, as far as the helper has said. One with none
+         * is not played: the helper would stop Music and have nothing to start.
+         */
+        val playable: Boolean get() = playlist && (total ?: of?.trackCount) != 0
+
+        internal fun says(words: String?, failed: Boolean = false) {
+            said = words
+            this.failed = failed
+        }
     }
 
     val timer = MainTimer()
@@ -185,6 +244,12 @@ class Controller(private val context: Context) : Session.Listener {
     private var foundFor: SearchWatch.Query? = null
     private var albumAgain: Timer.Pending? = null
 
+    /** The screens of the library's lists that are open: the first opened from the library screen, and each after it from a line of the one before. */
+    private val parts = ArrayList<Part>()
+
+    /** The one of [parts] that is on show, when one is. */
+    private var inFront: Part? = null
+
     /** How many of the screens that choose what to play are on show. Nothing is searched for behind Now Playing. */
     private var choosing = 0
 
@@ -292,6 +357,21 @@ class Controller(private val context: Context) : Session.Listener {
         choosing -= 1
     }
 
+    /** A screen of the library's lists has come on show. A list that did not come is asked for again. */
+    fun partShown(part: Part) {
+        choosing += 1
+        // One that was put away behind its screen is asked nothing more. The screen goes when it sees that.
+        if (part !in parts) return
+        inFront = part
+        if (part.total == null || part.failed) again(part, unasked = true)
+    }
+
+    /** A screen of the library's lists has gone from sight. */
+    fun partHidden(part: Part) {
+        choosing -= 1
+        if (inFront === part) inFront = null
+    }
+
     /** The listener chose one of the three lists. */
     fun go(to: Place) {
         if (to == place) return
@@ -354,11 +434,131 @@ class Controller(private val context: Context) : Session.Listener {
 
     /**
      * Plays a song or a playlist. What Apple Music does not stream is not asked for: the helper does
-     * not play it. Nor is a playlist with no tracks: the helper would stop Music and have nothing to start.
+     * not play it. Nor is a playlist with no tracks: the helper would stop Music and have nothing to
+     * start. An artist, an album, a genre or a composer of the library is opened, and never played:
+     * the helper refuses one.
      */
     fun play(entry: Entry) {
-        if (entry.playable) choose(entry.title, entry.item)
+        if (entry.kind != EntryKind.Song && entry.kind != EntryKind.Playlist) return
+        if (entry.playable) choose(Says.named(entry), entry.item)
     }
+
+    // MARK: The library's lists
+
+    /** The screen of the library's lists at `depth`, where 0 is the one opened from the library screen. Null when there is none. */
+    fun part(depth: Int): Part? = parts.getOrNull(depth)
+
+    /** Opens a list of the whole library as the first of the lists' screens, and gives back its depth. */
+    fun browse(list: LibraryList): Int = shelve(0, null, listOf(list), list)
+
+    /**
+     * Opens a line as the screen after the one at `after`, and gives back its depth: an artist, an
+     * album, a genre or a composer of the library, or a playlist. A playlist is opened from the
+     * library screen, which is `after` -1. Null for a song, which is played and not opened.
+     */
+    fun browse(entry: Entry, after: Int): Int? {
+        val lists = when (entry.kind) {
+            EntryKind.Artist, EntryKind.Composer -> listOf(LibraryList.Albums, LibraryList.Songs)
+            EntryKind.Genre -> listOf(LibraryList.Artists, LibraryList.Albums, LibraryList.Songs)
+            EntryKind.Album -> listOf(LibraryList.Songs)
+            EntryKind.Playlist -> emptyList()
+            EntryKind.Song -> return null
+        }
+        return shelve(after + 1, entry, lists, if (LibraryList.Albums in lists) LibraryList.Albums else LibraryList.Songs)
+    }
+
+    private fun shelve(depth: Int, of: Entry?, lists: List<LibraryList>, list: LibraryList): Int {
+        close(depth.coerceAtLeast(0))
+        val part = Part(of, lists, list)
+        part.watch = ListWatch { asking -> page(part, asking) }
+        parts.add(part)
+        part.watch.begin()
+        return parts.size - 1
+    }
+
+    /** A screen of the library's lists was put away, and with it those opened from it. */
+    fun close(part: Part) {
+        val at = parts.indexOf(part)
+        if (at >= 0) close(at)
+    }
+
+    private fun close(depth: Int) {
+        while (parts.size > depth) {
+            val gone = parts.removeAt(parts.size - 1)
+            gone.watch.forget()
+            if (inFront === gone) inFront = null
+        }
+    }
+
+    /** The listener chose another of the lists a screen offers. */
+    fun choose(part: Part, list: LibraryList) {
+        if (list == part.list || list !in part.lists) return
+        part.list = list
+        part.watch.forget()
+        part.says(null)
+        part.watch.begin()
+    }
+
+    /** Has the helper read a list from Music again, for a listener who wants to see what was just added. */
+    fun afresh(part: Part) {
+        part.says(null)
+        part.watch.begin(fresh = true)
+    }
+
+    /** The listener has the line at `position` in sight. Near the end of what has come, the page after it is asked for. */
+    fun near(part: Part, position: Int) = part.watch.near(position)
+
+    /** Asks again for what did not come of a list: the listener tapped what says so. */
+    fun again(part: Part) = again(part, unasked = false)
+
+    private fun again(part: Part, unasked: Boolean) {
+        if (part.asking || (!unasked && !part.failed)) return
+        part.says(null)
+        part.watch.again()
+        tell()
+    }
+
+    /** Plays the playlist a screen shows, from its top. */
+    fun playWhole(part: Part) {
+        val entry = part.of ?: return
+        if (!part.playable) return
+        val listing = part.listing
+        choose(listing?.title?.takeIf { it.isNotBlank() } ?: entry.title, listing?.item ?: entry.item)
+    }
+
+    /** Asks the helper for a page of a list. [ListWatch] says when to, and whether the answer still counts. */
+    private fun page(part: Part, asking: ListWatch.Asking) {
+        val of = part.of
+        val request = if (of != null && part.playlist) {
+            Request.Playlist(of.item, asking.offset, asking.limit, asking.fresh)
+        } else {
+            Request.Library(part.list, of?.item, asking.offset, asking.limit, asking.fresh)
+        }
+        session.request(request) { outcome ->
+            when (outcome) {
+                is Outcome.Done -> {
+                    val listing = outcome.reply.playlist
+                    val page = if (part.playlist) listing?.page else outcome.reply.library?.page
+                    when {
+                        page == null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
+                        part.watch.answered(asking, page) == ListWatch.Then.SHOWN -> {
+                            if (part.playlist) part.listing = listing
+                            part.says(if (part.total == 0) nothing(part) else null)
+                        }
+                    }
+                }
+                // A helper built before the lists does not know the request, and the app says that in its own words.
+                is Outcome.Refused -> if (part.watch.failed(asking)) part.says(Says.unlisted(outcome.error), failed = true)
+                is Outcome.Lost -> if (part.watch.failed(asking)) part.says(Says.unanswered(outcome.connected), failed = true)
+            }
+            if (part in parts) tell()
+        }
+        if (part in parts) tell()
+    }
+
+    /** What a list with no lines says. */
+    private fun nothing(part: Part): String =
+        if (part.playlist) Says.EMPTY_PLAYLIST else Says.nothingListed(part.list, narrowed = part.of != null)
 
     /** Plays an album from its first track. */
     fun play(album: AlbumListing) = choose(album.title, album.item)
@@ -509,6 +709,7 @@ class Controller(private val context: Context) : Session.Listener {
             found == null && !searching -> look(submitted = true)
         }
         album?.let { if (it.listing == null) list(it) }
+        inFront?.let { if (it.total == null || it.failed) again(it, unasked = true) }
     }
 
     /**
@@ -523,6 +724,8 @@ class Controller(private val context: Context) : Session.Listener {
             Place.Library -> if (searchFailed) look(submitted = true)
             Place.AppleMusic -> Unit
         }
+        // The library's lists and a playlist's tracks are Music's to give too.
+        inFront?.let { if (it.failed) again(it, unasked = true) }
     }
 
     /** True when the helper's state has Music open, allowed to it, and answering. */
@@ -542,6 +745,7 @@ class Controller(private val context: Context) : Session.Listener {
         albumAgain?.cancel()
         albumAgain = null
         album = null
+        close(0)
     }
 
     override fun played(event: PlayEvent) {

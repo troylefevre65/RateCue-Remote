@@ -145,11 +145,64 @@ object Says {
     /** Said of an answer that has no list in it, which no helper of this protocol gives. */
     const val NO_LIST = "The helper's answer had no list in it."
 
-    /** What the place for results says before anything is searched for. */
+    /** What the place for results says before anything is searched for. The library has its lists there. */
     fun toSearch(scope: SearchScope): String = when (scope) {
         SearchScope.Catalog -> "Search Apple Music for songs or albums."
         SearchScope.Library -> "Search the library on the Mac for songs."
     }
+
+    // MARK: The library's lists
+
+    /**
+     * What a line is called. The helper gives an empty title to the artist and to the album of
+     * the tracks Music has no name for, and the protocol leaves the words for that to the handset.
+     */
+    fun named(entry: Entry): String = entry.title.ifBlank {
+        when (entry.kind) {
+            EntryKind.Artist -> NO_ARTIST
+            EntryKind.Album -> NO_ALBUM
+            else -> NO_TITLE
+        }
+    }
+
+    const val NO_ARTIST = "No artist"
+    const val NO_ALBUM = "No album"
+    const val NO_TITLE = "No title"
+
+    /** How many albums, in words: `1 album`, `7 albums`. */
+    fun albums(count: Int): String = if (count == 1) "1 album" else "$count albums"
+
+    /** How many lines a list of the library has, in words: `1 artist`, `23 albums`, `28 songs`. */
+    fun listed(list: LibraryList, count: Int): String = when (list) {
+        LibraryList.Artists -> if (count == 1) "1 artist" else "$count artists"
+        LibraryList.Albums -> albums(count)
+        LibraryList.Songs -> if (count == 1) "1 song" else "$count songs"
+        LibraryList.Genres -> if (count == 1) "1 genre" else "$count genres"
+        LibraryList.Composers -> if (count == 1) "1 composer" else "$count composers"
+    }
+
+    /**
+     * What a list of the library says when it has no lines. `narrowed` is true for a list of a
+     * part of the library: the part was listed a moment ago, so the library has changed since.
+     */
+    fun nothingListed(list: LibraryList, narrowed: Boolean): String = when {
+        narrowed -> "The library no longer has anything here."
+        list == LibraryList.Genres -> "No track in the library has a genre."
+        list == LibraryList.Composers -> "No track in the library has a composer."
+        else -> "The library on the Mac has no tracks."
+    }
+
+    /** Said where a helper built before the library's lists is asked for one. */
+    const val OLDER_HELPER = "The helper on the Mac is older than this app and does not have this list. With a newer helper it is here."
+
+    /**
+     * Said over the tracks of an album of the library. The helper plays the chosen track directly,
+     * and does not play an album of the library as one: Music's scripting has no command for it.
+     */
+    const val PLAYS_ALONE = "A track plays by itself. What Music plays after it is Music's own order of the library, which may not be the album's."
+
+    /** Why a list of the library or a playlist's tracks did not come, in the helper's words, or in the app's for a helper that has no such list. */
+    fun unlisted(error: RemoteError): String = if (error.unknownRequest) OLDER_HELPER else error.message
 
     const val NO_PLAYLISTS = "The library has no playlists of the listener's own."
 
@@ -165,17 +218,21 @@ object Says {
     /** How many tracks, in words: `1 track`, `7 tracks`. */
     fun tracks(count: Int): String = if (count == 1) "1 track" else "$count tracks"
 
-    /** The line under a result's title: whose it is, and for a song its album. */
+    /**
+     * The line under a result's title: whose it is, and for a song its album. An album of the
+     * library has its year there too, and an artist, a genre or a composer how many albums it has.
+     */
     fun under(entry: Entry): String = when (entry.kind) {
         EntryKind.Song -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.album).joinToString(" — ")
-        EntryKind.Album -> entry.artist
+        EntryKind.Album -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.year?.toString()).joinToString(" — ")
         EntryKind.Playlist -> ""
+        EntryKind.Artist, EntryKind.Genre, EntryKind.Composer -> entry.albumCount?.let(::albums).orEmpty()
     }
 
-    /** What is at the end of a result's line: a song's length, or how many tracks an album or a playlist has. */
+    /** What is at the end of a result's line: a song's length, or how many tracks anything else has. */
     fun beside(entry: Entry): String = when (entry.kind) {
         EntryKind.Song -> entry.duration?.let(FormatWords::time).orEmpty()
-        EntryKind.Album, EntryKind.Playlist -> entry.trackCount?.let(::tracks).orEmpty()
+        else -> entry.trackCount?.let(::tracks).orEmpty()
     }
 
     /** Said of what Apple Music has in its catalog and does not stream. The helper does not play it. */
