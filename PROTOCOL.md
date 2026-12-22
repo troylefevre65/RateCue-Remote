@@ -6,6 +6,8 @@ This is version 0. It may change freely until the first handset build. The [spec
 
 **What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device has connected yet, and no handset app exists.
 
+The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, has been run against the stand-in for Music and not against Music.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -99,7 +101,9 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs` or `albums`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library. The library is searched for songs only. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
 | `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
-| `play` | `item`, a reference from a result, an album's track or a playlist | | Starts the play sequence. The reply says only that it was accepted. `play` events follow. |
+| `playlist` | `playlist`, a reference from `playlists`; `offset`; `limit`, at most 200; `fresh` | `playlist` with its `tracks` | Lists a playlist's tracks in the playlist's own order. [The library](#the-library) has the rest. |
+| `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
+| `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence. The reply says only that it was accepted. `play` events follow. |
 | `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. Results carry no picture yet. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 
@@ -109,6 +113,8 @@ A **reference** is an object the helper made and the handset hands back unchange
 {"source": "catalog", "albumId": 193085545, "trackId": 193085790}
 {"source": "library", "libraryId": "…"}
 {"source": "playlist", "playlistId": "…"}
+{"source": "playlistTrack", "playlistId": "…", "libraryId": "…", "index": 2}
+{"source": "librarySet", "artist": "Miles Davis", "album": "Kind of Blue"}
 ```
 
 A **result** carries what the handset shows and the reference to play it:
@@ -119,10 +125,51 @@ A **result** carries what the handset shows and the reference to play it:
  "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}}
 ```
 
+### The library
+
+`library` lists the listener's library from an index the helper holds. Music is asked for the whole library at once, and every list is then made from memory: the next page, the albums of an artist and the songs of an album come without Music being asked again.
+
+```json
+{"type": "library", "id": 23, "list": "albums", "within": {"source": "librarySet", "artist": "Miles Davis"}, "offset": 0, "limit": 100}
+{"id": 23, "ok": true, "library": {"list": "albums", "total": 1, "offset": 0, "revision": "de94706d886f", "items": [
+  {"kind": "album", "title": "Kind of Blue", "artist": "Miles Davis", "trackCount": 2, "year": 1959,
+   "item": {"source": "librarySet", "artist": "Miles Davis", "album": "Kind of Blue"}}]}}
+```
+
+- **Five lists.** `artists`, `albums`, `genres` and `composers` give items of the `kind` `artist`, `album`, `genre` and `composer`, each with a `trackCount`. An album has its `artist` and, when a track has one, a `year`. The others have an `albumCount`. `songs` gives results as a search of the library does, with `trackNumber` and `discNumber` where Music has them.
+- **Narrowing.** The `item` of an artist, an album, a genre or a composer is a reference of the source `librarySet`. Sent back as `within`, it limits any of the five lists to that part of the library. The references in the answer carry the narrowing on: the albums listed within a genre list, when opened, only their songs of that genre. Without `within` a list is of the whole library.
+- **The artist an album is listed under** is a track's album artist when it has one, "Various Artists" for a track of a compilation that has none, and otherwise the track's artist. So a compilation is one album. Names that differ only in capitals are one name.
+- **Order.** Lists are in the order of Music's own sort words where a track has them, and otherwise of the name without a leading "The", "A" or "An". Capitals and accents make no difference, and a number counts as a number. The songs of an album are in the album's order, by disc and then by track number. Other songs are by title.
+- **An empty `title`** is an artist or an album Music has no name for. Such tracks are listed under one artist and one album with an empty title, last, and the handset says in its own words what that is. A track with no genre is in no genre, and one with no composer under no composer.
+- **Pages.** `offset` is how many items to pass over, 0 unless given, and `limit` how many to send, 100 unless given and 200 at most. `total` is how many the whole list has. An `offset` past the end gives no items and the `offset` of the end.
+- **`revision`** is the same for the same library and changes when a track is added, removed or named anew. A handset that pages through a list and sees another `revision` starts the list again.
+- **How old a list may be.** What was read of Music answers for 60 seconds. After that the next request has Music asked again, which took about half a second on the Hi-Fi Mac, for 28 tracks. With `fresh` true the helper asks Music again unless it did within the last 5 seconds: for the listener who pulls a list down to see what was just added.
+- **While Music cannot be asked,** which is while it is not answering and while a play sequence is under way, a list is answered from what was last read, however old. When nothing was read yet the reply is `musicTimeout` in the first case, and waits for the sequence in the second.
+
+`playlist` lists one of the listener's playlists in the playlist's own order, with the same `offset`, `limit` and `fresh`. What was read of a playlist answers for 60 seconds as well, for the eight playlists last asked for.
+
+```json
+{"type": "playlist", "id": 26, "playlist": {"source": "playlist", "playlistId": "00000000000000AB"}, "offset": 0, "limit": 100}
+{"id": 26, "ok": true, "playlist": {"title": "Evening", "total": 2, "offset": 0,
+  "item": {"source": "playlist", "playlistId": "00000000000000AB"}, "tracks": [
+  {"kind": "song", "title": "So What", "artist": "Miles Davis", "album": "Kind of Blue", "duration": 562,
+   "item": {"source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "00000000000000A1", "index": 1}}]}}
+```
+
+A playlist Music does not have is answered `badRequest`. A playlist may hold tracks that are not in the library, and may hold one track twice.
+
+A helper built before these two requests answers each `badRequest`, "The helper does not know the request …", and that is how a handset tells that the helper it has found is older. The helper's version did not change with them.
+
+**What plays, from these lists.**
+
+- **A song of a `library` list** plays as a result of a library search does: that track, directly. What Music plays after it is Music's own choice, the next in its own order of the library. That is not known to be the album's order, and on the Hi-Fi Mac the library as Music lists it is not album by album.
+- **A track of a playlist** plays the playlist from that track, and the playlist goes on from there. Its reference says the track and its place in the playlist, counted from 1. When the track is no longer at that place the helper plays the playlist from the first place the track is at, and when it has left the playlist the sequence fails with `playFailed`, "Music no longer has what was chosen."
+- **An artist, an album, a genre or a composer is not played.** `play` with a `librarySet` reference is answered `badRequest`. Music's scripting plays a track or a playlist and has no command for anything between, and a playlist made for the purpose would change the library, which the product never does.
+
 **A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
 
 - A request that changes what Music does, which is `transport`, `musicVolume` and `play`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` already accepted gets its `failed` event with that reason.
-- While Music is not answering, the helper sends it nothing but its own question about what is playing. That is from the first question Music leaves unanswered until the first it answers, and the state says it with `musicNotAnswering`. Every request of this table that goes to Music is then answered `musicTimeout` at once.
+- While Music is not answering, the helper sends it nothing but its own question about what is playing. That is from the first question Music leaves unanswered until the first it answers, and the state says it with `musicNotAnswering`. Every request of this table that goes to Music is then answered `musicTimeout` at once. A `library` or `playlist` request that can be answered from what was read before does not go to Music, and is answered.
 
 In both cases `message` says that nothing was sent. A Music that has stopped answering acts on what it was sent when it comes back, a minute later at the longest seen, so the handset does not send a tap again by itself.
 
@@ -201,7 +248,9 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 ## 8. Not in version 0
 
 - Managing the queue: Up Next, play next, play later.
-- Browsing the library by artist, album or genre.
+- Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
+- A search of the library for albums or artists. The library is searched for songs, and its albums and artists are listed.
+- Pictures for the library's lists.
 - Shuffle and repeat. Music's scripting dictionary has both, and they are simple to add.
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
