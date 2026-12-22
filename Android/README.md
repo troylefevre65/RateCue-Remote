@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece. This is milestone [M5](../PLAN.md#development-plan). Search and choosing a track are M6 and are not here.
 
-As written on Dec 21, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. **It has not yet met the real helper.** [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -17,15 +17,28 @@ As written on Dec 21, 2026, the app builds, its tests pass, and it has been run 
 
 Now Playing is arranged after Apple's Remote app for iOS, which this is to be used in place of, at the owner's wish:
 
-- **The track's picture, large,** with the position under it: the time gone at one end and the time left at the other.
+- **The track's picture, as large as the screen allows,** with the position under it: the time gone at one end and the time left at the other.
+- **The format in a small rounded place between the two times,** as Music has for its Lossless mark: one line, green where RateCue confirms it and amber where it is an estimate. With the phone on its side it is under the track's names.
+- **A tap on the format opens the rest:** RateCue's words for how sure it is, then the next track's format and the device's. A second tap closes it. The owner asked for the picture to have more of the screen and the format less.
+- **A reason for there being no format is not behind a tap.** With RateCue not running, the place says "No format" and the reason is under the track.
 - **The title, and under it the artist and the album,** in the middle.
-- **The format under those,** green where RateCue confirms it and amber where it is an estimate, with RateCue's words for how sure it is, then the next track's and the device's.
 - **Three plain marks for the transport,** each in a large place to tap.
 - **No volume slider** where the Remote app has one. A notice says when Music's volume is below 100%, and offers to set it.
 
 Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners.
 
 The picture draws back a little while its track does not play. The marks and the rest are drawn here: nothing of Apple's is in the app. The dark look is the default, as the [specification](../SPECIFICATION.md) asks, and Settings has a light one.
+
+### The track's picture
+
+The helper names the picture in the state, and the app asks for it by that name. Against the real helper that was not enough: Music gave the picture of an earlier track under a new track's name. So `PictureWatch`, in `core`, holds a rule:
+
+- **A new track is asked about three times:** at once, 2.5 seconds after the answer, and 8 seconds after the next. Music may have the picture only after a moment.
+- **A picture is known by what is in it.** One that differs from the one on show replaces it.
+- **The picture last shown is not shown for another album.** The track then has no picture, which is better than the wrong one.
+- **A track that is gone from the state and back has its picture back with it,** without a wait, and is not asked about from the start. On one connection a track is asked about three times and no more.
+
+The rule cannot tell a wrong picture that is the first the app is given after it starts.
 
 ## Where things are
 
@@ -52,6 +65,8 @@ cd Android
 ```
 
 `Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is.
+
+A debug build writes to the phone's log what its connection does and each asking for a picture with what came, under the name `RateCueRemote`: `adb logcat -s RateCueRemote`. A release build writes nothing.
 
 A debug build is signed with a key made on the computer that built it. A phone takes an update only from that same computer: a build from another one is refused until the app is removed, and removing it forgets the pairing. There is no release key yet.
 
@@ -107,6 +122,10 @@ On the same phone over Wi-Fi, against the real helper on the Hi-Fi Mac, on Dec 2
 - **Paired,** by the owner with the Mac and the phone in hand. The app keeps the helper's address, its name and the SHA-256 of its certificate, which is the one the helper showed the PC.
 - **Connected,** with the phone's connection seen open to the helper's port on the Mac.
 - **Now Playing showed the Mac's own track:** its title, artist and album, its picture from Music, its length, and the device's format from RateCue, 176.4 kHz / 24-bit. Music was paused, and the app said in its words that RateCue gives a format while a track plays.
+- **A track playing,** after the owner tapped play on the phone: its names and picture, the format in green with "Confirmed by Music's decoder", the next track's format marked as queued, the device's format, and the pause mark. The position went from 2:22 to 3:36 in 74 seconds by the PC's clock.
+- **The format's small place,** on the phone upright and on its side: closed, opened by a tap with the certainty and the device's format, and closed again. Upright, the picture is about 248dp across on the 360dp screen, and about 208dp with the format opened.
+- **The picture did not change with the track,** which the owner saw. The app's log showed why: for two tracks from different albums, under two names, the helper gave the same 232,021 bytes, on every asking for three minutes. The helper keeps no picture and asks Music each time. For other tracks the right picture came at once. [The track's picture](#the-tracks-picture) is what the app now does about it. Once since, with the app just started, it showed the earlier album's picture for the new track: the one case the rule cannot tell.
+- **The state came without its track for a quarter of a second, three times in one minute at worst,** with the connection up throughout. The helper's state has no track when its look at Music fails. Each time the app took the picture away and asked for it from the start. Two of those askings were answered only after ten seconds, each a fifth of a second after the track had gone again, and so each was followed by another. Once an asking had no answer in 13 seconds, and the track was away for 20. Other stretches of a minute and more had none of this. Whether Music was slow because it was being asked for the picture, or for a reason of its own, cannot be told from the phone. The app now asks less: [the track's picture](#the-tracks-picture) says how.
 
 On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
 
@@ -129,12 +148,13 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
 - **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted, it was read at two fifths, turned by 25 degrees, and not at a third, turned by 20.
 
-67 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
+83 tests pass: 61 of the protocol, the session, the words and the picture's rule, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
-- **Against the real helper:** the transport, a track playing with its format and how sure RateCue is of it, the notices, each piece away, and the helper stopped and found again. The phone has paired with it and shown a paused track, and no more.
+- **Against the real helper:** pause, next, back and a new position, each watched from the phone to the Mac; the notices; each piece away; and the helper stopped and found again. The owner tapped play and the Mac played. Nothing else of the transport was watched.
+- **The picture's rule at work on the phone.** It is tested. On the phone, since it was written, the stale picture has come only as the first after the app started, which the rule cannot tell, and the build that asks less has been watched for under a minute, with Music paused.
 - **Which way the phone paired with the real helper,** by the QR code the helper draws in a terminal or by the typed code with the check number, was not noted. One of the two is still untried with it.
 - **A code read with the phone on its side.** The scanner's arrangement for that was seen on the phone with the camera's picture in it. Nobody noted how the phone was held for the pairing after it.
 - **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
