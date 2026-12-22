@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac, goes through the library by artist, album, genre and composer, and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search and the playlists have been read from the real helper, and nothing has been chosen from it there yet. The library's own lists have met the stand-in only. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search, the playlists and the library's own lists have been read from the real helper, and the owner has chosen one song there, which played. A playlist's tracks have met the stand-in only. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -207,12 +207,22 @@ The library on the phone, against the real helper on the Hi-Fi Mac, on Dec 22, 2
 - **Nothing was chosen.** That plays on the Hi-Fi, and is the owner's to do.
 - **The phone's USB link dropped several times in ten minutes,** once in the second an install ended. `adb` then said the install had failed, and the phone had the new build.
 
+The library's own lists on the phone, against the real helper, later on Dec 22:
+
+- **The build with the lists was put on the phone over USB,** and the pairing was kept. The file on the phone was compared with the one built.
+- **The owner chose a song of Apple Music from the phone,** found by a search. Pictures of the screen taken from the PC, eight seconds apart, had "Opening the album…", "Starting…", "Playing." and then the track's own line in the bar, with its line in the list marked. Now Playing had the track, its picture and its format in green. Ten minutes later the bar named a later track of the same album. It is the first choice seen made from the phone against the real helper.
+- **The five lists were read,** by taps sent from the PC to lines that open and to nothing that plays: 20 artists, 23 albums, 28 songs, 8 genres and 15 composers, which is what [the helper's own run](../PLAN.md#for-m6-from-the-helper-the-librarys-lists) counted. An artist opened on its three albums, each with its year, and its other list had its four songs. An album opened on its one song, numbered 10 as the album numbers it, under the words about what plays after it. A genre opened on its albums, with its three lists to choose from. The mark at the top right had a list read again, and it came the same.
+- **Now Playing came over the album** by the bar. Its mark at the top left led back to the album as it was left, and three steps back from there led to the library.
+- **One genre came under a name of Music's own making,** `MZGenre.Music.SingerSongwriter`, and is listed as it came.
+- **Music stopped being open on the Mac while the lists were read.** The app's log has the state without Music at 13:48:20 by the phone's clock. In the minute before it a list had been read again by the mark and the Songs list opened. The times of those taps were not kept. The Playlists list, asked for at 13:48:41, said "Music is not open on the Mac.", and so did Now Playing. At 13:51:08 Now Playing said that nothing was playing, and by 13:51:33 a track played. Nothing that plays, stops or closes was sent from the phone, and the helper has no request that closes Music. Whether the reading had a part in it cannot be told from the phone. [The plan](../PLAN.md#for-the-helper-from-the-lists-on-the-phone) asks the Mac's side to look.
+- **That track played with no picture.** The helper answered "There is no picture for that." each time the app asked, ten times in its first two minutes, and the app showed its own mark in the picture's place.
+
 156 tests pass: 120 of the protocol, the session, the words and the rules for a search, a choice, a list in pages and the picture, 31 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
-- **A choice from the library on the phone:** a song, an album, a track of it, a playlist. Its lists were read from the real helper, and nothing was chosen.
-- **The library's own lists and a playlist's tracks on the phone, against the real helper.** They have met the stand-in, on emulators. The helper on the Hi-Fi Mac has them since Dec 22, and the app on the phone was built before them.
+- **More choices from the phone:** an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner has chosen one song of Apple Music.
+- **A playlist's tracks on the phone, against the real helper.** Music was closed at the Mac before they were reached. They have met the stand-in, on emulators.
 - **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
