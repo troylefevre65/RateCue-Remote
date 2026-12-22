@@ -56,6 +56,10 @@ public struct MusicService {
         try remote { try music.setVolume(percent) }
     }
 
+    public func setShuffle(_ on: Bool) throws {
+        try remote { try music.setShuffle(on) }
+    }
+
     public func playlists() throws -> [ResultItem] {
         try remote { try music.userPlaylists().map(ResultItem.init(playlist:)) }
     }
@@ -85,23 +89,27 @@ public struct MusicService {
     public static let noSuchObject = -1_728
 
     /// Plays what a reference stands for. `album` is the catalog album, looked up beforehand, for a
-    /// catalog reference. The outcome is returned with the error that describes it when it did not play.
+    /// catalog reference. `shuffle` is what the choice says of Music's shuffle, nil to leave it as
+    /// Music has it. The outcome is returned with the error that describes it when it did not play.
     public func play(
-        _ reference: ItemReference, album: CatalogAlbum?, country: String,
+        _ reference: ItemReference, album: CatalogAlbum?, country: String, shuffle: Bool? = nil,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> (outcome: PlayOutcome, error: RemoteError?) {
         try remote {
-            try MusicFitness.check(music)
+            let was = try MusicFitness.check(music).shuffle
             let sequence = PlaySequence(settings: settings)
             let outcome: PlayOutcome
             switch reference {
             case let .catalog(_, trackID):
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
                 let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
-                outcome = try sequence.run(request, music: music, pacing: pacing, isCancelled: isCancelled, report: report)
+                let plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: trackID != nil)
+                outcome = try sequence.run(request, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
             case .library, .playlist, .playlistTrack:
+                // Music plays a track of the library, or of a playlist, itself: nothing is skipped to.
+                let plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: false)
                 do {
-                    outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, isCancelled: isCancelled, report: report)
+                    outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
                 } catch MusicError.failed(number: Self.noSuchObject, _) {
                     throw RemoteError(.playFailed, "Music no longer has what was chosen.")
                 }
@@ -109,6 +117,43 @@ public struct MusicService {
                 throw RemoteError(.badRequest, "An artist, an album, a genre or a composer of the library is listed and not played.")
             }
             return (outcome, Self.error(for: outcome))
+        }
+    }
+
+    /// Puts one track after the one that plays, with Music's own Play Next. `album` is the catalog
+    /// album, looked up beforehand, for a catalog reference. Nothing that plays is touched: there is
+    /// no stop and no play in it.
+    ///
+    /// Music is asked first what it is doing. With nothing playing or paused there is nothing to
+    /// put the track after, and Music's Play Next would then start the track at once, which is not
+    /// what was asked for.
+    public func playNext(_ reference: ItemReference, album: CatalogAlbum?, country: String) throws {
+        try remote {
+            let now = try music.nowPlaying()
+            guard now.track != nil, now.state == .playing || now.state == .paused else {
+                throw RemoteError(.playFailed, "Nothing is playing to put it after.")
+            }
+            switch reference {
+            case let .catalog(_, trackID?):
+                guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
+                // The same checks as for a track to play now: on the album, and streamed.
+                let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
+                try music.playNext(.catalog(link: request.link, title: request.title ?? ""))
+            case .library, .playlistTrack:
+                do {
+                    // Asked before Music's window is changed for it.
+                    guard try music.tracksToPlay(for: reference) > 0 else { throw RemoteError(.playFailed, "Music no longer has what was chosen.") }
+                    if case let .playlistTrack(playlistID, trackID, _) = reference {
+                        try music.playNext(.playlistTrack(playlistID: playlistID, trackID: trackID))
+                    } else if case let .library(persistentID) = reference {
+                        try music.playNext(.library(persistentID: persistentID))
+                    }
+                } catch MusicError.failed(number: Self.noSuchObject, _) {
+                    throw RemoteError(.playFailed, "Music no longer has what was chosen.")
+                }
+            case .catalog, .playlist, .librarySet:
+                throw RemoteError(.badRequest, "playNext needs one track: a song from a result, or a track of an album or of a playlist.")
+            }
         }
     }
 

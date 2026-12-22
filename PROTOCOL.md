@@ -103,9 +103,12 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
 | `playlist` | `playlist`, a reference from `playlists`; `offset`; `limit`, at most 200; `fresh` | `playlist` with its `tracks` | Lists a playlist's tracks in the playlist's own order. [The library](#the-library) has the rest. |
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
-| `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence. The reply says only that it was accepted. `play` events follow. |
+| `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. |
+| `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
 | `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. Results carry no picture yet. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
+| `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
+| `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
 
 A **reference** is an object the helper made and the handset hands back unchanged. The handset does not build one or read into it.
 
@@ -168,9 +171,52 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 
 **Music is asked before it is stopped.** The sequence for a choice from the library, which is a `library`, `playlist` or `playlistTrack` reference, begins with a stop. Before the stop the helper asks Music how many tracks there are to play. A playlist with no tracks fails with `playFailed`, "That playlist has no tracks to play." A track or a playlist that Music no longer has fails with `playFailed`, "Music no longer has what was chosen." In both the `failed` event is the only one, Music was sent no command, and what was playing goes on. Until Dec 22, 2026 the stop went out first, and what was playing ended with nothing to follow it.
 
+### Shuffle
+
+Music has one shuffle, a setting that stays as it was last set. A playlist can be asked for shuffled, the state says how the setting stands, and it can be turned on and off.
+
+```json
+{"type": "playShuffled", "id": 30, "item": {"source": "playlist", "playlistId": "00000000000000AB"}}
+{"id": 30, "ok": true}
+{"type": "play", "request": 30, "stage": "starting"}
+{"type": "play", "request": 30, "stage": "playing"}
+```
+
+- **`playShuffled` plays a playlist in an order of Music's making,** from a track Music picks. The helper turns Music's shuffle on and has Music play the playlist. Neither the helper nor the handset makes an order. `item` is a playlist's reference, and anything else is answered `badRequest`.
+- **It is answered as `play` is:** accepted at once, with `play` events after it that name the request. It takes the place of a choice under way, and is refused in the same words for the same reasons.
+- **It is a request of its own, and not a field of `play`.** A helper built before Dec 22, 2026 answers `badRequest`, "The helper does not know the request …", and sends Music nothing. Such a helper would have passed a field over and played the playlist in its own order, while the handset called it shuffled.
+- **Every `play` keeps its order.** When Music's shuffle is on, the helper turns it off before it plays what a `play` chose, and leaves it off. So a playlist chosen with `play` goes on in its own order, and a track of a catalog album, which is reached by starting the album and skipping in the album's order, is reached. This undoes a shuffle that someone turned on at the Mac. Until that day a track chosen while Music's shuffle was on was not reached: Music started the album where it liked.
+- **With nothing to play,** which is a playlist with no tracks or one Music no longer has, shuffle is not touched.
+- **The state says how it stands,** in `music.shuffle`. The field is absent when Music was not read, and from a helper built before that day. After a playlist played shuffled it is true until the next `play`.
+- **`shuffle` turns it on or off,** with `on`, and changes nothing else. A `state` event follows. While a play sequence is under way the request waits its turn behind it, and does not end it. No handset sends it yet.
+
+**What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. Setting it has been run against the stand-in for Music only. Where Music begins a playlist while its shuffle is on, whether each track then plays once, and whether the setting holds from one play to the next, are taken here from how Music behaves under its own controls. None of it was tried through the helper.
+
+### Play Next
+
+Puts one track after the one that plays, and what Music had lined up goes on after it. It is Music's own Play Next, chosen for the track in Music's window.
+
+```json
+{"type": "playNext", "id": 31, "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}}
+{"id": 31, "ok": true}
+```
+
+- **`item` is a reference to one track,** handed back unchanged: a catalog track, a track of the library, or a track of a playlist. A playlist's track is taken as the track alone, and not as the playlist from there. An album, a playlist or a part of the library is answered `badRequest`.
+- **`ok` true says that Music showed the track and took Play Next for it.** Nothing that plays is touched: no stop, no play and no skip is sent. No `play` event follows, and the state does not say what is lined up.
+- **It is a request of its own, and not a field of `play`.** A helper built before it answers `badRequest`, "The helper does not know the request …", and sends Music nothing. Such a helper would have passed a field over and played the track at once.
+- **Something has to be playing, or paused on a track.** With nothing to put it after, the answer is `playFailed`, and Music is sent nothing.
+- **How it is done.** Music's scripting has no command for its queue. So the helper has Music show the track, by the link the play sequence uses for a catalog track and by Music's `reveal` for a track of the library or of a playlist. It then chooses Play Next from the menu that Music's list of tracks has for the selected row, through Accessibility. Music comes to the front while the menu is open, and the application that was in front is brought back after. So Music's window shows the track afterwards, and a person at the Mac sees it happen.
+- **It needs a second permission at the Mac,** which macOS calls Accessibility. Without it the answer is `musicRefused`, in words that say where it is given, and Music's window is left as it was. [Installing the helper](INSTALL.md#musics-window-for-play-next) has the steps.
+- **It takes seconds, and is answered when it is done.** The helper waits up to 6 seconds for the track to come up in Music's window, 2 for Music to come to the front, 2 for the menu and 1 for it to close. A handset waits 13 seconds or more for the answer. A request that got no answer may have been taken.
+- **What could not be done is said in `message`,** with `playFailed`: the track did not come up in Music's window, a menu was open there already and was left alone, Music's menu had no Play Next to choose, or Music no longer has the track. The menu's item is found by its English name, so a Music in another language is answered in the third way.
+- **While a play sequence is under way** the answer is `playFailed`, "Music is still starting what was chosen. Ask again when it plays.", at once.
+- **Of two tracks put next, the later plays first,** going by [Apple's guide to Music](https://support.apple.com/guide/music/queue-your-songs-musb1e6d1c76/mac), in which Play Next adds to the beginning of the queue. That was not tried.
+
+**What has been run.** On the Hi-Fi Mac on Dec 22, 2026, by hand through Accessibility and not by the helper, a catalog track was shown by its link and Play Next was chosen from its row's menu, while Music was paused on a track. Music stayed paused where it was. When the listener went on, that track played to its end, the track put next began, and after it came a track of another album than its own. Looks at Music's position, 1.4 seconds apart, showed no break at either change, and could not have shown one shorter than half a second. The helper's own code for it has been built, and has run against the stand-in for Music only. Not run: the helper's code against Music, a track of the library or of a playlist, a request while Music plays, the menu with Music behind another application, a Mac that has not given the permission, and a second track put next.
+
 **A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
 
-- A request that changes what Music does, which is `transport`, `musicVolume` and `play`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` already accepted gets its `failed` event with that reason.
+- A request that changes what Music does, which is `transport`, `musicVolume`, `shuffle`, `playNext`, `play` and `playShuffled`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` or `playShuffled` already accepted gets its `failed` event with that reason.
 - While Music is not answering, the helper sends it nothing but its own question about what is playing. That is from the first question Music leaves unanswered until the first it answers, and the state says it with `musicNotAnswering`. Every request of this table that goes to Music is then answered `musicTimeout` at once. A `library` or `playlist` request that can be answered from what was read before does not go to Music, and is answered.
 
 In both cases `message` says that nothing was sent. A Music that has stopped answering acts on what it was sent when it comes back, a minute later at the longest seen, so the handset does not send a tap again by itself.
@@ -187,7 +233,7 @@ The values below are made up to show the shape.
 {
   "type": "state",
   "at": "2026-12-21T16:22:05.120Z",
-  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100},
+  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "shuffle": false},
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
@@ -206,6 +252,7 @@ The values below are made up to show the shape.
 ```
 
 - `music.allowed` is false when macOS has refused the helper control of Music.
+- `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
@@ -234,7 +281,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `unsupportedProtocol` | The helper does not speak the version asked for. `protocols` lists the ones it does. |
 | `badRequest` | A field is missing or has a value the helper does not accept. |
 | `musicNotRunning` | Music is not open. The helper does not start it unasked. |
-| `musicRefused` | macOS has not let the helper control Music. |
+| `musicRefused` | macOS has not let the helper control Music. Or, for `playNext`, has not let it use Music's window. `message` says which. |
 | `musicTimeout` | Music did not answer within 10 seconds, and may still act on what it was sent. Or nothing was sent: Music was not answering already, or a command had waited five seconds for its turn. `message` says which. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
 | `musicNotResponding` | Music is "paused" with nothing loaded and does not act on play. `message` says what brought it back in the trials. |
@@ -243,17 +290,18 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
 | `wrongTrack` | Music is playing something other than what was chosen. |
-| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, or a track or a playlist Music no longer has. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, or a track or a playlist Music no longer has. Or, for `playNext`, the track was not put next. `message` says why. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 
 ## 8. Not in version 0
 
-- Managing the queue: Up Next, play next, play later.
+- Showing or changing the queue: Up Next, play later, and taking out what was put next. [Play Next](#play-next) was added on Dec 22, 2026.
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - A search of the library for albums or artists. The library is searched for songs, and its albums and artists are listed.
 - Pictures for the library's lists.
-- Shuffle and repeat. Music's scripting dictionary has both, and they are simple to add.
+- Repeat. Music's scripting dictionary has it, and it is simple to add. [Shuffle](#shuffle) was added on Dec 22, 2026.
+- An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
 - Radio stations, artists' pages and Apple Music's own playlists. In the trials of Dec 21, 2026 a station link left Music not responding.

@@ -34,6 +34,14 @@ enum RemoteCtl {
           choose-playlist <id> [<track id> <place>]
                                              Play one of the listener's playlists, or play it from the
                                              track that the playlist's list gave with that place.
+                                             A playlist from its top takes --shuffle, which plays
+                                             it in an order of Music's making. Every other choice
+                                             turns Music's shuffle off.
+          shuffle <on|off>                   Turn Music's shuffle on or off.
+          choose-next <album id> <track id>  Put a catalog track after the one that plays.
+          choose-next-library <id>           Put a library track after the one that plays.
+          choose-next-playlist <id> <track id> <place>
+                                             Put a track of a playlist after the one that plays.
           artwork <file.jpg> [--size <n>]    Save the current track's picture.
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
@@ -56,6 +64,9 @@ enum RemoteCtl {
 
         `--json` prints a reply from the helper as it came, and not as lines.
         `choose`, the transport commands, `direct play` and `trial run` make Music play.
+        `shuffle` and every choice change Music's shuffle setting.
+        `choose-next` and its two kin change what Music plays after the current track, and Music's
+        window with it.
         `--country <cc>` sets the store for `direct` and `trial`, `us` by default.
         """
 
@@ -92,8 +103,12 @@ enum RemoteCtl {
     // MARK: Through the helper
 
     static func throughHelper(_ command: String, _ arguments: inout [String]) throws {
-        let request: [String: Any]
+        var request: [String: Any]
         var afterReply: (([String: Any], RemoteClient) throws -> Void)?
+        // A playlist from its top can be asked for shuffled, and nothing else can. The word is not
+        // passed over for another choice, which would then play in its order unremarked.
+        let shuffled = flag("--shuffle", in: &arguments)
+        guard !shuffled || command == "choose-playlist" else { throw Problem("--shuffle is for choose-playlist, with a playlist's id alone.") }
         switch command {
         case "state": request = ["type": "state"]
         case "watch": request = ["type": "state"]
@@ -142,8 +157,9 @@ enum RemoteCtl {
             } else if arguments.count > 1 {
                 throw Problem("choose-playlist takes a playlist's id alone, or with a track's id and its place.")
             } else {
-                request = ["type": "play", "item": ["source": "playlist", "playlistId": id]]
+                request = ["type": shuffled ? "playShuffled" : "play", "item": ["source": "playlist", "playlistId": id]]
             }
+            if shuffled, request["type"] as? String != "playShuffled" { throw Problem("--shuffle is for a playlist from its top.") }
             afterReply = followPlay
         case "artwork":
             let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 600
@@ -155,6 +171,22 @@ enum RemoteCtl {
         case "volume":
             guard let percent = arguments.first.flatMap(Int.init) else { throw Problem("volume needs a percent.") }
             request = ["type": "musicVolume", "percent": percent]
+        case "shuffle":
+            guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("shuffle needs on or off.") }
+            request = ["type": "shuffle", "on": word == "on"]
+        case "choose-next":
+            guard arguments.count >= 2, let albumID = Int(arguments[0]), let trackID = Int(arguments[1]) else {
+                throw Problem("choose-next needs an album id and a track id.")
+            }
+            request = ["type": "playNext", "item": ["source": "catalog", "albumId": albumID, "trackId": trackID]]
+        case "choose-next-library":
+            guard let id = arguments.first else { throw Problem("choose-next-library needs an id.") }
+            request = ["type": "playNext", "item": ["source": "library", "libraryId": id]]
+        case "choose-next-playlist":
+            guard arguments.count >= 3, let place = Int(arguments[2]) else {
+                throw Problem("choose-next-playlist needs a playlist's id, a track's id and its place.")
+            }
+            request = ["type": "playNext", "item": ["source": "playlistTrack", "playlistId": arguments[0], "libraryId": arguments[1], "index": place]]
         case "raw":
             guard let text = arguments.first, let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
                 throw Problem("raw needs a JSON object.")
@@ -367,7 +399,8 @@ enum RemoteCtl {
                 print("state: macOS has not let the helper control Music")
                 return
             }
-            print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))" + (notices.isEmpty ? "" : " | \(notices)"))
+            let shuffle = (music?["shuffle"] as? Bool).map { $0 ? " | shuffle on" : " | shuffle off" } ?? ""
+            print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))\(shuffle)" + (notices.isEmpty ? "" : " | \(notices)"))
         default:
             print(Messages.text(event))
         }

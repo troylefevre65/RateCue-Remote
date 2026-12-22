@@ -37,6 +37,12 @@ public struct RemoteError: Error, Equatable, Sendable {
         case .notAllowed: self.init(.musicRefused, "macOS has not let the helper control Music. Allow it under Privacy & Security, Automation.")
         case .timedOut: self.init(.musicTimeout, "Music did not answer in time.")
         case .failed, .unreadableReply: self.init(.playFailed, "Music answered in a way the helper could not use: \(error)")
+        case .windowNotAllowed:
+            // macOS 27.3 moved where this is given, and the helper's words name both places.
+            self.init(.musicRefused, "macOS has not let the helper use Music's window, where a track is put next. It is allowed at the Mac, in Privacy & Security: under System & App Protection Override on macOS 27.3, and under Accessibility before it.")
+        case .windowWithheld:
+            self.init(.musicRefused, "macOS is keeping the helper from Music's window, where a track is put next. Its question about RateCue Remote Helper and Music may be waiting on the Mac's screen.")
+        case let .window(message): self.init(.playFailed, message)
         }
     }
 }
@@ -68,6 +74,15 @@ public enum ItemReference: Equatable, Sendable {
             var fields = scope.json
             fields["source"] = "librarySet"
             return fields
+        }
+    }
+
+    /// True for what stands for one track: a track of a catalog album, of the library or of a playlist.
+    public var isOneTrack: Bool {
+        switch self {
+        case let .catalog(_, trackID): trackID != nil
+        case .library, .playlistTrack: true
+        case .playlist, .librarySet: false
         }
     }
 
@@ -121,9 +136,14 @@ public enum Request: Equatable, Sendable {
     case library(list: LibraryList, within: LibraryScope, offset: Int, limit: Int, fresh: Bool)
     /// The tracks of one of the listener's playlists.
     case playlist(ItemReference, offset: Int, limit: Int, fresh: Bool)
-    case play(ItemReference)
+    /// `shuffled` is true for a playlist asked for with `playShuffled`, and false for every `play`.
+    case play(ItemReference, shuffled: Bool)
+    /// One track, to play after the one that plays. Nothing that plays is touched.
+    case playNext(ItemReference)
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
+    /// Music's shuffle, on or off.
+    case shuffle(Bool)
 
     // From the helper's own Mac only: what the person at the Mac does.
     case openPairing
@@ -339,7 +359,21 @@ public enum Messages {
             if case .librarySet = reference {
                 return bad("An artist, an album, a genre or a composer of the library is listed and not played. play needs one of its tracks.")
             }
-            return .success((id, .play(reference)))
+            return .success((id, .play(reference, shuffled: false)))
+        case "playShuffled":
+            // A request of its own and not a word of `play`: a helper built before it would pass a
+            // word over, and play the playlist in its order while the handset called it shuffled.
+            // A playlist is what is shuffled, and nothing else is asked for so.
+            guard let reference = ItemReference(json: fields["item"]), case .playlist = reference else {
+                return bad("playShuffled needs the reference of a playlist.")
+            }
+            return .success((id, .play(reference, shuffled: true)))
+        case "playNext":
+            // One track and nothing wider: an album or a playlist put next is not what the choice offers.
+            switch ItemReference(json: fields["item"]) {
+            case let reference? where reference.isOneTrack: return .success((id, .playNext(reference)))
+            default: return bad("playNext needs one track: a song from a result, or a track of an album or of a playlist.")
+            }
         case "artwork":
             guard let ref = fields["ref"] as? String, ref.count <= 64 else { return bad("artwork needs a ref.") }
             return .success((id, .artwork(ref: ref, size: min(max(integer(fields["size"]) ?? 600, 32), 600))))
@@ -348,6 +382,9 @@ public enum Messages {
                 return bad("musicVolume needs a percent from 0 to 100.")
             }
             return .success((id, .musicVolume(percent)))
+        case "shuffle":
+            guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
+            return .success((id, .shuffle(on)))
         default: return bad("The helper does not know the request \"\(type.prefix(40))\".")
         }
     }
@@ -414,6 +451,12 @@ public enum Messages {
         let double = number.doubleValue
         guard double.isFinite, double == double.rounded(), abs(double) < 1e15 else { return nil }
         return Int(double)
+    }
+
+    /// True or false from JSON. A number and a string are neither.
+    static func flag(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        return number.boolValue
     }
 
     static func number(_ value: Any?) -> Double? {

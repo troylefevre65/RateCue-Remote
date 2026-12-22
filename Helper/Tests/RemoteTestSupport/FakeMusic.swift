@@ -8,6 +8,15 @@ import RemoteCore
 /// moves; a skip changes the track a moment after it is sent, or not at all when Music does not act
 /// on it; with its volume at 0 Music does not start; and it can be left "paused" with nothing loaded,
 /// where stop and play do nothing.
+///
+/// Its shuffle is as Music's is taken to be, and was not tried against Music: while it is on, an
+/// album starts on its last track and not its first, a skip goes two tracks on and not one, and a
+/// playlist starts on a track other than its first. A track that is named is played all the same.
+///
+/// A track put next plays when the playing one is skipped, and what was lined up goes on after it.
+/// On Dec 22, 2026 one track put next in Music played when the track before it had ended, and a
+/// track of another album came after it. Of two put next the later plays first here, as Apple's
+/// guide has Play Next add to the beginning of the queue, and that was not tried in Music.
 public final class FakeMusic: MusicControlling, Pacing {
     public struct Album {
         public let title: String
@@ -76,6 +85,14 @@ public final class FakeMusic: MusicControlling, Pacing {
     public private(set) var clock = 0.0
     public private(set) var state = PlayerState.stopped
     public var volume = 100
+    public var shuffle = false
+    /// False for a Mac that has not let the helper use Music's window.
+    public var windowAllowed = true
+    /// The titles put next and not yet played, the next to play first.
+    public var linedUpNext: [String] { queued.map(\.title) }
+    private var queued: [(title: String, album: String, persistentID: String, catalog: Bool)] = []
+    /// Where the list that was playing goes on, once what was put next has played.
+    private var goesOnAt: (album: Album, index: Int)?
     public private(set) var commands: [String] = []
     /// The album `play` starts: the one on the page Music shows.
     public var shown: Album?
@@ -120,15 +137,15 @@ public final class FakeMusic: MusicControlling, Pacing {
             sleep(unansweredTakes)
             throw MusicError.timedOut
         }
-        if stuck { return NowPlaying(state: .paused, volume: volume) }
-        guard let current else { return NowPlaying(state: state, volume: volume) }
+        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffle) }
+        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle) }
         let position = state == .playing ? max(0, clock - current.since - buffering) : 0
         let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
         return NowPlaying(state: state, position: position, track: TrackInfo(
             title: current.album.tracks[current.index], artist: "", album: current.album.title,
             databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
             fromCatalog: current.catalog
-        ), volume: volume)
+        ), volume: volume, shuffle: shuffle)
     }
 
     public func openLocation(_ link: MusicLink) throws {
@@ -161,7 +178,7 @@ public final class FakeMusic: MusicControlling, Pacing {
         pending.append((clock + startTakes, {
             guard let album = self.shown else { return }
             self.state = .playing
-            self.current = (album, 0, self.clock, "", true)
+            self.current = (album, self.shuffle ? album.tracks.count - 1 : 0, self.clock, "", true)
         }))
     }
 
@@ -175,7 +192,25 @@ public final class FakeMusic: MusicControlling, Pacing {
         skipCommands += 1
         guard !skipsNotActedOn.contains(skipCommands) else { return }
         pending.append((clock + skipTakes, {
-            guard let current = self.current, current.index + 1 < current.album.tracks.count else { return }
+            guard let current = self.current else { return }
+            if !self.queued.isEmpty {
+                // What was put next comes before anything else, and the list is kept for after it.
+                if self.goesOnAt == nil { self.goesOnAt = (current.album, current.index + 1) }
+                let next = self.queued.removeFirst()
+                self.current = (Album(title: next.album, tracks: [next.title]), 0, self.clock, next.persistentID, next.catalog)
+                return
+            }
+            if let goesOn = self.goesOnAt {
+                self.goesOnAt = nil
+                guard goesOn.index < goesOn.album.tracks.count else { return }
+                self.current = (goesOn.album, goesOn.index, self.clock, "", true)
+                return
+            }
+            if self.shuffle, current.album.tracks.count > 2 {
+                self.current = (current.album, (current.index + 2) % current.album.tracks.count, self.clock, "", true)
+                return
+            }
+            guard current.index + 1 < current.album.tracks.count else { return }
             self.current = (current.album, current.index + 1, self.clock, "", true)
         }))
     }
@@ -192,6 +227,35 @@ public final class FakeMusic: MusicControlling, Pacing {
     public func setVolume(_ percent: Int) throws {
         try note("volume \(percent)")
         volume = percent
+    }
+
+    public func setShuffle(_ on: Bool) throws {
+        try note(on ? "shuffle on" : "shuffle off")
+        shuffle = on
+    }
+
+    public func playNext(_ item: NextItem) throws {
+        switch item {
+        case let .catalog(link, title):
+            try note("play next \(link.text)")
+            guard windowAllowed else { throw MusicError.windowNotAllowed }
+            guard let album = albums[link.text], album.tracks.contains(title) else {
+                throw MusicError.window("The track did not come up in Music's window.")
+            }
+            queued.insert((title, album.title, "", true), at: 0)
+        case let .library(persistentID):
+            try note("play next library \(persistentID)")
+            guard windowAllowed else { throw MusicError.windowNotAllowed }
+            guard let track = libraryTrack(persistentID) else { throw Self.cannotGet("track 1 of library playlist 1", persistentID) }
+            queued.insert((track.title, track.album, persistentID, false), at: 0)
+        case let .playlistTrack(playlistID, trackID):
+            try note("play next playlist \(playlistID) track \(trackID)")
+            guard windowAllowed else { throw MusicError.windowNotAllowed }
+            guard let track = playlistContents[playlistID]?.first(where: { $0.persistentID == trackID }) else {
+                throw Self.cannotGet("track 1 of user playlist 1", trackID)
+            }
+            queued.insert((track.title, track.album, trackID, false), at: 0)
+        }
     }
 
     public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
@@ -277,7 +341,9 @@ public final class FakeMusic: MusicControlling, Pacing {
         guard !stuck, volume > 0, playlistContents[persistentID]?.isEmpty == false else { return }
         pending.append((clock + startTakes, {
             self.state = .playing
-            self.current = (Album(title: "", tracks: ["First of \(playlist.title)"]), 0, self.clock, "AAAAAAAAAAAAAAAA", false)
+            self.current = self.shuffle
+                ? (Album(title: "", tracks: ["One of \(playlist.title)"]), 0, self.clock, "BBBBBBBBBBBBBBBB", false)
+                : (Album(title: "", tracks: ["First of \(playlist.title)"]), 0, self.clock, "AAAAAAAAAAAAAAAA", false)
         }))
     }
 

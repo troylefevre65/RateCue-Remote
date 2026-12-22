@@ -75,7 +75,7 @@ final class Rig {
 
     init(
         handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
-        libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil
+        libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -103,6 +103,7 @@ final class Rig {
         if let commandWithin { parts.commandWithin = commandWithin }
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
         if let libraryFreshAfter { parts.libraryFreshAfter = libraryFreshAfter }
+        if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()
@@ -268,11 +269,12 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(code { try client.request(["type": "album", "album": ["source": "catalog", "albumId": 5]]) } == "searchUnavailable")
     }
 
-    /// Sends a play request and gathers the `play` events that follow, to the one that ends them.
-    func play(_ item: [String: Any], on client: RemoteClient) throws -> [[String: Any]] {
+    /// Sends a play request, or one for a playlist shuffled, and gathers the `play` events that
+    /// follow, to the one that ends them.
+    func play(_ item: [String: Any], shuffled: Bool = false, on client: RemoteClient) throws -> [[String: Any]] {
         var events: [[String: Any]] = []
         let keep: ([String: Any]) -> Void = { if $0["type"] as? String == "play" { events.append($0) } }
-        try client.request(["type": "play", "item": item], onEvent: keep)
+        try client.request(["type": shuffled ? "playShuffled" : "play", "item": item], onEvent: keep)
         while !events.contains(where: { ["playing", "failed"].contains($0["stage"] as? String ?? "") }) {
             guard let event = client.nextEvent(timeout: 10) else { break }
             keep(event)
@@ -476,6 +478,229 @@ func code(_ body: () throws -> Void) -> String? {
         let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
         #expect((state["music"] as? [String: Any])?["player"] as? String == "playing")
         #expect((state["track"] as? [String: Any])?["album"] as? String == "Time Out")
+    }
+
+    /// The words a refused request came back with.
+    func words(_ body: () throws -> Void) -> String? {
+        do {
+            try body()
+            return nil
+        } catch let RemoteClient.Failure.refused(_, message, _) {
+            return message
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    @Test func aTrackIsPutNextAndWhatPlaysGoesOn() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // The listener has an album on.
+        let first = try play(["source": "catalog", "albumId": 193085545], on: client)
+        #expect(first.last?["stage"] as? String == "playing")
+        let before = rig.sent.count
+
+        let reply = try client.request(["type": "playNext", "item": ["source": "catalog", "albumId": 193085545, "trackId": 3]])
+        #expect(reply["ok"] as? Bool == true)
+        // One thing was sent to Music, and what plays was not touched.
+        #expect(rig.sent.dropFirst(before) == ["play next music://music.apple.com/us/album/193085545?i=3"])
+        #expect(rig.musicQueue.sync { rig.music.linedUpNext } == ["Take Five"])
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "Blue Rondo À la Turk")
+        #expect(rig.musicQueue.sync { rig.music.state } == .playing)
+        // A track of the library, and one of a playlist, by the references the lists gave.
+        try client.request(["type": "playNext", "item": ["source": "library", "libraryId": "D1713CFD2CF13A31"]])
+        try client.request(["type": "playNext", "item": [
+            "source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "00000000000000A1", "index": 1
+        ]])
+        #expect(rig.sent.suffix(2) == ["look for playlist 00000000000000AB track 00000000000000A1", "play next playlist 00000000000000AB track 00000000000000A1"])
+        #expect(rig.musicQueue.sync { rig.music.linedUpNext } == ["So What", "Blue in Green", "Take Five"])
+
+        // The next track is then the one put next last.
+        try client.request(["type": "transport", "action": "next"])
+        rig.musicQueue.sync { rig.music.sleep(1) }
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "So What")
+    }
+
+    @Test func whatCannotBePutNextIsRefusedInWordsAndMusicIsLeftAsItWas() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let found: [String: Any] = ["source": "catalog", "albumId": 193085545, "trackId": 3]
+        // Nothing plays yet.
+        #expect(code { try client.request(["type": "playNext", "item": found]) } == "playFailed")
+        #expect(words { try client.request(["type": "playNext", "item": found]) } == "Nothing is playing to put it after.")
+        #expect(rig.sent.isEmpty)
+
+        _ = try play(["source": "catalog", "albumId": 193085545], on: client)
+        let before = rig.sent.count
+        // An album and a playlist are more than one track.
+        #expect(code { try client.request(["type": "playNext", "item": ["source": "catalog", "albumId": 193085545]]) } == "badRequest")
+        #expect(code { try client.request(["type": "playNext", "item": ["source": "playlist", "playlistId": "00000000000000AB"]]) } == "badRequest")
+        #expect(code { try client.request(["type": "playNext"]) } == "badRequest")
+        // An album the catalog does not have.
+        #expect(code { try client.request(["type": "playNext", "item": ["source": "catalog", "albumId": 5, "trackId": 6]]) } == "searchUnavailable")
+        #expect(rig.sent.count == before)
+        // A Mac that has not let the helper use Music's window.
+        rig.musicQueue.sync { rig.music.windowAllowed = false }
+        #expect(code { try client.request(["type": "playNext", "item": found]) } == "musicRefused")
+        #expect(words { try client.request(["type": "playNext", "item": found]) }?.contains("System & App Protection Override") == true)
+        #expect(rig.musicQueue.sync { rig.music.linedUpNext }.isEmpty)
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "Blue Rondo À la Turk")
+    }
+
+    @Test func aTrackIsNotPutNextWhileAChoiceIsBeingStarted() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // A Music that takes a tenth of a second over each look, so that a play sequence lasts a while.
+        rig.musicQueue.sync { rig.music.eachReadTakes = 0.1 }
+        var events: [[String: Any]] = []
+        let keep: ([String: Any]) -> Void = { if $0["type"] as? String == "play" { events.append($0) } }
+        try client.request(["type": "play", "item": ["source": "catalog", "albumId": 193085545, "trackId": 3]], onEvent: keep)
+        // Its first stage says that the sequence is under way.
+        while events.isEmpty {
+            guard let event = client.nextEvent(timeout: 10) else { break }
+            keep(event)
+        }
+        #expect(events.first?["stage"] as? String == "opening")
+
+        var refusal: String?
+        do {
+            try client.request(["type": "playNext", "item": ["source": "library", "libraryId": "D1713CFD2CF13A31"]], onEvent: keep)
+        } catch let RemoteClient.Failure.refused(code, message, _) {
+            refusal = "\(code): \(message)"
+        }
+        #expect(refusal == "playFailed: Music is still starting what was chosen. Ask again when it plays.")
+        // The sequence goes on to its end, and Music was sent nothing for the track.
+        while !events.contains(where: { ["playing", "failed"].contains($0["stage"] as? String ?? "") }) {
+            guard let event = client.nextEvent(timeout: 20) else { break }
+            keep(event)
+        }
+        #expect(events.last?["stage"] as? String == "playing")
+        #expect(!rig.sent.contains { $0.hasPrefix("play next") || $0.hasPrefix("look for") })
+
+        // Asked again when it plays, the track is taken.
+        rig.musicQueue.sync { rig.music.eachReadTakes = 0 }
+        try client.request(["type": "playNext", "item": ["source": "library", "libraryId": "D1713CFD2CF13A31"]])
+        #expect(rig.musicQueue.sync { rig.music.linedUpNext } == ["Blue in Green"])
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "Take Five")
+    }
+
+    @Test func shuffleIsSetAndTheStateSaysSoToEveryHandset() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        let before = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((before["music"] as? [String: Any])?["shuffle"] as? Bool == false)
+
+        try client.request(["type": "shuffle", "on": true])
+        #expect(rig.sent == ["shuffle on"])
+        // The handset that did not ask is told as well.
+        var told = false
+        while let event = other.nextEvent(timeout: 5) {
+            if event["type"] as? String == "state", (event["music"] as? [String: Any])?["shuffle"] as? Bool == true {
+                told = true
+                break
+            }
+        }
+        #expect(told)
+        #expect(code { try client.request(["type": "shuffle"]) } == "badRequest")
+        #expect(code { try client.request(["type": "shuffle", "on": 1]) } == "badRequest")
+    }
+
+    @Test func aPlaylistIsPlayedShuffledAndTheChoiceAfterItKeepsItsOrder() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        let events = try play(evening, shuffled: true, on: client)
+        // Answered as a play is: accepted, and then its stages, which name the request.
+        #expect(events.map { $0["stage"] as? String } == ["starting", "playing"])
+        #expect(rig.sent == ["look for playlist 00000000000000AB", "shuffle on", "stop", "play playlist 00000000000000AB"])
+        var state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "One of Evening")
+        #expect((state["music"] as? [String: Any])?["shuffle"] as? Bool == true)
+
+        // The same playlist by the other button. Music's shuffle was left on, and is turned off for it.
+        let before = rig.sent.count
+        _ = try play(evening, on: client)
+        #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB"])
+        state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "First of Evening")
+        // Once more, and nothing is sent about shuffle: it is off.
+        _ = try play(evening, on: client)
+        #expect(rig.sent.suffix(3) == ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"])
+
+        // A playlist is what is shuffled, and nothing else.
+        let sentSoFar = rig.sent.count
+        #expect(code { try client.request(["type": "playShuffled", "item": ["source": "catalog", "albumId": 193085545]]) } == "badRequest")
+        #expect(words { try client.request(["type": "playShuffled", "item": ["source": "library", "libraryId": "D1713CFD2CF13A31"]]) }
+            == "playShuffled needs the reference of a playlist.")
+        #expect(code { try client.request(["type": "playShuffled"]) } == "badRequest")
+        #expect(rig.sent.count == sentSoFar)
+    }
+
+    @Test func aPlaylistWithNoTracksAskedForShuffledChangesNothing() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync {
+            rig.music.playlists.append(LibraryEntry(persistentID: "00000000000000EE", title: "Nothing yet", trackCount: 0))
+            rig.music.playlistContents["00000000000000EE"] = []
+        }
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try play(["source": "catalog", "albumId": 193085545], on: client)
+        let before = rig.sent.count
+        let events = try play(["source": "playlist", "playlistId": "00000000000000EE"], shuffled: true, on: client)
+        #expect(events.map { $0["stage"] as? String } == ["failed"])
+        #expect(events.last?["message"] as? String == "That playlist has no tracks to play.")
+        // One question, and neither shuffle nor stop: the album goes on, in its order.
+        #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000EE"])
+        #expect(rig.musicQueue.sync { rig.music.shuffle } == false)
+        // And a playlist Music does not have.
+        let gone = try play(["source": "playlist", "playlistId": "00000000000000CD"], shuffled: true, on: client)
+        #expect(gone.last?["message"] as? String == "Music no longer has what was chosen.")
+        #expect(rig.sent.last == "look for playlist 00000000000000CD")
+    }
+
+    @Test func aFoundTrackChosenWhileMusicIsShuffledIsReachedAndShuffleIsLeftOff() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        // Shuffle was left on, by a playlist played shuffled or by someone at the Mac.
+        rig.musicQueue.sync { rig.music.shuffle = true }
+        let client = try rig.client()
+        defer { client.close() }
+        let events = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        #expect(events.last?["stage"] as? String == "playing")
+        // Off before the album is started, since the track is reached in the album's order, and off after.
+        #expect(rig.sent == ["shuffle off", "open music://music.apple.com/us/album/193085545?i=3", "stop", "play", "next", "next"])
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "Take Five")
+        #expect((state["music"] as? [String: Any])?["shuffle"] as? Bool == false)
+    }
+
+    @Test func aHelperSetToLeaveMusicsShuffleAlonePutsItBackAfterAFoundTrack() throws {
+        let rig = try Rig(playTurnsShuffleOff: false)
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.shuffle = true }
+        let client = try rig.client()
+        defer { client.close() }
+        // The track is still reached with shuffle off, and shuffle is on again once it is heard.
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        #expect(rig.sent == ["shuffle off", "open music://music.apple.com/us/album/193085545?i=3", "stop", "play", "next", "next", "shuffle on"])
+        // A playlist by the plain button is then sent nothing about shuffle, and Music shuffles it.
+        let before = rig.sent.count
+        _ = try play(["source": "playlist", "playlistId": "00000000000000AB"], on: client)
+        #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"])
+        #expect(rig.musicQueue.sync { rig.music.shuffle } == true)
     }
 
     @Test func aChangeInMusicIsSentToEveryHandset() throws {
