@@ -31,8 +31,9 @@ import org.ratecue.remote.core.SearchScope
  * The listener's own playlists are listed.
  *
  * A tap on a song plays it. A tap on an album, a playlist or one of the library's lists opens it.
- * What the helper then does is said in the bar at the foot, a stage at a time, and the bar leads
- * to Now Playing.
+ * The mark at the end of a song's line, or a press held on the line, offers to play it next
+ * instead: after the track that plays. What the helper then does is said in the bar at the foot,
+ * a stage at a time, and the bar leads to Now Playing.
  *
  * The screen holds nothing itself. What is searched for and what was found are the [Controller]'s,
  * so they are still there when the phone is turned, or has slept.
@@ -49,6 +50,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
     private lateinit var lists: ListsAdapter
+    private lateinit var ways: SongChoices
 
     private var light = false
 
@@ -73,7 +75,8 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
         bar = PlayBar(this, findViewById(R.id.bar)) { finish() }
-        adapter = EntryAdapter(this)
+        ways = SongChoices(this)
+        adapter = EntryAdapter(this) { offer(it) }
         lists = ListsAdapter(this)
         list.adapter = adapter
 
@@ -119,6 +122,10 @@ class LibraryActivity : Activity(), Controller.Watcher {
         list.setOnItemClickListener { _, _, position, _ ->
             if (list.adapter === lists) browse(lists.getItem(position)) else chosen(adapter.getItem(position))
         }
+        // A press held on a song offers the ways to play it, as the mark at its end does.
+        list.setOnItemLongClickListener { _, _, position, _ ->
+            if (list.adapter === lists) false else offer(adapter.getItem(position))
+        }
         // Where a list did not come, a tap on what says so asks for it again.
         status.setOnClickListener { controller.again() }
         // The keyboard lies over the foot of the list. It goes when the list is moved.
@@ -154,6 +161,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         controller.unwatch(this)
         controller.choosingHidden()
         controller.hidden()
+        ways.close()
     }
 
     /** Now Playing is to the right of the library, whichever way the listener goes there. */
@@ -175,6 +183,13 @@ class LibraryActivity : Activity(), Controller.Watcher {
             EntryKind.Playlist -> if (!opening) controller.browse(entry, after = -1)?.let(::show)
             else -> controller.play(entry)
         }
+    }
+
+    /** Offers the ways to play a song: next, or now. False for a line that is not a song to play. */
+    private fun offer(entry: Entry): Boolean {
+        if (!entry.canPlayNext) return false
+        hideKeyboard()
+        return ways.offer(entry)
     }
 
     /** Opens one of the library's own lists. */

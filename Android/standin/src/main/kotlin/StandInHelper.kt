@@ -123,6 +123,14 @@ class StandInHelper(
     var knowsTheLists = true
 
     /**
+     * False to answer as a helper built before Play next: `playNext` is then a request it does
+     * not know. The helper on the Hi-Fi Mac was such a one on Dec 22, 2026, when the app first
+     * asked for it.
+     */
+    @Volatile
+    var knowsPlayNext = true
+
+    /**
      * How long what was read of the library, or of a playlist, answers before Music is asked again,
      * in milliseconds, and the same for a request that asks for a fresh reading. The helper's
      * figures are a minute and five seconds.
@@ -523,8 +531,63 @@ class StandInHelper(
                 reply(client, id)
                 play(running, item)
             }
+            "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             else -> fail(client, id, "badRequest", "The helper does not know the request \"${type.take(40)}\".")
         }
+    }
+
+    /**
+     * Has one track play after the one Music has, with what was lined up going on after it. The
+     * answer is the whole of it: the track was taken, or why it was not. Nothing that plays is
+     * stopped, and a play sequence under way is not ended.
+     *
+     * This Music is made up, and has a place to put a track. How the helper has the real Music do
+     * it is not settled. The plan has the request, and the routes to try at a Mac.
+     */
+    private fun playNext(client: Client, id: Int, fields: JsonObject) {
+        val item = chosen(fields["item"])
+        val oneTrack = when (item) {
+            is Chosen.OfTheCatalog -> item.trackId != null
+            is Chosen.OfTheLibrary, is Chosen.PlaylistTrack -> true
+            else -> false
+        }
+        if (!oneTrack) {
+            fail(client, id, "badRequest", "playNext needs one track: a song from a result, or a track of an album or of a playlist.")
+            return
+        }
+        world.unasked()?.let { return fail(client, id, it.code, it.message) }
+        // A track put there between two skips of a play sequence would be skipped to. The sequence is left to end first.
+        if (sequence != null) {
+            fail(client, id, "playFailed", "Music is still starting what was chosen. Ask again when it plays.")
+            return
+        }
+        val song = when (item) {
+            is Chosen.OfTheCatalog -> {
+                val album = when (val found = lookUp(item.albumId)) {
+                    is Looked.Found -> found.album
+                    is Looked.Refused -> return fail(client, id, found.refusal.code, found.refusal.message) { found.retryAfter?.let { put("retryAfter", it) } }
+                }
+                val track = album.tracks.firstOrNull { it.trackId == item.trackId }
+                    ?: return fail(client, id, "badRequest", "That track is not on that album.")
+                if (!track.streamable) return fail(client, id, "notStreamable", "Apple Music does not stream \"${track.title}\".")
+                World.Song(track.title, album.artist, album.title, track.duration, track.rateHz, track.bitDepth, track.atmos)
+            }
+            // A playlist's track is taken as the track alone: the playlist is not what is put next.
+            else -> {
+                val persistentId = (item as? Chosen.OfTheLibrary)?.persistentId ?: (item as Chosen.PlaylistTrack).trackId
+                val owned = library.firstOrNull { it.persistentId == persistentId }
+                    ?: return fail(client, id, "playFailed", "Music no longer has what was chosen.")
+                World.lined(listOf(owned)).single()
+            }
+        }
+        if (!world.putNext(song)) {
+            fail(client, id, "playFailed", "Nothing is playing to put it after.")
+            return
+        }
+        log("Play next: \"${song.title}\" after \"${world.song?.title}\".")
+        reply(client, id)
+        // The track after this one is another now, and so is what RateCue says of the next.
+        thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
     }
 
     // MARK: Searching and listing

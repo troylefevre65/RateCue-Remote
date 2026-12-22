@@ -233,11 +233,18 @@ class Controller(private val context: Context) : Session.Listener {
     var album: Opened? = null
         private set
 
-    /** What the helper says of the listener's last choice, while it happens and for a moment after. */
-    val progress: PlayWatch.Progress? get() = plays.progress
+    /**
+     * What the helper says of the listener's last choice, while it happens and for a moment after.
+     * What it says of a track asked to play next comes first: it is one answer and soon put away,
+     * and a play sequence still under way is in sight again after it.
+     */
+    val progress: PlayWatch.Progress? get() = nexts.progress ?: plays.progress
 
     private val searches = SearchWatch(timer, ::search)
     private val plays = PlayWatch(timer, ::tell)
+
+    /** A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take a sequence under way out of sight. */
+    private val nexts = PlayWatch(timer, ::tell)
     private var searchUnderWay = false
 
     /** What the results in [found] were searched for. */
@@ -443,6 +450,19 @@ class Controller(private val context: Context) : Session.Listener {
         if (entry.playable) choose(Says.named(entry), entry.item)
     }
 
+    /**
+     * Asks the helper to have a song play after the track that plays, with what Music was on going
+     * on after it. Only a song is asked for so, and only one that can be played. Whether there is a
+     * track to put it after is the helper's to say: it answers once, and the answer is said where a
+     * choice's stages are.
+     */
+    fun playNext(entry: Entry) {
+        if (!entry.canPlayNext) return
+        val choice = nexts.next(Says.named(entry))
+        val id = session.request(Request.PlayNext(entry.item)) { nexts.answered(choice, it) }
+        nexts.sent(choice, id)
+    }
+
     // MARK: The library's lists
 
     /** The screen of the library's lists at `depth`, where 0 is the one opened from the library screen. Null when there is none. */
@@ -563,8 +583,11 @@ class Controller(private val context: Context) : Session.Listener {
     /** Plays an album from its first track. */
     fun play(album: AlbumListing) = choose(album.title, album.item)
 
-    /** Puts away what is said of the last choice, once it has ended. */
-    fun putAway() = plays.dismiss()
+    /** Puts away what is said of the last choice, and of the last track asked to play next, once each has ended. */
+    fun putAway() {
+        nexts.dismiss()
+        plays.dismiss()
+    }
 
     private fun choose(title: String, item: ItemReference) {
         val choice = plays.choose(title)
@@ -804,8 +827,9 @@ class Controller(private val context: Context) : Session.Listener {
             }
             resume()
         } else {
-            // A play sequence under way is never heard of again on another connection.
+            // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.
             plays.lost()
+            nexts.lost()
         }
         tell()
     }

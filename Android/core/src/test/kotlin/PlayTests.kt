@@ -2,6 +2,7 @@
 package org.ratecue.remote.core
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -186,6 +187,91 @@ class PlayTests {
         watch.lost()
         watch.event(PlayEvent(7, PlayStage.Playing))
         assertEquals(before, changes)
+    }
+
+    @Test
+    fun playNextIsARequestOfItsOwnAndCarriesTheSongsReferenceUnchanged() {
+        val item = ItemReference(JsonObject(mapOf("source" to JsonPrimitive("library"), "libraryId" to JsonPrimitive("D1713CFD2CF13A31"))))
+        assertEquals("""{"id":12,"type":"playNext","item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}""", Request.PlayNext(item).text(12))
+        // Not a field of play: a helper built before it would pass the field over and play the track at once.
+        assertEquals("""{"id":13,"type":"play","item":{"source":"library","libraryId":"D1713CFD2CF13A31"}}""", Request.Play(item).text(13))
+    }
+
+    @Test
+    fun aTrackToPlayNextIsSaidTakenWhenTheHelperAnswers() {
+        val choice = watch.next("Take Five")
+        assertEquals(PlayWatch.Progress("Take Five", "Asking the helper…", failed = false, underWay = true), shown())
+        watch.sent(choice, 7)
+        watch.answered(choice, accepted)
+        assertEquals(PlayWatch.Progress("Take Five", "Plays next.", failed = false, underWay = false), shown())
+        // It has no stages: an event under its id is not taken up.
+        watch.event(PlayEvent(7, PlayStage.Failed, reason = Errors.PLAY_FAILED, message = "Late."))
+        assertEquals("Plays next.", shown().words)
+        timer.pass(PlayWatch.END_STAYS - 1)
+        assertNotNull(watch.progress)
+        timer.pass(1)
+        assertNull(watch.progress)
+    }
+
+    @Test
+    fun aHelperBuiltBeforePlayNextIsSaidInTheAppsWords() {
+        val choice = watch.next("Take Five")
+        watch.sent(choice, 7)
+        watch.answered(choice, Outcome.Refused(RemoteError(Errors.BAD_REQUEST, "The helper does not know the request \"playNext\".")))
+        assertEquals(PlayWatch.Progress("Take Five", Says.NEXT_OLDER_HELPER, failed = true, underWay = false), shown())
+        timer.pass(PlayWatch.END_STAYS)
+        assertNotNull(watch.progress, "What was not done stays as long as a failure does.")
+        timer.pass(PlayWatch.FAILURE_STAYS)
+        assertNull(watch.progress)
+    }
+
+    @Test
+    fun aTrackThatCannotPlayNextIsSaidInTheHelpersWords() {
+        val choice = watch.next("Take Five")
+        watch.sent(choice, 7)
+        watch.answered(choice, Outcome.Refused(RemoteError(Errors.PLAY_FAILED, "Nothing is playing to put it after.")))
+        assertEquals(PlayWatch.Progress("Take Five", "Nothing is playing to put it after.", failed = true, underWay = false), shown())
+        // A request the helper knows and refuses as a bad one is the helper's to word, too.
+        val bad = watch.next("Time Out")
+        watch.sent(bad, 8)
+        watch.answered(bad, Outcome.Refused(RemoteError(Errors.BAD_REQUEST, "playNext needs one track.")))
+        assertEquals("playNext needs one track.", shown().words)
+    }
+
+    @Test
+    fun aTrackToPlayNextWithNoAnswerMayHaveBeenTakenAndIsSaidSo() {
+        val unanswered = watch.next("Take Five")
+        watch.sent(unanswered, 7)
+        watch.answered(unanswered, Outcome.Lost(connected = true))
+        assertEquals(PlayWatch.Progress("Take Five", Says.NEXT_NO_ANSWER, failed = true, underWay = false), shown())
+
+        val cut = watch.next("Take Five")
+        watch.sent(cut, 8)
+        watch.answered(cut, Outcome.Lost(connected = false))
+        assertEquals(Says.NEXT_LOST, shown().words)
+
+        // The connection going is told to the watch too, and one still under way then says the same.
+        val waiting = watch.next("Take Five")
+        watch.sent(waiting, 9)
+        watch.lost()
+        assertEquals(Says.NEXT_LOST, shown().words)
+
+        // One that could not be sent was never asked for.
+        val unsent = watch.next("Take Five")
+        watch.answered(unsent, Outcome.Lost(connected = false))
+        watch.sent(unsent, null)
+        assertEquals(PlayWatch.Progress("Take Five", Says.PLAY_NOT_CONNECTED, failed = true, underWay = false), shown())
+    }
+
+    @Test
+    fun inOneWatchATrackToPlayNextTakesThePlaceOfAChoiceBeforeIt() {
+        chosen("So What", 7)
+        watch.event(PlayEvent(7, PlayStage.Opening))
+        val choice = watch.next("Take Five")
+        watch.sent(choice, 8)
+        // What the helper still says of the first is no longer shown here. The app keeps the two in a watch each.
+        watch.event(PlayEvent(7, PlayStage.Starting))
+        assertEquals(PlayWatch.Progress("Take Five", "Asking the helper…", failed = false, underWay = true), shown())
     }
 
     @Test

@@ -780,6 +780,135 @@ class LinkTests {
     }
 
     @Test
+    fun aTrackIsPutAfterTheOneThatPlaysAndWhatWasLinedUpGoesOnAfterIt() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun next() {
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+        fun putNext(item: ItemReference) {
+            assertIs<Outcome.Done>(remote.ask(Request.PlayNext(item)))
+        }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        // Music has an album lined up. What follows its third track is 44.1 kHz, and RateCue says so of the next track.
+        remote.await("Music should be playing, with the next track told of") {
+            remote.state?.track?.title == "Take Five" && remote.state?.music?.player == Player.Playing && remote.state?.next?.rateHz == 44_100
+        }
+
+        // A song of Apple Music, found by a search.
+        putNext(remote.search("so what").single().item)
+        remote.await("the next track should be the one put there") { remote.state?.next?.rateHz == 192_000 }
+        assertEquals("Take Five", remote.state?.track?.title, "What plays goes on.")
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // A song of the library, and then a track of a playlist, which is taken by itself.
+        putNext(remote.search("ferry", SearchScope.Library).single().item)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val boathouse = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(playlists[2].item))).reply.playlist).page.lines
+        putNext(boathouse[1].item)
+        assertTrue(remote.plays.isEmpty(), "No play event tells of a track put next. The answer is the whole of it.")
+
+        // Each went right after the playing track, so the last put there is the first to play.
+        next()
+        remote.await("the playlist's track should play") { remote.state?.track?.title == "First Light" }
+        next()
+        remote.await("and not the rest of its playlist, but the library's song") { remote.state?.track?.title == "Ferry Song" }
+        assertEquals(false, remote.state?.track?.fromCatalog)
+        next()
+        remote.await("then the song of Apple Music") { remote.state?.track?.title == "So What" }
+        assertEquals("Kind of Blue", remote.state?.track?.album)
+        next()
+        remote.await("and then the album Music was on goes on") { remote.state?.track?.title == "Three to Get Ready" }
+        assertEquals("Time Out", remote.state?.track?.album)
+    }
+
+    @Test
+    fun whatCannotBePutNextIsRefusedInWordsAndMusicIsLeftAsItWas() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun refused(item: ItemReference) = assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(item))).error
+        fun at(item: ItemReference, vararg changed: kotlin.Pair<String, kotlinx.serialization.json.JsonElement>) =
+            ItemReference(kotlinx.serialization.json.JsonObject(item.fields + changed))
+        val takeFive = remote.search("take five").single()
+
+        // One track is put there: not an album, not a playlist, and not a part of the library.
+        val album = remote.search("kind of blue", kind = SearchKind.Albums).single()
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val artist = remote.library(LibraryList.Artists).lines.first()
+        for (item in listOf(album.item, playlists[0].item, artist.item)) {
+            val error = refused(item)
+            assertEquals(Errors.BAD_REQUEST, error.code, "$item")
+            assertEquals("playNext needs one track: a song from a result, or a track of an album or of a playlist.", error.message)
+            assertFalse(error.unknownRequest, "The helper knows the request, and says what it needs.")
+            assertEquals(error.message, Says.notNext(error))
+        }
+
+        val unstreamed = refused(remote.search("doralice").single().item)
+        assertEquals(listOf(Errors.NOT_STREAMABLE, "Apple Music does not stream \"Doralice\"."), listOf(unstreamed.code, unstreamed.message))
+        val owned = remote.search("flamenco", SearchScope.Library).single()
+        val gone = refused(at(owned.item, "libraryId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FE")))
+        assertEquals(listOf(Errors.PLAY_FAILED, "Music no longer has what was chosen."), listOf(gone.code, gone.message))
+
+        // Paused on a track, Music has one to put it after. Stopped, it has none.
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(takeFive.item)))
+        helper.change { stop() }
+        val nothing = refused(takeFive.item)
+        assertEquals(listOf(Errors.PLAY_FAILED, "Nothing is playing to put it after."), listOf(nothing.code, nothing.message))
+
+        helper.change { musicAnswers = false }
+        val silent = refused(takeFive.item)
+        assertEquals(listOf(Errors.MUSIC_TIMEOUT, "Music is not answering. Nothing was sent to it."), listOf(silent.code, silent.message))
+        helper.change { musicAnswers = true }
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, refused(takeFive.item).code)
+        assertTrue(remote.plays.isEmpty())
+    }
+
+    @Test
+    fun aTrackIsNotPutNextWhileAPlaySequenceIsUnderWayAndTheSequenceGoesOn() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.pace = 400
+        val last = remote.search("pick up sticks").single()
+        val soWhat = remote.search("so what").single()
+
+        val sequence = remote.choose(last.item)
+        remote.await("the sequence should be skipping") { remote.plays.any { it.request == sequence && it.stage == PlayStage.Skipping } }
+        // Put there between two skips, the track would be skipped to.
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(soWhat.item))).error
+        assertEquals(listOf(Errors.PLAY_FAILED, "Music is still starting what was chosen. Ask again when it plays."), listOf(error.code, error.message))
+        helper.pace = 30
+        remote.await("the sequence should have ended") { remote.plays.any { it.request == sequence && it.ends } }
+        assertEquals(PlayStage.Playing, remote.plays.last { it.request == sequence }.stage)
+        remote.await("the chosen track should be playing") { remote.state?.track?.title == "Pick Up Sticks" }
+
+        // Once it plays, the track is taken.
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(soWhat.item)))
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("the track put next should play") { remote.state?.track?.title == "So What" }
+    }
+
+    @Test
+    fun aHelperBuiltBeforePlayNextSaysItDoesNotKnowItAndPlaysNothing() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.knowsPlayNext = false
+
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(remote.search("so what").single().item))).error
+        assertEquals(Errors.BAD_REQUEST, error.code)
+        assertEquals("The helper does not know the request \"playNext\".", error.message)
+        assertTrue(error.unknownRequest)
+        assertEquals(Says.NEXT_OLDER_HELPER, Says.notNext(error))
+        // The track did not play at once in what plays' place, as it would have had the request been a field of play.
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertTrue(remote.plays.isEmpty())
+        // It has the library's lists, as the helper on the Hi-Fi Mac had on Dec 22.
+        assertTrue(remote.library(LibraryList.Artists).lines.isNotEmpty())
+    }
+
+    @Test
     fun aMusicThatDoesNotAnswerIsSentNothingAndTheHandsetIsToldSo() {
         val helper = helper()
         val remote = connected(helper)

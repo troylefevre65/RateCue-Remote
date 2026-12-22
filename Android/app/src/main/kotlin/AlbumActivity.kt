@@ -15,6 +15,8 @@ import org.ratecue.remote.core.Says
  * An album from Apple Music's catalog: its names, its tracks in order, and the ways to play it.
  * The button plays it from its first track, and a tap on a track plays the album from that track.
  * The helper does that one skip at a time, and the bar at the foot says each stage as it happens.
+ * The mark at the end of a track's line, or a press held on the line, offers to play that track
+ * next instead: by itself, after the track that plays.
  *
  * The album and its tracks are the [Controller]'s. This screen shows the one it last opened.
  */
@@ -28,6 +30,7 @@ class AlbumActivity : Activity(), Controller.Watcher {
     private lateinit var list: ListView
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
+    private lateinit var ways: SongChoices
 
     private var light = false
 
@@ -44,7 +47,8 @@ class AlbumActivity : Activity(), Controller.Watcher {
         more = findViewById(R.id.more)
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
-        adapter = EntryAdapter(this)
+        ways = SongChoices(this)
+        adapter = EntryAdapter(this) { ways.offer(it) }
         list.adapter = adapter
         bar = PlayBar(this, findViewById(R.id.bar)) {
             // Now Playing comes over the album, which is still here when the listener comes back from it.
@@ -63,6 +67,8 @@ class AlbumActivity : Activity(), Controller.Watcher {
             }
         }
         list.setOnItemClickListener { _, _, position, _ -> controller.play(adapter.getItem(position)) }
+        // A press held on a track offers the ways to play it, as the mark at its end does.
+        list.setOnItemLongClickListener { _, _, position, _ -> ways.offer(adapter.getItem(position)) }
         // Where the tracks did not come, a tap on what says so asks for them again.
         status.setOnClickListener { controller.listAgain() }
     }
@@ -85,6 +91,7 @@ class AlbumActivity : Activity(), Controller.Watcher {
         controller.unwatch(this)
         controller.choosingHidden()
         controller.hidden()
+        ways.close()
     }
 
     /** The results an album was opened from are to its left. */

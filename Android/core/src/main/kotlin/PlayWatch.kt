@@ -10,14 +10,17 @@ package org.ratecue.remote.core
  * says of the old one is dropped. The specification has a sequence end within 30 seconds and two
  * more for each track skipped, so one that has said nothing for longer than that is told so.
  *
+ * A track asked to play after the one that plays is a choice too, and one with no stages: the
+ * helper answers once, when it has taken the track or cannot, and that answer is its end.
+ *
  * It sends nothing. It is told what was asked and what came, and it says what to show.
  */
 class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
     /** What the screens show of the choice. `failed` is for the color of a warning. */
     data class Progress(val title: String, val words: String, val failed: Boolean, val underWay: Boolean)
 
-    /** One choice of the listener's. */
-    class Choice internal constructor(internal val title: String)
+    /** One choice of the listener's. `next` is true for a track to play after the one that plays. */
+    class Choice internal constructor(internal val title: String, internal val next: Boolean = false)
 
     var progress: Progress? = null
         private set
@@ -37,6 +40,18 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         return choice
     }
 
+    /**
+     * The listener chose a track to play after the one that plays, by this name. Nothing that plays
+     * is replaced by it. In this watch it takes the place of any choice before it, as every choice does.
+     */
+    fun next(title: String): Choice {
+        val choice = Choice(title, next = true)
+        current = choice
+        request = null
+        show(choice, Says.PLAY_ASKED, failed = false, underWay = true)
+        return choice
+    }
+
     /** The request was sent with this `id`, or with null could not be sent. */
     fun sent(choice: Choice, id: Int?) {
         if (choice !== current) return
@@ -48,17 +63,20 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         request = id
     }
 
-    /** How the request itself ended. Done means only that the helper accepted it: the events follow. */
+    /**
+     * How the request itself ended. For a choice to play, done means only that the helper accepted
+     * it: the events follow. For a track to play next, done is the end: the helper has taken it.
+     */
     fun answered(choice: Choice, outcome: Outcome) {
         if (choice !== current) return
         when (outcome) {
-            is Outcome.Done -> Unit
-            is Outcome.Refused -> show(choice, outcome.error.message, failed = true, underWay = false)
+            is Outcome.Done -> if (choice.next) show(choice, Says.NEXT_TAKEN, failed = false, underWay = false)
+            is Outcome.Refused -> show(choice, if (choice.next) Says.notNext(outcome.error) else outcome.error.message, failed = true, underWay = false)
             is Outcome.Lost -> {
                 val words = when {
-                    outcome.connected -> Says.PLAY_NO_ANSWER
+                    outcome.connected -> if (choice.next) Says.NEXT_NO_ANSWER else Says.PLAY_NO_ANSWER
                     // It was sent, and the connection went before the answer: the helper may have begun.
-                    request != null -> Says.PLAY_LOST
+                    request != null -> lostWords(choice)
                     else -> Says.PLAY_NOT_CONNECTED
                 }
                 show(choice, words, failed = true, underWay = false)
@@ -66,10 +84,10 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         }
     }
 
-    /** The helper reported a stage. One for another request than the current choice's is dropped. */
+    /** The helper reported a stage. One for another request than the current choice's is dropped, and a track to play next has no stages. */
     fun event(event: PlayEvent) {
         val choice = current ?: return
-        if (event.request != request || progress?.underWay != true) return
+        if (choice.next || event.request != request || progress?.underWay != true) return
         show(
             choice,
             Says.stage(event),
@@ -82,7 +100,7 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
     /** The connection is gone. A sequence under way is then never heard of again. */
     fun lost() {
         val choice = current ?: return
-        if (progress?.underWay == true) show(choice, Says.PLAY_LOST, failed = true, underWay = false)
+        if (progress?.underWay == true) show(choice, lostWords(choice), failed = true, underWay = false)
     }
 
     /** Puts away what is shown, when the listener has read it. */
@@ -104,13 +122,16 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
             ending = null
             if (choice !== current) return@after
             if (underWay) {
-                show(choice, Says.PLAY_NO_END, failed = true, underWay = false)
+                show(choice, if (choice.next) Says.NEXT_NO_ANSWER else Says.PLAY_NO_END, failed = true, underWay = false)
             } else {
                 clear()
             }
         }
         changed()
     }
+
+    /** What is said of a choice whose connection went after it was sent. */
+    private fun lostWords(choice: Choice): String = if (choice.next) Says.NEXT_LOST else Says.PLAY_LOST
 
     private fun clear() {
         ending?.cancel()

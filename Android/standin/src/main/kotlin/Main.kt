@@ -50,7 +50,8 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|newer  answer as a helper built before the library's lists, or as one built since
+  helper older|lists|newer  answer as a helper built before the library's lists, as one built
+                    with them and before Play next, or as one with both
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -193,9 +194,20 @@ private class Console(
                     else -> return say("library takes large, small or add.")
                 }
                 "helper" -> when (argument) {
-                    "older" -> helper.knowsTheLists = false
-                    "newer" -> helper.knowsTheLists = true
-                    else -> return say("helper takes older or newer.")
+                    "older" -> {
+                        helper.knowsTheLists = false
+                        helper.knowsPlayNext = false
+                    }
+                    // The helper as it was on the Hi-Fi Mac on Dec 22, 2026.
+                    "lists" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsPlayNext = false
+                    }
+                    "newer" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsPlayNext = true
+                    }
+                    else -> return say("helper takes older, lists or newer.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

@@ -34,6 +34,19 @@ class EntryTests {
     }
 
     @Test
+    fun onlyASongThatCanBePlayedCanBeAskedToPlayNext() {
+        fun line(text: String) = assertNotNull(Entry.read(fields(text)))
+
+        assertTrue(line("""{"kind": "song", "title": "T", "artist": "A", "item": {"source": "catalog", "albumId": 2, "trackId": 3}}""").canPlayNext)
+        assertTrue(line("""{"kind": "song", "title": "T", "artist": "A", "item": {"source": "playlistTrack", "playlistId": "1", "libraryId": "2", "index": 1}}""").canPlayNext)
+        assertFalse(line("""{"kind": "song", "title": "T", "artist": "A", "streamable": false, "item": {"source": "catalog"}}""").canPlayNext)
+        // One track is put after the one that plays, and not an album, a playlist or a part of the library.
+        assertFalse(line("""{"kind": "album", "title": "A", "artist": "B", "item": {"source": "catalog", "albumId": 2}}""").canPlayNext)
+        assertFalse(line("""{"kind": "playlist", "title": "P", "artist": "", "trackCount": 3, "item": {"source": "playlist", "playlistId": "1"}}""").canPlayNext)
+        assertFalse(line("""{"kind": "artist", "title": "A", "artist": "", "item": {"source": "librarySet"}}""").canPlayNext)
+    }
+
+    @Test
     fun aSearchThatFoundNothingIsAnEmptyListAndNotTheLackOfOne() {
         assertEquals(emptyList(), reply("""{"id": 4, "ok": true, "results": []}""").results)
         assertNull(reply("""{"id": 4, "ok": true}""").results)

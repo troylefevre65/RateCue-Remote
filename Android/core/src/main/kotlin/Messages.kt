@@ -84,6 +84,16 @@ sealed class Request {
     /** The tracks of one of the listener's playlists, in the playlist's own order, a page at a time. */
     data class Playlist(val playlist: ItemReference, val offset: Int = 0, val limit: Int = Wire.PAGE, val fresh: Boolean = false) : Request()
     data class Play(val item: ItemReference) : Request()
+
+    /**
+     * Has one track play after the one that plays, with what Music was on going on after it. The
+     * reference is a song's, handed back unchanged. The answer is the whole of it: the helper has
+     * taken the track, or says why it cannot.
+     *
+     * The protocol as written does not have it yet. The plan has it as what the app asks of the
+     * helper, and a helper built before it answers that it does not know the request.
+     */
+    data class PlayNext(val item: ItemReference) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -144,6 +154,10 @@ sealed class Request {
             }
             is Play -> {
                 put("type", "play")
+                put("item", request.item.fields)
+            }
+            is PlayNext -> {
+                put("type", "playNext")
                 put("item", request.item.fields)
             }
             is Artwork -> {
