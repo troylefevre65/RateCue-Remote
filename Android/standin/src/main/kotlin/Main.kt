@@ -22,8 +22,9 @@ private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue 
 
 It speaks the helper's protocol to the app, over TLS, and pairs as the helper pairs. Behind it is a
 made-up Mac: it plays nothing and controls nothing, and the formats it reports are invented. Its
-catalog is five albums, and its library and its playlists are made up. It asks nothing of Apple's
-search service. It is for building and testing the app where there is no Mac.
+catalog is five albums, and its library and its playlists are made up. It lists that library as
+the helper lists the real one. It asks nothing of Apple's search service. It is for building and
+testing the app where there is no Mac.
 
 Options:
   --port N          the port to listen on. Default 47826, the helper's own.
@@ -47,6 +48,9 @@ Commands, one a line:
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
+  library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
+  library add       add one made-up track to the library, as a listener does in Music
+  helper older|newer  answer as a helper built before the library's lists, or as one built since
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -182,6 +186,17 @@ private class Console(
                     else -> return say("search takes down, up or limit and a number of seconds.")
                 }
                 "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
+                "library" -> when (argument) {
+                    "large" -> println("The library has ${helper.largeLibrary(true)} tracks.")
+                    "small" -> println("The library has ${helper.largeLibrary(false)} tracks.")
+                    "add" -> println("Added \"${helper.addToLibrary()}\".")
+                    else -> return say("library takes large, small or add.")
+                }
+                "helper" -> when (argument) {
+                    "older" -> helper.knowsTheLists = false
+                    "newer" -> helper.knowsTheLists = true
+                    else -> return say("helper takes older or newer.")
+                }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }
                     "open" -> helper.change { rateCueRunning = true }

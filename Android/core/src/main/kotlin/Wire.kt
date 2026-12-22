@@ -17,4 +17,7 @@ object Wire {
 
     /** The largest picture the helper gives, in pixels on its longer side. */
     const val LARGEST_ARTWORK = 600
+
+    /** How many lines of a list the app asks for at a time: what the helper sends when it is not told. It sends 200 at most. */
+    const val PAGE = 100
 }

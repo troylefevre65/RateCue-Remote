@@ -47,8 +47,8 @@ class AlbumActivity : Activity(), Controller.Watcher {
         adapter = EntryAdapter(this)
         list.adapter = adapter
         bar = PlayBar(this, findViewById(R.id.bar)) {
-            // Now Playing is under the library, which is under this. Both are put away on the way there.
-            startActivity(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            // Now Playing comes over the album, which is still here when the listener comes back from it.
+            startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
             slide(toTheRight = true)
         }
 

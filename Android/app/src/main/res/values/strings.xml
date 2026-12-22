@@ -36,7 +36,7 @@
     <string name="removed_title">This remote was removed</string>
 
     <!-- Choosing what to play -->
-    <string name="library">Library: search, albums and playlists</string>
+    <string name="library">Library: search, artists, albums and playlists</string>
     <string name="library_title">Library</string>
     <string name="place_apple_music">Apple Music</string>
     <string name="place_library">Library</string>
@@ -46,6 +46,16 @@
     <string name="search_apple_music">Search Apple Music</string>
     <string name="search_library">Search the library</string>
     <string name="search_clear">Clear the search</string>
+    <!-- The lists of the library, as the helper makes them. -->
+    <string name="list_artists">Artists</string>
+    <string name="list_albums">Albums</string>
+    <string name="list_songs">Songs</string>
+    <string name="list_genres">Genres</string>
+    <string name="list_composers">Composers</string>
+    <string name="browse_title">The library\'s lists</string>
+    <string name="browse_back">Back</string>
+    <string name="browse_refresh">Have this list read from Music again</string>
+    <string name="playlist_play">Play playlist</string>
     <string name="now_playing">Now Playing</string>
     <!-- How the bar at the foot is spoken begins: where it leads. What it names and what is said of it follow. -->
     <string name="bar_spoken">To Now Playing</string>

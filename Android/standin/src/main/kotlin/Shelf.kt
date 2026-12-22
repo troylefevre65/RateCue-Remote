@@ -9,7 +9,9 @@ import java.text.Normalizer
  *
  * The albums are real ones, and their tracks are named as the albums name them. Everything else is
  * invented: the identifiers, the formats, which track is not streamed, and what the library and
- * the playlists hold. The lengths are near the real ones and no more than that.
+ * the playlists hold. The lengths are near the real ones and no more than that. The years, the
+ * genres and the composers in the library are there to be listed, as recalled, and not to be
+ * relied on.
  */
 object Shelf {
     /** `bitDepth` is null for a lossy stream, and `atmos` names such a stream as Dolby Atmos. */
@@ -28,8 +30,12 @@ object Shelf {
 
     class Album(val albumId: Int, val title: String, val artist: String, val tracks: List<Track>)
 
-    /** A track of the listener's library, by Music's lasting identifier for it: 16 hexadecimal digits. */
-    class Owned(
+    /**
+     * A track of the listener's library, by Music's lasting identifier for it: 16 hexadecimal
+     * digits. After its format comes what else Music has to list a track by, empty or 0 where it
+     * has none.
+     */
+    data class Owned(
         val persistentId: String,
         val title: String,
         val artist: String,
@@ -37,6 +43,14 @@ object Shelf {
         val duration: Double,
         val rateHz: Int,
         val bitDepth: Int?,
+        val albumArtist: String = "",
+        val genre: String = "",
+        val composer: String = "",
+        val trackNumber: Int = 0,
+        val discNumber: Int = 0,
+        val year: Int = 0,
+        /** True for a track of an album Music holds as a compilation. */
+        val compilation: Boolean = false,
     )
 
     class Playlist(val persistentId: String, val title: String, val tracks: List<Owned>)
@@ -98,38 +112,94 @@ object Shelf {
 
     val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew)
 
-    private fun owned(album: Album, first: Long) = album.tracks.filter { it.streamable }.mapIndexed { at, track ->
-        Owned(hex(first + at), track.title, album.artist, album.title, track.duration, track.rateHz, track.bitDepth)
-    }
+    /** The library's copy of an album of the catalog: what Apple Music streams of it, numbered as the album numbers it. */
+    private fun owned(album: Album, first: Long, genre: String, year: Int, composer: (Track) -> String = { "" }) =
+        album.tracks.filter { it.streamable }.mapIndexed { at, track ->
+            Owned(
+                hex(first + at), track.title, album.artist, album.title, track.duration, track.rateHz, track.bitDepth,
+                genre = genre, composer = composer(track), trackNumber = track.number, discNumber = track.disc, year = year,
+            )
+        }
 
     private fun hex(number: Long) = number.toString(16).uppercase().padStart(16, '0')
 
-    private val ownedTimeOut = owned(timeOut, 0x5A3C_91E0_0000_1000)
-    private val ownedKindOfBlue = owned(kindOfBlue, 0x5A3C_91E0_0000_2000).map {
+    private val ownedTimeOut = owned(timeOut, 0x5A3C_91E0_0000_1000, "Jazz", 1959) { if (it.title == "Take Five") "Paul Desmond" else "Dave Brubeck" }
+    private val ownedKindOfBlue = owned(kindOfBlue, 0x5A3C_91E0_0000_2000, "Jazz", 1959) { "Miles Davis" }.map {
         // The identifier the protocol's own example has for this track.
-        if (it.title == "Blue in Green") Owned("D1713CFD2CF13A31", it.title, it.artist, it.album, it.duration, it.rateHz, it.bitDepth) else it
+        if (it.title == "Blue in Green") it.copy(persistentId = "D1713CFD2CF13A31") else it
     }
-    private val ownedGetzGilberto = owned(getzGilberto, 0x5A3C_91E0_0000_3000)
 
-    /** Two tracks that are in no catalog: a made-up recording of the listener's own. */
+    /** No composer is given for these, so that they are under none. */
+    private val ownedGetzGilberto = owned(getzGilberto, 0x5A3C_91E0_0000_3000, "Bossa Nova", 1964)
+
+    /**
+     * Two tracks that are in no catalog: a made-up recording of the listener's own, with no genre.
+     * The second track's artist is not the album's, and Music lists the album under the album's.
+     */
     private val ownedTape = listOf(
-        Owned(hex(0x5A3C_91E0_0000_4000), "Evening Rain", "The Harbor Trio", "Live at the Boathouse", 371.0, 44_100, 16),
-        Owned(hex(0x5A3C_91E0_0000_4001), "First Light", "The Harbor Trio", "Live at the Boathouse", 298.0, 44_100, 16),
+        Owned(hex(0x5A3C_91E0_0000_4000), "Evening Rain", "The Harbor Trio", "Live at the Boathouse", 371.0, 44_100, 16, trackNumber = 1, year = 2019),
+        Owned(
+            hex(0x5A3C_91E0_0000_4001), "First Light", "The Harbor Trio and Friends", "Live at the Boathouse", 298.0, 44_100, 16,
+            albumArtist = "The Harbor Trio", trackNumber = 2, year = 2019,
+        ),
     )
 
-    val library = ownedTimeOut + ownedKindOfBlue + ownedGetzGilberto + ownedTape
+    /**
+     * A made-up compilation, which Music lists as one album under "Various Artists". The genre of
+     * its second track differs from the others' only in a capital, and is the same genre.
+     */
+    private val ownedCompilation = listOf(
+        Owned(hex(0x5A3C_91E0_0000_5000), "Ferry Song", "Marlow Street Band", "Songs from the Quay", 204.0, 44_100, 16, genre = "Folk", trackNumber = 1, year = 2021, compilation = true),
+        Owned(hex(0x5A3C_91E0_0000_5001), "Night Crossing", "The Tin Lanterns", "Songs from the Quay", 251.0, 44_100, 16, genre = "folk", trackNumber = 2, year = 2021, compilation = true),
+        Owned(hex(0x5A3C_91E0_0000_5002), "Low Water", "Quay Lane Players", "Songs from the Quay", 187.0, 44_100, 16, genre = "Folk", trackNumber = 3, year = 2022, compilation = true),
+    )
 
-    /** The last has no tracks: Music does not start playing one of those. */
+    /** A made-up recording that Music has no artist and no album for. */
+    private val ownedNameless = Owned(hex(0x5A3C_91E0_0000_6000), "Rehearsal Take", "", "", 143.0, 44_100, 16)
+
+    val library = ownedTimeOut + ownedKindOfBlue + ownedGetzGilberto + ownedTape + ownedCompilation + ownedNameless
+
+    /**
+     * More of a made-up library, for lists longer than a page: 30 invented groups, each with three
+     * albums of eight tracks. The albums are numbered so that a 10 has to come after a 2, one title
+     * has an accent, and a third of the groups begin with an article.
+     */
+    fun large(): List<Owned> {
+        val woods = listOf("Amber", "Birch", "Cedar", "Dune", "Ember", "Fern")
+        val groups = listOf("Quartet", "Assembly", "Collective", "Ensemble", "Players")
+        val pieces = listOf("Aubade", "Étude", "Nocturne", "Prelude", "Reverie", "Study", "Waltz", "Zephyr")
+        val genres = listOf("Chamber", "Ambient", "Jazz")
+        val made = ArrayList<Owned>()
+        var number = 0x7B00_0000_0000_0000
+        for ((at, name) in woods.flatMap { wood -> groups.map { "$wood $it" } }.withIndex()) {
+            val artist = if (at % 3 == 0) "The $name" else name
+            for ((volume, year) in listOf(1 to 2001, 2 to 2004, 10 to 2019)) {
+                for ((place, piece) in pieces.withIndex()) {
+                    made.add(
+                        Owned(
+                            hex(number++), "$piece No. $volume", artist, "Volume $volume", 180.0 + 7 * place, 44_100, 16,
+                            genre = genres[at % genres.size], composer = if (at % 2 == 0) name else "", trackNumber = place + 1, year = year,
+                        ),
+                    )
+                }
+            }
+        }
+        return made
+    }
+
+    /**
+     * The last but one has no tracks: Music does not start playing one of those. The last has one
+     * track twice, so that a place in it is not the same as a track.
+     */
     val playlists = listOf(
         Playlist("00000000000000AB", "Evening", ownedKindOfBlue + ownedTimeOut),
         Playlist("00000000000000AC", "Sunday Morning", ownedGetzGilberto),
         Playlist("00000000000000AD", "From the Boathouse", ownedTape),
         Playlist("00000000000000AE", "Not Yet Filled", emptyList()),
+        Playlist("00000000000000AF", "Twice Over", listOf(ownedTape[0], ownedCompilation[0], ownedTape[0], ownedNameless)),
     )
 
     fun album(albumId: Int): Album? = catalog.firstOrNull { it.albumId == albumId }
-
-    fun owned(persistentId: String): Owned? = library.firstOrNull { it.persistentId == persistentId }
 
     fun playlist(persistentId: String): Playlist? = playlists.firstOrNull { it.persistentId == persistentId }
 
@@ -141,7 +211,9 @@ object Shelf {
 
     fun albums(text: String, limit: Int): List<Album> = catalog.filter { has(text, it.title, it.artist) }.take(limit)
 
-    fun owned(text: String, limit: Int): List<Owned> = library.filter { has(text, it.title, it.artist, it.album) }.take(limit)
+    /** The tracks among `among` that have every word of `text` in their title, their artist or their album. */
+    fun owned(text: String, limit: Int, among: List<Owned> = library): List<Owned> =
+        among.filter { has(text, it.title, it.artist, it.album) }.take(limit)
 
     /** True when every word of `text` is in one of `places`, whatever the case and the accents. */
     private fun has(text: String, vararg places: String): Boolean {

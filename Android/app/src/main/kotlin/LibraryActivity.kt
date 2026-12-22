@@ -18,6 +18,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
+import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
@@ -25,11 +26,13 @@ import org.ratecue.remote.core.SearchScope
 
 /**
  * The library: where the listener chooses what to play. It has three lists. Apple Music's catalog
- * is searched for songs or for albums, the library on the Mac is searched for songs, and the
- * listener's own playlists are listed.
+ * is searched for songs or for albums. The library on the Mac is searched for songs, and while
+ * nothing is searched for it offers its own lists: artists, albums, songs, genres and composers.
+ * The listener's own playlists are listed.
  *
- * A tap on a song or a playlist plays it. A tap on an album opens it. What the helper then does is
- * said in the bar at the foot, a stage at a time, and the bar leads to Now Playing.
+ * A tap on a song plays it. A tap on an album, a playlist or one of the library's lists opens it.
+ * What the helper then does is said in the bar at the foot, a stage at a time, and the bar leads
+ * to Now Playing.
  *
  * The screen holds nothing itself. What is searched for and what was found are the [Controller]'s,
  * so they are still there when the phone is turned, or has slept.
@@ -45,11 +48,15 @@ class LibraryActivity : Activity(), Controller.Watcher {
     private lateinit var list: ListView
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
+    private lateinit var lists: ListsAdapter
 
     private var light = false
 
     /** True while the screen itself sets a view to what the controller has. It is then not the listener choosing. */
     private var setting = false
+
+    /** True once a list or a playlist was opened, until this screen is in front again. A second tap in that moment opens nothing. */
+    private var opening = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -67,6 +74,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         list = findViewById(R.id.list)
         bar = PlayBar(this, findViewById(R.id.bar)) { finish() }
         adapter = EntryAdapter(this)
+        lists = ListsAdapter(this)
         list.adapter = adapter
 
         places.setOnCheckedChangeListener { _, id ->
@@ -108,7 +116,9 @@ class LibraryActivity : Activity(), Controller.Watcher {
             search.requestFocus()
             (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(search, 0)
         }
-        list.setOnItemClickListener { _, _, position, _ -> chosen(adapter.getItem(position)) }
+        list.setOnItemClickListener { _, _, position, _ ->
+            if (list.adapter === lists) browse(lists.getItem(position)) else chosen(adapter.getItem(position))
+        }
         // Where a list did not come, a tap on what says so asks for it again.
         status.setOnClickListener { controller.again() }
         // The keyboard lies over the foot of the list. It goes when the list is moved.
@@ -134,6 +144,11 @@ class LibraryActivity : Activity(), Controller.Watcher {
         changed()
     }
 
+    override fun onResume() {
+        super.onResume()
+        opening = false
+    }
+
     override fun onStop() {
         super.onStop()
         controller.unwatch(this)
@@ -149,13 +164,29 @@ class LibraryActivity : Activity(), Controller.Watcher {
 
     private fun chosen(entry: Entry) {
         hideKeyboard()
-        if (entry.kind == EntryKind.Album) {
-            controller.open(entry)
-            startActivity(Intent(this, AlbumActivity::class.java))
-            slide(toTheRight = true)
-        } else {
-            controller.play(entry)
+        when (entry.kind) {
+            // An album here is one of Apple Music's, found by a search.
+            EntryKind.Album -> {
+                controller.open(entry)
+                startActivity(Intent(this, AlbumActivity::class.java))
+                slide(toTheRight = true)
+            }
+            // A playlist opens on its tracks. It is played from its top there, or from one of them.
+            EntryKind.Playlist -> if (!opening) controller.browse(entry, after = -1)?.let(::show)
+            else -> controller.play(entry)
         }
+    }
+
+    /** Opens one of the library's own lists. */
+    private fun browse(list: LibraryList) {
+        hideKeyboard()
+        if (!opening) show(controller.browse(list))
+    }
+
+    private fun show(depth: Int) {
+        opening = true
+        startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
+        slide(toTheRight = true)
     }
 
     override fun changed() {
@@ -191,10 +222,16 @@ class LibraryActivity : Activity(), Controller.Watcher {
         search.setHint(if (place == Controller.Place.Library) R.string.search_library else R.string.search_apple_music)
         clear.visibility = if (controller.sought.isEmpty()) View.GONE else View.VISIBLE
 
+        // With nothing searched for, the library shows the lists it can be looked through by.
+        val listing = place == Controller.Place.Library && controller.sought.isBlank()
         val entries: List<Entry>
         val words: String?
         val failed: Boolean
-        if (searched) {
+        if (listing) {
+            entries = emptyList()
+            failed = false
+            words = null
+        } else if (searched) {
             entries = controller.found.orEmpty()
             failed = controller.searchFailed
             words = controller.searchSaid ?: when {
@@ -212,6 +249,8 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.isClickable = failed
+        val wanted = if (listing) lists else adapter
+        if (list.adapter !== wanted) list.adapter = wanted
         adapter.show(entries, controller.state?.track)
         bar.show(controller)
     }

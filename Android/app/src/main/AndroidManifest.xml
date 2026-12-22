@@ -67,5 +67,11 @@
             android:name=".AlbumActivity"
             android:exported="false"
             android:label="@string/album_title" />
+
+        <!-- One screen of the library's lists. Several lie one behind the other, each opened from a line of the one before. -->
+        <activity
+            android:name=".BrowseActivity"
+            android:exported="false"
+            android:label="@string/browse_title" />
     </application>
 </manifest>

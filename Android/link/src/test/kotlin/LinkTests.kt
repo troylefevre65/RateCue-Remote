@@ -5,7 +5,9 @@ import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.ItemReference
+import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PairingAttempt
@@ -16,6 +18,7 @@ import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
+import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.Session
@@ -483,7 +486,7 @@ class LinkTests {
 
         val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
         assertEquals(
-            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse" to 2, "Not Yet Filled" to 0),
+            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
             playlists.map { it.title to it.trackCount },
         )
         assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })
@@ -492,14 +495,288 @@ class LinkTests {
         remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "Evening Rain" }
         assertEquals(false, remote.state?.track?.fromCatalog)
 
-        val empty = remote.play(playlists[3].item)
-        assertEquals(listOf(PlayStage.Starting, PlayStage.Failed), empty.map { it.stage })
-        assertEquals(Errors.PLAY_FAILED, empty.last().reason)
+        // Music is asked before it is stopped. With nothing to play, the failure is the only event and what played goes on.
+        val empty = remote.play(playlists[3].item).single()
+        assertEquals(PlayStage.Failed, empty.stage)
+        assertEquals(Errors.PLAY_FAILED, empty.reason)
+        assertEquals("That playlist has no tracks to play.", empty.message)
+        assertEquals("Evening Rain", remote.state?.track?.title)
+        assertEquals(Player.Playing, remote.state?.music?.player)
 
         // A track of the library is played by itself.
         val owned = remote.search("flamenco", SearchScope.Library).single()
         assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(owned.item).map { it.stage })
         remote.await("the library's track should be playing") { remote.state?.track?.title == "Flamenco Sketches" }
+    }
+
+    /** A page of one list of the library, as the helper answers it. */
+    private fun Remote.library(list: LibraryList, within: ItemReference? = null, offset: Int = 0, limit: Int = 100, fresh: Boolean = false): ListPage {
+        val library = assertNotNull(assertIs<Outcome.Done>(ask(Request.Library(list, within, offset, limit, fresh))).reply.library)
+        assertEquals(list, library.list)
+        return library.page
+    }
+
+    @Test
+    fun theLibraryIsListedByArtistAlbumGenreAndComposer() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        // Without a leading "The", and the tracks Music has no artist for last, under no name.
+        val artists = remote.library(LibraryList.Artists)
+        assertEquals(
+            listOf(
+                "The Dave Brubeck Quartet" to 7, "The Harbor Trio" to 2, "Miles Davis" to 5, "Stan Getz & João Gilberto" to 7,
+                "Various Artists" to 3, "" to 1,
+            ),
+            artists.lines.map { it.title to it.trackCount },
+        )
+        assertTrue(artists.lines.all { it.kind == EntryKind.Artist && it.albumCount == 1 && it.opens })
+        assertEquals(listOf(6, 6, 0), listOf(artists.count, artists.total, artists.offset))
+        val revision = assertNotNull(artists.revision)
+
+        // An artist's reference, handed back, narrows any list to that artist.
+        val miles = artists.lines[2]
+        val album = remote.library(LibraryList.Albums, within = miles.item).lines.single()
+        assertEquals(listOf("Kind of Blue", "Miles Davis"), listOf(album.title, album.artist))
+        assertEquals(EntryKind.Album, album.kind)
+        assertEquals(listOf(5, 1959), listOf(album.trackCount, album.year))
+        val songs = remote.library(LibraryList.Songs, within = album.item)
+        assertEquals(listOf("So What", "Freddie Freeloader", "Blue in Green", "All Blues", "Flamenco Sketches"), songs.lines.map { it.title })
+        assertEquals((1..5).toList(), songs.lines.map { it.trackNumber }, "An album's songs are in the album's order, and say their numbers.")
+        assertEquals(revision, songs.revision, "One reading of the library, one revision.")
+
+        // A song of a list plays as a library search's result does: that track, directly.
+        assertEquals("""{"source":"library","libraryId":"D1713CFD2CF13A31"}""", songs.lines[2].item.fields.toString())
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(songs.lines[2].item).map { it.stage })
+        remote.await("the song should be playing") { remote.state?.track?.title == "Blue in Green" }
+        assertEquals(false, remote.state?.track?.fromCatalog)
+
+        // An album whose tracks are several artists' is one album, under the album's artist or under "Various Artists".
+        val albums = remote.library(LibraryList.Albums)
+        assertEquals(
+            listOf(
+                "Getz/Gilberto" to "Stan Getz & João Gilberto", "Kind of Blue" to "Miles Davis", "Live at the Boathouse" to "The Harbor Trio",
+                "Songs from the Quay" to "Various Artists", "Time Out" to "The Dave Brubeck Quartet", "" to "",
+            ),
+            albums.lines.map { it.title to it.artist },
+        )
+        assertEquals(listOf(1964, 1959, 2019, 2022, 1959, null), albums.lines.map { it.year })
+        val quay = remote.library(LibraryList.Songs, within = albums.lines[3].item)
+        assertEquals(listOf("Marlow Street Band", "The Tin Lanterns", "Quay Lane Players"), quay.lines.map { it.artist })
+        val boathouse = remote.library(LibraryList.Songs, within = albums.lines[2].item)
+        assertEquals(listOf("The Harbor Trio", "The Harbor Trio and Friends"), boathouse.lines.map { it.artist })
+        // The tracks with no album, which are those with no artist here.
+        assertEquals(listOf("Rehearsal Take"), remote.library(LibraryList.Songs, within = albums.lines[5].item).lines.map { it.title })
+        assertEquals(listOf("Rehearsal Take"), remote.library(LibraryList.Songs, within = artists.lines[5].item).lines.map { it.title })
+
+        // Names that differ only in a capital are one name. A track with no genre is in none.
+        val genres = remote.library(LibraryList.Genres)
+        assertEquals(listOf(Triple("Bossa Nova", 7, 1), Triple("Folk", 3, 1), Triple("Jazz", 12, 2)), genres.lines.map { Triple(it.title, it.trackCount, it.albumCount) })
+        assertTrue(genres.lines.all { it.kind == EntryKind.Genre })
+        val composers = remote.library(LibraryList.Composers)
+        assertEquals(listOf("Dave Brubeck" to 6, "Miles Davis" to 5, "Paul Desmond" to 1), composers.lines.map { it.title to it.trackCount })
+        assertTrue(composers.lines.all { it.kind == EntryKind.Composer })
+
+        // Narrowing goes on from where it was: the albums listed within a genre list only their songs of that genre.
+        val jazz = genres.lines[2]
+        val jazzAlbums = remote.library(LibraryList.Albums, within = jazz.item)
+        assertEquals(listOf("Kind of Blue", "Time Out"), jazzAlbums.lines.map { it.title })
+        assertEquals(listOf("The Dave Brubeck Quartet", "Miles Davis"), remote.library(LibraryList.Artists, within = jazz.item).lines.map { it.title })
+        val desmond = remote.library(LibraryList.Albums, within = composers.lines[2].item).lines.single()
+        assertEquals("Time Out" to 1, desmond.title to desmond.trackCount)
+        assertEquals(listOf("Take Five"), remote.library(LibraryList.Songs, within = desmond.item).lines.map { it.title })
+
+        // Every song once, by title, with a leading article passed over.
+        val all = remote.library(LibraryList.Songs)
+        assertEquals(25, all.total)
+        assertEquals(25, all.lines.map { it.item }.distinct().size)
+        assertEquals(listOf("All Blues", "Blue in Green", "Blue Rondo à la Turk", "Corcovado (Quiet Nights of Quiet Stars)"), all.lines.take(4).map { it.title })
+        assertTrue(all.lines.indexOfFirst { it.title == "The Girl from Ipanema" } in all.lines.indexOfFirst { it.title == "Freddie Freeloader" }..all.lines.indexOfFirst { it.title == "Kathy's Waltz" })
+
+        // A part of the library is listed, and not played. Music's scripting plays a track or a playlist.
+        val notPlayed = assertIs<Outcome.Refused>(remote.ask(Request.Play(album.item)))
+        assertEquals(Errors.BAD_REQUEST, notPlayed.error.code)
+        assertFalse(notPlayed.error.unknownRequest)
+        assertTrue(notPlayed.error.message.startsWith("An artist, an album, a genre or a composer of the library is listed and not played."))
+        // A track is not a part of the library to list within.
+        val notAPart = assertIs<Outcome.Refused>(remote.ask(Request.Library(LibraryList.Songs, within = songs.lines[0].item)))
+        assertEquals(Errors.BAD_REQUEST, notAPart.error.code)
+    }
+
+    @Test
+    fun aListComesAPageAtATimeAndSaysWhenTheLibraryWasReadAgain() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val first = remote.library(LibraryList.Songs, limit = 10)
+        assertEquals(listOf(10, 10, 25, 0), listOf(first.lines.size, first.count, first.total, first.offset))
+        val second = remote.library(LibraryList.Songs, offset = 10, limit = 10)
+        val third = remote.library(LibraryList.Songs, offset = 20, limit = 10)
+        assertEquals(listOf(5, 25, 20), listOf(third.lines.size, third.total, third.offset))
+        assertEquals(remote.library(LibraryList.Songs).lines, first.lines + second.lines + third.lines, "Three pages are every song once, in order.")
+        assertEquals(setOf(first.revision), setOf(second.revision, third.revision))
+        // Past the end there are no lines, and the offset is the end's.
+        val past = remote.library(LibraryList.Songs, offset = 99, limit = 10)
+        assertEquals(listOf(0, 25, 25), listOf(past.lines.size, past.total, past.offset))
+
+        // A track is added in Music. What the helper read answers for a minute, and for five seconds when a fresh reading is asked for.
+        helper.addToLibrary()
+        assertEquals(25, remote.library(LibraryList.Songs).total)
+        assertEquals(first.revision, remote.library(LibraryList.Songs, fresh = true).revision)
+        helper.freshAfter = -1
+        val fresh = remote.library(LibraryList.Songs, fresh = true)
+        assertEquals(26, fresh.total)
+        assertNotEquals(first.revision, fresh.revision, "Another library, another revision.")
+        assertTrue(fresh.lines.any { it.title == "New Arrival No. 1" })
+        // The page after the first of a list that was read again tells of another list than the one begun.
+        assertEquals(fresh.revision, remote.library(LibraryList.Songs, offset = 10, limit = 10).revision)
+
+        // 200 lines at most, whatever is asked for. The larger library is the one it began with and 720 tracks more.
+        assertEquals(745, helper.largeLibrary(true))
+        val large = remote.library(LibraryList.Songs, limit = 500, fresh = true)
+        assertEquals(listOf(200, 745), listOf(large.count, large.total))
+        assertEquals(36, remote.library(LibraryList.Artists).total)
+        // A number counts as a number, the 2 before the 10, and an accent is nothing to the order.
+        val amber = remote.library(LibraryList.Artists).lines.first { it.title == "Amber Assembly" }
+        assertEquals(listOf("Volume 1", "Volume 2", "Volume 10"), remote.library(LibraryList.Albums, within = amber.item).lines.map { it.title })
+        assertEquals(
+            listOf("Aubade No. 1", "Aubade No. 2", "Aubade No. 10", "Étude No. 1"),
+            remote.library(LibraryList.Songs, within = amber.item).lines.take(4).map { it.title },
+        )
+    }
+
+    @Test
+    fun aPlaylistsTracksAreListedAndItIsPlayedFromOneOfThem() {
+        val helper = helper()
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun listed(item: ItemReference, offset: Int = 0, limit: Int = 100) =
+            assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(item, offset, limit))).reply.playlist)
+        fun next() {
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+
+        val evening = listed(playlists[0].item)
+        assertEquals("Evening", evening.title)
+        assertEquals(playlists[0].item, evening.item)
+        assertEquals(listOf(12, 12, 12, 0), listOf(evening.page.lines.size, evening.page.count, evening.page.total, evening.page.offset))
+        assertNull(evening.page.revision)
+        assertEquals(listOf("So What", "Freddie Freeloader", "Blue in Green"), evening.page.lines.take(3).map { it.title })
+        assertTrue(evening.page.lines.all { it.kind == EntryKind.Song && it.trackNumber == null })
+        // A track's reference says its place in the playlist, counted from 1.
+        assertEquals(
+            """{"source":"playlistTrack","playlistId":"00000000000000AB","libraryId":"D1713CFD2CF13A31","index":3}""",
+            evening.page.lines[2].item.fields.toString(),
+        )
+        val tail = listed(playlists[0].item, offset = 10, limit = 5).page
+        assertEquals(listOf(2, 12, 10), listOf(tail.lines.size, tail.total, tail.offset))
+        assertEquals(evening.page.lines.drop(10), tail.lines)
+
+        // The playlist is played from the track, and goes on from there.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(evening.page.lines[2].item).map { it.stage })
+        remote.await("the chosen track should be playing") { remote.state?.track?.title == "Blue in Green" }
+        next()
+        remote.await("the playlist should go on from there") { remote.state?.track?.title == "All Blues" }
+
+        // One track twice: a place is not the same as a track.
+        val twice = listed(playlists[4].item).page.lines
+        assertEquals(listOf("Evening Rain", "Ferry Song", "Evening Rain", "Rehearsal Take"), twice.map { it.title })
+        assertNotEquals(twice[0].item, twice[2].item)
+        remote.play(twice[2].item)
+        remote.await("the second Evening Rain should be playing") { remote.state?.track?.title == "Evening Rain" }
+        next()
+        remote.await("what follows the second is the last, and not what follows the first") { remote.state?.track?.title == "Rehearsal Take" }
+
+        // A track no longer at its place is played from the first place it is at.
+        fun at(item: ItemReference, vararg changed: kotlin.Pair<String, kotlinx.serialization.json.JsonElement>) =
+            ItemReference(kotlinx.serialization.json.JsonObject(item.fields + changed))
+        val moved = at(twice[1].item, "index" to kotlinx.serialization.json.JsonPrimitive(4))
+        assertEquals(PlayStage.Playing, remote.play(moved).last().stage)
+        remote.await("Ferry Song should be playing") { remote.state?.track?.title == "Ferry Song" }
+        next()
+        remote.await("from its own place in the playlist") { remote.state?.track?.title == "Evening Rain" }
+
+        // One that has left the playlist is not played. Music is asked before it is stopped, and so goes on with what it had.
+        val left = remote.play(at(twice[1].item, "libraryId" to kotlinx.serialization.json.JsonPrimitive("D1713CFD2CF13A31"))).single()
+        assertEquals(PlayStage.Failed, left.stage)
+        assertEquals(Errors.PLAY_FAILED, left.reason)
+        assertEquals("Music no longer has what was chosen.", left.message)
+        // The same for a playlist and for a track of the library that Music no longer has.
+        val noPlaylist = remote.play(at(playlists[0].item, "playlistId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FF"))).single()
+        assertEquals("Music no longer has what was chosen.", noPlaylist.message)
+        val owned = remote.search("flamenco", SearchScope.Library).single()
+        val noTrack = remote.play(at(owned.item, "libraryId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FE"))).single()
+        assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, "Music no longer has what was chosen."), listOf(noTrack.stage, noTrack.reason, noTrack.message))
+        assertEquals("Evening Rain", remote.state?.track?.title)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // A place is part of the reference.
+        val placeless = ItemReference(kotlinx.serialization.json.JsonObject(twice[1].item.fields - "index"))
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Play(placeless))).error.code)
+
+        val notAPlaylist = assertIs<Outcome.Refused>(remote.ask(Request.Playlist(remote.search("time out", kind = SearchKind.Albums).single().item)))
+        assertEquals("playlist needs the reference of a playlist.", notAPlaylist.error.message)
+        val gone = assertIs<Outcome.Refused>(
+            remote.ask(Request.Playlist(at(playlists[0].item, "playlistId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FF")))),
+        )
+        assertEquals(Errors.BAD_REQUEST, gone.error.code)
+        assertEquals("Music has no playlist for that reference.", gone.error.message)
+        assertFalse(gone.error.unknownRequest)
+        // The playlist with nothing in it is listed as that.
+        assertEquals(listOf(0, 0), listed(playlists[3].item).page.let { listOf(it.lines.size, it.total) })
+    }
+
+    @Test
+    fun whileMusicDoesNotAnswerTheListsAreAsTheyWereLastRead() {
+        val helper = helper()
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val nothingSent = "Music is not answering. Nothing was sent to it."
+
+        // Nothing was read yet, and Music cannot be asked.
+        helper.change { musicAnswers = false }
+        for (request in listOf(Request.Library(LibraryList.Artists), Request.Playlist(playlists[0].item))) {
+            val refused = assertIs<Outcome.Refused>(remote.ask(request))
+            assertEquals(Errors.MUSIC_TIMEOUT, refused.error.code, "$request")
+            assertEquals(nothingSent, refused.error.message)
+            assertEquals(nothingSent, Says.unlisted(refused.error))
+        }
+
+        helper.change { musicAnswers = true }
+        val artists = remote.library(LibraryList.Artists)
+        assertIs<Outcome.Done>(remote.ask(Request.Playlist(playlists[0].item)))
+        // What was read is older than the helper lets it answer for, and still answers while Music is silent.
+        helper.listsKeptFor = -1
+        helper.change { musicAnswers = false }
+        assertEquals(artists, remote.library(LibraryList.Artists))
+        assertEquals(6, remote.library(LibraryList.Albums).total, "Every list is made from the one reading.")
+        assertEquals(12, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(playlists[0].item))).reply.playlist).page.total)
+        // A playlist that was not read has nothing to answer from.
+        assertEquals(Errors.MUSIC_TIMEOUT, assertIs<Outcome.Refused>(remote.ask(Request.Playlist(playlists[1].item))).error.code)
+
+        // A Music that is not open is another matter: it is asked, and the helper says it is not there.
+        helper.change { musicAnswers = true }
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, assertIs<Outcome.Refused>(remote.ask(Request.Library(LibraryList.Artists))).error.code)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeTheListsSaysItDoesNotKnowThem() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.knowsTheLists = false
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+
+        val library = assertIs<Outcome.Refused>(remote.ask(Request.Library(LibraryList.Artists)))
+        assertEquals(Errors.BAD_REQUEST, library.error.code)
+        assertEquals("The helper does not know the request \"library\".", library.error.message)
+        assertTrue(library.error.unknownRequest)
+        assertEquals(Says.OLDER_HELPER, Says.unlisted(library.error))
+        assertTrue(assertIs<Outcome.Refused>(remote.ask(Request.Playlist(playlists[0].item))).error.unknownRequest)
+
+        // What it had before, it still has: a playlist is played from its top.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[2].item).map { it.stage })
+        remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "Evening Rain" }
     }
 
     @Test

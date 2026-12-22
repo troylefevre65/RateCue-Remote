@@ -4,11 +4,12 @@ package org.ratecue.remote.core
 import kotlinx.serialization.json.JsonObject
 
 /** What a line of a list is. A kind this build does not know is left out of the list. */
-enum class EntryKind { Song, Album, Playlist }
+enum class EntryKind { Song, Album, Playlist, Artist, Genre, Composer }
 
 /**
- * One line of a search's results, of an album's tracks, or of the list of playlists, as the helper
- * gives it: what the screen shows, and the reference that is handed back to open it or to play it.
+ * One line of a search's results, of an album's tracks, of the list of playlists, or of a list of
+ * the library, as the helper gives it: what the screen shows, and the reference that is handed back
+ * to open it or to play it.
  *
  * It carries no format. A format is RateCue's, and RateCue has one for what plays and for nothing
  * else.
@@ -22,8 +23,12 @@ data class Entry(
     val album: String? = null,
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
-    /** How many tracks an album or a playlist has. */
+    /** How many tracks an album or a playlist has, or an artist, a genre or a composer of the library. */
     val trackCount: Int? = null,
+    /** How many albums the tracks of an artist, a genre or a composer of the library are from. */
+    val albumCount: Int? = null,
+    /** For an album of the library: the latest year any of its tracks has. */
+    val year: Int? = null,
     val duration: Double? = null,
     /** False for what Apple Music does not stream. The helper does not play it. */
     val streamable: Boolean = true,
@@ -37,6 +42,9 @@ data class Entry(
      */
     val playable: Boolean get() = streamable && !(kind == EntryKind.Playlist && trackCount == 0)
 
+    /** True for a line a tap opens: everything but a song, which a tap plays. */
+    val opens: Boolean get() = kind != EntryKind.Song
+
     companion object {
         /** Reads one line. Null for a line with no reference, or of a kind this build does not know. */
         fun read(fields: JsonObject): Entry? {
@@ -44,6 +52,9 @@ data class Entry(
                 "song" -> EntryKind.Song
                 "album" -> EntryKind.Album
                 "playlist" -> EntryKind.Playlist
+                "artist" -> EntryKind.Artist
+                "genre" -> EntryKind.Genre
+                "composer" -> EntryKind.Composer
                 else -> return null
             }
             val item = fields.part("item") ?: return null
@@ -55,6 +66,8 @@ data class Entry(
                 trackNumber = fields.whole("trackNumber")?.takeIf { it > 0 },
                 discNumber = fields.whole("discNumber")?.takeIf { it > 0 },
                 trackCount = fields.whole("trackCount")?.takeIf { it >= 0 },
+                albumCount = fields.whole("albumCount")?.takeIf { it >= 0 },
+                year = fields.whole("year")?.takeIf { it > 0 },
                 duration = fields.number("duration")?.takeIf { it > 0 },
                 streamable = fields.flag("streamable") ?: true,
                 item = ItemReference(item),
@@ -81,6 +94,51 @@ data class AlbumListing(val title: String, val artist: String, val item: ItemRef
                 item = ItemReference(item),
                 tracks = Entry.list(fields, "tracks").orEmpty(),
             )
+        }
+    }
+}
+
+/**
+ * Some lines of a list that comes a page at a time: a list of the library, or a playlist's tracks.
+ *
+ * `count` is how many lines the helper sent. It is more than [lines] has when some were of a kind
+ * this build does not know, and the page after this one begins after all of them. `revision` is
+ * the same for the same library, and a list of the library has one.
+ */
+data class ListPage(val lines: List<Entry>, val count: Int, val total: Int, val offset: Int, val revision: String? = null) {
+    companion object {
+        /** Null when the answer has no list under `key`. */
+        internal fun read(fields: JsonObject, key: String): ListPage? {
+            val sent = fields.list(key) ?: return null
+            val offset = fields.whole("offset")?.takeIf { it >= 0 } ?: 0
+            return ListPage(
+                lines = sent.mapNotNull { (it as? JsonObject)?.let(Entry::read) },
+                count = sent.size,
+                // A helper that does not say how many there are has sent all it has.
+                total = fields.whole("total")?.takeIf { it >= 0 } ?: (offset + sent.size),
+                offset = offset,
+                revision = fields.text("revision")?.takeIf { it.isNotEmpty() },
+            )
+        }
+    }
+}
+
+/** A page of one list of the library, as the reply to `library` gives it. `list` is null for a list this build does not know. */
+data class LibraryPage(val list: LibraryList?, val page: ListPage) {
+    companion object {
+        fun read(fields: JsonObject): LibraryPage? = ListPage.read(fields, "items")?.let { LibraryPage(LibraryList.of(fields.text("list")), it) }
+    }
+}
+
+/**
+ * One of the listener's playlists as the reply to `playlist` gives it: its name, the reference
+ * that plays it from its top, and a page of its tracks. Each track's own reference plays the
+ * playlist from that track.
+ */
+data class PlaylistListing(val title: String, val item: ItemReference?, val page: ListPage) {
+    companion object {
+        fun read(fields: JsonObject): PlaylistListing? = ListPage.read(fields, "tracks")?.let {
+            PlaylistListing(fields.text("title").orEmpty(), fields.part("item")?.let(::ItemReference), it)
         }
     }
 }

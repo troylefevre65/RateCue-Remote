@@ -74,6 +74,12 @@ class StandInHelper(
         class OfTheCatalog(val albumId: Int, val trackId: Int?) : Chosen()
         class OfTheLibrary(val persistentId: String) : Chosen()
         class Playlist(val persistentId: String) : Chosen()
+
+        /** One track of a playlist, with its place in the playlist counted from 1. The playlist is played from it. */
+        class PlaylistTrack(val playlistId: String, val trackId: String, val index: Int) : Chosen()
+
+        /** An artist, an album, a genre or a composer of the library. It is listed, and not played. */
+        class PartOfTheLibrary(val scope: Index.Scope) : Chosen()
     }
 
     /** One play sequence under way: who asked for it, and in which request. */
@@ -109,6 +115,24 @@ class StandInHelper(
     @Volatile
     var searchAnswers = true
 
+    /**
+     * False to answer as a helper built before the library's lists: `library` and `playlist` are
+     * then requests it does not know. The helper's version does not say which it is.
+     */
+    @Volatile
+    var knowsTheLists = true
+
+    /**
+     * How long what was read of the library, or of a playlist, answers before Music is asked again,
+     * in milliseconds, and the same for a request that asks for a fresh reading. The helper's
+     * figures are a minute and five seconds.
+     */
+    @Volatile
+    var listsKeptFor = 60_000L
+
+    @Volatile
+    var freshAfter = 5_000L
+
     private val world = World(clock)
     private val thread = Executors.newSingleThreadScheduledExecutor { work ->
         Thread(work, "ratecue-remote-standin").apply { isDaemon = true }
@@ -131,6 +155,15 @@ class StandInHelper(
 
     /** The answers kept for five minutes, as the helper keeps them, by what was asked. */
     private val kept = LinkedHashMap<String, kotlin.Pair<Long, JsonElement>>()
+
+    /** The listener's library, as Music has it now. A person at the stand-in may add to it. */
+    private var library: List<Shelf.Owned> = Shelf.library
+
+    /** What was last read of the library, with when: the helper lists from memory, and not from Music each time. */
+    private var readLibrary: kotlin.Pair<Long, Index>? = null
+
+    /** The playlists last read, each with when. The helper keeps the eight last asked for. */
+    private val readPlaylists = LinkedHashMap<String, kotlin.Pair<Long, Shelf.Playlist>>()
 
     /** The port, once started. */
     val port: Int get() = server.port
@@ -187,6 +220,25 @@ class StandInHelper(
         val result = world.action()
         announce()
         result
+    }
+
+    /** Has the made-up library hold 720 tracks more, for lists longer than a page, or only what it began with. */
+    fun largeLibrary(large: Boolean): Int = ask {
+        library = if (large) Shelf.library + Shelf.large() else Shelf.library
+        log("The library has ${library.size} tracks now. A list read before is as it was until Music is asked again.")
+        library.size
+    }
+
+    /** Adds one made-up track to the library, as a listener does in Music, and gives back its title. */
+    fun addToLibrary(): String = ask {
+        val number = library.count { it.album == "Just Added" } + 1
+        val added = Shelf.Owned(
+            (0x5A3C_91E0_0000_9000 + number).toString(16).uppercase().padStart(16, '0'), "New Arrival No. $number", "The Harbor Trio",
+            "Just Added", 200.0 + number, 44_100, 16, trackNumber = number, year = 2026,
+        )
+        library = library + added
+        log("\"${added.title}\" was added to the library. A list read before is as it was until Music is asked again.")
+        added.title
     }
 
     /** Has every search of the catalog told to wait, for so many seconds from now, as the helper tells one that is over its limit. */
@@ -448,10 +500,20 @@ class StandInHelper(
                     reply(client, id) { put("playlists", buildJsonArray { for (one in Shelf.playlists) add(line(one)) }) }
                 }
             }
+            "library", "playlist" -> when {
+                // A helper built before these two requests does not know them, and says so in these words.
+                !knowsTheLists -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                type == "library" -> library(client, id, fields)
+                else -> playlist(client, id, fields)
+            }
             "play" -> {
                 val item = chosen(fields["item"])
                 if (item == null) {
                     fail(client, id, "badRequest", "play needs an item from a result.")
+                    return
+                }
+                if (item is Chosen.PartOfTheLibrary) {
+                    fail(client, id, "badRequest", "An artist, an album, a genre or a composer of the library is listed and not played. play needs one of its tracks.")
                     return
                 }
                 // The reply says only that the choice was accepted. What becomes of it follows in events.
@@ -490,7 +552,7 @@ class StandInHelper(
             if (refusal != null) {
                 fail(client, id, refusal.code, refusal.message)
             } else {
-                val found = Shelf.owned(text, limit)
+                val found = Shelf.owned(text, limit, library)
                 log("Searched the library for \"${text.take(40)}\": ${found.size} found.")
                 later(lag) { reply(client, id) { put("results", buildJsonArray { for (one in found) add(line(one)) }) } }
             }
@@ -516,6 +578,113 @@ class StandInHelper(
             found
         }
         later(lag) { reply(client, id) { put("results", results) } }
+    }
+
+    // MARK: The library's lists
+
+    /** Which lines of a list a request asks for: 100 from the first unless it says otherwise, and 200 at most. */
+    private fun lines(fields: JsonObject): kotlin.Pair<Int, Int> =
+        maxOf(fields.whole("offset") ?: 0, 0) to (fields.whole("limit") ?: 100).coerceIn(1, LONGEST_PAGE)
+
+    private fun fresh(fields: JsonObject): Boolean = (fields["fresh"] as? JsonPrimitive)?.takeIf { !it.isString }?.content == "true"
+
+    /**
+     * True when what was read at `readAt` answers a request now, as the helper has it: for a
+     * minute, or for five seconds when a fresh reading is asked for, and however old it is while
+     * Music cannot be asked, which is while it is not answering and while a play sequence has it.
+     */
+    private fun answers(readAt: Long, fresh: Boolean): Boolean {
+        val unanswering = world.musicRunning && world.musicAllowed && !world.musicAnswers
+        return tick() - readAt <= (if (fresh) freshAfter else listsKeptFor) || unanswering || sequence != null
+    }
+
+    private fun library(client: Client, id: Int, fields: JsonObject) {
+        val list = fields.text("list")?.takeIf { it in Index.LISTS }
+        if (list == null) {
+            fail(client, id, "badRequest", "library needs a list: artists, albums, songs, genres or composers.")
+            return
+        }
+        var scope = Index.Scope()
+        val within = fields["within"]
+        if (within != null && within !is kotlinx.serialization.json.JsonNull) {
+            scope = (chosen(within) as? Chosen.PartOfTheLibrary)?.scope ?: run {
+                fail(client, id, "badRequest", "library takes, for within, the reference of an artist, an album, a genre or a composer from a list of the library.")
+                return
+            }
+        }
+        val (offset, limit) = lines(fields)
+        val have = readLibrary?.takeIf { answers(it.first, fresh(fields)) }?.second
+        val index = have ?: run {
+            val refusal = world.unasked()
+            if (refusal != null) {
+                fail(client, id, refusal.code, refusal.message)
+                return
+            }
+            log("Read the library from Music: ${library.size} tracks.")
+            Index(library).also { readLibrary = tick() to it }
+        }
+        val page = index.page(list, scope, offset, limit) ?: return
+        later(lag) { reply(client, id) { put("library", page) } }
+    }
+
+    private fun playlist(client: Client, id: Int, fields: JsonObject) {
+        val asked = chosen(fields["playlist"]) as? Chosen.Playlist
+        if (asked == null) {
+            fail(client, id, "badRequest", "playlist needs the reference of a playlist.")
+            return
+        }
+        val (offset, limit) = lines(fields)
+        val have = readPlaylists[asked.persistentId]?.takeIf { answers(it.first, fresh(fields)) }?.second
+        val playlist = have ?: run {
+            val refusal = world.unasked()
+            if (refusal != null) {
+                fail(client, id, refusal.code, refusal.message)
+                return
+            }
+            val read = Shelf.playlist(asked.persistentId)
+            if (read == null) {
+                fail(client, id, "badRequest", "Music has no playlist for that reference.")
+                return
+            }
+            readPlaylists.remove(read.persistentId)
+            readPlaylists[read.persistentId] = tick() to read
+            while (readPlaylists.size > PLAYLISTS_KEPT) readPlaylists.remove(readPlaylists.keys.first())
+            log("Read the playlist \"${read.title}\" from Music: ${read.tracks.size} tracks.")
+            read
+        }
+        // An offset past the end gives no tracks, and the offset of the end.
+        val start = offset.coerceIn(0, playlist.tracks.size)
+        val end = (start + limit).coerceAtMost(playlist.tracks.size)
+        later(lag) {
+            reply(client, id) {
+                put("playlist", buildJsonObject {
+                    put("title", playlist.title)
+                    put("item", buildJsonObject {
+                        put("source", "playlist")
+                        put("playlistId", playlist.persistentId)
+                    })
+                    put("total", playlist.tracks.size)
+                    put("offset", start)
+                    // Each track's reference says its place in the playlist, counted from 1, so that the playlist can be played from it.
+                    put("tracks", buildJsonArray { for (at in start until end) add(line(playlist, at)) })
+                })
+            }
+        }
+    }
+
+    private fun line(playlist: Shelf.Playlist, at: Int) = buildJsonObject {
+        val track = playlist.tracks[at]
+        put("kind", "song")
+        put("title", track.title)
+        put("artist", track.artist)
+        put("album", track.album)
+        put("duration", track.duration)
+        put("item", buildJsonObject {
+            put("source", "playlistTrack")
+            put("playlistId", playlist.persistentId)
+            put("libraryId", track.persistentId)
+            put("index", at + 1)
+        })
     }
 
     private sealed class Looked {
@@ -573,6 +742,13 @@ class StandInHelper(
             }
             "library" -> fields.text("libraryId")?.takeIf(::isPersistentId)?.let { Chosen.OfTheLibrary(it) }
             "playlist" -> fields.text("playlistId")?.takeIf(::isPersistentId)?.let { Chosen.Playlist(it) }
+            "playlistTrack" -> {
+                val playlistId = fields.text("playlistId")?.takeIf(::isPersistentId) ?: return null
+                val trackId = fields.text("libraryId")?.takeIf(::isPersistentId) ?: return null
+                val index = fields.whole("index")?.takeIf { it in 1..1_000_000 } ?: return null
+                Chosen.PlaylistTrack(playlistId, trackId, index)
+            }
+            "librarySet" -> Index.Scope.read(fields)?.let { Chosen.PartOfTheLibrary(it) }
             else -> null
         }
     }
@@ -664,17 +840,37 @@ class StandInHelper(
                     open(running, album, skips, again = false)
                 }
             }
-            // What the library no longer has, Music does not start.
-            is Chosen.OfTheLibrary -> direct(running, listOfNotNull(Shelf.owned(item.persistentId)))
-            is Chosen.Playlist -> direct(running, Shelf.playlist(item.persistentId)?.tracks.orEmpty())
+            // What the library no longer has is handed on as nothing, and is said before Music is touched.
+            is Chosen.OfTheLibrary -> direct(running, library.filter { it.persistentId == item.persistentId }.take(1).ifEmpty { null })
+            is Chosen.Playlist -> direct(running, Shelf.playlist(item.persistentId)?.tracks)
+            is Chosen.PlaylistTrack -> {
+                // From the place the reference names when the track is still there, and otherwise from the first place it is at.
+                val tracks = Shelf.playlist(item.playlistId)?.tracks
+                val there = tracks?.getOrNull(item.index - 1)?.persistentId == item.trackId
+                val from = if (there) item.index - 1 else tracks?.indexOfFirst { it.persistentId == item.trackId } ?: -1
+                // A track that has left its playlist is one Music no longer has there.
+                direct(running, tracks?.takeIf { from >= 0 }, from)
+            }
+            // Refused before it was accepted, when the request was read.
+            is Chosen.PartOfTheLibrary -> end(running, World.Refusal("badRequest", "An artist, an album, a genre or a composer of the library is listed and not played."))
         }
     }
 
-    /** A track or a playlist of the library is played directly: stop, the one play command, and a wait for the position to move. */
-    private fun direct(running: Run, lined: List<Shelf.Owned>) = step(running, lag) {
+    /**
+     * A track or a playlist of the library is played directly: stop, the one play command, and a
+     * wait for the position to move. `lined` is null for what Music no longer has, and `from` is
+     * the place in it to begin at, counted from 0.
+     *
+     * Music is asked what there is to play before it is stopped, as the helper asks it since
+     * Dec 22. With nothing to play the failure is the only event, Music is sent no command, and
+     * what was playing goes on.
+     */
+    private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0) = step(running, lag) {
         world.unfit()?.let { return@step end(running, it) }
+        if (lined == null) return@step end(running, World.Refusal("playFailed", "Music no longer has what was chosen."))
+        if (lined.isEmpty()) return@step end(running, World.Refusal("playFailed", "That playlist has no tracks to play."))
         say(running, "starting")
-        world.handOver(World.lined(lined))
+        world.handOver(World.lined(lined), from)
         world.transport("play", null)
         announce()
         step(running, pace) {
@@ -866,6 +1062,10 @@ class StandInHelper(
         /** How many answers the helper keeps, and for how long, so that the same question is not asked twice. */
         const val MOST_ANSWERS_KEPT = 40
         const val ANSWERS_KEPT_FOR = 300_000L
+
+        /** The most lines of a list the helper sends in one answer, and how many playlists it keeps read. */
+        const val LONGEST_PAGE = 200
+        const val PLAYLISTS_KEPT = 8
 
         /** Music's lasting identifiers are 16 hexadecimal digits. Nothing else is taken for one. */
         private fun isPersistentId(text: String): Boolean = text.length == 16 && text.all { it in '0'..'9' || it in 'A'..'F' }
