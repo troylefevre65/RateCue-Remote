@@ -110,7 +110,7 @@ sh Packaging/build-helper.sh
 sh Packaging/install.sh
 ```
 
-The certificate and the paired remotes are kept, so nothing has to pair again.
+The certificate and the paired remotes are kept, so nothing has to pair again. Signed with the same identity, the helper was updated twice on Dec 22 and macOS did not ask its questions again.
 
 ## Removing
 
@@ -123,6 +123,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 
 - **`helper status` says no helper is running:** read `~/Library/Logs/RateCueRemote/helper.log`, and `launch.log` beside it. "Could not listen on port 47826" means another program has the port. "A helper is already running for this account" means one is, perhaps started by hand in a terminal.
 - **The remote says Music is not answering, straight after the install:** macOS's question about Music may be waiting on the Mac's screen. The look at Music that was waiting when it is answered still runs out its ten seconds. The next one finds Music.
+- **The remote says Music is not answering, at other times:** `helper.log` has a line for each question Music left unanswered, such as `Music gave no answer in 10.0 seconds: what is playing.`, and one for each command the helper did not send meanwhile. Music has stopped answering for about a minute and come back by itself. Of what is tapped in that minute, the first command at most reaches Music, when it comes back.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

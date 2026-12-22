@@ -10,8 +10,9 @@ import RemoteCore
 /// Text from a handset is never put into AppleScript source. The script below is fixed, and what a
 /// handset sent reaches it as a parameter of one of its handlers.
 ///
-/// AppleScript is run on the thread that calls. The helper and `remotectl` both call from the main
-/// thread, and nothing else may.
+/// AppleScript is run on the thread that calls, and that must be the main thread: a call from any
+/// other fails without Music being asked. Until Dec 22, 2026 the helper called from whichever
+/// thread of the pool served its main queue, a different one from call to call.
 public final class MusicApp: MusicControlling {
     public static let bundleIdentifier = "com.apple.Music"
 
@@ -145,6 +146,13 @@ public final class MusicApp: MusicControlling {
     /// an Apple Event to a Music that has just quit would start it again, and the helper never
     /// starts Music. And it sets how long it will wait: left alone, AppleScript waits two minutes
     /// for a Music that does not answer, and the helper would answer nobody meanwhile.
+    ///
+    /// The time is for each question a handler puts, and a handler puts several. Where a handler
+    /// expects an error, as from a Music that has no current track, it passes two on all the same:
+    /// Music not answering in time (-1712) and macOS not letting the helper ask (-1743). Caught with
+    /// the rest, as they were until Dec 22, 2026, a Music that had stopped answering looked like a
+    /// Music with nothing playing, and a search that it left unanswered went on to the next track
+    /// and waited again.
     private static let source = """
         on ensure()
             if application "Music" is not running then error "Music is not running." number -600
@@ -159,7 +167,8 @@ public final class MusicApp: MusicControlling {
                     try
                         set t to current track
                         return {theState, theVolume, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text)}
-                    on error
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return {theState, theVolume}
                     end try
                 end timeout
@@ -266,6 +275,8 @@ public final class MusicApp: MusicControlling {
                         if (count of out) is greater than or equal to theLimit then exit repeat
                         try
                             set end of out to {persistent ID of t, name of t, artist of t, album of t, duration of t}
+                        on error number theNumber
+                            if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         end try
                     end repeat
                     return out
@@ -283,6 +294,8 @@ public final class MusicApp: MusicControlling {
                             if (class of p is user playlist) and (special kind of p is none) then
                                 set end of out to {persistent ID of p, name of p, count of tracks of p}
                             end if
+                        on error number theNumber
+                            if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         end try
                     end repeat
                     return out
@@ -316,7 +329,8 @@ public final class MusicApp: MusicControlling {
                         set t to current track
                         if (count of artworks of t) is 0 then return {}
                         return {database ID of t, raw data of artwork 1 of t}
-                    on error
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return {}
                     end try
                 end timeout
@@ -344,6 +358,9 @@ public final class MusicApp: MusicControlling {
 
     @discardableResult
     private func call(_ handler: String, _ arguments: [NSAppleEventDescriptor] = []) throws -> NSAppleEventDescriptor {
+        guard Thread.isMainThread else {
+            throw MusicError.failed(number: 0, message: "Music was asked from a thread other than the main one, and was not sent the question.")
+        }
         guard isRunning else { throw MusicError.notRunning }
         if compiled == nil {
             let script = NSAppleScript(source: Self.source)

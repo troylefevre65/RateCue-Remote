@@ -47,6 +47,12 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// When above 0, a Music that answers nothing: every question about what is playing waits this
     /// many seconds of real time, holding the queue it was asked on, and then goes unanswered.
     public var holdsEachReadFor = 0.0
+    /// When above 0, a Music that is slow and answers: every question about what is playing takes
+    /// this many seconds of real time, holding the queue it was asked on, and is then answered.
+    public var eachReadTakes = 0.0
+    /// When above 0, a Music that is slow over its playlists: the list takes this many seconds of
+    /// real time, holding the queue it was asked on, and is then given.
+    public var playlistsHoldFor = 0.0
     /// How many questions about what is playing have been put, answered or not. It can be read from
     /// any thread, since a question that is being held keeps the queue that owns the rest.
     public var questionsAsked: Int {
@@ -99,6 +105,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             Thread.sleep(forTimeInterval: holdsEachReadFor)
             throw MusicError.timedOut
         }
+        if eachReadTakes > 0 { Thread.sleep(forTimeInterval: eachReadTakes) }
         if readsUnanswered > 0, state == .playing || !pending.isEmpty {
             readsUnanswered -= 1
             sleep(unansweredTakes)
@@ -185,6 +192,7 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func userPlaylists() throws -> [LibraryEntry] {
         try note("playlists")
+        if playlistsHoldFor > 0 { Thread.sleep(forTimeInterval: playlistsHoldFor) }
         return playlists
     }
 

@@ -151,14 +151,16 @@ Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-F
 - **macOS registered the launch agent as a background item,** under the helper's name. It ignored the agent's `AssociatedBundleIdentifiers`, because the signing identity has no team.
 - **A phone paired, 57 seconds after `ratecue-remote-helper pair`,** from 9:12:22 to 9:13:19: the HTC One A9 of [M5](#m5-the-android-app-transport-and-format) with the Android app, which said hello as 0.1.0 in the same second and was listed as connected. It is the first device other than a helper's own Mac to connect to one. The helper's log does not say whether it paired by the QR code or by the typed code. The owner, who paired it, says it was the QR code: the phone's camera read the code the helper drew in the terminal. That is the QR code read by a camera, which this milestone had still to see.
 - **The phone said hello seven times in the eleven minutes from the pairing,** to 9:24, leaving and coming back between.
-- **Twice of those seven it was told that Music was not answering,** at 9:15:52 and 9:16:34: the helper's look at Music had taken more than three seconds. No look ran out its ten. Music was playing the first time and paused the second. What held the looks is not known. Asked directly at 9:23, Music gave its state and the track's picture in 0.2 seconds each.
+- **Twice of those seven it was told that Music was not answering,** at 9:15:52 and 9:16:34: the helper's look at Music had taken more than three seconds. No look ran out its ten. Music was playing the first time and paused the second. Asked directly at 9:23, Music gave its state and the track's picture in 0.2 seconds each. What held the looks was found the same morning: [answers from Music were going missing in the helper](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing), and it has been changed.
 
 Not done, and why the milestone is open:
 
 - **`remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac** and controlling Music there, which is how the milestone is worded. The paired remote so far is the phone.
-- **A paired remote seen, from the Mac's side, to control Music.** The helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client.
+- **A paired remote seen, from the Mac's side, to control Music.** The helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client: those were taps that had waited in the helper, as [the record of that morning](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing) has it. With the change the helper's log names a command it does not send. One it sends is still not written down.
 - **A device that has not paired.** That one other than the helper's own Mac gets nothing was not tried.
-- **A login, an update, and removing.** The launch agent was started by the install. That it starts at the next login, that an update keeps macOS's three answers, and what `uninstall.sh` leaves, were not seen.
+- **A login, and removing.** The launch agent was started by the install. That it starts at the next login, and what `uninstall.sh` leaves, were not seen.
+
+**Updated twice the same morning,** at 10:00 and 10:24, with the helper running. The first time `install.sh` failed with `Bootstrap failed: 5: Input/output error` and left no helper running: it had asked launchd to start the new helper while the old one was still ending. The agent was started by hand, and the script now waits. The second time it ran through. macOS did not ask its three questions again: the firewall let the phone in as an application it knew, and Music answered the first look.
 
 ### Hardening, for a Mac with nobody at it
 
@@ -202,6 +204,16 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Changed with it: what a look for a new client finds is told to the others.** Before, a client already watching heard of it only when something else changed.
 - **The helper's log now says when Music stops answering and when it answers again.** It said nothing of that minute.
 - **A pause was not passed on for 3.5 seconds,** once in two runs, while Music was going from a lossy stream to the lossless one. The other time both clients were told within a second.
+
+**With a phone, on Dec 22: taps that reached Music late.** In its first hour with the phone, on the Hi-Fi Mac, the helper told it twice that Music was not answering, took ten seconds over pictures, and once passed Music nine commands in under four seconds, 25 seconds and more after they were tapped and after the phone had gone. [The record](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing) has what was seen, the comparison and each change.
+
+- **Found, and changed: the helper did not ask Music from the main thread,** though its code said so. It ended its start with `dispatchMain()`, which gives the main queue to whichever thread of the pool is free, and answers from Music went missing, one question at a time, each costing ten seconds. Music was answering: it went on playing, and answered another program on time. Built both ways and set side by side, looking at the same playing Music for eight minutes, the helper as it was left 13 looks unanswered and the one on the main thread none. The main thread now runs its own loop, and a call to Music from any other thread fails.
+- **Found, and not the helper's: Music stops answering for about a minute.** For 67 seconds from 10:04:53 it answered nobody, the changed helper included, and then acted in one second on everything it had been sent. It is the minute of Dec 21 again, with Music long open this time. What sets it off is not known.
+- **Changed, so that neither sends a tap late:** a command is sent to Music within five seconds of reaching the helper, or not at all. While Music is not answering it is sent nothing but the question about what is playing, and every request is answered `musicTimeout` at once. No more than one look at Music waits its turn, where every request was followed by a look of its own before the next request's turn.
+- **Changed with it: a question the scripts leave unanswered is passed on as such.** One about the track was caught with the errors a Music with no track gives, so the remote saw the track go and come back.
+- **The helper's log now names each question Music was slow over or left unanswered, and each command not sent.**
+- **141 tests pass,** six of them new.
+- **Not tried: a real Music that is silent, with the changes.** They met the stand-in. The listener was using Music, and holding it still stops what plays.
 
 **Not tried:**
 
