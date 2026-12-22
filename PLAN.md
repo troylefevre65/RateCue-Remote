@@ -238,9 +238,10 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **The app is written,** in Kotlin on the platform's own views, for Android 6.0 and later: Now Playing, pairing and settings.
 - **A stand-in for the helper was written with it,** because that PC has no Music and cannot run the helper. It speaks the protocol over TLS and pairs as the helper pairs, with a made-up Mac behind it. The app's tests read the examples in `Protocol/fixtures`, as the helper's do.
 - **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, by the typed code with the check number, and by the QR code, given to the Android 17 emulator's camera as a picture; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
-- **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open.
+- **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open. A first cable and a front port of the PC would not carry the phone: another cable in a port at the back did.
+- **Seen working on the phone over Wi-Fi,** on Dec 22, against the stand-in: pairing by the QR code, read by the phone's own camera off the PC's screen, then Now Playing with the track, its format and the position moving. It was paired this way twice, the second time with the cable taken out.
 - **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, the format under them, and plain marks for the transport. Nothing of Apple's is in it.
-- **65 tests pass,** 17 of them over a real encrypted connection.
+- **67 tests pass,** 17 of them over a real encrypted connection.
 
 **Found by running it, and changed:**
 
@@ -250,12 +251,12 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **On Android 17 the space at the sides of Now Playing was lost** to the room for the system's bars.
 - **With the phone on its side the format was cut off.** Now Playing has a second arrangement for that: the picture and the position at the left, and the track, the format, the notices and the transport at the right.
 - **On the phone itself, on its side, the back and next buttons were cut off,** which an emulator with a wider screen had hidden. The buttons have sizes of their own for that.
+- **The phone's camera did not read the QR code** when it was held a little to one side of it, though its picture of the code was large and sharp. ZXing, which the app reads the code with, takes a wrong place for the fourth corner of a code seen at a slant. The app now reads such a code its own way, with ZXing's parts. Of 3200 frames drawn on the PC, square on and at seven slants, ZXing alone read 2237 and the app reads them all.
+- **With the phone on its side the scanner's picture was taller than the screen,** and the phone had to be turned upright to pair. The scanner has a second arrangement for that.
 
 Not done, and why the milestone is open:
 
-- **The phone over Wi-Fi.** It has reached the stand-in through its USB cable only. A first cable and a front port of the PC would not carry it: another cable in a port at the back did.
-- **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC.
-- **A QR code read by a phone's camera off a screen,** which M3 left open too. The emulator's camera was given a clean picture of the code, and the app read it and paired: upright when the code was a quarter as wide as the picture, tilted when it was two fifths.
+- **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC. The QR code the phone's camera has read is the stand-in's. The helper's own, which M3 left unread by a camera, is not yet read by one.
 - **Bonjour from the phone.** The stand-in does not announce itself.
 - **The week of listening.**
 

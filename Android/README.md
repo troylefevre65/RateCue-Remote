@@ -70,7 +70,7 @@ Type `pair` and it shows a QR code, the same as a link, a six-digit code and a c
 
 - **An emulator** reaches this computer at `10.0.2.2`: type `pair 10.0.2.2` and hand the link over with `adb shell "am start -a android.intent.action.VIEW -d '<the link>'"`, or type the code into the app with that address given by hand.
 - **A phone on USB:** `adb reverse tcp:47826 tcp:47826`, then `pair 127.0.0.1`.
-- **A phone on Wi-Fi:** start the stand-in with `--network`, let this computer's firewall admit it, and scan the QR code.
+- **A phone on Wi-Fi:** start the stand-in with `--network`, let this computer's firewall admit it, and scan the QR code. On Windows the firewall needs a rule that lets TCP port 47826 in to the Java that runs the stand-in. One for private networks and the local subnet is enough. `--no-window` keeps the code out of the system's picture viewer, for when that viewer goes on showing an older code: the picture is `pairing.png` in the stand-in's folder.
 
 The stand-in does not announce itself with Bonjour, so the app's list of helpers found on the network stays empty with it.
 
@@ -93,6 +93,13 @@ On the phone, an HTC One A9 with Android 7.0, reached through its USB cable, aga
 - **Paused, a notice, three notices and Music not open,** each said. With three notices the picture gives up its room and the notices scroll over the transport.
 - **Turned on its side, the back and next buttons were cut off** at the edges of the five-inch screen, which a wider emulator had hidden. The buttons now have sizes of their own for a screen on its side, and for one 320dp wide.
 
+On the same phone over Wi-Fi, against the stand-in on a Windows PC:
+
+- **Paired by the QR code,** read by the phone's own camera off the PC's screen. The phone said hello from its address on the home network and showed Now Playing, the track and its format, with the position moving. It was paired this way twice, the second time with its cable taken out.
+- **The first two tries read nothing,** though the camera's picture of the code was large and sharp. The phone was held a little to one side of the code, so that one edge of the code was a tenth longer in the picture than the edge across from it. ZXing, which reads the code, then takes a wrong place for the code's fourth corner, and a third of the squares came out wrong. A frame is still given to ZXing first. Where that reads nothing, the app now reads the code its own way with ZXing's parts: it chooses the three corner marks itself, tries the sizes next to the one it counted, and puts the fourth corner where the code's alignment marks fit best. The pictures the phone's camera had taken are read by it.
+- **That reading was tried on the PC** with 200 pairing links, each drawn square on and at seven slants, sharp and blurred. ZXing alone read 2237 of the 3200 frames. The app read all 3200, none of them as a link other than the one drawn, at 1 to 2 ms a frame.
+- **With the phone on its side the scanner's picture was taller than the screen,** so that only the top of it was in view, and the phone was turned upright to pair. The scanner now has an arrangement of its own for a screen on its side: the whole picture, with the words and the button beside it. It was seen on the phone, and the scanning goes on when the phone is turned.
+
 On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
 
 - **Pairing** by the link and by the typed code with the check number. A wrong code is refused in the helper's words and the pairing stays open for the right one.
@@ -114,13 +121,14 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
 - **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted, it was read at two fifths, turned by 25 degrees, and not at a third, turned by 20.
 
-65 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 3 that read a drawn QR code from a camera frame.
+67 tests pass: 45 of the protocol, the session and the words, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
-- **On the phone:** a QR code read by its camera, pairing by the typed code, and the helper reached over Wi-Fi and not through the cable.
-- **The real helper,** and so Music, RateCue and a DAC.
-- **A QR code read off a real screen.** The emulator's camera was given a clean picture of the code, with no glare, blur or focusing.
+- **On the phone:** pairing by the typed code, and the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
+- **The real helper,** and so Music, RateCue, a DAC, and the QR code as the helper draws it.
+- **A code read with the phone on its side.** The scanner's arrangement for that was seen on the phone with the camera's picture in it. Nobody noted how the phone was held for the pairing after it.
+- **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
 - **Bonjour:** finding the helper for a typed code, and finding it again at a new address.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
 - **TalkBack.** Every control has its words, and nobody has listened to them.

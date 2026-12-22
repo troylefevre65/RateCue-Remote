@@ -60,7 +60,7 @@ RateCueRemote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents, the license and the notice, `Trials/M1`, `Trials/M4`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/` and all of `Helper/`. `Android/` is made when it is started.
+Today there are the five documents, the license and the notice, `Trials/M1`, `Trials/M4`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) has taken it.
 
 ## What it rests on
 
