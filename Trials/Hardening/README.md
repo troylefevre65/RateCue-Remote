@@ -76,6 +76,68 @@ In the first run of `two-clients.sh` the pause reached Music at 1:51:19 PM and b
 - **In the second run** the album began in the lossless stream, and both clients were told of the pause within a second.
 - **Not known:** whether Music went on answering "playing", or did not answer. The helper's log says nothing of its looks at Music.
 
+## With a phone on Dec 22: answers that went missing
+
+On Dec 22, 2026 the helper was [installed on the Hi-Fi Mac](../../PLAN.md#m3-the-network), started by its launch agent, and a phone was paired with it. In the phone's first hour it was told twice that Music was not answering, pictures it asked for took ten seconds, and once Music took nine commands in under four seconds, 25 seconds and more after they were tapped and after the phone had gone. What follows was found on that Mac the same morning: macOS 27.3, Music 1.7.3, RateCue 0.9.2 changing the device's format, the helper 0.2.0 of `main`.
+
+### What was seen
+
+- **Taps that reached Music late, 9:15 to 9:16.** The phone connected at 9:15:04, and Music took `play` three seconds later and two skips at 9:15:20.7 and 9:15:21.2. The phone left at 9:15:47 and was back two seconds later. In the 20 seconds of that connection the helper sent it one thing, the answer to its hello at 9:15:52: Music is not answering. The phone left again at 9:16:09. From 9:16:13.2 to 9:16:16.9, with no client connected, Music took two skips, a pause and six `back` commands.
+- **Looks that took ten seconds, 9:37,** in [the phone's own log](../../PLAN.md#for-the-helper-from-the-phones-first-morning-with-it): three times the state came without its track and had it back a quarter of a second later, and a picture asked for meanwhile was answered after ten seconds.
+- **The same, made to happen, 9:39 to 9:40.** An album was chosen through the helper, two `next` were sent 0.43 seconds apart, and the picture was asked for, as the phone asks. Each was answered within 1.3 seconds. Seven seconds later the helper stopped hearing from Music: its log has `Music did not answer when asked what is playing.` at 9:40:14 and `Music answers again, 30 seconds after the first question it left unanswered.` at 9:40:34. The helper's process was sampled through it.
+
+### Two things were behind it
+
+**The helper asked Music from a thread that changed, and answers went missing.**
+
+- **The code said that Music is talked to on the main thread, and it was not.** The helper ended its start with `dispatchMain()`, which parks the main thread and gives the main queue to whichever thread of the pool is free. The sample shows the main thread parked for all of its 51 seconds and the queue served by several threads. That queue spent 68% of the time inside one call or another to Music, nearly all of it waiting for a reply.
+- **Music was not what kept it waiting.** In those 30 seconds Music's main thread went on logging the track's progress, and every 2.5 seconds it refused, on time, the Apple Events of another program on that Mac that it does not allow. It logged no reply sent late when the 30 seconds were over.
+- **One question at a time went unanswered,** not Music as a whole. A look at Music puts about eleven questions. In the looks of 9:37 the first two, the player's state and the volume, were answered, and one about the track was not: so the state came without its track.
+- **Side by side, it is the thread.** The helper with the changes below was built twice, once serving its main queue from the main thread and once as before, and both looked at the same playing Music once a second for eight minutes from 10:28:34. The one built as before left 13 looks unanswered, each for ten seconds: about one in every 25 it began. The one on the main thread made some 500 looks in those eight minutes and lost none. In 66 seconds of the first one's process sampled, nearly all the waiting for Music, 29 seconds of 32, was on one thread of the pool, and three looks went unanswered in that time. The calls that were answered ran on other threads.
+- **A changing thread is not all it takes.** A small program that put the helper's own question to Music from the pool's threads, with no network and no timers beside it, lost none of almost 700, over 450 changes of thread. It had made its script on the main thread, before giving the queue to the pool, and no later question ran there. The helper makes its script at the first call to Music, on whichever thread has the queue then. Whether the thread that loses answers is that one was not looked into. Apple's documentation allows `NSAppleScript` on the main thread only.
+
+**Music itself stops answering, for about a minute.**
+
+- **From 10:04:53 to 10:06:00 Music answered nobody.** It was paused. Its main thread logged `Assertion failure: (trackInstance != nullptr)` twice, and then nothing for 67 seconds. In the second it came back it logged the two notices about the network it owed, and 76 replies to senders that were no longer waiting. The helper, by then on the main thread, logged three looks unanswered, and the small program sixteen questions in a row.
+- **It is the length of [the minute on Dec 21](#a-music-that-took-a-minute-to-open),** 66 seconds, when Music had just been opened.
+- **What sets it off is not known.** The small program had sent `pause` to the paused Music a quarter of a second before, and had asked for the picture straight after, and Music answered both. It sent that pair ten more times in the two minutes that followed, and `pause` 40 times, and Music stayed awake.
+- **When Music comes back it acts on everything it was sent meanwhile, at once.** A command sent to a silent Music is not lost. It is late.
+
+### Why the taps came late
+
+The helper asks Music one thing at a time, from one queue. A question that gets no answer holds the queue for ten seconds.
+
+- **Every request was followed by a look at Music before the next request had its turn,** and by two more shortly after. With answers going missing, each tap waited for the looks of the taps before it.
+- **A tap waited without limit, and was sent whenever its turn came,** also when the remote that sent it had gone. That is the burst at 9:16:13.
+- **A question about the track that went unanswered was taken for a Music with no track.** The script caught every error at that place. So the remote saw the track go and come back, and the helper's log had nothing.
+- **The log said that Music had not answered and not what it had been asked,** and nothing of what a remote had asked for.
+
+### What was changed
+
+- **Music is asked from the main thread,** which now runs its own loop and serves the main queue. A call from any other thread fails without Music being asked.
+- **A command is sent to Music within five seconds of reaching the helper, or not at all.** `transport`, `musicVolume` and `play` are meant. One that has waited longer is answered `musicTimeout`.
+- **While Music is not answering it is sent nothing but the question about what is playing.** Everything else is answered `musicTimeout` at once, and the first look Music answers lets requests through again. So what Music acts on when it comes back is, at most, the one command that found it silent.
+- **No more than one look at Music waits in the queue,** and a request is no longer followed by a look of its own before the next request's turn.
+- **A question the scripts leave unanswered is passed on as such,** from the four places that caught it with the errors they expect. So is macOS not letting the helper ask.
+- **The log names each question Music was slow over or left unanswered,** and each command that was not sent: `Music gave no answer in 10.0 seconds: what is playing.`, `Music was slow, 3.1 seconds: the picture.`, `Music is not answering. Not sent: next track.`
+- **`install.sh` waits for a running helper to end before it starts the new one.** Replacing a running helper for the first time, it failed with `Bootstrap failed: 5: Input/output error` and left no helper running.
+
+### What was checked
+
+- **141 tests pass,** six of them new: a silent Music is sent nothing but the look and the client is told at once; a command that has waited too long is not sent; five taps at once do not wait for each other's looks; the slow and the unanswered are reported with what was asked. The third fails with the looks as they were.
+- **The run of 9:39 again, twice over, at 10:00,** with the first change alone installed: two rounds of two skips and the pictures, 45 seconds apart. Every command was answered within 0.6 seconds and the helper's log has no question slow or unanswered. Two copies of the small program asked alongside once a second, one from the main thread and one from the pool: 82 and 83 questions, the slowest 0.4 seconds.
+- **The comparison above,** with every change in both builds.
+- **An update over a running helper,** at 10:24, with the changed `install.sh`: the helper was running again within three seconds. macOS did not ask its three questions again at either update that morning: the firewall let the phone in as an application it knew, and Music answered the first look.
+
+### Not known, and not done
+
+- **A real Music that is silent, with the changes.** They were tried against the stand-in. Music cannot be made to stop answering on request, and holding it still by a signal, as on Dec 21, stops what is playing, and the listener was using it.
+- **What makes Music stop for a minute,** and whether a look at Music that comes with a command has to do with it.
+- **The picture of an earlier track under a new track's name,** the first thing in [the phone's list](../../PLAN.md#for-the-helper-from-the-phones-first-morning-with-it), was not looked into.
+- **A state that keeps its track through one look that fails,** which that list asks for. Such a look now says `musicNotAnswering`, where it said nothing. The state is still without its track while that lasts, as was decided on Dec 21.
+- **Hours.** The longest the changed helper has looked at a playing Music is the eight minutes of the comparison.
+- **One run of the small program did harm.** From 10:04:44 it sent `pause` with every ninth question, to a Music that was paused when it began. The owner started Music from the phone meanwhile, and it was paused three times, at 10:07:29, 10:07:35 and 10:07:44. Those pauses in Music's log and in the phone's are that program's.
+
 ## Not run
 
 - **Any of it with the helper started by its launch agent.** On the Hi-Fi Mac it was started by hand.
