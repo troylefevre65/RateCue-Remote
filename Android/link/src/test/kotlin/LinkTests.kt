@@ -489,7 +489,7 @@ class LinkTests {
 
         val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
         assertEquals(
-            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
+            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse, Late in the Summer" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
             playlists.map { it.title to it.trackCount },
         )
         assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })

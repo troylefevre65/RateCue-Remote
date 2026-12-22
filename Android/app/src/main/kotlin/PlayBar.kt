@@ -2,7 +2,9 @@
 package org.ratecue.remote
 
 import android.app.Activity
+import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import org.ratecue.remote.core.Says
 
@@ -14,6 +16,9 @@ import org.ratecue.remote.core.Says
 class PlayBar(private val activity: Activity, private val bar: View, toNowPlaying: () -> Unit) {
     private val title: TextView = bar.findViewById(R.id.bar_title)
     private val words: TextView = bar.findViewById(R.id.bar_words)
+
+    /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
+    private var saidOfChoice: String? = null
 
     init {
         bar.setOnClickListener {
@@ -63,5 +68,18 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
         val spoken = listOf(activity.getString(R.string.bar_spoken), named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         // Set only when it differs: it is read out each time it is set.
         if (spoken != bar.contentDescription?.toString()) bar.contentDescription = spoken
+
+        // With the phone on its side the bar is at the foot of a side that scrolls, and its last
+        // lines can be below the edge. What becomes of a tap is to be read without looking for it,
+        // so the side is asked to show the whole bar and the space under it, once the bar has the
+        // height of its new words.
+        val ofChoice = progress?.words
+        if (ofChoice != null && ofChoice != saidOfChoice) {
+            bar.post {
+                val under = (bar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+                bar.requestRectangleOnScreen(Rect(0, 0, bar.width, bar.height + under))
+            }
+        }
+        saidOfChoice = ofChoice
     }
 }

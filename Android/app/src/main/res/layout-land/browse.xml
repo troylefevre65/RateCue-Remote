@@ -92,29 +92,39 @@
 
             <!--
               For a playlist: one button plays it from its top, and one shuffled, in an order
-              Music makes up. The side is narrow, so the second is under the first.
+              Music makes up. The side is narrow, so the first has one word, under the playlist's
+              name, and the two are on one row. One under the other, they put the foot of the bar
+              below the edge of a phone when the name took two lines.
             -->
             <LinearLayout
                 android:id="@+id/playlist_buttons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:orientation="vertical">
+                android:baselineAligned="false"
+                android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/play_playlist"
                     style="@style/Remote.Button.Main"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="@string/playlist_play" />
+                    android:layout_weight="1"
+                    android:contentDescription="@string/playlist_play"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="@string/playlist_play_short" />
 
                 <Button
                     android:id="@+id/shuffle_playlist"
                     style="@style/Remote.Button"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
                     android:contentDescription="@string/playlist_shuffle_spoken"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:text="@string/playlist_shuffle" />
             </LinearLayout>
 

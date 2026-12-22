@@ -56,6 +56,8 @@
     <string name="browse_back">Back</string>
     <string name="browse_refresh">Have this list read from Music again</string>
     <string name="playlist_play">Play playlist</string>
+    <!-- The same button with the phone on its side, where it is narrow and the playlist's name is above it. It is spoken in full. -->
+    <string name="playlist_play_short">Play</string>
     <!-- The button beside it, which plays the playlist in an order Music makes up, and how that button is spoken. -->
     <string name="playlist_shuffle">Shuffle</string>
     <string name="playlist_shuffle_spoken">Shuffle playlist</string>
