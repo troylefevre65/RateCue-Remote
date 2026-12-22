@@ -64,6 +64,9 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      */
     private var firstNumber = 13_974
 
+    /** Which of [songs] play begins with once Music has been handed them and stopped: the first, unless a playlist is played from one of its tracks. */
+    private var beginsAt = 0
+
     /** False when Music has no picture for what it plays, which the Hi-Fi Mac's Music was seen to say of some tracks. */
     var hasPictures = true
 
@@ -160,13 +163,15 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /**
      * Hands Music something else to play and stops it, as a play sequence does before it sends
-     * play. Music keeps what it had while [keepsWhatItHad] is set.
+     * play. Music keeps what it had while [keepsWhatItHad] is set. `from` is the place play is to
+     * begin at, counted from 0: another than the first for a playlist played from one of its tracks.
      */
-    fun handOver(lined: List<Song>) {
+    fun handOver(lined: List<Song>, from: Int = 0) {
         stop()
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
             songs = lined
+            beginsAt = from
         }
     }
 
@@ -230,7 +235,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         // Music does not start an empty playlist.
         if (songs.isEmpty()) return
         if (index == null) {
-            index = 0
+            index = beginsAt.coerceIn(0, songs.size - 1)
+            beginsAt = 0
             position = 0.0
         }
         player = Player.Playing

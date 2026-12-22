@@ -50,6 +50,15 @@ class FixtureTests {
             "playPlaylist" to Request.Play(reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(18),
             "artwork" to Request.Artwork("track-13976", 600).text(19),
             "musicVolume" to Request.MusicVolume(100).text(20),
+            "libraryArtists" to Request.Library(LibraryList.Artists).text(22),
+            "libraryAlbumsOfAnArtist" to Request.Library(LibraryList.Albums, within = reference("source" to "librarySet", "artist" to "Miles Davis")).text(23),
+            "librarySongsOfAnAlbum" to
+                Request.Library(LibraryList.Songs, within = reference("source" to "librarySet", "artist" to "Miles Davis", "album" to "Kind of Blue")).text(24),
+            "libraryGenresFresh" to Request.Library(LibraryList.Genres, fresh = true).text(25),
+            "playlist" to Request.Playlist(reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(26),
+            "playPlaylistTrack" to Request.Play(
+                reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to "D1713CFD2CF13A31", "index" to 2),
+            ).text(27),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -71,7 +80,8 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "album", "artwork", "hello", "paired", "playlists", "refusedPairing", "refusedSearchLimited",
+                "accepted", "album", "artwork", "hello", "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres",
+                "librarySongsOfAnAlbum", "paired", "playlist", "playlists", "refusedPairing", "refusedSearchLimited",
                 "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked", "searchAlbums", "searchLibrary",
                 "searchSongs", "state",
             ),
@@ -131,11 +141,16 @@ class FixtureTests {
             ),
             reply("playlists", replies).playlists,
         )
+        checkTheLibrarysLists(replies)
+
         // A reply to something else has none of these.
         assertNull(accepted.results)
         assertNull(accepted.playlists)
         assertNull(accepted.album)
+        assertNull(accepted.library)
+        assertNull(accepted.playlist)
         assertNull(reply("searchSongs", replies).album)
+        assertNull(reply("playlists", replies).playlist)
 
         val limited = assertNotNull(reply("refusedSearchLimited", replies).error)
         assertEquals(Errors.SEARCH_LIMITED, limited.code)
@@ -147,6 +162,74 @@ class FixtureTests {
         assertEquals(Errors.UNSUPPORTED_PROTOCOL, unsupported.code)
         assertEquals(listOf(0), unsupported.protocols)
         assertEquals(Errors.VOLUME_LOCKED, reply("refusedVolumeLocked", replies).error?.code)
+    }
+
+    private fun checkTheLibrarysLists(replies: Map<String, JsonObject>) {
+        fun part(vararg names: Pair<String, Any>) = reference("source" to "librarySet", *names)
+
+        val artists = assertNotNull(reply("libraryArtists", replies).library)
+        assertEquals(LibraryList.Artists, artists.list)
+        assertEquals(
+            ListPage(
+                lines = listOf(
+                    Entry(EntryKind.Artist, "The Dave Brubeck Quartet", "", trackCount = 1, albumCount = 1, item = part("artist" to "The Dave Brubeck Quartet")),
+                    Entry(EntryKind.Artist, "Miles Davis", "", trackCount = 2, albumCount = 1, item = part("artist" to "Miles Davis")),
+                    // The tracks Music has no artist for. The helper lists them last, under no name.
+                    Entry(EntryKind.Artist, "", "", trackCount = 1, albumCount = 1, item = part("artist" to "")),
+                ),
+                count = 3, total = 3, offset = 0, revision = "de94706d886f",
+            ),
+            artists.page,
+        )
+        assertEquals(Says.NO_ARTIST, Says.named(artists.page.lines[2]))
+        assertEquals("1 album", Says.under(artists.page.lines[1]))
+        assertEquals("2 tracks", Says.beside(artists.page.lines[1]))
+
+        val albums = assertNotNull(reply("libraryAlbumsOfAnArtist", replies).library)
+        assertEquals(LibraryList.Albums, albums.list)
+        val kindOfBlue = Entry(
+            EntryKind.Album, "Kind of Blue", "Miles Davis", trackCount = 2, year = 1959,
+            item = part("artist" to "Miles Davis", "album" to "Kind of Blue"),
+        )
+        assertEquals(ListPage(listOf(kindOfBlue), count = 1, total = 1, offset = 0, revision = "de94706d886f"), albums.page)
+        assertEquals("Miles Davis — 1959", Says.under(kindOfBlue))
+        assertTrue(kindOfBlue.opens)
+
+        val genres = assertNotNull(reply("libraryGenres", replies).library)
+        assertEquals(LibraryList.Genres, genres.list)
+        assertEquals(
+            listOf(Entry(EntryKind.Genre, "Jazz", "", trackCount = 3, albumCount = 2, item = part("genre" to "Jazz"))),
+            genres.page.lines,
+        )
+
+        val soWhat = Entry(
+            EntryKind.Song, "So What", "Miles Davis", album = "Kind of Blue", trackNumber = 1, discNumber = 1, duration = 562.0,
+            item = reference("source" to "library", "libraryId" to "00000000000000A1"),
+        )
+        val blueInGreen = Entry(
+            EntryKind.Song, "Blue in Green", "Miles Davis", album = "Kind of Blue", trackNumber = 3, discNumber = 1, duration = 337.0,
+            item = reference("source" to "library", "libraryId" to "D1713CFD2CF13A31"),
+        )
+        val songs = assertNotNull(reply("librarySongsOfAnAlbum", replies).library)
+        assertEquals(LibraryList.Songs, songs.list)
+        assertEquals(ListPage(listOf(soWhat, blueInGreen), count = 2, total = 2, offset = 0, revision = "de94706d886f"), songs.page)
+        assertFalse(soWhat.opens)
+
+        // A playlist's tracks have no number: their place in the playlist is in the reference, which plays the playlist from there.
+        val playlist = assertNotNull(reply("playlist", replies).playlist)
+        assertEquals("Evening", playlist.title)
+        assertEquals(reference("source" to "playlist", "playlistId" to "00000000000000AB"), playlist.item)
+        fun placed(song: Entry, libraryId: String, index: Int) = song.copy(
+            trackNumber = null, discNumber = null,
+            item = reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to libraryId, "index" to index),
+        )
+        assertEquals(
+            ListPage(
+                listOf(placed(soWhat, "00000000000000A1", 1), placed(blueInGreen, "D1713CFD2CF13A31", 2)),
+                count = 2, total = 2, offset = 0,
+            ),
+            playlist.page,
+        )
     }
 
     private fun checkThePlayingState(state: RemoteState) {
