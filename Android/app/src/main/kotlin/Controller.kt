@@ -242,10 +242,14 @@ class Controller(private val context: Context) : Session.Listener {
     val progress: PlayWatch.Progress? get() = nexts.progress ?: plays.progress
 
     private val searches = SearchWatch(timer, ::search)
-    private val plays = PlayWatch(timer, ::tell)
+    private val plays = PlayWatch(timer, ::spoke)
 
     /** A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take a sequence under way out of sight. */
-    private val nexts = PlayWatch(timer, ::tell)
+    private val nexts = PlayWatch(timer, ::spoke)
+
+    /** What the phone's log last had of each of the two, in a build made for trying the app out. */
+    private var notedPlay: PlayWatch.Progress? = null
+    private var notedNext: PlayWatch.Progress? = null
     private var searchUnderWay = false
 
     /** What the results in [found] were searched for. */
@@ -261,7 +265,11 @@ class Controller(private val context: Context) : Session.Listener {
     /** How many of the screens that choose what to play are on show. Nothing is searched for behind Now Playing. */
     private var choosing = 0
 
-    /** True in a build made for trying the app out. Such a build says in the phone's own log what it did about pictures. */
+    /**
+     * True in a build made for trying the app out. Such a build says in the phone's own log what it
+     * did about pictures, and what it asked and said of a choice. It leaves out the name of what was
+     * chosen, and keeps the helper's own words as they came.
+     */
     private val chatty = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private val network = object : ConnectivityManager.NetworkCallback() {
@@ -460,7 +468,11 @@ class Controller(private val context: Context) : Session.Listener {
     fun playNext(entry: Entry) {
         if (!entry.canPlayNext) return
         val choice = nexts.next(Says.named(entry))
-        val id = session.request(Request.PlayNext(entry.item)) { nexts.answered(choice, it) }
+        val id = session.request(Request.PlayNext(entry.item)) {
+            note { "choice: playNext, ${answer(it)}" }
+            nexts.answered(choice, it)
+        }
+        if (id != null) note { "choice: playNext sent as request $id" }
         nexts.sent(choice, id)
     }
 
@@ -602,8 +614,44 @@ class Controller(private val context: Context) : Session.Listener {
         nexts.dismiss()
         val choice = plays.choose(title, shuffled)
         val request = if (shuffled) Request.PlayShuffled(item) else Request.Play(item)
-        val id = session.request(request) { plays.answered(choice, it) }
+        val kind = if (shuffled) "playShuffled" else "play"
+        val id = session.request(request) {
+            note { "choice: $kind, ${answer(it)}" }
+            plays.answered(choice, it)
+        }
+        if (id != null) note { "choice: $kind sent as request $id" }
         plays.sent(choice, id)
+    }
+
+    /**
+     * What is said of a choice has changed. The words stay on the screen for a quarter of a minute
+     * at most, so a build made for trying the app out keeps them in the phone's log, for whoever
+     * looks later. The name of what was chosen is left out, and the helper's own words are kept.
+     */
+    private fun spoke() {
+        if (chatty) {
+            val play = plays.progress
+            if (play != notedPlay) {
+                notedPlay = play
+                Log.d(TAG, "choice, to play: ${words(play)}")
+            }
+            val next = nexts.progress
+            if (next != notedNext) {
+                notedNext = next
+                Log.d(TAG, "choice, to play next: ${words(next)}")
+            }
+        }
+        tell()
+    }
+
+    private fun words(progress: PlayWatch.Progress?): String =
+        if (progress == null) "no more is said" else "\"${progress.words}\"${if (progress.failed) ", as a warning" else ""}"
+
+    /** How the request for a choice ended, for the phone's log. */
+    private fun answer(outcome: Outcome): String = when (outcome) {
+        is Outcome.Done -> "accepted"
+        is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+        is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
     }
 
     private fun query() = SearchWatch.Query(
