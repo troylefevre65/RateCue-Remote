@@ -4,6 +4,7 @@ package org.ratecue.remote
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.transition.TransitionManager
 import android.view.LayoutInflater
@@ -60,6 +61,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
     private var artworkDrawnBack = false
+
+    /** What the picture's view was last given: a picture, the mark for there being none, or nothing. */
+    private var pictureGiven: Any? = Unit
 
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
@@ -231,8 +235,21 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         nothing.text = why
         nothing.visibility = if (why == null) View.GONE else View.VISIBLE
         artwork.visibility = if (why == null) View.VISIBLE else View.INVISIBLE
-        artwork.setImageBitmap(if (track == null) null else controller.artwork)
-        artwork.contentDescription = if (track == null) null else getString(R.string.artwork)
+        // A track the helper has no picture for has a mark that says so, and not an empty place.
+        val picture: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
+        if (picture != pictureGiven) {
+            pictureGiven = picture
+            when (picture) {
+                is Bitmap -> artwork.setImageBitmap(picture)
+                is Int -> artwork.setImageResource(picture)
+                else -> artwork.setImageBitmap(null)
+            }
+        }
+        artwork.contentDescription = when (picture) {
+            null -> null
+            is Bitmap -> getString(R.string.artwork)
+            else -> getString(R.string.artwork_none)
+        }
         // The picture draws back a little while its track does not play.
         val drawnBack = track != null && !isPlaying
         if (drawnBack != artworkDrawnBack) {

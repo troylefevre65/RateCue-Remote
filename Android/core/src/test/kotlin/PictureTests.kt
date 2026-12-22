@@ -62,9 +62,114 @@ class PictureTests {
     fun theNextTrackOfAnAlbumKeepsTheAlbumsPicture() {
         watch.track(takeFive)
         answer(timeOut)
-        // The picture is taken away for the new track, and shown again as soon as it is given.
-        assertEquals(Then.GOES, watch.track(blueRondo))
+        // The picture does not go between two tracks of an album. The helper is asked all the same.
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        assertEquals(blueRondo to 0, askings().last())
+        // The same picture, given for the new track, is not shown again.
+        assertFalse(answer(timeOut))
+    }
+
+    @Test
+    fun aTrackOfTheAlbumWithAPictureOfItsOwnIsShownThatOneWhenItComes() {
+        watch.track(takeFive)
+        answer(timeOut)
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        val itsOwn = 33
+        assertTrue(answer(itsOwn))
+        // Take Five again has the album's last picture until its own is given, and then its own.
+        assertEquals(Then.RETURNS, watch.track(takeFive))
         assertTrue(answer(timeOut))
+    }
+
+    @Test
+    fun wokenOnALaterTrackOfTheAlbumThePictureIsThereThoughTheHelperHasNone() {
+        watch.track(takeFive)
+        answer(timeOut)
+        // The phone sleeps: the connection goes, and comes back three tracks on.
+        assertEquals(Then.GOES, watch.track(null))
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        // The helper has no picture for a track that was playing before it was asked.
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[0])
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[1])
+        assertFalse(answer(null))
+        // The album's picture is on show, so the track is not asked about any more.
+        timer.pass(600_000)
+        assertEquals(listOf(takeFive to 0, blueRondo to 0, blueRondo to 1, blueRondo to 2), askings())
+        assertEquals(Then.STAYS, watch.track(blueRondo))
+    }
+
+    @Test
+    fun anAlbumOfTheSameNameByAnotherArtistDoesNotKeepThePicture() {
+        watch.track(takeFive)
+        answer(timeOut)
+        val another = PictureWatch.Of("track-5", "Time Out", "Somebody Else", "Time Out")
+        assertEquals(Then.GOES, watch.track(another))
+    }
+
+    @Test
+    fun tracksWithNoAlbumNamedDoNotShareAPicture() {
+        val one = PictureWatch.Of("track-6", "One", "Somebody", "")
+        val two = PictureWatch.Of("track-7", "Two", "Somebody", "")
+        watch.track(one)
+        answer(timeOut)
+        assertEquals(Then.GOES, watch.track(two))
+    }
+
+    @Test
+    fun aTrackTheHelperHasNoPictureForIsAskedAboutNowAndThenWhileItStays() {
+        watch.track(silver)
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[0])
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[1])
+        assertFalse(answer(null))
+        assertEquals(3, asked.size)
+        // Nothing sooner than the longer wait.
+        timer.pass(PictureWatch.LATER - 1)
+        assertEquals(3, asked.size)
+        timer.pass(1)
+        assertEquals(silver to 3, askings().last())
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.LATER)
+        assertEquals(silver to 4, askings().last())
+        // Music has come to have one. It is shown, and the asking ends.
+        assertTrue(answer(runWithThePack))
+        timer.pass(600_000)
+        assertEquals(5, asked.size)
+    }
+
+    @Test
+    fun aTrackThatNeverHasAPictureIsNotAskedAboutForEver() {
+        watch.track(silver)
+        repeat(60) {
+            assertFalse(answer(null))
+            timer.pass(PictureWatch.LATER)
+        }
+        assertEquals(PictureWatch.MOST, asked.size)
+        // A new connection begins the count again.
+        watch.track(null)
+        watch.anew()
+        assertEquals(Then.GOES, watch.track(silver))
+        assertEquals(silver to 0, askings().last())
+    }
+
+    @Test
+    fun aTrackWithNoPictureThatIsGoneForAMomentIsNotAskedAboutSooner() {
+        watch.track(silver)
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[0])
+        assertFalse(answer(null))
+        timer.pass(PictureWatch.AGAIN[1])
+        assertFalse(answer(null))
+        // The state comes without its track and with it again, as it does when Music is slow.
+        watch.track(null)
+        assertEquals(Then.GOES, watch.track(silver))
+        assertEquals(3, asked.size)
+        timer.pass(PictureWatch.LATER)
+        assertEquals(silver to 3, askings().last())
     }
 
     @Test
@@ -92,9 +197,9 @@ class PictureTests {
         val candyman = PictureWatch.Of("track-4", "You're Goin' Miss Your Candyman", "Terry Callier", "What Color Is Love")
         watch.track(candyman)
         assertFalse(answer(timeOut))
-        // Back on its own album it is shown at once.
-        watch.track(blueRondo)
-        assertTrue(answer(timeOut))
+        // Back on its own album it is there at once, before the helper has been heard.
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        assertFalse(answer(timeOut))
     }
 
     @Test

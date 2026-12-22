@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- For a track the helper has no picture for: two notes under one beam, faint, in the middle of
+     the picture's place. It says that there is no picture, where an empty place says nothing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillAlpha="0.4"
+        android:fillColor="?attr/remoteTextDim"
+        android:pathData="M41,28 L69,24 L69,60 L65,60 L65,32.6 L45,35.4 L45,64 L41,64 Z M27,64 a9,7 0 1,0 18,0 a9,7 0 1,0 -18,0 Z M51,60 a9,7 0 1,0 18,0 a9,7 0 1,0 -18,0 Z" />
+</vector>
