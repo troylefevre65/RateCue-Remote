@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The library, held upright: the three lists to choose from, the search field, what Apple Music is
+  searched for, the list itself, and at the foot the bar that says what is becoming of the last
+  choice and leads to Now Playing.
+
+  The keyboard lies over the foot of the screen and moves nothing, so the field and the first
+  results stay where they are while it is up. The screen can hold the focus itself, so that the
+  field does not take it unasked. It is not drawn as focused: with a keyboard attached, Android
+  would lay its mark for the focus over the whole screen.
+
+  layout-land has the same pieces side by side.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:defaultFocusHighlightEnabled="false"
+    android:fitsSystemWindows="true"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical"
+    tools:targetApi="o">
+
+    <TextView
+        android:id="@+id/link"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="center"
+        android:minHeight="40dp"
+        android:textColor="?attr/remoteTextDim"
+        android:textSize="14sp" />
+
+    <RadioGroup
+        android:id="@+id/places"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <RadioButton
+            android:id="@+id/place_apple_music"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/place_apple_music" />
+
+        <RadioButton
+            android:id="@+id/place_library"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/place_library" />
+
+        <RadioButton
+            android:id="@+id/place_playlists"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/place_playlists" />
+    </RadioGroup>
+
+    <FrameLayout
+        android:id="@+id/search_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp">
+
+        <!-- The keyboard's own key sends the search, and the field stays in sight with the phone on its side. -->
+        <EditText
+            android:id="@+id/search"
+            style="@style/Remote.Field"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/search_apple_music"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLength="200"
+            android:paddingEnd="52dp"
+            android:singleLine="true"
+            tools:ignore="RtlSymmetry" />
+
+        <ImageButton
+            android:id="@+id/search_clear"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search_clear"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_clear"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <RadioGroup
+        android:id="@+id/kinds"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_card"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <RadioButton
+            android:id="@+id/kind_songs"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="40dp"
+            android:text="@string/kind_songs" />
+
+        <RadioButton
+            android:id="@+id/kind_albums"
+            style="@style/Remote.Choice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="40dp"
+            android:text="@string/kind_albums" />
+    </RadioGroup>
+
+    <!-- What the list is waiting for, or why it is empty. -->
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:accessibilityLiveRegion="polite"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp"
+        android:textColor="?attr/remoteTextDim"
+        android:textSize="15sp" />
+
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fadeScrollbars="false" />
+
+    <include
+        layout="@layout/play_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="8dp" />
+</LinearLayout>

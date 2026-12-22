@@ -126,21 +126,40 @@ object Says {
 
     /**
      * Why a search, an album or the list of playlists has nothing to show, in the helper's words.
-     * With `searchLimited` the helper says how long to wait, and the search is then sent again.
+     * With `searchLimited` the helper says how long to wait, and the app then asks again by
+     * itself: `again` is what it does then, said after the helper's words.
      */
-    fun refused(error: RemoteError): String {
+    fun refused(error: RemoteError, again: String = SEARCHING_AGAIN): String {
         val wait = error.retryAfter
         if (error.code != Errors.SEARCH_LIMITED || wait == null || wait <= 0) return error.message
-        return error.message.trim().trimEnd('.') + ". Searching again in " + (if (wait == 1) "a second." else "$wait seconds.")
+        return error.message.trim().trimEnd('.') + ". $again in " + (if (wait == 1) "a second." else "$wait seconds.")
     }
+
+    const val SEARCHING_AGAIN = "Searching again"
+    const val ASKING_AGAIN = "Asking again"
+
+    /** Said while an answer is on its way. */
+    const val SEARCHING = "Searching…"
+    const val ASKING = "Asking the helper…"
+
+    /** Said of an answer that has no list in it, which no helper of this protocol gives. */
+    const val NO_LIST = "The helper's answer had no list in it."
+
+    /** What the place for results says before anything is searched for. */
+    fun toSearch(scope: SearchScope): String = when (scope) {
+        SearchScope.Catalog -> "Search Apple Music for songs or albums."
+        SearchScope.Library -> "Search the library on the Mac for songs."
+    }
+
+    const val NO_PLAYLISTS = "The library has no playlists of the listener's own."
 
     /** A request with no answer, where the screen has no result to show for it. */
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
 
-    /** What a search that found nothing says. */
-    fun nothingFound(text: String, scope: SearchScope): String = when (scope) {
-        SearchScope.Catalog -> "Apple Music has nothing for \"$text\"."
-        SearchScope.Library -> "The library has nothing for \"$text\"."
+    /** What a search that found nothing says: what was looked for, and where. The library is searched for songs. */
+    fun nothingFound(text: String, scope: SearchScope, kind: SearchKind): String = when (scope) {
+        SearchScope.Catalog -> "No ${if (kind == SearchKind.Albums) "albums" else "songs"} were found in Apple Music for \"$text\"."
+        SearchScope.Library -> "No songs were found in the library for \"$text\"."
     }
 
     /** How many tracks, in words: `1 track`, `7 tracks`. */

@@ -121,6 +121,15 @@ class PlayTests {
     }
 
     @Test
+    fun aChoiceSentBeforeTheConnectionWentIsNotSaidToHaveBeenUnasked() {
+        val choice = watch.choose("Take Five")
+        watch.sent(choice, 7)
+        // The session ends every request that waits when the connection goes.
+        watch.answered(choice, Outcome.Lost(connected = false))
+        assertEquals(PlayWatch.Progress("Take Five", Says.PLAY_LOST, failed = true, underWay = false), shown())
+    }
+
+    @Test
     fun aChoiceWithNoAnswerSaysSo() {
         val choice = watch.choose("Take Five")
         watch.sent(choice, 7)

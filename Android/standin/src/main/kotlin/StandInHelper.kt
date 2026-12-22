@@ -749,12 +749,15 @@ class StandInHelper(
     /** A `play` event, to the handset that asked and to no other. */
     private fun say(running: Run, stage: String, more: JsonObjectBuilder.() -> Unit = {}) {
         if (clients[running.client.socket] !== running.client) return
-        running.client.socket.send(buildJsonObject {
+        val event = buildJsonObject {
             put("type", "play")
             put("request", running.request)
             put("stage", stage)
             more()
-        }.toString())
+        }
+        running.client.socket.send(event.toString())
+        val about = listOfNotNull(event.whole("track")?.let { "track $it of ${event.whole("of")}" }, event.text("reason")).joinToString(", ")
+        log("Play ${running.request}: $stage${if (about.isEmpty()) "" else ", $about"}.")
     }
 
     /** The next step of a sequence, unless the turn has moved on by then. */

@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.TextView
+import org.ratecue.remote.core.Entry
+import org.ratecue.remote.core.EntryKind
+import org.ratecue.remote.core.RemoteState
+import org.ratecue.remote.core.Says
+
+/**
+ * The lines of a list: a search's results, an album's tracks, or the playlists. Each is shown as
+ * the helper gave it. A line carries no format: RateCue has one for what plays and for nothing else.
+ */
+class EntryAdapter(private val context: Context) : BaseAdapter() {
+    private class Row(view: View) {
+        val number: TextView = view.findViewById(R.id.row_number)
+        val title: TextView = view.findViewById(R.id.row_title)
+        val under: TextView = view.findViewById(R.id.row_under)
+        val beside: TextView = view.findViewById(R.id.row_beside)
+        val opens: View = view.findViewById(R.id.row_opens)
+    }
+
+    private var entries: List<Entry> = emptyList()
+
+    /** The album whose tracks these are, when they are an album's: each then has its number, and its artist only where it is another. */
+    private var ofAlbumBy: String? = null
+    private var discs = false
+    private var playing: RemoteState.Track? = null
+
+    /**
+     * Shows these lines. `ofAlbumBy` is the album's artist when they are an album's tracks, and
+     * `discs` is true when that album has more than one disc. `playing` is the track Music has,
+     * which is marked where it is among the lines.
+     */
+    fun show(entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String? = null, discs: Boolean = false) {
+        // The state comes once a second while Music plays, and a list is not drawn again for the same lines.
+        val mark = playing?.takeIf { now -> entries.any { isPlaying(it, now) } }
+        val marked = this.playing?.takeIf { now -> this.entries.any { isPlaying(it, now) } }
+        if (entries == this.entries && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
+            this.playing = playing
+            return
+        }
+        this.entries = entries
+        this.ofAlbumBy = ofAlbumBy
+        this.discs = discs
+        this.playing = playing
+        notifyDataSetChanged()
+    }
+
+    override fun getCount(): Int = entries.size
+
+    override fun getItem(position: Int): Entry = entries[position]
+
+    override fun getItemId(position: Int): Long = position.toLong()
+
+    // What Apple Music does not stream is listed, and is not to be tapped.
+    override fun areAllItemsEnabled(): Boolean = false
+
+    override fun isEnabled(position: Int): Boolean = entries[position].streamable
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_entry, parent, false).also { it.tag = Row(it) }
+        val row = view.tag as Row
+        val entry = entries[position]
+        val albumArtist = ofAlbumBy
+        val now = playing?.takeIf { isPlaying(entry, it) }
+
+        row.title.text = entry.title
+        row.title.setTextColor(context.color(if (now != null) R.attr.remoteAccent else R.attr.remoteText))
+
+        val number = entry.trackNumber?.takeIf { albumArtist != null }
+        row.number.text = when {
+            number == null -> ""
+            discs -> "${entry.discNumber ?: 1}-$number"
+            else -> number.toString()
+        }
+        row.number.visibility = if (albumArtist != null) View.VISIBLE else View.GONE
+
+        val under = when {
+            !entry.streamable -> Says.NOT_STREAMED
+            // On its own album a track's artist is said only where it is not the album's.
+            albumArtist != null -> entry.artist.takeIf { it.isNotBlank() && it != albumArtist }.orEmpty()
+            else -> Says.under(entry)
+        }
+        row.under.text = under
+        row.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE
+
+        row.beside.text = Says.beside(entry)
+        row.opens.visibility = if (entry.kind == EntryKind.Album) View.VISIBLE else View.GONE
+        view.alpha = if (entry.streamable) 1f else 0.5f
+
+        // Read out as one thing, and as the playing track where it is that.
+        val spoken = listOf(row.number.text, entry.title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        view.contentDescription = if (now != null) context.getString(R.string.row_playing, spoken) else spoken
+        return view
+    }
+
+    private companion object {
+        /**
+         * True when the line is the track Music has, by its title and its album as the helper gave
+         * both. It is a mark on a list and no more: where the two spell a name differently, the
+         * line is not marked.
+         */
+        fun isPlaying(entry: Entry, now: RemoteState.Track): Boolean =
+            entry.kind == EntryKind.Song && entry.title == now.title && entry.album == now.album
+    }
+}

@@ -67,6 +67,20 @@ fun Activity.dress() {
     }
 }
 
+/**
+ * Has the change of screen that was just asked for slide sideways. The screens lie side by side:
+ * the library, an album, Now Playing. So the way from Now Playing to the library is a way back,
+ * as in Apple's iTunes Remote, whose arrangement of screens this app follows.
+ */
+@Suppress("DEPRECATION") // Its successor came with Android 14, and this app runs from Android 6.
+fun Activity.slide(toTheRight: Boolean) {
+    if (toTheRight) {
+        overridePendingTransition(R.anim.in_from_right, R.anim.out_to_left)
+    } else {
+        overridePendingTransition(R.anim.in_from_left, R.anim.out_to_right)
+    }
+}
+
 /** One of the look's colors, such as `R.attr.remoteConfirmed`. */
 fun Context.color(attribute: Int): Int {
     val value = TypedValue()

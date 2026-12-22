@@ -146,12 +146,14 @@ class SearchTests {
 
     @Test
     fun whatIsSaidOfASearch() {
-        assertEquals("Apple Music has nothing for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog))
-        assertEquals("The library has nothing for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library))
+        assertEquals("No songs were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs))
+        assertEquals("No albums were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums))
+        assertEquals("No songs were found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs))
         val limited = RemoteError(Errors.SEARCH_LIMITED, "Too many searches in a short time.", retryAfter = 12)
         assertEquals("Too many searches in a short time. Searching again in 12 seconds.", Says.refused(limited))
         assertEquals("Too many searches in a short time. Searching again in a second.", Says.refused(limited.copy(retryAfter = 1)))
         assertEquals("Too many searches in a short time.", Says.refused(limited.copy(retryAfter = null)))
+        assertEquals("Too many searches in a short time. Asking again in 12 seconds.", Says.refused(limited, Says.ASKING_AGAIN))
         // Any other refusal is said in the helper's words as they came.
         assertEquals("Apple's search cannot be reached.", Says.refused(RemoteError(Errors.SEARCH_UNAVAILABLE, "Apple's search cannot be reached.")))
         assertEquals("The helper did not answer.", Says.unanswered(connected = true))

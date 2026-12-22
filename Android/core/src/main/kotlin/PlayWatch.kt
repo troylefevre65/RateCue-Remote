@@ -54,8 +54,15 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         when (outcome) {
             is Outcome.Done -> Unit
             is Outcome.Refused -> show(choice, outcome.error.message, failed = true, underWay = false)
-            is Outcome.Lost ->
-                show(choice, if (outcome.connected) Says.PLAY_NO_ANSWER else Says.PLAY_NOT_CONNECTED, failed = true, underWay = false)
+            is Outcome.Lost -> {
+                val words = when {
+                    outcome.connected -> Says.PLAY_NO_ANSWER
+                    // It was sent, and the connection went before the answer: the helper may have begun.
+                    request != null -> Says.PLAY_LOST
+                    else -> Says.PLAY_NOT_CONNECTED
+                }
+                show(choice, words, failed = true, underWay = false)
+            }
         }
     }
 

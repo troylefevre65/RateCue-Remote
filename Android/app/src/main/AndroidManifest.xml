@@ -55,5 +55,17 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings" />
+
+        <!-- The keyboard lies over the foot of the screen and moves nothing: the field and the first results stay in sight. -->
+        <activity
+            android:name=".LibraryActivity"
+            android:exported="false"
+            android:label="@string/library_title"
+            android:windowSoftInputMode="stateHidden|adjustNothing" />
+
+        <activity
+            android:name=".AlbumActivity"
+            android:exported="false"
+            android:label="@string/album_title" />
     </application>
 </manifest>

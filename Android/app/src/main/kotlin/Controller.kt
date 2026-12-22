@@ -10,11 +10,23 @@ import android.net.Network
 import android.net.NetworkRequest
 import android.util.Base64
 import android.util.Log
+import org.ratecue.remote.core.AlbumListing
+import org.ratecue.remote.core.Entry
+import org.ratecue.remote.core.EntryKind
+import org.ratecue.remote.core.Errors
+import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PictureWatch
+import org.ratecue.remote.core.PlayEvent
+import org.ratecue.remote.core.PlayWatch
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
+import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.SearchKind
+import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
 import org.ratecue.remote.core.Timer
@@ -26,9 +38,10 @@ import org.ratecue.remote.link.Endpoint
 import org.ratecue.remote.link.HelperLine
 
 /**
- * What every screen shows: the pairing, the connection to the helper, the state it last sent, and
- * the picture of the playing track. The screens watch it and ask it to do things. None of them
- * talks to the helper itself.
+ * What every screen shows: the pairing, the connection to the helper, the state it last sent, the
+ * picture of the playing track, and what the listener is choosing from: a search's results, an
+ * album, the playlists. The screens watch it and ask it to do things. None of them talks to the
+ * helper itself.
  *
  * It is connected only while a screen of the app is on show. A remote that is not being looked at
  * holds no connection, and the helper then asks Music nothing.
@@ -39,6 +52,27 @@ class Controller(private val context: Context) : Session.Listener {
     fun interface Watcher {
         /** Something a screen shows has changed. */
         fun changed()
+    }
+
+    /** The three lists the library screen has. */
+    enum class Place { AppleMusic, Library, Playlists }
+
+    /** An album the listener opened: the result it was opened from, and its tracks once the helper has listed them. */
+    class Opened(val entry: Entry) {
+        var listing: AlbumListing? = null
+            internal set
+
+        /** True while the helper is asked for the tracks. */
+        var asking = false
+            internal set
+
+        /** Why there are no tracks to show. */
+        var said: String? = null
+            internal set
+
+        /** True when [said] tells of something that went wrong. */
+        var failed = false
+            internal set
     }
 
     val timer = MainTimer()
@@ -92,6 +126,67 @@ class Controller(private val context: Context) : Session.Listener {
      * album has come, and it is shown again without a wait.
      */
     private var lastPicture: Bitmap? = null
+
+    // What the listener is choosing from. It is kept here and not in a screen, so that it is still
+    // there when the phone has been turned, has slept, or has been to Now Playing and back.
+
+    /** Which list the library screen has in front. */
+    var place = Place.AppleMusic
+        private set
+
+    /** The words in the search field. */
+    var sought = ""
+        private set
+
+    /** What Apple Music is searched for. The library is searched for songs only. */
+    var kind = SearchKind.Songs
+        private set
+
+    /** What the search found. Null when nothing is searched for, and until an answer has come. */
+    var found: List<Entry>? = null
+        private set
+
+    /** Why the search has nothing to show, when it has nothing. */
+    var searchSaid: String? = null
+        private set
+
+    /** True when [searchSaid] tells of something that went wrong, and not of a search that found nothing. */
+    var searchFailed = false
+        private set
+
+    /** True while a search is on its way, or waits to be sent. */
+    val searching: Boolean get() = searchUnderWay || searches.waiting
+
+    /** The listener's own playlists. Null until the helper has listed them. */
+    var playlists: List<Entry>? = null
+        private set
+
+    var playlistsAsking = false
+        private set
+
+    var playlistsSaid: String? = null
+        private set
+
+    var playlistsFailed = false
+        private set
+
+    /** The album the listener last opened. */
+    var album: Opened? = null
+        private set
+
+    /** What the helper says of the listener's last choice, while it happens and for a moment after. */
+    val progress: PlayWatch.Progress? get() = plays.progress
+
+    private val searches = SearchWatch(timer, ::search)
+    private val plays = PlayWatch(timer, ::tell)
+    private var searchUnderWay = false
+
+    /** What the results in [found] were searched for. */
+    private var foundFor: SearchWatch.Query? = null
+    private var albumAgain: Timer.Pending? = null
+
+    /** How many of the screens that choose what to play are on show. Nothing is searched for behind Now Playing. */
+    private var choosing = 0
 
     /** True in a build made for trying the app out. Such a build says in the phone's own log what it did about pictures. */
     private val chatty = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -150,6 +245,8 @@ class Controller(private val context: Context) : Session.Listener {
         if (!vault.keep(made)) return false
         pairing = made
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
+        // What was found at another helper is not this one's to play.
+        putAwayTheLibrary()
         if (running) session.start(made.token)
         tell()
         return true
@@ -162,6 +259,7 @@ class Controller(private val context: Context) : Session.Listener {
         pairing = null
         whereabouts = null
         address = null
+        putAwayTheLibrary()
         tell()
     }
 
@@ -174,6 +272,279 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Where the playing track is now, worked out from when the helper read it. */
     fun position(): Double? = state?.positionAt(timer.tick(), session.clock)
+
+    // MARK: Choosing what to play
+
+    /** The library screen has come on show. The playlists may have changed at the Mac, so they are asked for again. */
+    fun libraryShown() {
+        choosing += 1
+        if (place == Place.Playlists) wantPlaylists() else look(submitted = true)
+    }
+
+    /** The album screen has come on show. Tracks that never came are asked for again. */
+    fun albumShown() {
+        choosing += 1
+        listAgain()
+    }
+
+    /** The library screen or the album screen has gone. */
+    fun choosingHidden() {
+        choosing -= 1
+    }
+
+    /** The listener chose one of the three lists. */
+    fun go(to: Place) {
+        if (to == place) return
+        place = to
+        if (to == Place.Playlists) wantPlaylists() else look(submitted = true)
+        tell()
+    }
+
+    /** The words in the search field changed. The search goes out when typing has paused. */
+    fun typed(text: String) {
+        if (text == sought) return
+        sought = text
+        look(submitted = false)
+    }
+
+    /** The listener submitted the search field. The search goes out now. */
+    fun submitted(text: String) {
+        sought = text
+        look(submitted = true)
+    }
+
+    /** The listener chose what Apple Music is searched for: songs or albums. */
+    fun choose(kind: SearchKind) {
+        if (kind == this.kind) return
+        this.kind = kind
+        look(submitted = true)
+    }
+
+    /**
+     * Searches Apple Music for an artist's albums, by the artist's name. The protocol has no list
+     * of an artist's albums, and Apple's search finds albums by whose they are.
+     */
+    fun albumsBy(artist: String) {
+        place = Place.AppleMusic
+        kind = SearchKind.Albums
+        sought = artist
+        look(submitted = true)
+    }
+
+    /** Opens an album from a result, and asks the helper for its tracks. */
+    fun open(entry: Entry) {
+        if (entry.kind != EntryKind.Album) return
+        albumAgain?.cancel()
+        albumAgain = null
+        val opened = Opened(entry)
+        album = opened
+        list(opened)
+    }
+
+    /** Asks again for the list in front: the playlists afresh, and a search that came to nothing. A search that was answered is left as it is. */
+    fun again() {
+        if (place == Place.Playlists) wantPlaylists() else look(submitted = true)
+    }
+
+    /** Asks for the open album's tracks again, when there are none to show. */
+    fun listAgain() {
+        val opened = album ?: return
+        if (opened.listing == null) list(opened)
+    }
+
+    /** Plays a song or a playlist. What Apple Music does not stream is not asked for: the helper does not play it. */
+    fun play(entry: Entry) {
+        if (entry.streamable) choose(entry.title, entry.item)
+    }
+
+    /** Plays an album from its first track. */
+    fun play(album: AlbumListing) = choose(album.title, album.item)
+
+    /** Puts away what is said of the last choice, once it has ended. */
+    fun putAway() = plays.dismiss()
+
+    private fun choose(title: String, item: ItemReference) {
+        val choice = plays.choose(title)
+        val id = session.request(Request.Play(item)) { plays.answered(choice, it) }
+        plays.sent(choice, id)
+    }
+
+    private fun query() = SearchWatch.Query(
+        text = sought,
+        scope = if (place == Place.Library) SearchScope.Library else SearchScope.Catalog,
+        kind = if (place == Place.Library) SearchKind.Songs else kind,
+    )
+
+    /** Has the search field's words searched for, where the list in front is one that is searched. */
+    private fun look(submitted: Boolean) {
+        if (place == Place.Playlists) return
+        val query = query()
+        val wanted = if (submitted) searches.submitted(query) else searches.typed(query)
+        val shown = foundFor
+        if (!wanted) {
+            // Too little to search for: what was found for more is no longer wanted.
+            found = null
+            foundFor = null
+            searchSays(null)
+            searchUnderWay = false
+        } else if (shown != null && (shown.scope != query.scope || shown.kind != query.kind)) {
+            // What Apple Music has is not shown as what the library has, nor songs as albums.
+            found = null
+            foundFor = null
+            searchSays(null)
+        }
+        tell()
+    }
+
+    /** Sends a search. [SearchWatch] says when to, and whether the answer still counts. */
+    private fun search(asking: SearchWatch.Asking) {
+        val query = asking.query
+        searchUnderWay = true
+        searchSays(null)
+        session.request(Request.Search(query.text, query.scope, query.kind, MOST_RESULTS)) { outcome ->
+            if (!searches.counts(asking)) return@request
+            searchUnderWay = false
+            found = null
+            foundFor = null
+            when (outcome) {
+                is Outcome.Done -> {
+                    val results = outcome.reply.results
+                    if (results == null) {
+                        searches.failed(asking)
+                        searchSays(Says.NO_LIST, failed = true)
+                    } else {
+                        found = results
+                        foundFor = query
+                        searchSays(if (results.isEmpty()) Says.nothingFound(query.text, query.scope, query.kind) else null)
+                    }
+                }
+                is Outcome.Refused -> {
+                    searchSays(Says.refused(outcome.error), failed = true)
+                    // Told to wait, the search is sent again when the wait is over.
+                    if (outcome.error.code == Errors.SEARCH_LIMITED) searches.limited(asking, outcome.error.retryAfter) else searches.failed(asking)
+                }
+                is Outcome.Lost -> {
+                    searches.failed(asking)
+                    searchSays(Says.unanswered(outcome.connected), failed = true)
+                }
+            }
+            tell()
+        }
+        tell()
+    }
+
+    /** What the search says of itself. */
+    private fun searchSays(words: String?, failed: Boolean = false) {
+        searchSaid = words
+        searchFailed = failed
+    }
+
+    /** Asks for the playlists. The ones on show stay until the answer has come. */
+    private fun wantPlaylists() {
+        if (playlistsAsking) return
+        playlistsAsking = true
+        playlistsSaid = null
+        playlistsFailed = false
+        session.request(Request.Playlists) { outcome ->
+            playlistsAsking = false
+            playlistsFailed = outcome !is Outcome.Done || outcome.reply.playlists == null
+            when (outcome) {
+                is Outcome.Done -> {
+                    val listed = outcome.reply.playlists
+                    playlists = listed
+                    playlistsSaid = when {
+                        listed == null -> Says.NO_LIST
+                        listed.isEmpty() -> Says.NO_PLAYLISTS
+                        else -> null
+                    }
+                }
+                is Outcome.Refused -> playlistsSaid = Says.refused(outcome.error)
+                is Outcome.Lost -> playlistsSaid = Says.unanswered(outcome.connected)
+            }
+            tell()
+        }
+        tell()
+    }
+
+    private fun list(opened: Opened) {
+        if (opened.asking) return
+        opened.asking = true
+        opened.said = null
+        opened.failed = false
+        session.request(Request.Album(opened.entry.item)) { outcome ->
+            opened.asking = false
+            opened.failed = outcome !is Outcome.Done || outcome.reply.album == null
+            when (outcome) {
+                is Outcome.Done -> {
+                    opened.listing = outcome.reply.album
+                    if (opened.listing == null) opened.said = Says.NO_LIST
+                }
+                is Outcome.Refused -> {
+                    opened.said = Says.refused(outcome.error, Says.ASKING_AGAIN)
+                    // The helper looks an album up at Apple's search service, and is held to the same limit there.
+                    val wait = outcome.error.retryAfter
+                    if (outcome.error.code == Errors.SEARCH_LIMITED && wait != null && wait > 0 && album === opened) {
+                        albumAgain?.cancel()
+                        albumAgain = timer.after(wait.coerceAtMost(SearchWatch.LONGEST_WAIT) * 1_000L) {
+                            albumAgain = null
+                            if (album === opened && opened.listing == null) list(opened)
+                        }
+                    }
+                }
+                is Outcome.Lost -> opened.said = Says.unanswered(outcome.connected)
+            }
+            if (album === opened) tell()
+        }
+        if (album === opened) tell()
+    }
+
+    /** Connected again: what a screen on show asked for and never got is asked for again. */
+    private fun resume() {
+        if (choosing <= 0) return
+        when {
+            place == Place.Playlists -> if (playlists == null) wantPlaylists()
+            found == null && !searching -> look(submitted = true)
+        }
+        album?.let { if (it.listing == null) list(it) }
+    }
+
+    /**
+     * Music was not there to ask, and now is. The library and the playlists are Music's to give, so
+     * one of them that was refused is asked for again, and what was said of the refusal goes with
+     * the answer. Apple Music is searched without Music.
+     */
+    private fun musicIsBack() {
+        if (choosing <= 0) return
+        when (place) {
+            Place.Playlists -> if (playlistsFailed) wantPlaylists()
+            Place.Library -> if (searchFailed) look(submitted = true)
+            Place.AppleMusic -> Unit
+        }
+    }
+
+    /** True when the helper's state has Music open, allowed to it, and answering. */
+    private fun hasMusic(state: RemoteState?): Boolean =
+        state != null && state.music.running && state.music.allowed && !state.says(Notices.MUSIC_NOT_ANSWERING)
+
+    private fun putAwayTheLibrary() {
+        searches.forget()
+        searchUnderWay = false
+        sought = ""
+        found = null
+        foundFor = null
+        searchSays(null)
+        playlists = null
+        playlistsSaid = null
+        playlistsFailed = false
+        albumAgain?.cancel()
+        albumAgain = null
+        album = null
+    }
+
+    override fun played(event: PlayEvent) {
+        note { "play: request ${event.request}, ${event.stage}${event.reason?.let { ", $it" }.orEmpty()}" }
+        plays.event(event)
+    }
 
     /** A connection of its own for a pairing, which never shares the session's. */
     fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post)
@@ -224,13 +595,19 @@ class Controller(private val context: Context) : Session.Listener {
                 vault.moved(reached.host, reached.port)
                 pairing = paired.copy(host = reached.host, port = reached.port)
             }
+            resume()
+        } else {
+            // A play sequence under way is never heard of again on another connection.
+            plays.lost()
         }
         tell()
     }
 
     override fun stateChanged(state: RemoteState?) {
+        val had = hasMusic(this.state)
         this.state = state
         picture()
+        if (!had && hasMusic(state)) musicIsBack()
         tell()
     }
 
@@ -302,5 +679,8 @@ class Controller(private val context: Context) : Session.Listener {
         /** Long enough for one screen to give way to another, or for the phone to be turned. */
         const val LEAVE_AFTER = 1_500L
         const val SAID_FOR = 7_000L
+
+        /** How many results a search is asked for: the most the helper gives. */
+        const val MOST_RESULTS = 50
     }
 }
