@@ -579,7 +579,7 @@ Not done:
 
 Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.
 
-**The app's half is written, and the helper's is not.** A playlist's screen has a second button, Shuffle, beside the one that plays it from its top. It sends the helper a request of its own. The helper has no such request, and nothing under `Helper/` speaks of shuffle. A request it does not know it answers with `badRequest` and sends Music nothing, as it answered `playNext` from the phone that day, and the app then says "The helper on the Mac does not have Shuffle yet. Nothing was changed." That was seen against the stand-in. The build with the button is on the phone since that afternoon, and the button has not been tapped there.
+**The app's half is written, and the helper's is not.** A playlist's screen has a second button, Shuffle, beside the one that plays it from its top. It sends the helper a request of its own. The helper has no such request, and nothing under `Helper/` speaks of shuffle. A request it does not know it answers with `badRequest` and sends Music nothing, as it answered `playNext` from the phone that day, and the app then says "The helper on the Mac does not have Shuffle yet. Nothing was changed." That was seen against the stand-in. The build with the button is on the phone since that afternoon, and the owner tapped it there: nothing at the Mac was changed, and the words were looked for too late to be seen.
 
 **Unlike Play next, this is within Music's scripting.** The dictionary has `shuffle enabled`, which [what this rests on](#what-this-rests-on) lists, and [the protocol](PROTOCOL.md) names shuffle among what is simple to add. The helper's half needs no second way into Music. It begins with a trial at a Mac, because nobody has yet seen, for this project, what Music does when it is told to play a playlist with its shuffle on. The PC the app is built on has no Music.
 
@@ -641,18 +641,23 @@ Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a
 **On the phone,** the same afternoon:
 
 - **The build with the button was put on the phone over USB at 16:06 by the phone's clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there.
-- **The phone was left asleep.** Nothing was tapped, and a playlist's screen was not looked at there.
+- **The phone was left asleep,** and nothing was tapped from the PC, then or after.
+- **The owner opened the app at 16:10 and tapped Shuffle,** on a playlist of 19 tracks. The app had connected in under a second, with the pairing it kept. The PC read the screen 26 seconds after the last touch: the playlist's name and its count, and the two buttons side by side, each with its words on one line, in the dark look. The bar at the foot named the track that played, and had no words of a choice. Such words stay a quarter of a minute, and had gone.
+- **Nothing was changed at the Mac.** The app's log has every `play` event the helper sends, and had none. The track that played when the app connected was the one in the bar 40 seconds later. That is what a helper without the request leaves. What the app said of it was not seen, and that build's log kept nothing of an answer.
+- **The build that keeps a choice's words in its log was put on the phone at 16:23,** at the owner's word. The file on the phone was compared with the one built, and the file that holds the pairing was still there. The app was open on Now Playing then, and the install closed it.
 
 **Found by running it, and changed:**
 
 - **What was said of a track asked to play next lay over a new choice.** With the words for a helper without Play next still in the bar, Shuffle was tapped while the stand-in's Music was not open. The bar kept the old words, and why the playlist did not play was not seen. A choice now puts away what was said of a track to play next, once that has ended. It was so for any choice since Play next was written, and this was the first time it was seen.
+- **What the bar said of a choice had gone before it was looked at.** That was so on the phone for the owner's first tap on Play next, and again for Shuffle: the words stay a quarter of a minute, and the PC is asked to look after the tap. A build made for trying the app out now keeps in the phone's log what was asked for, how the helper answered, and each of the words with its time. The name of what was chosen is left out. It was seen on the emulator of Android 17 against the stand-in, for Shuffle and for Play next, each taken and each refused by a helper without it. That build is on the phone since 16:23 that day.
 
 **For the owner to say:** whether the helper may turn Music's shuffle off before every play that was not asked for shuffled. That keeps a playlist in its own order, as the specification has it, and it undoes a shuffle that was turned on at the Mac.
 
 Not done:
 
 - **The helper's half,** and the trial at a Mac it begins with.
-- **Shuffle tapped on the phone.** The build with the button is there, and the button has not been seen or tapped there. Against the helper as it is, the phone would show the words for a helper that does not have the request.
+- **The words for a helper without Shuffle, seen on the phone.** The owner tapped Shuffle there and nothing was changed at the Mac. The look came too late for the words.
+- **A choice on the phone read from that log.** The build that keeps a choice's words is there, and nothing had been chosen with it when this was written.
 - **A mark on Now Playing that Music shuffles,** and a way to turn it off there. The state does not say it.
 - **An album shuffled, or the library's songs.** The owner asked for playlists.
 - **Repeat,** which Music's dictionary has beside shuffle.
