@@ -119,7 +119,7 @@ On the same phone over Wi-Fi, against the real helper on the Hi-Fi Mac, on Dec 2
 
 - **Before the phone was tried, the helper was looked at from the PC** as a handset with no pairing would see it. It was announced by Bonjour as "Hi-Fi Mac mini", with the first sixteen digits of its certificate's SHA-256. It took a TLS 1.2 handshake, which is all Android 7.0 has, accepted the subprotocol, and refused a hello with no token in its own words.
 - **The phone found the helper by Bonjour.** The pairing screen listed "Hi-Fi Mac mini" with its address, by itself.
-- **Paired,** by the owner with the Mac and the phone in hand. The app keeps the helper's address, its name and the SHA-256 of its certificate, which is the one the helper showed the PC.
+- **Paired by the QR code,** by the owner with the Mac and the phone in hand: the phone's camera read the code the helper draws in a terminal. The app keeps the helper's address, its name and the SHA-256 of its certificate, which is the one the helper showed the PC.
 - **Connected,** with the phone's connection seen open to the helper's port on the Mac.
 - **Now Playing showed the Mac's own track:** its title, artist and album, its picture from Music, its length, and the device's format from RateCue, 176.4 kHz / 24-bit. Music was paused, and the app said in its words that RateCue gives a format while a track plays.
 - **A track playing,** after the owner tapped play on the phone: its names and picture, the format in green with "Confirmed by Music's decoder", the next track's format marked as queued, the device's format, and the pause mark. The position went from 2:22 to 3:36 in 74 seconds by the PC's clock.
@@ -155,7 +155,7 @@ Not tried yet:
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
 - **Against the real helper:** pause, next, back and a new position, each watched from the phone to the Mac; the notices; each piece away; and the helper stopped and found again. The owner tapped play and the Mac played. Nothing else of the transport was watched.
 - **The picture's rule at work on the phone.** It is tested. On the phone, since it was written, the stale picture has come only as the first after the app started, which the rule cannot tell, and the build that asks less has been watched for under a minute, with Music paused.
-- **Which way the phone paired with the real helper,** by the QR code the helper draws in a terminal or by the typed code with the check number, was not noted. One of the two is still untried with it.
+- **The typed code with the real helper.** The phone paired with it by the QR code. The typed code with the check number has met the stand-in only, on emulators.
 - **A code read with the phone on its side.** The scanner's arrangement for that was seen on the phone with the camera's picture in it. Nobody noted how the phone was held for the pairing after it.
 - **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
 - **Bonjour:** finding the helper again at a new address. The phone has found it for the pairing screen's list.
