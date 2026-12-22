@@ -125,7 +125,7 @@ sh Packaging/build-helper.sh
 sh Packaging/install.sh
 ```
 
-The certificate and the paired remotes are kept, so nothing has to pair again. Signed with the same identity, the helper was updated twice on Dec 22 and macOS did not ask its questions again.
+The certificate and the paired remotes are kept, so nothing has to pair again. Signed with the same identity, the helper was updated three times on Dec 22 and macOS did not ask its questions again.
 
 ## Removing
 
