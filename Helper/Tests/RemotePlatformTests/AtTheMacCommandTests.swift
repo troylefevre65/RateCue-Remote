@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Testing
+@testable import RemoteCore
+@testable import RemotePlatform
+import RemoteTestSupport
+
+/// The helper's own command as a program at the Mac runs it, with `--json`: the command the package
+/// builds, in a home folder of its own, asking a helper that has a stand-in for Music.
+@Suite struct AtTheMacCommandTests {
+    /// A home folder in which a test helper stands as the one that runs for the account.
+    final class Home {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-home-\(UUID().uuidString)")
+        var kept: URL { folder.appendingPathComponent("Library/Application Support/RateCueRemote") }
+
+        deinit { try? FileManager.default.removeItem(at: folder) }
+
+        /// Writes what a running helper writes: where it listens, its token and certificate, the
+        /// lock that says it runs, and its handsets whenever they change.
+        func stand(_ rig: Rig) throws {
+            try HelperFile(port: rig.port, token: Rig.token, certificate: Rig.identity.fingerprint)
+                .write(to: kept.appendingPathComponent("helper.json"))
+            #expect(try HelperFile.takeLock(in: kept))
+            let handsets = kept.appendingPathComponent("handsets.json")
+            rig.serverQueue.sync { rig.server.handsetsChanged = { try? HandsetFile.write($0, to: handsets) } }
+        }
+
+        /// The command, started with this folder as its home. Nil when the package has not built it.
+        func command(_ arguments: [String]) -> Process? {
+            guard let program = AtTheMacCommandTests.program else { return nil }
+            let process = Process()
+            process.executableURL = program
+            process.arguments = arguments
+            process.environment = ["CFFIXED_USER_HOME": folder.path]
+            process.standardOutput = Pipe()
+            process.standardError = FileHandle.nullDevice
+            return process
+        }
+
+        /// Runs the command to its end: how it ended, and the JSON object on each line it printed.
+        func run(_ arguments: [String]) throws -> (status: Int32, lines: [[String: Any]]) {
+            let process = try #require(command(arguments), "the package has not built ratecue-remote-helper")
+            try process.run()
+            let output = (process.standardOutput as? Pipe)?.fileHandleForReading.readDataToEndOfFile() ?? Data()
+            process.waitUntilExit()
+            let lines = try String(decoding: output, as: UTF8.self).split(separator: "\n").map { try AtTheMacCommandTests.object($0) }
+            return (process.terminationStatus, lines)
+        }
+    }
+
+    /// `ratecue-remote-helper` as the package built it, which stands beside the tests' bundle.
+    static let program: URL? = {
+        let beside = Bundle.allBundles.filter { $0.bundlePath.hasSuffix(".xctest") }.map { $0.bundleURL.deletingLastPathComponent() }
+        // Without a bundle to go by: the build folder of the package this file is in.
+        let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return (beside + [package.appendingPathComponent(".build/debug")])
+            .map { $0.appendingPathComponent("ratecue-remote-helper") }
+            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }()
+
+    static func object(_ line: some StringProtocol) throws -> [String: Any] {
+        try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], "not a JSON object: \(line)")
+    }
+
+    /// The lines a running command has printed so far, read as they come.
+    final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var text = ""
+
+        init(_ process: Process) {
+            guard let handle = (process.standardOutput as? Pipe)?.fileHandleForReading else { return }
+            Thread.detachNewThread { [self] in
+                while true {
+                    let data = handle.availableData
+                    if data.isEmpty { return }
+                    lock.lock()
+                    text += String(decoding: data, as: UTF8.self)
+                    lock.unlock()
+                }
+            }
+        }
+
+        /// The complete lines so far, once there are `count` of them or five seconds have passed.
+        func first(_ count: Int) -> [String] {
+            var lines: [String] = []
+            for _ in 0..<100 {
+                lock.lock()
+                lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
+                lock.unlock()
+                if lines.count >= count { break }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            return lines
+        }
+    }
+
+    @Test func aPairingIsPrintedWhenItOpensAndAgainWhenAHandsetHasPaired() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+
+        let pair = try #require(home.command(["pair", "--json"]), "the package has not built ratecue-remote-helper")
+        let printed = Lines(pair)
+        try pair.run()
+        defer { if pair.isRunning { pair.terminate() } }
+
+        // The first line comes at once, while the command goes on waiting: a program that shows the
+        // pairing has it to show for the whole two minutes.
+        let opening = try #require(printed.first(1).first)
+        #expect(pair.isRunning)
+        let opened = try Self.object(opening)
+        #expect(opened["interface"] as? Int == AtTheMac.interface)
+        let pairing = try #require(opened["pairing"] as? [String: Any])
+        let code = try #require(pairing["code"] as? String)
+        #expect(PairingWindow.isCode(code))
+        #expect(pairing["check"] as? String == Fingerprint.checkNumber(forCertificate: Rig.identity.fingerprint))
+        #expect(pairing["seconds"] as? Int == Int(PairingWindow.lifetime))
+        #expect(Set(pairing.keys).subtracting(["link"]) == ["code", "check", "seconds"])
+        // There is a link when this Mac has an address on a home network, and it is one a handset reads.
+        if let link = pairing["link"] as? String {
+            #expect(PairingLink(text: link)?.certificate == Rig.identity.fingerprint)
+        }
+
+        // A handset pairs by the typed code, and the command says which handset and ends.
+        let handset = rig.connection()
+        defer { handset.close() }
+        let token = try handset.request(["type": "pair", "code": code, "name": "Living room remote"])["token"] as? String
+        #expect(token?.count == 64)
+        let lines = printed.first(2)
+        #expect(lines.count == 2)
+        let ending = try Self.object(lines.last ?? "")
+        let paired = try #require(ending["paired"] as? [String: Any])
+        #expect(paired["name"] as? String == "Living room remote")
+        let id = try #require(paired["id"] as? String)
+        #expect(Set(paired.keys) == ["id", "name"])
+        pair.waitUntilExit()
+        #expect(pair.terminationStatus == 0)
+        // Nothing a handset could use is printed.
+        #expect(!lines.joined().contains(token ?? "no token"))
+
+        // The same handset in the list, with the four fields and no more.
+        let listed = try home.run(["handsets", "--json"])
+        #expect(listed.status == 0)
+        let list = try #require(listed.lines.first?["handsets"] as? [[String: Any]])
+        #expect(list.count == 1)
+        #expect(list.first?["id"] as? String == id)
+        #expect(list.first?["name"] as? String == "Living room remote")
+        #expect(list.first?["connected"] is Bool)
+        #expect(Set(list.first?.keys.map { $0 } ?? []) == ["id", "name", "pairedAt", "connected"])
+
+        let status = try home.run(["status", "--json"])
+        #expect(status.status == 0)
+        #expect(status.lines.first?["running"] as? Bool == true)
+        #expect(status.lines.first?["port"] as? Int == Int(rig.port))
+        #expect(status.lines.first?["processIdentifier"] as? Int == Int(ProcessInfo.processInfo.processIdentifier))
+        #expect(status.lines.first?["handsets"] as? Int == 1)
+        #expect(status.lines.first?["version"] as? String == RemoteServer.helperVersion)
+
+        // Removing one that is not there fails in words. Removing the one that is there says which.
+        let nobody = try home.run(["forget", "nobody", "--json"])
+        #expect(nobody.status == 1)
+        #expect(nobody.lines.first?["error"] is String)
+        #expect(nobody.lines.first?["interface"] as? Int == AtTheMac.interface)
+        let removed = try home.run(["forget", id, "--json"])
+        #expect(removed.status == 0)
+        #expect(removed.lines.first?["removed"] as? String == id)
+        let left = try home.run(["handsets", "--json"])
+        #expect((left.lines.first?["handsets"] as? [[String: Any]])?.isEmpty == true)
+        let after = try home.run(["status", "--json"])
+        #expect(after.lines.first?["handsets"] as? Int == 0)
+        // Every command printed one line, and Music was sent nothing.
+        for result in [listed, status, nobody, removed] { #expect(result.lines.count == 1) }
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func withNoHelperRunningStatusStillAnswersAndTheRestSayWhy() throws {
+        let home = Home()
+        let status = try home.run(["status", "--json"])
+        #expect(status.status == 0)
+        #expect(status.lines.count == 1)
+        #expect(status.lines.first?["running"] as? Bool == false)
+        #expect(status.lines.first?["handsets"] as? Int == 0)
+        #expect(status.lines.first?["interface"] as? Int == AtTheMac.interface)
+        #expect(status.lines.first?["port"] == nil)
+        for arguments in [["handsets", "--json"], ["pair", "--json"], ["forget", "5a1b2c3d", "--json"], ["forget", "--json"]] {
+            let refused = try home.run(arguments)
+            #expect(refused.status == 1)
+            #expect(refused.lines.count == 1)
+            #expect(refused.lines.first?["error"] is String)
+            #expect(refused.lines.first?["interface"] as? Int == AtTheMac.interface)
+        }
+        // `--json` is taken wherever it stands among the arguments.
+        let before = try home.run(["forget", "--json", "5a1b2c3d"])
+        #expect(before.status == 1)
+        #expect(before.lines.first?["error"] is String)
+    }
+}

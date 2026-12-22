@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Testing
+@testable import RemoteCore
+
+/// What the helper's own commands print with `--json`, for a program at the Mac that manages it.
+@Suite struct AtTheMacTests {
+    func read(_ line: String) throws -> [String: Any] {
+        #expect(!line.contains("\n"))
+        return try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+    }
+
+    @Test func statusSaysWhetherTheHelperRunsAndHowManyHandsetsItHas() throws {
+        let running = try read(AtTheMac.status(version: "0.2.0", running: (processIdentifier: 4_242, port: 47_826), handsets: 2))
+        #expect(running["interface"] as? Int == 1)
+        #expect(running["running"] as? Bool == true)
+        #expect(running["version"] as? String == "0.2.0")
+        #expect(running["processIdentifier"] as? Int == 4_242)
+        #expect(running["port"] as? Int == 47_826)
+        #expect(running["handsets"] as? Int == 2)
+
+        // A helper that is not running still says what it kept.
+        let stopped = try read(AtTheMac.status(version: "0.2.0", running: nil, handsets: 2))
+        #expect(stopped["running"] as? Bool == false)
+        #expect(stopped["handsets"] as? Int == 2)
+        #expect(stopped["port"] == nil)
+        #expect(stopped["processIdentifier"] == nil)
+    }
+
+    @Test func handsetsAreListedWithWhatTheHelperSaysOfEach() throws {
+        let line = AtTheMac.handsets([
+            ["id": "5a1b2c3d", "name": "Living room remote", "pairedAt": "2026-12-22T16:13:19.000Z", "connected": true, "token": "not to be printed"]
+        ])
+        let list = try #require(try read(line)["handsets"] as? [[String: Any]])
+        #expect(list.count == 1)
+        #expect(list[0]["id"] as? String == "5a1b2c3d")
+        #expect(list[0]["name"] as? String == "Living room remote")
+        #expect(list[0]["pairedAt"] as? String == "2026-12-22T16:13:19.000Z")
+        #expect(list[0]["connected"] as? Bool == true)
+        // Only the four fields, whatever the helper's reply comes to hold.
+        #expect(Set(list[0].keys) == ["id", "name", "pairedAt", "connected"])
+        #expect(try read(AtTheMac.handsets([]))["handsets"] as? [[String: Any]] != nil)
+    }
+
+    @Test func aPairingIsPrintedWhenItOpensAndWhenItEnds() throws {
+        let opened: [String: Any] = [
+            "code": "123456", "check": "1234 5678", "seconds": 120, "link": "ratecue-remote://pair?h=192.0.2.7",
+            "certificate": "AA:BB", "port": 47_826, "hosts": ["192.0.2.7"]
+        ]
+        let pairing = try #require(try read(AtTheMac.pairing(opened))["pairing"] as? [String: Any])
+        #expect(pairing["code"] as? String == "123456")
+        #expect(pairing["check"] as? String == "1234 5678")
+        #expect(pairing["seconds"] as? Int == 120)
+        #expect(pairing["link"] as? String == "ratecue-remote://pair?h=192.0.2.7")
+        #expect(Set(pairing.keys) == ["code", "check", "seconds", "link"])
+        // A Mac with no address on a home network has no link to show.
+        let noLink = try #require(try read(AtTheMac.pairing(["code": "123456", "check": "1", "seconds": 120]))["pairing"] as? [String: Any])
+        #expect(noLink["link"] == nil)
+
+        let paired = try #require(try read(AtTheMac.paired(["id": "5a1b2c3d", "name": "Living room remote"]))["paired"] as? [String: Any])
+        #expect(paired["id"] as? String == "5a1b2c3d")
+        #expect(paired["name"] as? String == "Living room remote")
+        #expect(try read(AtTheMac.closed)["closed"] as? Bool == true)
+    }
+
+    @Test func aRemovalAndAProblemAreEachOneLine() throws {
+        #expect(try read(AtTheMac.removed("5a1b2c3d"))["removed"] as? String == "5a1b2c3d")
+        let problem = try read(AtTheMac.problem("No helper is running on this Mac."))
+        #expect(problem["error"] as? String == "No helper is running on this Mac.")
+        #expect(problem["interface"] as? Int == AtTheMac.interface)
+    }
+}
