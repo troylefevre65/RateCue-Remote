@@ -391,9 +391,16 @@ Added on Dec 22, 2026, on the PC the app is built on, the day the helper had [it
 - **Music not answering:** a list read before was answered as it was last read. A playlist not read before said "Music is not answering. Nothing was sent to it.", and its tracks came with no tap when Music answered again.
 - **The phone on its side, and the light look.**
 
+**Seen on the phone, against the real helper,** later the same day, with the build put on the phone over USB. [The app's own account](Android/README.md#what-was-seen-working-and-what-was-not) has each:
+
+- **The owner chose a song of Apple Music from the phone,** and the bar said each stage until it played. It is the first choice seen made from the phone against the real helper.
+- **The five lists came with the counts the helper's own run had:** 20 artists, 23 albums, 28 songs, 8 genres and 15 composers. An artist, an album and a genre were opened, a list was read again by its mark, and Now Playing came over an album and led back to it. The taps were sent from the PC, to lines that open and to nothing that plays.
+- **Music stopped being open on the Mac while the lists were read,** and was open and playing again three minutes later. [The helper's side is asked to look](#for-the-helper-from-the-lists-on-the-phone).
+
 Not done:
 
-- **The lists on the phone, against the real helper.** The helper on the Hi-Fi Mac [has the lists since the same day](#for-the-helper-from-the-playlists-on-the-phone). The app on the phone was built before them, and the phone was not attached when this was built.
+- **A playlist's tracks on the phone.** Music was closed before they were reached.
+- **A choice from the library's lists, or of a playlist's track, on the phone.**
 - **A library of a real length.** What a list of tens of thousands of lines is like to scroll is not known. A way to a letter of the alphabet would need a request the protocol does not have.
 - **An album of the library played in its order.** [Decision 12](#decisions-for-the-owner) has it.
 - **TalkBack** on these screens.
@@ -405,7 +412,7 @@ Not done:
 | "Back" from Now Playing to the library | The mark at the top left of Now Playing | |
 | A search of the library | The Library list, for songs | Albums and artists there: the protocol searches the library for songs |
 | No search of Apple Music | The Apple Music list, for songs and albums | Artists: a new kind of search |
-| Playlists | The listener's own, each opened on its tracks, and played from its top or from one of them | This app put on the phone again: the one there was built before a playlist opened on its tracks |
+| Playlists | The listener's own, each opened on its tracks, and played from its top or from one of them | Its tracks read on the phone, and a playlist played from one of them there |
 | Albums | Albums of the catalog, found by a search, each with its tracks. The library's albums as a list, each with its songs | An album of the library played in its order: a trial at a Mac of what Music plays after one of an album's tracks |
 | Artists | The library's artists as a list, each with its albums and its songs, and its genres and composers the same way. For the catalog, "More by this artist", which is a search of albums for the name | A catalog artist's albums: a new request |
 | Up Next, and Play Next for a track | Not here | A route to Music's queue, which its scripting does not have. [Play Next](#play-next) has what the owner asked for on Dec 22, and what was read |
@@ -471,6 +478,14 @@ Seen on Dec 22 from the phone, and read in the helper's source. Neither can be t
 - **Once, the question for the playlists had no reply that could be read,** in the second a new track began, and before anything was chosen. Asked again ten seconds later it was answered. What came back the first time was not kept.
 - **Not tried: a track or a playlist that has left the library, chosen at the real helper.** That takes something removed from the library, which is the owner's to do. What Music does when told to play a playlist with no tracks is still not known, and the helper no longer tells it to.
 - **The second is as it was.** The list still has the playlists Music makes by rule.
+
+#### For the helper, from the lists on the phone
+
+Seen on Dec 22 from the phone, with the build that has the library's lists, against the helper on the Hi-Fi Mac. None of it can be looked into from the PC the app is built on.
+
+- **Music stopped being open while lists were read.** The phone had asked for the library's lists for three minutes: about a dozen `library` requests, one of them with `fresh`, each for a first page. The app's log has the state without Music at 13:48:20 by the phone's clock. In the minute before it the list of albums had been read again with `fresh`, and the list of songs asked for. A `playlists` request at 13:48:41 was refused with `musicNotRunning`. The state had Music open with nothing playing at 13:51:08, and a track playing by 13:51:33. The phone sent no `play` and no `transport` in that time, and nobody at the PC knows who closed Music or opened it. To look for on the Mac: the helper's log from 13:45 to 13:52, and a crash report of Music's for that time. If Music closed by itself there, the reading of the library while a track of Apple Music plays is the first thing to try again.
+- **A genre came under a name of Music's own making:** `MZGenre.Music.SingerSongwriter`, one of the eight. The app lists it as it came. Whether Music's window shows that name is not known here.
+- **A track played with no picture.** For the track that played after Music was opened again, `artwork` was refused with "There is no picture for that." ten times in its first two minutes. Whether Music had a picture for it is not known here.
 
 #### Play Next
 
@@ -584,4 +599,4 @@ The rest can wait for the milestone that needs them.
 - **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
 - **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
-- **For M6:** a choice made from the phone against the helper on the Hi-Fi Mac, which plays there and so is the owner's to make, and an evening of the owner's listening. The app put on the phone again from the present source: the one there was built before the library's lists, which the helper on the Hi-Fi Mac has now. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
+- **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
