@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac, goes through the library by artist, album, genre and composer, and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search, the playlists, the library's own lists and a playlist's tracks have been read from the real helper, and the owner has chosen songs there and begun a playlist, each of which played. Play next for a song is in the app since that day and waits for the helper's half: it has met the stand-in only. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search, the playlists, the library's own lists and a playlist's tracks have been read from the real helper, and the owner has chosen songs there and begun a playlist, each of which played. Play next for a song is in the app since that day, and in the build on the phone, and waits for the helper's half: it has met the stand-in only. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -231,12 +231,17 @@ The library's own lists on the phone, against the real helper, later on Dec 22:
 - **The owner opened a playlist,** at 13:59, and the screen was read from the PC with no tap: its name, how many tracks it has, the button, and its tracks with their artists, albums and lengths, from the real helper. Its first track was playing, marked in the list and named in the bar. Whether it was begun by the button or by the track's own line was not seen.
 - **The playlist was not seen to go on.** Two minutes into its first track the owner tapped a found track on the library screen, looking for Play next, and it played.
 
+The build with Play next, on the phone, that afternoon:
+
+- **Put on the phone over USB at 14:52 by its clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there, with its date of that morning.
+- **Not opened since.** Nobody has seen the mark on the phone or tapped a choice there.
+
 167 tests pass: 127 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a list in pages and the picture, 35 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
 - **More choices from the phone:** an album, a track of it, a playlist left to go on to its next track, a track of a playlist other than its first, and a song of the library. The owner has chosen songs found by a search, and begun a playlist.
-- **Play next on the phone, and against a helper that has it.** No helper has the request yet, and the build with the choice is not on the phone as this is written.
+- **Play next on the phone, and against a helper that has it.** The build with the choice is on the phone since Dec 22, and nobody has tapped it there. No helper has the request yet.
 - **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
