@@ -73,6 +73,14 @@ if [ -n "$dry" ]; then
 fi
 
 launchctl bootout "$domain/$label" 2>/dev/null || true
+# launchd answers before a running helper has ended, and will not start the new one while the old is
+# still on its way out: "Bootstrap failed: 5: Input/output error", met on Dec 22, 2026, the first
+# time a running helper was replaced. So wait for it to be gone, ten seconds at most.
+waited=0
+while launchctl print "$domain/$label" > /dev/null 2>&1 && [ "$waited" -lt 50 ]; do
+    sleep 0.2
+    waited=$((waited + 1))
+done
 mkdir -p "$apps" "$HOME/Library/LaunchAgents" "$logs"
 rm -rf "$app"
 cp -R "$source_app" "$app"

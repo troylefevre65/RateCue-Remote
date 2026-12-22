@@ -119,6 +119,13 @@ A **result** carries what the handset shows and the reference to play it:
  "item": {"source": "catalog", "albumId": 193085545, "trackId": 193085790}}
 ```
 
+**A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
+
+- A request that changes what Music does, which is `transport`, `musicVolume` and `play`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` already accepted gets its `failed` event with that reason.
+- While Music is not answering, the helper sends it nothing but its own question about what is playing. That is from the first question Music leaves unanswered until the first it answers, and the state says it with `musicNotAnswering`. Every request of this table that goes to Music is then answered `musicTimeout` at once.
+
+In both cases `message` says that nothing was sent. A Music that has stopped answering acts on what it was sent when it comes back, a minute later at the longest seen, so the handset does not send a tap again by itself.
+
 The handset does not send a `search` for every key pressed. It sends one when the listener submits, or when typing has paused for 400 ms. The helper keeps recent answers and may give one again.
 
 ## 6. Events
@@ -155,6 +162,7 @@ The values below are made up to show the shape.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
 - `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.
+- `musicNotAnswering` is given when Music left the helper's last look unanswered, in whole or in part, within its ten seconds. The state then has no track. The first look Music answers takes the notice away.
 - `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `musicNotAnswering`, `otherRateSwitcher`, `logHelperNotRunning`.
 
 **`play`** follows a `play` request, once for each stage:
@@ -178,7 +186,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `badRequest` | A field is missing or has a value the helper does not accept. |
 | `musicNotRunning` | Music is not open. The helper does not start it unasked. |
 | `musicRefused` | macOS has not let the helper control Music. |
-| `musicTimeout` | Music did not answer a command within 10 seconds. Music may still act on it. |
+| `musicTimeout` | Music did not answer within 10 seconds, and may still act on what it was sent. Or nothing was sent: Music was not answering already, or a command had waited five seconds for its turn. `message` says which. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
 | `musicNotResponding` | Music is "paused" with nothing loaded and does not act on play. `message` says what brought it back in the trials. |
 | `tooManyHandsets` | The helper has 16 handsets paired already. One has to be removed at the Mac. |
