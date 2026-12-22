@@ -47,6 +47,12 @@ public enum ItemReference: Equatable, Sendable {
     case catalog(albumID: Int, trackID: Int?)
     case library(persistentID: String)
     case playlist(persistentID: String)
+    /// One track of a playlist, with its place in the playlist counted from 1. The playlist is
+    /// played from it.
+    case playlistTrack(playlistID: String, trackID: String, index: Int)
+    /// An artist, an album, a genre or a composer of the library. It is listed, and not played:
+    /// Music's scripting plays a track or a playlist, and has no command for any of these.
+    case librarySet(LibraryScope)
 
     public var json: [String: Any] {
         switch self {
@@ -56,6 +62,12 @@ public enum ItemReference: Equatable, Sendable {
             return fields
         case let .library(persistentID): return ["source": "library", "libraryId": persistentID]
         case let .playlist(persistentID): return ["source": "playlist", "playlistId": persistentID]
+        case let .playlistTrack(playlistID, trackID, index):
+            return ["source": "playlistTrack", "playlistId": playlistID, "libraryId": trackID, "index": index]
+        case let .librarySet(scope):
+            var fields = scope.json
+            fields["source"] = "librarySet"
+            return fields
         }
     }
 
@@ -73,6 +85,14 @@ public enum ItemReference: Equatable, Sendable {
         case "playlist":
             guard let id = fields["playlistId"] as? String, LibraryEntry.isPersistentID(id) else { return nil }
             self = .playlist(persistentID: id)
+        case "playlistTrack":
+            guard let playlistID = fields["playlistId"] as? String, LibraryEntry.isPersistentID(playlistID),
+                  let trackID = fields["libraryId"] as? String, LibraryEntry.isPersistentID(trackID),
+                  let index = Messages.integer(fields["index"]), (1...1_000_000).contains(index) else { return nil }
+            self = .playlistTrack(playlistID: playlistID, trackID: trackID, index: index)
+        case "librarySet":
+            guard let scope = LibraryScope(json: fields) else { return nil }
+            self = .librarySet(scope)
         default: return nil
         }
     }
@@ -96,6 +116,11 @@ public enum Request: Equatable, Sendable {
     case search(text: String, scope: SearchScope, kind: SearchKind, limit: Int)
     case album(ItemReference)
     case playlists
+    /// One list of the library, or of the part of it that `within` names. `fresh` asks for the
+    /// library to be read from Music again.
+    case library(list: LibraryList, within: LibraryScope, offset: Int, limit: Int, fresh: Bool)
+    /// The tracks of one of the listener's playlists.
+    case playlist(ItemReference, offset: Int, limit: Int, fresh: Bool)
     case play(ItemReference)
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
@@ -115,8 +140,8 @@ public enum Request: Equatable, Sendable {
     }
 }
 
-/// One line of a search answer, an album's track list or the playlists: what the handset shows, and
-/// the reference that plays it.
+/// One line of a search answer, an album's track list, the playlists or a list of the library: what
+/// the handset shows, and the reference that plays it or, for a part of the library, opens it.
 public struct ResultItem: Equatable, Sendable {
     public var kind: String
     public var title: String
@@ -125,6 +150,10 @@ public struct ResultItem: Equatable, Sendable {
     public var trackNumber: Int?
     public var discNumber: Int?
     public var trackCount: Int?
+    /// For an artist, a genre or a composer of the library: how many albums its tracks are from.
+    public var albumCount: Int?
+    /// For an album of the library: the latest year any of its tracks has.
+    public var year: Int?
     public var duration: Double?
     public var streamable = true
     public var item: ItemReference
@@ -165,12 +194,47 @@ public struct ResultItem: Equatable, Sendable {
         item = .playlist(persistentID: playlist.persistentID)
     }
 
+    /// A track in a list of the library. It is played as a library search's result is.
+    public init(librarySong track: LibraryTrack) {
+        kind = "song"
+        title = track.title
+        artist = track.artist
+        album = track.album
+        trackNumber = track.trackNumber > 0 ? track.trackNumber : nil
+        discNumber = track.discNumber > 0 ? track.discNumber : nil
+        duration = track.duration
+        item = .library(persistentID: track.persistentID)
+    }
+
+    /// A track of a playlist, at `index` counted from 1. Its reference plays the playlist from it.
+    public init(playlistTrack track: LibraryEntry, of playlistID: String, at index: Int) {
+        kind = "song"
+        title = track.title
+        artist = track.artist
+        album = track.album
+        duration = track.duration
+        item = .playlistTrack(playlistID: playlistID, trackID: track.persistentID, index: index)
+    }
+
+    /// An artist, an album, a genre or a composer of the library. `artist` is given for an album.
+    public init(libraryPart kind: String, title: String, artist: String = "", trackCount: Int, albumCount: Int? = nil, year: Int? = nil, scope: LibraryScope) {
+        self.kind = kind
+        self.title = title
+        self.artist = artist
+        self.trackCount = trackCount
+        self.albumCount = albumCount
+        self.year = year
+        item = .librarySet(scope)
+    }
+
     public var json: [String: Any] {
         var fields: [String: Any] = ["kind": kind, "title": title, "artist": artist, "item": item.json]
         if let album { fields["album"] = album }
         if let trackNumber { fields["trackNumber"] = trackNumber }
         if let discNumber { fields["discNumber"] = discNumber }
         if let trackCount { fields["trackCount"] = trackCount }
+        if let albumCount { fields["albumCount"] = albumCount }
+        if let year { fields["year"] = year }
         if let duration { fields["duration"] = duration }
         if !streamable { fields["streamable"] = false }
         return fields
@@ -251,8 +315,30 @@ public enum Messages {
             }
             return .success((id, .album(reference)))
         case "playlists": return .success((id, .playlists))
+        case "library":
+            guard let list = LibraryList(rawValue: fields["list"] as? String ?? "") else {
+                return bad("library needs a list: artists, albums, songs, genres or composers.")
+            }
+            var scope = LibraryScope()
+            if let within = fields["within"], !(within is NSNull) {
+                guard case let .librarySet(given)? = ItemReference(json: within) else {
+                    return bad("library takes, for within, the reference of an artist, an album, a genre or a composer from a list of the library.")
+                }
+                scope = given
+            }
+            let page = page(fields)
+            return .success((id, .library(list: list, within: scope, offset: page.offset, limit: page.limit, fresh: fields["fresh"] as? Bool ?? false)))
+        case "playlist":
+            guard let reference = ItemReference(json: fields["playlist"]), case .playlist = reference else {
+                return bad("playlist needs the reference of a playlist.")
+            }
+            let page = page(fields)
+            return .success((id, .playlist(reference, offset: page.offset, limit: page.limit, fresh: fields["fresh"] as? Bool ?? false)))
         case "play":
             guard let reference = ItemReference(json: fields["item"]) else { return bad("play needs an item from a result.") }
+            if case .librarySet = reference {
+                return bad("An artist, an album, a genre or a composer of the library is listed and not played. play needs one of its tracks.")
+            }
             return .success((id, .play(reference)))
         case "artwork":
             guard let ref = fields["ref"] as? String, ref.count <= 64 else { return bad("artwork needs a ref.") }
@@ -264,6 +350,14 @@ public enum Messages {
             return .success((id, .musicVolume(percent)))
         default: return bad("The helper does not know the request \"\(type.prefix(40))\".")
         }
+    }
+
+    /// Which lines of a list a request asks for: 100 from the first unless it says otherwise, and
+    /// 200 at most.
+    public static let longestPage = 200
+
+    static func page(_ fields: [String: Any]) -> (offset: Int, limit: Int) {
+        (max(integer(fields["offset"]) ?? 0, 0), min(max(integer(fields["limit"]) ?? 100, 1), longestPage))
     }
 
     public static func reply(id: Int, _ fields: [String: Any] = [:]) -> String {

@@ -21,6 +21,8 @@ enum Direct {
         case "counts":
             let counts = try MusicApp().libraryCounts()
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
+        case "library": try library(&arguments)
+        case "playlist": try playlist(&arguments)
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
         }
     }
@@ -67,6 +69,41 @@ enum Direct {
             print("  \(describe(stage))")
         })
         print(summary(of: outcome))
+    }
+
+    /// Reads the library from Music and lists it, as the helper does for a handset. Nothing is
+    /// played. With --count the lines are counted and not printed.
+    static func library(_ arguments: inout [String]) throws {
+        let countOnly = RemoteCtl.flag("--count", in: &arguments)
+        let page = try RemoteCtl.pageOptions(&arguments)
+        let names = try RemoteCtl.partOptions(&arguments)
+        guard let scope = names.isEmpty ? LibraryScope() : LibraryScope(json: names) else { throw RemoteCtl.Problem("A name is too long.") }
+        guard let list = arguments.first.flatMap(LibraryList.init(rawValue:)) else {
+            throw RemoteCtl.Problem("library needs a list: artists, albums, songs, genres or composers.")
+        }
+        let began = ProcessInfo.processInfo.systemUptime
+        let tracks = try MusicApp().libraryTracks()
+        let took = ProcessInfo.processInfo.systemUptime - began
+        let index = LibraryIndex(tracks: tracks)
+        let found = index.page(list, within: scope, offset: page["offset"] as? Int ?? 0, limit: page["limit"] as? Int ?? 100)
+        if !countOnly { for item in found.items { print(RemoteCtl.line(for: item.json)) } }
+        print("\(found.items.count) of \(found.total) \(list.rawValue). \(tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s. Revision \(index.revision).")
+    }
+
+    /// Reads one of the listener's playlists from Music and lists its tracks. Nothing is played.
+    static func playlist(_ arguments: inout [String]) throws {
+        let countOnly = RemoteCtl.flag("--count", in: &arguments)
+        guard let id = arguments.first else { throw RemoteCtl.Problem("playlist needs a playlist's id.") }
+        let began = ProcessInfo.processInfo.systemUptime
+        let contents = try MusicApp().playlistTracks(persistentID: id)
+        let took = ProcessInfo.processInfo.systemUptime - began
+        if !countOnly {
+            print(contents.title)
+            for (place, track) in contents.tracks.enumerated() {
+                print("  " + RemoteCtl.line(for: ResultItem(playlistTrack: track, of: id, at: place + 1).json))
+            }
+        }
+        print("\(contents.tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s.")
     }
 
     static func describe(_ stage: PlayStage) -> String {

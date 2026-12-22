@@ -358,9 +358,9 @@ Not done, and why the milestone is open:
 | "Back" from Now Playing to the library | The mark at the top left of Now Playing | |
 | A search of the library | The Library list, for songs | Albums and artists there: the protocol searches the library for songs |
 | No search of Apple Music | The Apple Music list, for songs and albums | Artists: a new kind of search |
-| Playlists | The listener's own, each played from its top | A playlist's tracks, and one of them chosen: new requests |
-| Albums | Albums of the catalog, found by a search, each with its tracks | The library's albums as a list: new requests, and a trial at a Mac |
-| Artists | "More by this artist", which is a search of albums for the name | The library's artists as a list, and a catalog artist's albums: new requests |
+| Playlists | The listener's own, each played from its top | A playlist's tracks, and one of them chosen: the helper's `playlist` request, [there since Dec 22](#for-m6-from-the-helper-the-librarys-lists), which the app does not use yet |
+| Albums | Albums of the catalog, found by a search, each with its tracks | The library's albums as a list: the helper's `library` request, there since Dec 22, which the app does not use yet. A trial at a Mac of what Music plays after one of an album's tracks |
+| Artists | "More by this artist", which is a search of albums for the name | The library's artists as a list: the same `library` request. A catalog artist's albums: a new request |
 | Up Next | Not here | A route to Music's queue, which its scripting does not have |
 
 **What was read of Apple's software, and how.** Apple's Remote app itself was not read. It is on no machine these sessions reach, and an app from the App Store is encrypted for the account that got it, which this project does not undo. What was read is the other end of its conversation: iTunes for Windows, which answers Apple's Remote and which the owner installed on the PC on Dec 22. Its program file was read for the text in it, with the string tools of [REA](https://github.com/morluto/rea), and was never run. Nothing was decompiled, and the copy-protection libraries beside it were not opened. The file is `iTunes.exe`, version 12.13.12.3, 37,875,152 bytes, SHA-256 `2370b094ec723529907ae133b291fa4df97f6e95c13f4dd600b78283a1ed1d52`.
@@ -381,14 +381,31 @@ What this does not say: what Music on a Mac answers today. The file is iTunes fo
 **Routes to what is not here,** each for the owner and for a session on a Mac:
 
 - **A catalog artist's albums.** Apple's public search service answers for artists, and gives an artist's albums by the artist's number, as recalled from its description and to be confirmed. That is a new kind for `search`, a request for an artist's albums, and no Music at all. It is the smallest of these.
-- **A playlist's tracks.** Music's scripting has them. It needs a request that lists them, and a `play` that begins at one of them.
-- **The library by artist and by album.** The names can be read from the library's tracks. How long that takes on a large library is not known. Playing a library album in its order is not known either: Music's scripting has no album to play, and a playlist made for the purpose would be a change to the library, which the product never makes. Whether Music goes on through the album after one of its tracks is played directly is for a trial at a Mac, as M1 was for the catalog.
+- **A playlist's tracks.** Music's scripting has them. It needs a request that lists them, and a `play` that begins at one of them. The helper has both [since Dec 22](#for-m6-from-the-helper-the-librarys-lists).
+- **The library by artist and by album.** The names can be read from the library's tracks. How long that takes on a large library is not known. Playing a library album in its order is not known either: Music's scripting has no album to play, and a playlist made for the purpose would be a change to the library, which the product never makes. Whether Music goes on through the album after one of its tracks is played directly is for a trial at a Mac, as M1 was for the catalog. The helper lists the library [since Dec 22](#for-m6-from-the-helper-the-librarys-lists), by reading it whole. The trial has not been made.
 - **Up Next.** The scripting dictionary as M1 read it has no queue, and for a catalog album Music would not give its current playlist. Music's own Remote service has the queue, by the file read here. The helper using that service would be a second way into Music beside the scripting, which the specification rules out, over a protocol Apple has not published, with a pairing of its own, and with the report above against it. A handset using that service itself would go round the helper: no certificate kept at pairing, no token, no encryption and no format. Neither is proposed. What can be had without a queue is on the album's screen now: the track Music has is marked among the album's tracks.
 - **Pictures in the lists.** They are on Apple's image host, which the helper does not contact, as the protocol's last section has it.
 
-The first three change the protocol, and each is a [decision](#decisions-for-the-owner) before it is work.
+The first three change the protocol, and each is a [decision](#decisions-for-the-owner) before it is work. The owner made the second and the third on Dec 22, as far as the lists go.
 
 **Beside the helper's change of Dec 22,** which [sends Music nothing late](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing): the app sends no tap again by itself, as the protocol now asks. It waits 13 seconds for an answer, which is longer than the five a command may wait for its turn and the ten Music is given. What the helper refuses while Music is not answering is shown in the helper's words, whether it is a list or a choice that was accepted first. The stand-in has those words since that day, and the app was seen against it, as above. A real Music that is silent has not been seen from the phone since the change.
+
+#### For M6, from the helper: the library's lists
+
+Added on Dec 22, 2026, in a session on the Hi-Fi Mac, at the owner's asking: the helper's side of two of the routes above, a playlist's tracks and the library by artist and by album. [The protocol](PROTOCOL.md#the-library) has the two requests, `library` and `playlist`, and what plays from them. The app does not use them yet, and its stand-in answers them as an older helper does, with `badRequest`.
+
+- **Music gives a whole column of the library in one answer.** Asked for the title of every track, it answers once, and so for the artist, the album and each of the other things the lists need: 16 questions and a count for the whole library, whatever its size. Each question took about 17 ms on the Hi-Fi Mac. Asked track by track, as a first probe did for three of the columns, the same took half a second for 28 tracks.
+- **So the helper holds an index,** read in that one go, and lists from memory. What was read answers for a minute. It also answers while Music is not answering and while a play sequence holds Music, however old it is.
+- **Run against the real Music, reading only,** through a second copy of the helper that only that Mac could reach. The library there has 28 tracks: 20 artists, 23 albums, 8 genres, 15 composers. One artist and one album have no name. The artists' tracks added up to the 28 and so did the albums', each artist, album, genre and composer held the tracks and albums it counted when opened, and three pages of the songs were every song once. The first list took 0.4 s with the reading of Music in it, and those after it 0.03 s or less. Each of the listener's 12 playlists listed as many tracks as `playlists` counts for it, 129 for the longest, whose second page came from memory in 0.03 s. Over 130 requests, and no line in that helper's log of a slow or unanswered question.
+- **`playlists` itself still asks Music each time,** playlist by playlist, and took 1.5 s for the 12.
+- **The helper's 160 tests pass,** 19 of them new. They cover the index, the two requests, and a playlist played from one of its tracks, against the stand-in for Music.
+
+Not tried, because it plays, and the owner was listening:
+
+- **A playlist played from one of its tracks, against Music.** The command is Music's own `play`, given a track of the playlist. That the playlist then goes on from there is how Music's scripting is described, and has not been seen.
+- **What Music plays after a track chosen from the library's lists.** On the Hi-Fi Mac the library as Music lists it is not album by album: one track of the 28 does not follow its album's others, and one comes before an earlier track of its album.
+
+Not tried for want of one: a large library. The 16 questions are the same for any size, and what Music takes to answer each for tens of thousands of tracks is not known. A column of 50,000 names takes the helper 0.2 s to read out of the answer.
 
 ### M7. First release
 
@@ -396,9 +413,9 @@ Artwork throughout, the dedicated-remote settings, an installation guide, a sign
 
 ### Later
 
-An iOS app. Browsing the library. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
+An iOS app. An album of the library played in order. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
 
-The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then.
+The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then. The library's lists are in the helper since the same day.
 
 ## Test plan
 
@@ -427,6 +444,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Music not fit to play:** its volume at 0; the state it does not come out of.
 - **Checking what plays:** titles that differ only in case, accents or a suffix such as "Remastered"; an album whose order in Music differs from the search service's.
 - **Search:** nothing found; many found; text with accents and punctuation; the service slow, failing, and limiting.
+- **The library's lists:** an empty library; a compilation; an album artist that is not the tracks' artist; names that differ only in capitals; tracks with no artist, album, genre or number; an album of two discs; a list longer than a page; the library changed between two pages; a playlist with one track twice, and one with a track that has left it; Music not answering, with and without a list read before.
 - **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen; the device changing as the track begins, and in the middle of a track.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
 - **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
@@ -465,7 +483,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 9 | iOS | Later, after the Android app is in use |
 | 10 | A chosen track that Music has paused itself on, at position 0 | Report that it did not sound, as now. Sending play once more was not tried. |
 | 11 | The device stopping for 0.7 s as a track begins | Nothing is done about it. M4's listening says whether it is heard. |
-| 12 | The library by artist and by album, as Apple's Remote has it. The owner asked for it on Dec 22, and the specification leaves it out of the first release | After M6, and after a trial at a Mac of whether Music plays a library album in its order with no playlist made for it. Until then the library is searched for songs. |
+| 12 | The library by artist and by album, as Apple's Remote has it. The owner asked for it on Dec 22 | **Decided on Dec 22, for the lists:** the helper lists the library by artist, album, genre and composer, and a playlist's tracks, [since that day](#for-m6-from-the-helper-the-librarys-lists). An album of the library played in its order is not offered: its tracks are listed, and each plays by itself. Whether Music goes on through the album with no playlist made for it is still for a trial at a Mac. |
 | 13 | Up Next. The owner asked for it on Dec 22, and the specification leaves the queue out of the first release | No queue is shown. Music's scripting has none, and Music's own Remote service is not used, by the helper or by the app. |
 | 14 | A search of Apple Music for artists, and an artist's albums | After M6. Until then "More by this artist" searches Apple Music's albums for the artist's name. |
 | 15 | Pictures in the lists, and for a track Music has no picture for, from Apple's image host | Not until the owner says the helper may contact that host. The specification has it contact handsets and the search service, and nothing else. |

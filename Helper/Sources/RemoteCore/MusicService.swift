@@ -64,6 +64,26 @@ public struct MusicService {
         try remote { try music.searchLibrary(text, limit: limit).map(ResultItem.init(libraryTrack:)) }
     }
 
+    /// The library, read from Music whole and ready to be listed from memory.
+    public func library() throws -> LibraryIndex {
+        try remote { LibraryIndex(tracks: try music.libraryTracks()) }
+    }
+
+    /// One of the listener's playlists with its tracks.
+    public func playlist(_ persistentID: String) throws -> PlaylistContents {
+        try remote {
+            do {
+                return try music.playlistTracks(persistentID: persistentID)
+            } catch MusicError.failed(number: Self.noSuchObject, _) {
+                throw RemoteError(.badRequest, "Music has no playlist for that reference.")
+            }
+        }
+    }
+
+    /// The number of the error Music answers with when it has no track or playlist for what was
+    /// asked: AppleScript's "Can't get".
+    public static let noSuchObject = -1_728
+
     /// Plays what a reference stands for. `album` is the catalog album, looked up beforehand, for a
     /// catalog reference. The outcome is returned with the error that describes it when it did not play.
     public func play(
@@ -79,8 +99,14 @@ public struct MusicService {
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
                 let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
                 outcome = try sequence.run(request, music: music, pacing: pacing, isCancelled: isCancelled, report: report)
-            case .library, .playlist:
-                outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, isCancelled: isCancelled, report: report)
+            case .library, .playlist, .playlistTrack:
+                do {
+                    outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, isCancelled: isCancelled, report: report)
+                } catch MusicError.failed(number: Self.noSuchObject, _) {
+                    throw RemoteError(.playFailed, "Music no longer has what was chosen.")
+                }
+            case .librarySet:
+                throw RemoteError(.badRequest, "An artist, an album, a genre or a composer of the library is listed and not played.")
             }
             return (outcome, Self.error(for: outcome))
         }

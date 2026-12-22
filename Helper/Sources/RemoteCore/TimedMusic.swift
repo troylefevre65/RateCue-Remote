@@ -113,4 +113,16 @@ public final class TimedMusic: MusicControlling {
     public func playPlaylist(persistentID: String) throws {
         try timed("play a playlist") { try music.playPlaylist(persistentID: persistentID) }
     }
+
+    public func libraryTracks() throws -> [LibraryTrack] { try timed("the library") { try music.libraryTracks() } }
+
+    public func playlistTracks(persistentID: String) throws -> PlaylistContents {
+        try timed("the tracks of a playlist") { try music.playlistTracks(persistentID: persistentID) }
+    }
+
+    public func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        try timed("play a playlist from one of its tracks") {
+            try music.playPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
+        }
+    }
 }
