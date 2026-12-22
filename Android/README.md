@@ -100,6 +100,14 @@ On the same phone over Wi-Fi, against the stand-in on a Windows PC:
 - **That reading was tried on the PC** with 200 pairing links, each drawn square on and at seven slants, sharp and blurred. ZXing alone read 2237 of the 3200 frames. The app read all 3200, none of them as a link other than the one drawn, at 1 to 2 ms a frame.
 - **With the phone on its side the scanner's picture was taller than the screen,** so that only the top of it was in view, and the phone was turned upright to pair. The scanner now has an arrangement of its own for a screen on its side: the whole picture, with the words and the button beside it. It was seen on the phone, and the scanning goes on when the phone is turned.
 
+On the same phone over Wi-Fi, against the real helper on the Hi-Fi Mac, on Dec 22, 2026:
+
+- **Before the phone was tried, the helper was looked at from the PC** as a handset with no pairing would see it. It was announced by Bonjour as "Hi-Fi Mac mini", with the first sixteen digits of its certificate's SHA-256. It took a TLS 1.2 handshake, which is all Android 7.0 has, accepted the subprotocol, and refused a hello with no token in its own words.
+- **The phone found the helper by Bonjour.** The pairing screen listed "Hi-Fi Mac mini" with its address, by itself.
+- **Paired,** by the owner with the Mac and the phone in hand. The app keeps the helper's address, its name and the SHA-256 of its certificate, which is the one the helper showed the PC.
+- **Connected,** with the phone's connection seen open to the helper's port on the Mac.
+- **Now Playing showed the Mac's own track:** its title, artist and album, its picture from Music, its length, and the device's format from RateCue, 176.4 kHz / 24-bit. Music was paused, and the app said in its words that RateCue gives a format while a track plays.
+
 On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
 
 - **Pairing** by the link and by the typed code with the check number. A wrong code is refused in the helper's words and the pairing stays open for the right one.
@@ -125,11 +133,12 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 
 Not tried yet:
 
-- **On the phone:** pairing by the typed code, and the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
-- **The real helper,** and so Music, RateCue, a DAC, and the QR code as the helper draws it.
+- **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
+- **Against the real helper:** the transport, a track playing with its format and how sure RateCue is of it, the notices, each piece away, and the helper stopped and found again. The phone has paired with it and shown a paused track, and no more.
+- **Which way the phone paired with the real helper,** by the QR code the helper draws in a terminal or by the typed code with the check number, was not noted. One of the two is still untried with it.
 - **A code read with the phone on its side.** The scanner's arrangement for that was seen on the phone with the camera's picture in it. Nobody noted how the phone was held for the pairing after it.
 - **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
-- **Bonjour:** finding the helper for a typed code, and finding it again at a new address.
+- **Bonjour:** finding the helper again at a new address. The phone has found it for the pairing screen's list.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
 - **TalkBack.** Every control has its words, and nobody has listened to them.
 

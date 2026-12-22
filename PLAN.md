@@ -240,6 +240,7 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **Seen working on emulators of Android 6 and Android 17, against the stand-in:** pairing by the link, by the typed code with the check number, and by the QR code, given to the Android 17 emulator's camera as a picture; a wrong code refused; the transport; every certainty level, lossy and Dolby Atmos; each notice in words; Music's volume set to 100% after the question; RateCue and Music away; the helper stopped, and found again in about two seconds; a handset removed.
 - **Seen working on the phone,** an HTC One A9 with Android 7.0, through its USB cable against the stand-in: pairing by the link, Now Playing, the transport and a new position from the screen, the notices, Music not open. A first cable and a front port of the PC would not carry the phone: another cable in a port at the back did.
 - **Seen working on the phone over Wi-Fi,** on Dec 22, against the stand-in: pairing by the QR code, read by the phone's own camera off the PC's screen, then Now Playing with the track, its format and the position moving. It was paired this way twice, the second time with the cable taken out.
+- **The phone has met the real helper,** on Dec 22, on the Hi-Fi Mac. It found the helper by Bonjour, was paired with it by the owner, connected, and showed the Mac's own track with its picture and the device's format from RateCue, with Music paused. Android 7.0 has TLS 1.2 and no later, and the helper takes that.
 - **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, the format under them, and plain marks for the transport. Nothing of Apple's is in it.
 - **67 tests pass,** 17 of them over a real encrypted connection.
 
@@ -256,8 +257,9 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 
 Not done, and why the milestone is open:
 
-- **The real helper.** The app has met the stand-in only, and so no Music, no RateCue and no DAC. The QR code the phone's camera has read is the stand-in's. The helper's own, which M3 left unread by a camera, is not yet read by one.
-- **Bonjour from the phone.** The stand-in does not announce itself.
+- **The real helper in use.** The phone has paired with it and shown a paused track. The transport, a track playing with its format, the notices, and the helper stopped and found again have met the stand-in only.
+- **The helper's own QR code read by a camera,** which M3 left open, unless that is how the phone was paired: the way was not noted. The QR code the phone's camera is known to have read is the stand-in's.
+- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair.
 - **The week of listening.**
 
 **For the protocol, from writing its second client:**
