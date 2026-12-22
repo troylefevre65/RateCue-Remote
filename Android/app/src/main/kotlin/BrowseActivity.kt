@@ -21,8 +21,9 @@ import org.ratecue.remote.core.Says
  * composer has, an album's songs, or a playlist's tracks.
  *
  * A tap on a song plays it, and a tap on any other line opens it as the next screen, to the right.
- * A playlist is played from its top by the button, and from one of its tracks by a tap on the
- * track. An album of the library has no button: the helper plays a track of the library and not an
+ * The mark at the end of a song's line, or a press held on the line, offers to play it next
+ * instead: by itself, after the track that plays. A playlist is played from its top by the button,
+ * and from one of its tracks by a tap on the track. An album of the library has no button: the helper plays a track of the library and not an
  * album of it, and the screen says so.
  *
  * The lines come a page at a time, and the next page is asked for as the listener nears the end of
@@ -42,6 +43,7 @@ class BrowseActivity : Activity(), Controller.Watcher {
     private lateinit var list: ListView
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
+    private lateinit var ways: SongChoices
 
     private var light = false
     private var depth = 0
@@ -78,7 +80,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
         )
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
-        adapter = EntryAdapter(this)
+        ways = SongChoices(this)
+        adapter = EntryAdapter(this) { ways.offer(it) }
         list.adapter = adapter
         note.text = Says.PLAYS_ALONE
         bar = PlayBar(this, findViewById(R.id.bar)) {
@@ -99,6 +102,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
             val entry = adapter.getItem(position)
             if (entry.opens) open(entry) else controller.play(entry)
         }
+        // A press held on a song offers the ways to play it, as the mark at its end does. Held on any other line it does what a tap does.
+        list.setOnItemLongClickListener { _, _, position, _ -> ways.offer(adapter.getItem(position)) }
         // Where the list or its next page did not come, a tap on what says so asks for it again.
         status.setOnClickListener { part?.let(controller::again) }
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -136,6 +141,7 @@ class BrowseActivity : Activity(), Controller.Watcher {
         controller.unwatch(this)
         part?.let(controller::partHidden)
         controller.hidden()
+        ways.close()
     }
 
     override fun onDestroy() {

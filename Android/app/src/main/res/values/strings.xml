@@ -65,6 +65,10 @@
     <string name="album_back">Back to the results</string>
     <!-- A line of a list as it is spoken when its track is the one playing. -->
     <string name="row_playing">Playing: %1$s</string>
+    <!-- The mark at the end of a song's line, as it is spoken, and the two ways to play the song that it offers. -->
+    <string name="row_more">Ways to play %1$s</string>
+    <string name="song_next">Play next</string>
+    <string name="song_now">Play now</string>
     <!-- What was chosen, and what the helper says is becoming of it. -->
     <string name="choice_line">%1$s: %2$s</string>
 

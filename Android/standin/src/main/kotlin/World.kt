@@ -175,6 +175,17 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         }
     }
 
+    /**
+     * Puts a track after the one Music has, as Music's own Play Next does: what was lined up goes
+     * on after it, and nothing that plays is touched. False when Music has no track to put it after.
+     */
+    fun putNext(song: Song): Boolean {
+        settle()
+        val current = index ?: return false
+        songs = songs.subList(0, current + 1) + song + songs.subList(current + 1, songs.size)
+        return true
+    }
+
     /** Stops Music. Stopped, it has no current track, and play begins with the first of [songs]. */
     fun stop() {
         settle()

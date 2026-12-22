@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- One line of a list: a result, a track of an album, or a playlist. The whole line is the place to tap. -->
+<!--
+  One line of a list: a result, a track of an album, or a playlist. The whole line is the place to
+  tap. A song that can be played has a mark at its end as well, for the other ways to play it.
+
+  The space above and below is the words' own, and the line has none, so that the mark is as tall
+  as the line. The space at the end is taken away where the mark is shown.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:minHeight="60dp"
     android:orientation="horizontal"
     android:paddingStart="16dp"
-    android:paddingTop="7dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="7dp">
+    android:paddingEnd="16dp">
 
     <!-- A track's number on its album. -->
     <TextView
@@ -25,7 +30,9 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp">
 
         <TextView
             android:id="@+id/row_title"
@@ -64,4 +71,20 @@
         android:importantForAccessibility="no"
         android:src="@drawable/ic_chevron_right"
         android:visibility="gone" />
+
+    <!--
+      The ways to play a song: after the track that plays, or now. It reaches the line's end and
+      is as tall as the line, so that a tap meant for it does not land on the line and play the
+      song. What it is called names the song, and is set with the line, where it is also kept
+      from taking the focus.
+    -->
+    <ImageButton
+        android:id="@+id/row_more"
+        android:layout_width="56dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:scaleType="center"
+        android:src="@drawable/ic_more"
+        android:visibility="gone"
+        tools:ignore="ContentDescription" />
 </LinearLayout>

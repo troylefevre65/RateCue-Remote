@@ -45,6 +45,9 @@ data class Entry(
     /** True for a line a tap opens: everything but a song, which a tap plays. */
     val opens: Boolean get() = kind != EntryKind.Song
 
+    /** True for a line that can be asked to play after the track that plays: a song, and one that can be played. */
+    val canPlayNext: Boolean get() = kind == EntryKind.Song && playable
+
     companion object {
         /** Reads one line. Null for a line with no reference, or of a kind this build does not know. */
         fun read(fields: JsonObject): Entry? {

@@ -124,6 +124,21 @@ object Says {
     const val PLAY_NO_END = "The helper has not said how it ended. Now Playing shows what Music is doing."
     const val PLAY_LOST = "The connection was lost before the helper said how it ended."
 
+    // MARK: Having a track play next
+
+    /** Said when the helper has taken a track to play after the one that plays. */
+    const val NEXT_TAKEN = "Plays next."
+
+    /** Said where a helper built before Play next is asked for it. Such a helper sends Music nothing for a request it does not know. */
+    const val NEXT_OLDER_HELPER = "The helper on the Mac does not have Play next yet. Nothing was changed."
+
+    /** Said where no answer came. The helper may have taken the track all the same. */
+    const val NEXT_NO_ANSWER = "The helper did not answer. The track may play next, or may not."
+    const val NEXT_LOST = "The connection was lost before the helper answered. The track may play next, or may not."
+
+    /** Why a track was not taken to play next, in the helper's words, or in the app's for a helper that has no such request. */
+    fun notNext(error: RemoteError): String = if (error.unknownRequest) NEXT_OLDER_HELPER else error.message
+
     /**
      * Why a search, an album or the list of playlists has nothing to show, in the helper's words.
      * With `searchLimited` the helper says how long to wait, and the app then asks again by

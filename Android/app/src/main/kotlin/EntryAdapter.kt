@@ -16,14 +16,27 @@ import org.ratecue.remote.core.Says
  * The lines of a list: a search's results, an album's tracks, the playlists, or a list of the
  * library. Each is shown as the helper gave it. A line carries no format: RateCue has one for what
  * plays and for nothing else.
+ *
+ * `more` is called with a song when the mark at the end of its line is tapped. A list made
+ * without it has no such mark.
  */
-class EntryAdapter(private val context: Context) : BaseAdapter() {
+class EntryAdapter(private val context: Context, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
     private class Row(view: View) {
         val number: TextView = view.findViewById(R.id.row_number)
         val title: TextView = view.findViewById(R.id.row_title)
         val under: TextView = view.findViewById(R.id.row_under)
         val beside: TextView = view.findViewById(R.id.row_beside)
         val opens: View = view.findViewById(R.id.row_opens)
+
+        /**
+         * The mark for more. A button makes itself able to take the focus when it is made, whatever
+         * its layout says, and a line that holds such a view is no longer the list's to tap: a tap
+         * on the line would then do nothing. So that is taken from it here.
+         */
+        val more: View = view.findViewById<View>(R.id.row_more).apply { isFocusable = false }
+
+        /** The space at the line's end, which the mark for more takes the place of where it is shown. */
+        val end: Int = view.paddingEnd
     }
 
     private var entries: List<Entry> = emptyList()
@@ -96,6 +109,12 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
 
         row.beside.text = Says.beside(entry)
         row.opens.visibility = if (entry.opens) View.VISIBLE else View.GONE
+        // A song that can be played can be played now or next. The mark at its end offers both, and reaches the line's end.
+        val offers = more != null && entry.canPlayNext
+        row.more.visibility = if (offers) View.VISIBLE else View.GONE
+        row.more.contentDescription = if (offers) context.getString(R.string.row_more, title) else null
+        row.more.setOnClickListener(if (offers) View.OnClickListener { more?.invoke(entry) } else null)
+        view.setPaddingRelative(view.paddingStart, view.paddingTop, if (offers) 0 else row.end, view.paddingBottom)
         view.alpha = if (why == null) 1f else 0.5f
 
         // Read out as one thing, and as the playing track where it is that.
