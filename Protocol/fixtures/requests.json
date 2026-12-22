@@ -183,6 +183,51 @@
       "index": 2
     }
   },
+  "shuffleOn": {
+    "type": "shuffle",
+    "id": 28,
+    "on": true
+  },
+  "shuffleOff": {
+    "type": "shuffle",
+    "id": 29,
+    "on": false
+  },
+  "playShuffled": {
+    "type": "playShuffled",
+    "id": 30,
+    "item": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    }
+  },
+  "playNext": {
+    "type": "playNext",
+    "id": 31,
+    "item": {
+      "source": "catalog",
+      "albumId": 193085545,
+      "trackId": 193085790
+    }
+  },
+  "playNextLibraryTrack": {
+    "type": "playNext",
+    "id": 32,
+    "item": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31"
+    }
+  },
+  "playNextPlaylistTrack": {
+    "type": "playNext",
+    "id": 33,
+    "item": {
+      "source": "playlistTrack",
+      "playlistId": "00000000000000AB",
+      "libraryId": "D1713CFD2CF13A31",
+      "index": 3
+    }
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

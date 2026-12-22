@@ -62,6 +62,21 @@ helper status      # running, its port, and how many handsets are paired
 helper handsets    # says hello to the helper, which then looks at Music
 ```
 
+### Music's window, for Play Next
+
+A remote can put a track after the one that plays. Music's scripting has no command for that, so the helper chooses Play Next in Music's window, and macOS wants a permission for it that it does not ask about like the others. The helper works without it: a remote then plays, searches and shows the format as before, and says of a track to play next that macOS has not let the helper use Music's window.
+
+**On macOS 27.3,** going by what RateCue needed on the Hi-Fi Mac on Dec 14 and 15, 2026. It has not been done for the helper yet.
+
+1. Open **System Settings → Privacy & Security → System & App Protection Override**. The **Accessibility** list in Privacy & Security holds only apps such as screen readers, and is not the place.
+2. Add RateCue Remote Helper, from the Applications folder of your account. macOS shows **Choose Apps for “RateCue Remote Helper.app” to Control**. Click **Choose Apps**. **Override System Protections** would let the helper control the whole Mac, which it does not need.
+3. Add **Music**, and click **Done**. Music is added at **Ask First**.
+4. Open the helper's entry and change Music from **Ask First** to **Always**. macOS asks for your password. At **Ask First**, macOS puts a question on the Mac's screen before the helper first uses Music's window: **Allow “RateCue Remote Helper.app” to temporarily control “Music.app”?**, with **Allow Until Tomorrow** as its yes. Going by that name it asks again on another day. A Mac with nobody at it leaves the question unanswered, and the remote says that it may be waiting.
+
+**Before macOS 27.3,** the first track a remote asks to play next should bring up macOS's notice that the helper would like to control this computer using accessibility features. Under **System Settings → Privacy & Security → Accessibility**, turn on RateCue Remote Helper. Play Next has not been run on such a Mac.
+
+Then, with something playing, ask for a track to play next from a remote. Music comes to the front for a second or two while its menu is open, and what was in front comes back. Music's window is left showing the track.
+
 ## 5. Pair a remote
 
 On the Hi-Fi Mac:
@@ -125,5 +140,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Music is not answering, straight after the install:** macOS's question about Music may be waiting on the Mac's screen. The look at Music that was waiting when it is answered still runs out its ten seconds. The next one finds Music.
 - **The remote says Music is not answering, at other times:** `helper.log` has a line for each question Music left unanswered, such as `Music gave no answer in 10.0 seconds: what is playing.`, and one for each command the helper did not send meanwhile. Music has stopped answering for about a minute and come back by itself. Of what is tapped in that minute, the first command at most reaches Music, when it comes back.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
+- **The remote says macOS has not let the helper use Music's window:** the steps under [Music's window, for Play Next](#musics-window-for-play-next).
+- **The remote says macOS is keeping the helper from Music's window:** macOS's question about RateCue Remote Helper and Music is likely on the Mac's screen. Answer it, and change Music to **Always** for the helper, which is step 4 there.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

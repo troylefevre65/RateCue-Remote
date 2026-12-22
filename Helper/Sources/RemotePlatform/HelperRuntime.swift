@@ -38,6 +38,10 @@ public final class HelperRuntime: RemoteBackend {
         /// The same for a request that asks for a fresh reading: Music is not asked again for
         /// what it was asked this short a time ago.
         public var libraryFreshAfter = 5.0
+        /// True for a `play` to turn Music's shuffle off when it is on, so that a choice that was not
+        /// asked for shuffled plays in its order. False to leave Music's shuffle as the listener has
+        /// it. It undoes a shuffle turned on at the Mac, and is the owner's to say: the plan has it.
+        public var playTurnsShuffleOff = true
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -107,6 +111,9 @@ public final class HelperRuntime: RemoteBackend {
     private var generation = 0
     /// True while a play sequence holds the Music queue. Guarded by the same lock.
     private var sequenceRunning = false
+    /// True while a track is being put next, which holds the Music queue for some seconds as well.
+    /// Guarded by the same lock.
+    private var puttingNext = false
     /// True while a look at Music waits in the Music queue and has not begun. Guarded by the same lock.
     private var lookWaiting = false
 
@@ -148,7 +155,7 @@ public final class HelperRuntime: RemoteBackend {
         // hours old. That is told only when it is fresh, or when the Music queue is held by a play
         // sequence and a fresh look would keep the client waiting for the sequence to end.
         let fresh = Clocks.continuous() - lastStateAt <= Self.freshFor
-        if let lastState, fresh || isSequenceRunning() {
+        if let lastState, fresh || isMusicQueueHeld() {
             reply(lastState.json)
             queueLook()
             return
@@ -221,6 +228,9 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
+        case let .shuffle(on):
+            // Not a new choice: a play sequence under way goes on, and this waits its turn behind it.
+            onMusic(id, reply, command: on ? "shuffle on" : "shuffle off") { try self.service.setShuffle(on); return [:] }
         case .playlists:
             onMusic(id, reply) { ["playlists": try self.service.playlists().map(\.json)] }
         case let .library(list, scope, offset, limit, fresh):
@@ -265,10 +275,38 @@ public final class HelperRuntime: RemoteBackend {
                 case let .failure(error): reply(Messages.failure(id: id, error))
                 }
             }
-        case let .play(reference):
+        case let .play(reference, shuffled):
             let mine = newGeneration()
             reply(Messages.reply(id: id))
-            play(reference, request: id, client: client, generation: mine)
+            let shuffle: Bool? = shuffled ? true : parts.playTurnsShuffleOff ? false : nil
+            play(reference, shuffle: shuffle, request: id, client: client, generation: mine)
+        case let .playNext(reference):
+            // A play sequence holds the Music queue until it ends, so the request would wait behind
+            // it and could be put after a track the sequence then skips past, or run out of its five
+            // seconds. It is answered at once, in words for the screen, and asked again when it plays.
+            guard !isSequenceRunning() else {
+                reply(Messages.failure(id: id, RemoteError(.playFailed, "Music is still starting what was chosen. Ask again when it plays.")))
+                return
+            }
+            // Not a new choice: nothing that plays is touched, and no generation is ended.
+            let putNext: (CatalogAlbum?) -> Void = { album in
+                self.onMusic(id, reply, command: "play next") {
+                    self.setPuttingNext(true)
+                    defer { self.setPuttingNext(false) }
+                    try self.service.playNext(reference, album: album, country: self.parts.country)
+                    return [:]
+                }
+            }
+            if case let .catalog(albumID, _) = reference {
+                searchQueue.async {
+                    switch self.album(albumID) {
+                    case let .success(album): putNext(album)
+                    case let .failure(error): reply(Messages.failure(id: id, error))
+                    }
+                }
+            } else {
+                putNext(nil)
+            }
         case let .artwork(ref, size):
             onMusic(id, reply) {
                 guard let picture = try self.music.timed("the picture", { try self.parts.artwork() }), ref == "track-\(picture.databaseID)",
@@ -282,7 +320,7 @@ public final class HelperRuntime: RemoteBackend {
 
     // MARK: Playing
 
-    private func play(_ reference: ItemReference, request: Int, client: Int, generation mine: Int) {
+    private func play(_ reference: ItemReference, shuffle: Bool?, request: Int, client: Int, generation mine: Int) {
         let send: (String) -> Void = { text in self.serverQueue.async { self.server.send(text, to: client) } }
         let failed: (RemoteError) -> Void = { error in
             send(Messages.playEvent(request: request, stage: .failed(.musicDidNotStart), reason: error))
@@ -303,7 +341,7 @@ public final class HelperRuntime: RemoteBackend {
                 defer { self.setSequenceRunning(false) }
                 do {
                     let result = try self.service.play(
-                        reference, album: album, country: self.parts.country,
+                        reference, album: album, country: self.parts.country, shuffle: shuffle,
                         isCancelled: { self.currentGeneration() != mine },
                         report: { stage in
                             // The last stage is sent below, with what went wrong.
@@ -362,6 +400,20 @@ public final class HelperRuntime: RemoteBackend {
         generationLock.lock()
         defer { generationLock.unlock() }
         return sequenceRunning
+    }
+
+    private func setPuttingNext(_ putting: Bool) {
+        generationLock.lock()
+        puttingNext = putting
+        generationLock.unlock()
+    }
+
+    /// True while the Music queue is held for seconds on end: by a play sequence, or by a track
+    /// being put next. A look at Music then waits, and what was last read answers meanwhile.
+    private func isMusicQueueHeld() -> Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return sequenceRunning || puttingNext
     }
 
     // MARK: Music, on the Music queue
@@ -430,7 +482,7 @@ public final class HelperRuntime: RemoteBackend {
         keep: @escaping (Value, Double) -> Void, answer: @escaping (Value) -> [String: Any]
     ) {
         let goodFor = fresh ? parts.libraryFreshAfter : parts.libraryKeptFor
-        if let have = kept(), Clocks.continuous() - have.at <= goodFor || music.leftUnanswered || isSequenceRunning() {
+        if let have = kept(), Clocks.continuous() - have.at <= goodFor || music.leftUnanswered || isMusicQueueHeld() {
             reply(Messages.reply(id: id, answer(have.value)))
             return
         }

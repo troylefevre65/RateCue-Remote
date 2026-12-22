@@ -61,6 +61,44 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     case emptyPlaylist
 }
 
+/// What a play sequence does with Music's shuffle.
+///
+/// A choice may say what Music's shuffle is to be, and otherwise it stays as Music has it. One
+/// thing stands in the way. A track of a catalog album is reached by starting the album from its
+/// top and skipping, in the album's order, and a shuffled Music starts where it likes and skips to
+/// where it likes. So for such a track the shuffle is off while the track is reached, and is set
+/// to what it is to be once the track is heard.
+public struct ShufflePlan: Equatable, Sendable {
+    /// What Music's shuffle is set to before it is told to play. Nil when nothing is sent.
+    public var before: Bool?
+    /// What it is set to once the chosen track is heard. Nil when nothing is sent.
+    public var after: Bool?
+    /// True for a catalog album from its top, shuffled: Music picks the track it begins with, so
+    /// the track it begins with is not checked against the album's first.
+    public var musicPicksTheFirst = false
+
+    public init(before: Bool? = nil, after: Bool? = nil, musicPicksTheFirst: Bool = false) {
+        self.before = before
+        self.after = after
+        self.musicPicksTheFirst = musicPicksTheFirst
+    }
+
+    /// Music's shuffle is not touched and not known: the sequence as it was before shuffle.
+    public static let none = ShufflePlan()
+
+    /// `asked` is what the choice said of shuffle and `was` is how Music had it, each nil when
+    /// unknown. `skipsToATrack` is true for one track of a catalog album.
+    public static func make(asked: Bool?, was: Bool?, skipsToATrack: Bool) -> ShufflePlan {
+        // Neither asked for nor read: nothing is known that could be set.
+        guard let wanted = asked ?? was else { return .none }
+        let meanwhile = skipsToATrack ? false : wanted
+        return ShufflePlan(
+            before: meanwhile != was ? meanwhile : nil, after: wanted != meanwhile ? wanted : nil,
+            musicPicksTheFirst: !skipsToATrack && wanted
+        )
+    }
+}
+
 public enum PlayStage: Equatable, Sendable {
     case opening
     case starting
@@ -124,21 +162,36 @@ public struct PlaySequence {
     }
 
     /// `isCancelled` is asked between steps and while waiting. Once it answers true the sequence sends
-    /// Music nothing more and ends as `replaced`.
+    /// Music nothing more and ends as `replaced`. One thing is still sent then, and when the
+    /// sequence fails: a shuffle that the sequence turned off to reach a track is turned on again,
+    /// since it is the listener's setting and was to be off only while the sequence ran. That
+    /// changes nothing that is heard. It is not sent to a Music that gave no answer in time, is not
+    /// running or may not be controlled: a Music in that state is sent nothing.
     public func run(
-        _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing,
+        _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing, shuffle: ShufflePlan = .none,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
         unanswered.count = 0
         let begun = pacing.now()
         let deadline = begun + settings.longest + settings.longestPerSkip * Double(request.skips)
+        var shuffleSent = (before: false, after: false)
+        var thrown: (any Error)?
         do {
-            try perform(request, music: music, pacing: pacing, outcome: &outcome, isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report)
+            try perform(
+                request, shuffle: shuffle, shuffleSent: &shuffleSent, music: music, pacing: pacing, outcome: &outcome,
+                isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report
+            )
         } catch is Replaced {
             outcome.failure = isCancelled() ? .replaced : .tookTooLong
             outcome.played = false
+        } catch {
+            thrown = error
         }
+        if let after = shuffle.after, shuffleSent.before, !shuffleSent.after, Self.musicTakesCommands(after: thrown) {
+            _ = try? music.setShuffle(after)
+        }
+        if let thrown { throw thrown }
         outcome.secondsTotal = pacing.now() - begun
         outcome.readsUnanswered = unanswered.count
         report(outcome.failure.map(PlayStage.failed) ?? .playing)
@@ -153,8 +206,12 @@ public struct PlaySequence {
     /// after it ends what the listener had on and leaves silence. So a playlist with no tracks ends
     /// as `emptyPlaylist`, and a track or a playlist Music no longer has ends with Music's own error,
     /// each with nothing sent.
+    ///
+    /// Music's shuffle is set after that question and before the stop, when the choice asks for
+    /// another setting than Music has. Music then starts a shuffled playlist on a track of its own
+    /// choosing, and plays a chosen track first whatever the shuffle.
     public func runLibrary(
-        _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing,
+        _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing, shuffle: ShufflePlan = .none,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
@@ -165,6 +222,7 @@ public struct PlaySequence {
         let isCancelled = { asked() || pacing.now() >= deadline }
         do {
             guard try music.tracksToPlay(for: reference) > 0 else { throw NothingToPlay() }
+            if let before = shuffle.before { try music.setShuffle(before) }
             report(.starting)
             try music.stop()
             let playCommandAt = pacing.now()
@@ -210,6 +268,15 @@ public struct PlaySequence {
     private struct Replaced: Error {}
     private struct NothingToPlay: Error {}
 
+    /// False after an error that says Music is not there to be sent anything more.
+    private static func musicTakesCommands(after error: (any Error)?) -> Bool {
+        switch error as? MusicError {
+        case .timedOut?, .notRunning?, .notAllowed?: false
+        // A fault in Music's window says nothing against Music taking a command.
+        default: true
+        }
+    }
+
     /// Counts unanswered questions across the steps of one run.
     private final class Unanswered {
         var count = 0
@@ -218,10 +285,16 @@ public struct PlaySequence {
     private let unanswered = Unanswered()
 
     private func perform(
-        _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing,
+        _ request: PlayRequest, shuffle: ShufflePlan, shuffleSent: inout (before: Bool, after: Bool),
+        music: any MusicControlling, pacing: any Pacing,
         outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
     ) throws {
-        // The album, from its first track.
+        if isCancelled() { throw Replaced() }
+        if let before = shuffle.before {
+            try music.setShuffle(before)
+            shuffleSent.before = true
+        }
+        // The album, from its first track, or from the track a shuffled Music picks.
         var playCommandAt = 0.0
         var started: TrackInfo?
         for (attempt, settle) in [settings.linkSettle, settings.linkSettleOnRetry].enumerated() {
@@ -310,8 +383,9 @@ public struct PlaySequence {
             outcome.albumMatch = Titles.compare(current.album, request.album)
         }
 
-        // What plays is checked, and a wrong track is never taken for the chosen one.
-        if let title = request.title {
+        // What plays is checked, and a wrong track is never taken for the chosen one. A shuffled
+        // album begins with any of its tracks, and the album was checked above.
+        if let title = request.title, !shuffle.musicPicksTheFirst {
             outcome.titleMatch = Titles.compare(current.title, title)
         }
         if outcome.titleMatch == .different || outcome.albumMatch == .different {
@@ -331,6 +405,12 @@ public struct PlaySequence {
         }
         outcome.secondsToSound = pacing.now() - playCommandAt
         outcome.played = true
+        // The track is heard. A shuffle that fails to be set now leaves it playing all the same,
+        // and the state the helper sends says how Music's shuffle stands.
+        if let after = shuffle.after {
+            shuffleSent.after = true
+            _ = try? music.setShuffle(after)
+        }
     }
 
     /// Asks Music what is playing until `accept` returns a track or the time is up.

@@ -18,11 +18,156 @@ import Testing
     }
 
     func run(
-        _ request: PlayRequest, on music: FakeMusic, settings: PlaySettings = PlaySettings()
+        _ request: PlayRequest, on music: FakeMusic, settings: PlaySettings = PlaySettings(), shuffle: ShufflePlan = .none
     ) throws -> (outcome: PlayOutcome, stages: [PlayStage]) {
         var stages: [PlayStage] = []
-        let outcome = try PlaySequence(settings: settings).run(request, music: music, pacing: music) { stages.append($0) }
+        let outcome = try PlaySequence(settings: settings).run(request, music: music, pacing: music, shuffle: shuffle, report: { stages.append($0) })
         return (outcome, stages)
+    }
+
+    // MARK: Shuffle
+
+    @Test func whatIsDoneWithShuffleFollowsFromWhatWasAskedAndHowMusicHadIt() {
+        // Nothing asked: Music's shuffle stays as it is, and nothing is sent for an album or a playlist.
+        #expect(ShufflePlan.make(asked: nil, was: false, skipsToATrack: false) == ShufflePlan())
+        #expect(ShufflePlan.make(asked: nil, was: true, skipsToATrack: false) == ShufflePlan(musicPicksTheFirst: true))
+        #expect(ShufflePlan.make(asked: nil, was: nil, skipsToATrack: true) == .none)
+        // Asked for: set before Music is told to play, when Music has it otherwise.
+        #expect(ShufflePlan.make(asked: true, was: false, skipsToATrack: false) == ShufflePlan(before: true, musicPicksTheFirst: true))
+        #expect(ShufflePlan.make(asked: true, was: true, skipsToATrack: false) == ShufflePlan(musicPicksTheFirst: true))
+        #expect(ShufflePlan.make(asked: false, was: true, skipsToATrack: false) == ShufflePlan(before: false))
+        #expect(ShufflePlan.make(asked: false, was: false, skipsToATrack: false) == ShufflePlan())
+        #expect(ShufflePlan.make(asked: true, was: nil, skipsToATrack: false) == ShufflePlan(before: true, musicPicksTheFirst: true))
+        // A track that is skipped to: off on the way, and as it is to be once the track is heard.
+        #expect(ShufflePlan.make(asked: nil, was: true, skipsToATrack: true) == ShufflePlan(before: false, after: true))
+        #expect(ShufflePlan.make(asked: true, was: false, skipsToATrack: true) == ShufflePlan(after: true))
+        #expect(ShufflePlan.make(asked: true, was: true, skipsToATrack: true) == ShufflePlan(before: false, after: true))
+        #expect(ShufflePlan.make(asked: false, was: true, skipsToATrack: true) == ShufflePlan(before: false))
+        #expect(ShufflePlan.make(asked: nil, was: false, skipsToATrack: true) == ShufflePlan())
+    }
+
+    @Test func aShuffledMusicIsWhyTheSequenceTurnsShuffleOffForAChosenTrack() throws {
+        // Left shuffled, this Music starts the album elsewhere than at its top and skips elsewhere
+        // than to the next track, and the chosen track is not reached.
+        let music = music()
+        music.shuffle = true
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music)
+        #expect(!outcome.played)
+        #expect(outcome.failure == .wrongTrack)
+    }
+
+    @Test func aChosenTrackIsReachedWithShuffleOffAndShuffleIsThenPutBack() throws {
+        let music = music()
+        music.shuffle = true
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music, shuffle: plan)
+        #expect(outcome.played)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.titlesPassed == ["Blue Rondo À la Turk", "Strange Meadow Lark", "Take Five"])
+        // Off before anything else, and on again only once the track is heard.
+        #expect(music.sent == ["shuffle off", "open \(Self.link.text)", "stop", "play", "next", "next", "shuffle on"])
+        #expect(music.shuffle)
+        #expect(stages == [.opening, .starting, .skipping(track: 2, of: 3), .skipping(track: 3, of: 3), .playing])
+    }
+
+    @Test func shuffleAskedForWithAChosenTrackIsTurnedOnOnceTheTrackIsHeard() throws {
+        let music = music()
+        let plan = ShufflePlan.make(asked: true, was: false, skipsToATrack: true)
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music, shuffle: plan)
+        #expect(outcome.played)
+        #expect(music.sent == ["open \(Self.link.text)", "stop", "play", "next", "next", "shuffle on"])
+        #expect(music.shuffle)
+    }
+
+    @Test func aShuffledAlbumBeginsWithTheTrackMusicPicks() throws {
+        let music = music()
+        let plan = ShufflePlan.make(asked: true, was: false, skipsToATrack: false)
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: music, shuffle: plan)
+        // The album is checked and the track is not: it is whichever Music began with.
+        #expect(outcome.played)
+        #expect(outcome.albumMatch == .exact)
+        #expect(outcome.titleMatch == nil)
+        #expect(outcome.leftOn?.title == "Three to Get Ready")
+        #expect(music.sent == ["shuffle on", "open \(Self.link.text)", "stop", "play"])
+        #expect(stages == [.opening, .starting, .playing])
+    }
+
+    @Test func anAlbumChosenWhileMusicIsShuffledPlaysShuffledAndIsNotTakenForAWrongTrack() throws {
+        let music = music()
+        music.shuffle = true
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: false)
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: music, shuffle: plan)
+        #expect(outcome.played)
+        #expect(outcome.failure == nil)
+        // Nothing was sent about shuffle: it was on, and stays on.
+        #expect(music.sent == ["open \(Self.link.text)", "stop", "play"])
+        #expect(music.shuffle)
+    }
+
+    @Test func aShuffleTurnedOffToReachATrackIsPutBackWhenTheSequenceFails() throws {
+        let music = music()
+        music.shuffle = true
+        music.skipsNotActedOn = [1, 2]
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music, shuffle: plan)
+        #expect(outcome.failure == .skipNotActedOn)
+        #expect(music.sent.first == "shuffle off")
+        #expect(music.sent.last == "shuffle on")
+        #expect(music.shuffle)
+    }
+
+    @Test func aShuffleTurnedOffToReachATrackIsPutBackWhenAnotherChoiceTakesItsPlace() throws {
+        let music = music()
+        music.shuffle = true
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        var asked = 0
+        let outcome = try PlaySequence().run(
+            PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), music: music, pacing: music, shuffle: plan,
+            isCancelled: { asked += 1; return asked > 6 }
+        )
+        #expect(outcome.failure == .replaced)
+        // The one thing sent after the sequence was given up, and it changes nothing that is heard.
+        #expect(music.sent.last == "shuffle on")
+        #expect(music.sent.filter { $0.hasPrefix("shuffle") } == ["shuffle off", "shuffle on"])
+        #expect(music.shuffle)
+    }
+
+    @Test func aSequenceReplacedBeforeItBeganSendsNothingAboutShuffle() throws {
+        let music = music()
+        music.shuffle = true
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        let outcome = try PlaySequence().run(
+            PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), music: music, pacing: music, shuffle: plan,
+            isCancelled: { true }
+        )
+        #expect(outcome.failure == .replaced)
+        #expect(music.sent.isEmpty)
+    }
+
+    @Test func shuffleIsPutBackAfterAnErrorOfMusicsOwnAndNotSentToAMusicThatDoesNotAnswer() {
+        let request = PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2)
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        // Music answers a command with an error. It is answering, so it is sent the shuffle again.
+        let refusing = music()
+        refusing.shuffle = true
+        refusing.refuses = "stop"
+        #expect(throws: FakeMusic.Refusal.self) { _ = try run(request, on: refusing, shuffle: plan) }
+        #expect(refusing.sent == ["shuffle off", "open \(Self.link.text)", "stop", "shuffle on"])
+        #expect(refusing.shuffle)
+
+        // Music stops answering part of the way. It is sent nothing more, the shuffle among it.
+        let silent = music()
+        silent.shuffle = true
+        var asked = 0
+        #expect(throws: MusicError.timedOut) {
+            _ = try PlaySequence().run(request, music: silent, pacing: silent, shuffle: plan, isCancelled: {
+                asked += 1
+                if asked == 3 { silent.fails = .timedOut }
+                return false
+            })
+        }
+        #expect(silent.sent == ["shuffle off", "open \(Self.link.text)", "stop"])
+        #expect(!silent.shuffle)
     }
 
     @Test func anAlbumPlaysFromItsFirstTrack() throws {
