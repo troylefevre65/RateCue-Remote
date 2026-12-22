@@ -220,17 +220,18 @@ import Testing
         #expect(result.error == nil)
         #expect(result.outcome.played)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
-        // No link and no skips.
-        #expect(music.sent == ["stop", "play library D1713CFD2CF13A31"])
+        // No link and no skips. Music is asked whether it has the track before it is stopped for it.
+        #expect(music.sent == ["look for library D1713CFD2CF13A31", "stop", "play library D1713CFD2CF13A31"])
     }
 
     @Test func aLibraryTrackThatDoesNotStartIsSaid() throws {
         let music = music()
+        music.tracksThatDoNotStart = ["D1713CFD2CF13A31"]
         var service = MusicService(music: music, pacing: music)
         service.settings.soundTimeout = 2
-        let result = try service.play(.library(persistentID: "0000000000000000"), album: nil, country: "us")
+        let result = try service.play(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us")
         #expect(!result.outcome.played)
-        #expect(result.error?.code == .playFailed)
+        #expect(result.error == RemoteError(.playFailed, "Music did not start playing."))
     }
 
     @Test func aPlaylistOfTheListenersPlays() throws {
@@ -238,8 +239,60 @@ import Testing
         let service = MusicService(music: music, pacing: music)
         let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us")
         #expect(result.outcome.played)
-        #expect(music.sent == ["stop", "play playlist 00000000000000AB"])
+        #expect(music.sent == ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"])
         #expect(try service.playlists().map(\.title) == ["Evening"])
+    }
+
+    @Test func aPlaylistWithNoTracksIsNotStoppedFor() throws {
+        let music = music()
+        music.playlists.append(LibraryEntry(persistentID: "00000000000000EE", title: "Nothing yet", trackCount: 0))
+        music.playlistContents["00000000000000EE"] = []
+        // The listener has something on.
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        var stages: [PlayStage] = []
+        let result = try service.play(.playlist(persistentID: "00000000000000EE"), album: nil, country: "us", report: { stages.append($0) })
+        #expect(!result.outcome.played)
+        #expect(result.outcome.failure == .emptyPlaylist)
+        #expect(result.error == RemoteError(.playFailed, "That playlist has no tracks to play."))
+        // Music was asked the one question and sent no command, and it goes on with what it had.
+        #expect(music.sent == ["look for playlist 00000000000000EE"])
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.album == "Time Out")
+        // Nothing was said to be starting.
+        #expect(stages == [.failed(.emptyPlaylist)])
+    }
+
+    @Test func whatMusicNoLongerHasIsNotStoppedFor() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let gone = RemoteError(.playFailed, "Music no longer has what was chosen.")
+        // A track that has left the library, a playlist that is no longer there, a track of a
+        // playlist that is no longer there, and a track that has left its playlist.
+        let choices: [ItemReference] = [
+            .library(persistentID: "00000000000000FF"),
+            .playlist(persistentID: "00000000000000CD"),
+            .playlistTrack(playlistID: "00000000000000CD", trackID: "D1713CFD2CF13A31", index: 1),
+            .playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000FF", index: 2)
+        ]
+        for choice in choices {
+            #expect(error { _ = try service.play(choice, album: nil, country: "us") } == gone)
+        }
+        #expect(music.sent.count == choices.count)
+        #expect(music.sent.allSatisfy { $0.hasPrefix("look for ") })
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.album == "Time Out")
+    }
+
+    @Test func whenTheLookFailsMusicIsNotStopped() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        music.refuses = "look for"
+        let service = MusicService(music: music, pacing: music)
+        #expect(throws: FakeMusic.Refusal.self) { _ = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us") }
+        #expect(music.sent == ["look for playlist 00000000000000AB"])
+        #expect(try music.nowPlaying().state == .playing)
     }
 
     @Test func aPlaylistIsPlayedFromOneOfItsTracksAndCheckedByThatTrack() throws {
@@ -254,7 +307,10 @@ import Testing
         #expect(result.outcome.played)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
         // The one command, to the playlist and not to the library: the playlist goes on from there.
-        #expect(music.sent == ["playlist tracks 00000000000000AB", "stop", "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"])
+        #expect(music.sent == [
+            "playlist tracks 00000000000000AB", "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
+            "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
+        ])
     }
 
     @Test func whatMusicNoLongerHasIsSaidInWords() throws {

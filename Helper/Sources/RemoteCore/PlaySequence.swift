@@ -57,6 +57,8 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     case replaced
     /// The sequence reached the longest time it is allowed.
     case tookTooLong
+    /// The playlist chosen has no tracks. Music was sent nothing, and goes on with what it had.
+    case emptyPlaylist
 }
 
 public enum PlayStage: Equatable, Sendable {
@@ -146,6 +148,11 @@ public struct PlaySequence {
     /// Plays a track or a playlist of the library directly, or a playlist from one of its tracks:
     /// stop, the one play command, and a wait for the position to move. A track is checked by its
     /// lasting identifier.
+    ///
+    /// Before the stop Music is asked whether it has what was chosen. A stop with nothing to start
+    /// after it ends what the listener had on and leaves silence. So a playlist with no tracks ends
+    /// as `emptyPlaylist`, and a track or a playlist Music no longer has ends with Music's own error,
+    /// each with nothing sent.
     public func runLibrary(
         _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
@@ -157,6 +164,7 @@ public struct PlaySequence {
         let asked = isCancelled
         let isCancelled = { asked() || pacing.now() >= deadline }
         do {
+            guard try music.tracksToPlay(for: reference) > 0 else { throw NothingToPlay() }
             report(.starting)
             try music.stop()
             let playCommandAt = pacing.now()
@@ -190,6 +198,8 @@ public struct PlaySequence {
             }
         } catch is Replaced {
             outcome.failure = asked() ? .replaced : .tookTooLong
+        } catch is NothingToPlay {
+            outcome.failure = .emptyPlaylist
         }
         outcome.secondsTotal = pacing.now() - begun
         outcome.readsUnanswered = unanswered.count
@@ -198,6 +208,7 @@ public struct PlaySequence {
     }
 
     private struct Replaced: Error {}
+    private struct NothingToPlay: Error {}
 
     /// Counts unanswered questions across the steps of one run.
     private final class Unanswered {

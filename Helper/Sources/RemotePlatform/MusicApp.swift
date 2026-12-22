@@ -159,6 +159,27 @@ public final class MusicApp: MusicControlling {
         try call("playplaylisttrack", [.init(string: playlistID), .init(string: trackID), .init(int32: Int32(clamping: index))])
     }
 
+    public func tracksToPlay(for reference: ItemReference) throws -> Int {
+        switch reference {
+        case let .library(persistentID):
+            guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
+            try call("librarytrackthere", [.init(string: persistentID)])
+            return 1
+        case let .playlist(persistentID):
+            guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
+            let reply = try call("playlisttrackcount", [.init(string: persistentID)])
+            guard reply.descriptorType == typeSInt32 else { throw MusicError.unreadableReply }
+            return Int(reply.int32Value)
+        case let .playlistTrack(playlistID, trackID, _):
+            guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID) else { throw MusicError.unreadableReply }
+            try call("playlisttrackthere", [.init(string: playlistID), .init(string: trackID)])
+            return 1
+        // Neither is a choice from the library: an album of the catalog is played by its link, and
+        // a part of the library is listed and not played.
+        case .catalog, .librarySet: return 0
+        }
+    }
+
     // MARK: What only the helper and the trials read
 
     /// The picture Music has for its current track, as Music holds it, with that track's database
@@ -397,6 +418,34 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end playlistcolumns
+
+        on librarytrackthere(theID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    return persistent ID of (first track of library playlist 1 whose persistent ID is theID)
+                end timeout
+            end tell
+        end librarytrackthere
+
+        on playlisttrackcount(theID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    return count of tracks of (first user playlist whose persistent ID is theID)
+                end timeout
+            end tell
+        end playlisttrackcount
+
+        on playlisttrackthere(thePlaylistID, theTrackID)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set p to (first user playlist whose persistent ID is thePlaylistID)
+                    return persistent ID of (first track of p whose persistent ID is theTrackID)
+                end timeout
+            end tell
+        end playlisttrackthere
 
         on playplaylisttrack(thePlaylistID, theTrackID, thePlace)
             ensure()

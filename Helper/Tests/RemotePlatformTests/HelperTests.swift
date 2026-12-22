@@ -375,9 +375,9 @@ func code(_ body: () throws -> Void) -> String? {
         let first = try #require((songs["items"] as? [[String: Any]])?[0]["item"] as? [String: Any])
         let events = try play(first, on: client)
         #expect(events.last?["stage"] as? String == "playing")
-        #expect(rig.sent.suffix(2) == ["stop", "play library 00000000000000A1"])
+        #expect(rig.sent.suffix(3) == ["look for library 00000000000000A1", "stop", "play library 00000000000000A1"])
         #expect(code { try client.request(["type": "play", "item": album]) } == "badRequest")
-        #expect(rig.sent.count == 3)
+        #expect(rig.sent.count == 4)
         #expect(rig.catalog.questions == 0)
     }
 
@@ -443,9 +443,39 @@ func code(_ body: () throws -> Void) -> String? {
         // A playlist Music does not have, and a track that has left its playlist.
         #expect(code { try client.request(["type": "playlist", "playlist": ["source": "playlist", "playlistId": "00000000000000CD"]]) } == "badRequest")
         let gone: [String: Any] = ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "00000000000000FF", "index": 2]
+        let before = rig.sent.count
         let failed = try play(gone, on: client)
         #expect(failed.last?["stage"] as? String == "failed")
         #expect(failed.last?["message"] as? String == "Music no longer has what was chosen.")
+        // Music was asked for it, and was not stopped for it.
+        #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000AB track 00000000000000FF"])
+    }
+
+    @Test func aPlaylistWithNoTracksFailsAndWhatWasPlayingGoesOn() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync {
+            rig.music.playlists.append(LibraryEntry(persistentID: "00000000000000EE", title: "Nothing yet", trackCount: 0))
+            rig.music.playlistContents["00000000000000EE"] = []
+        }
+        let client = try rig.client()
+        defer { client.close() }
+        // The listener has an album on.
+        let first = try play(["source": "catalog", "albumId": 193085545], on: client)
+        #expect(first.last?["stage"] as? String == "playing")
+        let before = rig.sent.count
+
+        let events = try play(["source": "playlist", "playlistId": "00000000000000EE"], on: client)
+        // The request was accepted, as every play is, and one event says why nothing came of it.
+        #expect(events.map { $0["stage"] as? String } == ["failed"])
+        #expect(events.last?["reason"] as? String == "playFailed")
+        #expect(events.last?["playingInstead"] == nil)
+        #expect(events.last?["message"] as? String == "That playlist has no tracks to play.")
+        // One question to Music and no command: the album goes on.
+        #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000EE"])
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["music"] as? [String: Any])?["player"] as? String == "playing")
+        #expect((state["track"] as? [String: Any])?["album"] as? String == "Time Out")
     }
 
     @Test func aChangeInMusicIsSentToEveryHandset() throws {
