@@ -312,14 +312,14 @@ Ends when the owner has had an evening of listening with no Remote Desktop.
 
 Begun on Dec 22, 2026, before M5 has ended, at the owner's asking. Apple's Remote app for iOS has a way back from Now Playing to the library, where it has a search, Playlists, Artists and Albums, and it has Up Next. The owner wants the same here, with Apple Music's catalog searched, which Apple's app does not do. [Where this app stands beside Apple's Remote](#where-this-app-stands-beside-apples-remote) has what is here, what is not, and why.
 
-- **The app has a library screen.** The mark at the top left of Now Playing leads to it, where Apple's app has "Back": the screens lie side by side, the library, an album, Now Playing. It has three lists. Apple Music is searched for songs or for albums. The library on the Mac is searched for songs, and while nothing is searched for it has [its own lists](#the-librarys-lists-in-the-app). The listener's own playlists are listed. A tap on a song plays it, and a tap on an album or a playlist opens it. Since later that day a song's line has a second choice, [Play next](#play-next), which waits for the helper's half.
+- **The app has a library screen.** The mark at the top left of Now Playing leads to it, where Apple's app has "Back": the screens lie side by side, the library, an album, Now Playing. It has three lists. Apple Music is searched for songs or for albums. The library on the Mac is searched for songs, and while nothing is searched for it has [its own lists](#the-librarys-lists-in-the-app). The listener's own playlists are listed. A tap on a song plays it, and a tap on an album or a playlist opens it. Since later that day a song's line has a second choice, [Play next](#play-next), which waits for the helper's half. A playlist has a second button since that day too, [Shuffle](#shuffle-for-a-playlist), and it waits for the helper's half as well.
 - **An album has a screen:** its names, a button that plays it from its first track, and its tracks in order, numbered by disc where it has more than one. A tap on a track plays the album from that track. A track Apple Music does not stream is listed, dimmed, and is not to be tapped. The track Music has is marked. "More by this artist" searches Apple Music's albums for the artist's name: the protocol has no list of an artist's albums.
 - **A playlist the helper counted no tracks in is listed, dimmed, and is not to be tapped.** The helper stops Music before it plays a choice, and would have nothing to start.
 - **What becomes of a choice is said while it happens,** as the specification asks, in a bar at the foot of both screens and in a line at the top of Now Playing: "Opening the album…", "Starting…", "Skipping to track 2 of 3…", "Playing.", and a failure in the helper's own words. The bar otherwise names what plays, and a tap on it leads to Now Playing.
 - **A search goes out when typing has paused for 400 ms, or at the keyboard's search key,** as the protocol asks. A search already answered is not sent again, and the answer to an earlier search is dropped. Told to wait, the app says for how long and searches again when the wait is over.
 - **The app sends no choice by itself and none twice,** as the protocol asks of a handset since Dec 22. A `play` goes out at a tap. One that had no answer is said to have had none. What the app asks for again by itself are lists, which change nothing Music does: after a lost connection the ones a screen on show never got, and when Music is there again the one that was refused for want of it.
 - **What the listener is choosing from is kept while the app runs,** so it is there after Now Playing, after the phone was turned, and after it slept. A pairing with another helper puts it away.
-- **The stand-in has a catalog of five albums, a library of 25 tracks and five playlists, all made up.** It answers `search`, `album`, `playlists` and `play` with the helper's refusals in the helper's words, holds searches to the helper's twenty a minute, and runs a play sequence a stage at a time. Its console can make Music keep the album it had, take the search service away, tell every search to wait, and take the pictures away. For the library's lists it can make the library large, add a track to it, and answer as a helper built before the lists. For [Play next](#play-next) it puts a track after the one that plays, and can answer as a helper built before that request.
+- **The stand-in has a catalog of five albums, a library of 25 tracks and five playlists, all made up.** It answers `search`, `album`, `playlists` and `play` with the helper's refusals in the helper's words, holds searches to the helper's twenty a minute, and runs a play sequence a stage at a time. Its console can make Music keep the album it had, take the search service away, tell every search to wait, and take the pictures away. For the library's lists it can make the library large, add a track to it, and answer as a helper built before the lists. For [Play next](#play-next) it puts a track after the one that plays, and can answer as a helper built before that request. For [Shuffle](#shuffle-for-a-playlist) it lines a playlist's tracks up in an order it makes up, and can answer as a helper built before that request too.
 - **135 tests passed when this was written,** 26 of them over a real encrypted connection, and [there are more since](#the-librarys-lists-in-the-app). Nine of the 26 were new: a search of the catalog and of the library, an album listed and one of its tracks played with each stage said, a new choice in the place of one under way, what cannot be played, the playlists, a search over the limit, a search service that does not answer, and a Music that does not answer.
 
 **Seen working on emulators of Android 17 and Android 6, against the stand-in,** on Dec 22:
@@ -414,7 +414,7 @@ Not done:
 | "Back" from Now Playing to the library | The mark at the top left of Now Playing | |
 | A search of the library | The Library list, for songs | Albums and artists there: the protocol searches the library for songs |
 | No search of Apple Music | The Apple Music list, for songs and albums | Artists: a new kind of search |
-| Playlists | The listener's own, each opened on its tracks, and played from its top or from one of them | A playlist seen to go on from the track it was begun at, on the phone. Its tracks were read there on Dec 22, with its first track playing |
+| Playlists | The listener's own, each opened on its tracks, and played from its top or from one of them. Shuffle on a playlist's screen, since Dec 22: the app asks the helper for it, and the helper has no such request yet | A playlist seen to go on from the track it was begun at, on the phone. Its tracks were read there on Dec 22, with its first track playing. For [Shuffle](#shuffle-for-a-playlist), the helper's half, which is within Music's scripting and begins with a trial at a Mac |
 | Albums | Albums of the catalog, found by a search, each with its tracks. The library's albums as a list, each with its songs | An album of the library played in its order: a trial at a Mac of what Music plays after one of an album's tracks |
 | Artists | The library's artists as a list, each with its albums and its songs, and its genres and composers the same way. For the catalog, "More by this artist", which is a search of albums for the name | A catalog artist's albums: a new request |
 | Up Next, and Play Next for a track | Play next on a song's line, since Dec 22: the app asks the helper for it, and the helper has no such request yet. No Up Next | A route to Music's queue, which its scripting does not have. [Play Next](#play-next) has what the owner asked for on Dec 22, what the app sends, and what is to be tried at a Mac |
@@ -575,6 +575,84 @@ Not done:
 - **A second track put next.** Whether it plays before the first or after it is the route's to say.
 - **TalkBack.** The mark is called "Ways to play" with the song's title, and nobody has listened.
 
+#### Shuffle for a playlist
+
+Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.
+
+**The app's half is written, and the helper's is not.** A playlist's screen has a second button, Shuffle, beside the one that plays it from its top. It sends the helper a request of its own. The helper has no such request, and nothing under `Helper/` speaks of shuffle. A request it does not know it answers with `badRequest` and sends Music nothing, as it answered `playNext` from the phone that day, and the app then says "The helper on the Mac does not have Shuffle yet. Nothing was changed." That was seen against the stand-in, and not on the phone.
+
+**Unlike Play next, this is within Music's scripting.** The dictionary has `shuffle enabled`, which [what this rests on](#what-this-rests-on) lists, and [the protocol](PROTOCOL.md) names shuffle among what is simple to add. The helper's half needs no second way into Music. It begins with a trial at a Mac, because nobody has yet seen, for this project, what Music does when it is told to play a playlist with its shuffle on. The PC the app is built on has no Music.
+
+**The request the app sends,** which the protocol does not have yet. That document and [the specification](SPECIFICATION.md) are the Mac side's, and both would change with it: the specification has a playlist go on "in its own order".
+
+```json
+{"type": "playShuffled", "id": 41, "item": {"source": "playlist", "playlistId": "00000000000000AB"}}
+{"id": 41, "ok": true}
+{"type": "play", "request": 41, "stage": "starting"}
+{"type": "play", "request": 41, "stage": "playing"}
+```
+
+- **`item` is a playlist's reference, handed back unchanged.** The app sends no other. An album, a track or a part of the library is for `badRequest`.
+- **It is answered as `play` is.** `ok` true says that the choice was accepted, and what becomes of it follows in `play` events that name the request: `starting`, then `playing` or `failed`. The app follows it as it follows a play, and at `playing` it says "Playing, shuffled."
+- **It is a request of its own, and not a field of `play`.** A helper built before it answers `badRequest`, "The helper does not know the request …", and sends Music nothing. A field it did not know would be passed over: the playlist would play from its top, in its own order, over what the listener was hearing, and the phone would call it shuffled.
+- **The order is Music's.** The helper turns Music's shuffle on and has Music play the playlist. Neither the helper nor the app makes an order.
+- **Every other `play` keeps its order.** Music's shuffle is a setting, and stays as it was last set. Left on after a shuffled playlist, it may shuffle the next playlist too, and may send the skips of a play sequence along another order than the album's. So the helper is asked to turn it off before every play that was not asked for shuffled. The helper neither reads nor sets it today, so the same is open now for a Mac where shuffle was turned on in Music's own window.
+- **It changes what Music does,** and belongs with `transport`, `musicVolume` and `play`: sent to Music within five seconds of reaching the helper, or not at all. The app sends it once, at a tap, and never again by itself.
+- **What cannot be done is said as for `play`,** in a `failed` event with words for the screen: a playlist with no tracks, and one Music no longer has, each found before Music is stopped, so that what plays goes on; Music not open, not allowed, not answering, at volume 0 or in the state it does not come out of; and `replaced` when another choice takes its place.
+- **The state does not say whether Music shuffles,** and the app has no mark for it. After a shuffled playlist Music's shuffle stays on until the next choice from the phone, for whoever is at the Mac. If the state came to say it, Now Playing could show it.
+- **`hello` does not say what a helper can do,** so the app offers the button with any helper and learns from the refusal, as with [Play next](#play-next).
+
+**For the trial at a Mac,** before the helper's half is written:
+
+- **Where Music begins.** With `shuffle enabled` true, whether `play` of a playlist starts at a track of Music's choosing or at the first, and whether each track then plays once.
+- **Whether the setting holds:** from one play to the next, after `stop`, and after Music is quit and opened again.
+- **What else the dictionary has for it.** A `shuffle mode` of songs, albums or groupings is recalled from the dictionary, and was not read for this. Songs is what is wanted.
+- **What a play sequence does with shuffle on:** an album of the catalog begun at its top, and one of its tracks reached by skips. The helper checks what plays, so a wrong track would be said and not passed over.
+- **What RateCue's status says of the next track** while a shuffled playlist plays.
+
+**In the app,** since Dec 22:
+
+- **A playlist's screen has two buttons side by side:** "Play playlist", which is the wider, and "Shuffle". With the phone on its side the second is under the first. Both are dimmed for a playlist that turns out to have no tracks.
+- **What becomes of it is said in the bar at the foot,** with the playlist's name: "Asking the helper…", "Starting…", then "Playing, shuffled." for four seconds, or for fifteen why not, in the helper's words. After that the bar names what plays, and its line is marked in the list. That is where the listener sees that Music began somewhere other than the top.
+- **A helper that does not know the request is said in the app's words,** the ones above, in the colour of a warning.
+- **It is a choice as any other.** It takes the place of a play sequence under way, and of what was said of the choice before it.
+
+**In the stand-in:**
+
+- **It answers `playShuffled` as the helper is asked to.** What is not a playlist is refused when the request is read: "playShuffled needs the reference of a playlist."
+- **Its Music lines the playlist's tracks up in an order it makes up,** and for every other play in their own. Its order is never the playlist's own where two of the tracks differ, so that a trial shows the difference. Music's may be the playlist's own by chance. Its log has the order it made.
+- **Its console has `helper shuffles`:** a helper with the lists and with Shuffle, and without Play next. A helper may well be that for a time, since Shuffle is within Music's scripting and Play next is not. `helper lists` is still the helper as it was on the Hi-Fi Mac on Dec 22, with neither.
+
+**174 tests pass,** 38 of them over a real encrypted connection. Seven are new. Four need no connection: the request as it is written out, with the playlist's reference unchanged; a shuffled choice followed in its stages and said shuffled at its end; a helper built before the request, said in the app's words; and a refusal, a failure, no answer and no end, each said as of any choice to play. Three are over a connection, against the stand-in: a playlist played shuffled, with every track of it lined up once in another order, the same playlist in its own order after that, a track that is in a playlist twice kept twice, and a sequence under way replaced; what cannot be played shuffled, refused with Music left as it was; and a helper built before the request, which says so and plays nothing.
+
+**Seen on an emulator of Android 17, against the stand-in,** on Dec 22:
+
+- **The two buttons** under the playlist's name and its count, and one under the other with the phone on its side.
+- **Shuffle tapped:** "Starting…" and "Playing, shuffled." in the bar under the playlist's name. Four seconds later the bar named the first track of the order in the stand-in's log, and that track's line was marked, the sixth of the seven. The next track asked for at the stand-in's console was the second of that order.
+- **"Play playlist" after it:** "Playing.", and the playlist's first track.
+- **A helper with the lists and without the request:** the app's words in the colour of a warning for a quarter of a minute, and no play in the stand-in's log.
+- **A helper with Shuffle and without Play next:** the playlist shuffled, and Play next for one of its tracks said not to be there yet.
+- **Music not open:** "Music is not open on the Mac." in the bar.
+- **Shuffle tapped straight after one of the playlist's tracks,** with the stand-in's steps slowed: the track's sequence ended as replaced, and only the shuffle was spoken of.
+- **The phone turned with the screen open,** with no fault in the log.
+
+**And on one of Android 6, at the phone's size,** with the same build, in the light look: the two buttons on one row, each with its words on one line; Shuffle taken, with the first track of the stand-in's order named in the bar; Shuffle refused by a helper without it, in the app's words; "Play playlist" after that, with the playlist's first track; and on its side the second button under the first, where Shuffle was taken too.
+
+**Found by running it, and changed:**
+
+- **What was said of a track asked to play next lay over a new choice.** With the words for a helper without Play next still in the bar, Shuffle was tapped while the stand-in's Music was not open. The bar kept the old words, and why the playlist did not play was not seen. A choice now puts away what was said of a track to play next, once that has ended. It was so for any choice since Play next was written, and this was the first time it was seen.
+
+**For the owner to say:** whether the helper may turn Music's shuffle off before every play that was not asked for shuffled. That keeps a playlist in its own order, as the specification has it, and it undoes a shuffle that was turned on at the Mac.
+
+Not done:
+
+- **The helper's half,** and the trial at a Mac it begins with.
+- **Shuffle on the phone.** The build with the button has run on the emulators and is not on the phone. Against the helper as it is, the phone would show the words for a helper that does not have the request.
+- **A mark on Now Playing that Music shuffles,** and a way to turn it off there. The state does not say it.
+- **An album shuffled, or the library's songs.** The owner asked for playlists.
+- **Repeat,** which Music's dictionary has beside shuffle.
+- **TalkBack.** The button is called "Shuffle playlist", and nobody has listened.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
@@ -583,7 +661,7 @@ Artwork throughout, the dedicated-remote settings, an installation guide, a sign
 
 An iOS app. An album of the library played in order. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
 
-The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then. The library's lists are in the helper and in the app since the same day. [Play Next](#play-next), asked for that day too, is the queue by another name. The app's half of it was written that day, and the helper's waits for a trial at a Mac.
+The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then. The library's lists are in the helper and in the app since the same day. [Play Next](#play-next), asked for that day too, is the queue by another name. The app's half of it was written that day, and the helper's waits for a trial at a Mac. [Shuffle for a playlist](#shuffle-for-a-playlist), asked for that day as well, is within Music's scripting. The app's half of that was written the same day, and the helper's waits for a trial at a Mac too.
 
 ## Test plan
 
@@ -615,6 +693,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Search:** nothing found; many found; text with accents and punctuation; the service slow, failing, and limiting.
 - **The library's lists:** an empty library; a compilation; an album artist that is not the tracks' artist; names that differ only in capitals; tracks with no artist, album, genre or number; an album of two discs; a list longer than a page; the library changed between two pages; a playlist with one track twice, and one with a track that has left it; Music not answering, with and without a list read before.
 - **Play next:** a track put after the one that plays, from the catalog, from the library and from a playlist; what plays after the track put in; two put one after the other; nothing playing; a track Apple Music does not stream; a track Music no longer has; a play sequence under way; Music not open, and not answering; a helper built before the request.
+- **Shuffle:** a playlist played shuffled, with every track of it once and where Music begins; the same playlist in its own order after that; a playlist of one track, one with a track twice, and one with none; a playlist Music no longer has; a play sequence under way when it is asked for; Music's shuffle left on when a play that was not asked for shuffled is sent; Music not open, and not answering; a helper built before the request.
 - **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen; the device changing as the track begins, and in the middle of a track.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
 - **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
@@ -668,3 +747,4 @@ The rest can wait for the milestone that needs them.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
 - **For Play next:** a session at a Mac to try [its routes](#play-next) and to give the helper the request the app sends, with the owner's word on which route the helper may take. The build with Play next is on the phone since Dec 22, and the owner has tapped the choice there: the helper as it is does not know the request. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.
+- **For Shuffle:** a session at a Mac to try what Music does with a playlist played while its shuffle is on, and to give the helper [the request the app sends](#shuffle-for-a-playlist). The owner's word on the helper turning Music's shuffle off before every play that was not asked for shuffled. Then the build with the button on the phone, and a playlist shuffled from it, which plays on the Hi-Fi and so is the owner's to do.
