@@ -555,6 +555,13 @@ The first two give what was asked for, and each is a second way into Music besid
 
 **And on one of Android 6, at the phone's size,** with the same build: the mark at the line's whole height, a tap on the line playing the song, the choices opened by the mark and by a held press, "Plays next.", and the app's words for a helper without the request.
 
+**Seen on the phone, against the real helper,** on Dec 22:
+
+- **The build was put on the phone over USB at 14:52 by the phone's clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there.
+- **The mark is on each song's line** of a search of Apple Music, with the phone upright and on its side.
+- **The owner tapped Play next three times.** The first was looked at 20 seconds late, when the words had gone from the bar. The next two were watched from the PC, which read the screen and tapped nothing. The two choices were seen open, and then the song's name was in the bar with "The helper on the Mac does not have Play next yet. Nothing was changed." in the colour of a warning, for 15 seconds, and after it the playing track's own line again.
+- **The track that played went on through all of it.** The app says those words only when the helper answers `badRequest` with "The helper does not know the request", so that is what the helper on the Hi-Fi Mac answered. What that helper logged was not seen.
+
 **Found by running it, and changed:**
 
 - **A tap on a song's line did nothing once the mark was on it,** on the emulator: only the mark answered. A button of the mark's kind makes itself able to take the focus when it is made, whatever its layout says, and a list does not act on a tap on a line that holds such a view. The focus is now taken from the mark in code. A tap plays again and a held press opens the choices, on Android 17 and on Android 6.
@@ -563,7 +570,7 @@ The first two give what was asked for, and each is a second way into Music besid
 Not done:
 
 - **The helper's half,** and with it everything at a Mac: which route puts a track of the library, and one of Apple Music that is not in the library, after the playing track; whether the sound breaks; what Music does with it when nothing plays; and how long it takes.
-- **Play next on the phone.** The build with it was put on the phone over USB on Dec 22, at 14:52 by the phone's clock, at the owner's word. The phone was asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there. Nobody has opened the app since, or tapped the choice. Against the helper there today it would say that the helper does not have it.
+- **A track taken to play next, on the phone.** That waits for the helper's half. Against the helper as it is, the phone has shown the words for a helper that does not have the request.
 - **Up Next.** Nothing shows what was put next, and nothing takes it out again.
 - **A second track put next.** Whether it plays before the first or after it is the route's to say.
 - **TalkBack.** The mark is called "Ways to play" with the song's title, and nobody has listened.
@@ -660,4 +667,4 @@ The rest can wait for the milestone that needs them.
 - **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
-- **For Play next:** a session at a Mac to try [its routes](#play-next) and to give the helper the request the app sends, with the owner's word on which route the helper may take. The build with Play next is on the phone since Dec 22, and the choice is the owner's to tap there. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.
+- **For Play next:** a session at a Mac to try [its routes](#play-next) and to give the helper the request the app sends, with the owner's word on which route the helper may take. The build with Play next is on the phone since Dec 22, and the owner has tapped the choice there: the helper as it is does not know the request. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.
