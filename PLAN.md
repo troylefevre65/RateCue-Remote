@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. It has not been installed on the Hi-Fi Mac, no second device has connected to it, and there is no handset app.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one.
 
 ## What this rests on
 
@@ -130,7 +130,7 @@ Bonjour, the certificate, pairing, tokens, the list of handsets, and the launch 
 
 Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-Fi Mac, and an unpaired one gets nothing.
 
-**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part is still to do, so the milestone is not ended.
+**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part was begun the next day and is under it. The milestone is not ended.
 
 - **The helper listened on every interface, port 47826, over TLS,** with a certificate of its own that it made with the system's `openssl` and keeps in files only its account can read. The system's `openssl` and `curl` both completed a handshake with it.
 - **`remotectl` found it by Bonjour,** by the first 16 digits of its certificate's SHA-256.
@@ -141,13 +141,25 @@ Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-F
 - **105 tests pass.** 78 are from records, among them the pairing window, the list of handsets and which addresses are served. 27 run the helper over a real encrypted connection with a stand-in for Music, among them a pairing used twice, five wrong codes, the Mac's own token used from elsewhere, a client that expects another certificate, and a handset removed while connected.
 - **Packaged:** `Packaging/build-helper.sh` makes the helper a small background app, and `Packaging/install.sh` writes its launch agent. The build was run. The install was run only with `--dry-run`.
 
+**Installed on the Hi-Fi Mac on Dec 22, 2026,** by a session there, following [the installation guide](INSTALL.md) as written: version 0.2.0 from `main`, on macOS 27.3 with the firewall on, in an administrator's account, with Music open and stopped.
+
+- **Built and installed without trouble.** `build-helper.sh` signed the app with RateCue's identity, which that Mac has. `install.sh` was run with `--dry-run` and then for real, and a second later the helper was listening on port 47826 with no handset paired. `launch.log` stayed empty. The check of step 1 was not run again: the tree was the one that passed its 135 tests on that Mac the day before.
+- **macOS asked three times, on the screen, and each was allowed.** Nothing was silently refused, which [risk 7](#risks) had left open.
+  - **The local network,** as the helper started, at 9:09:47. By 9:11 macOS had it down as allowed. A Bonjour browse on that Mac showed the helper with its port and its `id`. What another device sees is for the phone's side to say, in [M5](#m5-the-android-app-transport-and-format).
+  - **Control of Music,** when the first client said hello, at 9:10:31, and not before: the helper looks at Music only while a client is connected. It was answered four seconds later. That client and the next were each told after three seconds that Music was not answering, as [the hardening change](#hardening-for-a-mac-with-nobody-at-it) has it. The look that was waiting when the answer came still ran out its ten seconds. The next client, at 9:10:56, was given Music's state.
+  - **Incoming connections,** from the firewall, at the first connection to the Mac's network address, at 9:10:57, which was 70 seconds after the helper began to listen. It was answered in six seconds and the firewall then listed the helper as allowed. That connection came from the Mac itself, with `nc`, which reported the port open while the question was still on the screen.
+- **macOS registered the launch agent as a background item,** under the helper's name. It ignored the agent's `AssociatedBundleIdentifiers`, because the signing identity has no team.
+- **A phone paired, 57 seconds after `ratecue-remote-helper pair`,** from 9:12:22 to 9:13:19: the HTC One A9 of [M5](#m5-the-android-app-transport-and-format) with the Android app, which said hello as 0.1.0 in the same second and was listed as connected. It is the first device other than a helper's own Mac to connect to one. The helper's log does not say whether it paired by the QR code or by the typed code.
+- **The phone said hello seven times in the eleven minutes from the pairing,** to 9:24, leaving and coming back between.
+- **Twice of those seven it was told that Music was not answering,** at 9:15:52 and 9:16:34: the helper's look at Music had taken more than three seconds. No look ran out its ten. Music was playing the first time and paused the second. What held the looks is not known. Asked directly at 9:23, Music gave its state and the track's picture in 0.2 seconds each.
+
 Not done, and why the milestone is open:
 
-- **The launch agent has been installed nowhere.** Whether macOS asks for control of Music and for the local network as [the installation guide](INSTALL.md) says, for an app started at login, is not known.
-- **No second device has connected.** Every connection so far came from the Mac the helper ran on, to its own network address.
-- **The Hi-Fi Mac.** `remotectl` here, paired, controlling Music there.
-- **A firewall that is on.** The development Mac's is off.
-- **The QR code read by a camera.** It was drawn and its link used as text.
+- **`remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac** and controlling Music there, which is how the milestone is worded. The paired remote so far is the phone.
+- **A paired remote seen, from the Mac's side, to control Music.** The helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client.
+- **A device that has not paired.** That one other than the helper's own Mac gets nothing was not tried.
+- **The QR code read by a camera.** On the development Mac it was drawn and its link used as text. The phone may have read it on Dec 22, which the Mac's side cannot say.
+- **A login, an update, and removing.** The launch agent was started by the install. That it starts at the next login, that an update keeps macOS's three answers, and what `uninstall.sh` leaves, were not seen.
 
 ### Hardening, for a Mac with nobody at it
 
@@ -225,7 +237,7 @@ Not done:
 
 - **The owner's listening,** which is what ends the milestone. The record says [what to listen for](Trials/M4/README.md#what-to-listen-for).
 - **A play through the helper on the Hi-Fi Mac.** The trials talk to Music directly, with the same play sequence. The helper was started there once and answered the state, a search and an album.
-- **What M3 still needs there:** the helper installed with its launch agent, and a paired remote on another Mac.
+- **What M3 still needs there** is in [M3](#m3-the-network). The helper was installed with its launch agent on Dec 22, and a phone paired with it.
 
 ### M5. The Android app: transport and format
 
@@ -321,7 +333,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 4. **Apple's search service.** It is a public service for finding store items, not an Apple Music interface. By Apple's own description, as recalled and to be confirmed, it allows about 20 searches a minute. An album's order there may differ from Music's.
 5. **Consent and signing.** macOS ties the permission to control Music to the helper's signature. A helper signed differently at each build is asked again. The Hi-Fi Mac holds the signing identity RateCue uses.
 6. **The old phone.** Its Android version sets what the app can be built with, and its battery was not made to sit on a charger for years.
-7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac. The helper is packaged as an app so that macOS has a name and a reason to show. Whether an app started at login by a launch agent is asked at all, and not silently refused, is the first thing to learn on the Hi-Fi Mac.
+7. **macOS and the network.** The firewall, or macOS's question about the local network, may need an administrator once on each Mac. The helper is packaged as an app so that macOS has a name and a reason to show. On the Hi-Fi Mac the helper, started by its launch agent at the install, was asked on the screen for the local network, for Music and by the firewall, and each was allowed. The last two come only when a client connects, so somebody has to be at the Mac when the first one does. Whether the answers last across an update and a login is not yet seen.
 8. **The big screen.** A link makes Music's window show the album. Whether that suits the screen Remote Buddy uses is not known. In M1 the link did not bring Music to the front.
 9. **The state Music does not come out of.** Seen twice in M1, after a station link and after a library playlist that reported 0 tracks. A helper that causes it, or does not notice it, leaves the listener with a remote that does nothing. The helper offers neither until they are understood, checks for the state before each play, says so once Music has been in it for three seconds, and knows the one way out that worked.
 10. **A track that does not sound.** Once in 22 runs the chosen track was current and its position stayed at 0 for 10 seconds. Why is not known. In M4 it happened twice in 68, and Music's log gave the cause both times: a request of Music's own had failed, and Music had paused itself. Whether the runs had a part in that, with more than 400 skips in the hour before, is not known. Whether to send play once more is decision 10.
@@ -352,5 +364,5 @@ The rest can wait for the milestone that needs them.
 ## What is needed
 
 - **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
-- **To end M3, and for M4:** a session, or the owner, on the Hi-Fi Mac, following [INSTALL.md](INSTALL.md).
-- **For M5:** the phone reachable over USB from the PC the app is built on, and then the helper on the Hi-Fi Mac to pair it with.
+- **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
+- **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
