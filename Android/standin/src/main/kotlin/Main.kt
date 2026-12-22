@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.standin
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import okhttp3.tls.HeldCertificate
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+
+private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue Remote helper.
+
+It speaks the helper's protocol to the app, over TLS, and pairs as the helper pairs. Behind it is a
+made-up Mac: it plays nothing and controls nothing, and the formats it reports are invented. It is
+for building and testing the app where there is no Mac.
+
+Options:
+  --port N          the port to listen on. Default 47826, the helper's own.
+  --network         listen on every interface, so that a phone on the same Wi-Fi can connect.
+                    Without it only this computer can, and a phone on USB after
+                    "adb reverse tcp:47826 tcp:47826".
+  --home DIR        where the certificate and the list of handsets are kept. Default build/standin-home.
+  --name NAME       the name the app is told at pairing. Default "Stand-in Mac".
+  --commands FILE   also follow this file, and do each line added to it as a command.
+  --no-window       do not open the pairing's QR code in the system's picture viewer.
+
+Commands, one a line:
+  pair [HOST]       open a pairing: shows the QR code, the six-digit code and the check number
+  handsets          list the paired handsets
+  forget ID         remove one. It is told so and disconnected.
+  play, pause, next, back, previous, seek SECONDS
+  volume N          set Music's own volume, as a person at the Mac would
+  music quit|open|refuse|allow|silent|answer|stuck
+  ratecue quit|open
+  report verified|confirmed|reported|estimated
+  loghelper on|off  RateCue's log helper
+  switcher on|off   another program that switches the device's rate
+  switching on|off  whether RateCue itself switches the device
+  slider on|off     whether a volume other than 100 may be asked for
+  lag MILLISECONDS  how long after a command the changed state is sent
+  state             say what the made-up Mac is doing
+  quit              tell the handsets the helper is stopping, and stop
+"""
+
+fun main(arguments: Array<String>) {
+    var port = StandInHelper.DEFAULT_PORT
+    var everyInterface = false
+    var home = File("build/standin-home")
+    var name = "Stand-in Mac"
+    var commands: File? = null
+    var window = true
+    var at = 0
+    fun value(): String = arguments.getOrNull(++at) ?: fail("${arguments[at - 1]} needs a value.")
+    while (at < arguments.size) {
+        when (arguments[at]) {
+            "--port" -> port = value().toIntOrNull()?.takeIf { it in 1..65_535 } ?: fail("--port needs a number from 1 to 65535.")
+            "--network" -> everyInterface = true
+            "--home" -> home = File(value())
+            "--name" -> name = value()
+            "--commands" -> commands = File(value())
+            "--no-window" -> window = false
+            "--help", "-h" -> {
+                print(USAGE)
+                return
+            }
+            else -> fail("There is no option ${arguments[at]}. --help lists them.")
+        }
+        at += 1
+    }
+
+    // Written to a file or a pipe, the output is UTF-8: a format has characters such as ≈ in it.
+    if (System.console() == null) System.setOut(java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8"))
+
+    home.mkdirs()
+    val helper = StandInHelper(identity(home), name, handsets = readHandsets(home))
+    helper.log = { line -> println("  $line") }
+    helper.handsetsChanged = { list -> writeHandsets(home, list) }
+    helper.start(port, everyInterface)
+
+    println("RateCue Remote stand-in helper ${StandInHelper.VERSION}. It plays nothing: it is a made-up Mac for the app to talk to.")
+    if (everyInterface) {
+        val addresses = StandInHelper.homeAddresses()
+        println("Listening on every interface, port ${helper.port}. This computer's home addresses: ${addresses.joinToString().ifEmpty { "none found" }}.")
+    } else {
+        println("Listening on 127.0.0.1, port ${helper.port}: this computer only. A phone on USB reaches it after: adb reverse tcp:${helper.port} tcp:${helper.port}")
+    }
+    println("Certificate: ${helper.fingerprint.hex}")
+    println("Type help for the commands.")
+
+    val console = Console(helper, home, everyInterface, window)
+    val done = CountDownLatch(1)
+    commands?.let { file ->
+        thread(isDaemon = true, name = "commands-file") { follow(file) { line -> if (!console.run(line)) done.countDown() } }
+    }
+    thread(isDaemon = true, name = "commands-typed") {
+        while (true) {
+            // With nothing to read from, the stand-in runs on until it is stopped from outside.
+            val line = readlnOrNull() ?: break
+            if (!console.run(line)) {
+                done.countDown()
+                break
+            }
+        }
+    }
+    done.await()
+    helper.stop()
+    println("Stopped.")
+}
+
+private fun fail(why: String): Nothing {
+    System.err.println(why)
+    kotlin.system.exitProcess(2)
+}
+
+/** Does the commands a person types where the helper's own commands would be run, at the Mac. */
+private class Console(
+    private val helper: StandInHelper,
+    private val home: File,
+    private val everyInterface: Boolean,
+    private val window: Boolean,
+) {
+    /** False when the command was to stop. */
+    @Synchronized
+    fun run(line: String): Boolean {
+        val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty() || words[0].startsWith("#")) return true
+        val argument = words.getOrNull(1)
+        try {
+            when (words[0].lowercase()) {
+                "help", "?" -> print(USAGE.substringAfter("Commands, one a line:\n").let { "Commands, one a line:\n$it" })
+                "quit", "exit", "stop" -> return false
+                "pair" -> pair(argument)
+                "handsets" -> {
+                    val list = helper.handsets()
+                    if (list.isEmpty()) println("No handset is paired.")
+                    for (one in list) println("${one.id}  ${one.name}  paired ${World.stamp(one.pairedAt)}")
+                    println("${helper.connected()} connected.")
+                }
+                "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No handset has that identifier.")
+                "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
+                "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
+                "volume" -> {
+                    val percent = argument?.toIntOrNull()?.takeIf { it in 0..100 } ?: return say("volume needs a number from 0 to 100.")
+                    helper.change { volume = percent }
+                }
+                "music" -> when (argument) {
+                    "quit" -> helper.change { quitMusic() }
+                    "open" -> helper.change { musicRunning = true }
+                    "refuse" -> helper.change { musicAllowed = false }
+                    "allow" -> helper.change { musicAllowed = true }
+                    "silent" -> helper.change { musicAnswers = false }
+                    "answer" -> helper.change { musicAnswers = true }
+                    "stuck" -> helper.change { stick() }
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer or stuck.")
+                }
+                "ratecue" -> when (argument) {
+                    "quit" -> helper.change { rateCueRunning = false }
+                    "open" -> helper.change { rateCueRunning = true }
+                    else -> return say("ratecue takes quit or open.")
+                }
+                "report" -> {
+                    val said = when (argument) {
+                        "verified" -> World.Report.Verified
+                        "confirmed" -> World.Report.DecoderConfirmed
+                        "reported" -> World.Report.DecoderReported
+                        "estimated" -> World.Report.Estimated
+                        else -> return say("report takes verified, confirmed, reported or estimated.")
+                    }
+                    helper.change { report = said }
+                }
+                "loghelper", "switcher", "switching", "slider" -> {
+                    val on = flag(argument) ?: return say("${words[0].lowercase()} takes on or off.")
+                    helper.change {
+                        when (words[0].lowercase()) {
+                            "loghelper" -> logHelperRunning = on
+                            "switcher" -> otherRateSwitcher = on
+                            "switching" -> switchesDevice = on
+                            else -> sliderAllowed = on
+                        }
+                    }
+                }
+                "lag" -> helper.lag = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("lag needs a number of milliseconds, 10000 at most.")
+                "state" -> Unit
+                else -> return say("There is no command ${words[0]}. help lists them.")
+            }
+            if (words[0].lowercase() !in setOf("help", "?", "pair", "handsets", "forget")) println(describe(helper.change { state() }))
+        } catch (failure: Exception) {
+            println("That failed: $failure")
+        }
+        return true
+    }
+
+    private fun say(text: String): Boolean {
+        println(text)
+        return true
+    }
+
+    private fun flag(word: String?): Boolean? = when (word) {
+        "on" -> true
+        "off" -> false
+        else -> null
+    }
+
+    private fun transport(action: String, to: Double?) {
+        helper.change { transport(action, to) }?.let { println("Music would not: ${it.message}") }
+    }
+
+    private fun pair(host: String?) {
+        val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
+        val pairing = helper.openPairing()
+        println("A pairing is open for two minutes, for one handset.")
+        println("  Code:          ${pairing.code}")
+        println("  Check number:  ${pairing.check}")
+        if (to == null) {
+            println("  No home address was found, so there is no QR code. Give one: pair 192.168.1.20")
+            return
+        }
+        val link = helper.link(to, pairing)
+        val picture = File(home, "pairing.png")
+        Pictures.writeQRCode(link, picture)
+        println("  Link:          $link")
+        println("  QR code:       ${picture.absolutePath}")
+        if (window) show(picture)
+    }
+
+    /** Opens the QR code in the system's picture viewer, for the phone's camera to read off the screen. */
+    private fun show(picture: File) {
+        val system = System.getProperty("os.name").orEmpty().lowercase()
+        val command = when {
+            "win" in system -> listOf("cmd", "/c", "start", "", picture.absolutePath)
+            "mac" in system -> listOf("open", picture.absolutePath)
+            else -> listOf("xdg-open", picture.absolutePath)
+        }
+        try {
+            ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        } catch (_: Exception) {
+            println("  The picture viewer could not be opened. Open the file by hand.")
+        }
+    }
+
+    /** The state in a line, for the person driving the stand-in. */
+    private fun describe(state: JsonObject): String {
+        fun part(name: String) = state[name] as? JsonObject
+        fun JsonObject.word(name: String) = (this[name] as? JsonPrimitive)?.content
+        val music = part("music")
+        val track = part("track")
+        val format = part("format")
+        val line = StringBuilder()
+        line.append(
+            when {
+                music?.word("running") == "false" -> "Music is not open"
+                music?.word("allowed") == "false" -> "Music is not allowed"
+                else -> "Music is ${music?.word("player")}, volume ${music?.word("volume") ?: "unknown"}"
+            },
+        )
+        if (track != null) {
+            val position = (track["position"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+            line.append(" | \"${track.word("title")}\" at ${position.toInt() / 60}:${(position.toInt() % 60).toString().padStart(2, '0')}")
+        }
+        line.append(" | ")
+        line.append(if (format?.word("available") == "true") "${format.word("text") ?: "no format"} (${format.word("certainty")})" else "RateCue is not running")
+        part("next")?.let { line.append(" | next ${it.word("stage")}") }
+        (state["notices"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { notices -> line.append(" | notices: ${notices.joinToString { (it as JsonPrimitive).content }}") }
+        return line.toString()
+    }
+}
+
+/** The stand-in's own certificate and key, made the first time and kept, so that a paired app stays paired. */
+private fun identity(home: File): HeldCertificate {
+    // The key guards nothing but a made-up Mac. It is kept out of the repository all the same:
+    // the folder is under build/, and .gitignore refuses every .pem.
+    val file = File(home, "identity.pem")
+    if (file.isFile) {
+        try {
+            return HeldCertificate.decode(file.readText(Charsets.US_ASCII))
+        } catch (_: Exception) {
+            println("The kept certificate could not be read, so a new one is made. Paired apps have to pair again.")
+        }
+    }
+    val made = StandInHelper.newIdentity()
+    file.writeText(made.certificatePem() + made.privateKeyPkcs8Pem(), Charsets.US_ASCII)
+    try {
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------"))
+    } catch (_: UnsupportedOperationException) {
+        // Windows: the file has the folder's permissions.
+    }
+    return made
+}
+
+private fun readHandsets(home: File): List<StandInHelper.Handset> {
+    val file = File(home, "handsets.json")
+    if (!file.isFile) return emptyList()
+    return try {
+        (Json.parseToJsonElement(file.readText(Charsets.UTF_8)) as JsonArray).map { one ->
+            one as JsonObject
+            fun word(name: String) = (one.getValue(name) as JsonPrimitive).content
+            StandInHelper.Handset(word("id"), word("name"), word("tokenHash"), (one.getValue("pairedAt") as JsonPrimitive).longOrNull ?: 0L)
+        }
+    } catch (_: Exception) {
+        println("The kept list of handsets could not be read, so it starts empty.")
+        emptyList()
+    }
+}
+
+/** Keeps each handset's name and the SHA-256 of its token, and no token. */
+private fun writeHandsets(home: File, list: List<StandInHelper.Handset>) {
+    val text = buildJsonArray {
+        for (one in list) {
+            add(buildJsonObject {
+                put("id", one.id)
+                put("name", one.name)
+                put("tokenHash", one.tokenHash)
+                put("pairedAt", one.pairedAt)
+            })
+        }
+    }.toString()
+    File(home, "handsets.json").writeText(text, Charsets.UTF_8)
+}
+
+/** Reads each line added to `file` from now on, for as long as the program runs. */
+private fun follow(file: File, each: (String) -> Unit) {
+    var read = if (file.isFile) file.length() else 0L
+    val pending = StringBuilder()
+    while (true) {
+        Thread.sleep(200)
+        if (!file.isFile) continue
+        val length = file.length()
+        if (length < read) read = 0
+        if (length == read) continue
+        RandomAccessFile(file, "r").use { source ->
+            source.seek(read)
+            val bytes = ByteArray((length - read).toInt())
+            source.readFully(bytes)
+            read = length
+            pending.append(String(bytes, Charsets.UTF_8))
+        }
+        while (true) {
+            val end = pending.indexOf("\n")
+            if (end < 0) break
+            val line = pending.substring(0, end).trim().trimStart('\uFEFF')
+            pending.delete(0, end + 1)
+            if (line.isNotEmpty()) {
+                println("> $line")
+                each(line)
+            }
+        }
+    }
+}

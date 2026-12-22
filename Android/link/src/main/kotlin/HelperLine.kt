@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.link
+
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.Line
+import org.ratecue.remote.core.Wire
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+
+/**
+ * Where the helper is, and which certificate is its own.
+ *
+ * `certificate` is null in one case only: pairing by a typed code, where the handset has not yet
+ * learned it. The connection then takes whatever certificate it is shown, and [HelperLine.shown]
+ * says which, for a person to compare before the pairing is kept.
+ */
+data class Endpoint(val host: String, val port: Int, val certificate: Fingerprint?)
+
+/**
+ * The connection to the helper: a WebSocket that names the protocol as its subprotocol, over TLS
+ * that accepts the helper's certificate and no other. Nothing is sent in the clear, and there is
+ * no way to ask for that.
+ *
+ * `endpoint` is asked at every new connection, so that a helper whose address has changed is found
+ * where it is now. `onSession` runs its argument on the session's thread: the connection's own
+ * threads never call the session.
+ */
+class HelperLine(
+    private val endpoint: () -> Endpoint?,
+    private val onSession: (() -> Unit) -> Unit,
+) : Line {
+    private var shared: OkHttpClient? = null
+    private var client: OkHttpClient? = null
+    private var trust: HelperTrust? = null
+    private var trustFor: Fingerprint? = null
+    private var socket: WebSocket? = null
+
+    /** The certificate the present connection was shown and took. Null until TLS is made. */
+    val shown: Fingerprint? get() = trust?.shown
+
+    override fun open(events: Line.Events) {
+        close()
+        val to = endpoint()
+        if (to == null) {
+            onSession { events.closed(ADDRESS_NOT_KNOWN) }
+            return
+        }
+        val url = try {
+            HttpUrl.Builder().scheme("https").host(to.host).port(to.port).build()
+        } catch (_: IllegalArgumentException) {
+            onSession { events.closed(ADDRESS_NOT_KNOWN) }
+            return
+        }
+        // No Origin is sent: a browser sends one, and the helper refuses whatever does.
+        val request = Request.Builder().url(url).header("Sec-WebSocket-Protocol", Wire.SUBPROTOCOL).build()
+        socket = client(to.certificate).newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (response.header("Sec-WebSocket-Protocol") != Wire.SUBPROTOCOL) {
+                    webSocket.cancel()
+                    onSession { events.closed(NOT_THE_PROTOCOL) }
+                    return
+                }
+                onSession { events.opened() }
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                onSession { events.text(text) }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                onSession { events.closed(null) }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val why = words(t, response)
+                onSession { events.closed(why) }
+            }
+        })
+    }
+
+    override fun send(text: String): Boolean = socket?.send(text) ?: false
+
+    override fun close() {
+        socket?.cancel()
+        socket = null
+    }
+
+    /** Lets go of the connection's threads. The line is not used again. */
+    fun shutDown() {
+        close()
+        shared?.let {
+            it.dispatcher.executorService.shutdown()
+            it.connectionPool.evictAll()
+        }
+        shared = null
+        client = null
+        trust = null
+    }
+
+    private fun client(certificate: Fingerprint?): OkHttpClient {
+        // A connection that takes any certificate starts from nothing each time, so that what it
+        // was shown before is never taken for what it is shown now.
+        client?.let { if (certificate != null && certificate == trustFor) return it }
+        val base = shared ?: OkHttpClient.Builder()
+            .connectTimeout(CONNECT_WITHIN, TimeUnit.MILLISECONDS)
+            // A helper that has gone without a word is noticed by the pings it no longer answers.
+            .pingInterval(PING_EVERY, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+            .also { shared = it }
+        val judge = if (certificate != null) PinnedTrust(certificate) else UnprovenTrust()
+        val made = base.newBuilder()
+            .sslSocketFactory(judge.socketFactory(), judge)
+            .hostnameVerifier(judge.hostnameVerifier())
+            .build()
+        trust = judge
+        trustFor = certificate
+        client = made
+        return made
+    }
+
+    companion object {
+        const val CONNECT_WITHIN = 4_000L
+        const val PING_EVERY = 5_000L
+
+        const val ADDRESS_NOT_KNOWN = "The helper's address is not known."
+        const val CANNOT_BE_REACHED = "The helper cannot be reached."
+        const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this handset is paired with."
+        const val NOT_SECURE = "No encrypted connection to the helper could be made."
+        const val REFUSED_THE_CONNECTION = "The helper refused the connection."
+        const val NOT_THE_PROTOCOL = "What answered does not speak this app's protocol."
+
+        /** Why a connection failed, in words for the screen. */
+        internal fun words(failure: Throwable, response: Response?): String {
+            if (response != null) return REFUSED_THE_CONNECTION
+            var cause: Throwable? = failure
+            var depth = 0
+            while (cause != null && depth < 8) {
+                if (cause.message == HelperTrust.NOT_THE_HELPER) return NOT_THE_PAIRED_HELPER
+                cause = cause.cause
+                depth += 1
+            }
+            return if (failure is SSLException) NOT_SECURE else CANNOT_BE_REACHED
+        }
+    }
+}

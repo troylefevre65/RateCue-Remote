@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- Dark: for a dark room, and the default. -->
+    <color name="dark_background">#07090C</color>
+    <color name="dark_surface">#171B21</color>
+    <color name="dark_text">#F2F4F7</color>
+    <color name="dark_text_dim">#A3ACB8</color>
+    <color name="dark_accent">#6CB8FF</color>
+    <color name="dark_on_accent">#06121F</color>
+    <color name="dark_confirmed">#4ADE80</color>
+    <color name="dark_estimate">#FFB84D</color>
+    <color name="dark_warning">#FF9E80</color>
+
+    <color name="light_background">#F6F7F9</color>
+    <color name="light_surface">#FFFFFF</color>
+    <color name="light_text">#14181D</color>
+    <color name="light_text_dim">#525C68</color>
+    <color name="light_accent">#0B5CBF</color>
+    <color name="light_on_accent">#FFFFFF</color>
+    <color name="light_confirmed">#136C33</color>
+    <color name="light_estimate">#8A4B00</color>
+    <color name="light_warning">#B3261E</color>
+
+    <color name="launcher_background">#0B0F14</color>
+    <color name="launcher_mark">#4ADE80</color>
+    <!-- The bar under the light look where its buttons are always white. -->
+    <color name="light_navigation_bar">#FF000000</color>
+</resources>

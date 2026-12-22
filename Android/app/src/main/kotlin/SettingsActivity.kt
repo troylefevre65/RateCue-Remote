@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioGroup
+import android.widget.Switch
+import android.widget.TextView
+import org.ratecue.remote.core.FormatWords
+import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.Wire
+
+/**
+ * Settings: the helper this remote is paired with, the state of each piece, and the few things
+ * there are to choose.
+ *
+ * The state of a piece is what the helper last said of it while connected. Not connected, the
+ * screen says that it does not know, and shows nothing from before.
+ */
+class SettingsActivity : Activity(), Controller.Watcher {
+    private lateinit var link: TextView
+    private lateinit var rows: LinearLayout
+    private lateinit var pair: Button
+    private lateinit var forget: Button
+    private var shown: List<Pair<String?, String>>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        dress()
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.settings)
+        link = findViewById(R.id.link)
+        rows = findViewById(R.id.rows)
+        pair = findViewById(R.id.pair)
+        forget = findViewById(R.id.forget)
+
+        val options = controller.options
+        val keepOn = findViewById<Switch>(R.id.keep_screen_on)
+        keepOn.isChecked = options.keepScreenOn
+        keepOn.setOnCheckedChangeListener { _, on ->
+            options.keepScreenOn = on
+            dress()
+        }
+        val look = findViewById<RadioGroup>(R.id.look)
+        look.check(if (options.light) R.id.look_light else R.id.look_dark)
+        look.setOnCheckedChangeListener { _, id ->
+            val light = id == R.id.look_light
+            if (light != options.light) {
+                options.light = light
+                recreate()
+            }
+        }
+        pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+        forget.setOnClickListener {
+            val paired = controller.pairing ?: return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle(R.string.forget_title)
+                .setMessage(getString(R.string.forget_text, paired.helper.ifBlank { getString(R.string.settings_helper) }, paired.handsetId))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
+                .show()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        controller.watch(this)
+        controller.shown()
+        changed()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        controller.unwatch(this)
+        controller.hidden()
+    }
+
+    override fun changed() {
+        val controller = controller
+        val paired = controller.pairing
+        val state = controller.state
+        val connection = controller.link
+        val unknown = getString(R.string.value_unknown)
+        val dash = getString(R.string.value_dash)
+
+        link.text = if (paired == null) getString(R.string.not_paired_title) else Says.link(connection, paired.helper)
+        pair.setText(if (paired == null) R.string.pair else R.string.pair_other)
+        forget.visibility = if (paired == null) View.GONE else View.VISIBLE
+
+        // A heading has no label. Every other line is a label and what is so.
+        val lines = ArrayList<Pair<String?, String>>()
+        fun heading(words: Int) = lines.add(null to getString(words))
+        fun line(label: Int, value: String) = lines.add(getString(label) to value)
+
+        heading(R.string.settings_helper)
+        if (paired == null) {
+            line(R.string.row_paired_with, getString(R.string.value_not_paired))
+        } else {
+            line(R.string.row_paired_with, paired.helper.ifBlank { dash })
+            line(R.string.row_helper_version, (connection as? Link.Connected)?.helperVersion?.ifBlank { dash } ?: unknown)
+            line(R.string.row_address, controller.address ?: "${paired.host}:${paired.port}")
+            // The digits the helper advertises itself by: the first sixteen of its certificate's SHA-256.
+            line(R.string.row_certificate, paired.certificate.id.chunked(4).joinToString(" "))
+            line(R.string.row_name, "${paired.handsetName.ifBlank { dash }} (${paired.handsetId.ifBlank { dash }})")
+        }
+
+        heading(R.string.settings_music)
+        if (state == null) {
+            line(R.string.row_music, unknown)
+        } else {
+            line(R.string.row_music, Says.player(state))
+            line(R.string.row_volume, state.music.volume?.let { "$it%" } ?: dash)
+            line(R.string.row_track, state.track?.let { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" — ") } ?: getString(R.string.value_none))
+        }
+
+        heading(R.string.settings_ratecue)
+        when {
+            state == null -> line(R.string.row_ratecue, unknown)
+            !state.format.available -> line(R.string.row_ratecue, getString(R.string.value_not_reporting))
+            else -> {
+                line(R.string.row_ratecue, getString(R.string.value_reporting))
+                // RateCue's own words, as they came.
+                line(R.string.row_format, state.format.text ?: dash)
+                line(R.string.row_certainty, state.format.certainty ?: dash)
+                line(R.string.row_next, state.next?.let(FormatWords::upNext) ?: getString(R.string.value_none))
+                line(R.string.row_device, state.device?.let(FormatWords::device) ?: getString(R.string.value_none))
+                state.device?.let { line(R.string.row_switching, getString(if (it.switching) R.string.value_yes else R.string.value_no)) }
+            }
+        }
+
+        // What is said above, of Music and of RateCue, is not said again here.
+        val noted = if (state == null) emptyList() else state.notices.mapNotNull { Says.notice(it, state) }
+        if (noted.isNotEmpty()) {
+            heading(R.string.settings_notices)
+            for (words in noted) lines.add("" to words)
+        }
+
+        heading(R.string.settings_app)
+        line(R.string.row_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        line(R.string.row_protocol, Wire.VERSION.toString())
+
+        if (lines == shown) return
+        shown = lines
+        rows.removeAllViews()
+        val density = resources.displayMetrics.density
+        val side = (16 * density).toInt()
+        // Each heading is over a card, and the lines under it are the card's rows.
+        var card: LinearLayout = rows
+        for ((label, value) in lines) {
+            if (label == null) {
+                val heading = TextView(this, null, 0, R.style.Remote_Heading)
+                heading.text = value
+                heading.setPadding(side, heading.paddingTop, side, heading.paddingBottom)
+                rows.addView(heading)
+                card = LinearLayout(this)
+                card.orientation = LinearLayout.VERTICAL
+                card.setBackgroundResource(R.drawable.bg_card)
+                rows.addView(card)
+                continue
+            }
+            if (card.childCount > 0) {
+                // A hair's line between two rows, from where their words begin.
+                val line = View(this)
+                line.setBackgroundColor(color(R.attr.remoteTextDim) and 0x00FFFFFF or 0x30000000)
+                val place = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                place.marginStart = side
+                card.addView(line, place)
+            }
+            // Read out as one thing: the label, then what is so.
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.isFocusable = true
+            row.setPadding(side, (9 * density).toInt(), side, (10 * density).toInt())
+            row.contentDescription = if (label.isEmpty()) value else getString(R.string.row_spoken, label, value)
+            if (label.isNotEmpty()) {
+                val name = TextView(this)
+                name.text = label
+                name.textSize = 14f
+                name.setTextColor(color(R.attr.remoteTextDim))
+                row.addView(name)
+            }
+            val what = TextView(this)
+            what.text = value
+            what.textSize = 17f
+            what.setTextColor(color(if (label.isEmpty()) R.attr.remoteWarning else R.attr.remoteText))
+            row.addView(what)
+            card.addView(row)
+        }
+    }
+}

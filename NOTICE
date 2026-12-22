@@ -26,7 +26,31 @@ Remote does not use its protocol and includes nothing of it.
 
 Third-party components
 
-None so far. Any that is added is listed here with its license.
+Any that is added is listed here with its license.
+
+The helper uses none.
+
+The Android app is built with these, and none of their source is in this
+repository:
+
+  Kotlin standard library                 Apache-2.0   https://kotlinlang.org
+  kotlinx.serialization (JSON)            Apache-2.0   https://github.com/Kotlin/kotlinx.serialization
+  OkHttp                                  Apache-2.0   https://square.github.io/okhttp
+  Okio, which OkHttp uses                 Apache-2.0   https://square.github.io/okio
+  AndroidX Annotation, Startup and        Apache-2.0   https://developer.android.com/jetpack/androidx
+    Tracing, which OkHttp uses on Android
+  ZXing core, to read a QR code           Apache-2.0   https://github.com/zxing/zxing
+
+Its tests, and the stand-in for the helper that they run against, also use
+these. Neither is part of the app. The stand-in draws its QR code with ZXing
+core too:
+
+  OkHttp's MockWebServer and okhttp-tls   Apache-2.0   https://square.github.io/okhttp
+  JUnit, through kotlin-test              EPL-2.0      https://junit.org
+
+Android/gradle/wrapper/gradle-wrapper.jar and the gradlew scripts beside it are
+the Gradle Wrapper, Apache-2.0, https://gradle.org. They fetch the build tool
+and are no part of the app.
 
 The two files in Helper/Tests/RemoteCoreTests/Fixtures are answers of Apple's
 public search service, kept as they came on Dec 21, 2026. They describe

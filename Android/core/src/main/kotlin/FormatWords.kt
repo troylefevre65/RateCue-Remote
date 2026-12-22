@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+/**
+ * A format in words, in RateCue's form. The format of the playing track comes from the helper as
+ * text already. This writes the two the helper gives as numbers, the next track's and the
+ * device's, the way RateCue's own menu writes them. It works out no format.
+ */
+object FormatWords {
+    const val DOLBY_ATMOS = "Dolby Atmos"
+
+    /** `44100` reads `44.1 kHz`, and `96000` reads `96 kHz`. */
+    fun rate(hertz: Int): String {
+        val thousandths = (hertz % 1_000).toString().padStart(3, '0').trimEnd('0')
+        return (hertz / 1_000).toString() + (if (thousandths.isEmpty()) "" else ".$thousandths") + " kHz"
+    }
+
+    /** A rate with its depth when known: `96 kHz / 24-bit`, or `96 kHz` alone. */
+    fun format(rateHz: Int, bitDepth: Int?): String =
+        if (bitDepth == null) rate(rateHz) else "${rate(rateHz)} / $bitDepth-bit"
+
+    /**
+     * The words after "Up Next:", as RateCue's menu has them. What Music has buffered is given
+     * plainly. What Music has only queued is its first choice for the item and not necessarily
+     * what it will play, so it carries `≈`.
+     */
+    fun upNext(next: RemoteState.Upcoming): String? {
+        val format = when {
+            next.dolbyAtmos -> DOLBY_ATMOS
+            next.rateHz != null -> format(next.rateHz, next.bitDepth)
+            else -> return null
+        }
+        return when (next.stage) {
+            "prebuffered" -> "$format (buffered)"
+            "queued" -> "≈$format (queued)"
+            else -> format
+        }
+    }
+
+    fun device(device: RemoteState.Device): String = format(device.rateHz, device.bitDepth)
+
+    /**
+     * What a screen reader says for the format: the format and how sure it is, as RateCue's menu
+     * bar item is read.
+     */
+    fun spoken(format: RemoteState.Format): String? {
+        val text = format.text ?: return null
+        val certainty = format.certainty ?: return "$text."
+        return "$text. $certainty."
+    }
+
+    /** A position or a duration as minutes and seconds: `5:28`, or `1:02:07` past the hour. */
+    fun time(seconds: Double): String {
+        val whole = if (seconds.isFinite() && seconds > 0) seconds.toLong() else 0L
+        val hours = whole / 3_600
+        val minutes = whole % 3_600 / 60
+        val rest = (whole % 60).toString().padStart(2, '0')
+        return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
+    }
+}

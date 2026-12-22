@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The transport's three places to tap, for the narrowest screen, 320dp wide: with their gaps they
+  are 256dp, and Now Playing leaves them 272dp. The padding is what is left around each mark.
+-->
+<resources>
+    <dimen name="transport_side">72dp</dimen>
+    <dimen name="transport_side_padding">17dp</dimen>
+    <dimen name="transport_play">88dp</dimen>
+    <dimen name="transport_play_padding">18dp</dimen>
+    <dimen name="transport_gap">12dp</dimen>
+</resources>

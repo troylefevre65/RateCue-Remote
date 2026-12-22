@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- To the next track: two marks pointing on. Its corners are rounded by an outline of its own color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="?attr/remoteText"
+        android:pathData="M2.6,6 L11.2,12 L2.6,18 Z M12.8,6 L21.4,12 L12.8,18 Z"
+        android:strokeColor="?attr/remoteText"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.4" />
+</vector>

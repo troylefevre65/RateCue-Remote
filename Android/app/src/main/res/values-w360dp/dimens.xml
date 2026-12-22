@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The transport's places to tap where the screen is 360dp wide or more: 300dp with their gaps,
+  of the 312dp Now Playing leaves them.
+-->
+<resources>
+    <dimen name="transport_side">84dp</dimen>
+    <dimen name="transport_side_padding">21dp</dimen>
+    <dimen name="transport_play">96dp</dimen>
+    <dimen name="transport_play_padding">20dp</dimen>
+    <dimen name="transport_gap">18dp</dimen>
+</resources>

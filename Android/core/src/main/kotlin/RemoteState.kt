@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+import kotlinx.serialization.json.JsonObject
+
+enum class Player {
+    Stopped, Playing, Paused,
+
+    /** Fast forwarding, rewinding, or a state this build does not know. */
+    Other
+}
+
+/** What the helper asks the handset to say in words. A notice this build does not know is kept and not shown. */
+object Notices {
+    const val RATECUE_NOT_RUNNING = "ratecueNotRunning"
+    const val MUSIC_VOLUME_BELOW_FULL = "musicVolumeBelowFull"
+    const val MUSIC_VOLUME_ZERO = "musicVolumeZero"
+
+    /** Music is "paused" with nothing loaded, and does not act on play. */
+    const val MUSIC_NOT_RESPONDING = "musicNotResponding"
+
+    /** Music did not answer the helper's question, or answered in a way the helper could not use. */
+    const val MUSIC_NOT_ANSWERING = "musicNotAnswering"
+    const val OTHER_RATE_SWITCHER = "otherRateSwitcher"
+    const val LOG_HELPER_NOT_RUNNING = "logHelperNotRunning"
+}
+
+/**
+ * Everything a handset shows, as one value. The helper sends it whole whenever it changes.
+ *
+ * The format in it is RateCue's, as the helper read it from RateCue's status. Nothing here works
+ * one out.
+ */
+data class RemoteState(
+    /** When the helper made this state, by the helper's clock. */
+    val atMillis: Long?,
+    val music: Music,
+    /** Null when Music has no current track. */
+    val track: Track?,
+    val format: Format,
+    /** What Music has prepared to play next, when RateCue has it. */
+    val next: Upcoming?,
+    /** The device's format, when RateCue has a device chosen. */
+    val device: Device?,
+    val notices: List<String>,
+) {
+    data class Music(
+        val running: Boolean,
+        /** False when macOS has refused the helper control of Music. */
+        val allowed: Boolean,
+        val player: Player,
+        val volume: Int?,
+    )
+
+    data class Track(
+        val title: String,
+        val artist: String,
+        val album: String,
+        val duration: Double?,
+        val position: Double?,
+        /** When `position` was read, by the helper's clock. */
+        val positionAtMillis: Long?,
+        val fromCatalog: Boolean,
+        /** What to ask `artwork` for. It changes when the track does. */
+        val artwork: String?,
+    )
+
+    data class Format(
+        /** False when RateCue is not running or its status is stale. There is then no format. */
+        val available: Boolean,
+        /** The format in RateCue's form, such as `96 kHz / 24-bit`, with `≈` before an estimate. */
+        val text: String?,
+        val rateHz: Int?,
+        val bitDepth: Int?,
+        val lossy: Boolean,
+        val dolbyAtmos: Boolean,
+        /** RateCue's `certaintyLevel`, such as `decoderConfirmed`. */
+        val level: String?,
+        /** True for the levels RateCue shows as confirmed. */
+        val confirmed: Boolean,
+        /** RateCue's `certainty`, in its own words. */
+        val certainty: String?,
+    )
+
+    data class Upcoming(
+        /** RateCue's stage: `prebuffered` or `queued`. */
+        val stage: String,
+        /** Null for a Dolby Atmos item. */
+        val rateHz: Int?,
+        val bitDepth: Int?,
+        val dolbyAtmos: Boolean,
+    )
+
+    data class Device(val rateHz: Int, val bitDepth: Int?, val switching: Boolean)
+
+    fun says(notice: String): Boolean = notice in notices
+
+    companion object {
+        private val noFormat = Format(false, null, null, null, false, false, null, false, null)
+
+        /** Reads the `state` of an event or a reply. Null when it is not one. */
+        fun read(fields: JsonObject): RemoteState? {
+            val music = fields.part("music") ?: return null
+            return RemoteState(
+                atMillis = Stamp.millis(fields.text("at")),
+                music = Music(
+                    running = music.flag("running") ?: false,
+                    allowed = music.flag("allowed") ?: true,
+                    player = when (music.text("player")) {
+                        "stopped" -> Player.Stopped
+                        "playing" -> Player.Playing
+                        "paused" -> Player.Paused
+                        else -> Player.Other
+                    },
+                    volume = music.whole("volume"),
+                ),
+                track = fields.part("track")?.let(::track),
+                format = fields.part("format")?.let(::format) ?: noFormat,
+                next = fields.part("next")?.let(::upcoming),
+                device = fields.part("device")?.let(::device),
+                notices = fields.list("notices").orEmpty().mapNotNull { it.asText },
+            )
+        }
+
+        private fun track(fields: JsonObject) = Track(
+            title = fields.text("title").orEmpty(),
+            artist = fields.text("artist").orEmpty(),
+            album = fields.text("album").orEmpty(),
+            duration = fields.number("duration")?.takeIf { it > 0 },
+            position = fields.number("position")?.takeIf { it >= 0 },
+            positionAtMillis = Stamp.millis(fields.text("positionAt")),
+            fromCatalog = fields.text("from") == "catalog",
+            artwork = fields.text("artwork")?.takeIf { it.isNotEmpty() },
+        )
+
+        private fun format(fields: JsonObject): Format {
+            if (fields.flag("available") != true) return noFormat
+            return Format(
+                available = true,
+                text = fields.text("text")?.takeIf { it.isNotEmpty() },
+                rateHz = fields.whole("rateHz"),
+                bitDepth = fields.whole("bitDepth"),
+                lossy = fields.flag("lossy") ?: false,
+                dolbyAtmos = fields.flag("dolbyAtmos") ?: false,
+                level = fields.text("level"),
+                confirmed = fields.flag("confirmed") ?: false,
+                certainty = fields.text("certainty")?.takeIf { it.isNotEmpty() },
+            )
+        }
+
+        private fun upcoming(fields: JsonObject): Upcoming? {
+            val stage = fields.text("stage") ?: return null
+            return Upcoming(stage, fields.whole("rateHz"), fields.whole("bitDepth"), fields.flag("dolbyAtmos") ?: false)
+        }
+
+        private fun device(fields: JsonObject): Device? {
+            val rateHz = fields.whole("rateHz") ?: return null
+            return Device(rateHz, fields.whole("bitDepth"), fields.flag("switching") ?: false)
+        }
+    }
+}
