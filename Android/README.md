@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators only, against the stand-in: the build that has it is not on the phone yet, and it has not met the real helper. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in, and on the phone its lists have been read from the real helper. Nothing has been chosen from it there yet. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -39,6 +39,7 @@ The mark at the top left of Now Playing leads to the library, where Apple's Remo
 - **Playlists are the listener's own,** each with how many tracks it has.
 - **A tap on a song or a playlist plays it. A tap on an album opens it:** a button that plays it from its top, its tracks in order with their numbers, by disc where there is more than one, and "More by this artist", which searches Apple Music's albums for the artist's name. A tap on a track plays the album from that track.
 - **A track Apple Music does not stream is listed, dimmed, and not to be tapped.** The helper does not play it.
+- **A playlist with no tracks is listed, dimmed, and not to be tapped,** by the count the helper gave. The helper stops Music before it plays a choice, and would have nothing to start.
 - **The track Music has is marked** where it is among the lines.
 - **A bar at the foot says what becomes of a choice,** a stage at a time as the helper reports it: "Opening the album…", "Starting…", "Skipping to track 2 of 3…", "Playing.", or why it failed, in the helper's words. Otherwise it names what plays. A tap on it leads to Now Playing, which has the same words in a line at its top.
 - **A list that did not come says why,** in the helper's words, and a tap on the words asks again. Told to wait by the search service, the app says for how long and searches again by itself. A list that was refused because Music was not open, or not answering, is asked for again when the helper says Music is there.
@@ -184,11 +185,20 @@ The library, on an emulator of Android 17 and on one of Android 6 at the phone's
 - **What fails, in the helper's words:** Music going on with the album it had, a search told to wait and sent again by itself, the search service away, Music not open, Music not answering, and the stand-in stopped and started again.
 - **On its side, at the HTC One A9's size, and in both looks.**
 
-134 tests pass: 103 of the protocol, the session, the words and the rules for a search, a choice and the picture, 26 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
+The library on the phone, against the real helper on the Hi-Fi Mac, on Dec 22, 2026, with Music playing there:
+
+- **The build was put on the phone over USB,** and the pairing was kept. The file on the phone was compared with the one built.
+- **Apple Music searched** for songs and for albums, **an album of two discs opened,** with its tracks numbered by disc, **the library searched,** which found nothing for the words and said so, and **the playlists listed** with their counts.
+- **Two of the playlists had no tracks.** The app now lists such a playlist and does not offer it: a tap on one against the stand-in sent nothing.
+- **Nothing was chosen.** That plays on the Hi-Fi, and is the owner's to do.
+- **The phone's USB link dropped several times in ten minutes,** once in the second an install ended. `adb` then said the install had failed, and the phone had the new build.
+
+135 tests pass: 104 of the protocol, the session, the words and the rules for a search, a choice and the picture, 26 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
-- **The library on the phone, and against the real helper.** The build that has it is not on the phone. Its requests are the ones `remotectl` sent the real helper in M2.
+- **A choice from the library on the phone:** a song, an album, a track of it, a playlist. Its lists were read from the real helper, and nothing was chosen.
+- **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
 - **Against the real helper:** pause, next, back and a new position, each watched from the phone to the Mac; the notices; each piece away; and the helper stopped and found again. The owner tapped play and the Mac played. Nothing else of the transport was watched.

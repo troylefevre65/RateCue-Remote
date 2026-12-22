@@ -58,10 +58,10 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
 
     override fun getItemId(position: Int): Long = position.toLong()
 
-    // What Apple Music does not stream is listed, and is not to be tapped.
+    // What Apple Music does not stream is listed, and is not to be tapped. Nor is a playlist with nothing in it.
     override fun areAllItemsEnabled(): Boolean = false
 
-    override fun isEnabled(position: Int): Boolean = entries[position].streamable
+    override fun isEnabled(position: Int): Boolean = entries[position].playable
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_entry, parent, false).also { it.tag = Row(it) }
@@ -81,8 +81,9 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
         }
         row.number.visibility = if (albumArtist != null) View.VISIBLE else View.GONE
 
+        val why = Says.unplayable(entry)
         val under = when {
-            !entry.streamable -> Says.NOT_STREAMED
+            why != null -> why
             // On its own album a track's artist is said only where it is not the album's.
             albumArtist != null -> entry.artist.takeIf { it.isNotBlank() && it != albumArtist }.orEmpty()
             else -> Says.under(entry)
@@ -92,7 +93,7 @@ class EntryAdapter(private val context: Context) : BaseAdapter() {
 
         row.beside.text = Says.beside(entry)
         row.opens.visibility = if (entry.kind == EntryKind.Album) View.VISIBLE else View.GONE
-        view.alpha = if (entry.streamable) 1f else 0.5f
+        view.alpha = if (why == null) 1f else 0.5f
 
         // Read out as one thing, and as the playing track where it is that.
         val spoken = listOf(row.number.text, entry.title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
