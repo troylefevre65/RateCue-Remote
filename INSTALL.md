@@ -92,6 +92,8 @@ helper forget <id>
 
 A removed remote's key stops working at once.
 
+**From RateCue's menu.** A RateCue that has a **RateCue Remote** row in its menu does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Handset…** opens the pairing in a window, with the QR code, the six-digit code and the check number. **Remove Handset** removes one, after asking. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed. It needs a helper built from this version or a later one: of an older helper RateCue shows only whether it runs, and can start and stop it.
+
 ## What it opens, and what it keeps
 
 - **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.

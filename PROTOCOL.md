@@ -8,6 +8,8 @@ This is version 0. It may change freely until the first handset build. The [spec
 
 The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, has been run against the stand-in for Music and not against Music. The question the helper asks Music before it stops it for a choice from the library, also of that day, was put to the real Music, and a playlist with no tracks was then chosen at the helper on the Hi-Fi Mac with Music playing: it was refused, and Music went on.
 
+The `--json` answers of the helper's own commands were added on Dec 22, 2026. The helper's tests run the built command against a helper with a stand-in for Music: a pairing from its opening to a handset paired, the list, the status and a removal. `status --json` and `handsets --json` were also asked of the helper on the Hi-Fi Mac, before it was updated. A pairing that runs out has not been run through the command.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -89,6 +91,18 @@ The helper sends a WebSocket ping every 15 seconds, and drops a connection that 
 Each time it starts, the helper makes a token for its own Mac and writes it, with its port and its certificate's SHA-256, to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read. It removes the file when it stops. `remotectl` and the helper's own commands on that Mac read the file, connect as a handset does, and say `hello` with that token. The token counts only on a connection from the Mac itself: read off the file and used from another device, it is refused.
 
 Four requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets` and `forget`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
+
+**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair` and `forget <id>` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
+
+| Command | Prints | Ends with |
+| --- | --- | --- |
+| `status --json` | `running`, `version` and `handsets`, the number paired. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
+| `handsets --json` | `handsets`: for each one `id`, `name`, `pairedAt` and `connected`. | 0 |
+| `pair --json` | First `pairing`, with `code`, `check`, `seconds` and, when the Mac has an address on a home network, `link`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
+| `forget <id> --json` | `removed`, which is the identifier. | 0 |
+| Any of them, when it fails | `error`, in the words a person would have been given. | 1 |
+
+A program that stops `pair --json` before it ends closes nothing: the helper keeps the pairing open for the rest of its two minutes, as it does when the command is stopped at a keyboard. A helper built before Dec 22, 2026 does not know `--json`. It answers in sentences and acts on the rest of the command, so a program asks `status --json` first and asks nothing more of a helper that does not answer it with `interface`.
 
 Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a port the system chooses, and is not advertised.
 
