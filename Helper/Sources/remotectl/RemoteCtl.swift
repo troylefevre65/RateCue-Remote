@@ -46,7 +46,7 @@ enum RemoteCtl {
           unpair                             Forget the helper this Mac paired with.
 
         Without the helper:
-          direct <now|search|album|play|pause|stop|next|back|counts|library|playlist> ...
+          direct <now|search|album|play|pause|stop|next|back|counts|library|playlist|look> ...
                                              Talk to Music itself, as in milestone M1.
           trial prepare <queries.json> <plan.json>
           trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>] [--items <n,n,…>]

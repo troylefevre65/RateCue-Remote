@@ -41,6 +41,9 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// The library as it is listed whole, and the tracks of each playlist by the playlist's identifier.
     public var wholeLibrary: [LibraryTrack] = []
     public var playlistContents: [String: [LibraryEntry]] = [:]
+    /// Tracks of the library, by their identifier, that this Music has and does not start when told
+    /// to play them.
+    public var tracksThatDoNotStart: Set<String> = []
     /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
     /// of real time, holding the queue it was asked on, and is then given.
     public var libraryHoldsFor = 0.0
@@ -210,16 +213,14 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func playlistTracks(persistentID: String) throws -> PlaylistContents {
         try note("playlist tracks \(persistentID)")
-        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else {
-            throw MusicError.failed(number: -1_728, message: "Can\u{2019}t get user playlist 1 whose persistent ID = \"\(persistentID)\".")
-        }
+        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
         return PlaylistContents(persistentID: persistentID, title: playlist.title, tracks: playlistContents[persistentID] ?? [])
     }
 
     public func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
         try note("play playlist \(playlistID) from \(trackID) at \(index)")
         guard let item = playlistContents[playlistID]?.first(where: { $0.persistentID == trackID }) else {
-            throw MusicError.failed(number: -1_728, message: "Can\u{2019}t get track 1 of user playlist 1 whose persistent ID = \"\(trackID)\".")
+            throw Self.cannotGet("track 1 of user playlist 1", trackID)
         }
         guard !stuck, volume > 0 else { return }
         pending.append((clock + startTakes, {
@@ -228,11 +229,41 @@ public final class FakeMusic: MusicControlling, Pacing {
         }))
     }
 
+    public func tracksToPlay(for reference: ItemReference) throws -> Int {
+        switch reference {
+        case let .library(persistentID):
+            try note("look for library \(persistentID)")
+            guard libraryTrack(persistentID) != nil else { throw Self.cannotGet("track 1 of library playlist 1", persistentID) }
+            return 1
+        case let .playlist(persistentID):
+            try note("look for playlist \(persistentID)")
+            guard playlists.contains(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
+            return playlistContents[persistentID]?.count ?? 0
+        case let .playlistTrack(playlistID, trackID, _):
+            try note("look for playlist \(playlistID) track \(trackID)")
+            guard playlists.contains(where: { $0.persistentID == playlistID }) else { throw Self.cannotGet("user playlist 1", playlistID) }
+            guard playlistContents[playlistID]?.contains(where: { $0.persistentID == trackID }) == true else {
+                throw Self.cannotGet("track 1 of user playlist 1", trackID)
+            }
+            return 1
+        case .catalog, .librarySet: return 0
+        }
+    }
+
+    /// The error Music answers with when it has nothing for what was asked.
+    private static func cannotGet(_ what: String, _ persistentID: String) -> MusicError {
+        .failed(number: -1_728, message: "Can\u{2019}t get \(what) whose persistent ID = \"\(persistentID)\".")
+    }
+
+    private func libraryTrack(_ persistentID: String) -> LibraryEntry? {
+        library.first { $0.persistentID == persistentID } ?? wholeLibrary.first { $0.persistentID == persistentID }
+            .map { LibraryEntry(persistentID: $0.persistentID, title: $0.title, artist: $0.artist, album: $0.album) }
+    }
+
     public func playLibraryTrack(persistentID: String) throws {
         try note("play library \(persistentID)")
-        let listed = wholeLibrary.first { $0.persistentID == persistentID }
-            .map { LibraryEntry(persistentID: $0.persistentID, title: $0.title, artist: $0.artist, album: $0.album) }
-        guard !stuck, volume > 0, let item = library.first(where: { $0.persistentID == persistentID }) ?? listed else { return }
+        guard let item = libraryTrack(persistentID) else { throw Self.cannotGet("track 1 of library playlist 1", persistentID) }
+        guard !stuck, volume > 0, !tracksThatDoNotStart.contains(persistentID) else { return }
         pending.append((clock + startTakes, {
             self.state = .playing
             self.current = (Album(title: item.album, tracks: [item.title]), 0, self.clock, item.persistentID, false)
@@ -241,7 +272,9 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func playPlaylist(persistentID: String) throws {
         try note("play playlist \(persistentID)")
-        guard !stuck, volume > 0, let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { return }
+        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
+        // A playlist with nothing in it starts nothing. What the real Music does with one was not tried.
+        guard !stuck, volume > 0, playlistContents[persistentID]?.isEmpty == false else { return }
         pending.append((clock + startTakes, {
             self.state = .playing
             self.current = (Album(title: "", tracks: ["First of \(playlist.title)"]), 0, self.clock, "AAAAAAAAAAAAAAAA", false)

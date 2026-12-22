@@ -23,6 +23,7 @@ enum Direct {
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
         case "library": try library(&arguments)
         case "playlist": try playlist(&arguments)
+        case "look": try look(arguments)
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
         }
     }
@@ -104,6 +105,25 @@ enum Direct {
             }
         }
         print("\(contents.tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s.")
+    }
+
+    /// Asks Music what the helper asks it before it stops Music for a choice from the library: how
+    /// many tracks there are to play. Nothing is played, and nothing is stopped.
+    static func look(_ arguments: [String]) throws {
+        let reference: ItemReference
+        switch (arguments.first, arguments.count) {
+        case ("track", 2): reference = .library(persistentID: arguments[1])
+        case ("playlist", 2): reference = .playlist(persistentID: arguments[1])
+        case ("playlist", 3): reference = .playlistTrack(playlistID: arguments[1], trackID: arguments[2], index: 1)
+        default: throw RemoteCtl.Problem("look needs: track <track id>, or playlist <playlist id> [<track id>].")
+        }
+        let began = ProcessInfo.processInfo.systemUptime
+        do {
+            let count = try MusicApp().tracksToPlay(for: reference)
+            print("\(count) to play. Music answered in \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - began)) s.")
+        } catch MusicError.failed(number: MusicService.noSuchObject, _) {
+            print("Music does not have it. It answered in \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - began)) s.")
+        }
     }
 
     static func describe(_ stage: PlayStage) -> String {

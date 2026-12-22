@@ -124,6 +124,7 @@ public struct MusicService {
         case .noSound: return RemoteError(.playFailed, "Music says it is playing and the track has not begun." + left)
         case .replaced: return RemoteError(.replaced, "Another choice took this one's place.")
         case .tookTooLong: return RemoteError(.playFailed, "Music took too long, and the helper stopped waiting." + left)
+        case .emptyPlaylist: return RemoteError(.playFailed, "That playlist has no tracks to play.")
         }
     }
 
