@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The top of Now Playing: the state of the connection, always said, and what the helper last
-     would not do. The space at the sides is each view's margin and not its parent's padding:
-     where the app is drawn under the system's bars, that padding is replaced by the room they take. -->
+<!-- The top of Now Playing: the state of the connection, always said, what the helper last would
+     not do, and what is becoming of the listener's last choice. The space at the sides is each
+     view's margin and not its parent's padding: where the app is drawn under the system's bars,
+     that padding is replaced by the room they take. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The line is in the middle, between the way to Settings and a space of its width. -->
+    <!-- The line is in the middle, between the way to the library and the way to Settings. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,9 +16,15 @@
         android:minHeight="48dp"
         android:orientation="horizontal">
 
-        <Space
+        <ImageButton
+            android:id="@+id/library"
             android:layout_width="48dp"
-            android:layout_height="48dp" />
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/library"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left" />
 
         <TextView
             android:id="@+id/link"
@@ -51,6 +58,21 @@
         android:background="@drawable/bg_card"
         android:padding="14dp"
         android:textColor="?attr/remoteWarning"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+    <!-- What was chosen in the library, and each stage of playing it while it happens. -->
+    <TextView
+        android:id="@+id/choice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="8dp"
+        android:accessibilityLiveRegion="polite"
+        android:background="@drawable/bg_card"
+        android:padding="14dp"
+        android:textColor="?attr/remoteText"
         android:textSize="16sp"
         android:visibility="gone" />
 </merge>

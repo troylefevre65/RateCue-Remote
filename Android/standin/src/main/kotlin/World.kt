@@ -13,9 +13,11 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * A made-up Mac for the app to talk to: Music with one album in it, and RateCue's report of what
+ * A made-up Mac for the app to talk to: Music with an album lined up, and RateCue's report of what
  * plays. Nothing here plays audio or knows a real format. It exists so that the app can be built
  * and tested where there is no Mac, and so that every state the screen has to show can be called up.
+ *
+ * What Music can be handed to play is on the [Shelf].
  *
  * The state is put together as the helper puts it together, in `StateBuilder` of `RemoteCore`.
  * It is used from one thread.
@@ -33,30 +35,44 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         val confirmed: Boolean get() = this == Verified || this == DecoderConfirmed
     }
 
-    /** `bitDepth` is null for a lossy stream, and `atmos` names such a stream as Dolby Atmos. */
-    class Song(val title: String, val duration: Double, val rateHz: Int, val bitDepth: Int?, val atmos: Boolean = false) {
+    /** One track as Music has it lined up. `bitDepth` is null for a lossy stream, and `atmos` names such a stream as Dolby Atmos. */
+    class Song(
+        val title: String,
+        val artist: String,
+        val album: String,
+        val duration: Double,
+        val rateHz: Int,
+        val bitDepth: Int?,
+        val atmos: Boolean = false,
+        /** False for a track of the listener's library. */
+        val fromCatalog: Boolean = true,
+    ) {
         val lossy: Boolean get() = bitDepth == null
     }
 
     /** Why Music would not do as asked: an error of the protocol, and words for the screen. */
     class Refusal(val code: String, val message: String)
 
-    val artist = "The Dave Brubeck Quartet"
-    val album = "Time Out"
+    /** What Music has lined up: the album, the playlist or the one track it was last handed. It starts with an album. */
+    var songs: List<Song> = lined(Shelf.timeOut)
+        private set
 
     /**
-     * The album's tracks. The formats are made up, one of each kind, so that every form the
-     * screen has to show comes by when the album is played through.
+     * Music's own number for the first of [songs], by which a track's picture is asked for. On the
+     * Hi-Fi Mac each track Music played from the catalog had a higher number than the one before.
+     * Here whatever Music is handed is numbered anew.
      */
-    val songs = listOf(
-        Song("Blue Rondo à la Turk", 404.0, 192_000, 24),
-        Song("Strange Meadow Lark", 442.0, 96_000, 24),
-        Song("Take Five", 328.832, 96_000, 24),
-        Song("Three to Get Ready", 324.0, 44_100, 16),
-        Song("Kathy's Waltz", 288.0, 48_000, 24),
-        Song("Everybody's Jumpin'", 263.0, 44_100, null),
-        Song("Pick Up Sticks", 256.0, 48_000, null, atmos = true),
-    )
+    private var firstNumber = 13_974
+
+    /** False when Music has no picture for what it plays, which the Hi-Fi Mac's Music was seen to say of some tracks. */
+    var hasPictures = true
+
+    /**
+     * True when Music goes on with what it had and not with what it is handed. In the trials on the
+     * Hi-Fi Mac a link had twice in twenty not taken when play was sent, and Music started the
+     * album its page still showed.
+     */
+    var keepsWhatItHad = false
 
     var musicRunning = true
 
@@ -119,11 +135,52 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         }
     }
 
+    /** Why Music cannot be asked anything, in the helper's words. Null when it can. */
+    fun unasked(): Refusal? = when {
+        !musicRunning -> Refusal("musicNotRunning", "Music is not open on the Mac.")
+        !musicAllowed -> Refusal("musicRefused", "macOS has not let the helper control Music. Allow it under Privacy & Security, Automation.")
+        // The helper knows already that Music is silent, and says at once that it sent nothing.
+        !musicAnswers -> Refusal("musicTimeout", "Music is not answering. Nothing was sent to it.")
+        else -> null
+    }
+
+    /** Why Music would not start what it is handed: the helper looks before it begins a play sequence. Null when it would. */
+    fun unfit(): Refusal? {
+        unasked()?.let { return it }
+        settle()
+        return when {
+            volume == 0 -> Refusal("musicVolumeZero", "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
+            stuck -> Refusal(
+                "musicNotResponding",
+                "Music is paused with nothing loaded and does not act on play. In the trials, playing a track of the library in Music itself brought it back.",
+            )
+            else -> null
+        }
+    }
+
+    /**
+     * Hands Music something else to play and stops it, as a play sequence does before it sends
+     * play. Music keeps what it had while [keepsWhatItHad] is set.
+     */
+    fun handOver(lined: List<Song>) {
+        stop()
+        if (!keepsWhatItHad) {
+            firstNumber += songs.size + 11
+            songs = lined
+        }
+    }
+
+    /** Stops Music. Stopped, it has no current track, and play begins with the first of [songs]. */
+    fun stop() {
+        settle()
+        player = Player.Stopped
+        index = null
+        position = 0.0
+    }
+
     /** One of Music's transport commands. Null when Music did as asked. */
     fun transport(action: String, to: Double?): Refusal? {
-        if (!musicRunning) return Refusal("musicNotRunning", "Music is not open.")
-        if (!musicAllowed) return Refusal("musicRefused", "macOS has not let the helper control Music.")
-        if (!musicAnswers) return Refusal("musicTimeout", "Music did not answer in time.")
+        unasked()?.let { return it }
         settle()
         val starts = action == "play" || (action == "playpause" && player != Player.Playing)
         if (starts && volume == 0) {
@@ -170,6 +227,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     private fun play() {
+        // Music does not start an empty playlist.
+        if (songs.isEmpty()) return
         if (index == null) {
             index = 0
             position = 0.0
@@ -205,7 +264,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     /** What to ask `artwork` for: it changes when the track does. */
-    fun artworkRef(): String? = index?.let { "track-${13_974 + it}" }
+    fun artworkRef(): String? = index?.let { "track-${firstNumber + it}" }
 
     /** The whole state, as the helper sends it. */
     fun state(): JsonObject {
@@ -227,12 +286,12 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             if (playing != null) {
                 putJsonObject("track") {
                     put("title", playing.title)
-                    put("artist", artist)
-                    put("album", album)
+                    put("artist", playing.artist)
+                    put("album", playing.album)
                     put("duration", playing.duration)
                     put("position", position)
                     put("positionAt", stamp(positionAt))
-                    put("from", "catalog")
+                    put("from", if (playing.fromCatalog) "catalog" else "library")
                     put("artwork", artworkRef())
                 }
             }
@@ -311,5 +370,13 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
         /** ISO 8601 in UTC with milliseconds, as the protocol writes a time. */
         fun stamp(millis: Long): String = form.format(Instant.ofEpochMilli(millis))
+
+        /** An album of the catalog as Music lines it up: every track of it, in order. */
+        fun lined(album: Shelf.Album): List<Song> =
+            album.tracks.map { Song(it.title, album.artist, album.title, it.duration, it.rateHz, it.bitDepth, it.atmos) }
+
+        /** Tracks of the library as Music lines them up. */
+        fun lined(tracks: List<Shelf.Owned>): List<Song> =
+            tracks.map { Song(it.title, it.artist, it.album, it.duration, it.rateHz, it.bitDepth, fromCatalog = false) }
     }
 }

@@ -21,8 +21,9 @@ import kotlin.concurrent.thread
 private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue Remote helper.
 
 It speaks the helper's protocol to the app, over TLS, and pairs as the helper pairs. Behind it is a
-made-up Mac: it plays nothing and controls nothing, and the formats it reports are invented. It is
-for building and testing the app where there is no Mac.
+made-up Mac: it plays nothing and controls nothing, and the formats it reports are invented. Its
+catalog is five albums, and its library and its playlists are made up. It asks nothing of Apple's
+search service. It is for building and testing the app where there is no Mac.
 
 Options:
   --port N          the port to listen on. Default 47826, the helper's own.
@@ -41,6 +42,11 @@ Commands, one a line:
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
   music quit|open|refuse|allow|silent|answer|stuck
+  music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
+  pictures on|off   whether Music has a picture for the track
+  search down|up    whether Apple's search service answers
+  search limit N    tell every search of the catalog to wait, for N seconds from now
+  pace MILLISECONDS how long each step of a play sequence takes
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -161,8 +167,21 @@ private class Console(
                     "silent" -> helper.change { musicAnswers = false }
                     "answer" -> helper.change { musicAnswers = true }
                     "stuck" -> helper.change { stick() }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer or stuck.")
+                    "keeps" -> helper.change { keepsWhatItHad = true }
+                    "takes" -> helper.change { keepsWhatItHad = false }
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps or takes.")
                 }
+                "pictures" -> {
+                    val on = flag(argument) ?: return say("pictures takes on or off.")
+                    helper.change { hasPictures = on }
+                }
+                "search" -> when (argument) {
+                    "down" -> helper.searchAnswers = false
+                    "up" -> helper.searchAnswers = true
+                    "limit" -> helper.limitSearches(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..600 } ?: return say("search limit needs a number of seconds, 600 at most."))
+                    else -> return say("search takes down, up or limit and a number of seconds.")
+                }
+                "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }
                     "open" -> helper.change { rateCueRunning = true }

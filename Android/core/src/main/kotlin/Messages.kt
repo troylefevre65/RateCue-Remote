@@ -167,7 +167,7 @@ data class PlayEvent(
     /** The `id` of the `play` request this belongs to. */
     val request: Int,
     val stage: PlayStage,
-    /** With `Skipping`: the track reached so far, and the one chosen. */
+    /** With `Skipping`: the track this skip goes to and the chosen one, each by its place on the album. */
     val track: Int? = null,
     val of: Int? = null,
     /** With `Failed`: a code from [Errors], and words for the screen. */
@@ -203,6 +203,15 @@ sealed class Incoming {
         /** The picture in the reply to `artwork`, still in base64. */
         val artworkData: String? get() = fields.text("data")
         val artworkMime: String? get() = fields.text("mime")
+
+        /** What a `search` found. An empty list is a search that found nothing, and null a reply with no list. */
+        val results: List<Entry>? get() = Entry.list(fields, "results")
+
+        /** The listener's own playlists, in the reply to `playlists`. */
+        val playlists: List<Entry>? get() = Entry.list(fields, "playlists")
+
+        /** The album and its tracks, in the reply to `album`. */
+        val album: AlbumListing? get() = fields.part("album")?.let(AlbumListing::read)
     }
 
     data class State(val state: RemoteState) : Incoming()

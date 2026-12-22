@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.AbsListView
+import android.widget.EditText
+import android.widget.ListView
+import android.widget.RadioGroup
+import android.widget.TextView
+import org.ratecue.remote.core.Entry
+import org.ratecue.remote.core.EntryKind
+import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.SearchKind
+import org.ratecue.remote.core.SearchScope
+
+/**
+ * The library: where the listener chooses what to play. It has three lists. Apple Music's catalog
+ * is searched for songs or for albums, the library on the Mac is searched for songs, and the
+ * listener's own playlists are listed.
+ *
+ * A tap on a song or a playlist plays it. A tap on an album opens it. What the helper then does is
+ * said in the bar at the foot, a stage at a time, and the bar leads to Now Playing.
+ *
+ * The screen holds nothing itself. What is searched for and what was found are the [Controller]'s,
+ * so they are still there when the phone is turned, or has slept.
+ */
+class LibraryActivity : Activity(), Controller.Watcher {
+    private lateinit var link: TextView
+    private lateinit var places: RadioGroup
+    private lateinit var searchRow: View
+    private lateinit var search: EditText
+    private lateinit var clear: View
+    private lateinit var kinds: RadioGroup
+    private lateinit var status: TextView
+    private lateinit var list: ListView
+    private lateinit var bar: PlayBar
+    private lateinit var adapter: EntryAdapter
+
+    private var light = false
+
+    /** True while the screen itself sets a view to what the controller has. It is then not the listener choosing. */
+    private var setting = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        dress()
+        light = controller.options.light
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.library)
+
+        link = findViewById(R.id.link)
+        places = findViewById(R.id.places)
+        searchRow = findViewById(R.id.search_row)
+        search = findViewById(R.id.search)
+        clear = findViewById(R.id.search_clear)
+        kinds = findViewById(R.id.kinds)
+        status = findViewById(R.id.status)
+        list = findViewById(R.id.list)
+        bar = PlayBar(this, findViewById(R.id.bar)) { finish() }
+        adapter = EntryAdapter(this)
+        list.adapter = adapter
+
+        places.setOnCheckedChangeListener { _, id ->
+            if (setting) return@setOnCheckedChangeListener
+            hideKeyboard()
+            controller.go(
+                when (id) {
+                    R.id.place_library -> Controller.Place.Library
+                    R.id.place_playlists -> Controller.Place.Playlists
+                    else -> Controller.Place.AppleMusic
+                },
+            )
+        }
+        kinds.setOnCheckedChangeListener { _, id ->
+            if (!setting) controller.choose(if (id == R.id.kind_albums) SearchKind.Albums else SearchKind.Songs)
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+            // Not every key is a search: the controller sends one when typing has paused.
+            override fun afterTextChanged(text: Editable?) {
+                if (!setting) controller.typed(text?.toString().orEmpty())
+            }
+        })
+        search.setOnEditorActionListener { _, action, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            if (action == EditorInfo.IME_ACTION_SEARCH || enter) {
+                controller.submitted(search.text.toString())
+                hideKeyboard()
+                true
+            } else {
+                false
+            }
+        }
+        clear.setOnClickListener {
+            search.setText("")
+            search.requestFocus()
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(search, 0)
+        }
+        list.setOnItemClickListener { _, _, position, _ -> chosen(adapter.getItem(position)) }
+        // Where a list did not come, a tap on what says so asks for it again.
+        status.setOnClickListener { controller.again() }
+        // The keyboard lies over the foot of the list. It goes when the list is moved.
+        list.setOnScrollListener(object : AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(view: AbsListView?, state: Int) {
+                if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard()
+            }
+
+            override fun onScroll(view: AbsListView?, first: Int, visible: Int, total: Int) = Unit
+        })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        dress()
+        controller.watch(this)
+        controller.shown()
+        controller.libraryShown()
+        if (light != controller.options.light) {
+            recreate()
+            return
+        }
+        changed()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        controller.unwatch(this)
+        controller.choosingHidden()
+        controller.hidden()
+    }
+
+    /** Now Playing is to the right of the library, whichever way the listener goes there. */
+    override fun finish() {
+        super.finish()
+        slide(toTheRight = true)
+    }
+
+    private fun chosen(entry: Entry) {
+        hideKeyboard()
+        if (entry.kind == EntryKind.Album) {
+            controller.open(entry)
+            startActivity(Intent(this, AlbumActivity::class.java))
+            slide(toTheRight = true)
+        } else {
+            controller.play(entry)
+        }
+    }
+
+    override fun changed() {
+        val controller = controller
+        val paired = controller.pairing
+        if (paired == null || controller.link == Link.Removed) {
+            // There is no helper to choose from. Now Playing says why, and what to do.
+            finish()
+            return
+        }
+        link.text = Says.link(controller.link, paired.helper)
+        link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
+
+        val place = controller.place
+        setting = true
+        places.check(
+            when (place) {
+                Controller.Place.AppleMusic -> R.id.place_apple_music
+                Controller.Place.Library -> R.id.place_library
+                Controller.Place.Playlists -> R.id.place_playlists
+            },
+        )
+        kinds.check(if (controller.kind == SearchKind.Albums) R.id.kind_albums else R.id.kind_songs)
+        if (search.text.toString() != controller.sought) {
+            search.setText(controller.sought)
+            search.setSelection(search.text.length)
+        }
+        setting = false
+
+        val searched = place != Controller.Place.Playlists
+        searchRow.visibility = if (searched) View.VISIBLE else View.GONE
+        kinds.visibility = if (place == Controller.Place.AppleMusic) View.VISIBLE else View.GONE
+        search.setHint(if (place == Controller.Place.Library) R.string.search_library else R.string.search_apple_music)
+        clear.visibility = if (controller.sought.isEmpty()) View.GONE else View.VISIBLE
+
+        val entries: List<Entry>
+        val words: String?
+        val failed: Boolean
+        if (searched) {
+            entries = controller.found.orEmpty()
+            failed = controller.searchFailed
+            words = controller.searchSaid ?: when {
+                controller.searching -> Says.SEARCHING
+                controller.found == null -> Says.toSearch(if (place == Controller.Place.Library) SearchScope.Library else SearchScope.Catalog)
+                else -> null
+            }
+        } else {
+            entries = controller.playlists.orEmpty()
+            failed = controller.playlistsFailed
+            // The playlists on show stay while they are asked for again.
+            words = controller.playlistsSaid ?: if (controller.playlistsAsking && controller.playlists == null) Says.ASKING else null
+        }
+        status.text = words.orEmpty()
+        status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
+        status.isClickable = failed
+        adapter.show(entries, controller.state?.track)
+        bar.show(controller)
+    }
+
+    private fun hideKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(search.windowToken, 0)
+        search.clearFocus()
+    }
+}

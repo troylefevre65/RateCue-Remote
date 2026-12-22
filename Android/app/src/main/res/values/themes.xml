@@ -78,6 +78,21 @@
         <item name="android:textColor">?attr/remoteWarning</item>
     </style>
 
+    <!-- One of a few choices side by side, of which one is taken: the lists of the library, and
+         what Apple Music is searched for. It is a radio button with no mark, filled when taken. -->
+    <style name="Remote.Choice" parent="android:Widget.Material.CompoundButton.RadioButton">
+        <item name="android:button">@null</item>
+        <item name="android:background">@drawable/bg_choice</item>
+        <item name="android:textColor">@color/choice_text</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+    </style>
+
     <!-- A place to type. -->
     <style name="Remote.Field" parent="android:Widget.Material.EditText">
         <item name="android:background">@drawable/bg_field</item>

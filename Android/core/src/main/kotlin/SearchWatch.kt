@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+/**
+ * When a search is sent, and which answer still counts.
+ *
+ * The protocol asks that a search is not sent for every key pressed: one is sent when the listener
+ * submits, or when typing has paused for 400 ms. The helper passes a search of the catalog on to
+ * Apple's search service, which allows about twenty a minute, so a search already asked is not
+ * asked again, and when the helper says to wait, the search is sent once the wait is over.
+ *
+ * An answer counts while its search is the last one sent. What comes for an earlier one is dropped.
+ *
+ * It holds no results. It says when to ask, and whether what came is to be shown.
+ */
+class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
+    /** What is searched for, and where. */
+    data class Query(val text: String, val scope: SearchScope, val kind: SearchKind)
+
+    /** One search sent to the helper. */
+    class Asking internal constructor(val query: Query, internal val turn: Int)
+
+    private var turn = 0
+
+    /** The search last sent, while its answer is the one on show or on its way. */
+    private var sent: Query? = null
+    private var pending: Timer.Pending? = null
+
+    /** When the helper's limit has passed, by the timer's clock. */
+    private var notBefore = 0L
+
+    /** True while a search waits to be sent: for the pause in typing, or for the helper's limit to pass. */
+    val waiting: Boolean get() = pending != null
+
+    /**
+     * The words in the field changed. False when there is too little to search for: nothing is
+     * sent, and what was found before is no longer wanted.
+     */
+    fun typed(query: Query): Boolean = want(query, PAUSE, SHORTEST_TYPED)
+
+    /** The listener submitted, or chose another place or kind to search. False when the field is empty. */
+    fun submitted(query: Query): Boolean = want(query, 0, 1)
+
+    private fun want(query: Query, wait: Long, shortest: Int): Boolean {
+        pending?.cancel()
+        pending = null
+        val text = query.text.trim().take(LONGEST)
+        if (text.length < shortest) {
+            forget()
+            return false
+        }
+        val wanted = query.copy(text = text)
+        if (wanted == sent) return true
+        val delay = maxOf(wait, notBefore - timer.tick())
+        if (delay <= 0) {
+            go(wanted)
+        } else {
+            pending = timer.after(delay) {
+                pending = null
+                go(wanted)
+            }
+        }
+        return true
+    }
+
+    private fun go(query: Query) {
+        turn += 1
+        sent = query
+        send(Asking(query, turn))
+    }
+
+    /** True when the answer is to the search last sent. */
+    fun counts(asking: Asking): Boolean = asking.turn == turn
+
+    /**
+     * The helper said to wait so many seconds. The same search is sent again when they have
+     * passed, unless the listener has asked for another by then, which then waits as long.
+     */
+    fun limited(asking: Asking, seconds: Int?) {
+        if (!counts(asking)) return
+        val wait = (seconds ?: USUAL_WAIT).coerceIn(1, LONGEST_WAIT) * 1_000L
+        notBefore = timer.tick() + wait
+        sent = null
+        if (pending != null) return
+        pending = timer.after(wait) {
+            pending = null
+            go(asking.query)
+        }
+    }
+
+    /** The search came to nothing for a reason that may pass. Asked for again, it is sent again. */
+    fun failed(asking: Asking) {
+        if (counts(asking)) sent = null
+    }
+
+    /** Nothing is searched for any more. An answer still on its way is dropped. */
+    fun forget() {
+        pending?.cancel()
+        pending = null
+        turn += 1
+        sent = null
+    }
+
+    companion object {
+        /** How long typing has to pause before a search is sent, in milliseconds. The protocol's figure. */
+        const val PAUSE = 400L
+
+        /** The fewest characters that are searched for as they are typed. One alone is searched for when submitted. */
+        const val SHORTEST_TYPED = 2
+
+        /** The longest text the helper takes. */
+        const val LONGEST = 200
+
+        /** Seconds to wait when the helper says to wait and not how long, and the longest wait it is believed about. */
+        const val USUAL_WAIT = 5
+        const val LONGEST_WAIT = 60
+    }
+}

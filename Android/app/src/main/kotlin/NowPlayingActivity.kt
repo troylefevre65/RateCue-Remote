@@ -33,7 +33,9 @@ import org.ratecue.remote.core.TransportAction
  */
 class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var link: TextView
+    private lateinit var library: View
     private lateinit var said: TextView
+    private lateinit var choice: TextView
     private lateinit var playing: View
     private lateinit var unpaired: View
     private lateinit var unpairedTitle: TextView
@@ -75,7 +77,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         setContentView(R.layout.now_playing)
 
         link = findViewById(R.id.link)
+        library = findViewById(R.id.library)
         said = findViewById(R.id.said)
+        choice = findViewById(R.id.choice)
         playing = findViewById(R.id.playing)
         unpaired = findViewById(R.id.unpaired)
         unpairedTitle = findViewById(R.id.unpaired_title)
@@ -99,6 +103,13 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         notices = findViewById(R.id.notices)
 
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        // The library is to the left of Now Playing: the way to it is a way back.
+        library.setOnClickListener {
+            startActivity(Intent(this, LibraryActivity::class.java))
+            slide(toTheRight = false)
+        }
+        // What is said of a choice that has ended is put away with a tap.
+        choice.setOnClickListener { controller.putAway() }
         pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
         detailsAsked = savedInstanceState?.getBoolean(DETAILS) == true
         // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
@@ -171,6 +182,23 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
         said.text = controller.said
         said.visibility = if (controller.said == null) View.GONE else View.VISIBLE
+
+        // What was chosen in the library, and what the helper says is becoming of it.
+        val progress = controller.progress
+        val chosen = progress?.let { getString(R.string.choice_line, it.title, it.words) }
+        if (chosen != choice.text?.toString()) choice.text = chosen
+        choice.setTextColor(
+            color(
+                when {
+                    progress == null || !progress.failed && !progress.underWay -> R.attr.remoteTextDim
+                    progress.failed -> R.attr.remoteWarning
+                    else -> R.attr.remoteText
+                },
+            ),
+        )
+        choice.visibility = if (progress == null) View.GONE else View.VISIBLE
+        // With no helper there is nothing to choose from.
+        library.visibility = if (paired == null || link == Link.Removed) View.INVISIBLE else View.VISIBLE
 
         // Not paired, or no longer: say which, and offer the one thing to do.
         if (paired == null || link == Link.Removed) {
