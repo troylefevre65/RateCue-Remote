@@ -73,7 +73,7 @@ final class Rig {
         return keptHandsets
     }
 
-    init(handsets: HandsetList = HandsetList(), helloWithin: Double? = nil) throws {
+    init(handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
@@ -85,6 +85,7 @@ final class Rig {
             artwork: { try music.nowPlaying().track.map { ($0.databaseID, Rig.png) } }
         )
         if let helloWithin { parts.helloWithin = helloWithin }
+        if let commandWithin { parts.commandWithin = commandWithin }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()

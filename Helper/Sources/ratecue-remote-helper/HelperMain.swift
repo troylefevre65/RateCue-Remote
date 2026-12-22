@@ -44,7 +44,15 @@ enum HelperMain {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
             case "run":
                 try run(&arguments)
-                dispatchMain()
+                // The main thread serves the main queue from here on, and Music is talked to on that
+                // queue. `dispatchMain()`, which stood here until Dec 22, 2026, parks the main thread
+                // and hands the queue to whichever thread of the pool is free, so that AppleScript ran
+                // on a thread that changed from one call to the next.
+                RunLoop.main.run()
+                // The loop ends only when it has nothing to serve, and it always has the main queue.
+                log("The main thread's loop ended. The helper is ending, to be started again.")
+                HelperFile.remove()
+                exit(1)
             case "pair": try pair()
             case "handsets": try handsets()
             case "forget": try forget(arguments)

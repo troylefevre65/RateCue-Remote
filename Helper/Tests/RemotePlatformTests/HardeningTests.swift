@@ -191,6 +191,133 @@ import Testing
         #expect(told)
     }
 
+    @Test func aMusicThatDoesNotAnswerIsSentNothingButTheQuestionAboutWhatIsPlaying() throws {
+        let rig = try Rig(helloWithin: 0.3)
+        defer { rig.stop() }
+        // A Music that plays and answers nothing, as on Dec 22, 2026, when it was silent for 67
+        // seconds and then acted within one second on everything sent to it meanwhile.
+        rig.musicQueue.sync {
+            rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What", "Freddie Freeloader"]))
+            rig.music.holdsEachReadFor = 0.8
+        }
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let client = rig.connection()
+        defer { client.close() }
+        _ = try client.hello(token: Rig.token)
+
+        // The first tap comes while the question the hello put still waits on Music. It waits its
+        // turn, and by then the question has gone unanswered: the tap is not sent.
+        #expect(code { try client.request(["type": "transport", "action": "next"]) } == "musicTimeout")
+        // From here the helper knows, and says so at once. A turn in the queue would take as long
+        // as the question that is waiting on Music now.
+        let asked = Clocks.continuous()
+        #expect(code { try client.request(["type": "transport", "action": "pause"]) } == "musicTimeout")
+        #expect(code { try client.request(["type": "musicVolume", "percent": 100]) } == "musicTimeout")
+        #expect(code { try client.request(["type": "playlists"]) } == "musicTimeout")
+        #expect(code { try client.request(["type": "artwork", "ref": "track-1000"]) } == "musicTimeout")
+        #expect(Clocks.continuous() - asked < 0.5)
+        // A choice is told the same, as the event that ends it.
+        var events: [[String: Any]] = []
+        let keep: ([String: Any]) -> Void = { if $0["type"] as? String == "play" { events.append($0) } }
+        try client.request(["type": "play", "item": ["source": "playlist", "playlistId": "00000000000000AB"]], onEvent: keep)
+        while !events.contains(where: { $0["stage"] as? String == "failed" }) {
+            guard let event = client.nextEvent(timeout: 10) else { break }
+            keep(event)
+        }
+        #expect(events.last?["reason"] as? String == "musicTimeout")
+        // Music was sent none of it.
+        #expect(rig.sent == [])
+
+        // Music answers again. The client is told, and the next tap goes through.
+        rig.musicQueue.async { rig.music.holdsEachReadFor = 0 }
+        var back = false
+        while let event = client.nextEvent(timeout: 12) {
+            if event["type"] as? String == "state", (event["notices"] as? [String])?.contains("musicNotAnswering") == false {
+                back = true
+                break
+            }
+        }
+        #expect(back)
+        try client.request(["type": "transport", "action": "next"])
+        #expect(rig.sent == ["next"])
+        // The log names what was not sent, and which question Music left.
+        let lines = rig.serverQueue.sync { log }
+        #expect(lines.contains("Music is not answering. Not sent: next track."))
+        #expect(lines.contains("Music is not answering. Not sent: pause."))
+        #expect(lines.contains("Music is not answering. Not sent: a choice."))
+        #expect(lines.contains("Music gave no answer in 0.8 seconds: what is playing."))
+    }
+
+    @Test func aCommandThatHasWaitedTooLongForItsTurnIsNotSent() throws {
+        let rig = try Rig(commandWithin: 0.3)
+        defer { rig.stop() }
+        // A Music that answers, and takes its time over the list of playlists.
+        rig.musicQueue.sync { rig.music.playlistsHoldFor = 1.5 }
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let listing = try rig.client()
+        defer { listing.close() }
+        let tapping = try rig.client()
+        defer { tapping.close() }
+
+        // On a thread of its own: the pool's threads may all be held by other tests.
+        let listed = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            _ = try? listing.request(["type": "playlists"])
+            listed.signal()
+        }
+        Thread.sleep(forTimeInterval: 0.5)
+        // The tap's turn comes when the list has been given, well past the time a tap may wait.
+        // Whoever tapped has seen nothing happen, and has tapped again or put the remote down.
+        #expect(code { try tapping.request(["type": "transport", "action": "next"]) } == "musicTimeout")
+        listed.wait()
+        #expect(rig.sent == ["playlists"])
+
+        // With nothing before it, the same tap is sent.
+        rig.musicQueue.sync { rig.music.playlistsHoldFor = 0 }
+        try tapping.request(["type": "transport", "action": "next"])
+        #expect(rig.sent == ["playlists", "next"])
+        let lines = rig.serverQueue.sync { log }
+        #expect(lines.contains { $0.hasPrefix("Music was busy for ") && $0.hasSuffix(" seconds. Not sent: next track.") })
+    }
+
+    @Test func aTapDoesNotWaitBehindTheLooksThatTheTapsBeforeItAskedFor() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let clients = try (0..<5).map { _ in try rig.client() }
+        defer { clients.forEach { $0.close() } }
+        Thread.sleep(forTimeInterval: 0.3)
+        // A Music that takes 0.4 seconds over each question about what is playing, and answers it.
+        rig.musicQueue.sync { rig.music.eachReadTakes = 0.4 }
+        let before = rig.music.questionsAsked
+
+        // Five taps at once, each from a thread of its own. Every request asks for Music to be
+        // looked at afterwards, now and twice more shortly.
+        let began = Clocks.continuous()
+        let answered = DispatchGroup()
+        let lock = NSLock()
+        var slowest = 0.0
+        for client in clients {
+            answered.enter()
+            Thread.detachNewThread {
+                _ = try? client.request(["type": "musicVolume", "percent": 100])
+                lock.lock()
+                slowest = max(slowest, Clocks.continuous() - began)
+                lock.unlock()
+                answered.leave()
+            }
+        }
+        answered.wait()
+        // One look serves the taps that are waiting. Until Dec 22, 2026 each tap was followed by a
+        // look of its own before the next tap had its turn, and the fifth waited for four of them.
+        #expect(slowest < 1.0)
+        #expect(rig.sent == Array(repeating: "volume 100", count: 5))
+        // And the looks asked for do not add up: fifteen were, and at most one waits at a time.
+        Thread.sleep(forTimeInterval: 4)
+        #expect(rig.music.questionsAsked - before <= 9)
+    }
+
     @Test func theClockForPairingCountsOn() {
         let first = Clocks.continuous()
         Thread.sleep(forTimeInterval: 0.05)

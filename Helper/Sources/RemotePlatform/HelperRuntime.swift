@@ -8,6 +8,14 @@ import RemoteCore
 /// Three queues share the work. The server's queue owns the connections and the last state sent.
 /// The Music queue is the only place Music is talked to, and a play sequence holds it until it ends
 /// or is replaced. The search queue asks Apple's search service, one request at a time.
+///
+/// Whatever is on the Music queue waits for what is before it, and one question that Music leaves
+/// unanswered holds the queue for ten seconds. Three rules keep that wait from doing harm. They
+/// were written on Dec 22, 2026, after taps on a remote reached Music in one burst, 25 seconds and
+/// more after they were made and after the remote had gone. A command is sent to Music within
+/// `commandWithin` of being asked for, or not at all. While Music is not answering it is sent
+/// nothing but the question about what is playing. And no more than one look at Music waits in the
+/// queue, however many were asked for.
 public final class HelperRuntime: RemoteBackend {
     public struct Parts {
         public var music: any MusicControlling
@@ -21,6 +29,9 @@ public final class HelperRuntime: RemoteBackend {
         /// The longest a client that has said hello waits for a fresh look at Music. After it the
         /// client is told that Music is not answering.
         public var helloWithin = 3.0
+        /// The longest a command waits for its turn with Music. One that has waited longer is not
+        /// sent: whoever tapped has seen nothing happen and has tapped again, or has moved on.
+        public var commandWithin = 5.0
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -35,6 +46,8 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     private let parts: Parts
+    /// Music, with each call to it timed. Used on the Music queue.
+    private let music: TimedMusic
     private let service: MusicService
     private let server: RemoteServer
     private let serverQueue: DispatchQueue
@@ -88,6 +101,8 @@ public final class HelperRuntime: RemoteBackend {
     private var generation = 0
     /// True while a play sequence holds the Music queue. Guarded by the same lock.
     private var sequenceRunning = false
+    /// True while a look at Music waits in the Music queue and has not begun. Guarded by the same lock.
+    private var lookWaiting = false
 
     /// `musicQueue` is the main queue in the helper, because AppleScript is run on the main thread.
     public init(parts: Parts, server: RemoteServer, serverQueue: DispatchQueue, musicQueue: DispatchQueue) {
@@ -95,7 +110,11 @@ public final class HelperRuntime: RemoteBackend {
         self.server = server
         self.serverQueue = serverQueue
         self.musicQueue = musicQueue
-        service = MusicService(music: parts.music, pacing: parts.pacing)
+        // A call that Music is slow over, or leaves unanswered, is written to the log with what was asked.
+        music = TimedMusic(parts.music, clock: Clocks.continuous) { [weak server] call in
+            serverQueue.async { server?.log(call.line) }
+        }
+        service = MusicService(music: music, pacing: parts.pacing)
         server.backend = self
     }
 
@@ -117,7 +136,7 @@ public final class HelperRuntime: RemoteBackend {
         let fresh = Clocks.continuous() - lastStateAt <= Self.freshFor
         if let lastState, fresh || isSequenceRunning() {
             reply(lastState.json)
-            musicQueue.async { self.poll() }
+            queueLook()
             return
         }
         // A fresh look, then, and Music may keep it waiting. Opened again on the Hi-Fi Mac on
@@ -185,9 +204,9 @@ public final class HelperRuntime: RemoteBackend {
             reply(Messages.reply(id: id, ["state": currentState()]))
         case let .transport(action):
             newGeneration()
-            onMusic(id, reply) { try self.service.transport(action); return [:] }
+            onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
-            onMusic(id, reply) { try self.service.setVolume(percent); return [:] }
+            onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
         case .playlists:
             onMusic(id, reply) { ["playlists": try self.service.playlists().map(\.json)] }
         case let .search(text, .library, _, limit):
@@ -213,7 +232,7 @@ public final class HelperRuntime: RemoteBackend {
             play(reference, request: id, client: client, generation: mine)
         case let .artwork(ref, size):
             onMusic(id, reply) {
-                guard let picture = try self.parts.artwork(), ref == "track-\(picture.databaseID)",
+                guard let picture = try self.music.timed("the picture", { try self.parts.artwork() }), ref == "track-\(picture.databaseID)",
                       let jpeg = ArtworkScaler.jpeg(from: picture.data, side: size) else {
                     throw RemoteError(.badRequest, "There is no picture for that.")
                 }
@@ -230,9 +249,15 @@ public final class HelperRuntime: RemoteBackend {
             send(Messages.playEvent(request: request, stage: .failed(.musicDidNotStart), reason: error))
         }
         let onMusic: (CatalogAlbum?) -> Void = { album in
+            let asked = Clocks.continuous()
             self.musicQueue.async {
                 guard self.currentGeneration() == mine else {
                     failed(RemoteError(.replaced, "Another choice took this one's place."))
+                    return
+                }
+                if let refusal = self.refusal(of: "a choice", asked: asked) {
+                    failed(refusal)
+                    self.queueLook()
                     return
                 }
                 self.setSequenceRunning(true)
@@ -259,7 +284,7 @@ public final class HelperRuntime: RemoteBackend {
                 } catch {
                     failed(RemoteError(.playFailed, "\(error)"))
                 }
-                self.pollNowAndAgain()
+                self.lookNowAndAgain()
             }
         }
         if case let .catalog(albumID, _) = reference {
@@ -303,9 +328,28 @@ public final class HelperRuntime: RemoteBackend {
     // MARK: Music, on the Music queue
 
     /// Runs `work` on the Music queue, answers with what it returns or with its error, and looks at
-    /// Music again, since the request may have changed what is playing.
-    private func onMusic(_ id: Int, _ reply: @escaping (String) -> Void, _ work: @escaping () throws -> [String: Any]) {
+    /// Music again, since the request may have changed what is playing. `command` names a request
+    /// that changes what Music does, for the log. Such a request is not sent late.
+    private func onMusic(
+        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, _ work: @escaping () throws -> [String: Any]
+    ) {
+        let asked = Clocks.continuous()
+        // A Music that is not answering is known here already, and the client is told at once. Its
+        // turn in the queue would come only when the question now waiting on Music has run out.
+        if let refusal = refusal(of: command, asked: asked) {
+            reply(Messages.failure(id: id, refusal))
+            queueLook()
+            return
+        }
         musicQueue.async {
+            // Asked again when its turn has come: what was before it may have found Music silent,
+            // or have kept it waiting too long.
+            if let refusal = self.refusal(of: command, asked: asked) {
+                reply(Messages.failure(id: id, refusal))
+                // The look that finds Music answering again is what lets the next request through.
+                self.queueLook()
+                return
+            }
             do {
                 reply(Messages.reply(id: id, try work()))
             } catch let error as RemoteError {
@@ -315,26 +359,81 @@ public final class HelperRuntime: RemoteBackend {
             } catch {
                 reply(Messages.failure(id: id, RemoteError(.playFailed, "\(error)")))
             }
-            self.pollNowAndAgain()
+            self.lookNowAndAgain()
         }
+    }
+
+    /// Why a request is not put to Music, or nil when it is to be. `command` is nil for a request
+    /// that only reads, which may be answered late. From the server's queue when the request comes,
+    /// and from the Music queue when its turn has come.
+    private func refusal(of command: String?, asked: Double) -> RemoteError? {
+        if music.leftUnanswered {
+            if let command { log("Music is not answering. Not sent: \(command).") }
+            return RemoteError(.musicTimeout, "Music is not answering. Nothing was sent to it.")
+        }
+        let waited = Clocks.continuous() - asked
+        if let command, waited > parts.commandWithin {
+            log("Music was busy for \(Self.seconds((waited * 10).rounded() / 10)) seconds. Not sent: \(command).")
+            return RemoteError(.musicTimeout, "Music was busy, and the command waited too long to be sent.")
+        }
+        return nil
+    }
+
+    private static func words(for action: TransportAction) -> String {
+        switch action {
+        case .play: "play"
+        case .pause: "pause"
+        case .playpause: "play or pause"
+        case .next: "next track"
+        case .back: "back"
+        case .previous: "previous track"
+        case .seek: "a new position"
+        }
+    }
+
+    /// Writes a line to the helper's log, from any queue.
+    private func log(_ line: String) {
+        serverQueue.async { self.server.log(line) }
     }
 
     /// Music goes on reporting its old state for a moment after a command. So it is looked at now,
     /// and again shortly, without waiting for the next tick.
-    private func pollNowAndAgain() {
-        poll()
+    private func lookNowAndAgain() {
+        queueLook()
         // Most often Music has caught up in under half a second. Now and then it takes longer.
-        musicQueue.asyncAfter(deadline: .now() + 0.4) { self.poll() }
-        musicQueue.asyncAfter(deadline: .now() + 1.0) { self.poll() }
+        musicQueue.asyncAfter(deadline: .now() + 0.4) { self.queueLook() }
+        musicQueue.asyncAfter(deadline: .now() + 1.0) { self.queueLook() }
     }
 
     /// Music is asked once a second while it plays and once every five seconds while it does not.
+    /// A Music that left the last question unanswered is asked again at the next tick, so that
+    /// requests are let through as soon as it answers.
     private func tick() {
         ticksSincePoll += 1
-        guard lastPlayer == .playing || ticksSincePoll >= 5 else { return }
+        guard lastPlayer == .playing || music.leftUnanswered || ticksSincePoll >= 5 else { return }
         serverQueue.async {
             guard self.clients > 0 else { return }
-            self.musicQueue.async { self.poll() }
+            self.queueLook()
+        }
+    }
+
+    /// Puts a look at Music in the Music queue, unless one waits there already. From any queue.
+    ///
+    /// The look that waits has not begun, so it will see whatever this one was asked for. Until
+    /// Dec 22, 2026 every request was followed by a look of its own before the next request had
+    /// its turn, and by two more shortly after. Behind a Music that kept each look waiting ten
+    /// seconds, every tap on a remote waited for the looks of the taps before it.
+    private func queueLook() {
+        generationLock.lock()
+        let waiting = lookWaiting
+        lookWaiting = true
+        generationLock.unlock()
+        guard !waiting else { return }
+        musicQueue.async {
+            self.generationLock.lock()
+            self.lookWaiting = false
+            self.generationLock.unlock()
+            self.poll()
         }
     }
 
@@ -374,7 +473,7 @@ public final class HelperRuntime: RemoteBackend {
         ticksSincePoll = 0
         let music: Result<NowPlaying, MusicError>
         do {
-            music = .success(try parts.music.nowPlaying())
+            music = .success(try self.music.nowPlaying())
         } catch let error as MusicError {
             music = .failure(error)
         } catch {
