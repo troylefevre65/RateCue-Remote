@@ -36,9 +36,13 @@ The helper names the picture in the state, and the app asks for it by that name.
 - **A new track is asked about three times:** at once, 2.5 seconds after the answer, and 8 seconds after the next. Music may have the picture only after a moment.
 - **A picture is known by what is in it.** One that differs from the one on show replaces it.
 - **The picture last shown is not shown for another album.** The track then has no picture, which is better than the wrong one.
-- **A track that is gone from the state and back has its picture back with it,** without a wait, and is not asked about from the start. On one connection a track is asked about three times and no more.
+- **A track that is gone from the state and back has its picture back with it,** without a wait, and is not asked about from the start. On one connection a track with a picture is asked about three times and no more.
+- **A track of the album whose picture was last shown has that picture at once,** when the album and the artist are the same. The picture does not go between two tracks of an album, and it is there when the phone is woken on a later track of the album it slept on. The helper is asked all the same, and a picture of the track's own takes the album's place.
+- **A track with no picture on show is asked about again every 20 seconds while it stays,** fifteen askings at most on one connection, in case Music comes to have one.
 
-The rule cannot tell a wrong picture that is the first the app is given after it starts.
+A track that has no picture has a faint mark of two notes in the picture's place, which says that none came. An empty place said nothing.
+
+The rule cannot tell a wrong picture that is the first the app is given after it starts. And it cannot supply a picture the helper does not have: against the real helper, of eleven tracks in one quarter of an hour, five had none. [What was seen](#what-was-seen-working-and-what-was-not) has the count.
 
 ## Where things are
 
@@ -127,6 +131,7 @@ On the same phone over Wi-Fi, against the real helper on the Hi-Fi Mac, on Dec 2
 - **The picture did not change with the track,** which the owner saw. The app's log showed why: for two tracks from different albums, under two names, the helper gave the same 232,021 bytes, on every asking for three minutes. The helper keeps no picture and asks Music each time. For other tracks the right picture came at once. [The track's picture](#the-tracks-picture) is what the app now does about it. Once since, with the app just started, it showed the earlier album's picture for the new track: the one case the rule cannot tell.
 - **The picture changed with the track,** half an hour later, with the build that holds the rule. The owner skipped a track, and three tracks one after another, the last two within 25 seconds, each had a picture of its own with the first asking, in 0.2 to 0.3 seconds. The last was looked at on the screen and is its track's. Before that the app had come back to the screen with the track it had left, and the picture was back at once, before the helper was asked.
 - **The state came without its track for a quarter of a second, three times in one minute at worst,** with the connection up throughout. The helper's state has no track when its look at Music fails. Each time the app took the picture away and asked for it from the start. Two of those askings were answered only after ten seconds, each a fifth of a second after the track had gone again, and so each was followed by another. Once an asking had no answer in 13 seconds, and the track was away for 20. Other stretches of a minute and more had none of this. Whether Music was slow because it was being asked for the picture, or for a reason of its own, cannot be told from the phone. The app now asks less: [the track's picture](#the-tracks-picture) says how.
+- **The picture was missing after the phone had slept,** which the owner saw. The app lets its connection go when the screen goes dark and connects again when the phone is woken. Its log from 10:26 to 10:41 showed that the helper had no picture to give: it answered "There is no picture for that." to every asking for five tracks of eleven, two to four askings each over 3 to 11 seconds. Three of the five were playing when the phone connected and two began while it was connected, so it does not turn on the waking. Five tracks had their picture with the first asking, in 0.3 to 0.9 seconds, and one of them had it again when the app was started 75 seconds into the track. One track was given the picture of the track before it on three askings, which the rule kept off the screen. Between 10:38 and 10:40 the tracks changed every 4 to 43 seconds, as when someone skips through a playlist. What the app now does is in [the track's picture](#the-tracks-picture). A picture the helper does not have can only come from the helper, and [the plan](../PLAN.md#for-the-helper-from-the-phones-first-morning-with-it) has what was seen, for a session on the Mac.
 
 On an emulator of Android 6, 1080 by 1920, the HTC One A9's size, against the stand-in:
 
@@ -149,7 +154,7 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
 - **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted, it was read at two fifths, turned by 25 degrees, and not at a third, turned by 20.
 
-83 tests pass: 61 of the protocol, the session, the words and the picture's rule, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
+90 tests pass: 68 of the protocol, the session, the words and the picture's rule, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 

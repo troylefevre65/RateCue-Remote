@@ -16,6 +16,7 @@
     <string name="back">Back: to the start of the track, or to the track before</string>
     <string name="position">Position in the track</string>
     <string name="artwork">Picture of the playing track</string>
+    <string name="artwork_none">No picture came for this track</string>
     <string name="format_none">No format</string>
     <string name="format_dash">—</string>
     <string name="format_next">Next: %1$s</string>

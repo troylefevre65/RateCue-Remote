@@ -87,7 +87,10 @@ class Controller(private val context: Context) : Session.Listener {
     private var unsaying: Timer.Pending? = null
     private val pictures = PictureWatch(timer, ::askForPicture)
 
-    /** The picture last shown. [PictureWatch] says when its track is back, and it is shown again without a wait. */
+    /**
+     * The picture last shown. [PictureWatch] says when its track is back, or another track of its
+     * album has come, and it is shown again without a wait.
+     */
     private var lastPicture: Bitmap? = null
 
     /** True in a build made for trying the app out. Such a build says in the phone's own log what it did about pictures. */
@@ -244,7 +247,8 @@ class Controller(private val context: Context) : Session.Listener {
         note {
             val now = state
             when {
-                of != null && then == PictureWatch.Then.RETURNS -> "picture: the track is ${of.ref} again, and its picture is back"
+                of != null && then == PictureWatch.Then.RETURNS ->
+                    "picture: the track is ${of.ref}, words ${of.copy(ref = "").hashCode()}, and the picture last shown is its own or its album's"
                 of != null -> "picture: the track is now ${of.ref}, words ${of.copy(ref = "").hashCode()}"
                 now == null -> "picture: no state, and so no track"
                 now.track != null -> "picture: the track has no name for its picture"
