@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac, goes through the library by artist, album, genre and composer, and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search, the playlists, the library's own lists and a playlist's tracks have been read from the real helper, and the owner has chosen songs there and begun a playlist, each of which played. Play next for a song is in the app since that day, and in the build on the phone, and waits for the helper's half: tapped on the phone, it said that the helper on the Mac does not have it yet. Shuffle for a playlist is in the app since that day too, and waits for the helper's half as well: it has run on emulators against the stand-in, and the build with it is not on the phone. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators against the stand-in. On the phone a search, the playlists, the library's own lists and a playlist's tracks have been read from the real helper, and the owner has chosen songs there and begun a playlist, each of which played. Play next for a song is in the app since that day, and in the build on the phone, and waits for the helper's half: tapped on the phone, it said that the helper on the Mac does not have it yet. Shuffle for a playlist is in the app since that day too, and waits for the helper's half as well: it has run on emulators against the stand-in, and the build with it is on the phone since that afternoon, where the button has not been tapped. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
@@ -248,13 +248,18 @@ The build with Play next, on the phone, that afternoon:
 - **The owner tapped Play next,** and the PC read the screen with no tap. The two choices were seen open, and then the song's name was in the bar with "The helper on the Mac does not have Play next yet. Nothing was changed." in the colour of a warning, for 15 seconds, and after it the playing track's own line again. It was watched so twice. The first tap of all was looked at 20 seconds late, when the words had gone.
 - **The track that played went on.** The app says those words only when the helper answers that it does not know the request, so that is what the helper on the Hi-Fi Mac answered.
 
+The build with Shuffle, on the phone, later that afternoon:
+
+- **Put on the phone over USB at 16:06 by its clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there, with its date of that morning.
+- **The phone was left asleep,** and nothing was tapped. A playlist's screen with its two buttons has not been looked at there.
+
 174 tests pass: 131 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and the picture, 38 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
 - **More choices from the phone:** an album, a track of it, a playlist left to go on to its next track, a track of a playlist other than its first, and a song of the library. The owner has chosen songs found by a search, and begun a playlist.
 - **Play next against a helper that has it.** No helper has the request yet. On the phone the choice has met the helper as it is, which does not know it.
-- **Shuffle against a helper that has it, and on the phone.** No helper has the request yet, and the build with the button is not on the phone.
+- **Shuffle against a helper that has it, and tapped on the phone.** No helper has the request yet. The build with the button is on the phone, and the button has not been seen or tapped there.
 - **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.

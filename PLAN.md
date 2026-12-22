@@ -579,7 +579,7 @@ Not done:
 
 Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.
 
-**The app's half is written, and the helper's is not.** A playlist's screen has a second button, Shuffle, beside the one that plays it from its top. It sends the helper a request of its own. The helper has no such request, and nothing under `Helper/` speaks of shuffle. A request it does not know it answers with `badRequest` and sends Music nothing, as it answered `playNext` from the phone that day, and the app then says "The helper on the Mac does not have Shuffle yet. Nothing was changed." That was seen against the stand-in, and not on the phone.
+**The app's half is written, and the helper's is not.** A playlist's screen has a second button, Shuffle, beside the one that plays it from its top. It sends the helper a request of its own. The helper has no such request, and nothing under `Helper/` speaks of shuffle. A request it does not know it answers with `badRequest` and sends Music nothing, as it answered `playNext` from the phone that day, and the app then says "The helper on the Mac does not have Shuffle yet. Nothing was changed." That was seen against the stand-in. The build with the button is on the phone since that afternoon, and the button has not been tapped there.
 
 **Unlike Play next, this is within Music's scripting.** The dictionary has `shuffle enabled`, which [what this rests on](#what-this-rests-on) lists, and [the protocol](PROTOCOL.md) names shuffle among what is simple to add. The helper's half needs no second way into Music. It begins with a trial at a Mac, because nobody has yet seen, for this project, what Music does when it is told to play a playlist with its shuffle on. The PC the app is built on has no Music.
 
@@ -638,6 +638,11 @@ Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a
 
 **And on one of Android 6, at the phone's size,** with the same build, in the light look: the two buttons on one row, each with its words on one line; Shuffle taken, with the first track of the stand-in's order named in the bar; Shuffle refused by a helper without it, in the app's words; "Play playlist" after that, with the playlist's first track; and on its side the second button under the first, where Shuffle was taken too.
 
+**On the phone,** the same afternoon:
+
+- **The build with the button was put on the phone over USB at 16:06 by the phone's clock,** at the owner's word, with the phone asleep. The file on the phone was compared with the one built, and the file that holds the pairing was still there.
+- **The phone was left asleep.** Nothing was tapped, and a playlist's screen was not looked at there.
+
 **Found by running it, and changed:**
 
 - **What was said of a track asked to play next lay over a new choice.** With the words for a helper without Play next still in the bar, Shuffle was tapped while the stand-in's Music was not open. The bar kept the old words, and why the playlist did not play was not seen. A choice now puts away what was said of a track to play next, once that has ended. It was so for any choice since Play next was written, and this was the first time it was seen.
@@ -647,7 +652,7 @@ Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a
 Not done:
 
 - **The helper's half,** and the trial at a Mac it begins with.
-- **Shuffle on the phone.** The build with the button has run on the emulators and is not on the phone. Against the helper as it is, the phone would show the words for a helper that does not have the request.
+- **Shuffle tapped on the phone.** The build with the button is there, and the button has not been seen or tapped there. Against the helper as it is, the phone would show the words for a helper that does not have the request.
 - **A mark on Now Playing that Music shuffles,** and a way to turn it off there. The state does not say it.
 - **An album shuffled, or the library's songs.** The owner asked for playlists.
 - **Repeat,** which Music's dictionary has beside shuffle.
@@ -747,4 +752,4 @@ The rest can wait for the milestone that needs them.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
 - **For Play next:** a session at a Mac to try [its routes](#play-next) and to give the helper the request the app sends, with the owner's word on which route the helper may take. The build with Play next is on the phone since Dec 22, and the owner has tapped the choice there: the helper as it is does not know the request. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.
-- **For Shuffle:** a session at a Mac to try what Music does with a playlist played while its shuffle is on, and to give the helper [the request the app sends](#shuffle-for-a-playlist). The owner's word on the helper turning Music's shuffle off before every play that was not asked for shuffled. Then the build with the button on the phone, and a playlist shuffled from it, which plays on the Hi-Fi and so is the owner's to do.
+- **For Shuffle:** a session at a Mac to try what Music does with a playlist played while its shuffle is on, and to give the helper [the request the app sends](#shuffle-for-a-playlist). The owner's word on the helper turning Music's shuffle off before every play that was not asked for shuffled. Then a playlist shuffled from the phone, which has the build with the button since Dec 22. That plays on the Hi-Fi and so is the owner's to do.
