@@ -1,13 +1,14 @@
 # The Android app
 
-The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece. This is milestone [M5](../PLAN.md#development-plan). Search and choosing a track are M6 and are not here.
+The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
+As written on Dec 22, 2026, the app builds, its tests pass, and it has been run on the owner's HTC One A9 and on emulators of Android 6 and Android 17, against a stand-in for the helper. On the phone it has paired with the real helper on the Hi-Fi Mac and shown what played there. The library has run on emulators only, against the stand-in: the build that has it is not on the phone yet, and it has not met the real helper. [What was seen and what was not](#what-was-seen-working-and-what-was-not) says which is which.
 
 ## What it holds to
 
 - **It works no format out and remembers none.** The format on the screen is the text the helper sent from RateCue's status, with RateCue's own words for how sure it is. When the connection is lost the track, the format and the notices go, and the line at the top says what is happening.
-- **It plays nothing and changes nothing in the library.** It sends the transport commands, a position, and Music's volume set to 100% after asking. It has no volume slider.
+- **It plays nothing and changes nothing in the library.** It sends the transport commands, a position, Music's volume set to 100% after asking, the words of a search, and what the listener chose to play. It has no volume slider.
+- **It sends no tap again by itself.** A choice goes out when it is tapped and at no other time, as the [protocol](../PROTOCOL.md) asks: a Music that was slow may still act on what it was sent. What the app asks for again by itself are lists, which change nothing Music does.
 - **Home network only.** It connects to private addresses and to nothing else, and a pairing link that names any other address is refused.
 - **Nothing without pairing.** The helper is known by its certificate, kept at pairing, and no other certificate is accepted afterwards. The token is sealed with a key in the phone's key store and is left out of backups.
 - **It is quiet when it is not looked at.** The connection is held only while one of its screens is on show.
@@ -29,6 +30,25 @@ Settings is a list in groups, each group a card under its heading, and pairing h
 
 The picture draws back a little while its track does not play. The marks and the rest are drawn here: nothing of Apple's is in the app. The dark look is the default, as the [specification](../SPECIFICATION.md) asks, and Settings has a light one.
 
+### The library
+
+The mark at the top left of Now Playing leads to the library, where Apple's Remote has "Back". The screens lie side by side: the library, an album, Now Playing.
+
+- **Three lists, chosen at the top:** Apple Music, Library and Playlists.
+- **Apple Music is searched for songs or for albums,** and the library on the Mac for songs, with the same words. A search goes out when typing has paused for 400 ms or at the keyboard's search key, and not for every key. One that was answered is not sent again.
+- **Playlists are the listener's own,** each with how many tracks it has.
+- **A tap on a song or a playlist plays it. A tap on an album opens it:** a button that plays it from its top, its tracks in order with their numbers, by disc where there is more than one, and "More by this artist", which searches Apple Music's albums for the artist's name. A tap on a track plays the album from that track.
+- **A track Apple Music does not stream is listed, dimmed, and not to be tapped.** The helper does not play it.
+- **The track Music has is marked** where it is among the lines.
+- **A bar at the foot says what becomes of a choice,** a stage at a time as the helper reports it: "Opening the album…", "Starting…", "Skipping to track 2 of 3…", "Playing.", or why it failed, in the helper's words. Otherwise it names what plays. A tap on it leads to Now Playing, which has the same words in a line at its top.
+- **A list that did not come says why,** in the helper's words, and a tap on the words asks again. Told to wait by the search service, the app says for how long and searches again by itself. A list that was refused because Music was not open, or not answering, is asked for again when the helper says Music is there.
+- **No line has a format.** RateCue has one for what plays and for nothing else.
+- **No line has a picture.** The protocol has none for a result or for an album's tracks.
+
+What is searched for and what was found are kept while the app runs, so they are there after Now Playing, after the phone was turned, and after it slept. With the phone on its side each screen has a second arrangement, with the list at the right.
+
+Apple's Remote also has Artists, Albums and Up Next. [The plan](../PLAN.md#where-this-app-stands-beside-apples-remote) says what stands in their place here, and what each would take.
+
 ### The track's picture
 
 The helper names the picture in the state, and the app asks for it by that name. Against the real helper that was not enough: Music gave the picture of an earlier track under a new track's name. So `PictureWatch`, in `core`, holds a rule:
@@ -49,10 +69,11 @@ The rule cannot tell a wrong picture that is the first the app is given after it
 ```
 Android/
   core/      Kotlin with no Android in it: the protocol's messages, the state, the session and its
-             reconnecting, pairing, the words the app says. Tested on this computer.
+             reconnecting, pairing, the rules for a search, a choice and the track's picture, and
+             the words the app says. Tested on this computer.
   link/      The connection: a WebSocket over TLS that accepts the paired helper's certificate only.
   standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
-  app/       The app: three screens on the platform's own views.
+  app/       The app: five screens on the platform's own views.
 ```
 
 `core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
@@ -78,14 +99,14 @@ The app compiles against Android 37 because OkHttp's Android library asks for th
 
 ## Trying it without a Mac
 
-The stand-in speaks the helper's protocol over TLS and pairs as the helper pairs. Behind it is a made-up Mac with one album. It plays nothing, and the formats it reports are invented.
+The stand-in speaks the helper's protocol over TLS and pairs as the helper pairs. Behind it is a made-up Mac: a catalog of five albums, a small library and four playlists. It plays nothing, and the formats it reports are invented.
 
 ```sh
 standin/build/install/standin/bin/standin            # this computer only, port 47826
 standin/build/install/standin/bin/standin --network  # every interface, for a phone on the same Wi-Fi
 ```
 
-Type `pair` and it shows a QR code, the same as a link, a six-digit code and a check number. `help` lists what else it takes: `play`, `next`, `report estimated`, `volume 70`, `ratecue quit`, `music quit`, `music stuck`, `forget ID` and so on, each of which the app should show at once.
+Type `pair` and it shows a QR code, the same as a link, a six-digit code and a check number. `help` lists what else it takes: `play`, `next`, `report estimated`, `volume 70`, `ratecue quit`, `music quit`, `music stuck`, `forget ID` and so on, each of which the app should show at once. For the library it has `pace 2000`, which slows a play sequence so that each stage can be read, `music keeps`, with which Music goes on with the album it had, `music silent`, `search down`, `search limit 15`, which tells every search to wait that many seconds, and `pictures off`.
 
 - **An emulator** reaches this computer at `10.0.2.2`: type `pair 10.0.2.2` and hand the link over with `adb shell "am start -a android.intent.action.VIEW -d '<the link>'"`, or type the code into the app with that address given by hand.
 - **A phone on USB:** `adb reverse tcp:47826 tcp:47826`, then `pair 127.0.0.1`.
@@ -154,10 +175,21 @@ On an emulator of Android 17, 1080 by 2400, where the app is drawn under the sys
 - **The QR code read by the camera.** The emulator was given a picture of the stand-in's code as what its camera sees. The code was read within half a second, and the app paired and connected, with the code upright, tilted by 25 degrees, and drawn light on dark. The camera was let go each time.
 - **How near the phone has to be.** Upright, a code was read at a quarter of the width of the camera's picture, and not at a fifth. Tilted, it was read at two fifths, turned by 25 degrees, and not at a third, turned by 20.
 
-90 tests pass: 68 of the protocol, the session, the words and the picture's rule, 17 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
+The library, on an emulator of Android 17 and on one of Android 6 at the phone's size, against the stand-in, on Dec 22, 2026. [The plan](../PLAN.md#m6-the-android-app-search-and-play) has each with what was seen:
+
+- **Searching:** Apple Music for songs and for albums, the library with the same words, a search that found nothing said with what was looked for, and the search key of the keyboard on the screen.
+- **An album opened and a track chosen,** with each stage in the bar as it came and the list marking the track Music was on at each skip. An album of two discs, and one with a track that is not streamed.
+- **The playlists:** one played, one chosen in the place of another under way, and an empty one, which Music did not start.
+- **A song of the library,** played directly.
+- **What fails, in the helper's words:** Music going on with the album it had, a search told to wait and sent again by itself, the search service away, Music not open, Music not answering, and the stand-in stopped and started again.
+- **On its side, at the HTC One A9's size, and in both looks.**
+
+134 tests pass: 103 of the protocol, the session, the words and the rules for a search, a choice and the picture, 26 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
 
+- **The library on the phone, and against the real helper.** The build that has it is not on the phone. Its requests are the ones `remotectl` sent the real helper in M2.
+- **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
 - **On the phone:** the transport tapped with the helper reached over Wi-Fi. Over Wi-Fi the phone has paired and shown what plays, and the taps were seen through the cable.
 - **Against the real helper:** pause, next, back and a new position, each watched from the phone to the Mac; the notices; each piece away; and the helper stopped and found again. The owner tapped play and the Mac played. Nothing else of the transport was watched.
 - **The picture's rule declining a picture, on the phone.** It is tested. On the phone, since it was written, the stale picture has come only as the first after the app started, which the rule cannot tell. Nor has a track gone from the state and come back within one connection since the app began to ask less.
@@ -166,7 +198,7 @@ Not tried yet:
 - **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
 - **Bonjour:** finding the helper again at a new address. The phone has found it for the pairing screen's list.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
-- **TalkBack.** Every control has its words, and nobody has listened to them.
+- **TalkBack.** Every control has its words, and nobody has listened to them. A line of a list is read as one thing, and the track Music has is said to be playing.
 
 ## Open
 

@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one. The app's library, which is M6, was begun the same day at the owner's asking and has met the stand-in only.
 
 ## What this rests on
 
@@ -267,7 +267,7 @@ Begun on Dec 21, 2026, on the owner's Windows PC, with Android Studio there. [An
 - **It showed a track playing there,** after the owner tapped play on the phone: the track and its picture, the format with "Confirmed by Music's decoder", the next track's format marked as queued, the device's format, and the position in step with the clock.
 - **Now Playing is arranged after Apple's Remote app for iOS,** at the owner's wish on first seeing it on the phone: the picture large with the position under it, the title and the artist in the middle, and plain marks for the transport. Nothing of Apple's is in it.
 - **The format is in a small rounded place that opens at a tap,** at the owner's wish on seeing the app with the real helper: the picture was to have more of the screen and the format less. The place is between the two times under the position, and holds the format in its colour. A tap shows how sure RateCue is, the next track's format and the device's.
-- **83 tests pass,** 17 of them over a real encrypted connection.
+- **The tests** are counted under [M6](#m6-the-android-app-search-and-play), which added to them.
 
 **Found by running it, and changed:**
 
@@ -310,6 +310,86 @@ Search of the catalog and the library, the album screen, playlists, the play seq
 
 Ends when the owner has had an evening of listening with no Remote Desktop.
 
+Begun on Dec 22, 2026, before M5 has ended, at the owner's asking. Apple's Remote app for iOS has a way back from Now Playing to the library, where it has a search, Playlists, Artists and Albums, and it has Up Next. The owner wants the same here, with Apple Music's catalog searched, which Apple's app does not do. [Where this app stands beside Apple's Remote](#where-this-app-stands-beside-apples-remote) has what is here, what is not, and why.
+
+- **The app has a library screen.** The mark at the top left of Now Playing leads to it, where Apple's app has "Back": the screens lie side by side, the library, an album, Now Playing. It has three lists. Apple Music is searched for songs or for albums. The library on the Mac is searched for songs. The listener's own playlists are listed. A tap on a song or a playlist plays it, and a tap on an album opens it.
+- **An album has a screen:** its names, a button that plays it from its first track, and its tracks in order, numbered by disc where it has more than one. A tap on a track plays the album from that track. A track Apple Music does not stream is listed, dimmed, and is not to be tapped. The track Music has is marked. "More by this artist" searches Apple Music's albums for the artist's name: the protocol has no list of an artist's albums.
+- **What becomes of a choice is said while it happens,** as the specification asks, in a bar at the foot of both screens and in a line at the top of Now Playing: "Opening the album…", "Starting…", "Skipping to track 2 of 3…", "Playing.", and a failure in the helper's own words. The bar otherwise names what plays, and a tap on it leads to Now Playing.
+- **A search goes out when typing has paused for 400 ms, or at the keyboard's search key,** as the protocol asks. A search already answered is not sent again, and the answer to an earlier search is dropped. Told to wait, the app says for how long and searches again when the wait is over.
+- **The app sends no choice by itself and none twice,** as the protocol asks of a handset since Dec 22. A `play` goes out at a tap. One that had no answer is said to have had none. What the app asks for again by itself are lists, which change nothing Music does: after a lost connection the ones a screen on show never got, and when Music is there again the one that was refused for want of it.
+- **What the listener is choosing from is kept while the app runs,** so it is there after Now Playing, after the phone was turned, and after it slept. A pairing with another helper puts it away.
+- **The stand-in has a catalog of five albums, a library and four playlists, all made up.** It answers `search`, `album`, `playlists` and `play` with the helper's refusals in the helper's words, holds searches to the helper's twenty a minute, and runs a play sequence a stage at a time. Its console can make Music keep the album it had, take the search service away, tell every search to wait, and take the pictures away.
+- **134 tests pass,** 26 of them over a real encrypted connection. Nine of those are new: a search of the catalog and of the library, an album listed and one of its tracks played with each stage said, a new choice in the place of one under way, what cannot be played, the playlists, a search over the limit, a search service that does not answer, and a Music that does not answer.
+
+**Seen working on emulators of Android 17 and Android 6, against the stand-in,** on Dec 22:
+
+- **The search,** for songs and for albums, and of the library with the same words. Words put in by `adb`, faster than a person types, cost one search each.
+- **An album opened and its third track chosen:** each stage in the bar as it came, the list marking the track Music was on at each skip, and four seconds after "Playing." the bar naming what plays. The same from Now Playing, in its line at the top.
+- **The bar tapped on an album:** Now Playing, with the album and the library put away behind it.
+- **The playlists,** and one chosen 0.7 s after another: the first ended as replaced and only the second was spoken of. An empty playlist: "Music did not start playing."
+- **A library song,** played directly.
+- **An album with a track that is not streamed,** whose line does nothing, and its last track reached by seven skips. **An album of two discs,** numbered 1-1 to 2-4.
+- **Music keeping the album it had:** "Music started another album than the one chosen.", with what Music was on, after the stand-in's second try.
+- **The search told to wait 12 seconds:** said, and sent again by itself. **The search service away:** said, and the search sent again at the keyboard's key once it was back.
+- **Music not open:** said for the library and for the playlists. Opened again, each was asked for again with no tap.
+- **Music not answering,** as the helper says it since Dec 22: a search of the library and the playlists were each answered "Music is not answering. Nothing was sent to it.", with the playlists listed before left under the words, and a playlist tapped then was said in the bar to have been sent nowhere. When Music answered again, the list in front was asked for again with no tap.
+- **The stand-in stopped:** the line at the top says the helper cannot be reached, what was found stays, and a new search says it is not connected. Started again, the app connected and sent the search.
+- **The phone on its side,** where each screen has a second arrangement, **the keyboard on the screen,** which lies over the lower half and leaves the field and the first result in sight, and **both looks.** Each at the HTC One A9's 1080 by 1920.
+
+**Found by running it, and changed:**
+
+- **With a keyboard attached, Android laid its mark for the focus over the whole library screen** after the Enter key. The screen holds the focus so that the field does not take it unasked, and is no longer drawn as focused.
+- **"Music is not open on the Mac." stayed** over the playlists and the library's search after Music was opened again. A list that was refused for want of Music is now asked for again when the state says Music is there, and a tap on what says a list did not come asks again.
+- **A search for albums that found none said Apple Music had nothing** for the words. It now says which was searched for, songs or albums.
+- **The stand-in failed without a word** when a play sequence handed Music a shorter list than the one it had. Its tests now show its log when they fail.
+
+Not done, and why the milestone is open:
+
+- **The real helper.** None of this has met it. The phone was not attached to the PC when the library was built, so the build that has it is not on the phone. The requests are the ones `remotectl` sent the real helper in M2.
+- **The phone itself.** The screens were seen at its size on emulators, and not in the hand.
+- **Typing as a person types,** and how many searches of the twenty a minute an evening's searching costs.
+- **TalkBack.** Each line of a list is spoken as one, with the playing track said to be playing, and nobody has listened.
+- **The evening of listening.**
+
+#### Where this app stands beside Apple's Remote
+
+| In Apple's Remote | In this app | What more would need |
+| --- | --- | --- |
+| "Back" from Now Playing to the library | The mark at the top left of Now Playing | |
+| A search of the library | The Library list, for songs | Albums and artists there: the protocol searches the library for songs |
+| No search of Apple Music | The Apple Music list, for songs and albums | Artists: a new kind of search |
+| Playlists | The listener's own, each played from its top | A playlist's tracks, and one of them chosen: new requests |
+| Albums | Albums of the catalog, found by a search, each with its tracks | The library's albums as a list: new requests, and a trial at a Mac |
+| Artists | "More by this artist", which is a search of albums for the name | The library's artists as a list, and a catalog artist's albums: new requests |
+| Up Next | Not here | A route to Music's queue, which its scripting does not have |
+
+**What was read of Apple's software, and how.** Apple's Remote app itself was not read. It is on no machine these sessions reach, and an app from the App Store is encrypted for the account that got it, which this project does not undo. What was read is the other end of its conversation: iTunes for Windows, which answers Apple's Remote and which the owner installed on the PC on Dec 22. Its program file was read for the text in it, with the string tools of [REA](https://github.com/morluto/rea), and was never run. Nothing was decompiled, and the copy-protection libraries beside it were not opened. The file is `iTunes.exe`, version 12.13.12.3, 37,875,152 bytes, SHA-256 `2370b094ec723529907ae133b291fa4df97f6e95c13f4dd600b78283a1ed1d52`.
+
+Seen in the file, with where:
+
+- **The services it announces or looks for:** `_touch-able._tcp.`, `_touch-remote._tcp.`, `_dacp._tcp.`, `_daap._tcp.` and `_home-sharing._tcp.`, from byte 0x1A718F0, and an address for pairing, `http://%s:%d/pair?pairingcode=%s&servicename=%s`, at 0x1A73CF0.
+- **The lists:** `/databases/%u/containers` and `/databases/%u/containers/%u/items`, `/databases/%u/groups`, `group-type=artists&meta=all` and `group-type=albums&meta=all`, from 0x1B0AF78.
+- **The controls:** `ctrl-int`, `playpause`, `getproperty`, `setproperty`, `nextitem`, `previtem`, `playspec`, `playstatusupdate` and `nowplayingartwork`, from 0x1AFA5F0, and before them, from 0x1AF9950, the words `clear-first`, `sort`, `queuefilter`, `item-spec`, `container-spec`, `query` and `include-sort-headers`.
+- **The queue:** `playqueue-contents` and `playqueue-edit`, at 0x1A9FF48.
+
+Taken from those, and not seen at work: playlists are the containers, artists and albums are the groups, a search is a `query` on the library's own database, and Up Next is the two queue requests. Each request that was read names that database, its containers, its groups or its items, and none is a search of Apple Music's catalog. That fits what the owner found: Apple's Remote searches the library and no further. This is the protocol known in public as [DACP](https://en.wikipedia.org/wiki/Digital_Audio_Control_Protocol), which Apple has not published.
+
+What this does not say: what Music on a Mac answers today. The file is iTunes for Windows. A [post on Apple's developer forum](https://developer.apple.com/forums/thread/841641) reports Music on macOS 26 answering `playqueue-edit` with "not found". That was read and not tried.
+
+**What the app took from it** is the arrangement the owner described: the library to the left of Now Playing, three lists, and a bar that leads back. It speaks to the helper in this project's own protocol and to nothing else, and nothing of Apple's is in it.
+
+**Routes to what is not here,** each for the owner and for a session on a Mac:
+
+- **A catalog artist's albums.** Apple's public search service answers for artists, and gives an artist's albums by the artist's number, as recalled from its description and to be confirmed. That is a new kind for `search`, a request for an artist's albums, and no Music at all. It is the smallest of these.
+- **A playlist's tracks.** Music's scripting has them. It needs a request that lists them, and a `play` that begins at one of them.
+- **The library by artist and by album.** The names can be read from the library's tracks. How long that takes on a large library is not known. Playing a library album in its order is not known either: Music's scripting has no album to play, and a playlist made for the purpose would be a change to the library, which the product never makes. Whether Music goes on through the album after one of its tracks is played directly is for a trial at a Mac, as M1 was for the catalog.
+- **Up Next.** The scripting dictionary as M1 read it has no queue, and for a catalog album Music would not give its current playlist. Music's own Remote service has the queue, by the file read here. The helper using that service would be a second way into Music beside the scripting, which the specification rules out, over a protocol Apple has not published, with a pairing of its own, and with the report above against it. A handset using that service itself would go round the helper: no certificate kept at pairing, no token, no encryption and no format. Neither is proposed. What can be had without a queue is on the album's screen now: the track Music has is marked among the album's tracks.
+- **Pictures in the lists.** They are on Apple's image host, which the helper does not contact, as the protocol's last section has it.
+
+The first three change the protocol, and each is a [decision](#decisions-for-the-owner) before it is work.
+
+**Beside the helper's change of Dec 22,** which [sends Music nothing late](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing): the app sends no tap again by itself, as the protocol now asks. It waits 13 seconds for an answer, which is longer than the five a command may wait for its turn and the ten Music is given. What the helper refuses while Music is not answering is shown in the helper's words, whether it is a list or a choice that was accepted first. The stand-in has those words since that day, and the app was seen against it, as above. A real Music that is silent has not been seen from the phone since the change.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
@@ -317,6 +397,8 @@ Artwork throughout, the dedicated-remote settings, an installation guide, a sign
 ### Later
 
 An iOS app. Browsing the library. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
+
+The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then.
 
 ## Test plan
 
@@ -383,6 +465,10 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 9 | iOS | Later, after the Android app is in use |
 | 10 | A chosen track that Music has paused itself on, at position 0 | Report that it did not sound, as now. Sending play once more was not tried. |
 | 11 | The device stopping for 0.7 s as a track begins | Nothing is done about it. M4's listening says whether it is heard. |
+| 12 | The library by artist and by album, as Apple's Remote has it. The owner asked for it on Dec 22, and the specification leaves it out of the first release | After M6, and after a trial at a Mac of whether Music plays a library album in its order with no playlist made for it. Until then the library is searched for songs. |
+| 13 | Up Next. The owner asked for it on Dec 22, and the specification leaves the queue out of the first release | No queue is shown. Music's scripting has none, and Music's own Remote service is not used, by the helper or by the app. |
+| 14 | A search of Apple Music for artists, and an artist's albums | After M6. Until then "More by this artist" searches Apple Music's albums for the artist's name. |
+| 15 | Pictures in the lists, and for a track Music has no picture for, from Apple's image host | Not until the owner says the helper may contact that host. The specification has it contact handsets and the search service, and nothing else. |
 
 The rest can wait for the milestone that needs them.
 
@@ -391,3 +477,4 @@ The rest can wait for the milestone that needs them.
 - **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
 - **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
+- **For M6:** the phone on USB at that PC once more, for the build that has the library. Then the lists and a choice against the helper on the Hi-Fi Mac, which play there and so are the owner's to make, and an evening of the owner's listening. The owner's word on decisions 12 to 15.

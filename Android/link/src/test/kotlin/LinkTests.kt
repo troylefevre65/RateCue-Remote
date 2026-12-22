@@ -503,6 +503,35 @@ class LinkTests {
     }
 
     @Test
+    fun aMusicThatDoesNotAnswerIsSentNothingAndTheHandsetIsToldSo() {
+        val helper = helper()
+        val remote = connected(helper)
+        val takeFive = remote.search("take five").single()
+
+        helper.change { musicAnswers = false }
+        remote.await("the state should say that Music is not answering") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == true }
+        assertNull(remote.state?.track, "A Music that does not answer has given no track.")
+        val nothingSent = "Music is not answering. Nothing was sent to it."
+        for (request in listOf(Request.Transport(TransportAction.Play), Request.Playlists, Request.Search("blue", SearchScope.Library, SearchKind.Songs))) {
+            val refused = assertIs<Outcome.Refused>(remote.ask(request))
+            assertEquals(Errors.MUSIC_TIMEOUT, refused.error.code, "$request")
+            assertEquals(nothingSent, refused.error.message)
+        }
+        // A choice is accepted, as any is, and then said to have gone nowhere.
+        val played = remote.play(takeFive.item).single()
+        assertEquals(PlayStage.Failed, played.stage)
+        assertEquals(Errors.MUSIC_TIMEOUT, played.reason)
+        assertEquals(nothingSent, played.message)
+        assertTrue(remote.search("blue").isNotEmpty(), "The catalog is searched without Music.")
+
+        helper.change { musicAnswers = true }
+        remote.await("the notice should be gone") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == false }
+        assertEquals(Player.Paused, remote.state?.music?.player, "Nothing that was tapped meanwhile reached Music.")
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertTrue(remote.search("blue", SearchScope.Library).isNotEmpty())
+    }
+
+    @Test
     fun aSearchOverTheLimitIsToldHowLongToWait() {
         val helper = helper()
         val remote = connected(helper)

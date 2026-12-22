@@ -139,7 +139,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     fun unasked(): Refusal? = when {
         !musicRunning -> Refusal("musicNotRunning", "Music is not open on the Mac.")
         !musicAllowed -> Refusal("musicRefused", "macOS has not let the helper control Music. Allow it under Privacy & Security, Automation.")
-        !musicAnswers -> Refusal("musicTimeout", "Music did not answer in time.")
+        // The helper knows already that Music is silent, and says at once that it sent nothing.
+        !musicAnswers -> Refusal("musicTimeout", "Music is not answering. Nothing was sent to it.")
         else -> null
     }
 
