@@ -6,7 +6,7 @@ This is version 0. It may change freely until the first handset build. The [spec
 
 **What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device has connected yet, and no handset app exists.
 
-The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, has been run against the stand-in for Music and not against Music.
+The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, has been run against the stand-in for Music and not against Music. The question the helper asks Music before it stops it for a choice from the library, also of that day, was put to the real Music, and no choice was made there.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
@@ -166,6 +166,8 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **A track of a playlist** plays the playlist from that track, and the playlist goes on from there. Its reference says the track and its place in the playlist, counted from 1. When the track is no longer at that place the helper plays the playlist from the first place the track is at, and when it has left the playlist the sequence fails with `playFailed`, "Music no longer has what was chosen."
 - **An artist, an album, a genre or a composer is not played.** `play` with a `librarySet` reference is answered `badRequest`. Music's scripting plays a track or a playlist and has no command for anything between, and a playlist made for the purpose would change the library, which the product never does.
 
+**Music is asked before it is stopped.** The sequence for a choice from the library, which is a `library`, `playlist` or `playlistTrack` reference, begins with a stop. Before the stop the helper asks Music how many tracks there are to play. A playlist with no tracks fails with `playFailed`, "That playlist has no tracks to play." A track or a playlist that Music no longer has fails with `playFailed`, "Music no longer has what was chosen." In both the `failed` event is the only one, Music was sent no command, and what was playing goes on. Until Dec 22, 2026 the stop went out first, and what was playing ended with nothing to follow it.
+
 **A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
 
 - A request that changes what Music does, which is `transport`, `musicVolume` and `play`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` already accepted gets its `failed` event with that reason.
@@ -241,7 +243,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
 | `wrongTrack` | Music is playing something other than what was chosen. |
-| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, or a track or a playlist Music no longer has. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 

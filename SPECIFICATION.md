@@ -70,6 +70,7 @@ Music offers no command that plays a catalog track by its identifier. The produc
 - **What plays is checked.** The helper compares the title and album Music reports with the ones chosen. If they differ, it does not go on guessing: it leaves Music where it is and the handset says what is playing and that it is not what was chosen.
 - **A track in the library is played directly,** with no link and no skips, when the listener chose it from the library. What Music plays after it is the next in Music's own order of the library, which is not known to be the album's.
 - **A playlist is played from its top, or from one of its tracks,** and goes on from there in its own order.
+- **Music is not stopped for a choice with nothing to play.** Before the helper stops Music for a track of the library or for a playlist, it asks Music whether it still has it, and how many tracks a playlist holds. A playlist with no tracks, and a track or a playlist that has left the library, is refused, and what was playing goes on.
 - **One at a time.** A new choice replaces one still under way. A sequence ends within a fixed time, played or failed, and never loops: 30 seconds and 2 more for each skip, whatever Music does. No single command waits more than 10 seconds for Music.
 - **The handset says what is happening** while it happens: opening the album, starting, skipping to track 3 of 7, playing.
 - **Nothing is added to the library by playing.** The helper never hands Music an `https://` link, because Music takes one for an audio stream and adds it to the library.
