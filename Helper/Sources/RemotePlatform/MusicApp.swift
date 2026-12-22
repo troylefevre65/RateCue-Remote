@@ -105,6 +105,60 @@ public final class MusicApp: MusicControlling {
         try call("playuserplaylist", [.init(string: persistentID)])
     }
 
+    /// Every track of the library. Music is asked for one column at a time, the titles of every
+    /// track and then the artists and so on, which takes it about as long for a thousand tracks as
+    /// for one: on the Hi-Fi Mac on Dec 22, 2026 each question took it about 17 ms, and asking track
+    /// by track took that for every value.
+    public func libraryTracks() throws -> [LibraryTrack] {
+        let columns = items(in: try call("librarycolumns"))
+        guard !columns.isEmpty else { return [] }
+        // A library that changed while it was read gives columns of different lengths.
+        guard columns.count == 16, let count = columns.first?.numberOfItems, count > 0,
+              columns.allSatisfy({ $0.numberOfItems == count }) else { throw MusicError.unreadableReply }
+        return (1...count).compactMap { row in
+            func text(_ column: Int) -> String { columns[column].atIndex(row).flatMap(Self.text) ?? "" }
+            func whole(_ column: Int) -> Int { Int(columns[column].atIndex(row)?.int32Value ?? 0) }
+            let id = text(0)
+            guard LibraryEntry.isPersistentID(id) else { return nil }
+            return LibraryTrack(
+                persistentID: id, title: text(1), artist: text(2), albumArtist: text(3), album: text(4), genre: text(5),
+                composer: text(6), trackNumber: whole(7), discNumber: whole(8), year: whole(10),
+                duration: columns[9].atIndex(row).flatMap(Self.number), compilation: columns[11].atIndex(row)?.booleanValue ?? false,
+                sortTitle: text(12), sortArtist: text(13), sortAlbumArtist: text(14), sortAlbum: text(15)
+            )
+        }
+    }
+
+    public func playlistTracks(persistentID: String) throws -> PlaylistContents {
+        guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
+        let columns = items(in: try call("playlistcolumns", [.init(string: persistentID)]))
+        guard let title = columns.first.flatMap(Self.text) else { throw MusicError.unreadableReply }
+        // A playlist with no tracks is answered with its name alone.
+        guard columns.count > 1 else { return PlaylistContents(persistentID: persistentID, title: title, tracks: []) }
+        guard columns.count == 6, columns.dropFirst().allSatisfy({ $0.numberOfItems == columns[1].numberOfItems }) else {
+            throw MusicError.unreadableReply
+        }
+        let count = columns[1].numberOfItems
+        guard count > 0 else { return PlaylistContents(persistentID: persistentID, title: title, tracks: []) }
+        let tracks: [LibraryEntry] = (1...count).map { row in
+            func text(_ column: Int) -> String { columns[column].atIndex(row).flatMap(Self.text) ?? "" }
+            return LibraryEntry(
+                persistentID: text(1), title: text(2), artist: text(3), album: text(4),
+                duration: columns[5].atIndex(row).flatMap(Self.number)
+            )
+        }
+        // Every track keeps its place, since a place is what the playlist is played from.
+        guard tracks.allSatisfy({ LibraryEntry.isPersistentID($0.persistentID) }) else { throw MusicError.unreadableReply }
+        return PlaylistContents(persistentID: persistentID, title: title, tracks: tracks)
+    }
+
+    public func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID), index >= 1 else {
+            throw MusicError.unreadableReply
+        }
+        try call("playplaylisttrack", [.init(string: playlistID), .init(string: trackID), .init(int32: Int32(clamping: index))])
+    }
+
     // MARK: What only the helper and the trials read
 
     /// The picture Music has for its current track, as Music holds it, with that track's database
@@ -321,6 +375,49 @@ public final class MusicApp: MusicControlling {
             end tell
         end playuserplaylist
 
+        on librarycolumns()
+            ensure()
+            tell application "Music"
+                with timeout of 30 seconds
+                    tell library playlist 1
+                        if (count of tracks) is 0 then return {}
+                        return {persistent ID of every track, name of every track, artist of every track, album artist of every track, album of every track, genre of every track, composer of every track, track number of every track, disc number of every track, duration of every track, year of every track, compilation of every track, sort name of every track, sort artist of every track, sort album artist of every track, sort album of every track}
+                    end tell
+                end timeout
+            end tell
+        end librarycolumns
+
+        on playlistcolumns(theID)
+            ensure()
+            tell application "Music"
+                with timeout of 30 seconds
+                    set p to (first user playlist whose persistent ID is theID)
+                    if (count of tracks of p) is 0 then return {name of p}
+                    return {name of p, persistent ID of every track of p, name of every track of p, artist of every track of p, album of every track of p, duration of every track of p}
+                end timeout
+            end tell
+        end playlistcolumns
+
+        on playplaylisttrack(thePlaylistID, theTrackID, thePlace)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set p to (first user playlist whose persistent ID is thePlaylistID)
+                    set stillThere to false
+                    try
+                        set stillThere to ((persistent ID of track thePlace of p) is theTrackID)
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                    end try
+                    if stillThere then
+                        play track thePlace of p
+                    else
+                        play (first track of p whose persistent ID is theTrackID)
+                    end if
+                end timeout
+            end tell
+        end playplaylisttrack
+
         on currentartwork()
             ensure()
             tell application "Music"
@@ -409,6 +506,14 @@ public final class MusicApp: MusicControlling {
     private func items(in list: NSAppleEventDescriptor) -> [NSAppleEventDescriptor] {
         guard list.numberOfItems > 0 else { return [] }
         return (1...list.numberOfItems).compactMap { list.atIndex($0) }
+    }
+
+    /// The text of a value. Nil for `missing value`, which Music gives where it has none.
+    private static func text(_ descriptor: NSAppleEventDescriptor) -> String? {
+        switch descriptor.descriptorType {
+        case typeNull, typeType: nil
+        default: descriptor.stringValue
+        }
     }
 
     private static func number(_ descriptor: NSAppleEventDescriptor) -> Double? {

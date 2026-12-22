@@ -73,11 +73,26 @@ final class Rig {
         return keptHandsets
     }
 
-    init(handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil) throws {
+    init(
+        handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
+        libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil
+    ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
         music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
+        music.playlistContents = ["00000000000000AB": [
+            LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue"),
+            LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")
+        ]]
+        music.wholeLibrary = [
+            LibraryTrack(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", genre: "Jazz", trackNumber: 3),
+            LibraryTrack(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", genre: "Jazz", trackNumber: 1),
+            LibraryTrack(
+                persistentID: "00000000000000C3", title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", genre: "Jazz",
+                trackNumber: 3, sortArtist: "Dave Brubeck Quartet"
+            )
+        ]
         server = RemoteServer(identity: Self.identity, gatekeeper: Gatekeeper(localToken: Self.token, handsets: handsets), queue: serverQueue)
         let music = self.music
         var parts = HelperRuntime.Parts(
@@ -86,6 +101,8 @@ final class Rig {
         )
         if let helloWithin { parts.helloWithin = helloWithin }
         if let commandWithin { parts.commandWithin = commandWithin }
+        if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
+        if let libraryFreshAfter { parts.libraryFreshAfter = libraryFreshAfter }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()
@@ -322,6 +339,113 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.sent.suffix(2) == ["stop", "play library D1713CFD2CF13A31"])
         // The catalog was not asked: the library needs no network.
         #expect(rig.catalog.questions == 0)
+    }
+
+    /// One list of the library, as a reply gives it.
+    func library(_ list: String, within: [String: Any]? = nil, fresh: Bool = false, on client: RemoteClient) throws -> [String: Any] {
+        var request: [String: Any] = ["type": "library", "list": list]
+        if let within { request["within"] = within }
+        if fresh { request["fresh"] = true }
+        return try #require(try client.request(request)["library"] as? [String: Any])
+    }
+
+    func titles(_ list: [String: Any], _ key: String = "items") -> [String?] {
+        (list[key] as? [[String: Any]] ?? []).map { $0["title"] as? String }
+    }
+
+    @Test func theLibraryIsListedFromOneReadingAndNarrowedByItsOwnReferences() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let artists = try library("artists", on: client)
+        #expect(titles(artists) == ["The Dave Brubeck Quartet", "Miles Davis"])
+        #expect(artists["total"] as? Int == 2)
+        let miles = try #require((artists["items"] as? [[String: Any]])?[1]["item"] as? [String: Any])
+        let albums = try library("albums", within: miles, on: client)
+        #expect(titles(albums) == ["Kind of Blue"])
+        let album = try #require((albums["items"] as? [[String: Any]])?[0]["item"] as? [String: Any])
+        let songs = try library("songs", within: album, on: client)
+        #expect(titles(songs) == ["So What", "Blue in Green"])
+        #expect(songs["revision"] as? String == artists["revision"] as? String)
+        // Three lists, and Music was asked for its library once.
+        #expect(rig.sent == ["library"])
+
+        // A song of the list plays as a library track does. An album is listed, and not played.
+        let first = try #require((songs["items"] as? [[String: Any]])?[0]["item"] as? [String: Any])
+        let events = try play(first, on: client)
+        #expect(events.last?["stage"] as? String == "playing")
+        #expect(rig.sent.suffix(2) == ["stop", "play library 00000000000000A1"])
+        #expect(code { try client.request(["type": "play", "item": album]) } == "badRequest")
+        #expect(rig.sent.count == 3)
+        #expect(rig.catalog.questions == 0)
+    }
+
+    @Test func aFreshListIsReadFromMusicAgainAndAKeptOneIsNot() throws {
+        let rig = try Rig(libraryFreshAfter: 0)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let before = try library("songs", on: client)
+        #expect(before["total"] as? Int == 3)
+        rig.musicQueue.sync {
+            rig.music.wholeLibrary.append(LibraryTrack(persistentID: "00000000000000D1", title: "Django", artist: "The Modern Jazz Quartet", album: "Django"))
+        }
+        // What was read a moment ago answers, and Music is not asked.
+        let kept = try library("songs", on: client)
+        #expect(kept["total"] as? Int == 3)
+        #expect(kept["revision"] as? String == before["revision"] as? String)
+        #expect(rig.sent == ["library"])
+        // Asked for afresh, it is read again, and that reading is the one kept from then on.
+        let fresh = try library("songs", fresh: true, on: client)
+        #expect(fresh["total"] as? Int == 4)
+        #expect(fresh["revision"] as? String != before["revision"] as? String)
+        #expect(try library("artists", on: client)["total"] as? Int == 3)
+        #expect(rig.sent == ["library", "library"])
+    }
+
+    @Test func whatIsKeptOfTheLibraryRunsOut() throws {
+        let rig = try Rig(libraryKeptFor: 0.2)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try library("songs", on: client)
+        _ = try library("albums", on: client)
+        #expect(rig.sent == ["library"])
+        Thread.sleep(forTimeInterval: 0.3)
+        _ = try library("songs", on: client)
+        #expect(rig.sent == ["library", "library"])
+        // A fresh list is not read again from a Music that was asked this short a time ago.
+        _ = try library("songs", fresh: true, on: client)
+        #expect(rig.sent == ["library", "library"])
+    }
+
+    @Test func aPlaylistListsItsTracksAndIsPlayedFromOneOfThem() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let reference: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        let playlist = try #require(try client.request(["type": "playlist", "playlist": reference])["playlist"] as? [String: Any])
+        #expect(playlist["title"] as? String == "Evening")
+        #expect(playlist["total"] as? Int == 2)
+        #expect(titles(playlist, "tracks") == ["So What", "Blue in Green"])
+        // The next page is answered from what was read for the first.
+        let rest = try #require(try client.request(["type": "playlist", "playlist": reference, "offset": 1, "limit": 1])["playlist"] as? [String: Any])
+        #expect(titles(rest, "tracks") == ["Blue in Green"])
+        #expect(rig.sent == ["playlist tracks 00000000000000AB"])
+
+        let second = try #require((rest["tracks"] as? [[String: Any]])?[0]["item"] as? [String: Any])
+        let events = try play(second, on: client)
+        #expect(events.last?["stage"] as? String == "playing")
+        #expect(rig.sent.suffix(2) == ["stop", "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"])
+
+        // A playlist Music does not have, and a track that has left its playlist.
+        #expect(code { try client.request(["type": "playlist", "playlist": ["source": "playlist", "playlistId": "00000000000000CD"]]) } == "badRequest")
+        let gone: [String: Any] = ["source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "00000000000000FF", "index": 2]
+        let failed = try play(gone, on: client)
+        #expect(failed.last?["stage"] as? String == "failed")
+        #expect(failed.last?["message"] as? String == "Music no longer has what was chosen.")
     }
 
     @Test func aChangeInMusicIsSentToEveryHandset() throws {

@@ -58,7 +58,7 @@ public struct LibraryEntry: Codable, Equatable, Sendable {
     public let artist: String
     public let album: String
     public let duration: Double?
-    /// For a playlist: how many tracks it holds.
+    /// For a playlist in the list of playlists: how many tracks it holds.
     public let trackCount: Int?
 
     public init(persistentID: String, title: String, artist: String = "", album: String = "", duration: Double? = nil, trackCount: Int? = nil) {
@@ -124,6 +124,13 @@ public protocol MusicControlling {
     func userPlaylists() throws -> [LibraryEntry]
     func playLibraryTrack(persistentID: String) throws
     func playPlaylist(persistentID: String) throws
+    /// Every track of the library, in the order Music gives them.
+    func libraryTracks() throws -> [LibraryTrack]
+    /// One of the listener's playlists with its tracks, in the playlist's own order.
+    func playlistTracks(persistentID: String) throws -> PlaylistContents
+    /// Plays a playlist from one of its tracks: the one at `index`, counted from 1, when that is
+    /// still the track `trackID`, and otherwise the first that is.
+    func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws
 }
 
 /// Time, as the play sequence sees it. The tests hand it a clock of their own.

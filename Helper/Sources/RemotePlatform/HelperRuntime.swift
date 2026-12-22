@@ -32,6 +32,12 @@ public final class HelperRuntime: RemoteBackend {
         /// The longest a command waits for its turn with Music. One that has waited longer is not
         /// sent: whoever tapped has seen nothing happen and has tapped again, or has moved on.
         public var commandWithin = 5.0
+        /// How long what was read of the library, or of a playlist, answers for it before Music is
+        /// asked again. A handset pages through a list and goes from list to list in that time.
+        public var libraryKeptFor = 60.0
+        /// The same for a request that asks for a fresh reading: Music is not asked again for
+        /// what it was asked this short a time ago.
+        public var libraryFreshAfter = 5.0
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -103,6 +109,14 @@ public final class HelperRuntime: RemoteBackend {
     private var sequenceRunning = false
     /// True while a look at Music waits in the Music queue and has not begun. Guarded by the same lock.
     private var lookWaiting = false
+
+    /// What was last read of the library and of the playlists asked for, each with when. Read from
+    /// the server's queue and written from the Music queue, under the lock.
+    private let keptLock = NSLock()
+    private var keptLibrary: (value: LibraryIndex, at: Double)?
+    private var keptPlaylists: [(value: PlaylistContents, at: Double)] = []
+    /// How many playlists are kept: the ones last asked for.
+    static let playlistsKept = 8
 
     /// `musicQueue` is the main queue in the helper, because AppleScript is run on the main thread.
     public init(parts: Parts, server: RemoteServer, serverQueue: DispatchQueue, musicQueue: DispatchQueue) {
@@ -209,6 +223,31 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
         case .playlists:
             onMusic(id, reply) { ["playlists": try self.service.playlists().map(\.json)] }
+        case let .library(list, scope, offset, limit, fresh):
+            fromKept(
+                id, reply, fresh: fresh, kept: { self.kept(\.keptLibrary) },
+                read: { try self.service.library() },
+                keep: { index, at in self.keep { $0.keptLibrary = (index, at) } },
+                answer: { ["library": $0.page(list, within: scope, offset: offset, limit: limit).json] }
+            )
+        case let .playlist(reference, offset, limit, fresh):
+            guard case let .playlist(persistentID) = reference else {
+                reply(Messages.failure(id: id, RemoteError(.badRequest, "playlist needs the reference of a playlist.")))
+                return
+            }
+            fromKept(
+                id, reply, fresh: fresh,
+                kept: { self.kept { $0.keptPlaylists.first { $0.value.persistentID == persistentID } } },
+                read: { try self.service.playlist(persistentID) },
+                keep: { contents, at in
+                    self.keep {
+                        $0.keptPlaylists.removeAll { $0.value.persistentID == persistentID }
+                        $0.keptPlaylists.append((contents, at))
+                        if $0.keptPlaylists.count > Self.playlistsKept { $0.keptPlaylists.removeFirst() }
+                    }
+                },
+                answer: { ["playlist": $0.json(offset: offset, limit: limit)] }
+            )
         case let .search(text, .library, _, limit):
             onMusic(id, reply) { ["results": try self.service.searchLibrary(text, limit: limit).map(\.json)] }
         case let .search(text, .catalog, kind, limit):
@@ -360,6 +399,47 @@ public final class HelperRuntime: RemoteBackend {
                 reply(Messages.failure(id: id, RemoteError(.playFailed, "\(error)")))
             }
             self.lookNowAndAgain()
+        }
+    }
+
+    // MARK: The library, kept
+
+    private func kept<Value>(_ read: (HelperRuntime) -> Value) -> Value {
+        keptLock.lock()
+        defer { keptLock.unlock() }
+        return read(self)
+    }
+
+    private func keep(_ write: (HelperRuntime) -> Void) {
+        keptLock.lock()
+        defer { keptLock.unlock() }
+        write(self)
+    }
+
+    /// Answers with what was read of Music a short while ago when that will do, and otherwise asks
+    /// Music in its turn and keeps what it gives. On the server's queue.
+    ///
+    /// What is kept answers at once, without Music: a handset that pages through a list, or goes
+    /// from the artists to one artist's albums, is answered from memory. It also answers, however
+    /// old, when Music cannot be asked now: while Music is not answering, and while a play sequence
+    /// holds the Music queue. The lists are then as they last were, which is more use to whoever
+    /// is looking through them than no list.
+    private func fromKept<Value>(
+        _ id: Int, _ reply: @escaping (String) -> Void, fresh: Bool,
+        kept: @escaping () -> (value: Value, at: Double)?, read: @escaping () throws -> Value,
+        keep: @escaping (Value, Double) -> Void, answer: @escaping (Value) -> [String: Any]
+    ) {
+        let goodFor = fresh ? parts.libraryFreshAfter : parts.libraryKeptFor
+        if let have = kept(), Clocks.continuous() - have.at <= goodFor || music.leftUnanswered || isSequenceRunning() {
+            reply(Messages.reply(id: id, answer(have.value)))
+            return
+        }
+        onMusic(id, reply) {
+            // Another request may have had it read while this one waited its turn.
+            if let have = kept(), Clocks.continuous() - have.at <= goodFor { return answer(have.value) }
+            let value = try read()
+            keep(value, Clocks.continuous())
+            return answer(value)
         }
     }
 

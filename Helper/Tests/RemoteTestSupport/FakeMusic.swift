@@ -38,6 +38,12 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// The library: tracks by their lasting identifier, and the listener's playlists.
     public var library: [LibraryEntry] = []
     public var playlists: [LibraryEntry] = []
+    /// The library as it is listed whole, and the tracks of each playlist by the playlist's identifier.
+    public var wholeLibrary: [LibraryTrack] = []
+    public var playlistContents: [String: [LibraryEntry]] = [:]
+    /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
+    /// of real time, holding the queue it was asked on, and is then given.
+    public var libraryHoldsFor = 0.0
     /// True for the state Music does not come out of.
     public var stuck = false
     /// How many questions about what is playing go unanswered, each taking this long, as a Music
@@ -196,9 +202,37 @@ public final class FakeMusic: MusicControlling, Pacing {
         return playlists
     }
 
+    public func libraryTracks() throws -> [LibraryTrack] {
+        try note("library")
+        if libraryHoldsFor > 0 { Thread.sleep(forTimeInterval: libraryHoldsFor) }
+        return wholeLibrary
+    }
+
+    public func playlistTracks(persistentID: String) throws -> PlaylistContents {
+        try note("playlist tracks \(persistentID)")
+        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else {
+            throw MusicError.failed(number: -1_728, message: "Can\u{2019}t get user playlist 1 whose persistent ID = \"\(persistentID)\".")
+        }
+        return PlaylistContents(persistentID: persistentID, title: playlist.title, tracks: playlistContents[persistentID] ?? [])
+    }
+
+    public func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        try note("play playlist \(playlistID) from \(trackID) at \(index)")
+        guard let item = playlistContents[playlistID]?.first(where: { $0.persistentID == trackID }) else {
+            throw MusicError.failed(number: -1_728, message: "Can\u{2019}t get track 1 of user playlist 1 whose persistent ID = \"\(trackID)\".")
+        }
+        guard !stuck, volume > 0 else { return }
+        pending.append((clock + startTakes, {
+            self.state = .playing
+            self.current = (Album(title: item.album, tracks: [item.title]), 0, self.clock, item.persistentID, false)
+        }))
+    }
+
     public func playLibraryTrack(persistentID: String) throws {
         try note("play library \(persistentID)")
-        guard !stuck, volume > 0, let item = library.first(where: { $0.persistentID == persistentID }) else { return }
+        let listed = wholeLibrary.first { $0.persistentID == persistentID }
+            .map { LibraryEntry(persistentID: $0.persistentID, title: $0.title, artist: $0.artist, album: $0.album) }
+        guard !stuck, volume > 0, let item = library.first(where: { $0.persistentID == persistentID }) ?? listed else { return }
         pending.append((clock + startTakes, {
             self.state = .playing
             self.current = (Album(title: item.album, tracks: [item.title]), 0, self.clock, item.persistentID, false)

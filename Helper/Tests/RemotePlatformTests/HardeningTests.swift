@@ -246,7 +246,46 @@ import Testing
         #expect(lines.contains("Music is not answering. Not sent: next track."))
         #expect(lines.contains("Music is not answering. Not sent: pause."))
         #expect(lines.contains("Music is not answering. Not sent: a choice."))
-        #expect(lines.contains("Music gave no answer in 0.8 seconds: what is playing."))
+        // The time in the line is as the clock had it: at background priority a wait of 0.8 seconds
+        // has taken 1.0. So the words around it are what is compared.
+        #expect(lines.contains { $0.hasPrefix("Music gave no answer in ") && $0.hasSuffix(" seconds: what is playing.") })
+    }
+
+    @Test func theLibraryIsListedFromMemoryWhileMusicDoesNotAnswer() throws {
+        // Kept for no time at all: every list would have Music asked, were Music answering.
+        let rig = try Rig(libraryKeptFor: 0)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let artists = try #require(try client.request(["type": "library", "list": "artists"])["library"] as? [String: Any])
+        #expect(artists["total"] as? Int == 2)
+        #expect(rig.sent == ["library"])
+
+        // Music stops answering. The helper finds out at its next look, which a request brings on.
+        rig.musicQueue.sync {
+            rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What", "Freddie Freeloader"]))
+            rig.music.holdsEachReadFor = 0.8
+        }
+        let until = Clocks.continuous() + 15
+        var silent = false
+        while !silent, Clocks.continuous() < until {
+            silent = code { try client.request(["type": "playlists"]) } == "musicTimeout"
+            if !silent { Thread.sleep(forTimeInterval: 0.2) }
+        }
+        #expect(silent)
+        let before = rig.sent
+
+        // The lists are answered as they last were, at once, and Music is asked nothing for them.
+        let asked = Clocks.continuous()
+        let again = try #require(try client.request(["type": "library", "list": "artists"])["library"] as? [String: Any])
+        let albums = try #require(try client.request(["type": "library", "list": "albums", "fresh": true])["library"] as? [String: Any])
+        #expect(Clocks.continuous() - asked < 0.5)
+        #expect(again["revision"] as? String == artists["revision"] as? String)
+        #expect(albums["total"] as? Int == 2)
+        #expect(rig.sent == before)
+        // A playlist that was never read is not in memory, and the client is told why there is none.
+        #expect(code { try client.request(["type": "playlist", "playlist": ["source": "playlist", "playlistId": "00000000000000AB"]]) } == "musicTimeout")
+        #expect(rig.sent == before)
     }
 
     @Test func aCommandThatHasWaitedTooLongForItsTurnIsNotSent() throws {
