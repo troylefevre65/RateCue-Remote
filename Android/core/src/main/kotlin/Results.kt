@@ -29,6 +29,14 @@ data class Entry(
     val streamable: Boolean = true,
     val item: ItemReference,
 ) {
+    /**
+     * False for a line a tap would play nothing of: what Apple Music does not stream, and a playlist
+     * the helper counted no tracks in. The helper stops Music before it plays a choice, so one with
+     * nothing in it would leave the listener in silence. A playlist with no count given is not
+     * known to be empty.
+     */
+    val playable: Boolean get() = streamable && !(kind == EntryKind.Playlist && trackCount == 0)
+
     companion object {
         /** Reads one line. Null for a line with no reference, or of a kind this build does not know. */
         fun read(fields: JsonObject): Entry? {

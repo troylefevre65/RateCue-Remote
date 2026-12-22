@@ -352,9 +352,12 @@ class Controller(private val context: Context) : Session.Listener {
         if (opened.listing == null) list(opened)
     }
 
-    /** Plays a song or a playlist. What Apple Music does not stream is not asked for: the helper does not play it. */
+    /**
+     * Plays a song or a playlist. What Apple Music does not stream is not asked for: the helper does
+     * not play it. Nor is a playlist with no tracks: the helper would stop Music and have nothing to start.
+     */
     fun play(entry: Entry) {
-        if (entry.streamable) choose(entry.title, entry.item)
+        if (entry.playable) choose(entry.title, entry.item)
     }
 
     /** Plays an album from its first track. */

@@ -180,4 +180,14 @@ object Says {
 
     /** Said of what Apple Music has in its catalog and does not stream. The helper does not play it. */
     const val NOT_STREAMED = "Apple Music does not stream it."
+
+    /** Said of a playlist the helper counted no tracks in. */
+    const val EMPTY_PLAYLIST = "It has no tracks to play."
+
+    /** Why a line is not to be tapped, under its title. Null for one that is. */
+    fun unplayable(entry: Entry): String? = when {
+        !entry.streamable -> NOT_STREAMED
+        !entry.playable -> EMPTY_PLAYLIST
+        else -> null
+    }
 }

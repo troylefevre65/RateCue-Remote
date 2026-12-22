@@ -49,6 +49,30 @@ class EntryTests {
     }
 
     @Test
+    fun aPlaylistTheHelperCountedNoTracksInIsListedAndIsNotToBePlayed() {
+        fun playlist(count: String) =
+            assertNotNull(Entry.read(fields("""{"kind": "playlist", "title": "P", "artist": ""$count, "item": {"source": "playlist", "playlistId": "1"}}""")))
+
+        val empty = playlist(""", "trackCount": 0""")
+        assertEquals(0, empty.trackCount)
+        assertFalse(empty.playable)
+        assertEquals(Says.EMPTY_PLAYLIST, Says.unplayable(empty))
+        assertEquals("0 tracks", Says.beside(empty))
+
+        assertTrue(playlist(""", "trackCount": 3""").playable)
+        val uncounted = playlist("")
+        assertTrue(uncounted.playable, "A playlist with no count given is not known to be empty.")
+        assertNull(Says.unplayable(uncounted))
+
+        // The count is a playlist's reason only. An album is opened by a tap, and a song has no count.
+        val album = assertNotNull(Entry.read(fields("""{"kind": "album", "title": "A", "artist": "B", "trackCount": 0, "item": {"source": "catalog", "albumId": 2}}""")))
+        assertTrue(album.playable)
+        val unstreamed = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "streamable": false, "item": {"source": "catalog"}}""")))
+        assertFalse(unstreamed.playable)
+        assertEquals(Says.NOT_STREAMED, Says.unplayable(unstreamed))
+    }
+
+    @Test
     fun numbersThatMakeNoSenseAreReadAsAbsent() {
         val entry = assertNotNull(
             Entry.read(
