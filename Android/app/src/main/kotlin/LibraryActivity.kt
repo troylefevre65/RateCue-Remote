@@ -18,6 +18,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
+import org.ratecue.remote.core.HomeLine
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
@@ -26,11 +27,14 @@ import org.ratecue.remote.core.SearchScope
 
 /**
  * The library: where the listener chooses what to play. It has three lists. Apple Music's catalog
- * is searched for songs or for albums. The library on the Mac is searched for songs, and while
- * nothing is searched for it offers its own lists: artists, albums, songs, genres and composers.
- * The listener's own playlists are listed.
+ * is searched for songs or for albums, and while nothing is searched for it shows Home, which is
+ * what Apple Music has picked for the listener, where the helper has it. The library on the Mac
+ * is searched for songs, and while nothing is searched for it offers its own lists: artists,
+ * albums, songs, genres and composers. The listener's own playlists are listed.
  *
  * A tap on a song plays it. A tap on an album, a playlist or one of the library's lists opens it.
+ * Of Home's lines an album is opened. A playlist or a station of Apple Music's is shown, and is
+ * not to be tapped until the helper plays one.
  * The mark at the end of a song's line, or a press held on the line, offers to play it next
  * instead: after the track that plays. What the helper then does is said in the bar at the foot,
  * a stage at a time, and the bar leads to Now Playing.
@@ -50,6 +54,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
     private lateinit var lists: ListsAdapter
+    private lateinit var home: HomeAdapter
     private lateinit var ways: SongChoices
 
     private var light = false
@@ -78,6 +83,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         ways = SongChoices(this)
         adapter = EntryAdapter(this) { offer(it) }
         lists = ListsAdapter(this)
+        home = HomeAdapter(this)
         list.adapter = adapter
 
         places.setOnCheckedChangeListener { _, id ->
@@ -120,11 +126,15 @@ class LibraryActivity : Activity(), Controller.Watcher {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(search, 0)
         }
         list.setOnItemClickListener { _, _, position, _ ->
-            if (list.adapter === lists) browse(lists.getItem(position)) else chosen(adapter.getItem(position))
+            when {
+                list.adapter === lists -> browse(lists.getItem(position))
+                list.adapter === home -> picked(home.getItem(position))
+                else -> chosen(adapter.getItem(position))
+            }
         }
         // A press held on a song offers the ways to play it, as the mark at its end does.
         list.setOnItemLongClickListener { _, _, position, _ ->
-            if (list.adapter === lists) false else offer(adapter.getItem(position))
+            if (list.adapter === adapter) offer(adapter.getItem(position)) else false
         }
         // Where a list did not come, a tap on what says so asks for it again.
         status.setOnClickListener { controller.again() }
@@ -185,6 +195,24 @@ class LibraryActivity : Activity(), Controller.Watcher {
         }
     }
 
+    /**
+     * A line of Home was tapped. An album is opened, as one found by a search is. What else the
+     * helper gave a reference for is played. Over a section's title there is nothing to do.
+     */
+    private fun picked(line: HomeLine?) {
+        line ?: return
+        hideKeyboard()
+        val album = line.album
+        if (album == null) {
+            controller.play(line)
+        } else if (!opening) {
+            opening = true
+            controller.open(album)
+            startActivity(Intent(this, AlbumActivity::class.java))
+            slide(toTheRight = true)
+        }
+    }
+
     /** Offers the ways to play a song: next, or now. False for a line that is not a song to play. */
     private fun offer(entry: Entry): Boolean {
         if (!entry.canPlayNext) return false
@@ -237,8 +265,9 @@ class LibraryActivity : Activity(), Controller.Watcher {
         search.setHint(if (place == Controller.Place.Library) R.string.search_library else R.string.search_apple_music)
         clear.visibility = if (controller.sought.isEmpty()) View.GONE else View.VISIBLE
 
-        // With nothing searched for, the library shows the lists it can be looked through by.
+        // With nothing searched for, the library shows the lists it can be looked through by, and Apple Music shows Home.
         val listing = place == Controller.Place.Library && controller.sought.isBlank()
+        val picks = controller.home.takeIf { controller.atHome }
         val entries: List<Entry>
         val words: String?
         val failed: Boolean
@@ -246,6 +275,15 @@ class LibraryActivity : Activity(), Controller.Watcher {
             entries = emptyList()
             failed = false
             words = null
+        } else if (controller.atHome) {
+            entries = emptyList()
+            failed = controller.homeFailed
+            // Without a Home to show, the place says how to search, as it did before there was one.
+            words = controller.homeSaid ?: when {
+                picks != null -> null
+                controller.homeAsking -> Says.ASKING
+                else -> Says.noHome(controller.homeOlder)
+            }
         } else if (searched) {
             entries = controller.found.orEmpty()
             failed = controller.searchFailed
@@ -264,9 +302,14 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.isClickable = failed
-        val wanted = if (listing) lists else adapter
+        val wanted = when {
+            listing -> lists
+            picks != null && picks.sections.isNotEmpty() -> home
+            else -> adapter
+        }
         if (list.adapter !== wanted) list.adapter = wanted
         adapter.show(entries, controller.state?.track)
+        home.show(picks)
         bar.show(controller)
     }
 

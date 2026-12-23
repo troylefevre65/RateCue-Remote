@@ -14,6 +14,10 @@ import org.ratecue.remote.core.AlbumListing
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
+import org.ratecue.remote.core.HomeKind
+import org.ratecue.remote.core.HomeLine
+import org.ratecue.remote.core.HomeListing
+import org.ratecue.remote.core.HomeWatch
 import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
@@ -43,8 +47,8 @@ import org.ratecue.remote.link.HelperLine
 /**
  * What every screen shows: the pairing, the connection to the helper, the state it last sent, the
  * picture of the playing track, and what the listener is choosing from: a search's results, an
- * album, the playlists, the library's lists. The screens watch it and ask it to do things. None of
- * them talks to the helper itself.
+ * album, the playlists, the library's lists, Apple Music's Home. The screens watch it and ask it
+ * to do things. None of them talks to the helper itself.
  *
  * It is connected only while a screen of the app is on show. A remote that is not being looked at
  * holds no connection, and the helper then asks Music nothing.
@@ -229,6 +233,24 @@ class Controller(private val context: Context) : Session.Listener {
     var playlistsFailed = false
         private set
 
+    /** Apple Music's Home, as the helper last gave it. Null until it has, and where the helper has none to give. */
+    val home: HomeListing? get() = homes.listing
+
+    /** True while the helper is asked for Home. */
+    val homeAsking: Boolean get() = homes.asking
+
+    /** Why there is no Home to show, or why what is shown was not read again. */
+    val homeSaid: String? get() = homes.said
+
+    /** True when [homeSaid] tells of something that went wrong. */
+    val homeFailed: Boolean get() = homes.failed
+
+    /** True for a helper built before Home, which has said so. */
+    val homeOlder: Boolean get() = homes.older
+
+    /** True while the Apple Music list has nothing searched for. Home is what it shows then, where the helper has it. */
+    val atHome: Boolean get() = place == Place.AppleMusic && sought.isBlank()
+
     /** The album the listener last opened. */
     var album: Opened? = null
         private set
@@ -242,6 +264,7 @@ class Controller(private val context: Context) : Session.Listener {
     val progress: PlayWatch.Progress? get() = nexts.progress ?: plays.progress
 
     private val searches = SearchWatch(timer, ::search)
+    private val homes = HomeWatch(timer, ::askForHome)
     private val plays = PlayWatch(timer, ::spoke)
 
     /** A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take a sequence under way out of sight. */
@@ -440,9 +463,19 @@ class Controller(private val context: Context) : Session.Listener {
         list(opened)
     }
 
-    /** Asks again for the list in front: the playlists afresh, and a search that came to nothing. A search that was answered is left as it is. */
+    /**
+     * Asks again for the list in front: the playlists afresh, a search that came to nothing, and a
+     * Home that did not come. A search that was answered is left as it is.
+     */
     fun again() {
-        if (place == Place.Playlists) wantPlaylists() else look(submitted = true)
+        when {
+            place == Place.Playlists -> wantPlaylists()
+            atHome -> {
+                homes.again()
+                tell()
+            }
+            else -> look(submitted = true)
+        }
     }
 
     /** Asks for the open album's tracks again, when there are none to show. */
@@ -460,6 +493,16 @@ class Controller(private val context: Context) : Session.Listener {
     fun play(entry: Entry) {
         if (entry.kind != EntryKind.Song && entry.kind != EntryKind.Playlist) return
         if (entry.playable) choose(Says.named(entry), entry.item)
+    }
+
+    /**
+     * Plays a line of Home that is not an album: a playlist or a station of Apple Music's that the
+     * helper gave a reference for. No helper gives one yet, and a line without one is not offered.
+     * An album of Home is opened, and played from its own screen.
+     */
+    fun play(line: HomeLine) {
+        val item = line.item ?: return
+        if (line.kind != HomeKind.Album) choose(line.title, item)
     }
 
     /**
@@ -681,7 +724,29 @@ class Controller(private val context: Context) : Session.Listener {
             foundFor = null
             searchSays(null)
         }
+        // With nothing searched for, the Apple Music list is where Home is.
+        if (atHome && choosing > 0) homes.wanted()
         tell()
+    }
+
+    /** Asks the helper for Home. [HomeWatch] says when to, and whether the answer still counts. */
+    private fun askForHome(asking: HomeWatch.Asking) {
+        val id = session.request(Request.Home) { outcome ->
+            if (!homes.answered(asking, outcome)) return@request
+            // What Home holds is the listener's own, and the phone's log has how much of it came and none of its names.
+            note {
+                when (outcome) {
+                    is Outcome.Done ->
+                        homes.listing?.let { "home: ${it.sections.size} sections, ${it.lines} lines, ${it.offered} of them to choose" }
+                            ?: "home: an answer with no list in it"
+                    is Outcome.Refused ->
+                        if (outcome.error.unknownRequest) "home: the helper does not have it" else "home: refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "home: no answer" else "home: not asked, no connection"
+                }
+            }
+            tell()
+        }
+        if (id != null) note { "home: asked for, as request $id" }
     }
 
     /** Sends a search. [SearchWatch] says when to, and whether the answer still counts. */
@@ -827,6 +892,7 @@ class Controller(private val context: Context) : Session.Listener {
         playlists = null
         playlistsSaid = null
         playlistsFailed = false
+        homes.forget()
         albumAgain?.cancel()
         albumAgain = null
         album = null
@@ -887,6 +953,8 @@ class Controller(private val context: Context) : Session.Listener {
                 vault.moved(reached.host, reached.port)
                 pairing = paired.copy(host = reached.host, port = reached.port)
             }
+            // The helper behind a new connection may be another build, which has what the last had not.
+            homes.connected()
             resume()
         } else {
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.

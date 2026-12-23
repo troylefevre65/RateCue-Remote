@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  A few words at the head of a list, about the list: over Apple Music's Home, that what is dimmed
+  is not played. It goes up with the list when the list is moved, and is not a line to tap.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="20dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="20dp"
+    android:textColor="?attr/remoteTextDim"
+    android:textSize="15sp" />

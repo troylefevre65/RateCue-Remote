@@ -51,9 +51,12 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|newer  answer as a helper built before the library's lists, as
-                    one built with them and with neither Shuffle nor Play next, as one with
-                    Shuffle and without Play next, or as one with all three
+  helper older|lists|shuffles|next|newer  answer as a helper built before the library's lists,
+                    as one built with them and with neither Shuffle nor Play next, as one with
+                    Shuffle and without Play next, as one with both and without Home, or as one
+                    with all four
+  home given|refused|down|empty  how Apple Music's Home is answered by a helper that has it:
+                    given, not allowed at the Mac, Apple Music not answering, or with nothing in it
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -204,25 +207,43 @@ private class Console(
                         helper.knowsTheLists = false
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
+                        helper.home = StandInHelper.Home.Unknown
                     }
-                    // The helper as it was on the Hi-Fi Mac on Dec 22, 2026.
+                    // The helper as it was on the Hi-Fi Mac until the evening of Dec 22, 2026.
                     "lists" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
+                        helper.home = StandInHelper.Home.Unknown
                     }
                     // Shuffle is in Music's scripting and Play next is not, so a helper may well have the one before the other.
                     "shuffles" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = false
+                        helper.home = StandInHelper.Home.Unknown
+                    }
+                    // The helper as it is on the Hi-Fi Mac since that evening: everything but Home.
+                    "next" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.home = StandInHelper.Home.Unknown
                     }
                     "newer" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
+                        helper.home = StandInHelper.Home.Given
                     }
-                    else -> return say("helper takes older, lists, shuffles or newer.")
+                    else -> return say("helper takes older, lists, shuffles, next or newer.")
+                }
+                "home" -> helper.home = when (argument) {
+                    "given" -> StandInHelper.Home.Given
+                    "refused" -> StandInHelper.Home.NotAllowed
+                    "down" -> StandInHelper.Home.NoAnswer
+                    "empty" -> StandInHelper.Home.Empty
+                    else -> return say("home takes given, refused, down or empty.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }
