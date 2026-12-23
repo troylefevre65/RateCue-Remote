@@ -489,7 +489,7 @@ class LinkTests {
 
         val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
         assertEquals(
-            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
+            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse, Late in the Summer" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
             playlists.map { it.title to it.trackCount },
         )
         assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })
@@ -1018,6 +1018,59 @@ class LinkTests {
         // What it had before, it still has: the playlist is played from its top.
         assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[0].item).map { it.stage })
         remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "So What" }
+
+        // It does not know the request that sets Music's shuffle either, and its state does not say how the shuffle stands.
+        val setting = assertIs<Outcome.Refused>(remote.ask(Request.Shuffle(true))).error
+        assertEquals("The helper does not know the request \"shuffle\".", setting.message)
+        assertTrue(setting.unknownRequest)
+        val state = assertNotNull(remote.state)
+        assertEquals(Player.Playing, state.music.player)
+        assertNull(state.music.shuffle, "What is not said is not taken for off.")
+    }
+
+    @Test
+    fun theStateSaysHowMusicsShuffleStandsAndEveryPlayKeepsItsOrder() {
+        val helper = helper()
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun shuffle() = remote.state?.music?.shuffle
+        assertEquals(false, shuffle())
+
+        // A playlist played shuffled leaves Music's shuffle on, and the state says so.
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item, shuffled = true).last().stage)
+        remote.await("the state should say that Music's shuffle is on") { shuffle() == true }
+
+        // The helper turns it off before it plays what a play chose: a playlist, and a track of a catalog album, which is reached by skipping.
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item).last().stage)
+        remote.await("the state should say that Music's shuffle is off") { shuffle() == false }
+        helper.change { shuffle = true }
+        remote.await("a shuffle turned on at the Mac should reach the handset") { shuffle() == true }
+        assertEquals(PlayStage.Playing, remote.play(remote.search("pick up sticks").single().item).last().stage)
+        remote.await("the track of the album should be playing") { remote.state?.track?.title == "Pick Up Sticks" }
+        remote.await("and Music's shuffle should be off") { shuffle() == false }
+
+        // The request of its own sets it and changes nothing else: what plays goes on, and no play event comes of it.
+        val events = remote.plays.size
+        assertIs<Outcome.Done>(remote.ask(Request.Shuffle(true)))
+        remote.await("the state should say that Music's shuffle is on") { shuffle() == true }
+        assertEquals("Pick Up Sticks", remote.state?.track?.title)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+        assertEquals(events, remote.plays.size)
+
+        // With nothing to play, Music is sent nothing, and its shuffle is left as it was.
+        assertEquals(PlayStage.Failed, remote.play(playlists[3].item).single().stage)
+        assertEquals(true, helper.change { shuffle })
+        assertIs<Outcome.Done>(remote.ask(Request.Shuffle(false)))
+        remote.await("the state should say that Music's shuffle is off") { shuffle() == false }
+        assertEquals(PlayStage.Failed, remote.play(playlists[3].item, shuffled = true).single().stage)
+        assertEquals(false, helper.change { shuffle })
+
+        // A Music that cannot be asked is sent nothing, and a Music that was not read has no shuffle to say.
+        helper.change { musicAnswers = false }
+        assertEquals(Errors.MUSIC_TIMEOUT, assertIs<Outcome.Refused>(remote.ask(Request.Shuffle(true))).error.code)
+        remote.await("the state should leave Music's shuffle out") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == true && shuffle() == null }
+        helper.change { musicAnswers = true }
+        remote.await("the state should say again that Music's shuffle is off") { shuffle() == false }
     }
 
     @Test

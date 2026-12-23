@@ -194,7 +194,8 @@ object Shelf {
     val playlists = listOf(
         Playlist("00000000000000AB", "Evening", ownedKindOfBlue + ownedTimeOut),
         Playlist("00000000000000AC", "Sunday Morning", ownedGetzGilberto),
-        Playlist("00000000000000AD", "From the Boathouse", ownedTape),
+        // A name too long for one line, as a listener's own often is.
+        Playlist("00000000000000AD", "From the Boathouse, Late in the Summer", ownedTape),
         Playlist("00000000000000AE", "Not Yet Filled", emptyList()),
         Playlist("00000000000000AF", "Twice Over", listOf(ownedTape[0], ownedCompilation[0], ownedTape[0], ownedNameless)),
     )

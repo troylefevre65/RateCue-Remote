@@ -59,6 +59,14 @@ class FixtureTests {
             "playPlaylistTrack" to Request.Play(
                 reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to "D1713CFD2CF13A31", "index" to 2),
             ).text(27),
+            "shuffleOn" to Request.Shuffle(true).text(28),
+            "shuffleOff" to Request.Shuffle(false).text(29),
+            "playShuffled" to Request.PlayShuffled(reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(30),
+            "playNext" to Request.PlayNext(reference("source" to "catalog", "albumId" to 193085545, "trackId" to 193085790)).text(31),
+            "playNextLibraryTrack" to Request.PlayNext(reference("source" to "library", "libraryId" to "D1713CFD2CF13A31")).text(32),
+            "playNextPlaylistTrack" to Request.PlayNext(
+                reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to "D1713CFD2CF13A31", "index" to 3),
+            ).text(33),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -234,7 +242,7 @@ class FixtureTests {
 
     private fun checkThePlayingState(state: RemoteState) {
         assertEquals(Stamp.millis("2026-12-21T16:42:05.120Z"), state.atMillis)
-        assertEquals(RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100), state.music)
+        assertEquals(RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, shuffle = false), state.music)
         val track = assertNotNull(state.track)
         assertEquals("Take Five", track.title)
         assertEquals("The Dave Brubeck Quartet", track.artist)
@@ -292,6 +300,7 @@ class FixtureTests {
         val withoutRateCue = assertIs<Incoming.State>(event("stateWithoutRateCue", events)).state
         assertEquals(Player.Paused, withoutRateCue.music.player)
         assertEquals(70, withoutRateCue.music.volume)
+        assertEquals(true, withoutRateCue.music.shuffle)
         assertFalse(withoutRateCue.format.available)
         assertNull(withoutRateCue.format.text)
         assertNull(withoutRateCue.next)
@@ -304,11 +313,14 @@ class FixtureTests {
         assertTrue(notRunning.music.allowed)
         assertNull(notRunning.track)
         assertNull(notRunning.music.volume)
+        // A Music that was not read has no shuffle to say, and the state leaves it out.
+        assertNull(notRunning.music.shuffle)
 
         val notAllowed = assertIs<Incoming.State>(event("stateMusicNotAllowed", events)).state
         assertTrue(notAllowed.music.running)
         assertFalse(notAllowed.music.allowed)
         assertNull(notAllowed.track)
+        assertNull(notAllowed.music.shuffle)
     }
 
     @Test
@@ -324,5 +336,7 @@ class FixtureTests {
         // A player state this build does not know is not taken for playing or for stopped.
         val other = assertIs<Incoming.State>(Messages.read("""{"type":"state","music":{"running":true,"allowed":true,"player":"rewinding"}}"""))
         assertEquals(Player.Other, other.state.music.player)
+        // A helper built before the state said Music's shuffle leaves it out, and that is not taken for off.
+        assertNull(other.state.music.shuffle)
     }
 }

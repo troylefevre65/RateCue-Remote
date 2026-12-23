@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -131,9 +132,9 @@ class StandInHelper(
     var knowsPlayNext = true
 
     /**
-     * False to answer as a helper built before Shuffle: `playShuffled` is then a request it does
-     * not know. The helper on the Hi-Fi Mac was such a one on Dec 22, 2026, when the app got its
-     * Shuffle button.
+     * False to answer as a helper built before Shuffle: `playShuffled` and `shuffle` are then
+     * requests it does not know, and its state does not say how Music's shuffle stands. The helper
+     * on the Hi-Fi Mac was such a one on Dec 22, 2026, when the app got its Shuffle button.
      */
     @Volatile
     var knowsShuffle = true
@@ -398,7 +399,7 @@ class StandInHelper(
         }
         client.handset = handset
         log("The handset \"${handset.name}\" said hello (${fields.text("app").orEmpty().take(40)}). ${clients.values.count { it.handset != null }} connected.")
-        val state = world.state()
+        val state = state()
         lastSaid = state
         reply(client, id) {
             put("helper", VERSION)
@@ -448,7 +449,7 @@ class StandInHelper(
 
     private fun handle(client: Client, id: Int, type: String, fields: JsonObject) {
         when (type) {
-            "state" -> reply(client, id) { put("state", world.state()) }
+            "state" -> reply(client, id) { put("state", state()) }
             "transport" -> {
                 val action = fields.text("action")
                 val position = fields.number("position")
@@ -540,6 +541,28 @@ class StandInHelper(
                 play(running, item)
             }
             "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+            "shuffle" -> {
+                if (!knowsShuffle) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                val on = (fields["on"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                if (on == null) {
+                    fail(client, id, "badRequest", "shuffle needs on, true or false.")
+                    return
+                }
+                val refusal = world.unasked()
+                if (refusal != null) {
+                    fail(client, id, refusal.code, refusal.message)
+                    return
+                }
+                // The setting and nothing else: what plays goes on. The helper has the request wait its turn
+                // behind a play sequence under way. Here it is set at once, and the sequence goes on.
+                world.shuffle = on
+                log("Music's shuffle was turned ${if (on) "on" else "off"}.")
+                reply(client, id)
+                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+            }
             "playShuffled" -> {
                 if (!knowsShuffle) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -558,7 +581,7 @@ class StandInHelper(
                 reply(client, id)
                 val mixed = Shelf.playlist(playlist.persistentId)?.tracks?.let(::shuffled)
                 if (!mixed.isNullOrEmpty()) log("Play $id: shuffled, in the order ${mixed.joinToString { "\"${it.title}\"" }}.")
-                direct(running, mixed)
+                direct(running, mixed, shuffled = true)
             }
             else -> fail(client, id, "badRequest", "The helper does not know the request \"${type.take(40)}\".")
         }
@@ -569,8 +592,10 @@ class StandInHelper(
      * answer is the whole of it: the track was taken, or why it was not. Nothing that plays is
      * stopped, and a play sequence under way is not ended.
      *
-     * This Music is made up, and has a place to put a track. How the helper has the real Music do
-     * it is not settled. The plan has the request, and the routes to try at a Mac.
+     * This Music is made up, and has a place to put a track. The helper has the real Music do it
+     * in Music's window: it has Music show the track and chooses Play Next from the menu of its
+     * row, which takes seconds and a permission of its own at the Mac. None of that is acted out
+     * here, and the answer comes at once.
      */
     private fun playNext(client: Client, id: Int, fields: JsonObject) {
         val item = chosen(fields["item"])
@@ -928,6 +953,8 @@ class StandInHelper(
                     if (item.trackId != null && !album.tracks[skips].streamable) {
                         return@step end(running, World.Refusal("notStreamable", "Apple Music does not stream \"${album.tracks[skips].title}\"."))
                     }
+                    // Every play keeps its order: a track is reached by skipping in the album's, which a shuffled Music does not keep.
+                    world.shuffle = false
                     open(running, album, skips, again = false)
                 }
             }
@@ -955,11 +982,15 @@ class StandInHelper(
      * Music is asked what there is to play before it is stopped, as the helper asks it since
      * Dec 22. With nothing to play the failure is the only event, Music is sent no command, and
      * what was playing goes on.
+     *
+     * Music's shuffle is set after that question and before the stop: on for a playlist asked for
+     * `shuffled`, and off for every other choice. With nothing to play it is left as it was.
      */
-    private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0) = step(running, lag) {
+    private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0, shuffled: Boolean = false) = step(running, lag) {
         world.unfit()?.let { return@step end(running, it) }
         if (lined == null) return@step end(running, World.Refusal("playFailed", "Music no longer has what was chosen."))
         if (lined.isEmpty()) return@step end(running, World.Refusal("playFailed", "That playlist has no tracks to play."))
+        world.shuffle = shuffled
         say(running, "starting")
         world.handOver(World.lined(lined), from)
         world.transport("play", null)
@@ -972,8 +1003,8 @@ class StandInHelper(
     /**
      * A playlist's tracks in an order made up for one playing, as Music is taken to line them up
      * with its shuffle on. That was not seen in Music: the plan has it for a trial at a Mac. Every
-     * other play here lines its tracks up in their own order, as a helper does that turns Music's
-     * shuffle off before any play that was not asked for shuffled.
+     * other play here lines its tracks up in their own order, as the helper has it, which turns
+     * Music's shuffle off before it plays what a `play` chose.
      *
      * The order made here is never the playlist's own where it has two tracks that differ, so
      * that a trial shows the difference. Music's may be the playlist's own by chance.
@@ -1066,9 +1097,12 @@ class StandInHelper(
         if (sequence === running) action()
     }
 
+    /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands. */
+    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle)
+
     /** Sends the state to every handset when a listener would see a difference. */
     private fun announce() {
-        val state = world.state()
+        val state = state()
         if (looksTheSame(state, lastSaid)) return
         lastSaid = state
         val event = JsonObject(state + ("type" to JsonPrimitive("state"))).toString()

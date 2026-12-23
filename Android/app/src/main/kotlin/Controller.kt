@@ -267,10 +267,13 @@ class Controller(private val context: Context) : Session.Listener {
 
     /**
      * True in a build made for trying the app out. Such a build says in the phone's own log what it
-     * did about pictures, and what it asked and said of a choice. It leaves out the name of what was
-     * chosen, and keeps the helper's own words as they came.
+     * did about pictures, what it asked and said of a choice, and how the helper says Music's shuffle
+     * stands. It leaves out the name of what was chosen, and keeps the helper's own words as they came.
      */
     private val chatty = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    /** What the phone's log last had of Music's shuffle, in such a build. Null for a helper that does not say it, and before any state. */
+    private var notedShuffle: Boolean? = null
 
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -896,6 +899,16 @@ class Controller(private val context: Context) : Session.Listener {
     override fun stateChanged(state: RemoteState?) {
         val had = hasMusic(this.state)
         this.state = state
+        if (chatty && state != null && state.music.shuffle != notedShuffle) {
+            notedShuffle = state.music.shuffle
+            val stands = when (state.music.shuffle) {
+                true -> "the helper says Music's shuffle is on"
+                false -> "the helper says Music's shuffle is off"
+                // Music was not read, or the helper was built before its state said it.
+                null -> "the helper does not say how Music's shuffle stands"
+            }
+            Log.d(TAG, "music: $stands")
+        }
         picture()
         if (!had && hasMusic(state)) musicIsBack()
         tell()
