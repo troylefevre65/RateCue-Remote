@@ -893,6 +893,17 @@ Not done:
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
 
+#### Ahead of M7: RateCue shows the helper and manages it
+
+The owner asked on Dec 22 whether RateCue should show the helper and manage it, and had it built the same day ([decision 17](#decisions-for-the-owner)). Until then the helper could be seen, paired with and stopped only from Terminal. The helper stays a program of its own, with its own LaunchAgent, its own permission from macOS and its own release. What it gains is a way for a program on the same Mac to ask it.
+
+- **The helper's own commands answer as JSON with `--json`:** `status`, `handsets`, `pair` and `forget`. [The protocol](PROTOCOL.md#on-the-helpers-own-mac) has each one's fields and how it ends. Without `--json` they say what they said before. `status --json` answers also when no helper runs, so that a stopped helper can be shown with the handsets it kept.
+- **RateCue's side is in RateCue's repository,** and in no release of RateCue yet. Its menu has a **RateCue Remote** row when the helper's app is on the Mac: whether the helper runs, its handsets, **Pair a Handset…** with the QR code in a window, **Remove Handset**, and stop, start and restart, which are `launchctl` on the helper's LaunchAgent as RateCue already does for other services. RateCue's command line has the same under `remote`.
+- **Each side says which answers it reads.** Every line carries `interface`, and RateCue manages only a helper whose number it knows. A helper built before this answers `--json` in sentences and acts on the rest of the command. RateCue shows such a helper as running or stopped, starts and stops it, and asks it nothing but `status`.
+- **The helper's 170 tests pass,** six of them new. Four hold the lines as written. Two run the command the package builds, in a home folder of its own, against a helper with a stand-in for Music: a pairing printed as it opens, a handset pairing by the typed code, the line that names it, the list, the status, a removal, and every command with no helper running.
+- **Asked of the helper on the Hi-Fi Mac, reading only:** `status --json` and `handsets --json`, from the new command, of the helper that runs there. That helper is not changed by this: the command asks it what it asked before, and prints the answer in another form.
+- **Not tried:** a pairing opened from RateCue's menu at the real helper, which takes this build installed on the Hi-Fi Mac and a RateCue with the row there. A pairing that runs out, through the command. The helper has no request that closes a pairing early, so closing RateCue's window leaves the pairing open for the rest of its two minutes.
+
 ### Later
 
 An iOS app. An album of the library played in order. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
@@ -933,6 +944,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Home:** a Home with albums, playlists and stations; an album of it opened, and played from its top and from one of its tracks; a line with no reference; a section with no title, and one with nothing the app can read; a kind the app does not know; a Home with nothing in it; the listener's leave not given at the Mac; the developer's token refused, and run out; Apple Music not answering; Music not open; a helper built before the request.
 - **Format:** RateCue not running; its status stale; each certainty level; lossy; Dolby Atmos; a next track; no device chosen; the device changing as the track begins, and in the middle of a track.
 - **RateCue undisturbed:** RateCue's own measures with the helper running and with it stopped, over the same listening.
+- **At the Mac, for RateCue:** each command with `--json`, with a helper running and with none; a pairing that a handset takes, one that runs out, and one whose command is stopped; a helper older and one newer than the RateCue that asks it.
 - **Security:** no token; a wrong token; a removed handset; a second handset; a pairing code used twice, late, and guessed; a connection from another network; the Mac's own token used from another device; a helper that presents another certificate.
 - **Recovery:** the helper restarted; Music restarted; Music just opened; the Mac asleep and awake; the phone asleep and awake; Wi-Fi lost and back; the power cut with the helper running.
 
@@ -974,6 +986,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 14 | A search of Apple Music for artists, and an artist's albums | After M6. Until then "More by this artist" searches Apple Music's albums for the artist's name. |
 | 15 | Pictures in the lists, and for a track Music has no picture for, from Apple's image host | Not until the owner says the helper may contact that host. The specification has it contact handsets and the search service, and nothing else. |
 | 16 | Apple Music's Home page in the app. The owner asked for it on Dec 22 | Not built. The page itself takes Apple's developer program, MusicKit in the helper and the listener's account sent to Apple by the helper. The albums, songs and playlists most played in the store's country take one more host and no account. Until the owner says which, the Apple Music list opens on its search. |
+| 17 | Whether RateCue shows the helper and manages it. The owner asked on Dec 22 | **Decided on Dec 22:** yes. RateCue's menu shows the helper, pairs and removes handsets, and starts and stops it, [through the helper's own commands](#ahead-of-m7-ratecue-shows-the-helper-and-manages-it). The helper stays a program of its own. |
 
 The rest can wait for the milestone that needs them.
 
@@ -982,6 +995,7 @@ The rest can wait for the milestone that needs them.
 - **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
 - **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
+- **For RateCue's menu:** this helper installed on the Hi-Fi Mac, and a RateCue with the **RateCue Remote** row there. Each is the owner's to ask for.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
 - **For Play next:** the owner's word on [the route the helper's half takes](#play-next), which changes the specification. Then, on the Hi-Fi Mac, where the helper with Play Next is installed since Dec 22: the permission for Music's window given to the helper, and a track put next from the phone with something playing. The build with Play next is on the phone since Dec 22, and the owner has tapped the choice there, against the helper that was there before. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.
 - **For Shuffle:** the owner's word on the helper turning Music's shuffle off before every play that was not asked for shuffled, which [the helper's half](#shuffle-for-a-playlist) does. A session at the Hi-Fi Mac to try what Music does with a playlist played while its shuffle is on. The helper with the request is installed there since Dec 22. Then a playlist shuffled from the phone, which has the build with the button since Dec 22. That plays on the Hi-Fi and so is the owner's to do.

@@ -24,7 +24,10 @@ enum HelperMain {
           status              Say whether the helper is running, and how it is reached.
           --version           Print the version.
 
-        `pair`, `handsets`, `forget` and `status` talk to the running helper from this Mac. The helper
+        `pair`, `handsets`, `forget` and `status` talk to the running helper from this Mac. With --json
+        each prints what it has to say as JSON, one object on a line, for a program that shows the
+        helper and manages it, as RateCue does: `pair --json` prints the pairing when it opens and how
+        it ended when it ends. The helper
         keeps its certificate, its list of handsets and its port in a folder only this account can
         read. It needs Music running and macOS's consent to control it, which macOS asks for once.
         """
@@ -32,6 +35,8 @@ enum HelperMain {
     /// Kept for as long as the helper runs.
     nonisolated(unsafe) static var runtime: HelperRuntime?
     nonisolated(unsafe) static var signals: [DispatchSourceSignal] = []
+    /// True when a command of the person at the Mac was asked to answer as JSON.
+    nonisolated(unsafe) static var json = false
 
     static func main() {
         // Each line is written as it is printed, also when the output goes to a file or a pipe.
@@ -39,6 +44,7 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
+        if ["pair", "handsets", "forget", "status"].contains(command ?? "") { json = flag("--json", in: &arguments) }
         do {
             switch command {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
@@ -60,6 +66,10 @@ enum HelperMain {
             default: print(usage)
             }
         } catch {
+            if json {
+                print(AtTheMac.problem("\(error)"))
+                exit(1)
+            }
             log("\(error)")
             // The log is a file once the helper runs. Whoever started it by hand is told here as well.
             if logFile != nil, isatty(STDERR_FILENO) == 0 { FileHandle.standardError.write(Data("\(error)\n".utf8)) }
@@ -155,6 +165,11 @@ enum HelperMain {
         let client = try local()
         defer { client.close() }
         let opened = try client.request(["type": "pairingOpen"])
+        if json {
+            print(AtTheMac.pairing(opened))
+            try awaitPairing(client)
+            return
+        }
         let code = opened["code"] as? String ?? "?"
         let check = opened["check"] as? String ?? "?"
         print("A pairing is open for \(opened["seconds"] ?? 120) seconds, for one handset.\n")
@@ -167,16 +182,21 @@ enum HelperMain {
         }
         print("Or type this code on the handset:  \(code)")
         print("A handset that pairs by the typed code shows a check number. It must read:  \(check)\n")
+        try awaitPairing(client)
+    }
 
+    /// Asks once a second how the pairing stands, until a handset has paired or it has run out, and
+    /// says which. It ends the program with 2 when no handset paired.
+    static func awaitPairing(_ client: RemoteClient) throws {
         while true {
             Thread.sleep(forTimeInterval: 1)
             let state = try client.request(["type": "pairingState"])
             if let paired = state["paired"] as? [String: Any] {
-                print("Paired: \(paired["name"] ?? "a handset") (\(paired["id"] ?? "?")).")
+                print(json ? AtTheMac.paired(paired) : "Paired: \(paired["name"] ?? "a handset") (\(paired["id"] ?? "?")).")
                 return
             }
             if state["open"] as? Bool != true {
-                print("The pairing closed with no handset paired.")
+                print(json ? AtTheMac.closed : "The pairing closed with no handset paired.")
                 exit(2)
             }
         }
@@ -186,6 +206,10 @@ enum HelperMain {
         let client = try local()
         defer { client.close() }
         let list = try client.request(["type": "handsets"])["handsets"] as? [[String: Any]] ?? []
+        if json {
+            print(AtTheMac.handsets(list))
+            return
+        }
         if list.isEmpty { print("No handset is paired.") }
         for handset in list {
             let connected = handset["connected"] as? Bool == true ? ", connected now" : ""
@@ -198,11 +222,19 @@ enum HelperMain {
         let client = try local()
         defer { client.close() }
         try client.request(["type": "forget", "handset": id])
-        print("Removed \(id). Its token no longer works.")
+        print(json ? AtTheMac.removed(id) : "Removed \(id). Its token no longer works.")
     }
 
     static func status() {
-        guard HelperFile.isRunning(), let file = try? HelperFile.read() else {
+        let running = HelperFile.isRunning() ? try? HelperFile.read() : nil
+        if json {
+            print(AtTheMac.status(
+                version: RemoteServer.helperVersion, running: running.map { ($0.processIdentifier, $0.port) },
+                handsets: HandsetFile.read().handsets.count
+            ))
+            return
+        }
+        guard let file = running else {
             print("No helper is running on this Mac.")
             return
         }
