@@ -959,6 +959,54 @@ class LinkTests {
     }
 
     @Test
+    fun aShuffledPlaylistGoesOnByItselfAndTheLogHasWhatAHandsetAsked() {
+        // The stand-in's clock, which the test moves on. A track that ends by itself is one the clock has run past.
+        val ahead = java.util.concurrent.atomic.AtomicLong()
+        val helper = helper(clock = { System.currentTimeMillis() + ahead.get() })
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun asked() = said.filter { it.startsWith("A handset asked") }
+        fun runOut() {
+            // The length of the track that plays lands the clock as far into the next one.
+            val length = assertNotNull(remote.state?.track?.duration)
+            ahead.addAndGet((length * 1000).toLong())
+        }
+
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item, shuffled = true).last().stage)
+        val mixed = helper.change { songs.map { it.title } }
+        remote.await("the first of the made-up order should be playing") { remote.state?.track?.title == mixed[0] }
+
+        // Two tracks end by themselves, one after the other. Music goes on in the order it made and
+        // its shuffle stays on. The handset is told, and has asked for nothing.
+        runOut()
+        remote.await("the second of the order should follow by itself") { remote.state?.track?.title == mixed[1] }
+        runOut()
+        remote.await("and the third after it") { remote.state?.track?.title == mixed[2] }
+        assertEquals(true, remote.state?.music?.shuffle)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+        assertEquals(emptyList(), asked())
+
+        // A skip is asked for, and the log has it. So a log without such a line is one with nothing asked.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("a skip should go to the fourth") { remote.state?.track?.title == mixed[3] }
+        assertEquals(listOf("A handset asked for next."), asked())
+
+        // A new position and the volume are in it too, and so is what was refused, with why.
+        assertIs<Outcome.Done>(remote.ask(Request.Seek(30.0)))
+        assertEquals(Errors.VOLUME_LOCKED, assertIs<Outcome.Refused>(remote.ask(Request.MusicVolume(70))).error.code)
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, assertIs<Outcome.Refused>(remote.ask(Request.Transport(TransportAction.Next))).error.code)
+        assertEquals(
+            listOf(
+                "A handset asked for seek to 30.0 s.",
+                "A handset asked for Music's volume at 70, and was refused: volumeLocked.",
+                "A handset asked for next, and was refused: musicNotRunning.",
+            ),
+            asked().drop(1),
+        )
+    }
+
+    @Test
     fun whatCannotBePlayedShuffledIsRefusedInWordsAndMusicIsLeftAsItWas() {
         val helper = helper()
         val remote = connected(helper)

@@ -464,6 +464,10 @@ class StandInHelper(
                 // A transport command ends a play sequence that is under way, as a new choice does.
                 replace()
                 val refusal = world.transport(action, position)
+                // Said in the log, with the volume below, so that the log has everything a handset
+                // asked that changes what Music does. A trial then shows what the app sent, and
+                // that it sent nothing: when a track ends by itself, for one.
+                log("A handset asked for $action${position?.let { " to $it s" }.orEmpty()}${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
                 thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
             }
@@ -474,6 +478,7 @@ class StandInHelper(
                     return
                 }
                 val refusal = world.setVolume(percent)
+                log("A handset asked for Music's volume at $percent${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
                 thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
             }
