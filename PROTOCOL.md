@@ -105,7 +105,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
 | `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. |
 | `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
-| `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. Results carry no picture yet. |
+| `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. For a track that has just begun, the answer comes when the track is five seconds in. [The picture](#the-picture) has the rest. Results carry no picture yet. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
@@ -170,6 +170,15 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **An artist, an album, a genre or a composer is not played.** `play` with a `librarySet` reference is answered `badRequest`. Music's scripting plays a track or a playlist and has no command for anything between, and a playlist made for the purpose would change the library, which the product never does.
 
 **Music is asked before it is stopped.** The sequence for a choice from the library, which is a `library`, `playlist` or `playlistTrack` reference, begins with a stop. Before the stop the helper asks Music how many tracks there are to play. A playlist with no tracks fails with `playFailed`, "That playlist has no tracks to play." A track or a playlist that Music no longer has fails with `playFailed`, "Music no longer has what was chosen." In both the `failed` event is the only one, Music was sent no command, and what was playing goes on. Until Dec 22, 2026 the stop went out first, and what was playing ended with nothing to follow it.
+
+### The picture
+
+`artwork` gives the picture Music holds for the track that plays, under the `ref` the state names it by.
+
+- **Music is asked for it only when the track is five seconds in,** and not within two seconds of the track's end. Asked for the picture of a track it had only just begun, Music stopped answering every program for a minute, twice on the Hi-Fi Mac. [The plan](PLAN.md#hardening-for-a-mac-with-nobody-at-it) has what was seen.
+- **A request that comes sooner is kept, and answered when the track is that far in.** A handset asks for a new track's picture the moment the state names it. It has the picture some five seconds into the track, in the one answer. A request is kept eight seconds at most, and only while the track goes on playing. So an answer to `artwork` may take eight seconds where it took under one.
+- **Otherwise the answer is `badRequest`, "There is no picture for that."** That is for a `ref` that is not the playing track's, a track that is paused or stays at its start, one about to end, one Music has no picture for, and a request that would be kept longer than eight seconds. The words are the same for each. The helper's log says which it was, once for each track and reason. A handset that asks again later has the picture then, if Music has one.
+- **While Music is not answering** the answer is `musicTimeout` at once, as for every request that goes to Music.
 
 ### Shuffle
 

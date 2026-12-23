@@ -22,8 +22,9 @@ public final class HelperRuntime: RemoteBackend {
         public var pacing: any Pacing
         public var rateCue: () -> RateCueStatus?
         public var catalog: any CatalogSearching
-        /// The picture of the current track as Music holds it, with the track's database identifier.
-        public var artwork: () throws -> (databaseID: Int, data: Data)?
+        /// The picture Music holds for its current track, when that is the track with this database
+        /// identifier, or why there is none.
+        public var artwork: (_ databaseID: Int) throws -> PictureTiming.Answer
         public var country = "us"
         public var clock: () -> Date = { Date() }
         /// The longest a client that has said hello waits for a fresh look at Music. After it the
@@ -42,10 +43,16 @@ public final class HelperRuntime: RemoteBackend {
         /// asked for shuffled plays in its order. False to leave Music's shuffle as the listener has
         /// it. It undoes a shuffle turned on at the Mac, and is the owner's to say: the plan has it.
         public var playTurnsShuffleOff = true
+        /// How far into a track Music is before it is asked for the track's picture, in seconds.
+        /// Asked sooner, Music has stopped answering everyone for a minute: `PictureTiming` has it.
+        public var pictureAfter = PictureTiming.after
+        /// The longest a request for a picture is kept while its track comes that far. A handset
+        /// gives an answer 13 seconds.
+        public var pictureKeptFor = 8.0
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
-            catalog: any CatalogSearching, artwork: @escaping () throws -> (databaseID: Int, data: Data)?
+            catalog: any CatalogSearching, artwork: @escaping (_ databaseID: Int) throws -> PictureTiming.Answer
         ) {
             self.music = music
             self.pacing = pacing
@@ -308,14 +315,84 @@ public final class HelperRuntime: RemoteBackend {
                 putNext(nil)
             }
         case let .artwork(ref, size):
-            onMusic(id, reply) {
-                guard let picture = try self.music.timed("the picture", { try self.parts.artwork() }), ref == "track-\(picture.databaseID)",
-                      let jpeg = ArtworkScaler.jpeg(from: picture.data, side: size) else {
-                    throw RemoteError(.badRequest, "There is no picture for that.")
+            picture(ref, size: size, id: id, reply, since: Clocks.continuous(), lastAt: nil)
+        }
+    }
+
+    // MARK: The picture
+
+    /// Added to the wait for a track to be far enough in, so that the look after it finds it so.
+    static let pictureSlack = 0.3
+
+    /// Answers a request for the picture of the track `ref` names. From any queue.
+    ///
+    /// Music is looked at first, and asked for the picture only when the track is the one named,
+    /// is `pictureAfter` seconds in and is not about to end. `PictureTiming` has why. A handset
+    /// asks for a new track's picture the moment the state names it, so a request that comes too
+    /// soon is kept and has its turn again when the track is far enough in. It is kept while the
+    /// track goes on playing, and no longer than `pictureKeptFor` from `since`, when it came.
+    /// `lastAt` is how far in the track was when the request was last kept.
+    ///
+    /// The client is told "There is no picture for that." whatever the reason. The helper's log has
+    /// the reason, once for each track and reason, since a handset asks again while it has no picture.
+    private func picture(_ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void, since: Double, lastAt: Double?) {
+        onMusicOrLater(id, reply) {
+            let now = try self.music.nowPlaying()
+            guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
+                throw self.noPicture(ref, "Music is on another track, or on none")
+            }
+            let position = now.position ?? 0
+            let whereItIs = String(format: "%.1f seconds in", position)
+            switch PictureTiming.verdict(position: now.position, duration: track.duration, after: self.parts.pictureAfter) {
+            case .ask:
+                switch try self.music.timed("the picture", { try self.parts.artwork(track.databaseID) }) {
+                case let .picture(data):
+                    guard let jpeg = ArtworkScaler.jpeg(from: data, side: size) else {
+                        throw self.noPicture(ref, "what Music gave, \(data.count) bytes, could not be read as a picture")
+                    }
+                    return ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]
+                case .none: throw self.noPicture(ref, "Music has none for it")
+                case .otherTrack: throw self.noPicture(ref, "Music went on to another track as it was asked")
+                case let .failed(number): throw self.noPicture(ref, "Music answered with its error \(number)")
                 }
-                return ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]
+            case let .wait(seconds):
+                let wait = seconds + Self.pictureSlack
+                // A track that is not moving comes no further in, however long the request is kept.
+                guard now.state == .playing else {
+                    throw self.noPicture(ref, "its track is \(now.state.rawValue), \(whereItIs), and Music is not asked that soon")
+                }
+                guard position > lastAt ?? -1 else {
+                    throw self.noPicture(ref, "its track has stayed \(whereItIs), and Music is not asked that soon")
+                }
+                guard Clocks.continuous() - since + wait <= self.parts.pictureKeptFor else {
+                    throw self.noPicture(ref, "its track is \(whereItIs), and the request would have waited too long")
+                }
+                self.musicQueue.asyncAfter(deadline: .now() + wait) {
+                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position)
+                }
+                return nil
+            case .ending:
+                throw self.noPicture(ref, "its track is about to end")
             }
         }
+    }
+
+    /// The last picture not given that the log has, by its track and the reason. On the Music queue.
+    private var lastPictureNotGiven = ""
+
+    /// What a client is told when there is no picture to give, with `why` written to the log. On
+    /// the Music queue.
+    private func noPicture(_ ref: String, _ why: String) -> RemoteError {
+        // Numbers are left out of what is compared, so that a track asked about again a few
+        // seconds further in is not written again.
+        let mark = ref + "|" + why.filter { !$0.isNumber }
+        if mark != lastPictureNotGiven {
+            lastPictureNotGiven = mark
+            // The name is the client's own text. It is written only when it is a track's.
+            let name = PictureTiming.databaseID(inRef: ref).map { "track-\($0)" } ?? "a name that is no track's"
+            log("No picture was given for \(name): \(why).")
+        }
+        return RemoteError(.badRequest, "There is no picture for that.")
     }
 
     // MARK: Playing
@@ -424,6 +501,14 @@ public final class HelperRuntime: RemoteBackend {
     private func onMusic(
         _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, _ work: @escaping () throws -> [String: Any]
     ) {
+        onMusicOrLater(id, reply, command: command) { try work() }
+    }
+
+    /// The same, for work that may keep the request and answer it later. It then returns nil, and
+    /// the client is told nothing here.
+    private func onMusicOrLater(
+        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, _ work: @escaping () throws -> [String: Any]?
+    ) {
         let asked = Clocks.continuous()
         // A Music that is not answering is known here already, and the client is told at once. Its
         // turn in the queue would come only when the question now waiting on Music has run out.
@@ -442,7 +527,8 @@ public final class HelperRuntime: RemoteBackend {
                 return
             }
             do {
-                reply(Messages.reply(id: id, try work()))
+                guard let answer = try work() else { return }
+                reply(Messages.reply(id: id, answer))
             } catch let error as RemoteError {
                 reply(Messages.failure(id: id, error))
             } catch let error as MusicError {

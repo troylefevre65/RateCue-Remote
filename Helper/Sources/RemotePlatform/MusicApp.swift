@@ -221,14 +221,24 @@ public final class MusicApp: MusicControlling {
 
     // MARK: What only the helper and the trials read
 
-    /// The picture Music has for its current track, as Music holds it, with that track's database
-    /// identifier. Nil when the track has none.
-    public func currentArtwork() throws -> (databaseID: Int, data: Data)? {
-        let reply = try call("currentartwork")
-        guard reply.numberOfItems == 2, let id = reply.atIndex(1)?.int32Value, let data = reply.atIndex(2)?.data, !data.isEmpty else {
-            return nil
+    /// The picture Music has for its current track, as Music holds it, when that track is the one
+    /// with this database identifier. Otherwise why there is none: Music is on another track by
+    /// now, the track has no picture, or Music gave an error of its own.
+    ///
+    /// Music is not to be asked this of a track it has only just begun: it stops answering everyone
+    /// for a minute. `PictureTiming` has what was seen and says when to ask. The identifier is
+    /// checked in the script itself, in the moment before the picture is asked for, so that a
+    /// track that has begun since the caller looked is not asked about.
+    public func artwork(ofTrack databaseID: Int) throws -> PictureTiming.Answer {
+        let reply = try call("currentartwork", [.init(int32: Int32(truncatingIfNeeded: databaseID))])
+        switch reply.atIndex(1)?.stringValue {
+        case "picture":
+            guard let data = reply.atIndex(2)?.data, !data.isEmpty else { return .none }
+            return .picture(data)
+        case "other": return .otherTrack
+        case "failed": return .failed(Int(reply.atIndex(2)?.int32Value ?? 0))
+        default: return .none
         }
-        return (Int(id), data)
     }
 
     public struct LibraryCounts: Codable, Equatable, Sendable {
@@ -553,17 +563,18 @@ public final class MusicApp: MusicControlling {
             end tell
         end playplaylisttrack
 
-        on currentartwork()
+        on currentartwork(theID)
             ensure()
             tell application "Music"
                 with timeout of 10 seconds
                     try
                         set t to current track
-                        if (count of artworks of t) is 0 then return {}
-                        return {database ID of t, raw data of artwork 1 of t}
+                        if (database ID of t) is not theID then return {"other"}
+                        if (count of artworks of t) is 0 then return {"none"}
+                        return {"picture", raw data of artwork 1 of t}
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                        return {}
+                        return {"failed", theNumber}
                     end try
                 end timeout
             end tell
