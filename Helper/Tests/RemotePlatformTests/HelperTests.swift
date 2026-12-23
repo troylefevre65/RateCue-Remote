@@ -75,7 +75,8 @@ final class Rig {
 
     init(
         handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
-        libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil
+        libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
+        pictureAfter: Double = 0, pictureKeptFor: Double? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -97,8 +98,13 @@ final class Rig {
         let music = self.music
         var parts = HelperRuntime.Parts(
             music: music, pacing: music, rateCue: { nil }, catalog: catalog,
-            artwork: { try music.nowPlaying().track.map { ($0.databaseID, Rig.png) } }
+            artwork: { try music.artwork(ofTrack: $0) }
         )
+        music.picture = Rig.png
+        // This Music has a track's picture from its first moment, unless a test says how far in
+        // a track must be, as the helper does for Music itself.
+        parts.pictureAfter = pictureAfter
+        if let pictureKeptFor { parts.pictureKeptFor = pictureKeptFor }
         if let helloWithin { parts.helloWithin = helloWithin }
         if let commandWithin { parts.commandWithin = commandWithin }
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
@@ -301,6 +307,156 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(picture["mime"] as? String == "image/jpeg")
         #expect(Data(base64Encoded: picture["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true)
         #expect(code { try client.request(["type": "artwork", "ref": "track-0"]) } == "badRequest")
+    }
+
+    // MARK: The picture
+
+    /// The name the state gives the playing track's picture.
+    private func pictureRef(on client: RemoteClient) throws -> String {
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        return try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+    }
+
+    /// How far in the track was each time the rig's Music was asked for its picture.
+    private func askedAt(_ rig: Rig) -> [Double] {
+        rig.musicQueue.sync { rig.music.picturesAskedAt }
+    }
+
+    /// Has what the helper writes to its log about pictures kept, and gives a way to read it.
+    private func picturesLog(_ rig: Rig) -> () -> [String] {
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        return { rig.serverQueue.sync { log.filter { $0.hasPrefix("No picture was given for ") } } }
+    }
+
+    private func isJPEG(_ reply: [String: Any]) -> Bool {
+        Data(base64Encoded: reply["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true
+    }
+
+    @Test func thePictureOfATrackWellUnderWayIsAskedForAtOnce() throws {
+        let rig = try Rig(pictureAfter: 5)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": try pictureRef(on: client), "size": 64])))
+        #expect(Date().timeIntervalSince(began) < 2)
+        let asked = askedAt(rig)
+        #expect(asked.count == 1)
+        #expect(asked.first ?? 0 >= 60)
+    }
+
+    /// A handset asks for a new track's picture the moment the state names it. Music, asked then,
+    /// stopped answering everyone for a minute, twice on the Hi-Fi Mac.
+    @Test func thePictureOfATrackJustBegunIsKeptUntilTheTrackIsFarEnoughIn() throws {
+        let rig = try Rig(pictureAfter: 0.8)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 0, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // Music was asked for the picture once, and not before the track was that far in.
+        let asked = askedAt(rig)
+        #expect(asked.count == 1)
+        #expect(asked.first ?? 0 >= 0.8)
+    }
+
+    @Test func aPictureKeptForATrackThatIsLeftIsNotAskedOfMusic() throws {
+        let rig = try Rig(pictureAfter: 1.5)
+        defer { rig.stop() }
+        let album = try #require(rig.music.albums.values.first)
+        rig.music.begin(album, at: 0, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        // The next track begins while the request is kept. Its picture is not the one asked for,
+        // and it has only just begun itself.
+        rig.musicQueue.asyncAfter(deadline: .now() + 0.4) { rig.music.begin(album, track: 1, at: 0, length: 300) }
+        let log = picturesLog(rig)
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+        #expect(log() == ["No picture was given for \(ref): Music is on another track, or on none."])
+    }
+
+    @Test func thePictureOfATrackThatIsPausedAtItsStartIsNotWaitedFor() throws {
+        let rig = try Rig(pictureAfter: 5)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 1, length: 300, state: .paused)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let log = picturesLog(rig)
+        let began = Date()
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(askedAt(rig).isEmpty)
+        // A handset asks again while it has no picture. The log has the reason once.
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(log() == ["No picture was given for \(ref): its track is paused, 1.0 seconds in, and Music is not asked that soon."])
+    }
+
+    /// Music says "playing" before a stream has begun, with the position still at its start.
+    @Test func thePictureOfATrackThatDoesNotGetGoingIsGivenUp() throws {
+        let rig = try Rig(pictureAfter: 0.6)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 0, length: 300, moving: false)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        // Kept once, for the track to come far enough in. It has come no further, and is not kept again.
+        let log = picturesLog(rig)
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+        #expect(log() == ["No picture was given for \(ref): its track has stayed 0.0 seconds in, and Music is not asked that soon."])
+    }
+
+    @Test func thePictureOfATrackAboutToEndIsNotAskedFor() throws {
+        let rig = try Rig(pictureAfter: 5)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 299, length: 300, moving: false)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let log = picturesLog(rig)
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+        #expect(log() == ["No picture was given for \(ref): its track is about to end."])
+    }
+
+    @Test func aTrackWithNoPictureIsSaidToHaveNoneAndTheLogSaysSo() throws {
+        let rig = try Rig(pictureAfter: 5)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 60, length: 300, moving: false)
+        rig.music.picture = nil
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let log = picturesLog(rig)
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(askedAt(rig) == [60])
+        // A name that is no track's is not written as it came.
+        #expect(code { try client.request(["type": "artwork", "ref": "anything at all", "size": 64]) } == "badRequest")
+        #expect(log() == [
+            "No picture was given for \(ref): Music has none for it.",
+            "No picture was given for a name that is no track's: Music is on another track, or on none."
+        ])
+    }
+
+    @Test func aPictureThatWouldKeepTheHandsetTooLongIsNotWaitedFor() throws {
+        let rig = try Rig(pictureAfter: 5, pictureKeptFor: 1)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 0.2, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let log = picturesLog(rig)
+        let began = Date()
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(Date().timeIntervalSince(began) < 1)
+        #expect(askedAt(rig).isEmpty)
+        #expect(log().first?.hasSuffix("seconds in, and the request would have waited too long.") == true)
     }
 
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {

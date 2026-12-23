@@ -80,6 +80,10 @@ public final class FakeMusic: MusicControlling, Pacing {
     }
     private let asked = NSLock()
     private var questions = 0
+    /// The picture this Music gives for the track it plays. Nil for a Music whose tracks have none.
+    public var picture: Data?
+    /// How far in the playing track was, in seconds, each time this Music was asked for its picture.
+    public private(set) var picturesAskedAt: [Double] = []
 
     // What it is doing.
     public private(set) var clock = 0.0
@@ -96,7 +100,13 @@ public final class FakeMusic: MusicControlling, Pacing {
     public private(set) var commands: [String] = []
     /// The album `play` starts: the one on the page Music shows.
     public var shown: Album?
-    private var current: (album: Album, index: Int, since: Double, persistentID: String, catalog: Bool)?
+    private var current: (album: Album, index: Int, since: Double, persistentID: String, catalog: Bool)? {
+        // Any other change of track ends what `begin` set.
+        didSet { began = nil }
+    }
+    /// Set by `begin`: where the track was when it began here, the real time then when it goes on
+    /// from there by itself, and how long the track is.
+    private var began: (at: Double, real: Double?, length: Double?)?
     private var skipCommands = 0
     private var pending: [(at: Double, change: () -> Void)] = []
 
@@ -107,6 +117,40 @@ public final class FakeMusic: MusicControlling, Pacing {
         shown = album
         state = .playing
         current = (album, 0, clock - 60, "", true)
+    }
+
+    /// Has this Music on track `index` of `album`, `position` seconds in, as when a track has only
+    /// just begun. With `moving` the track goes on from there with the real clock and not with this
+    /// one's, as a track does while the helper keeps a request waiting for it. `length` is how long
+    /// the track is. Another change of track ends it.
+    public func begin(_ album: Album, track index: Int = 0, at position: Double, length: Double? = nil, moving: Bool = true, state: PlayerState = .playing) {
+        shown = album
+        self.state = state
+        current = (album, index, clock, "", true)
+        began = (position, moving && state == .playing ? ProcessInfo.processInfo.systemUptime : nil, length)
+    }
+
+    /// What is playing, with nothing noted and nothing held.
+    private func playing() -> NowPlaying {
+        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle) }
+        var position = state == .playing ? max(0, clock - current.since - buffering) : 0
+        if let began { position = began.at + (began.real.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0) }
+        let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
+        return NowPlaying(state: state, position: position, track: TrackInfo(
+            title: current.album.tracks[current.index], artist: "", album: current.album.title, duration: began?.length,
+            databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
+            fromCatalog: current.catalog
+        ), volume: volume, shuffle: shuffle)
+    }
+
+    /// The picture of the playing track, as `MusicApp.artwork(ofTrack:)` gives it. Music is not asked
+    /// for a picture when the track that plays is another than the one asked about.
+    public func artwork(ofTrack databaseID: Int) throws -> PictureTiming.Answer {
+        if let fails { throw fails }
+        let now = playing()
+        guard let track = now.track, track.databaseID == databaseID else { return .otherTrack }
+        picturesAskedAt.append(now.position ?? 0)
+        return picture.map { .picture($0) } ?? .none
     }
 
     // MARK: Pacing
@@ -138,14 +182,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             throw MusicError.timedOut
         }
         if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffle) }
-        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle) }
-        let position = state == .playing ? max(0, clock - current.since - buffering) : 0
-        let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
-        return NowPlaying(state: state, position: position, track: TrackInfo(
-            title: current.album.tracks[current.index], artist: "", album: current.album.title,
-            databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
-            fromCatalog: current.catalog
-        ), volume: volume, shuffle: shuffle)
+        return playing()
     }
 
     public func openLocation(_ link: MusicLink) throws {

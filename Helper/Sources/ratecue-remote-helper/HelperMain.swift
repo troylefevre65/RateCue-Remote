@@ -101,7 +101,7 @@ enum HelperMain {
         let reader = RateCueStatusReader()
         var parts = HelperRuntime.Parts(
             music: music, pacing: RealPacing(), rateCue: { reader.read() },
-            catalog: try SearchService(country: country), artwork: { try music.currentArtwork() }
+            catalog: try SearchService(country: country), artwork: { try music.artwork(ofTrack: $0) }
         )
         parts.country = country
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)

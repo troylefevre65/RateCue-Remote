@@ -24,6 +24,7 @@ enum Direct {
         case "library": try library(&arguments)
         case "playlist": try playlist(&arguments)
         case "look": try look(arguments)
+        case "picture": try picture()
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
         }
     }
@@ -39,6 +40,36 @@ enum Direct {
         print("Music's volume: \(playing.volume.map(String.init) ?? "not read")")
         print("Music's shuffle: \(playing.shuffle.map { $0 ? "on" : "off" } ?? "not read")")
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
+    }
+
+    /// Asks Music for the picture of its track as the helper does: a look first, and the picture only
+    /// when the track is far enough in and not about to end. It names the track by its number alone.
+    static func picture() throws {
+        let music = MusicApp()
+        let playing = try music.nowPlaying()
+        guard let track = playing.track else {
+            print("\(playing.state.rawValue): no current track, and Music was not asked for a picture")
+            return
+        }
+        let length = track.duration.map { String(format: " of %.1f", $0) } ?? ""
+        let whereItIs = "track-\(track.databaseID), \(playing.state.rawValue), " + String(format: "%.1f s in", playing.position ?? 0) + length
+        switch PictureTiming.verdict(position: playing.position, duration: track.duration) {
+        case let .wait(seconds):
+            print(whereItIs + String(format: ": too soon by %.1f s, and Music was not asked for the picture", seconds))
+        case .ending:
+            print("\(whereItIs): about to end, and Music was not asked for the picture")
+        case .ask:
+            let began = ProcessInfo.processInfo.systemUptime
+            let answer = try music.artwork(ofTrack: track.databaseID)
+            let took = String(format: "%.2f s", ProcessInfo.processInfo.systemUptime - began)
+            let gave = switch answer {
+            case let .picture(data): "gave a picture of \(data.count) bytes"
+            case .none: "has no picture for it"
+            case .otherTrack: "had gone on to another track, and was not asked for the picture"
+            case let .failed(number): "answered with its error \(number)"
+            }
+            print("\(whereItIs): asked, and Music \(gave) in \(took)")
+        }
     }
 
     static func search(_ arguments: inout [String], country: String) throws {
