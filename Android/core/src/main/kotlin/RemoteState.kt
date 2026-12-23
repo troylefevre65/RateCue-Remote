@@ -50,6 +50,11 @@ data class RemoteState(
         val allowed: Boolean,
         val player: Player,
         val volume: Int?,
+        /**
+         * Music's own shuffle, on or off: a setting that stays as it was last set. Null when Music
+         * was not read, and from a helper built before the state said it. Null is not off.
+         */
+        val shuffle: Boolean? = null,
     )
 
     data class Track(
@@ -113,6 +118,7 @@ data class RemoteState(
                         else -> Player.Other
                     },
                     volume = music.whole("volume"),
+                    shuffle = music.flag("shuffle"),
                 ),
                 track = fields.part("track")?.let(::track),
                 format = fields.part("format")?.let(::format) ?: noFormat,

@@ -42,6 +42,7 @@ Commands, one a line:
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
+  shuffle on|off    set Music's own shuffle, as a person at the Mac would
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   pictures on|off   whether Music has a picture for the track
@@ -164,6 +165,10 @@ private class Console(
                 "volume" -> {
                     val percent = argument?.toIntOrNull()?.takeIf { it in 0..100 } ?: return say("volume needs a number from 0 to 100.")
                     helper.change { volume = percent }
+                }
+                "shuffle" -> {
+                    val on = flag(argument) ?: return say("shuffle takes on or off.")
+                    helper.change { shuffle = on }
                 }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
@@ -319,6 +324,7 @@ private class Console(
                 else -> "Music is ${music?.word("player")}, volume ${music?.word("volume") ?: "unknown"}"
             },
         )
+        if (music?.word("shuffle") == "true") line.append(", shuffle on")
         if (track != null) {
             val position = (track["position"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
             line.append(" | \"${track.word("title")}\" at ${position.toInt() / 60}:${(position.toInt() % 60).toString().padStart(2, '0')}")

@@ -88,10 +88,10 @@ sealed class Request {
     /**
      * Has one track play after the one that plays, with what Music was on going on after it. The
      * reference is a song's, handed back unchanged. The answer is the whole of it: the helper has
-     * taken the track, or says why it cannot.
+     * taken the track, or says why it cannot. It comes when Music has taken the track, which is
+     * seconds after the request, and no event follows it.
      *
-     * The protocol as written does not have it yet. The plan has it as what the app asks of the
-     * helper, and a helper built before it answers that it does not know the request.
+     * A helper built before the request answers that it does not know it.
      */
     data class PlayNext(val item: ItemReference) : Request()
 
@@ -99,12 +99,20 @@ sealed class Request {
      * Plays a playlist in an order Music makes up for the one playing, and not in the playlist's
      * own. The reference is a playlist's, handed back unchanged. It is answered as `play` is: the
      * helper accepts it at once, and what becomes of it follows in `play` events that name this
-     * request.
+     * request. Music's shuffle is then on. The helper turns it off before it plays what a `play`
+     * chose, so that every other choice plays in its order.
      *
-     * The protocol as written does not have it yet. The plan has it as what the app asks of the
-     * helper, and a helper built before it answers that it does not know the request.
+     * A helper built before the request answers that it does not know it.
      */
     data class PlayShuffled(val item: ItemReference) : Request()
+
+    /**
+     * Turns Music's shuffle on or off, and changes nothing else: what is playing goes on. The state
+     * that follows says how it stands, in [RemoteState.Music.shuffle].
+     *
+     * No screen sends it yet. It is here so that the app writes the request as the protocol has it.
+     */
+    data class Shuffle(val on: Boolean) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -174,6 +182,10 @@ sealed class Request {
             is PlayShuffled -> {
                 put("type", "playShuffled")
                 put("item", request.item.fields)
+            }
+            is Shuffle -> {
+                put("type", "shuffle")
+                put("on", request.on)
             }
             is Artwork -> {
                 put("type", "artwork")

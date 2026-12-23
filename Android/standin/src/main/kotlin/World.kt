@@ -94,6 +94,14 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     private var positionAt = clock()
     var volume = 100
 
+    /**
+     * Music's own shuffle, a setting that stays as it was last set. The helper turns it on for a
+     * playlist asked for shuffled and off before it plays any other choice, the `shuffle` request
+     * sets it, and so does a person at the Mac. Setting it lines nothing up anew here: what Music
+     * has lined up stays in the order it was handed in.
+     */
+    var shuffle = false
+
     /** True when the helper's own setting allows a volume other than 100. */
     var sliderAllowed = false
 
@@ -283,8 +291,11 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     /** What to ask `artwork` for: it changes when the track does. */
     fun artworkRef(): String? = index?.let { "track-${firstNumber + it}" }
 
-    /** The whole state, as the helper sends it. */
-    fun state(): JsonObject {
+    /**
+     * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
+     * state said how Music's shuffle stands.
+     */
+    fun state(shuffleSaid: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -299,6 +310,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 put("allowed", musicAllowed)
                 put("player", shownPlayer.wire)
                 if (readable) put("volume", volume)
+                if (readable && shuffleSaid) put("shuffle", shuffle)
             }
             if (playing != null) {
                 putJsonObject("track") {
