@@ -200,6 +200,38 @@ object Shelf {
         Playlist("00000000000000AF", "Twice Over", listOf(ownedTape[0], ownedCompilation[0], ownedTape[0], ownedNameless)),
     )
 
+    /**
+     * One line of the made-up Home: an album of the catalog, or a playlist or a station of Apple
+     * Music's, which has a name here and nothing to play.
+     */
+    class Pick(val kind: String, val title: String, val by: String = "", val album: Album? = null)
+
+    /** One section of the made-up Home, under a title, with what is said under the title where anything is. */
+    class Picked(val title: String, val reason: String? = null, val picks: List<Pick>)
+
+    private fun pick(album: Album) = Pick("album", album.title, album.artist, album)
+
+    /**
+     * What the made-up Apple Music has picked for the listener. The titles, the playlists and the
+     * stations are invented, and one playlist has a name too long for a line. The albums are the
+     * catalog's, so that each can be opened and played.
+     */
+    val home = listOf(
+        Picked(
+            "Picked for You",
+            picks = listOf(pick(kindOfBlue), Pick("playlist", "Late Night Standards", "The Stand-in's Editors"), Pick("station", "Brubeck and Others")),
+        ),
+        Picked(
+            "Played Lately",
+            picks = listOf(
+                pick(timeOut), pick(getzGilberto),
+                Pick("playlist", "Quiet Mornings, a Playlist with a Name Too Long for One Line", "The Stand-in's Editors"),
+            ),
+        ),
+        Picked("More Like Kind of Blue", "Because you played Kind of Blue", listOf(pick(blueTrain), pick(bitchesBrew))),
+        Picked("Stations for You", picks = listOf(Pick("station", "Coltrane and Others"), Pick("station", "Bossa Nova Hours"))),
+    )
+
     fun album(albumId: Int): Album? = catalog.firstOrNull { it.albumId == albumId }
 
     fun playlist(persistentId: String): Playlist? = playlists.firstOrNull { it.persistentId == persistentId }

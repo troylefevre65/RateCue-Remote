@@ -83,6 +83,16 @@ sealed class Request {
 
     /** The tracks of one of the listener's playlists, in the playlist's own order, a page at a time. */
     data class Playlist(val playlist: ItemReference, val offset: Int = 0, val limit: Int = Wire.PAGE, val fresh: Boolean = false) : Request()
+
+    /**
+     * Apple Music's Home, for the listener whose account it is: what Apple Music has picked, in
+     * sections under its own titles. The helper has it from Apple and not from Music, so it needs
+     * neither Music running nor anything playing.
+     *
+     * No helper has the request yet. One built before it answers that it does not know it.
+     */
+    data object Home : Request()
+
     data class Play(val item: ItemReference) : Request()
 
     /**
@@ -171,6 +181,7 @@ sealed class Request {
                 put("limit", request.limit)
                 if (request.fresh) put("fresh", true)
             }
+            Home -> put("type", "home")
             is Play -> {
                 put("type", "play")
                 put("item", request.item.fields)
@@ -313,6 +324,9 @@ sealed class Incoming {
 
         /** A playlist and some of its tracks, in the reply to `playlist`. */
         val playlist: PlaylistListing? get() = fields.part("playlist")?.let(PlaylistListing::read)
+
+        /** Apple Music's Home in its sections, in the reply to `home`. */
+        val home: HomeListing? get() = fields.part("home")?.let(HomeListing::read)
     }
 
     data class State(val state: RemoteState) : Incoming()

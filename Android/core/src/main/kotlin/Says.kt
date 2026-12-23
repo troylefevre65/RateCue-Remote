@@ -236,6 +236,37 @@ object Says {
 
     const val NO_PLAYLISTS = "The library has no playlists of the listener's own."
 
+    // MARK: Apple Music's Home
+
+    /** Said after the words for searching, where a helper built before Home is asked for it. The list is then for searching, as it was. */
+    const val HOME_OLDER_HELPER = "Home is not here: the helper on the Mac does not have it yet."
+
+    /** Said of a Home that came with nothing in it. */
+    const val HOME_EMPTY = "Apple Music gave nothing for Home."
+
+    /**
+     * Said at the head of a Home that has lines the listener cannot choose. The helper plays
+     * albums. Apple Music's own playlists and its stations it does not play, and it gives no
+     * reference for one.
+     */
+    const val HOME_NOT_ALL = "What is dimmed is listed only: the helper does not play it yet."
+
+    /** Said of such a line where it is read out. */
+    const val HOME_NOT_PLAYED = "Not played from the remote yet"
+
+    /** What a line of Home is, in a word. */
+    fun kind(kind: HomeKind): String = when (kind) {
+        HomeKind.Album -> "Album"
+        HomeKind.Playlist -> "Playlist"
+        HomeKind.Station -> "Station"
+    }
+
+    /** The line under the title of a line of Home: what it is, and whose. Home has the three kinds side by side. */
+    fun under(line: HomeLine): String = listOfNotNull(kind(line.kind), line.by.takeIf { it.isNotBlank() }).joinToString(" — ")
+
+    /** What the place for Home says when there is none to show: how to search, and of an older helper that it has no Home. */
+    fun noHome(older: Boolean): String = if (older) "${toSearch(SearchScope.Catalog)} $HOME_OLDER_HELPER" else toSearch(SearchScope.Catalog)
+
     /** A request with no answer, where the screen has no result to show for it. */
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
 

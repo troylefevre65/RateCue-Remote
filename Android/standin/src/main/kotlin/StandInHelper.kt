@@ -140,6 +140,31 @@ class StandInHelper(
     var knowsShuffle = true
 
     /**
+     * How `home` is answered. No helper has the request yet: the one on the Hi-Fi Mac did not know
+     * it on Dec 23, 2026, when the app got its Home. The codes of the two refusals here are the
+     * stand-in's own choice. The app shows a refusal's words, whatever its code.
+     */
+    enum class Home {
+        /** Home is given, in its sections. */
+        Given,
+
+        /** As a helper built before Home: `home` is a request it does not know. */
+        Unknown,
+
+        /** The listener has not let the helper read Apple Music for the account. That is done at the Mac. */
+        NotAllowed,
+
+        /** Apple Music does not answer the helper. */
+        NoAnswer,
+
+        /** Apple Music has nothing for Home. */
+        Empty,
+    }
+
+    @Volatile
+    var home = Home.Given
+
+    /**
      * How long what was read of the library, or of a playlist, answers before Music is asked again,
      * in milliseconds, and the same for a request that asks for a fresh reading. The helper's
      * figures are a minute and five seconds.
@@ -511,6 +536,22 @@ class StandInHelper(
                     when (val found = lookUp(album.albumId)) {
                         is Looked.Found -> reply(client, id) { put("album", listing(found.album)) }
                         is Looked.Refused -> fail(client, id, found.refusal.code, found.refusal.message) { found.retryAfter?.let { put("retryAfter", it) } }
+                    }
+                }
+            }
+            // Home is Apple Music's to give, and not Music's: it is answered with Music closed too.
+            "home" -> when (home) {
+                Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                Home.NotAllowed ->
+                    fail(client, id, "musicRefused", "The helper has not been let read Apple Music for this account. That is allowed at the Mac.")
+                Home.NoAnswer -> later(lag) { fail(client, id, "searchUnavailable", "Apple Music did not answer.") }
+                Home.Given, Home.Empty -> {
+                    val sections = if (home == Home.Empty) emptyList() else Shelf.home
+                    log("Home was asked for: ${sections.size} sections, ${sections.sumOf { it.picks.size }} lines.")
+                    later(lag) {
+                        reply(client, id) {
+                            put("home", buildJsonObject { put("sections", buildJsonArray { for (one in sections) add(section(one)) }) })
+                        }
                     }
                 }
             }
@@ -924,6 +965,29 @@ class StandInHelper(
     private fun reference(album: Shelf.Album) = buildJsonObject {
         put("source", "catalog")
         put("albumId", album.albumId)
+    }
+
+    /**
+     * One section of Home. An album has the reference a search gives it, and so is opened and
+     * played as one found by a search. A playlist or a station of Apple Music's has none: the
+     * helper does not play one.
+     */
+    private fun section(picked: Shelf.Picked) = buildJsonObject {
+        put("title", picked.title)
+        picked.reason?.let { put("reason", it) }
+        put("items", buildJsonArray {
+            for (pick in picked.picks) {
+                add(buildJsonObject {
+                    put("kind", pick.kind)
+                    put("title", pick.title)
+                    if (pick.by.isNotEmpty()) put("artist", pick.by)
+                    pick.album?.let {
+                        put("trackCount", it.tracks.size)
+                        put("item", reference(it))
+                    }
+                })
+            }
+        })
     }
 
     private fun listing(album: Shelf.Album) = buildJsonObject {

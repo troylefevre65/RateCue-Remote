@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Apple Music's Home: the request, how its answer is read, and when it is asked for.
+ *
+ * No helper has the request yet, and `Protocol/fixtures` has no example of it. The answer read
+ * here is the one this app asks the helper's side for, in the plan. The names in it are made up.
+ */
+class HomeTests {
+    private val timer = FakeTimer()
+    private val sent = ArrayList<HomeWatch.Asking>()
+    private val watch = HomeWatch(timer) { sent.add(it) }
+
+    private fun reply(text: String) = assertIs<Incoming.Reply>(Messages.read(text))
+
+    private fun done(text: String = HOME) = Outcome.Done(reply(text))
+
+    private fun refused(code: String, message: String) = Outcome.Refused(RemoteError(code, message))
+
+    @Test
+    fun theRequestIsItsTypeAndNothingElse() {
+        val written = Json.parseToJsonElement(Request.Home.text(7))
+        val wanted = buildJsonObject {
+            put("id", 7)
+            put("type", "home")
+        }
+        assertTrue(Fixtures.same(wanted, written), "home is written as ${Request.Home.text(7)}")
+    }
+
+    @Test
+    fun homeIsReadInItsSectionsWithWhatEachLineIsAndWhoseItIs() {
+        val home = assertNotNull(reply(HOME).home)
+        assertEquals(listOf("Picked for You", "More Like Kind of Blue"), home.sections.map { it.title })
+        assertEquals(listOf(null, "Because you played Kind of Blue"), home.sections.map { it.reason })
+
+        val picked = home.sections[0].lines
+        assertEquals(listOf(HomeKind.Album, HomeKind.Playlist, HomeKind.Station), picked.map { it.kind })
+        assertEquals(listOf("Kind of Blue", "Late Night Standards", "Brubeck and Others"), picked.map { it.title })
+        assertEquals(listOf("Miles Davis", "The Stand-in's Editors", ""), picked.map { it.by })
+        assertEquals(5, picked[0].trackCount)
+        assertEquals(listOf("Album — Miles Davis", "Playlist — The Stand-in's Editors", "Station"), picked.map(Says::under))
+
+        assertEquals(4, home.lines)
+        assertEquals(2, home.offered)
+    }
+
+    @Test
+    fun aLineTheHelperGivesNoReferenceForIsShownAndNotOffered() {
+        val picked = assertNotNull(reply(HOME).home).sections[0].lines
+        // The album has a reference, and is opened. The playlist and the station have none.
+        assertEquals(listOf(true, false, false), picked.map { it.offered })
+        assertEquals(listOf(true, false, false), picked.map { it.opens })
+        assertNull(picked[1].item)
+        assertNull(picked[1].album)
+    }
+
+    @Test
+    fun anAlbumOfHomeIsOpenedAsAnAlbumFoundByASearchWithItsReferenceUnchanged() {
+        val line = assertNotNull(reply(HOME).home).sections[0].lines[0]
+        val album = assertNotNull(line.album)
+        assertEquals(EntryKind.Album, album.kind)
+        assertEquals("Kind of Blue", album.title)
+        assertEquals("Miles Davis", album.artist)
+        assertEquals(5, album.trackCount)
+        assertTrue(album.opens && album.playable)
+        // The reference is the helper's, handed back as it came, in the request that lists the album's tracks.
+        val asked = Json.parseToJsonElement(Request.Album(album.item).text(9))
+        val wanted = Json.parseToJsonElement("""{"id":9,"type":"album","album":{"source":"catalog","albumId":268443092}}""")
+        assertTrue(Fixtures.same(wanted, asked))
+    }
+
+    @Test
+    fun aPlaylistTheHelperGivesAReferenceForIsOfferedAndPlayedAndNotOpened() {
+        val text = """{"id":4,"ok":true,"home":{"sections":[{"title":"Made for You","items":[
+            {"kind":"playlist","title":"Morning Mix","artist":"The Stand-in's Editors","item":{"source":"somethingLater","id":"pl.1"}},
+            {"kind":"station","title":"Brubeck and Others","item":{"source":"somethingLater","id":"ra.1"}}]}]}}"""
+        val lines = assertNotNull(reply(text).home).sections[0].lines
+        assertEquals(listOf(true, true), lines.map { it.offered })
+        assertEquals(listOf(false, false), lines.map { it.opens })
+        assertNull(lines[0].album)
+        // Whatever the reference is, it is played with what the helper made, as it came.
+        val asked = Json.parseToJsonElement(Request.Play(assertNotNull(lines[0].item)).text(11))
+        val wanted = Json.parseToJsonElement("""{"id":11,"type":"play","item":{"source":"somethingLater","id":"pl.1"}}""")
+        assertTrue(Fixtures.same(wanted, asked))
+    }
+
+    @Test
+    fun whatThisBuildDoesNotKnowIsLeftOutAndASectionLeftWithNothingGoesWithIt() {
+        val text = """{"id":4,"ok":true,"home":{"later":true,"sections":[
+            {"title":"Videos for You","items":[{"kind":"musicVideo","title":"A Film"}]},
+            {"title":"  Picked for You ","reason":"  ","later":1,"items":[
+              {"kind":"musicVideo","title":"A Film"},
+              {"kind":"album","title":"","artist":"Nobody"},
+              {"kind":"album","artist":"Nobody"},
+              "not a line",
+              {"kind":"album","title":"Blue Train","artist":"John Coltrane","trackCount":-1,"later":"x","item":{"source":"catalog","albumId":724349101}}]},
+            {"title":"No lines at all"},
+            "not a section"]}}"""
+        val home = assertNotNull(reply(text).home)
+        assertEquals(listOf("Picked for You"), home.sections.map { it.title })
+        assertNull(home.sections[0].reason)
+        assertEquals(listOf("Blue Train"), home.sections[0].lines.map { it.title })
+        assertNull(home.sections[0].lines[0].trackCount)
+
+        // An answer with no list of sections is not a Home with nothing in it.
+        assertNull(reply("""{"id":4,"ok":true,"home":{}}""").home)
+        assertNull(reply("""{"id":4,"ok":true}""").home)
+        assertEquals(emptyList(), assertNotNull(reply("""{"id":4,"ok":true,"home":{"sections":[]}}""").home).sections)
+    }
+
+    @Test
+    fun homeIsAskedForWhenItComesInFrontAndNotAgainWithinAMinute() {
+        assertNull(watch.listing)
+        watch.wanted()
+        assertEquals(1, sent.size)
+        assertTrue(watch.asking)
+        // In front again before the answer: the one asking is enough.
+        watch.wanted()
+        assertEquals(1, sent.size)
+
+        assertTrue(watch.answered(sent[0], done()))
+        assertFalse(watch.asking)
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+        assertNull(watch.said)
+        assertFalse(watch.failed)
+
+        // To an album and back, within the minute, asks nothing.
+        timer.pass(HomeWatch.KEPT_FOR - 1)
+        watch.wanted()
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        watch.wanted()
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun whatIsOnShowStaysWhileItIsAskedForAgainAndWhenNoAnswerComes() {
+        watch.wanted()
+        watch.answered(sent[0], done())
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.asking)
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+
+        assertTrue(watch.answered(sent[1], Outcome.Lost(connected = true)))
+        assertEquals("The helper did not answer.", watch.said)
+        assertTrue(watch.failed)
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+        // What did not come is asked for the next time Home is in front, however soon.
+        watch.wanted()
+        assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun withNoConnectionNothingIsSaidAndHomeIsAskedForAgainWhenItIsNextInFront() {
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], Outcome.Lost(connected = false)))
+        // The line at the top of the screen says that there is no connection.
+        assertNull(watch.said)
+        assertFalse(watch.failed)
+        assertNull(watch.listing)
+        watch.wanted()
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeHomeIsNotAskedAgainUntilThereIsANewConnection() {
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], refused(Errors.BAD_REQUEST, "The helper does not know the request \"home\".")))
+        assertTrue(watch.older)
+        assertNull(watch.listing)
+        // It is no failure, and nothing to tap: the list is for searching, as it was.
+        assertNull(watch.said)
+        assertFalse(watch.failed)
+        assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(watch.older))
+
+        timer.pass(10 * HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertEquals(1, sent.size)
+
+        // The helper may have been replaced while the connection was away.
+        watch.connected()
+        assertFalse(watch.older)
+        watch.wanted()
+        assertEquals(2, sent.size)
+        assertEquals("Search Apple Music for songs or albums.", Says.noHome(watch.older))
+    }
+
+    @Test
+    fun aRefusalIsSaidInTheHelpersWordsAndWhatWasShownIsPutAway() {
+        watch.wanted()
+        watch.answered(sent[0], done())
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        val words = "The helper has not been let read Apple Music for this account. That is allowed at the Mac."
+        assertTrue(watch.answered(sent[1], refused(Errors.MUSIC_REFUSED, words)))
+        assertEquals(words, watch.said)
+        assertTrue(watch.failed)
+        assertFalse(watch.older)
+        // What the helper will not give is not shown as what it gives.
+        assertNull(watch.listing)
+
+        // A tap on the words asks again, and so does Home coming in front.
+        watch.again()
+        assertEquals(3, sent.size)
+        assertNull(watch.said)
+        assertTrue(watch.answered(sent[2], done()))
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+        assertFalse(watch.failed)
+    }
+
+    @Test
+    fun aBadRequestThatIsNotAnUnknownRequestIsARefusalAndNotAnOlderHelper() {
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], refused(Errors.BAD_REQUEST, "home takes no fields.")))
+        assertFalse(watch.older)
+        assertEquals("home takes no fields.", watch.said)
+        assertTrue(watch.failed)
+    }
+
+    @Test
+    fun aHomeWithNothingInItSaysSoAndAnAnswerWithNoListIsAFailure() {
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], done("""{"id":4,"ok":true,"home":{"sections":[]}}""")))
+        assertEquals(Says.HOME_EMPTY, watch.said)
+        assertFalse(watch.failed)
+        assertEquals(0, assertNotNull(watch.listing).lines)
+
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.answered(sent[1], done("""{"id":5,"ok":true}""")))
+        assertEquals(Says.NO_LIST, watch.said)
+        assertTrue(watch.failed)
+        watch.wanted()
+        assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun anAnswerToAnEarlierAskingDoesNotCountAndAnAnswerCountsOnce() {
+        watch.wanted()
+        // Paired with another helper meanwhile: what the first was asked is not this one's Home.
+        watch.forget()
+        assertFalse(watch.asking)
+        assertFalse(watch.answered(sent[0], done()))
+        assertNull(watch.listing)
+
+        watch.wanted()
+        assertTrue(watch.answered(sent[1], done()))
+        assertFalse(watch.answered(sent[1], refused(Errors.MUSIC_REFUSED, "No.")))
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+
+        watch.forget()
+        assertNull(watch.listing)
+        assertNull(watch.said)
+    }
+
+    @Test
+    fun aTapAsksAgainOnceAndNotWhileAnAnswerIsOnItsWay() {
+        watch.again()
+        watch.again()
+        assertEquals(1, sent.size)
+        watch.answered(sent[0], done())
+        // Asked for by a tap, it is asked for whatever its age.
+        watch.again()
+        assertEquals(2, sent.size)
+    }
+
+    private companion object {
+        /** Home as the app asks the helper's side for it. The albums are of the stand-in's catalog, and the rest is made up. */
+        const val HOME = """{"id":4,"ok":true,"home":{"sections":[
+            {"title":"Picked for You","items":[
+              {"kind":"album","title":"Kind of Blue","artist":"Miles Davis","trackCount":5,"item":{"source":"catalog","albumId":268443092}},
+              {"kind":"playlist","title":"Late Night Standards","artist":"The Stand-in's Editors"},
+              {"kind":"station","title":"Brubeck and Others"}]},
+            {"title":"More Like Kind of Blue","reason":"Because you played Kind of Blue","items":[
+              {"kind":"album","title":"Blue Train","artist":"John Coltrane","item":{"source":"catalog","albumId":724349101}}]}]}}"""
+    }
+}

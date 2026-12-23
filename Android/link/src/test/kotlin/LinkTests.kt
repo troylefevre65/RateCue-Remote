@@ -4,6 +4,7 @@ package org.ratecue.remote.link
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.HomeKind
 import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
@@ -1119,6 +1120,70 @@ class LinkTests {
         remote.await("the state should leave Music's shuffle out") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == true && shuffle() == null }
         helper.change { musicAnswers = true }
         remote.await("the state should say again that Music's shuffle is off") { shuffle() == false }
+    }
+
+    @Test
+    fun homeIsGivenInItsSectionsAndAnAlbumOfItIsOpenedAndPlayed() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), home.sections.map { it.title })
+        assertEquals("Because you played Kind of Blue", home.sections[2].reason)
+        assertEquals(10, home.lines)
+        // The albums can be chosen. Apple Music's playlists and stations are named, and the helper gives no reference for one.
+        assertEquals(5, home.offered)
+        for (line in home.sections.flatMap { it.lines }) assertEquals(line.kind == HomeKind.Album, line.offered, line.title)
+        assertEquals(listOf(HomeKind.Album, HomeKind.Playlist, HomeKind.Station), home.sections[0].lines.map { it.kind })
+        assertEquals("The Stand-in's Editors", home.sections[0].lines[1].by)
+        assertTrue(said.any { it.startsWith("Home was asked for: 4 sections, 10 lines.") })
+
+        // An album of Home is opened as one found by a search is, with the reference Home gave for it.
+        val blueTrain = assertNotNull(home.sections[2].lines[0].album)
+        assertEquals("Blue Train", blueTrain.title)
+        val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(blueTrain.item))).reply.album)
+        assertEquals("John Coltrane", listing.artist)
+        assertEquals(5, listing.tracks.size)
+        // And it is played from its top, or from one of its tracks.
+        assertEquals(PlayStage.Playing, remote.play(listing.item).last().stage)
+        remote.await("Blue Train should be playing") { remote.state?.track?.title == "Blue Train" && remote.state?.music?.player == Player.Playing }
+        assertEquals(PlayStage.Playing, remote.play(listing.tracks[2].item).last().stage)
+        remote.await("the album's third track should be playing") { remote.state?.track?.title == "Locomotion" }
+
+        // Home is Apple Music's to give and not Music's: it comes with Music closed.
+        helper.change { quitMusic() }
+        assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeHomeSaysItDoesNotKnowItAndOneThatCannotGiveItSaysWhy() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        helper.home = StandInHelper.Home.Unknown
+        val unknown = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
+        assertEquals(Errors.BAD_REQUEST, unknown.code)
+        assertTrue(unknown.unknownRequest)
+        // The app then says how to search, and that Home is not there.
+        assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
+
+        helper.home = StandInHelper.Home.NotAllowed
+        val notAllowed = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
+        assertFalse(notAllowed.unknownRequest)
+        assertEquals("The helper has not been let read Apple Music for this account. That is allowed at the Mac.", notAllowed.message)
+
+        helper.home = StandInHelper.Home.NoAnswer
+        assertEquals("Apple Music did not answer.", assertIs<Outcome.Refused>(remote.ask(Request.Home)).error.message)
+
+        helper.home = StandInHelper.Home.Empty
+        assertEquals(emptyList(), assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections)
+
+        // None of it touched Music, and searching goes on as before.
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertEquals(1, remote.search("take five").size)
+        helper.home = StandInHelper.Home.Given
+        assertEquals(10, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).lines)
     }
 
     @Test
