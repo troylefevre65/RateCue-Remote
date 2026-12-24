@@ -189,6 +189,10 @@ public protocol MusicControlling {
     /// True when macOS lets this program use Music's window, which `playNext` takes. Nothing is
     /// asked of Music or of anybody.
     var windowAllowed: Bool { get }
+    /// Whether Music is showing an alert of its own on the Mac's screen. A Music that stands in one
+    /// plays nothing it is sent and acts on all of it when the alert is closed, so nothing that
+    /// plays is sent into one. Music is not asked: the system's list of windows says it.
+    var showsAnAlert: Bool { get }
 
     /// Puts a track after the one that plays, with Music's own Play Next. Music's scripting has no
     /// command for its queue, so Music is made to show the track in its window, and Play Next is

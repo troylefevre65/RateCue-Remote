@@ -127,6 +127,12 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var repeats = SongRepeat.off
     /// False for a Mac that has not let the helper use Music's window.
     public var windowAllowed = true
+    /// True while this Music stands in an alert of its own. It then starts nothing it is told to play.
+    public var showsAnAlert = false
+    /// The play, counted from 1, at which this Music puts up an alert, as the Hi-Fi Mac's did at the
+    /// first play of a morning. Nil for a Music that puts none up.
+    public var alertComesAtPlay: Int?
+    private var playsTaken = 0
     /// The titles put next and not yet played, the next to play first.
     public var linedUpNext: [String] { queued.map(\.title) }
     private var queued: [(title: String, album: String, persistentID: String, catalog: Bool)] = []
@@ -242,6 +248,9 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func play() throws {
         try note("play")
+        playsTaken += 1
+        if let at = alertComesAtPlay, playsTaken >= at { showsAnAlert = true }
+        guard !showsAnAlert else { return }
         guard !stuck, volume > 0 else { return }
         if state == .paused, current != nil {
             guard !staysPaused else { return }

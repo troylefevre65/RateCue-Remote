@@ -899,7 +899,9 @@ public final class HelperRuntime: RemoteBackend {
         } else {
             stuckSince = nil
         }
-        return StateBuilder.make(music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed)
+        return StateBuilder.make(
+            music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert
+        )
     }
 
     // MARK: The catalog, on the search queue
