@@ -4,13 +4,13 @@
 
 This is version 0. It may change freely until the first handset build. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes between the helper and a handset to do it.
 
-**What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device has connected yet, and no handset app exists.
+**What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device had connected then, and there was no handset app. Since Dec 22, 2026 the owner's phone is paired with the helper on the Hi-Fi Mac and speaks this protocol to it: [the plan](PLAN.md#m5-the-android-app-transport-and-format) has what it has sent and been answered.
 
-The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, has been run against the stand-in for Music and not against Music. The question the helper asks Music before it stops it for a choice from the library, also of that day, was put to the real Music, and a playlist with no tracks was then chosen at the helper on the Hi-Fi Mac with Music playing: it was refused, and Music went on.
+The requests `library` and `playlist` were added on Dec 22, 2026, and put that day to the real Music through a helper on the Hi-Fi Mac. They only read. [The plan](PLAN.md#for-m6-from-the-helper-the-librarys-lists) says what came back. Playing a playlist from one of its tracks, added the same day, was run against Music on the Hi-Fi Mac on Dec 23: the track played by itself and Music stopped after it, which [What plays](#what-plays-from-these-lists) now says. The question the helper asks Music before it stops it for a choice from the library, also of that day, was put to the real Music, and a playlist with no tracks was then chosen at the helper on the Hi-Fi Mac with Music playing: it was refused, and Music went on.
 
 The `--json` answers of the helper's own commands were added on Dec 22, 2026. The helper's tests run the built command against a helper with a stand-in for Music: a pairing from its opening to a handset paired, the list, the status and a removal. `status --json` and `handsets --json` were also asked of the helper on the Hi-Fi Mac, before it was updated. A pairing that runs out has not been run through the command.
 
-The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's own Mac. It has been run against a stand-in for Apple Music only. Nothing has been asked of Apple, and no installed helper has it. [Apple Music's Home](#apple-musics-home) says what is taken there without having been seen.
+The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's own Mac. The helper on the Hi-Fi Mac has it since that evening, with Home turned on there and macOS's question answered. Apple has been asked, and does not know the helper yet, so no Home has come: [Apple Music's Home](#apple-musics-home) says what is taken there without having been seen.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
@@ -79,10 +79,10 @@ The first message on a connection is `hello`, with the token from pairing. A con
 
 ```json
 {"type": "hello", "id": 1, "token": "…", "protocol": 0, "app": "0.1.0 (1)"}
-{"id": 1, "ok": true, "helper": "0.1.0", "protocols": [0], "state": { … }}
+{"id": 1, "ok": true, "helper": "0.2.0", "commit": "28e0ea6", "protocols": [0], "state": { … }}
 ```
 
-A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
+`helper` is the helper's version, and `commit` the commit its build was made from, absent when the build did not say. Every build of a version says that version, so the commit is what tells one build from the next. A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
 
 After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one. It waits three seconds at most for that look. A Music that has not answered by then is reported as such: the reply's state has the notice `musicNotAnswering` and no track, and a `state` event follows when Music answers.
 
@@ -106,7 +106,7 @@ Seven requests are answered for that token alone, because they are what the pers
 
 | Command | Prints | Ends with |
 | --- | --- | --- |
-| `status --json` | `running`, `version` and `handsets`, the number paired. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
+| `status --json` | `running`, `version` and `handsets`, the number paired, and `commit` when the build says which commit it is from. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
 | `handsets --json` | `handsets`: for each one `id`, `name`, `pairedAt` and `connected`. | 0 |
 | `pair --json` | First `pairing`, with `code`, `check`, `seconds` and, when the Mac has an address on a home network, `link`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |
@@ -236,7 +236,7 @@ Music has one shuffle, a setting that stays as it was last set. A playlist can b
 - **`repeat` sets it,** with `mode`, and changes nothing else. A `state` event follows. It waits its turn behind a play sequence, as `shuffle` does. No handset sends it yet.
 - **`shuffle` turns it on or off,** with `on`, and changes nothing else. A `state` event follows. While a play sequence is under way the request waits its turn behind it, and does not end it. No handset sends it yet.
 
-**What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. Setting it has been run against the stand-in for Music only. Where Music begins a playlist while its shuffle is on, whether each track then plays once, and whether the setting holds from one play to the next, are taken here from how Music behaves under its own controls. None of it was tried through the helper.
+**What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. On Dec 23 the helper there played a playlist shuffled, and Music's shuffle was on three seconds after. On Dec 24 the owner chose a playlist of 129 tracks shuffled from the phone, through the helper released the evening before: Music's own log has its shuffle set, the track begun with another lined up after it, and, when that track ended, the next begun with no command sent. The repeat of one track was set and read back at the development Mac on Dec 23, with nothing played. Not seen: whether each track of a shuffled playlist plays once, whether the setting holds from one play to the next, a repeat of one ended by a choice at the Hi-Fi Mac, and why the phone read shuffle as off for ten seconds after one `playShuffled` on Dec 23.
 
 ### Play Next
 
@@ -260,7 +260,7 @@ Puts one track after the one that plays, and what Music had lined up goes on aft
 - **While a play sequence is under way** the answer is `playFailed`, "Music is still starting what was chosen. Ask again when it plays.", at once.
 - **Of two tracks put next, the later plays first,** going by [Apple's guide to Music](https://support.apple.com/guide/music/queue-your-songs-musb1e6d1c76/mac), in which Play Next adds to the beginning of the queue. That was not tried.
 
-**What has been run.** On the Hi-Fi Mac on Dec 22, 2026, by hand through Accessibility and not by the helper, a catalog track was shown by its link and Play Next was chosen from its row's menu, while Music was paused on a track. Music stayed paused where it was. When the listener went on, that track played to its end, the track put next began, and after it came a track of another album than its own. Looks at Music's position, 1.4 seconds apart, showed no break at either change, and could not have shown one shorter than half a second. The helper's own code for it has been built, and has run against the stand-in for Music only. Not run: the helper's code against Music, a track of the library or of a playlist, a request while Music plays, the menu with Music behind another application, a Mac that has not given the permission, and a second track put next.
+**What has been run.** On the Hi-Fi Mac on Dec 22, 2026, by hand through Accessibility and not by the helper, a catalog track was shown by its link and Play Next was chosen from its row's menu, while Music was paused on a track. Music stayed paused where it was. When the listener went on, that track played to its end, the track put next began, and after it came a track of another album than its own. Looks at Music's position, 1.4 seconds apart, showed no break at either change, and could not have shown one shorter than half a second. The helper's own code for it ran against Music there on Dec 23: Music came to the front, which is where the key presses of that evening went, and for the two tracks tried of the library and of a playlist, which were tracks with no file, the helper answered `ok` and Music put nothing next. On Dec 24 the owner put a track next from the phone, through the helper released the evening before, while Music played: Music's own log has the Play Next and one item put into its queue. Which kind of track it was is not known, since the helper's log names no request. Not seen: what is heard at the change, a track of the library and of a playlist that Music can play, each known as such, the menu with Music behind another application, and a second track put next.
 
 **A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
 
@@ -306,7 +306,7 @@ Home is what Apple Music has picked for the listener whose account Music is sign
 - **Pictures are not in it.** MusicKit gives each item the address of a picture on Apple's image host, which the helper does not contact.
 - **What goes to Apple** is the request for the listener's recommendations, with what MusicKit adds to say which developer's program asks and for which listener. Nothing of the library goes with it, nothing of what is played or searched for, and nothing is written to the account. The helper sees neither token and keeps nothing of the account. Its log has how many sections and items came, and none of their words.
 
-**What has been run.** The helper's tests, against a stand-in for Apple Music: Home given and kept, the refusals, Home turned on and off at the Mac, macOS's question answered either way, and a handset refused `homeLeave`. On the development Mac the built helper was also started for that Mac alone, in a home folder of its own, with Home off as it begins: its `home` command said so, a `home` request was answered `homeNotAllowed`, and MusicKit said the helper had macOS's leave. Nothing has been asked of Apple. Taken here without having been seen: whether macOS puts its question at all, for the helper as installed, that Apple makes the helper's token for a program signed with a Developer ID outside the App Store, that Apple Music's identifier for an album of the catalog is the number the search service gives, and how much of a real Home is albums.
+**What has been run.** The helper's tests, against a stand-in for Apple Music: Home given and kept, the refusals, Home turned on and off at the Mac, macOS's question answered either way, and a handset refused `homeLeave`. On the development Mac the built helper was also started for that Mac alone, in a home folder of its own, with Home off as it begins: its `home` command said so, a `home` request was answered `homeNotAllowed`, and MusicKit said the helper had macOS's leave. On the Hi-Fi Mac on Dec 23, with the helper as its developer released it: Home was turned on, macOS put its question on the screen and was answered there, and Apple was asked. Apple's token service does not know the helper yet, which the helper says as `homeNotAllowed` in plain words, and it has asked afresh at each asking since, with no restart. The phone shows those words after its words for searching. Taken here without having been seen: that Apple makes the helper's token for a program signed with a Developer ID outside the App Store, that Apple Music's identifier for an album of the catalog is the number the search service gives, and how much of a real Home is albums.
 
 ## 6. Events
 
@@ -318,7 +318,7 @@ The values below are made up to show the shape.
 {
   "type": "state",
   "at": "2026-12-21T16:22:05.120Z",
-  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "shuffle": false},
+  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "shuffle": false, "repeat": "off"},
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
@@ -376,11 +376,11 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
 | `wrongTrack` | Music is playing something other than what was chosen. |
-| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, or a track or a playlist Music no longer has. Or, for `playNext`, the track was not put next. `message` says why. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or, for `playNext`, the track was not put next. `message` says why. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
-| `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. `message` says which, and what is done about it at the Mac. |
-| `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, the account has no subscription, Apple does not take the helper for a program it knows, Apple did not answer, or the helper was started with no way to it. `message` says which. |
+| `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. |
+| `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, Apple Music's privacy notice has not been agreed to at the Mac, the account has no subscription, Apple did not answer, or the helper was started with no way to it. `message` says which. |
 
 ## 8. Not in version 0
 

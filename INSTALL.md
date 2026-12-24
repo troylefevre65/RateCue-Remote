@@ -2,15 +2,17 @@
 
 **For the Mac that plays the music**
 
-This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. **On Dec 22 it was followed on the Hi-Fi Mac,** with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. Step 4 now says when each question comes, which is where the day differed from what was written. [The plan](PLAN.md#m3-the-network) has the record. Updating and removing have not been tried, nor a login after the install: say what happens where they differ.
+This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. **On Dec 22 it was followed on the Hi-Fi Mac,** with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. Step 4 now says when each question comes, which is where the day differed from what was written. [The plan](PLAN.md#m3-the-network) has the record. The helper has been updated there many times since. Removing has not been tried, nor a login after the install: say what happens where they differ.
 
-The handset app is [being built](Android/README.md), and pairs as step 5 says. `remotectl` on another Mac is a remote too.
+**There are two ways to it.** A Mac that only runs the helper takes one that was published for it, signed with a Developer ID and notarized by Apple: one command, with nothing built there, under [A helper published for this Mac](#3-install-it) in step 3. That is how the Hi-Fi Mac has its helper since Dec 23, 2026, and steps 1 and 2 are then passed over but for the `git clone`. A Mac that builds its own follows the steps in order.
+
+The handset app is [being built](Android/README.md), runs on the owner's phone, and pairs as step 5 says. `remotectl` on another Mac is a remote too.
 
 ## What you need
 
 - macOS 15 or later, with Music, on the Mac that plays.
 - The account that runs Music. The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
-- Swift, to build it: Xcode or Apple's Command Line Tools.
+- Swift, to build it: Xcode or Apple's Command Line Tools. For a published helper, `gh` in its place: the GitHub command line, signed in to an account that can read this repository.
 - RateCue, for the format. Without it the remote still controls Music and shows no format.
 
 ## 1. Get it and check it
@@ -33,7 +35,7 @@ This makes `dist/RateCue Remote Helper.app`, a small app with no window and no D
 
 **Signing.** macOS ties the helper's permissions to its signature. The script signs with the identity RateCue uses, `RateCue Local Development`, when the Mac has it, and the permissions then last across updates. Without it the app is signed ad hoc, and macOS asks for the permissions again after every build. [Apple Music's Home](#apple-music-for-home) takes more: Apple answers a program it has registered for MusicKit with its developer's account, signed by that developer. A helper built here and signed with a local identity, or ad hoc, is not that program to Apple. Everything else works in it, and where Home would be a remote says that the helper's build does not have it.
 
-**A helper made on another Mac.** `sh Packaging/notarize-helper.sh` is for a Mac that holds a Developer ID. It builds the app signed with it, has Apple notarize it, staples Apple's ticket to the app, and writes `dist/RateCue-Remote-Helper-<version>.zip` with its checksum. It looks for one Developer ID Application identity in the keychain and for a `notarytool` keychain profile, `notarytool` unless `RATECUE_REMOTE_NOTARY_PROFILE` names another, and stops before the build when either is missing. It prints neither the signer's name nor the team. On the Mac that is to run such a helper, check the archive against its checksum, unpack it into `dist/` in this folder, and go on with step 3: nothing is built there. The signature is another than the local identity's, so macOS may ask for the helper's permissions again the first time. First run on Dec 23, 2026, for a helper built from `main`: Apple accepted it, and Gatekeeper took the stapled app as notarized. A helper made so is on the Hi-Fi Mac since 18:07 that day, in place of one that carried the local identity. In its first minutes macOS asked nothing about Music, and the firewall took it by its signature. No handset had connected by then. [The plan](PLAN.md#apple-musics-home) has what was seen.
+**A helper made on another Mac.** `sh Packaging/notarize-helper.sh` is for a Mac that holds a Developer ID. It builds the app signed with it, has Apple notarize it, staples Apple's ticket to the app, and writes `dist/RateCue-Remote-Helper-<version>-<commit>.zip` with its checksum. It looks for one Developer ID Application identity in the keychain and for a `notarytool` keychain profile, `notarytool` unless `RATECUE_REMOTE_NOTARY_PROFILE` names another, and stops before the build when either is missing. It prints neither the signer's name nor the team. `sh Packaging/publish-helper.sh` does all of that from a clean `main` and publishes the archive as a release of this repository, which `install-release.sh` in step 3 takes on the Mac that is to run it. By hand, on that Mac: check the archive against its checksum, unpack it into `dist/` in this folder, and go on with step 3. Either way nothing is built there. The signature is another than the local identity's, so macOS may ask for the helper's permissions again the first time. First run on Dec 23, 2026, for a helper built from `main`: Apple accepted it, and Gatekeeper took the stapled app as notarized. A helper made so is on the Hi-Fi Mac since 18:07 that day, in place of one that carried the local identity. In its first minutes macOS asked nothing about Music, and the firewall took it by its signature. No handset had connected by then. [The plan](PLAN.md#apple-musics-home) has what was seen.
 
 ## 3. Install it
 
@@ -60,11 +62,11 @@ sh Packaging/install-release.sh --dry-run    # downloads and checks, and install
 sh Packaging/install-release.sh
 ```
 
-It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does. It needs `gh`, the GitHub command line, signed in to an account that can read the repository.
+It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does, ending in the setup unless `--no-setup` is given. The copy it unpacked into `dist/` is removed after, whether the install went through or not, so that the Mac is left with the one helper. It needs `gh`, the GitHub command line, signed in to an account that can read the repository.
 
 A release is tagged with the commit it was built from, and a helper says which commit it was built from: `helper status` has it, and `status --json` gives it as `commit`. So `install-release.sh` installs nothing when the helper here is that release already, and says so. With `--again` it installs it once more. On the Mac that makes the releases, `sh Packaging/publish-helper.sh` builds, signs, notarizes and publishes one from `main`.
 
-Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. On the Hi-Fi Mac that evening `install-release.sh` installed the release `helper-0.2.0-9c13aab` and ran the setup. macOS let the helper control Music with no question, the pane opened and the owner gave the access to Music's window there, and Apple gave no Home, which the setup said was left. Run again, the script said that the helper installed is the release already. `install.sh` has not yet ended in a setup for a helper built on the Mac it runs on.
+Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. On the Hi-Fi Mac that evening `install-release.sh` installed the release `helper-0.2.0-9c13aab` and ran the setup. macOS let the helper control Music with no question, the pane opened and the owner gave the access to Music's window there, and Apple gave no Home, which the setup said was left. Run again, the script said that the helper installed is the release already. At 20:34 the same evening it installed `helper-0.2.0-28e0ea6` there: the access the helper had was kept, and the phone connected again. `install.sh` has not yet ended in a setup for a helper built on the Mac it runs on.
 
 ## 4. Allow what macOS asks
 
@@ -90,7 +92,7 @@ helper handsets    # says hello to the helper, which then looks at Music
 
 A remote can put a track after the one that plays. Music's scripting has no command for that, so the helper chooses Play Next in Music's window, and macOS wants a permission for it that it does not ask about like the others. The helper works without it: a remote then plays, searches and shows the format as before, and says of a track to play next that macOS has not let the helper use Music's window.
 
-**On macOS 27.3,** going by what RateCue needed on the Hi-Fi Mac on Dec 14 and 15, 2026. It has not been done for the helper yet.
+**On macOS 27.3,** going by what RateCue needed on the Hi-Fi Mac on Dec 14 and 15, 2026. The helper's setup opens the place. The owner gave the helper the access there on Dec 23, at the setup's asking, and on Dec 24 a track put next from the phone went into Music's queue, by Music's own log.
 
 1. Open **System Settings → Privacy & Security → System & App Protection Override**. The **Accessibility** list in Privacy & Security holds only apps such as screen readers, and is not the place.
 2. Add RateCue Remote Helper, from the Applications folder of your account. macOS shows **Choose Apps for “RateCue Remote Helper.app” to Control**. Click **Choose Apps**. **Override System Protections** would let the helper control the whole Mac, which it does not need.
@@ -129,7 +131,7 @@ helper pair
 
 It shows a QR code, the same as a line of text, a six-digit code and a check number, for two minutes and for one remote.
 
-Until the handset app exists, pair `remotectl` on another Mac on the same network, built there with step 1:
+The Android app reads the QR code with the phone's camera, or takes the six-digit code typed in. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
 ```sh
 cd RateCueRemote/Helper
@@ -162,6 +164,15 @@ An old phone used as a remote gets no security updates. Keep accounts off it, an
 
 ## Updating
 
+A published helper:
+
+```sh
+git pull
+sh Packaging/install-release.sh
+```
+
+A helper built here:
+
 ```sh
 git pull
 sh Scripts/check.sh
@@ -169,7 +180,7 @@ sh Packaging/build-helper.sh
 sh Packaging/install.sh
 ```
 
-The certificate and the paired remotes are kept, so nothing has to pair again. Signed with the same identity, the helper was updated three times on Dec 22 and once on Dec 23, and macOS did not ask its questions again.
+The certificate and the paired remotes are kept, so nothing has to pair again. Signed with the same identity, the helper was updated three times on Dec 22 and once on Dec 23, and macOS did not ask its questions again. The first helper signed with the Developer ID, on Dec 23, was another signature to macOS. The releases since carry that one signature, and what macOS had allowed was kept: the access to Music's window, given that evening, was still there after the next release was installed.
 
 ## Removing
 
@@ -184,6 +195,10 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Music is not answering, straight after the install:** macOS's question about Music may be waiting on the Mac's screen. The look at Music that was waiting when it is answered still runs out its ten seconds. The next one finds Music.
 - **The remote says Music is not answering, at other times:** `helper.log` has a line for each question Music left unanswered, such as `Music gave no answer in 10.0 seconds: what is playing.`, and one for each command the helper did not send meanwhile. Music has stopped answering for about a minute and come back by itself. Of what is tapped in that minute, the first command at most reaches Music, when it comes back.
 - **The remote shows no picture for a track:** `helper.log` says why, in a line such as `No picture was given for track-3629: Music has none for it.` The picture of a track that has just begun comes about five seconds in: Music is not asked sooner, since asking it then has stopped it answering for a minute.
+- **A track of a playlist plays, and Music stops after it:** that is how Music takes its command for a track of a playlist. The playlist's first track plays the playlist on, and so does the playlist chosen whole. [The protocol](PROTOCOL.md#what-plays-from-these-lists) has what plays from each list.
+- **A playlist goes past some of its tracks:** Music does not play a track whose tick is off in the library, or one it has no file for. `remotectl direct playlist <id> --count`, on this Mac, says how many there are and at which places, with no title, and plays nothing.
+- **The remote says Music has no file for that track:** Music holds the track as a file and the file is gone. Nothing was sent to Music, and what was playing goes on.
+- **A choice is taken and nothing plays, with Music open:** Music may be showing an alert of its own on the Mac's screen. Seen once, on Dec 24, 2026: Music was sent three choices behind such an alert and played none, and when the alert was closed nearly two hours later it acted on all of them at once and began to play. What the alert said was not seen. The helper does not see such an alert yet, and says nothing of it.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
 - **The remote says macOS has not let the helper use Music's window:** the steps under [Music's window, for Play Next](#musics-window-for-play-next).
 - **The remote says macOS is keeping the helper from Music's window:** macOS's question about RateCue Remote Helper and Music is likely on the Mac's screen. Answer it, and change Music to **Always** for the helper, which is step 4 there.

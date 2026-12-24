@@ -21,7 +21,8 @@ enum HelperMain {
                               A handset pairs with either. Only this command starts a pairing.
           handsets            List the paired handsets.
           forget <id>         Remove a handset. Its token stops working at once.
-          status              Say whether the helper is running, and how it is reached.
+          status              Say whether the helper is running, how it is reached, and which
+                              commit it was built from.
           setup [--no-home] [--no-open] [--wait <seconds>]
                               After an install: bring up what macOS has to be asked for, and say what
                               is left. It has the helper look at Music, so that macOS asks about that.
