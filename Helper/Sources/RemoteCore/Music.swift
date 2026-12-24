@@ -99,11 +99,15 @@ public struct LibraryEntry: Codable, Equatable, Sendable {
     public let trackCount: Int?
     /// For a track: why Music passes it over when it plays a list. Nil for a track it plays.
     public let passedOver: PassedOver?
+    /// For a playlist in the list of playlists: true when a track can be added to it, which is so
+    /// for one the listener fills by hand and not for one Music fills by a rule.
+    public let takesTracks: Bool
 
     public init(
         persistentID: String, title: String, artist: String = "", album: String = "", duration: Double? = nil, trackCount: Int? = nil,
-        passedOver: PassedOver? = nil
+        passedOver: PassedOver? = nil, takesTracks: Bool = false
     ) {
+        self.takesTracks = takesTracks
         self.persistentID = persistentID
         self.title = title
         self.artist = artist
@@ -117,6 +121,22 @@ public struct LibraryEntry: Codable, Equatable, Sendable {
     public static func isPersistentID(_ text: String) -> Bool {
         text.count == 16 && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("A"..."F").contains($0) }
     }
+}
+
+/// What became of a track that was to be added to a playlist.
+public enum PlaylistAddition: Equatable, Sendable {
+    /// Music has it in the playlist now.
+    case added
+    /// Music had gone on to another track than the one named. Nothing was added.
+    case otherTrack
+    /// The playlist has the track already. Nothing was added.
+    case alreadyThere
+    /// Music no longer has the playlist.
+    case noSuchPlaylist
+    /// The playlist is one Music fills by a rule of its own, or a folder, and takes no track.
+    case takesNoTracks
+    /// Music would not add it, with its own error number.
+    case refused(Int)
 }
 
 /// What went wrong between this program and Music.
@@ -195,6 +215,10 @@ public protocol MusicControlling {
     /// nothing was marked. It is the one thing the helper changes in the listener's library, which
     /// the owner asked for on Dec 24, 2026.
     func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool
+    /// Adds Music's current track to one of the listener's playlists, when it is still the track
+    /// with this database identifier, and says what became of it. It is the second thing the
+    /// helper changes in the listener's library, which the owner asked for on Dec 24, 2026.
+    func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition
     /// True when macOS lets this program use Music's window, which `playNext` takes. Nothing is
     /// asked of Music or of anybody.
     var windowAllowed: Bool { get }

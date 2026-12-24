@@ -362,6 +362,23 @@ public final class FakeMusic: MusicControlling, Pacing {
         return true
     }
 
+    /// When set, what this Music says to every track it is told to add to a playlist: its own
+    /// error number, as when it will not take a track of the catalog.
+    public var refusesToAddWith: Int?
+
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
+        try note("add \(databaseID) to \(persistentID)")
+        guard let track = try nowPlaying().track, track.databaseID == databaseID else { return .otherTrack }
+        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { return .noSuchPlaylist }
+        guard playlist.takesTracks else { return .takesNoTracks }
+        // A track with no lasting identifier here is known by its title and its album.
+        let id = track.persistentID.isEmpty ? String(format: "%016llX", UInt64(abs((track.title + "|" + track.album).hashValue % 0xFFFF_FFFF))) : track.persistentID
+        if (playlistContents[persistentID] ?? []).contains(where: { $0.persistentID == id }) { return .alreadyThere }
+        if let refusesToAddWith { return .refused(refusesToAddWith) }
+        playlistContents[persistentID, default: []].append(LibraryEntry(persistentID: id, title: track.title, artist: track.artist, album: track.album))
+        return .added
+    }
+
     public func playNext(_ item: NextItem) throws {
         switch item {
         case let .catalog(link, title):

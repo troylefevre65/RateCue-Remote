@@ -292,6 +292,14 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
+        case let .addToPlaylist(databaseID, playlistID):
+            // Not a new choice: what plays goes on, and this waits its turn as the star does.
+            onMusic(id, reply, command: "add to a playlist") {
+                try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
+                // What was read of the playlist is no longer what Music has.
+                self.keep { $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID } }
+                return [:]
+            }
         case let .favorite(databaseID, on):
             // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as
             // every command is, and the look that follows brings the state with the mark as it stands.

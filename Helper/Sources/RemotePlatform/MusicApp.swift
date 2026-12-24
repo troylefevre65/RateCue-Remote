@@ -96,6 +96,21 @@ public final class MusicApp: MusicControlling {
         try call("setfavorite", [.init(int32: Int32(truncatingIfNeeded: databaseID)), .init(boolean: on)]).stringValue == "done"
     }
 
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
+        guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
+        let said = try call("addtoplaylist", [.init(int32: Int32(truncatingIfNeeded: databaseID)), .init(string: persistentID)]).stringValue ?? ""
+        switch said {
+        case "done": return .added
+        case "other": return .otherTrack
+        case "already": return .alreadyThere
+        case "gone": return .noSuchPlaylist
+        case "rule": return .takesNoTracks
+        default:
+            guard said.hasPrefix("refused "), let number = Int(said.dropFirst("refused ".count)) else { throw MusicError.unreadableReply }
+            return .refused(number)
+        }
+    }
+
     public var windowAllowed: Bool { MusicWindow.isAllowed }
 
     public var showsAnAlert: Bool {
@@ -151,8 +166,12 @@ public final class MusicApp: MusicControlling {
 
     public func userPlaylists() throws -> [LibraryEntry] {
         items(in: try call("userplaylists")).compactMap { row in
-            guard row.numberOfItems == 3, let id = row.atIndex(1)?.stringValue, LibraryEntry.isPersistentID(id) else { return nil }
-            return LibraryEntry(persistentID: id, title: row.atIndex(2)?.stringValue ?? "", trackCount: Int(row.atIndex(3)?.int32Value ?? 0))
+            guard row.numberOfItems == 4, let id = row.atIndex(1)?.stringValue, LibraryEntry.isPersistentID(id) else { return nil }
+            // A playlist Music fills by a rule takes no track. One Music does not say it of is taken for such.
+            return LibraryEntry(
+                persistentID: id, title: row.atIndex(2)?.stringValue ?? "", trackCount: Int(row.atIndex(3)?.int32Value ?? 0),
+                takesTracks: row.atIndex(4).flatMap(Self.flag) == false
+            )
         }
     }
 
@@ -512,6 +531,36 @@ public final class MusicApp: MusicControlling {
             end tell
         end setfavorite
 
+        on addtoplaylist(theID, thePlaylistID)
+            ensure()
+            tell application "Music"
+                with timeout of 15 seconds
+                    set t to current track
+                    if (database ID of t) is not theID then return "other"
+                    try
+                        set p to (first user playlist whose persistent ID is thePlaylistID)
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return "gone"
+                    end try
+                    if (class of p is not user playlist) or (special kind of p is not none) or (smart of p) then return "rule"
+                    set theTrackID to persistent ID of t
+                    try
+                        if (count of (tracks of p whose persistent ID is theTrackID)) > 0 then return "already"
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                    end try
+                    try
+                        duplicate t to p
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return "refused " & theNumber
+                    end try
+                    return "done"
+                end timeout
+            end tell
+        end addtoplaylist
+
         on setrepeat(theMode)
             ensure()
             tell application "Music"
@@ -586,7 +635,11 @@ public final class MusicApp: MusicControlling {
                     repeat with p in (every user playlist)
                         try
                             if (class of p is user playlist) and (special kind of p is none) then
-                                set end of out to {persistent ID of p, name of p, count of tracks of p}
+                                set isSmart to missing value
+                                try
+                                    set isSmart to smart of p
+                                end try
+                                set end of out to {persistent ID of p, name of p, count of tracks of p, isSmart}
                             end if
                         on error number theNumber
                             if theNumber is -1712 or theNumber is -1743 then error number theNumber

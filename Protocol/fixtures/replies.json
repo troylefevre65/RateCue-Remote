@@ -431,6 +431,33 @@
       }
     ]
   },
+  "playlistsThatTakeATrack" : {
+    "id" : 41,
+    "ok" : true,
+    "playlists" : [
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AB",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "takesTracks" : true,
+        "title" : "Evening",
+        "trackCount" : 12
+      },
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AC",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "title" : "Recently Played",
+        "trackCount" : 25
+      }
+    ]
+  },
   "playlistWithTracksPassedOver" : {
     "id" : 27,
     "ok" : true,
@@ -487,6 +514,12 @@
       ]
     }
   },
+  "refusedAddedToNoTrack" : {
+    "error" : "wrongTrack",
+    "id" : 42,
+    "message" : "Music has gone on to another track. Nothing was added.",
+    "ok" : false
+  },
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
     "id" : 34,
@@ -497,6 +530,12 @@
     "error" : "homeUnavailable",
     "id" : 34,
     "message" : "Apple Music did not answer.",
+    "ok" : false
+  },
+  "refusedNotAdded" : {
+    "error" : "notAdded",
+    "id" : 42,
+    "message" : "The track is in that playlist already. Nothing was added.",
     "ok" : false
   },
   "refusedPairing" : {

@@ -113,6 +113,10 @@ public final class TimedMusic: MusicControlling {
         try timed("a search of the library") { try music.searchLibrary(text, limit: limit) }
     }
 
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
+        try timed("add to a playlist") { try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID) }
+    }
+
     public func userPlaylists() throws -> [LibraryEntry] { try timed("the playlists") { try music.userPlaylists() } }
 
     public func playLibraryTrack(persistentID: String) throws {

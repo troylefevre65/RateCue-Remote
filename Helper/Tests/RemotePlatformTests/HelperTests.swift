@@ -176,7 +176,7 @@ final class Rig {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
-        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12, takesTracks: true)]
         music.playlistContents = ["00000000000000AB": [
             LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue"),
             LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")
@@ -439,6 +439,36 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(code { try client.request(["type": "favorite", "ref": ref]) } == "badRequest")
         #expect(rig.sent.filter { $0.hasPrefix("favourite") }.count == 2)
         #expect(try track()["title"] as? String == "Take Five")
+    }
+
+    @Test func aHandsetAddsThePlayingTrackToAPlaylistAndThePlaylistReadAgainHasIt() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        // The list of playlists says which take a track.
+        let listed = try #require(try client.request(["type": "playlists"])["playlists"] as? [[String: Any]])
+        #expect(listed.first?["takesTracks"] as? Bool == true)
+        func titles() throws -> [String] {
+            let playlist = try #require(try client.request(["type": "playlist", "playlist": evening])["playlist"] as? [String: Any])
+            return (playlist["tracks"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
+        }
+        #expect(try titles() == ["So What", "Blue in Green"])
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])
+        // The playlist was read a moment ago and is kept for a minute. What is kept is let go.
+        #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
+        // Tapped again, it is not added again, and the words say why.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) } == "notAdded")
+        // Named for a track that is not the one playing, nothing is added.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": "track-1", "playlist": evening]) } == "wrongTrack")
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref]) } == "badRequest")
+        #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
+        // What plays went on through all of it.
+        #expect((try client.request(["type": "state"])["state"] as? [String: Any]).flatMap { $0["track"] as? [String: Any] }?["title"] as? String == "Take Five")
     }
 
     @Test func anAlbumListsItsTracks() throws {

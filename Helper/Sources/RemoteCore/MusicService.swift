@@ -80,6 +80,33 @@ public struct MusicService {
         }
     }
 
+    /// Adds the playing track to one of the listener's playlists. The track is named by its
+    /// database identifier, as the state named it, so that a tap that arrives after Music has gone
+    /// on to another track adds nothing. A track the playlist has already is not added again: a
+    /// handset has nobody to ask whether it is wanted twice.
+    ///
+    /// A Music that shows an alert is sent nothing, as for the star.
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws {
+        try remote {
+            try MusicFitness.checkForAnAlert(music)
+            let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added.")
+            guard let track = try music.nowPlaying().track else {
+                throw RemoteError(.wrongTrack, "Music has no track to add. Nothing was changed.")
+            }
+            guard track.databaseID == databaseID else { throw moved }
+            switch try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID) {
+            case .added: return
+            case .otherTrack: throw moved
+            case .alreadyThere: throw RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.")
+            case .noSuchPlaylist: throw RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added.")
+            case .takesNoTracks:
+                throw RemoteError(.notAdded, "Music fills that playlist by a rule of its own, and it takes no track. Nothing was added.")
+            case let .refused(number):
+                throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).")
+            }
+        }
+    }
+
     public func setShuffle(_ on: Bool) throws {
         try remote { try music.setShuffle(on) }
     }

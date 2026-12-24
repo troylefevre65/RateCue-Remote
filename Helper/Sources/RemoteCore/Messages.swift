@@ -14,6 +14,8 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicNotRunning, musicRefused, musicTimeout, musicVolumeZero, musicNotResponding
     case searchUnavailable, searchLimited, notStreamable
     case wrongTrack, playFailed, replaced, volumeLocked
+    /// For `addToPlaylist`: Music has not added the track to the playlist.
+    case notAdded
     case tooManyHandsets
     /// For `home`: macOS has not let the helper use Apple Music, and nothing was sent to Apple.
     case homeNotAllowed
@@ -163,6 +165,9 @@ public enum Request: Equatable, Sendable {
     /// The playing track marked as a favourite, or the mark taken off. The track is the one the
     /// state named, by its database identifier.
     case favorite(databaseID: Int, on: Bool)
+    /// The playing track added to one of the listener's playlists. The track is the one the state
+    /// named, by its database identifier, and the playlist one that `playlists` listed.
+    case addToPlaylist(databaseID: Int, playlistID: String)
     /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
     case home
 
@@ -207,6 +212,8 @@ public struct ResultItem: Equatable, Sendable {
     public var streamable = true
     /// For a track of the library or of a playlist: why Music passes it over when it plays a list.
     public var passedOver: PassedOver?
+    /// For a playlist: true when a track can be added to it.
+    public var takesTracks = false
     /// For an artist of the catalog: the artist's main genre, in the search service's words.
     public var genre: String?
     /// For a song or an album of the catalog: the name to ask `artwork` for its cover by. One name
@@ -257,6 +264,7 @@ public struct ResultItem: Equatable, Sendable {
         kind = "playlist"
         title = playlist.title
         trackCount = playlist.trackCount
+        takesTracks = playlist.takesTracks
         item = .playlist(persistentID: playlist.persistentID)
     }
 
@@ -306,6 +314,7 @@ public struct ResultItem: Equatable, Sendable {
         if let duration { fields["duration"] = duration }
         if !streamable { fields["streamable"] = false }
         if let passedOver { fields["passedOver"] = passedOver.rawValue }
+        if takesTracks { fields["takesTracks"] = true }
         if let genre { fields["genre"] = genre }
         if let artwork { fields["artwork"] = artwork }
         return fields
@@ -451,6 +460,12 @@ public enum Messages {
                 return bad("favorite needs ref, the playing track's name from the state, and on, true or false.")
             }
             return .success((id, .favorite(databaseID: databaseID, on: on)))
+        case "addToPlaylist":
+            guard let ref = fields["ref"] as? String, let databaseID = PictureTiming.databaseID(inRef: ref), databaseID > 0,
+                  case let .playlist(playlistID)? = ItemReference(json: fields["playlist"]) else {
+                return bad("addToPlaylist needs ref, the playing track's name from the state, and playlist, a playlist's reference.")
+            }
+            return .success((id, .addToPlaylist(databaseID: databaseID, playlistID: playlistID)))
         case "shuffle":
             guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
             return .success((id, .shuffle(on)))
