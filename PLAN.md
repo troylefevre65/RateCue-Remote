@@ -916,7 +916,7 @@ Not done:
 
 - **The app against the helper itself.** The helper's half is written, and is in no installed helper. The app has read its examples and has run against the stand-in, which answers in its codes and words. A helper with Home, installed, takes the steps at Apple's developer site, which are the owner's.
 - **Anything of a real Home.** What Apple gives for the owner's account, in how many sections and lines and of which kinds, and how its titles read on the phone, is not known here.
-- **The build on the phone.** Against the helper on the Hi-Fi Mac it would say that Home is not here.
+- **The build on the phone, looked at.** It is there since 17:28 on Dec 23, at the owner's word, with the phone asleep and nothing tapped, and the package there is the built one. Nobody has opened it. Against the helper on the Hi-Fi Mac, which was built before the request by what the records say, it is to say that Home is not here.
 - **Whether an album of Home has the number a search gives it.** If it has not, the helper has to find the album before it gives a reference.
 - **A playlist or a station of Apple Music's, played.** Whether Music plays a playlist of the catalog by its link, as it does an album, is for a trial at a Mac. That changes what is heard, and is the owner's to ask for.
 - **Pictures in Home,** which wait for decision 15.
