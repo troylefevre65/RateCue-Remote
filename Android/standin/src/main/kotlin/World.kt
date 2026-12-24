@@ -102,6 +102,14 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      */
     var shuffle = false
 
+    /**
+     * Music's own repeat: `off`, `one` or `all`. A setting that stays as it was last set, by the
+     * `repeat` request or by a person at the Mac. At `one` a track that ends begins again, and a
+     * skip still goes on to the next. At `all` what is lined up begins again after its last track.
+     * Since Dec 23, 2026 the helper turns a repeat of one off before it plays what a handset chose.
+     */
+    var repeat = "off"
+
     /** True when the helper's own setting allows a volume other than 100. */
     var sliderAllowed = false
 
@@ -128,7 +136,13 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             var current = index
             while (current != null && at >= songs[current].duration) {
                 at -= songs[current].duration
-                current = if (current + 1 < songs.size) current + 1 else null
+                current = when {
+                    // The one track again, as Music's repeat at One has it.
+                    repeat == "one" -> current
+                    current + 1 < songs.size -> current + 1
+                    repeat == "all" -> 0
+                    else -> null
+                }
             }
             if (current == null) {
                 player = Player.Stopped
@@ -223,8 +237,11 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             "next" -> {
                 val current = index ?: return null
                 position = 0.0
+                // A skip goes on to the next track with the repeat at One too, as the owner heard on Dec 22.
                 if (current + 1 < songs.size) {
                     index = current + 1
+                } else if (repeat == "all") {
+                    index = 0
                 } else {
                     index = null
                     player = Player.Stopped
@@ -293,9 +310,10 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /**
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
-     * state said how Music's shuffle stands.
+     * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
+     * Music's repeat stands.
      */
-    fun state(shuffleSaid: Boolean = true): JsonObject {
+    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -311,6 +329,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 put("player", shownPlayer.wire)
                 if (readable) put("volume", volume)
                 if (readable && shuffleSaid) put("shuffle", shuffle)
+                if (readable && repeatSaid) put("repeat", repeat)
             }
             if (playing != null) {
                 putJsonObject("track") {

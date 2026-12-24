@@ -9,6 +9,7 @@ import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
+import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PairingAttempt
@@ -1120,6 +1121,96 @@ class LinkTests {
         remote.await("the state should leave Music's shuffle out") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == true && shuffle() == null }
         helper.change { musicAnswers = true }
         remote.await("the state should say again that Music's shuffle is off") { shuffle() == false }
+    }
+
+    @Test
+    fun aChoiceEndsARepeatOfOneTrackAndTheStateSaysHowMusicsRepeatStands() {
+        // The stand-in's clock, which the test moves on. A track that ends by itself is one the clock has run past.
+        val ahead = java.util.concurrent.atomic.AtomicLong()
+        val helper = helper(clock = { System.currentTimeMillis() + ahead.get() })
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun repeat() = remote.state?.music?.repeat
+        fun nowPlaying() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).track?.title
+        fun runOut() {
+            // The length of the track that plays lands the clock as far into whatever follows it.
+            val length = assertNotNull(remote.state?.track?.duration)
+            ahead.addAndGet((length * 1000).toLong())
+        }
+        assertEquals(MusicRepeat.Off, repeat())
+
+        // Somebody at the Mac sets Music to play the one track again and again, and the state says so.
+        helper.change { repeat = "one" }
+        remote.await("the state should say that Music repeats the one track") { repeat() == MusicRepeat.One }
+
+        // A playlist chosen from the handset ends that before it plays, and goes on to its second track by itself.
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item, shuffled = true).last().stage)
+        val mixed = helper.change { songs.map { it.title } }
+        remote.await("the state should say that Music's repeat is off") { repeat() == MusicRepeat.Off }
+        assertTrue(said.any { it.startsWith("Music's repeat was at one, and was turned off") })
+        remote.await("the first of the made-up order should be playing") { remote.state?.track?.title == mixed[0] }
+        runOut()
+        remote.await("the second of the order should follow by itself") { remote.state?.track?.title == mixed[1] }
+
+        // The request sets it and changes nothing else: what plays goes on.
+        assertIs<Outcome.Done>(remote.ask(Request.Repeat(MusicRepeat.All)))
+        remote.await("the state should say that Music repeats everything") { repeat() == MusicRepeat.All }
+        assertEquals(mixed[1], nowPlaying())
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // A repeat of everything is the listener's own, and a choice leaves it. So does a choice with the repeat off.
+        assertEquals(PlayStage.Playing, remote.play(playlists[0].item).last().stage)
+        assertEquals(MusicRepeat.All, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).music.repeat)
+
+        // An album of the catalog ends a repeat of one too.
+        assertIs<Outcome.Done>(remote.ask(Request.Repeat(MusicRepeat.One)))
+        remote.await("the state should say One again") { repeat() == MusicRepeat.One }
+        val timeOut = remote.search("time out", kind = SearchKind.Albums).single()
+        assertEquals(PlayStage.Playing, remote.play(timeOut.item).last().stage)
+        remote.await("the album should have ended the repeat of one") { repeat() == MusicRepeat.Off }
+
+        // A Music that is not open is sent nothing, and a Music that was not read has no repeat to say.
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, assertIs<Outcome.Refused>(remote.ask(Request.Repeat(MusicRepeat.One))).error.code)
+        remote.await("the state should leave Music's repeat out") { remote.state?.music?.running == false && repeat() == null }
+    }
+
+    @Test
+    fun aHelperBuiltBeforeItLookedAtRepeatPlaysTheOneTrackAgainAsTheOwnerHeard() {
+        val ahead = java.util.concurrent.atomic.AtomicLong()
+        val helper = helper(clock = { System.currentTimeMillis() + ahead.get() })
+        val remote = connected(helper)
+        helper.knowsRepeat = false
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun nowPlaying() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).track?.title
+        fun runOut() {
+            val length = assertNotNull(remote.state?.track?.duration)
+            ahead.addAndGet((length * 1000).toLong())
+        }
+
+        // Its state does not say how the repeat stands, and that is not taken for off.
+        helper.change { repeat = "one" }
+        assertNull(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).music.repeat)
+        // It does not know the request that sets it.
+        val setting = assertIs<Outcome.Refused>(remote.ask(Request.Repeat(MusicRepeat.Off))).error
+        assertEquals(Errors.BAD_REQUEST, setting.code)
+        assertEquals("The helper does not know the request \"repeat\".", setting.message)
+        assertTrue(setting.unknownRequest)
+
+        // A playlist shuffled from the handset leaves Music's repeat at One. Its first track ends and begins again.
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item, shuffled = true).last().stage)
+        val mixed = helper.change { songs.map { it.title } }
+        remote.await("the first of the made-up order should be playing") { remote.state?.track?.title == mixed[0] }
+        runOut()
+        assertEquals(mixed[0], nowPlaying())
+        runOut()
+        assertEquals(mixed[0], nowPlaying())
+        assertEquals("one", helper.change { repeat })
+        // A skip goes on to another track, which then plays again and again in its turn.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("a skip should go to the second") { remote.state?.track?.title == mixed[1] }
+        runOut()
+        assertEquals(mixed[1], nowPlaying())
     }
 
     @Test

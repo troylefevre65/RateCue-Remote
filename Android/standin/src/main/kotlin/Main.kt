@@ -43,6 +43,7 @@ Commands, one a line:
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
   shuffle on|off    set Music's own shuffle, as a person at the Mac would
+  repeat off|one|all  set Music's own repeat, as a person at the Mac would
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   pictures on|off   whether Music has a picture for the track
@@ -51,10 +52,10 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|newer  answer as a helper built before the library's lists,
-                    as one built with them and with neither Shuffle nor Play next, as one with
-                    Shuffle and without Play next, as one with both and without Home, or as one
-                    with all four
+  helper older|lists|shuffles|next|home|newer  answer as a helper built before the library's
+                    lists, as one built with them and with neither Shuffle nor Play next, as one
+                    with Shuffle and without Play next, as one with both and without Home, as one
+                    with Home that does not look at Music's repeat, or as one with everything
   home given|all|off|refused|down|empty  how Apple Music's Home is answered by a helper that has
                     it: the lines it plays, those and the ones it does not play, Home not turned
                     on at the Mac, macOS not letting the helper use Apple Music, Apple Music not
@@ -175,6 +176,10 @@ private class Console(
                     val on = flag(argument) ?: return say("shuffle takes on or off.")
                     helper.change { shuffle = on }
                 }
+                "repeat" -> {
+                    val mode = argument?.takeIf { it in setOf("off", "one", "all") } ?: return say("repeat takes off, one or all.")
+                    helper.change { settle(); repeat = mode }
+                }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
                     "open" -> helper.change { musicRunning = true }
@@ -209,6 +214,7 @@ private class Console(
                         helper.knowsTheLists = false
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
+                        helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
                     }
                     // The helper as it was on the Hi-Fi Mac until the evening of Dec 22, 2026.
@@ -216,6 +222,7 @@ private class Console(
                         helper.knowsTheLists = true
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
+                        helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
                     }
                     // Shuffle is in Music's scripting and Play next is not, so a helper may well have the one before the other.
@@ -223,22 +230,33 @@ private class Console(
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = false
+                        helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
                     }
-                    // The helper as it is on the Hi-Fi Mac since that evening: everything but Home.
+                    // The helper as it was on the Hi-Fi Mac from that evening: everything but Home.
                     "next" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
+                        helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
+                    }
+                    // A helper with Home, made before the helper came to look at Music's repeat on Dec 23, 2026.
+                    "home" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = false
+                        helper.home = StandInHelper.Home.Given
                     }
                     "newer" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
                         helper.home = StandInHelper.Home.Given
                     }
-                    else -> return say("helper takes older, lists, shuffles, next or newer.")
+                    else -> return say("helper takes older, lists, shuffles, next, home or newer.")
                 }
                 "home" -> helper.home = when (argument) {
                     "given" -> StandInHelper.Home.Given
@@ -350,6 +368,7 @@ private class Console(
             },
         )
         if (music?.word("shuffle") == "true") line.append(", shuffle on")
+        music?.word("repeat")?.takeIf { it != "off" }?.let { line.append(", repeat $it") }
         if (track != null) {
             val position = (track["position"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
             line.append(" | \"${track.word("title")}\" at ${position.toInt() / 60}:${(position.toInt() % 60).toString().padStart(2, '0')}")

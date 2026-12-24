@@ -124,6 +124,15 @@ sealed class Request {
      * No screen sends it yet. It is here so that the app writes the request as the protocol has it.
      */
     data class Shuffle(val on: Boolean) : Request()
+
+    /**
+     * Sets Music's repeat, and changes nothing else: what is playing goes on. The state that
+     * follows says how it stands, in [RemoteState.Music.repeat]. The helper has the request since
+     * Dec 23, 2026, and since then a choice from a handset ends a repeat of one track by itself.
+     *
+     * No screen sends it yet. It is here so that the app writes the request as the protocol has it.
+     */
+    data class Repeat(val mode: MusicRepeat) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -198,6 +207,10 @@ sealed class Request {
             is Shuffle -> {
                 put("type", "shuffle")
                 put("on", request.on)
+            }
+            is Repeat -> {
+                put("type", "repeat")
+                put("mode", request.mode.wire)
             }
             is Artwork -> {
                 put("type", "artwork")
