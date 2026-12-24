@@ -31,6 +31,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 cp "$bin/ratecue-remote-helper" "$bin/remotectl" "$app/Contents/MacOS/"
 cp LICENSE NOTICE "$app/Contents/Resources/"
+# The commit this is built from, which the helper gives with `status`. Every build of a version says
+# that version, and this is what tells one from another. "-dirty" is added for a tree with changes.
+commit=$(git describe --always --dirty --abbrev=7 2>/dev/null || true)
+if [ -n "$commit" ]; then
+    plutil -insert RateCueRemoteCommit -string "$commit" "$app/Contents/Info.plist"
+fi
 
 sign_identity=${RATECUE_REMOTE_SIGN_IDENTITY:-RateCue Local Development}
 # Found by its name, or by the fingerprint of its certificate, which names one certificate and no
@@ -59,4 +65,4 @@ codesign --verify --strict "$app"
 
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
 test "$("$app/Contents/MacOS/ratecue-remote-helper" --version)" = "ratecue-remote-helper $version"
-printf 'Built %s, version %s.\n' "$app" "$version"
+printf 'Built %s, version %s%s.\n' "$app" "$version" "${commit:+, from $commit}"

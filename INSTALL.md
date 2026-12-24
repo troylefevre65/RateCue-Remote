@@ -33,7 +33,7 @@ This makes `dist/RateCue Remote Helper.app`, a small app with no window and no D
 
 **Signing.** macOS ties the helper's permissions to its signature. The script signs with the identity RateCue uses, `RateCue Local Development`, when the Mac has it, and the permissions then last across updates. Without it the app is signed ad hoc, and macOS asks for the permissions again after every build. [Apple Music's Home](#apple-music-for-home) takes more: Apple answers a program it has registered for MusicKit with its developer's account, signed by that developer. A helper built here and signed with a local identity, or ad hoc, is not that program to Apple. Everything else works in it, and where Home would be a remote says that the helper's build does not have it.
 
-**A helper made on another Mac.** `sh Packaging/notarize-helper.sh` is for a Mac that holds a Developer ID. It builds the app signed with it, has Apple notarize it, staples Apple's ticket to the app, and writes `dist/RateCue-Remote-Helper-<version>.zip` with its checksum. It looks for one Developer ID Application identity in the keychain and for a `notarytool` keychain profile, `notarytool` unless `RATECUE_REMOTE_NOTARY_PROFILE` names another, and stops before the build when either is missing. It prints neither the signer's name nor the team. On the Mac that is to run such a helper, check the archive against its checksum, unpack it into `dist/` in this folder, and go on with step 3: nothing is built there. The signature is another than the local identity's, so macOS asks for the helper's permissions again the first time. First run on Dec 23, 2026, for a helper built from `main`: Apple accepted it, and Gatekeeper took the stapled app as notarized. That helper has not been installed anywhere yet.
+**A helper made on another Mac.** `sh Packaging/notarize-helper.sh` is for a Mac that holds a Developer ID. It builds the app signed with it, has Apple notarize it, staples Apple's ticket to the app, and writes `dist/RateCue-Remote-Helper-<version>.zip` with its checksum. It looks for one Developer ID Application identity in the keychain and for a `notarytool` keychain profile, `notarytool` unless `RATECUE_REMOTE_NOTARY_PROFILE` names another, and stops before the build when either is missing. It prints neither the signer's name nor the team. On the Mac that is to run such a helper, check the archive against its checksum, unpack it into `dist/` in this folder, and go on with step 3: nothing is built there. The signature is another than the local identity's, so macOS may ask for the helper's permissions again the first time. First run on Dec 23, 2026, for a helper built from `main`: Apple accepted it, and Gatekeeper took the stapled app as notarized. A helper made so is on the Hi-Fi Mac since 18:07 that day, in place of one that carried the local identity. In its first minutes macOS asked nothing about Music, and the firewall took it by its signature. No handset had connected by then. [The plan](PLAN.md#apple-musics-home) has what was seen.
 
 ## 3. Install it
 
@@ -43,6 +43,28 @@ sh Packaging/install.sh
 ```
 
 It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgents`. The helper starts at once, starts at every login, and is started again whenever it stops. No administrator is needed. macOS registers it as an item that runs in the background, under the helper's name.
+
+**It ends by setting the helper up,** so that nothing has to be typed afterwards: `install.sh` runs `ratecue-remote-helper setup`, and that command can be run again at any time. Somebody has to be at the Mac, since macOS asks its questions on the screen. The setup:
+
+- **Has the helper look at Music,** which is what makes macOS ask whether the helper may control it. It opens Music, behind what is in front, when Music is not open.
+- **Opens System Settings where the access to Music's window is given,** which Play Next takes, lists the steps, and looks for the access to come. macOS puts no question for this one, whatever a program does: [Music's window, for Play Next](#musics-window-for-play-next) has that.
+- **Turns Apple Music's Home on,** and waits for macOS's answer if it asks. With `--no-home` Home is left as it is: [Apple Music, for Home](#apple-music-for-home) has what goes to Apple with it.
+- **Asks Apple for Home once,** when Home is on and macOS lets the helper use Apple Music, and says what Apple answered: how many sections came, or why none did. A refusal by Apple is among what is left, though it is not mended at this Mac.
+- **Says how many remotes are paired and connected.** It does not look at whether a remote on the network reaches the helper, and says so: a connected remote is what shows it.
+- **Says what it found and what is left.** It waits five minutes for each answer, or as long as `--wait` gives in seconds, and ends with 2 when something is left. With `--no-open` it opens nothing. `sh Packaging/install.sh --no-setup` leaves the setup for later.
+
+**A helper published for this Mac is installed with one command,** with nothing built here:
+
+```sh
+sh Packaging/install-release.sh --dry-run    # downloads and checks, and installs nothing
+sh Packaging/install-release.sh
+```
+
+It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does. It needs `gh`, the GitHub command line, signed in to an account that can read the repository.
+
+A release is tagged with the commit it was built from, and a helper says which commit it was built from: `helper status` has it, and `status --json` gives it as `commit`. So `install-release.sh` installs nothing when the helper here is that release already, and says so. With `--again` it installs it once more. On the Mac that makes the releases, `sh Packaging/publish-helper.sh` builds, signs, notarizes and publishes one from `main`.
+
+Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. Neither has installed or set up a helper on a Mac yet.
 
 ## 4. Allow what macOS asks
 
@@ -95,7 +117,7 @@ helper home --off      # turn it off again
 - **What comes back** is passed on to the remote that asked, and kept in the helper's memory for ten minutes. `helper.log` has how many sections and lines came, and none of their words.
 - **It takes the helper as its developer released it,** as [Signing](#2-build-the-app) says. A helper built here answers that Apple did not take it for a program it knows.
 
-None of this has been done with a helper that is installed. The helper's tests run it against a stand-in for Apple Music, and on the development Mac the built helper said that Home was off and refused a remote's request for it. Whether macOS puts its question, the place in System Settings and what a real Home holds have not been seen.
+Done on the Hi-Fi Mac on Dec 23, 2026, with the helper as its developer released it: `home --allow` brought macOS's question to the screen, it was answered there, and the command said that Home is on and that macOS lets the helper use Apple Music. Apple's token service then refused the helper, with its identifier registered at Apple minutes before, and the helper went on refusing without asking Apple again until it was restarted. That was mended the same evening: a helper that was refused now asks Apple afresh, and needs no restart. [The plan](PLAN.md#apple-musics-home) has both. The place in System Settings and what a real Home holds have not been seen.
 
 ## 5. Pair a remote
 
@@ -168,7 +190,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Apple Music's Home is not turned on at the Mac:** `helper home --allow` at the Mac. See [Apple Music, for Home](#apple-music-for-home).
 - **The remote says macOS has not yet said whether the helper may use Apple Music:** macOS's question is likely on the Mac's screen. Answer it there.
 - **The remote says macOS has not let the helper use Apple Music:** it was refused at the Mac. System Settings, Privacy & Security, Media & Apple Music, and turn on RateCue Remote Helper.
-- **The remote says Apple did not take this helper for a program it knows:** the helper was built and signed on this Mac, and Home takes the helper as its developer released it. Nothing at the Mac changes that.
+- **The remote says Apple does not know this helper yet:** Apple's token service has not given the helper what says which developer asks. For a helper its developer released, the developer registers its identifier at Apple's developer site with MusicKit turned on, and the helper then gets Home by itself: it asks Apple afresh each time a remote asks, and is not restarted for it. `helper home --check` asks Apple now and says what it answers, and `helper.log` has MusicKit's own words for a refusal. A helper built and signed on this Mac is told the same for good: Home takes the helper as its developer released it.
 - **The remote says Apple Music did not answer, or gave no Home:** `helper.log` has why, in a line that begins `No Home was given:`. The helper asks Apple again after 15 seconds, at the next time a remote asks.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

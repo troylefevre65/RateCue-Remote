@@ -3,6 +3,33 @@ import AppKit
 import ApplicationServices
 import RemoteCore
 
+/// Where macOS gives the access to Music's window, and what to do there. macOS 27.3 puts no question
+/// for it however a program asks: RateCue tried on Dec 23, 2026, with Music named and with none, in
+/// front and behind, and macOS showed nothing and listed nothing. So the helper's setup opens the
+/// pane, says the steps, and looks for the access to come.
+public enum WindowAccess {
+    /// The pane of System Settings, as an address it opens. On macOS 27.3 it is the one named System
+    /// & App Protection Override: seen there on Dec 23, 2026. The pane's other address,
+    /// `Privacy_AccessibilityApps`, is the Accessibility list, which does not hold the helper.
+    public static let settingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+    )!
+
+    /// What to do in the pane, for the Mac's own macOS.
+    public static var steps: [String] { steps(for: ProcessInfo.processInfo.operatingSystemVersion) }
+
+    public static func steps(for macOS: OperatingSystemVersion) -> [String] {
+        if (macOS.majorVersion, macOS.minorVersion) >= (27, 3) {
+            return [
+                "In System & App Protection Override, remove RateCue Remote Helper if it is in the list: that entry is for an earlier build.",
+                "Add RateCue Remote Helper. It is in the Applications folder of this account.",
+                "Select Choose Apps, add Music, and click Done. macOS may ask for an administrator's name and password."
+            ]
+        }
+        return ["In the list System Settings shows, turn RateCue Remote Helper on. Remove it and add it again if it is on already."]
+    }
+}
+
 /// Music's window, through Accessibility. It is the one place where the helper goes around Music's
 /// scripting, and it does so for one thing: Play Next, for which the scripting has no command.
 ///

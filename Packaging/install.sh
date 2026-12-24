@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Usage: sh Packaging/install.sh [--dry-run]
+# Usage: sh Packaging/install.sh [--dry-run] [--no-setup]
 #
 # Installs the helper for the account that runs this, which must be the account that runs Music:
 #   - the app, to ~/Applications/RateCue Remote Helper.app
@@ -9,12 +9,25 @@
 # Nothing is installed for the whole Mac, nothing runs as root, and no administrator is needed, unless
 # macOS's firewall is on and asks for one to let the helper accept connections.
 #
-# Build first: sh Packaging/build-helper.sh. With --dry-run it prints what it would do and does nothing.
+# Build first: sh Packaging/build-helper.sh. Or take a helper that was built and notarized on another
+# Mac: sh Packaging/install-release.sh, which ends here. With --dry-run it prints what it would do and
+# does nothing.
+#
+# It ends with the helper's own setup, which brings up what macOS has to be asked for and says what
+# is left: "ratecue-remote-helper setup". Somebody has to be at the Mac for macOS's questions. With
+# --no-setup that is left for later.
 set -eu
 
 cd "$(dirname "$0")/.."
 dry=
-[ "${1:-}" = "--dry-run" ] && dry=1
+setup=1
+for argument in "$@"; do
+    case "$argument" in
+        --dry-run) dry=1 ;;
+        --no-setup) setup= ;;
+        *) printf 'Unknown option %s.\n' "$argument" >&2; exit 1 ;;
+    esac
+done
 
 label=org.ratecue.remote.helper
 source_app="dist/RateCue Remote Helper.app"
@@ -69,6 +82,7 @@ if [ -n "$dry" ]; then
     printf 'Would copy  %s\n        to  %s\n' "$source_app" "$app"
     printf 'Would write %s:\n%s\n' "$agent" "$plist"
     printf 'Would start it: launchctl bootstrap %s %s\n' "$domain" "$agent"
+    [ -n "$setup" ] && printf 'Would set it up: "%s/Contents/MacOS/ratecue-remote-helper" setup\n' "$app"
     exit 0
 fi
 
@@ -91,8 +105,15 @@ launchctl bootstrap "$domain" "$agent"
 
 helper="$app/Contents/MacOS/ratecue-remote-helper"
 printf '\nInstalled. The helper starts now and at every login.\n\n'
-printf 'macOS will ask twice, the first time the helper needs each: to control Music, and to be found\n'
-printf 'on the local network. Allow both. Music must be open for the first.\n\n'
+if [ -n "$setup" ]; then
+    # The helper brings up what macOS has to be asked for, and says what is left. Its ending with
+    # something left is not a failed install.
+    printf 'Setting it up. If macOS asks whether the helper may find devices on the local network, allow it.\n\n'
+    "$helper" setup || true
+    printf '\n'
+else
+    printf 'To set it up, with somebody at the Mac for macOS to ask:  "%s" setup\n' "$helper"
+fi
 printf 'To pair a handset:    "%s" pair\n' "$helper"
 printf 'To see how it runs:   "%s" status\n' "$helper"
 printf 'Its log:              %s/helper.log\n' "$logs"

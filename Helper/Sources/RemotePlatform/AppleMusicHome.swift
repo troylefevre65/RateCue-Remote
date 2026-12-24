@@ -12,6 +12,51 @@ public protocol HomeProviding {
     func askLeave() -> HomeLeave
     /// What Apple Music has picked for the account Music is signed in to. Apple is asked.
     func recommendations() throws -> [HomeRecommendation]
+    /// Asks Apple afresh whether it knows the helper: whether it gives it what says which developer
+    /// asks. It throws why not. Nothing of the listener's is asked for.
+    func knownToApple() throws
+}
+
+/// The tokens MusicKit asks for, with one change: after a refusal, the next asking goes to Apple.
+///
+/// MusicKit keeps what Apple last answered about the helper, also when that was a refusal. On
+/// Dec 23, 2026 Apple's token service did not know the helper's identifier yet and answered 404.
+/// MusicKit logged "Updated MusicKit tokens cache with new error", and 50 seconds later answered
+/// the helper's next asking from that, with no request made of Apple. So a helper refused before
+/// Apple knew it went on saying so until somebody restarted it. This asks MusicKit to pass its
+/// kept answer over for as long as the last answer was a refusal, and not otherwise: a token Apple
+/// gave is kept by MusicKit as before.
+final class FreshAfterRefusal: MusicUserTokenProvider, MusicDeveloperTokenProvider, @unchecked Sendable {
+    private let apple = DefaultMusicTokenProvider()
+    private let lock = NSLock()
+    private var refused = false
+
+    /// True while the last asking for the developer's token was refused.
+    var wasRefused: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return refused
+    }
+
+    private func note(refused new: Bool) {
+        lock.lock()
+        refused = new
+        lock.unlock()
+    }
+
+    /// The token that says which developer's program asks. It is the one Apple refused on that day.
+    /// The listener's token is MusicKit's own to fetch: its class leaves that method closed.
+    func developerToken(options: MusicTokenRequestOptions) async throws -> String {
+        let fresh = wasRefused ? options.union(.ignoreCache) : options
+        do {
+            let token = try await apple.developerToken(options: fresh)
+            note(refused: false)
+            return token
+        } catch {
+            note(refused: true)
+            throw error
+        }
+    }
 }
 
 /// Whether the person at the Mac has turned Apple Music's Home on, kept in a file beside the
@@ -47,8 +92,39 @@ public struct AppleMusicHome: HomeProviding {
     public var answerWithin = 20.0
     /// How many of Apple Music's recommendations are asked for. Each is a section of Home.
     public var sections = 30
+    /// Given what MusicKit says of a refusal, for the helper's log: the kind of failure and
+    /// MusicKit's own words for it. Apple's reason was in the system log alone before.
+    public var log: (@Sendable (String) -> Void)?
 
-    public init() {}
+    /// One for the helper, since MusicKit has one place for it. Every request MusicKit makes of
+    /// Apple asks it for its tokens.
+    private static let tokens: FreshAfterRefusal = {
+        let tokens = FreshAfterRefusal()
+        MusicDataRequest.tokenProvider = tokens
+        return tokens
+    }()
+
+    public init() {
+        _ = Self.tokens
+    }
+
+    public func knownToApple() throws {
+        let leave = leave()
+        guard leave == .allowed else { throw HomeFailure.leave(leave) }
+        let log = log
+        let answer: Result<Void, HomeFailure>? = Self.wait(answerWithin) {
+            do {
+                // Passed over MusicKit's kept answer: this is to be Apple's word now.
+                _ = try await Self.tokens.developerToken(options: .ignoreCache)
+                return .success(())
+            } catch {
+                log?(Self.words(of: error))
+                return .failure(Self.failure(error))
+            }
+        }
+        guard let answer else { throw HomeFailure.noAnswer("no answer about the helper in \(Int(answerWithin)) seconds") }
+        try answer.get()
+    }
 
     public func leave() -> HomeLeave {
         Self.leave(MusicAuthorization.currentStatus)
@@ -63,7 +139,11 @@ public struct AppleMusicHome: HomeProviding {
     public func recommendations() throws -> [HomeRecommendation] {
         let leave = leave()
         guard leave == .allowed else { throw HomeFailure.leave(leave) }
+        // After a refusal Apple is asked afresh whether it knows the helper, before Home is asked
+        // for: MusicKit's kept refusal is not to answer in Apple's place.
+        if Self.tokens.wasRefused { try knownToApple() }
         let sections = sections
+        let log = log
         let answer: Result<[HomeRecommendation], HomeFailure>? = Self.wait(answerWithin) {
             do {
                 var request = MusicPersonalRecommendationsRequest()
@@ -71,6 +151,7 @@ public struct AppleMusicHome: HomeProviding {
                 let response = try await request.response()
                 return .success(response.recommendations.map(Self.recommendation))
             } catch {
+                log?(Self.words(of: error))
                 return .failure(Self.failure(error))
             }
         }
@@ -133,6 +214,16 @@ public struct AppleMusicHome: HomeProviding {
         }
         if let network = error as? URLError { return .noAnswer("the network gave error \(network.code.rawValue)") }
         return .noAnswer("an error of the kind \(type(of: error))")
+    }
+
+    /// MusicKit's own words for what went wrong, for the helper's log. They name the kind of failure
+    /// and what MusicKit suggests, and nothing of the account.
+    static func words(of error: any Error) -> String {
+        var parts = ["MusicKit: \(type(of: error))", (error as NSError).localizedDescription]
+        if let localized = error as? any LocalizedError {
+            parts += [localized.failureReason, localized.recoverySuggestion].compactMap { $0 }
+        }
+        return String(parts.filter { !$0.isEmpty }.joined(separator: " | ").prefix(600))
     }
 
     // MARK: Waiting

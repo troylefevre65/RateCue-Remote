@@ -23,6 +23,9 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
     private var gives: Result<[HomeRecommendation], HomeFailure> = .success(FakeHome.picked)
     private var asked = 0
     private var questions = 0
+    /// Why Apple does not know the helper, or nil when it does.
+    private var unknown: HomeFailure?
+    private var checks = 0
     /// What the person at the Mac answers when macOS asks, and how long they take over it.
     private var answers = HomeLeave.allowed
     private var answerTakes = 0.3
@@ -41,6 +44,18 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
     var timesAppleWasAsked: Int { locked { asked } }
     /// How many times macOS was set to ask the person at the Mac.
     var timesThePersonWasAsked: Int { locked { questions } }
+    /// How many times Apple was asked afresh whether it knows the helper.
+    var timesAppleWasAskedAboutTheHelper: Int { locked { checks } }
+
+    func set(unknown: HomeFailure?) { locked { self.unknown = unknown } }
+
+    func knownToApple() throws {
+        let why = locked { () -> HomeFailure? in
+            checks += 1
+            return unknown
+        }
+        if let why { throw why }
+    }
 
     func set(leave: HomeLeave) { locked { standing = leave } }
     func set(gives: Result<[HomeRecommendation], HomeFailure>) { locked { self.gives = gives } }
@@ -336,11 +351,13 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
 
         let first = try #require(refusal { try client.request(["type": "home"]) })
         #expect(first.code == "homeUnavailable")
-        #expect(first.message.contains("Apple did not take this helper for a program it knows"))
+        #expect(first.message.contains("Apple does not know this helper yet"))
+        // The words say whose it is to mend, and that nothing is to be done at the Mac for it.
+        #expect(first.message.contains("asks Apple again by itself"))
         // A tap on those words asks again. Apple is not asked again that soon.
         #expect(refusal { try client.request(["type": "home"]) }?.message == first.message)
         #expect(home.timesAppleWasAsked == 1)
-        #expect(written().filter { $0.hasPrefix("No Home was given") } == ["No Home was given: Apple gave this build nothing to say which developer asks."])
+        #expect(written().filter { $0.hasPrefix("No Home was given") } == ["No Home was given: Apple does not know the helper, and gave it nothing to say which developer asks."])
     }
 
     @Test func appleIsAskedAgainOnceTheWaitAfterAFailureIsOver() throws {
@@ -411,5 +428,71 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         let began = Date()
         #expect(try sections(try client.request(["type": "home"], timeout: 5)).count == 2)
         #expect(Date().timeIntervalSince(began) < 2)
+    }
+
+    @Test func appleIsAskedAfreshWhetherItKnowsTheHelperFromTheMacAlone() throws {
+        var list = HandsetList()
+        let token = String(repeating: "ab", count: 32)
+        let added = list.add(name: "Phone", token: token, at: Date())
+        _ = try #require(added)
+        let home = FakeHome()
+        home.set(unknown: .developerNotKnown)
+        let rig = try Rig(handsets: list, home: home)
+        defer { rig.stop() }
+        let written = log(rig)
+        let mac = try rig.client()
+        defer { mac.close() }
+
+        // As on the Hi-Fi Mac on Dec 23, 2026: Apple does not know the helper's identifier yet.
+        let refused = try #require(refusal { try mac.request(["type": "homeCheck"]) })
+        #expect(refused.code == "homeUnavailable")
+        #expect(refused.message.contains("Apple does not know this helper yet"))
+        #expect(home.timesAppleWasAskedAboutTheHelper == 1)
+        // Each asking reaches Apple: nothing of the refusal is kept in its place.
+        #expect(refusal { try mac.request(["type": "homeCheck"]) }?.code == "homeUnavailable")
+        #expect(home.timesAppleWasAskedAboutTheHelper == 2)
+
+        // Apple comes to know it, and the helper says so without being restarted.
+        home.set(unknown: nil)
+        #expect(try mac.request(["type": "homeCheck"])["known"] as? Bool == true)
+        #expect(written().contains("Apple knows the helper."))
+
+        // A handset does not ask it.
+        let phone = rig.connection()
+        defer { phone.close() }
+        try phone.hello(token: token)
+        #expect(refusal { try phone.request(["type": "homeCheck"]) }?.code == "unauthorized")
+        #expect(home.timesAppleWasAskedAboutTheHelper == 3)
+    }
+
+    @Test func withHomeOffAppleIsNotAskedWhetherItKnowsTheHelper() throws {
+        let home = FakeHome()
+        let rig = try Rig(home: home, homeOn: false)
+        defer { rig.stop() }
+        let mac = try rig.client()
+        defer { mac.close() }
+        #expect(refusal { try mac.request(["type": "homeCheck"]) }?.code == "homeNotAllowed")
+        #expect(home.timesAppleWasAskedAboutTheHelper == 0)
+    }
+
+    @Test func aHelperThatAppleRefusedGivesHomeOnceAppleKnowsItWithNoRestart() throws {
+        let home = FakeHome()
+        home.set(gives: .failure(.developerNotKnown))
+        home.set(unknown: .developerNotKnown)
+        let rig = try Rig(home: home)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(refusal { try client.request(["type": "home"]) }?.code == "homeUnavailable")
+        #expect(home.timesAppleWasAsked == 1)
+
+        // The developer registers the helper at Apple. Asked whether Apple knows it now, the
+        // helper finds that it does, and the next asking for Home goes to Apple at once, inside
+        // the wait that follows a refusal.
+        home.set(unknown: nil)
+        home.set(gives: .success(FakeHome.picked))
+        #expect(try client.request(["type": "homeCheck"])["known"] as? Bool == true)
+        #expect(try sections(try client.request(["type": "home"])).count == 2)
+        #expect(home.timesAppleWasAsked == 2)
     }
 }

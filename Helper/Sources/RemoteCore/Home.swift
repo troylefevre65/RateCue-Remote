@@ -201,7 +201,7 @@ extension RemoteError {
         case .privacyNoticeNotAgreed:
             self.init(.homeUnavailable, "Apple Music's privacy notice has not been agreed to at the Mac. Music shows it there.")
         case .developerNotKnown:
-            self.init(.homeUnavailable, "Apple did not take this helper for a program it knows, and gave it no Home. That is the helper's build, and nothing to change at the Mac.")
+            self.init(.homeUnavailable, "Apple does not know this helper yet, and gave it no Home. Its developer registers it with Apple for Apple Music. The helper asks Apple again by itself, each time Home is asked for.")
         case .accountRefused:
             self.init(.homeUnavailable, "Apple Music gave no Home for the account at the Mac. Home takes an Apple Music subscription.")
         case .notInThisHelper:

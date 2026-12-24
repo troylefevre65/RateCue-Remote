@@ -248,4 +248,11 @@ import Testing
             #expect(refusal(bad)?.error.code == .badRequest, "\(bad)")
         }
     }
+
+    @Test func theAccessToMusicsWindowIsAskedAboutFromTheMacOnly() throws {
+        #expect(try request(#"{"type":"windowAccess","id":3}"#).request == .windowAccess)
+        #expect(Request.windowAccess.isForTheMacOnly)
+        #expect(try request(#"{"type":"homeCheck","id":4}"#).request == .homeCheck)
+        #expect(Request.homeCheck.isForTheMacOnly)
+    }
 }

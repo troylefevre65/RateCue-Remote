@@ -68,4 +68,24 @@ import Testing
         #expect(!rig.sent.contains { $0.hasPrefix("repeat") })
         #expect(rig.musicQueue.sync { rig.music.repeats } == .one)
     }
+
+    @Test func theAccessToMusicsWindowIsToldToThisMacAndNotToAHandset() throws {
+        var list = HandsetList()
+        let token = String(repeating: "ab", count: 32)
+        let added = list.add(name: "Phone", token: token, at: Date())
+        _ = try #require(added)
+        let rig = try Rig(handsets: list)
+        defer { rig.stop() }
+        let mac = try rig.client()
+        defer { mac.close() }
+        #expect(try mac.request(["type": "windowAccess"])["allowed"] as? Bool == true)
+        rig.musicQueue.sync { rig.music.windowAllowed = false }
+        #expect(try mac.request(["type": "windowAccess"])["allowed"] as? Bool == false)
+        let phone = rig.connection()
+        defer { phone.close() }
+        try phone.hello(token: token)
+        #expect(code { try phone.request(["type": "windowAccess"]) } == "unauthorized")
+        // Asking about the window sends Music nothing.
+        #expect(rig.sent.isEmpty)
+    }
 }
