@@ -24,7 +24,12 @@ import Testing
 
     // The values the examples are made from.
     static let at = Date(timeIntervalSince1970: 1_797_871_325.12)
-    static let takeFive = CatalogTrack(trackID: 193085790, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3, duration: 328.832)
+    /// The address of a cover as the search service gives it. It is made up, in the form its addresses have.
+    static let cover = "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/cc/cover.jpg/100x100bb.jpg"
+    static let takeFive = CatalogTrack(
+        trackID: 193085790, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3,
+        duration: 328.832, artworkURL: cover
+    )
     static let playing = NowPlaying(
         state: .playing, position: 12.5,
         track: TrackInfo(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, databaseID: 13976, persistentID: "D1713CFD2CF13A31"),
@@ -89,7 +94,7 @@ import Testing
             "refusedPairing": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "No pairing is open for this."))),
             "searchSongs": fields(Messages.reply(id: 4, ["results": [ResultItem(track: takeFive).json]])),
             "searchAlbums": fields(Messages.reply(id: 5, ["results": [
-                ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json
+                ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7, artworkURL: cover)).json
             ]])),
             "searchLibrary": fields(Messages.reply(id: 6, ["results": [
                 ResultItem(libraryTrack: LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)).json
@@ -99,13 +104,14 @@ import Testing
             ]])),
             "artist": fields(Messages.reply(id: 36, ["artist": [
                 "title": "The Dave Brubeck Quartet", "item": ItemReference.catalogArtist(artistID: 20425617).json,
-                "albums": [ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json]
+                "albums": [ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7, artworkURL: cover)).json]
             ] as [String: Any]])),
             "searchLibraryAlbums": fields(Messages.reply(id: 37, ["results": library.search(.albums, matching: "blue", limit: 25).map(\.json)])),
             "searchLibraryArtists": fields(Messages.reply(id: 38, ["results": library.search(.artists, matching: "miles", limit: 25).map(\.json)])),
             "album": fields(Messages.reply(id: 7, ["album": [
                 "title": "Time Out", "artist": "The Dave Brubeck Quartet",
-                "item": ItemReference.catalog(albumID: 193085545, trackID: nil).json, "tracks": [ResultItem(track: takeFive).json]
+                "item": ItemReference.catalog(albumID: 193085545, trackID: nil).json, "artwork": CoverName.name(albumID: 193085545),
+                "tracks": [ResultItem(track: takeFive).json]
             ] as [String: Any]])),
             "playlists": fields(Messages.reply(id: 8, ["playlists": [
                 ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json

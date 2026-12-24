@@ -88,6 +88,9 @@ public struct KnownCovers: Sendable {
     static let most = 4_000
     private var addresses: [String: String] = [:]
     private var order: [String] = []
+    /// The same addresses by the album's number, for the covers a list asks for.
+    private var albumAddresses: [Int: String] = [:]
+    private var albumOrder: [Int] = []
 
     public init() {}
 
@@ -95,8 +98,20 @@ public struct KnownCovers: Sendable {
         Titles.normalized(title) + "\u{1F}" + Titles.normalized(album)
     }
 
+    /// Remembers the cover of an album by the album's number, from any answer that names it.
+    public mutating func remember(albumID: Int, address: String?) {
+        guard let address, CoverAddress.sized(address, side: 600) != nil else { return }
+        if albumAddresses[albumID] == nil { albumOrder.append(albumID) }
+        albumAddresses[albumID] = address
+        while albumOrder.count > Self.most { albumAddresses[albumOrder.removeFirst()] = nil }
+    }
+
+    /// The address of an album's cover by the album's number, or nil when no answer named it.
+    public func address(albumID: Int) -> String? { albumAddresses[albumID] }
+
     public mutating func remember(_ album: CatalogAlbum) {
         for track in album.tracks {
+            remember(albumID: track.albumID, address: track.artworkURL)
             guard let address = track.artworkURL, CoverAddress.sized(address, side: 600) != nil else { continue }
             let key = Self.key(title: track.title, album: track.album)
             if addresses[key] == nil { order.append(key) }

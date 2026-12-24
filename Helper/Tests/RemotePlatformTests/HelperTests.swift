@@ -66,7 +66,7 @@ final class FakeCatalog: CatalogSearching {
 
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary] {
         count()
-        return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3)]
+        return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)]
     }
 
     func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] {
@@ -78,7 +78,7 @@ final class FakeCatalog: CatalogSearching {
         count()
         guard artistID == 120199 else { throw CatalogParser.Failure.noArtist }
         return CatalogArtistAlbums(artistID: 120199, name: "The Dave Brubeck Quartet", albums: [
-            CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3)
+            CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)
         ])
     }
 
@@ -474,6 +474,66 @@ func code(_ body: () throws -> Void) -> String? {
 
     private func isJPEG(_ reply: [String: Any]) -> Bool {
         Data(base64Encoded: reply["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true
+    }
+
+    @Test func aLineOfAppleMusicsResultsNamesItsCoverAndTheCoverComesFromApple() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let songs = try #require(try client.request(["type": "search", "text": "take", "kind": "songs"])["results"] as? [[String: Any]])
+        #expect(songs.first?["artwork"] as? String == "cover-193085545")
+        let albums = try #require(try client.request(["type": "search", "text": "time out", "kind": "albums"])["results"] as? [[String: Any]])
+        #expect(albums.first?["artwork"] as? String == "cover-193085545")
+        // One name for the album and for each of its tracks, so that an album's screen asks for one picture.
+        let album = try #require(try client.request(["type": "album", "album": ["source": "catalog", "albumId": 193085545]])["album"] as? [String: Any])
+        #expect(album["artwork"] as? String == "cover-193085545")
+        #expect((album["tracks"] as? [[String: Any]])?.allSatisfy { $0["artwork"] as? String == "cover-193085545" } == true)
+        // An artist's albums have theirs, and an artist has none: the search service gives none for one.
+        let artists = try #require(try client.request(["type": "search", "text": "brubeck", "kind": "artists"])["results"] as? [[String: Any]])
+        #expect(artists.first?["artwork"] == nil)
+        let reference = try #require(artists.first?["item"])
+        let artist = try #require(try client.request(["type": "artist", "artist": reference])["artist"] as? [String: Any])
+        #expect((artist["albums"] as? [[String: Any]])?.first?["artwork"] as? String == "cover-193085545")
+        // The cover comes from Apple's image host, with nothing playing and Music asked nothing for it.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 200])))
+        #expect(covers.asked == ["200|\(FakeCatalog.cover)"])
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 200])))
+        #expect(covers.asked.count == 1)
+        #expect(askedAt(rig).isEmpty)
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func aCoverNoAnswerHasNamedIsLookedUpAndOneThatIsNotToBeHadIsNoPicture() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // Asked for by its name before any search, as after the helper was started again: the album
+        // is looked up, which is one search, and its cover fetched.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 200])))
+        #expect(rig.catalog.questions == 1)
+        // An album the catalog does not have has no picture.
+        #expect(code { try client.request(["type": "artwork", "ref": "cover-5", "size": 200]) } == "badRequest")
+        // And neither has one the host does not give, at a size not fetched before.
+        covers.fails = true
+        #expect(code { try client.request(["type": "artwork", "ref": "cover-193085545", "size": 600]) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+    }
+
+    @Test func aHelperWithNoWayToApplesImageHostNamesNoCover() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let songs = try #require(try client.request(["type": "search", "text": "take", "kind": "songs"])["results"] as? [[String: Any]])
+        #expect(songs.first?["artwork"] == nil)
+        let album = try #require(try client.request(["type": "album", "album": ["source": "catalog", "albumId": 193085545]])["album"] as? [String: Any])
+        #expect(album["artwork"] == nil)
+        #expect((album["tracks"] as? [[String: Any]])?.allSatisfy { $0["artwork"] == nil } == true)
+        #expect(code { try client.request(["type": "artwork", "ref": "cover-193085545", "size": 200]) } == "badRequest")
     }
 
     @Test func theCoverOfACatalogTrackComesFromApplesImageHostAtOnceAndMusicIsNotAsked() throws {
