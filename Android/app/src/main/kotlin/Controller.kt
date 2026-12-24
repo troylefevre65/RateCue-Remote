@@ -301,6 +301,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** What the phone's log last had of Music's shuffle, in such a build. Null for a helper that does not say it, and before any state. */
     private var notedShuffle: Boolean? = null
 
+    /** The same of Music's repeat. It begins as what no state says, so that the first state is noted whatever it has. */
+    private var notedRepeat: String? = "not noted yet"
+
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             // The Wi-Fi is back: look for the helper now, and not when the next try comes due.
@@ -979,6 +982,12 @@ class Controller(private val context: Context) : Session.Listener {
                 null -> "the helper does not say how Music's shuffle stands"
             }
             Log.d(TAG, "music: $stands")
+        }
+        // At One a track that ends begins again, which was heard on Dec 22 and could not be read from the phone.
+        if (chatty && state != null && state.music.repeat?.wire != notedRepeat) {
+            notedRepeat = state.music.repeat?.wire
+            // Music was not read, or the helper was built before its state said it.
+            Log.d(TAG, "music: " + (state.music.repeat?.let { "the helper says Music's repeat is ${it.wire}" } ?: "the helper does not say how Music's repeat stands"))
         }
         picture()
         if (!had && hasMusic(state)) musicIsBack()

@@ -68,6 +68,7 @@ class FixtureTests {
                 reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to "D1713CFD2CF13A31", "index" to 3),
             ).text(33),
             "home" to Request.Home.text(34),
+            "repeatOff" to Request.Repeat(MusicRepeat.Off).text(35),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -303,7 +304,10 @@ class FixtureTests {
 
     private fun checkThePlayingState(state: RemoteState) {
         assertEquals(Stamp.millis("2026-12-21T16:42:05.120Z"), state.atMillis)
-        assertEquals(RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, shuffle = false), state.music)
+        assertEquals(
+            RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, shuffle = false, repeat = MusicRepeat.Off),
+            state.music,
+        )
         val track = assertNotNull(state.track)
         assertEquals("Take Five", track.title)
         assertEquals("The Dave Brubeck Quartet", track.artist)
@@ -362,6 +366,8 @@ class FixtureTests {
         assertEquals(Player.Paused, withoutRateCue.music.player)
         assertEquals(70, withoutRateCue.music.volume)
         assertEquals(true, withoutRateCue.music.shuffle)
+        // Music set to play the one track again and again, which is what the owner heard on Dec 22.
+        assertEquals(MusicRepeat.One, withoutRateCue.music.repeat)
         assertFalse(withoutRateCue.format.available)
         assertNull(withoutRateCue.format.text)
         assertNull(withoutRateCue.next)
@@ -374,14 +380,38 @@ class FixtureTests {
         assertTrue(notRunning.music.allowed)
         assertNull(notRunning.track)
         assertNull(notRunning.music.volume)
-        // A Music that was not read has no shuffle to say, and the state leaves it out.
+        // A Music that was not read has no shuffle to say and no repeat, and the state leaves them out.
         assertNull(notRunning.music.shuffle)
+        assertNull(notRunning.music.repeat)
 
         val notAllowed = assertIs<Incoming.State>(event("stateMusicNotAllowed", events)).state
         assertTrue(notAllowed.music.running)
         assertFalse(notAllowed.music.allowed)
         assertNull(notAllowed.track)
         assertNull(notAllowed.music.shuffle)
+        assertNull(notAllowed.music.repeat)
+    }
+
+    @Test
+    fun musicsRepeatIsReadInItsThreeWordsAndWrittenInThem() {
+        fun read(music: String) = assertIs<Incoming.State>(Messages.read("""{"type":"state","music":{"running":true,"allowed":true,"player":"playing"$music}}""")).state.music.repeat
+        assertEquals(MusicRepeat.Off, read(""","repeat":"off""""))
+        assertEquals(MusicRepeat.One, read(""","repeat":"one""""))
+        assertEquals(MusicRepeat.All, read(""","repeat":"all""""))
+        // A helper built before the state said it leaves it out, and a word this build does not know says nothing. Neither is taken for off.
+        assertNull(read(""))
+        assertNull(read(""","repeat":"sometimes""""))
+        assertNull(read(""","repeat":true"""))
+
+        for (mode in MusicRepeat.entries) {
+            val written = kotlinx.serialization.json.Json.parseToJsonElement(Request.Repeat(mode).text(9))
+            val wanted = buildJsonObject {
+                put("id", 9)
+                put("type", "repeat")
+                put("mode", mode.wire)
+            }
+            assertTrue(Fixtures.same(wanted, written), "repeat is written as ${Request.Repeat(mode).text(9)}")
+        }
     }
 
     @Test
@@ -399,5 +429,6 @@ class FixtureTests {
         assertEquals(Player.Other, other.state.music.player)
         // A helper built before the state said Music's shuffle leaves it out, and that is not taken for off.
         assertNull(other.state.music.shuffle)
+        assertNull(other.state.music.repeat)
     }
 }

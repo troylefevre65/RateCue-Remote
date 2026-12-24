@@ -10,6 +10,19 @@ enum class Player {
     Other
 }
 
+/**
+ * Music's repeat, a setting of Music's own that stays as it was last set: nothing again, the one
+ * track again and again, or everything that plays again from its top.
+ */
+enum class MusicRepeat(val wire: String) {
+    Off("off"), One("one"), All("all");
+
+    companion object {
+        /** Null for no word, and for a word this build does not know. */
+        fun read(word: String?): MusicRepeat? = entries.firstOrNull { it.wire == word }
+    }
+}
+
 /** What the helper asks the handset to say in words. A notice this build does not know is kept and not shown. */
 object Notices {
     const val RATECUE_NOT_RUNNING = "ratecueNotRunning"
@@ -55,6 +68,12 @@ data class RemoteState(
          * was not read, and from a helper built before the state said it. Null is not off.
          */
         val shuffle: Boolean? = null,
+        /**
+         * Music's own repeat. At [MusicRepeat.One] a track that ends begins again, whatever was
+         * chosen. Null when Music was not read, and from a helper built before Dec 23, 2026, whose
+         * state does not say it. Null is not off.
+         */
+        val repeat: MusicRepeat? = null,
     )
 
     data class Track(
@@ -119,6 +138,7 @@ data class RemoteState(
                     },
                     volume = music.whole("volume"),
                     shuffle = music.flag("shuffle"),
+                    repeat = MusicRepeat.read(music.text("repeat")),
                 ),
                 track = fields.part("track")?.let(::track),
                 format = fields.part("format")?.let(::format) ?: noFormat,

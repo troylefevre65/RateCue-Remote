@@ -140,6 +140,15 @@ class StandInHelper(
     var knowsShuffle = true
 
     /**
+     * False to answer as a helper built before Dec 23, 2026, when the helper came to look at
+     * Music's repeat: `repeat` is then a request it does not know, its state does not say how the
+     * repeat stands, and a choice leaves a repeat of one track as it is. So a playlist chosen from
+     * a handset plays its first track without end, as the owner heard on Dec 22.
+     */
+    @Volatile
+    var knowsRepeat = true
+
+    /**
      * How `home` is answered. The helper has the request since Dec 23, 2026, and the codes and the
      * words here are its own. A helper begins with Home turned off at the Mac. The stand-in begins
      * with it given, as it begins with Music allowed, so that there is something to see.
@@ -625,6 +634,28 @@ class StandInHelper(
                 reply(client, id)
                 thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
             }
+            "repeat" -> {
+                if (!knowsRepeat) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                val mode = (fields["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it in setOf("off", "one", "all") }
+                if (mode == null) {
+                    fail(client, id, "badRequest", "repeat needs a mode: off, one or all.")
+                    return
+                }
+                val refusal = world.unasked()
+                if (refusal != null) {
+                    fail(client, id, refusal.code, refusal.message)
+                    return
+                }
+                // The setting and nothing else, as for shuffle: what plays goes on.
+                world.settle()
+                world.repeat = mode
+                log("Music's repeat was set to $mode.")
+                reply(client, id)
+                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+            }
             "playShuffled" -> {
                 if (!knowsShuffle) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -1038,6 +1069,7 @@ class StandInHelper(
                     }
                     // Every play keeps its order: a track is reached by skipping in the album's, which a shuffled Music does not keep.
                     world.shuffle = false
+                    endRepeatOfOne()
                     open(running, album, skips, again = false)
                 }
             }
@@ -1074,6 +1106,7 @@ class StandInHelper(
         if (lined == null) return@step end(running, World.Refusal("playFailed", "Music no longer has what was chosen."))
         if (lined.isEmpty()) return@step end(running, World.Refusal("playFailed", "That playlist has no tracks to play."))
         world.shuffle = shuffled
+        endRepeatOfOne()
         say(running, "starting")
         world.handOver(World.lined(lined), from)
         world.transport("play", null)
@@ -1180,8 +1213,20 @@ class StandInHelper(
         if (sequence === running) action()
     }
 
-    /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands. */
-    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle)
+    /**
+     * A choice ends a repeat of one track, as the helper has it since Dec 23, 2026: whoever chooses
+     * an album or a playlist does not mean its first track without end. It is done where the
+     * shuffle is set, once there is known to be something to play. A repeat of everything is left
+     * as the listener has it.
+     */
+    private fun endRepeatOfOne() {
+        if (!knowsRepeat || world.repeat != "one") return
+        world.repeat = "off"
+        log("Music's repeat was at one, and was turned off before the choice plays.")
+    }
+
+    /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
+    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat)
 
     /** Sends the state to every handset when a listener would see a difference. */
     private fun announce() {
