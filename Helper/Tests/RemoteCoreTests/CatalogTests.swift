@@ -24,7 +24,15 @@ import Testing
         #expect(artist.artistID == 20425617)
         #expect(artist.name == "The Dave Brubeck Quartet")
         #expect(artist.albums.count == 4)
-        #expect(artist.albums.first == CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7))
+        let first = try #require(artist.albums.first)
+        #expect(first.albumID == 193085545)
+        #expect(first.title == "Time Out")
+        #expect(first.artist == "The Dave Brubeck Quartet")
+        #expect(first.trackCount == 7)
+        // The answer names each album's cover on Apple's image host, which is what a list's picture is fetched by.
+        #expect(first.artworkURL?.hasPrefix("https://") == true)
+        #expect(first.artworkURL?.contains(".mzstatic.com/") == true)
+        #expect(artist.albums.allSatisfy { $0.artworkURL != nil })
         #expect(throws: CatalogParser.Failure.noArtist) {
             try CatalogParser.albums(fromArtistLookup: Data(#"{"resultCount": 0, "results": []}"#.utf8))
         }

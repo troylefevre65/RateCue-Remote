@@ -141,6 +141,11 @@ public final class HelperRuntime: RemoteBackend {
     /// behind `coverLock`: albums are looked up on the search queue, and a picture is asked for on
     /// Music's.
     private let coverLock = NSLock()
+    /// Covers for the lines of a list are fetched here, four at a time at most, so that a screenful
+    /// of them neither waits behind a search nor opens a connection for every line at once.
+    private let coverQueue = DispatchQueue(label: "org.ratecue.remote.covers", attributes: .concurrent)
+    private let coverSlots = DispatchSemaphore(value: 4)
+    private var lastCoverNotGiven = ""
     private var knownCovers = KnownCovers()
     private var fetchedCovers: [(key: String, data: Data)] = []
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
@@ -333,11 +338,14 @@ public final class HelperRuntime: RemoteBackend {
                 guard case let .catalog(albumID, _) = reference else { return }
                 switch self.album(albumID) {
                 case let .success(album):
-                    reply(Messages.reply(id: id, ["album": [
+                    let tracks = self.lines(album.tracks.map(ResultItem.init(track:)))
+                    var listed: [String: Any] = [
                         "title": album.title, "artist": album.artist,
-                        "item": ItemReference.catalog(albumID: album.albumID, trackID: nil).json,
-                        "tracks": album.tracks.map { ResultItem(track: $0).json }
-                    ] as [String: Any]]))
+                        "item": ItemReference.catalog(albumID: album.albumID, trackID: nil).json, "tracks": tracks
+                    ]
+                    // The album's own cover, under the name its tracks have theirs by.
+                    if let name = tracks.lazy.compactMap({ $0["artwork"] as? String }).first { listed["artwork"] = name }
+                    reply(Messages.reply(id: id, ["album": listed]))
                 case let .failure(error): reply(Messages.failure(id: id, error))
                 }
             }
@@ -348,7 +356,7 @@ public final class HelperRuntime: RemoteBackend {
                 case let .success(artist):
                     reply(Messages.reply(id: id, ["artist": [
                         "title": artist.name, "item": reference.json,
-                        "albums": artist.albums.map { ResultItem(album: $0).json }
+                        "albums": self.lines(artist.albums.map(ResultItem.init(album:)))
                     ] as [String: Any]]))
                 case let .failure(error): reply(Messages.failure(id: id, error))
                 }
@@ -386,7 +394,11 @@ public final class HelperRuntime: RemoteBackend {
                 putNext(nil)
             }
         case let .artwork(ref, size):
-            picture(ref, size: size, id: id, reply, since: Clocks.continuous(), lastAt: nil)
+            if let albumID = CoverName.albumID(inRef: ref) {
+                coverPicture(albumID: albumID, size: size, id: id, reply)
+            } else {
+                picture(ref, size: size, id: id, reply, since: Clocks.continuous(), lastAt: nil)
+            }
         case .home:
             homeQueue.async { reply(self.home(id: id)) }
         case let .homeLeave(allow):
@@ -962,20 +974,24 @@ public final class HelperRuntime: RemoteBackend {
             switch kind {
             case .songs:
                 if let kept = songAnswers.value(for: key, at: now) {
-                    return Messages.reply(id: id, ["results": kept.map { ResultItem(track: $0).json }])
+                    rememberCovers(ofTracks: kept)
+                    return Messages.reply(id: id, ["results": lines(kept.map(ResultItem.init(track:)))])
                 }
                 try admit(now)
                 let found = try parts.catalog.songs(matching: text, limit: limit)
                 songAnswers.keep(found, for: key, at: now)
-                return Messages.reply(id: id, ["results": found.map { ResultItem(track: $0).json }])
+                rememberCovers(ofTracks: found)
+                return Messages.reply(id: id, ["results": lines(found.map(ResultItem.init(track:)))])
             case .albums:
                 if let kept = albumAnswers.value(for: key, at: now) {
-                    return Messages.reply(id: id, ["results": kept.map { ResultItem(album: $0).json }])
+                    rememberCovers(ofAlbums: kept)
+                    return Messages.reply(id: id, ["results": lines(kept.map(ResultItem.init(album:)))])
                 }
                 try admit(now)
                 let found = try parts.catalog.albums(matching: text, limit: limit)
                 albumAnswers.keep(found, for: key, at: now)
-                return Messages.reply(id: id, ["results": found.map { ResultItem(album: $0).json }])
+                rememberCovers(ofAlbums: found)
+                return Messages.reply(id: id, ["results": lines(found.map(ResultItem.init(album:)))])
             case .artists:
                 if let kept = artistAnswers.value(for: key, at: now) {
                     return Messages.reply(id: id, ["results": kept.map { ResultItem(artist: $0).json }])
@@ -1013,11 +1029,15 @@ public final class HelperRuntime: RemoteBackend {
 
     private func albums(ofArtist artistID: Int) -> Result<CatalogArtistAlbums, RemoteError> {
         let now = ProcessInfo.processInfo.systemUptime
-        if let kept = artistsAlbums.value(for: String(artistID), at: now) { return .success(kept) }
+        if let kept = artistsAlbums.value(for: String(artistID), at: now) {
+            rememberCovers(ofAlbums: kept.albums)
+            return .success(kept)
+        }
         do {
             try admit(now)
             let artist = try parts.catalog.albums(ofArtist: artistID)
             artistsAlbums.keep(artist, for: String(artistID), at: now)
+            rememberCovers(ofAlbums: artist.albums)
             return .success(artist)
         } catch let error as RemoteError {
             return .failure(error)
@@ -1029,6 +1049,75 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     // MARK: Covers from Apple's image host
+
+    /// How many fetched covers are kept in memory. One for a line of a list is some 20 KB.
+    static let coversKept = 160
+
+    /// The lines of an answer as they are sent. A helper with no way to Apple's image host names no
+    /// cover, since it could give none.
+    private func lines(_ items: [ResultItem]) -> [[String: Any]] {
+        guard parts.covers == nil else { return items.map(\.json) }
+        return items.map { item in
+            var plain = item
+            plain.artwork = nil
+            return plain.json
+        }
+    }
+
+    private func rememberCovers(ofTracks tracks: [CatalogTrack]) {
+        coverLock.lock()
+        for track in tracks { knownCovers.remember(albumID: track.albumID, address: track.artworkURL) }
+        coverLock.unlock()
+    }
+
+    private func rememberCovers(ofAlbums albums: [CatalogAlbumSummary]) {
+        coverLock.lock()
+        for album in albums { knownCovers.remember(albumID: album.albumID, address: album.artworkURL) }
+        coverLock.unlock()
+    }
+
+    /// Answers a request for the cover of an album of the catalog, which a line of a list named.
+    /// Music is not asked. The address is the one a search answer gave. For an album no answer has
+    /// named since the helper started, the album is looked up, which counts as a search.
+    private func coverPicture(albumID: Int, size: Int, id: Int, _ reply: @escaping (String) -> Void) {
+        let none: (String) -> Void = { why in
+            self.coverLock.lock()
+            let isNew = why != self.lastCoverNotGiven
+            self.lastCoverNotGiven = why
+            self.coverLock.unlock()
+            // Once for each reason in a row: a list asks for many covers, and none is named here.
+            if isNew { self.log("No cover was given for a line of a list: \(why).") }
+            reply(Messages.failure(id: id, RemoteError(.badRequest, "There is no picture for that.")))
+        }
+        guard parts.covers != nil else {
+            none("this helper has no way to Apple's image host")
+            return
+        }
+        searchQueue.async {
+            self.coverLock.lock()
+            var address = self.knownCovers.address(albumID: albumID)
+            self.coverLock.unlock()
+            if address == nil, case .success = self.album(albumID) {
+                self.coverLock.lock()
+                address = self.knownCovers.address(albumID: albumID)
+                self.coverLock.unlock()
+            }
+            guard let address else {
+                none("the search service named no cover for the album")
+                return
+            }
+            self.coverQueue.async {
+                self.coverSlots.wait()
+                defer { self.coverSlots.signal() }
+                do {
+                    let jpeg = try self.cover(at: address, side: size)
+                    reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                } catch {
+                    none("Apple's image host gave none: \(Self.words(for: error))")
+                }
+            }
+        }
+    }
 
     /// Every album the helper looks up, to list it, to play it or to put a track of it next, is
     /// remembered for the address of its cover.
@@ -1062,7 +1151,7 @@ public final class HelperRuntime: RemoteBackend {
             data = try covers.cover(at: address, side: side)
             coverLock.lock()
             fetchedCovers.append((key, data))
-            if fetchedCovers.count > 24 { fetchedCovers.removeFirst() }
+            if fetchedCovers.count > Self.coversKept { fetchedCovers.removeFirst() }
             coverLock.unlock()
         }
         guard let jpeg = ArtworkScaler.jpeg(from: data, side: side) else { throw CoverAddress.Failure.notAPicture }

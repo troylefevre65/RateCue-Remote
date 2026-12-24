@@ -54,6 +54,9 @@ enum RemoteCtl {
           choose-next-playlist <id> <track id> <place>
                                              Put a track of a playlist after the one that plays.
           artwork <file.jpg> [--size <n>]    Save the current track's picture.
+          cover <album id> <file.jpg> [--size <n>]
+                                             Save the cover a list shows for an album of Apple Music,
+                                             which the helper has from Apple. Music is not asked.
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
 
@@ -235,6 +238,11 @@ enum RemoteCtl {
                 throw Problem("choose-next-playlist needs a playlist's id, a track's id and its place.")
             }
             request = ["type": "playNext", "item": ["source": "playlistTrack", "playlistId": arguments[0], "libraryId": arguments[1], "index": place]]
+        case "cover":
+            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 300
+            guard arguments.count >= 2, let albumID = Int(arguments[0]) else { throw Problem("cover needs an album id and a file to write.") }
+            try saveCover(ofAlbum: albumID, to: arguments[1], size: size)
+            return
         case "raw":
             guard let text = arguments.first, let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
                 throw Problem("raw needs a JSON object.")
@@ -373,6 +381,19 @@ enum RemoteCtl {
         print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
     }
 
+    /// Saves the cover a list gives for an album of the catalog, which the helper has from Apple's
+    /// image host. Music is not asked.
+    static func saveCover(ofAlbum albumID: Int, to path: String, size: Int) throws {
+        let client = try connect()
+        defer { client.close() }
+        let reply = try client.request(["type": "artwork", "ref": "cover-\(albumID)", "size": size])
+        guard let encoded = reply["data"] as? String, let data = Data(base64Encoded: encoded) else {
+            throw Problem("The helper sent no picture.")
+        }
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+    }
+
     // MARK: Printing
 
     static func printReply(_ command: String, _ reply: [String: Any]) {
@@ -450,6 +471,7 @@ enum RemoteCtl {
         if let artist = result["artist"] as? String, !artist.isEmpty { parts.append(artist) }
         if let album = result["album"] as? String { parts.append(album) }
         if let genre = result["genre"] as? String { parts.append(genre) }
+        if let picture = result["artwork"] as? String { parts.append("picture \(picture)") }
         if let number = result["trackNumber"] { parts.append("no. \(number)") }
         if let year = result["year"] { parts.append("\(year)") }
         if let count = result["albumCount"] { parts.append("\(count) albums") }

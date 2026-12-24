@@ -206,6 +206,9 @@ public struct ResultItem: Equatable, Sendable {
     public var passedOver: PassedOver?
     /// For an artist of the catalog: the artist's main genre, in the search service's words.
     public var genre: String?
+    /// For a song or an album of the catalog: the name to ask `artwork` for its cover by. One name
+    /// for an album and for each of its tracks. Nil where the search service gave no cover.
+    public var artwork: String?
     public var item: ItemReference
 
     public init(track: CatalogTrack) {
@@ -217,6 +220,7 @@ public struct ResultItem: Equatable, Sendable {
         discNumber = track.discNumber
         duration = track.duration
         streamable = track.streamable
+        artwork = track.artworkURL == nil ? nil : CoverName.name(albumID: track.albumID)
         item = .catalog(albumID: track.albumID, trackID: track.trackID)
     }
 
@@ -225,6 +229,7 @@ public struct ResultItem: Equatable, Sendable {
         title = album.title
         artist = album.artist
         trackCount = album.trackCount
+        artwork = album.artworkURL == nil ? nil : CoverName.name(albumID: album.albumID)
         item = .catalog(albumID: album.albumID, trackID: nil)
     }
 
@@ -299,6 +304,7 @@ public struct ResultItem: Equatable, Sendable {
         if !streamable { fields["streamable"] = false }
         if let passedOver { fields["passedOver"] = passedOver.rawValue }
         if let genre { fields["genre"] = genre }
+        if let artwork { fields["artwork"] = artwork }
         return fields
     }
 }

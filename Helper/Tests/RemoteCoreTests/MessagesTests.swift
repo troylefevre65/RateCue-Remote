@@ -248,6 +248,18 @@ import Testing
         let playlist = ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json
         #expect(playlist["kind"] as? String == "playlist")
         #expect(playlist["trackCount"] as? Int == 12)
+
+        // A song and an album of the catalog name their cover, by one name for the album, when the
+        // search service gave its address. A line with none, and a playlist, name no picture.
+        let address = "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/cc/cover.jpg/100x100bb.jpg"
+        let pictured = CatalogTrack(trackID: 193085790, albumID: 193085545, title: "Take Five", artist: "", album: "Time Out", trackNumber: 3, artworkURL: address)
+        #expect(ResultItem(track: pictured).json["artwork"] as? String == "cover-193085545")
+        #expect(ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "", artworkURL: address)).json["artwork"] as? String == "cover-193085545")
+        #expect(ResultItem(track: unstreamable).json["artwork"] == nil)
+        #expect(album["artwork"] == nil)
+        #expect(playlist["artwork"] == nil)
+        #expect(CoverName.albumID(inRef: "cover-193085545") == 193085545)
+        for ref in ["cover-", "cover-0", "cover--5", "cover-12x", "cover-007", "track-12", ""] { #expect(CoverName.albumID(inRef: ref) == nil, "\(ref)") }
     }
 
     @Test func albumsInASearchAnswerAreRead() throws {
