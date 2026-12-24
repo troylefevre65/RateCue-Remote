@@ -180,8 +180,23 @@ object Says {
     /** What the place for results says before anything is searched for. The library has its lists there. */
     fun toSearch(scope: SearchScope): String = when (scope) {
         SearchScope.Catalog -> "Search Apple Music for songs or albums."
-        SearchScope.Library -> "Search the library on the Mac for songs."
+        SearchScope.Library -> "Search the library on the Mac for artists, albums or songs."
     }
+
+    /**
+     * Said, in plain words and not as a fault, where Apple Music is searched for artists and the
+     * helper was built before it found them.
+     */
+    const val ARTISTS_OLDER_HELPER = "The helper on the Mac does not find artists yet. It finds songs and albums."
+
+    /** Said where an artist of Apple Music is opened and the helper was built before it listed one's albums. */
+    const val ARTIST_OLDER_HELPER = "The helper on the Mac does not list an artist's albums yet. With a newer helper they are here."
+
+    /** Said of an artist Apple Music lists no albums for. */
+    const val NO_ALBUMS_BY = "Apple Music lists no albums for this artist."
+
+    /** Why an artist's albums did not come, in the helper's words, or in the app's for a helper that has no such request. */
+    fun unlistedArtist(error: RemoteError): String = if (error.unknownRequest) ARTIST_OLDER_HELPER else refused(error, ASKING_AGAIN)
 
     // MARK: The library's lists
 
@@ -286,10 +301,14 @@ object Says {
     /** A request with no answer, where the screen has no result to show for it. */
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
 
-    /** What a search that found nothing says: what was looked for, and where. The library is searched for songs. */
-    fun nothingFound(text: String, scope: SearchScope, kind: SearchKind): String = when (scope) {
-        SearchScope.Catalog -> "No ${if (kind == SearchKind.Albums) "albums" else "songs"} were found in Apple Music for \"$text\"."
-        SearchScope.Library -> "No songs were found in the library for \"$text\"."
+    /**
+     * What a search that found nothing says: what was looked for, and where. `everyKind` is true
+     * for a search of the library that the helper answered for artists and albums as well as for
+     * songs. A helper built before Dec 24, 2026 searches the library for songs alone.
+     */
+    fun nothingFound(text: String, scope: SearchScope, kind: SearchKind, everyKind: Boolean = false): String = when (scope) {
+        SearchScope.Catalog -> "No ${kind.wire} were found in Apple Music for \"$text\"."
+        SearchScope.Library -> if (everyKind) "Nothing was found in the library for \"$text\"." else "No songs were found in the library for \"$text\"."
     }
 
     /** How many tracks, in words: `1 track`, `7 tracks`. */
@@ -298,12 +317,13 @@ object Says {
     /**
      * The line under a result's title: whose it is, and for a song its album. An album of the
      * library has its year there too, and an artist, a genre or a composer how many albums it has.
+     * An artist of Apple Music's catalog has its genre there, where the helper gave one.
      */
     fun under(entry: Entry): String = when (entry.kind) {
         EntryKind.Song -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.album).joinToString(" — ")
         EntryKind.Album -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.year?.toString()).joinToString(" — ")
         EntryKind.Playlist -> ""
-        EntryKind.Artist, EntryKind.Genre, EntryKind.Composer -> entry.albumCount?.let(::albums).orEmpty()
+        EntryKind.Artist, EntryKind.Genre, EntryKind.Composer -> entry.albumCount?.let(::albums) ?: entry.genre.orEmpty()
     }
 
     /** What is at the end of a result's line: a song's length, or how many tracks anything else has. */

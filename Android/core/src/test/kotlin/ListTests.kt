@@ -65,6 +65,209 @@ class ListTests {
         assertEquals(3, asked.size, "A list that has all come is not asked for more.")
     }
 
+    /** A page as the helper's first of a list of 1,000: its letters say that B begins after 400 lines and Z after 990. */
+    private fun lettered(from: Int, count: Int, total: Int = 1_000) =
+        page(from, count, total).copy(letters = if (from == 0) listOf(Letter("A", 0), Letter("B", 400), Letter("Z", 990)) else emptyList())
+
+    @Test
+    fun aLetterWhoseLinesHaveComeIsGoneToWithNothingAsked() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        assertEquals(listOf(Letter("A", 0), Letter("B", 400), Letter("Z", 990)), watch.letters)
+        assertEquals(0, watch.indexOf(0))
+        assertEquals(57, watch.indexOf(57))
+        assertNull(watch.indexOf(400), "The lines under B have not come.")
+        assertFalse(watch.to(0), "A is on show, so nothing is asked for.")
+        assertEquals(1, asked.size)
+        // The letters stay when a later page comes without them, as every later page does.
+        watch.near(99)
+        watch.answered(asked[1], lettered(100, 100))
+        assertEquals(3, watch.letters.size)
+        assertEquals(150, watch.indexOf(150))
+    }
+
+    @Test
+    fun aLetterFarDownIsGoneToByAskingForThePageAtIt() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        val run = watch.run
+        assertTrue(watch.to(400))
+        assertEquals(400, asked[1].offset)
+        assertEquals(Wire.PAGE, asked[1].limit)
+        assertTrue(watch.asking)
+        assertEquals((0 until 100).toList(), places(), "What is on show stays until the page has come.")
+        assertEquals(run, watch.run)
+
+        assertEquals(ListWatch.Then.SHOWN, watch.answered(asked[1], lettered(400, 100)))
+        assertEquals((400 until 500).toList(), places())
+        assertEquals(run + 1, watch.run, "Other lines: the screen shows them from their first.")
+        assertEquals(0, watch.before)
+        assertFalse(watch.topped)
+        assertFalse(watch.complete)
+        assertEquals(0, watch.indexOf(400))
+        assertEquals(99, watch.indexOf(499))
+        assertNull(watch.indexOf(399))
+        assertNull(watch.indexOf(500))
+        assertEquals(1_000, watch.total)
+        assertEquals(3, watch.letters.size)
+
+        // The page after comes as the listener nears the end, as before.
+        watch.near(99)
+        assertEquals(500, asked[2].offset)
+        watch.answered(asked[2], lettered(500, 100))
+        assertEquals((400 until 600).toList(), places())
+        assertEquals(0, watch.before)
+    }
+
+    @Test
+    fun theLinesBeforeALetterComeAsTheListenerGoesUp() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.to(400)
+        watch.answered(asked[1], lettered(400, 100))
+        val run = watch.run
+
+        // Far from the first line, nothing is asked for.
+        watch.nearTop(ListWatch.AHEAD)
+        assertEquals(2, asked.size)
+        watch.nearTop(ListWatch.AHEAD - 1)
+        assertEquals(300, asked[2].offset)
+        assertEquals(100, asked[2].limit)
+        assertEquals(ListWatch.Then.SHOWN, watch.answered(asked[2], lettered(300, 100)))
+        assertEquals((300 until 500).toList(), places())
+        assertEquals(100, watch.before, "The screen moves its place down by as many lines.")
+        assertEquals(run, watch.run)
+        assertEquals(100, watch.indexOf(400))
+        assertEquals(0, watch.indexOf(300))
+
+        // And on up to the top, where the last page before is as long as what is missing.
+        watch.nearTop(0)
+        watch.answered(asked[3], lettered(200, 100))
+        watch.nearTop(0)
+        watch.answered(asked[4], lettered(100, 100))
+        watch.nearTop(0)
+        assertEquals(0, asked[5].offset)
+        watch.answered(asked[5], lettered(0, 100))
+        assertEquals((0 until 500).toList(), places())
+        assertEquals(400, watch.before)
+        assertTrue(watch.topped)
+        watch.nearTop(0)
+        assertEquals(6, asked.size, "With the first line on show there is no page before it.")
+        assertEquals(400, watch.indexOf(400))
+    }
+
+    @Test
+    fun aLetterNearTheTopLeavesAShortPageBeforeIt() {
+        watch.begin()
+        watch.answered(asked[0], page(0, 100, 1_000).copy(letters = listOf(Letter("A", 0), Letter("C", 140))))
+        watch.to(140)
+        watch.answered(asked[1], page(140, 100, 1_000))
+        watch.nearTop(0)
+        assertEquals(40, asked[2].offset)
+        assertEquals(100, asked[2].limit)
+        watch.answered(asked[2], page(40, 100, 1_000))
+        watch.nearTop(0)
+        assertEquals(0, asked[3].offset)
+        assertEquals(40, asked[3].limit, "No line is asked for twice.")
+        watch.answered(asked[3], page(0, 40, 1_000))
+        assertEquals((0 until 240).toList(), places())
+    }
+
+    @Test
+    fun aLetterAtTheEndShowsTheLastLinesAndNothingIsAskedForAfterThem() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.to(990)
+        watch.answered(asked[1], lettered(990, 10))
+        assertEquals((990 until 1_000).toList(), places())
+        assertTrue(watch.complete)
+        watch.near(9)
+        assertEquals(2, asked.size)
+        watch.nearTop(0)
+        assertEquals(890, asked[2].offset)
+    }
+
+    @Test
+    fun aLetterGoneToDropsThePageThatWasOnItsWay() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.near(99)
+        watch.to(990)
+        // The page after the top comes late, and is no longer wanted.
+        assertEquals(ListWatch.Then.DROPPED, watch.answered(asked[1], lettered(100, 100)))
+        assertTrue(watch.asking)
+        // Another letter chosen before the first has come: only the last counts.
+        watch.to(400)
+        assertEquals(ListWatch.Then.DROPPED, watch.answered(asked[2], lettered(990, 10)))
+        assertEquals(ListWatch.Then.SHOWN, watch.answered(asked[3], lettered(400, 100)))
+        assertEquals((400 until 500).toList(), places())
+    }
+
+    @Test
+    fun aPageAtALetterOfALibraryReadAgainBeginsTheListAgain() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.to(400)
+        // A track was added meanwhile: the letter may begin elsewhere now.
+        assertEquals(ListWatch.Then.BEGUN_AGAIN, watch.answered(asked[1], page(400, 100, 1_001, revision = "r2")))
+        assertEquals(0, asked[2].offset)
+        assertEquals((0 until 100).toList(), places())
+        watch.answered(asked[2], page(0, 100, 1_001, revision = "r2").copy(letters = listOf(Letter("A", 0), Letter("B", 401))))
+        assertEquals(listOf(Letter("A", 0), Letter("B", 401)), watch.letters)
+
+        // A page before that is shorter than was asked for would leave lines out, and is not shown.
+        watch.to(401)
+        watch.answered(asked[3], page(401, 100, 1_001, revision = "r2"))
+        watch.nearTop(0)
+        assertEquals(ListWatch.Then.BEGUN_AGAIN, watch.answered(asked[4], page(301, 60, 1_001, revision = "r2")))
+    }
+
+    @Test
+    fun aPageAtALetterThatDidNotComeLeavesWhatWasOnShow() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.to(400)
+        assertTrue(watch.failed(asked[1]))
+        assertFalse(watch.asking)
+        assertEquals((0 until 100).toList(), places())
+        // Asked again, the list goes on from what is on show. The letter is the listener's to choose again.
+        watch.again()
+        assertEquals(100, asked[2].offset)
+        assertTrue(watch.to(400))
+        assertEquals(400, asked[3].offset)
+    }
+
+    @Test
+    fun aLetterIsNotGoneToInAListThatHasNoSuchLine() {
+        assertFalse(watch.to(5), "Nothing has come yet.")
+        watch.begin()
+        watch.answered(asked[0], page(0, 3, 3))
+        assertFalse(watch.to(3))
+        assertFalse(watch.to(-1))
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun theLettersOfAListAreReadAsFarAsTheyMakeSense() {
+        fun read(letters: String) = assertNotNull(
+            assertIs<Incoming.Reply>(
+                Messages.read("""{"id":1,"ok":true,"library":{"list":"artists","total":50,"offset":0,"revision":"r","items":[],"letters":$letters}}"""),
+            ).library,
+        ).page.letters
+        assertEquals(listOf(Letter("A", 0), Letter("M", 20), Letter("#", 48)), read("""[{"letter":"A","offset":0},{"letter":"M","offset":20},{"letter":"#","offset":48}]"""))
+        // One with no letter or no place is left out, and so is one that does not come after the one before it.
+        assertEquals(
+            listOf(Letter("A", 0), Letter("C", 9)),
+            read("""[{"letter":"A","offset":0},{"letter":"","offset":3},{"letter":"B"},{"letter":"B","offset":-1},{"letter":"C","offset":9},{"letter":"D","offset":9},{"letter":"E","offset":"12"},7]"""),
+        )
+        // A letter is one letter, however many the helper wrote.
+        assertEquals(listOf(Letter("A", 0)), read("""[{"letter":"Abc","offset":0}]"""))
+        assertEquals(emptyList(), read(""""ABC""""))
+        // A helper built before Dec 24, 2026 sends none.
+        val older = assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":true,"library":{"list":"artists","total":0,"offset":0,"items":[]}}"""))
+        assertEquals(emptyList(), assertNotNull(older.library).page.letters)
+    }
+
     @Test
     fun anEmptyListHasComeWhole() {
         watch.begin()

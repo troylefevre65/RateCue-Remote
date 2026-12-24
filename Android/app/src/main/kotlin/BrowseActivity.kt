@@ -29,6 +29,14 @@ import org.ratecue.remote.core.Says
  *
  * The lines come a page at a time, and the next page is asked for as the listener nears the end of
  * what has come. The list is the [Controller]'s. This screen shows the one at its depth.
+ *
+ * A long list of the library has letters down its right edge, where the helper says where each
+ * letter begins. A letter chosen there is gone to: at once when its lines have come, and otherwise
+ * by asking for the page at it, whose lines then take the place of those on show. From there the
+ * pages before and after come as the listener nears either end.
+ *
+ * The albums of an artist of Apple Music are shown here too. A tap on one opens it as an album
+ * found by a search opens.
  */
 class BrowseActivity : Activity(), Controller.Watcher {
     private lateinit var link: TextView
@@ -44,12 +52,17 @@ class BrowseActivity : Activity(), Controller.Watcher {
     private lateinit var choices: List<Pair<View, LibraryList>>
     private lateinit var status: TextView
     private lateinit var list: ListView
+    private lateinit var strip: LetterStrip
     private lateinit var bar: PlayBar
     private lateinit var adapter: EntryAdapter
     private lateinit var ways: SongChoices
 
     private var light = false
     private var depth = 0
+
+    /** Which run of lines the list last showed, and how many had been put before its first. By them the screen keeps the listener's place. */
+    private var seenRun = 0
+    private var seenBefore = 0
 
     /** The list this screen shows. It is the same one for as long as the screen lasts. */
     private var part: Controller.Part? = null
@@ -67,6 +80,9 @@ class BrowseActivity : Activity(), Controller.Watcher {
         setContentView(R.layout.browse)
         depth = intent.getIntExtra(DEPTH, 0)
         part = controller.part(depth)
+        // A screen made again for a turned phone has the lines it had, and keeps the place Android gives back to it.
+        seenRun = part?.run ?: 0
+        seenBefore = part?.before ?: 0
 
         link = findViewById(R.id.link)
         refresh = findViewById(R.id.refresh)
@@ -85,10 +101,17 @@ class BrowseActivity : Activity(), Controller.Watcher {
         )
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
+        strip = findViewById(R.id.letters)
         ways = SongChoices(this)
         adapter = EntryAdapter(this) { ways.offer(it) }
         list.adapter = adapter
         note.text = Says.PLAYS_ALONE
+        // A letter whose lines have come is gone to under the finger. Any other is asked for when the finger is lifted, and not at every letter it passes.
+        strip.onLetter = { at, lifted ->
+            val shown = part
+            val letter = shown?.letters?.getOrNull(at)
+            if (shown != null && letter != null) controller.to(shown, letter, ask = lifted)?.let { list.setSelection(it) }
+        }
         bar = PlayBar(this, findViewById(R.id.bar)) {
             // Now Playing comes over the list, which is still here when the listener comes back from it.
             startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
@@ -105,11 +128,11 @@ class BrowseActivity : Activity(), Controller.Watcher {
             if (!setting && chosen != null && shown != null) controller.choose(shown, chosen)
         }
         list.setOnItemClickListener { _, _, position, _ ->
-            val entry = adapter.getItem(position)
+            val entry = adapter.getItem(position) ?: return@setOnItemClickListener
             if (entry.opens) open(entry) else controller.play(entry)
         }
         // A press held on a song offers the ways to play it, as the mark at its end does. Held on any other line it does what a tap does.
-        list.setOnItemLongClickListener { _, _, position, _ -> ways.offer(adapter.getItem(position)) }
+        list.setOnItemLongClickListener { _, _, position, _ -> adapter.getItem(position)?.let(ways::offer) == true }
         // Where the list or its next page did not come, a tap on what says so asks for it again.
         status.setOnClickListener { part?.let(controller::again) }
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -117,9 +140,14 @@ class BrowseActivity : Activity(), Controller.Watcher {
 
             override fun onScroll(view: AbsListView?, first: Int, visible: Int, total: Int) {
                 val shown = part ?: return
-                if (total == 0 || shown.asking || shown.complete || first + visible < total - AHEAD) return
+                if (total == 0 || shown.asking) return
                 // Asked once this pass over the list is done: asking tells the screen, which is in the middle of drawing the list.
-                list.post { controller.near(shown, first + visible - 1) }
+                if (!shown.complete && first + visible >= total - AHEAD) {
+                    list.post { controller.near(shown, first + visible - 1) }
+                } else if (!shown.topped && first < AHEAD) {
+                    // After a letter far down was gone to, the lines before it come as the listener goes up.
+                    list.post { controller.nearTop(shown, first) }
+                }
             }
         })
     }
@@ -165,6 +193,15 @@ class BrowseActivity : Activity(), Controller.Watcher {
     /** Opens an artist, an album, a genre or a composer as the screen after this one. */
     private fun open(entry: Entry) {
         if (opening) return
+        if (part?.catalog == true) {
+            // An album of an artist of Apple Music opens as one found by a search does.
+            if (entry.kind != EntryKind.Album) return
+            opening = true
+            controller.open(entry)
+            startActivity(Intent(this, AlbumActivity::class.java))
+            slide(toTheRight = true)
+            return
+        }
         val next = controller.browse(entry, after = depth) ?: return
         opening = true
         startActivity(Intent(this, BrowseActivity::class.java).putExtra(DEPTH, next))
@@ -194,7 +231,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
                 else -> Says.named(of)
             },
         )
-        val whose = if (of != null && album) Says.under(of) else ""
+        // Under an album's title is whose it is, and under an artist of Apple Music its genre, where the helper gave one.
+        val whose = if (of != null && (album || part.catalog)) Says.under(of) else ""
         by.say(whose)
         by.visibility = if (whose.isEmpty()) View.GONE else View.VISIBLE
         val counted = when {
@@ -229,6 +267,9 @@ class BrowseActivity : Activity(), Controller.Watcher {
         status.isClickable = part.failed
 
         val lines = part.lines
+        // Where the list stands now, before its lines are changed under it.
+        val first = list.firstVisiblePosition
+        val top = (list.getChildAt(0)?.top ?: list.paddingTop) - list.paddingTop
         // An album's songs have their numbers, and their artist only where it is not the album's.
         val ofAlbum = of != null && album && part.list == LibraryList.Songs
         adapter.show(
@@ -237,6 +278,21 @@ class BrowseActivity : Activity(), Controller.Watcher {
             ofAlbumBy = if (ofAlbum) of?.artist.orEmpty() else null,
             discs = ofAlbum && lines.mapNotNull { it.discNumber }.distinct().size > 1,
         )
+        if (part.run != seenRun) {
+            // Other lines than before: the list from its top, or the page at a letter. They are shown from their first.
+            seenRun = part.run
+            seenBefore = part.before
+            list.setSelection(0)
+        } else if (part.before != seenBefore) {
+            // Lines were put before the first. The line the listener has at the top stays there.
+            val added = part.before - seenBefore
+            seenBefore = part.before
+            list.setSelectionFromTop(first + added, top)
+        }
+        // A list of a screen or two needs no letters, and a helper built before Dec 24, 2026 gives none.
+        val letters = part.letters.takeIf { it.size > 1 && (total ?: 0) >= LETTERS_FROM }.orEmpty()
+        strip.show(letters.map { it.letter })
+        strip.visibility = if (letters.isEmpty()) View.GONE else View.VISIBLE
         bar.show(controller)
     }
 
@@ -251,5 +307,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
 
         /** How many lines before the end of what has come the screen says the listener is near it. */
         private const val AHEAD = 30
+
+        /** The fewest lines a list has for letters to be shown at its edge. */
+        private const val LETTERS_FROM = 20
     }
 }

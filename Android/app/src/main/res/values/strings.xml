@@ -49,6 +49,8 @@
     <string name="place_playlists">Playlists</string>
     <string name="kind_songs">Songs</string>
     <string name="kind_albums">Albums</string>
+    <string name="kind_artists">Artists</string>
+    <string name="letters_spoken">Letters, %1$s to %2$s. Go forward or backward for another letter.</string>
     <string name="search_apple_music">Search Apple Music</string>
     <string name="search_library">Search the library</string>
     <string name="search_clear">Clear the search</string>

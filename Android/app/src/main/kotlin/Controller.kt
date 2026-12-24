@@ -19,8 +19,10 @@ import org.ratecue.remote.core.HomeLine
 import org.ratecue.remote.core.HomeListing
 import org.ratecue.remote.core.HomeWatch
 import org.ratecue.remote.core.ItemReference
+import org.ratecue.remote.core.Letter
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
@@ -86,6 +88,9 @@ class Controller(private val context: Context) : Session.Listener {
     /**
      * One screen of the library's lists: a list of the whole library, what an artist, a genre or a
      * composer has, an album's songs, or a playlist's tracks. Its lines come a page at a time.
+     *
+     * The albums of an artist of Apple Music's catalog are shown by the same screen. They come in
+     * one answer, and each opens as an album of Apple Music does.
      */
     class Part internal constructor(
         /** The line this was opened from: an artist, an album, a genre, a composer or a playlist. Null for a list of the whole library. */
@@ -93,6 +98,8 @@ class Controller(private val context: Context) : Session.Listener {
         /** The lists the screen offers, in the order it offers them. A playlist has its tracks, and no lists. */
         val lists: List<LibraryList>,
         list: LibraryList,
+        /** True for an artist of Apple Music's catalog, found by a search there, and not one of the library. */
+        val catalog: Boolean = false,
     ) {
         /** The list in front. */
         var list: LibraryList = list
@@ -112,8 +119,20 @@ class Controller(private val context: Context) : Session.Listener {
         /** True while a page is on its way. */
         val asking: Boolean get() = watch.asking
 
-        /** True when every line of the list has come. */
+        /** True when the list's last line has come. */
         val complete: Boolean get() = watch.complete
+
+        /** True when the list's first line is among those that have come. It is not once a letter far down was gone to. */
+        val topped: Boolean get() = watch.topped
+
+        /** Where each letter begins in the list, as the helper said with its first page. Empty for a list that has none. */
+        val letters: List<Letter> get() = watch.letters
+
+        /** Another number when the lines are others than before, and are to be shown from their first. */
+        val run: Int get() = watch.run
+
+        /** How many lines were put before the first since then. The screen moves its place down by as many. */
+        val before: Int get() = watch.before
 
         /** Why there is nothing to show, or why no more came. */
         var said: String? = null
@@ -202,12 +221,24 @@ class Controller(private val context: Context) : Session.Listener {
     var sought = ""
         private set
 
-    /** What Apple Music is searched for. The library is searched for songs only. */
+    /** What Apple Music is searched for: songs, albums or artists. The library is searched for all three at once. */
     var kind = SearchKind.Songs
         private set
 
-    /** What the search found. Null when nothing is searched for, and until an answer has come. */
+    /**
+     * What the search found. Null when nothing is searched for, and until an answer has come. Of
+     * the library these are the songs.
+     */
     var found: List<Entry>? = null
+        private set
+
+    /**
+     * The albums and the artists a search of the library found. Null for a search of Apple Music,
+     * and where the helper gave none: one built before Dec 24, 2026 searches the library for songs.
+     */
+    var foundAlbums: List<Entry>? = null
+        private set
+    var foundArtists: List<Entry>? = null
         private set
 
     /** Why the search has nothing to show, when it has nothing. */
@@ -284,6 +315,15 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** What the results in [found] were searched for. */
     private var foundFor: SearchWatch.Query? = null
+
+    /**
+     * True once the helper refused a search for artists as one it does not make. It is then a
+     * helper built before Dec 24, 2026, until another connection, which may be to a newer one.
+     */
+    private var artistsUnknown = false
+
+    /** True while the search in the field is one that "More by this artist" made, and no other has been asked for since. */
+    private var byName = false
     private var albumAgain: Timer.Pending? = null
 
     /** The screens of the library's lists that are open: the first opened from the library screen, and each after it from a line of the one before. */
@@ -442,6 +482,7 @@ class Controller(private val context: Context) : Session.Listener {
     /** The listener chose one of the three lists. */
     fun go(to: Place) {
         if (to == place) return
+        byName = false
         place = to
         if (to == Place.Playlists) wantPlaylists() else look(submitted = true)
         tell()
@@ -450,32 +491,49 @@ class Controller(private val context: Context) : Session.Listener {
     /** The words in the search field changed. The search goes out when typing has paused. */
     fun typed(text: String) {
         if (text == sought) return
+        byName = false
         sought = text
         look(submitted = false)
     }
 
     /** The listener submitted the search field. The search goes out now. */
     fun submitted(text: String) {
+        byName = false
         sought = text
         look(submitted = true)
     }
 
-    /** The listener chose what Apple Music is searched for: songs or albums. */
+    /** The listener chose what Apple Music is searched for: songs, albums or artists. */
     fun choose(kind: SearchKind) {
         if (kind == this.kind) return
+        byName = false
         this.kind = kind
         look(submitted = true)
     }
 
     /**
-     * Searches Apple Music for an artist's albums, by the artist's name. The protocol has no list
-     * of an artist's albums, and Apple's search finds albums by whose they are.
+     * "More by this artist": searches Apple Music for the artist by name, and the artist found
+     * opens on its albums. An album names its artist and gives no reference for one, so the name
+     * is what there is to go by. A helper built before Dec 24, 2026 finds no artists. Its answer
+     * says so, and Apple Music's albums are then searched for the name, as they were before that
+     * day: Apple's search finds albums by whose they are.
      */
     fun albumsBy(artist: String) {
         place = Place.AppleMusic
-        kind = SearchKind.Albums
+        kind = if (artistsUnknown) SearchKind.Albums else SearchKind.Artists
+        byName = !artistsUnknown
         sought = artist
         look(submitted = true)
+    }
+
+    /**
+     * Opens an artist of Apple Music that a search found, as the first of the lists' screens, and
+     * gives back its depth. The screen has the artist's albums, which the helper is asked for.
+     * Null for a line that is not an artist.
+     */
+    fun artist(entry: Entry): Int? {
+        if (entry.kind != EntryKind.Artist) return null
+        return shelve(0, entry, emptyList(), LibraryList.Albums, catalog = true)
     }
 
     /** Opens an album from a result, and asks the helper for its tracks. */
@@ -571,9 +629,9 @@ class Controller(private val context: Context) : Session.Listener {
         return shelve(after + 1, entry, lists, if (LibraryList.Albums in lists) LibraryList.Albums else LibraryList.Songs)
     }
 
-    private fun shelve(depth: Int, of: Entry?, lists: List<LibraryList>, list: LibraryList): Int {
+    private fun shelve(depth: Int, of: Entry?, lists: List<LibraryList>, list: LibraryList, catalog: Boolean = false): Int {
         close(depth.coerceAtLeast(0))
-        val part = Part(of, lists, list)
+        val part = Part(of, lists, list, catalog)
         part.watch = ListWatch { asking -> page(part, asking) }
         parts.add(part)
         part.watch.begin()
@@ -612,6 +670,25 @@ class Controller(private val context: Context) : Session.Listener {
     /** The listener has the line at `position` in sight. Near the end of what has come, the page after it is asked for. */
     fun near(part: Part, position: Int) = part.watch.near(position)
 
+    /** The listener has the line at `position` in sight. Near the first of what has come, the page before it is asked for. */
+    fun nearTop(part: Part, position: Int) = part.watch.nearTop(position)
+
+    /**
+     * The listener has a finger on a letter at a list's edge. Gives where the letter's first line
+     * is among the lines on show. Null when it is not among them: with `ask`, which is when the
+     * finger was lifted, the page at the letter is then asked for, and its lines take the place of
+     * those on show when they have come.
+     */
+    fun to(part: Part, letter: Letter, ask: Boolean): Int? {
+        part.watch.indexOf(letter.offset)?.let { return it }
+        if (ask && part in parts) {
+            part.says(null)
+            // Asking tells the screens.
+            part.watch.to(letter.offset)
+        }
+        return null
+    }
+
     /** Asks again for what did not come of a list: the listener tapped what says so. */
     fun again(part: Part) = again(part, unasked = false)
 
@@ -638,16 +715,21 @@ class Controller(private val context: Context) : Session.Listener {
     /** Asks the helper for a page of a list. [ListWatch] says when to, and whether the answer still counts. */
     private fun page(part: Part, asking: ListWatch.Asking) {
         val of = part.of
-        val request = if (of != null && part.playlist) {
-            Request.Playlist(of.item, asking.offset, asking.limit, asking.fresh)
-        } else {
-            Request.Library(part.list, of?.item, asking.offset, asking.limit, asking.fresh)
+        val request = when {
+            // An artist of Apple Music has its albums in one answer, which is the whole of the list.
+            of != null && part.catalog -> Request.Artist(of.item)
+            of != null && part.playlist -> Request.Playlist(of.item, asking.offset, asking.limit, asking.fresh)
+            else -> Request.Library(part.list, of?.item, asking.offset, asking.limit, asking.fresh)
         }
         session.request(request) { outcome ->
             when (outcome) {
                 is Outcome.Done -> {
                     val listing = outcome.reply.playlist
-                    val page = if (part.playlist) listing?.page else outcome.reply.library?.page
+                    val page = when {
+                        part.catalog -> outcome.reply.artist?.albums?.let { ListPage(it, it.size, it.size, 0) }
+                        part.playlist -> listing?.page
+                        else -> outcome.reply.library?.page
+                    }
                     when {
                         page == null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
                         part.watch.answered(asking, page) == ListWatch.Then.SHOWN -> {
@@ -657,7 +739,18 @@ class Controller(private val context: Context) : Session.Listener {
                     }
                 }
                 // A helper built before the lists does not know the request, and the app says that in its own words.
-                is Outcome.Refused -> if (part.watch.failed(asking)) part.says(Says.unlisted(outcome.error), failed = true)
+                is Outcome.Refused -> if (part.watch.failed(asking)) {
+                    if (part.catalog) {
+                        part.says(Says.unlistedArtist(outcome.error), failed = true)
+                        // The helper has an artist's albums from Apple's search service, and is held to the service's limit. Told to wait, the app asks again by itself.
+                        val wait = outcome.error.retryAfter
+                        if (outcome.error.code == Errors.SEARCH_LIMITED && wait != null && wait > 0) {
+                            timer.after(wait.coerceAtMost(SearchWatch.LONGEST_WAIT) * 1_000L) { if (part in parts && part.failed) again(part, unasked = true) }
+                        }
+                    } else {
+                        part.says(Says.unlisted(outcome.error), failed = true)
+                    }
+                }
                 is Outcome.Lost -> if (part.watch.failed(asking)) part.says(Says.unanswered(outcome.connected), failed = true)
             }
             if (part in parts) tell()
@@ -666,8 +759,11 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** What a list with no lines says. */
-    private fun nothing(part: Part): String =
-        if (part.playlist) Says.EMPTY_PLAYLIST else Says.nothingListed(part.list, narrowed = part.of != null)
+    private fun nothing(part: Part): String = when {
+        part.catalog -> Says.NO_ALBUMS_BY
+        part.playlist -> Says.EMPTY_PLAYLIST
+        else -> Says.nothingListed(part.list, narrowed = part.of != null)
+    }
 
     /** Plays an album from its first track. */
     fun play(album: AlbumListing) = choose(album.title, album.item)
@@ -739,15 +835,13 @@ class Controller(private val context: Context) : Session.Listener {
         val shown = foundFor
         if (!wanted) {
             // Too little to search for: what was found for more is no longer wanted.
-            found = null
-            foundFor = null
+            unfind()
             searchSays(null)
             searchUnderWay = false
-        } else if (shown != null && (shown.scope != query.scope || shown.kind != query.kind)) {
+        } else if (shown == null || shown.scope != query.scope || shown.kind != query.kind) {
             // What Apple Music has is not shown as what the library has, nor songs as albums.
-            found = null
-            foundFor = null
-            searchSays(null)
+            unfind()
+            if (shown != null) searchSays(null)
         }
         // With nothing searched for, the Apple Music list is where Home is.
         if (atHome && choosing > 0) homes.wanted()
@@ -774,41 +868,107 @@ class Controller(private val context: Context) : Session.Listener {
         if (id != null) note { "home: asked for, as request $id" }
     }
 
-    /** Sends a search. [SearchWatch] says when to, and whether the answer still counts. */
+    /** What was found is no longer wanted. */
+    private fun unfind() {
+        found = null
+        foundFor = null
+        foundAlbums = null
+        foundArtists = null
+    }
+
+    /**
+     * Sends a search. [SearchWatch] says when to, and whether the answer still counts.
+     *
+     * One request gives one kind. Apple Music is searched for the kind the listener chose, and
+     * each search counts against the search service's twenty a minute. The library is searched
+     * for songs, for albums and for artists, by three requests, and what the three found is shown
+     * together when the last has been answered. The helper answers the last two from the index
+     * its lists are made from.
+     */
     private fun search(asking: SearchWatch.Asking) {
         val query = asking.query
         searchUnderWay = true
         searchSays(null)
-        session.request(Request.Search(query.text, query.scope, query.kind, MOST_RESULTS)) { outcome ->
-            if (!searches.counts(asking)) return@request
-            searchUnderWay = false
-            found = null
-            foundFor = null
-            when (outcome) {
-                is Outcome.Done -> {
-                    val results = outcome.reply.results
-                    if (results == null) {
-                        searches.failed(asking)
-                        searchSays(Says.NO_LIST, failed = true)
-                    } else {
-                        found = results
-                        foundFor = query
-                        searchSays(if (results.isEmpty()) Says.nothingFound(query.text, query.scope, query.kind) else null)
-                    }
+        if (query.scope == SearchScope.Library) {
+            val answers = arrayOfNulls<Outcome>(LIBRARY_KINDS.size)
+            LIBRARY_KINDS.forEachIndexed { at, kind ->
+                session.request(Request.Search(query.text, query.scope, kind, MOST_RESULTS)) { outcome ->
+                    answers[at] = outcome
+                    val songs = answers[0]
+                    if (songs != null && answers.all { it != null }) searched(asking, songs, answers[1], answers[2])
                 }
-                is Outcome.Refused -> {
+            }
+        } else {
+            session.request(Request.Search(query.text, query.scope, query.kind, MOST_RESULTS)) { searched(asking, it) }
+        }
+        tell()
+    }
+
+    /**
+     * A search has been answered. For the library `albums` and `artists` are the answers to the
+     * two further requests. A helper built before Dec 24, 2026 refuses both, and any refusal of
+     * either is no more than a group that is not there: it is never said as a fault.
+     */
+    private fun searched(asking: SearchWatch.Asking, outcome: Outcome, albums: Outcome? = null, artists: Outcome? = null) {
+        if (!searches.counts(asking)) return
+        val query = asking.query
+        searchUnderWay = false
+        unfind()
+        foundAlbums = (albums as? Outcome.Done)?.reply?.results
+        foundArtists = (artists as? Outcome.Done)?.reply?.results
+        if (query.scope == SearchScope.Library) {
+            note { "search: the library, ${found(outcome)} songs, ${found(albums)} albums, ${found(artists)} artists" }
+        }
+        when (outcome) {
+            is Outcome.Done -> {
+                val results = outcome.reply.results
+                if (results == null) {
+                    searches.failed(asking)
+                    searchSays(Says.NO_LIST, failed = true)
+                } else {
+                    found = results
+                    foundFor = query
+                    val nothing = results.isEmpty() && foundAlbums.isNullOrEmpty() && foundArtists.isNullOrEmpty()
+                    val everyKind = foundAlbums != null && foundArtists != null
+                    searchSays(if (nothing) Says.nothingFound(query.text, query.scope, query.kind, everyKind) else null)
+                }
+            }
+            is Outcome.Refused -> {
+                if (query.scope == SearchScope.Catalog && query.kind == SearchKind.Artists && outcome.error.badRequest) {
+                    // A helper built before it found artists. That is no fault, and is said in plain words where the search is typed.
+                    note { "search: the helper does not find artists" }
+                    artistsUnknown = true
+                    if (byName) {
+                        // "More by this artist" then searches the albums for the name, as it did before.
+                        byName = false
+                        kind = SearchKind.Albums
+                        look(submitted = true)
+                        return
+                    }
+                    // It is not asked the same again for as long as it is this helper: the search stays the one last sent.
+                    found = emptyList()
+                    foundFor = query
+                    searchSays(Says.ARTISTS_OLDER_HELPER)
+                } else {
                     searchSays(Says.refused(outcome.error), failed = true)
                     // Told to wait, the search is sent again when the wait is over.
                     if (outcome.error.code == Errors.SEARCH_LIMITED) searches.limited(asking, outcome.error.retryAfter) else searches.failed(asking)
                 }
-                is Outcome.Lost -> {
-                    searches.failed(asking)
-                    searchSays(Says.unanswered(outcome.connected), failed = true)
-                }
             }
-            tell()
+            is Outcome.Lost -> {
+                searches.failed(asking)
+                searchSays(Says.unanswered(outcome.connected), failed = true)
+            }
         }
         tell()
+    }
+
+    /** How many lines an answer to a search had, for the phone's log, which has no name from the library in it. */
+    private fun found(outcome: Outcome?): String = when (outcome) {
+        is Outcome.Done -> outcome.reply.results?.size?.toString() ?: "no list of"
+        is Outcome.Refused -> "refused (${outcome.error.code})"
+        is Outcome.Lost -> "no answer for"
+        null -> "unasked"
     }
 
     /** What the search says of itself. */
@@ -911,8 +1071,8 @@ class Controller(private val context: Context) : Session.Listener {
         searches.forget()
         searchUnderWay = false
         sought = ""
-        found = null
-        foundFor = null
+        byName = false
+        unfind()
         searchSays(null)
         playlists = null
         playlistsSaid = null
@@ -980,6 +1140,13 @@ class Controller(private val context: Context) : Session.Listener {
                 pairing = paired.copy(host = reached.host, port = reached.port)
             }
             // The helper behind a new connection may be another build, which has what the last had not.
+            if (artistsUnknown && foundFor?.kind == SearchKind.Artists) {
+                // What says that the helper finds no artists is put away, and the search is sent again.
+                searches.forget()
+                unfind()
+                searchSays(null)
+            }
+            artistsUnknown = false
             homes.connected()
             resume()
         } else {
@@ -1085,5 +1252,8 @@ class Controller(private val context: Context) : Session.Listener {
 
         /** How many results a search is asked for: the most the helper gives. */
         const val MOST_RESULTS = 50
+
+        /** What the library is searched for, each by a request of its own. The songs are the first, and their answer is the search's. */
+        private val LIBRARY_KINDS = listOf(SearchKind.Songs, SearchKind.Albums, SearchKind.Artists)
     }
 }

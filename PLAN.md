@@ -589,6 +589,15 @@ What it says the helper would send or take is a proposal. The protocol and the s
 - **Found out for the star, and nothing built.** Music's scripting dictionary on macOS 27.3.1 gives a track `favorited`, a boolean, with `disliked`, `album favorited` and `album disliked`, and none is marked read only. There is no `loved` by that name. `favorited` of a track of the library was read at once, with nothing played. Setting it was not tried: that changes the owner's library, and waits for the owner's word.
 - **Waiting, with nothing built:** the star's request, on decision 19 and one trial. Pictures for Apple Music's results, on decision 15. The check for updates, on decision 20. Play later, Up Next and an album in its order, on trials at the Hi-Fi Mac.
 
+**The app's half of those three, the same day,** by the PC session, against the stand-in, which answers each as the helper does. [The app's page](Android/README.md#the-library) has each as it is.
+
+- **Artists in a search of Apple Music.** A third kind to choose, beside songs and albums. An artist opens on its albums by `artist`, and "More by this artist" searches the artists for the name. A helper that refuses the kind with `badRequest` is said to be older, in plain words, and is not asked again until the app connects anew.
+- **The library searched in groups.** Three requests for one typing, one for each kind, and what they find under Artists, Albums and Songs. What a helper built before that day refuses of the three is left out, with nothing said.
+- **Letters down a list's edge.** The app keeps a part of the list wherever it is, and no longer only from its top: the page at a letter's `offset` is asked for and shown, and the pages before it come as the list is drawn back. A page that does not fit what was asked for, or that tells of another reading of the library, has the list begun again from its top.
+- **The example requests** are in `Protocol/fixtures/requests.json`: `searchCatalogArtists`, `artist`, `searchLibraryAlbums` and `searchLibraryArtists`, with the ids 35 to 38. The helper's test that reads every example request was not run at the PC.
+- **Checked:** the app's 224 tests, 13 of them new, and the lint. On the emulator of Android 6 each was seen against the stand-in, and against the stand-in acting as a helper built before that day. The script that tries the app has a check for artists, which plays nothing, and passed 14 checks of 14.
+- **Not seen:** any of it on a phone, or against the real helper.
+
 #### For M6, from the helper: the library's lists
 
 Added on Dec 22, 2026, in a session on the Hi-Fi Mac, at the owner's asking: the helper's side of two of the routes above, a playlist's tracks and the library by artist and by album. [The protocol](PROTOCOL.md#the-library) has the two requests, `library` and `playlist`, and what plays from them. The app uses them [since the same day](#the-librarys-lists-in-the-app), and its stand-in answers them as this helper does.

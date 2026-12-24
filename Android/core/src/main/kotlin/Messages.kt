@@ -20,7 +20,12 @@ enum class TransportAction(val wire: String) {
 
 enum class SearchScope(val wire: String) { Catalog("catalog"), Library("library") }
 
-enum class SearchKind(val wire: String) { Songs("songs"), Albums("albums") }
+/**
+ * What a search is for. One request gives one kind. `Artists` is in the protocol since Dec 24,
+ * 2026, and so is the library searched for anything but songs. A helper built before that day
+ * refuses each as a bad request.
+ */
+enum class SearchKind(val wire: String) { Songs("songs"), Albums("albums"), Artists("artists") }
 
 /** The lists the helper makes of the listener's library. Each may be of the whole library or of a part of it. */
 enum class LibraryList(val wire: String) {
@@ -68,6 +73,13 @@ sealed class Request {
     data class Seek(val position: Double) : Request()
     data class Search(val text: String, val scope: SearchScope, val kind: SearchKind, val limit: Int? = null) : Request()
     data class Album(val album: ItemReference) : Request()
+
+    /**
+     * The albums of an artist of Apple Music's catalog. The reference is the one a search for
+     * artists gave, handed back unchanged. The helper has the request since Dec 24, 2026. One
+     * built before it answers that it does not know the request.
+     */
+    data class Artist(val artist: ItemReference) : Request()
     data object Playlists : Request()
 
     /**
@@ -178,6 +190,10 @@ sealed class Request {
                 put("type", "album")
                 put("album", request.album.fields)
             }
+            is Artist -> {
+                put("type", "artist")
+                put("artist", request.artist.fields)
+            }
             Playlists -> put("type", "playlists")
             is Library -> {
                 put("type", "library")
@@ -257,6 +273,14 @@ data class RemoteError(
      * is the older of the two. The helper's version does not say it.
      */
     val unknownRequest: Boolean get() = code == Errors.BAD_REQUEST && message.startsWith(UNKNOWN_REQUEST)
+
+    /**
+     * True when the helper says the request is not one it takes as it was written. To a search
+     * for artists, or of the library for albums or artists, a helper built before Dec 24, 2026
+     * answers so: it searches for songs and albums, and the library for songs. The app sends no
+     * other search that a helper refuses so.
+     */
+    val badRequest: Boolean get() = code == Errors.BAD_REQUEST
 
     companion object {
         /** How the helper begins when it refuses a request it does not know, by the protocol. */
@@ -353,6 +377,9 @@ sealed class Incoming {
 
         /** The album and its tracks, in the reply to `album`. */
         val album: AlbumListing? get() = fields.part("album")?.let(AlbumListing::read)
+
+        /** An artist of Apple Music's catalog and its albums, in the reply to `artist`. */
+        val artist: ArtistListing? get() = fields.part("artist")?.let(ArtistListing::read)
 
         /** Some lines of one list of the library, in the reply to `library`. */
         val library: LibraryPage? get() = fields.part("library")?.let(LibraryPage::read)

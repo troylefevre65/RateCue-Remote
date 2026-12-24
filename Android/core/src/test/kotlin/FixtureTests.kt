@@ -69,6 +69,10 @@ class FixtureTests {
             ).text(33),
             "home" to Request.Home.text(34),
             "repeatOff" to Request.Repeat(MusicRepeat.Off).text(35),
+            "searchCatalogArtists" to Request.Search("brubeck", SearchScope.Catalog, SearchKind.Artists, 25).text(35),
+            "artist" to Request.Artist(reference("source" to "catalogArtist", "artistId" to 20425617)).text(36),
+            "searchLibraryAlbums" to Request.Search("blue", SearchScope.Library, SearchKind.Albums, 25).text(37),
+            "searchLibraryArtists" to Request.Search("miles", SearchScope.Library, SearchKind.Artists, 25).text(38),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -155,6 +159,7 @@ class FixtureTests {
             reply("playlists", replies).playlists,
         )
         checkTheLibrarysLists(replies)
+        checkArtistsAndTheLibrarySearched(replies, timeOut)
         checkHome(replies)
 
         // The tracks Music goes past are marked, each with its reason, and the one with no file is refused in the helper's words.
@@ -176,6 +181,9 @@ class FixtureTests {
         assertNull(accepted.album)
         assertNull(accepted.library)
         assertNull(accepted.playlist)
+        assertNull(accepted.artist)
+        // A result of a search names its artist in a word, and that is not an artist's listing.
+        assertNull(reply("searchSongs", replies).artist)
         assertNull(reply("searchSongs", replies).album)
         assertNull(reply("playlists", replies).playlist)
 
@@ -189,6 +197,30 @@ class FixtureTests {
         assertEquals(Errors.UNSUPPORTED_PROTOCOL, unsupported.code)
         assertEquals(listOf(0), unsupported.protocols)
         assertEquals(Errors.VOLUME_LOCKED, reply("refusedVolumeLocked", replies).error?.code)
+    }
+
+    /** What the helper has since Dec 24, 2026: artists found in Apple Music, an artist's albums, and the library searched for albums and artists. */
+    private fun checkArtistsAndTheLibrarySearched(replies: Map<String, JsonObject>, timeOut: ItemReference) {
+        val brubeck = reference("source" to "catalogArtist", "artistId" to 20425617)
+        val found = Entry(EntryKind.Artist, "The Dave Brubeck Quartet", "", genre = "Jazz", item = brubeck)
+        assertEquals(listOf(found), reply("searchArtists", replies).results)
+        // An artist of Apple Music has its genre where one of the library has how many albums it has. A tap opens it, and nothing plays it.
+        assertEquals("Jazz", Says.under(found))
+        assertEquals("", Says.beside(found))
+        assertTrue(found.opens)
+        assertFalse(found.canPlayNext)
+
+        val timeOutListed = Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, item = timeOut)
+        assertEquals(ArtistListing("The Dave Brubeck Quartet", brubeck, listOf(timeOutListed)), reply("artist", replies).artist)
+        // Each album is as a search for albums gives it, and so it opens as one does.
+        assertEquals(reply("searchAlbums", replies).results, reply("artist", replies).artist?.albums)
+
+        // What the library has is found as its lists give it: with the references that open it.
+        val listedAlbum = assertNotNull(reply("libraryAlbumsOfAnArtist", replies).library).page.lines.single()
+        assertEquals(listOf(listedAlbum), reply("searchLibraryAlbums", replies).results)
+        val listedArtist = assertNotNull(reply("libraryArtists", replies).library).page.lines[1]
+        assertEquals(listOf(listedArtist), reply("searchLibraryArtists", replies).results)
+        assertEquals("1 album", Says.under(listedArtist))
     }
 
     private fun checkHome(replies: Map<String, JsonObject>) {
@@ -262,6 +294,8 @@ class FixtureTests {
                     Entry(EntryKind.Artist, "", "", trackCount = 1, albumCount = 1, item = part("artist" to "")),
                 ),
                 count = 3, total = 3, offset = 0, revision = "de94706d886f",
+                // Music sorts the quartet without its "The", so it stands under D. The artist with no name stands under the mark for no letter.
+                letters = listOf(Letter("D", 0), Letter("M", 1), Letter("#", 2)),
             ),
             artists.page,
         )
@@ -275,7 +309,10 @@ class FixtureTests {
             EntryKind.Album, "Kind of Blue", "Miles Davis", trackCount = 2, year = 1959,
             item = part("artist" to "Miles Davis", "album" to "Kind of Blue"),
         )
-        assertEquals(ListPage(listOf(kindOfBlue), count = 1, total = 1, offset = 0, revision = "de94706d886f"), albums.page)
+        assertEquals(
+            ListPage(listOf(kindOfBlue), count = 1, total = 1, offset = 0, revision = "de94706d886f", letters = listOf(Letter("K", 0))),
+            albums.page,
+        )
         assertEquals("Miles Davis — 1959", Says.under(kindOfBlue))
         assertTrue(kindOfBlue.opens)
 
@@ -285,6 +322,7 @@ class FixtureTests {
             listOf(Entry(EntryKind.Genre, "Jazz", "", trackCount = 3, albumCount = 2, item = part("genre" to "Jazz"))),
             genres.page.lines,
         )
+        assertEquals(listOf(Letter("J", 0)), genres.page.letters)
 
         val soWhat = Entry(
             EntryKind.Song, "So What", "Miles Davis", album = "Kind of Blue", trackNumber = 1, discNumber = 1, duration = 562.0,
@@ -296,6 +334,7 @@ class FixtureTests {
         )
         val songs = assertNotNull(reply("librarySongsOfAnAlbum", replies).library)
         assertEquals(LibraryList.Songs, songs.list)
+        // The songs of one album are in the album's order, and have no letters.
         assertEquals(ListPage(listOf(soWhat, blueInGreen), count = 2, total = 2, offset = 0, revision = "de94706d886f"), songs.page)
         assertFalse(soWhat.opens)
 

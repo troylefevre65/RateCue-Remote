@@ -8,6 +8,12 @@ package org.ratecue.remote.core
  * The first page is asked for when the list is opened, and the next when the listener nears the
  * end of what has come. A library of tens of thousands of tracks is so never asked for whole.
  *
+ * A list of the library says with its first page where each letter begins. A letter that is not
+ * among the lines that have come is gone to by asking for the page at its place: the lines on
+ * show are then that page's, and no longer the list from its top. The pages before and after are
+ * asked for as the listener nears either end of what has come, so the lines on show are always
+ * one run of the list with nothing left out of its middle.
+ *
  * The helper may read the library from Music again between two pages. A page then tells of another
  * list than the one on show, by its `revision` or by how many lines it counts, and the list is
  * begun again from its top. What is on show stays until the new top has come.
@@ -16,8 +22,11 @@ package org.ratecue.remote.core
  * when the helper or Music is back.
  */
 class ListWatch(private val send: (Asking) -> Unit) {
+    /** Which page one asking is for: the list's top, the page after or before what has come, or the page at a letter. */
+    internal enum class Way { Top, After, Before, To }
+
     /** One page asked of the helper: the lines after `offset`, and `fresh` when Music is to be asked anew. */
-    class Asking internal constructor(val offset: Int, val limit: Int, val fresh: Boolean, internal val turn: Int)
+    class Asking internal constructor(val offset: Int, val limit: Int, val fresh: Boolean, internal val turn: Int, internal val way: Way)
 
     /** What became of an answer. */
     enum class Then {
@@ -31,7 +40,10 @@ class ListWatch(private val send: (Asking) -> Unit) {
         BEGUN_AGAIN,
     }
 
-    /** The lines that have come, in order. */
+    /** One page among the lines on show: where it begins in the helper's list, and where among the lines. */
+    private class Page(val offset: Int, var index: Int, val count: Int, val lines: Int)
+
+    /** The lines that have come, in order: one run of the list. */
     var lines: List<Entry> = emptyList()
         private set
 
@@ -43,10 +55,34 @@ class ListWatch(private val send: (Asking) -> Unit) {
     var asking = false
         private set
 
+    /** Where each letter begins in the whole list, as the list's first page said. Empty for a list that has none. */
+    var letters: List<Letter> = emptyList()
+        private set
+
+    /**
+     * Goes up by one each time the lines on show are put in the place of others: when the top of
+     * the list has come, and when the page at a letter has. A screen that sees another number shows
+     * the lines from their first.
+     */
+    var run = 0
+        private set
+
+    /**
+     * How many lines were put before the first on show since the run began. A screen that sees
+     * the number grow moves its place down by as many, so that the listener's line stays put.
+     */
+    var before = 0
+        private set
+
     private var turn = 0
 
-    /** How many of the helper's lines have come, with those this build could not read. The next page begins after them. */
+    /** How many of the helper's lines come before the first on show. More than 0 once a letter far down was gone to. */
+    private var first = 0
+
+    /** How many of the helper's lines come before the end of what is on show, with those this build could not read. The next page begins after them. */
     private var reached = 0
+
+    private val pages = ArrayList<Page>()
 
     /** What says that two pages are of one list: the library's revision, and how many lines the list has. */
     private var mark: String? = null
@@ -61,8 +97,11 @@ class ListWatch(private val send: (Asking) -> Unit) {
     private var topless = false
     private var topFresh = false
 
-    /** True when every line of the list has come. */
+    /** True when the list's last line has come. */
     val complete: Boolean get() = total?.let { reached >= it } ?: false
+
+    /** True when the list's first line is on show, as it is until a letter far down was gone to. */
+    val topped: Boolean get() = first == 0
 
     /**
      * Asks for the list from its top. What is on show stays until the answer has come. With
@@ -79,13 +118,19 @@ class ListWatch(private val send: (Asking) -> Unit) {
         topless = false
         topFresh = fresh
         asking = true
-        send(Asking(0, Wire.PAGE, fresh, turn))
+        send(Asking(0, Wire.PAGE, fresh, turn, Way.Top))
     }
 
     /** The listener has the line at `position` in sight. When that is near the end of what has come, the next page is asked for. */
     fun near(position: Int) {
         if (held || position < lines.size - AHEAD) return
         more()
+    }
+
+    /** The listener has the line at `position` in sight. When that is near the first of what has come, the page before it is asked for. */
+    fun nearTop(position: Int) {
+        if (held || position >= AHEAD) return
+        earlier()
     }
 
     /** Asks for what did not come: the top of the list, or the page after what is on show. */
@@ -98,7 +143,42 @@ class ListWatch(private val send: (Asking) -> Unit) {
     private fun more() {
         if (asking || total == null || complete) return
         asking = true
-        send(Asking(reached, Wire.PAGE, false, turn))
+        send(Asking(reached, Wire.PAGE, false, turn, Way.After))
+    }
+
+    private fun earlier() {
+        if (asking || total == null || first == 0) return
+        val from = maxOf(0, first - Wire.PAGE)
+        asking = true
+        send(Asking(from, first - from, false, turn, Way.Before))
+    }
+
+    /**
+     * Where among the lines on show the helper's line after `offset` others is. Null when it is
+     * not among them.
+     */
+    fun indexOf(offset: Int): Int? {
+        if (offset < first || offset >= reached) return null
+        val page = pages.lastOrNull { it.offset <= offset } ?: return null
+        if (page.lines == 0) return null
+        // A page may hold lines this build could not read. The place is then the nearest it has.
+        return page.index + (offset - page.offset).coerceAtMost(page.lines - 1)
+    }
+
+    /**
+     * The listener chose the letter that begins after `offset` lines. When that line is not on
+     * show, the page at it is asked for, and whatever page was on its way is no longer wanted.
+     * False when the list has no such line, or when the line is on show already.
+     */
+    fun to(offset: Int): Boolean {
+        val all = total ?: return false
+        if (offset < 0 || offset >= all || indexOf(offset) != null) return false
+        turn += 1
+        held = false
+        topless = false
+        asking = true
+        send(Asking(offset, Wire.PAGE, false, turn, Way.To))
+        return true
     }
 
     /** A page has come. */
@@ -106,14 +186,22 @@ class ListWatch(private val send: (Asking) -> Unit) {
         if (asking.turn != turn) return Then.DROPPED
         this.asking = false
         val told = "${page.revision.orEmpty()}|${page.total}"
-        if (asking.offset == 0) {
+        if (asking.way == Way.Top) {
             lines = page.lines
+            first = 0
             reached = page.count
             total = page.total
+            letters = page.letters
             mark = told
+            pages.clear()
+            pages.add(Page(0, 0, page.count, page.lines.size))
+            run += 1
+            before = 0
             return Then.SHOWN
         }
-        if (told != mark || page.offset != asking.offset) {
+        // The page before what is on show has to reach it, or a line would be left out between the two.
+        val short = asking.way == Way.Before && page.count != asking.limit
+        if (told != mark || page.offset != asking.offset || short) {
             // Not a page of the list on show. Twice running, and the helper's pages do not fit together at all.
             misfits += 1
             if (misfits > MOST_MISFITS) {
@@ -124,8 +212,29 @@ class ListWatch(private val send: (Asking) -> Unit) {
             return Then.BEGUN_AGAIN
         }
         misfits = 0
-        lines = lines + page.lines
-        reached += page.count
+        when (asking.way) {
+            Way.To -> {
+                lines = page.lines
+                first = asking.offset
+                reached = asking.offset + page.count
+                pages.clear()
+                pages.add(Page(asking.offset, 0, page.count, page.lines.size))
+                run += 1
+                before = 0
+            }
+            Way.Before -> {
+                lines = page.lines + lines
+                first = asking.offset
+                for (one in pages) one.index += page.lines.size
+                pages.add(0, Page(asking.offset, 0, page.count, page.lines.size))
+                before += page.lines.size
+            }
+            else -> {
+                pages.add(Page(reached, lines.size, page.count, page.lines.size))
+                lines = lines + page.lines
+                reached += page.count
+            }
+        }
         // A helper that counts more lines than it sends is not asked for them over and over.
         if (page.count == 0) held = true
         return Then.SHOWN
@@ -136,7 +245,7 @@ class ListWatch(private val send: (Asking) -> Unit) {
         if (asking.turn != turn) return false
         this.asking = false
         held = true
-        if (asking.offset == 0) topless = true
+        if (asking.way == Way.Top) topless = true
         return true
     }
 
@@ -148,10 +257,15 @@ class ListWatch(private val send: (Asking) -> Unit) {
         topless = false
         topFresh = false
         lines = emptyList()
+        letters = emptyList()
         total = null
+        first = 0
         reached = 0
+        pages.clear()
         mark = null
         misfits = 0
+        run += 1
+        before = 0
     }
 
     companion object {
