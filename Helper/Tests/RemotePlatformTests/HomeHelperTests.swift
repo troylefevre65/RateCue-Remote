@@ -350,10 +350,11 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         defer { client.close() }
 
         let first = try #require(refusal { try client.request(["type": "home"]) })
-        #expect(first.code == "homeUnavailable")
+        // No warning for the screen: the handset says it after its words for searching.
+        #expect(first.code == "homeNotAllowed")
         #expect(first.message.contains("Apple does not know this helper yet"))
-        // The words say whose it is to mend, and that it is not mended at the Mac.
-        #expect(first.message.contains("not at the Mac"))
+        // The words say where it is mended, and that nothing is wrong at the Mac.
+        #expect(first.message.contains("nothing is wrong at the Mac"))
         // A tap on those words asks again. Apple is not asked again that soon.
         #expect(refusal { try client.request(["type": "home"]) }?.message == first.message)
         #expect(home.timesAppleWasAsked == 1)
@@ -445,11 +446,11 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
 
         // As on the Hi-Fi Mac on Dec 23, 2026: Apple does not know the helper's identifier yet.
         let refused = try #require(refusal { try mac.request(["type": "homeCheck"]) })
-        #expect(refused.code == "homeUnavailable")
+        #expect(refused.code == "homeNotAllowed")
         #expect(refused.message.contains("Apple does not know this helper yet"))
         #expect(home.timesAppleWasAskedAboutTheHelper == 1)
         // Each asking reaches Apple: nothing of the refusal is kept in its place.
-        #expect(refusal { try mac.request(["type": "homeCheck"]) }?.code == "homeUnavailable")
+        #expect(refusal { try mac.request(["type": "homeCheck"]) }?.code == "homeNotAllowed")
         #expect(home.timesAppleWasAskedAboutTheHelper == 2)
 
         // Apple comes to know it, and the helper says so without being restarted.
@@ -483,7 +484,7 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
-        #expect(refusal { try client.request(["type": "home"]) }?.code == "homeUnavailable")
+        #expect(refusal { try client.request(["type": "home"]) }?.code == "homeNotAllowed")
         #expect(home.timesAppleWasAsked == 1)
 
         // The developer registers the helper at Apple. Asked whether Apple knows it now, the

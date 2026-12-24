@@ -60,6 +60,11 @@ struct MusicWindow {
         /// How long the track's row may take to come up, selected, after Music was told to show it.
         /// The app waits 13 seconds for its answer, and the four waits together are to fit in that.
         var rowWithin = 6.0
+        /// How long the keyboard of the Mac is to have been quiet before Music is brought to the
+        /// front, and how long that is waited for. With the four waits here it comes to 13 seconds,
+        /// which is what the app waits for its answer.
+        var quietFor = 1.0
+        var quietWithin = 2.0
         /// How long Music may take to come to the front, and its menu to open.
         var frontWithin = 2.0
         var menuWithin = 2.0
@@ -72,6 +77,11 @@ struct MusicWindow {
     }
 
     var settings = Settings()
+    /// Seconds since a key was last pressed at this Mac, in any program. macOS gives it to every
+    /// program, with no permission asked.
+    var secondsSinceKey: () -> Double = {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+    }
     private let processIdentifier: pid_t
     private let application: AXUIElement
 
@@ -118,6 +128,13 @@ struct MusicWindow {
         guard let found else { throw MusicError.window("The track did not come up in Music's window.") }
         // A menu the person at the Mac has open is theirs, and is left alone.
         guard openMenu(near: found) == nil else { throw MusicError.window("A menu is open in Music's window, and was left alone.") }
+
+        // Whatever is typed while Music is in front goes to Music. So Music is brought forward only
+        // once the keyboard has been quiet for a moment, and not at all while somebody keeps typing.
+        guard QuietKeyboard.wait(
+            quietFor: settings.quietFor, within: settings.quietWithin, poll: 0.1, sinceKey: secondsSinceKey,
+            now: Self.now, sleep: { Thread.sleep(forTimeInterval: $0) }
+        ) else { throw MusicError.window(QuietKeyboard.refusal) }
 
         // Music to the front for the moment the menu is open, and whatever was in front back after.
         let wasInFront = applicationInFront()

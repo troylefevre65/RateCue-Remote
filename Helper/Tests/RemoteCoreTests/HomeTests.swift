@@ -157,9 +157,12 @@ import Testing
             #expect(!words.contains("--"), "\(failure)")
             #expect(!words.contains("ratecue-remote-helper"), "\(failure)")
         }
-        #expect(RemoteError(HomeFailure.developerNotKnown).message.contains("at Apple's developer site, not at the Mac"))
+        #expect(RemoteError(HomeFailure.developerNotKnown).message.contains("at Apple's developer site, and nothing is wrong at the Mac"))
+        // A helper Apple does not know is no failure of the moment, and a search needs none of it:
+        // a handset says it in plain words after its words for searching, as it does a Home that is off.
+        #expect(RemoteError(HomeFailure.developerNotKnown).code == .homeNotAllowed)
         #expect(RemoteError(HomeFailure.leave(.refused)).message.contains("Privacy & Security"))
-        let others: [HomeFailure] = [.notSignedIn, .privacyNoticeNotAgreed, .developerNotKnown, .accountRefused, .notInThisHelper, .noAnswer("status 500"), .leave(.allowed)]
+        let others: [HomeFailure] = [.notSignedIn, .privacyNoticeNotAgreed, .accountRefused, .notInThisHelper, .noAnswer("status 500"), .leave(.allowed)]
         for failure in others {
             let error = RemoteError(failure)
             #expect(error.code == .homeUnavailable, "\(failure)")

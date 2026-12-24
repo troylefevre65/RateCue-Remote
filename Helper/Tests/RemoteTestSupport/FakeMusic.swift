@@ -38,6 +38,12 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var buffering = 1.2
     /// Which skip commands, counted from 1, Music does not act on.
     public var skipsNotActedOn: Set<Int> = []
+    /// After this many skips have been acted on, Music stands paused on the track it reached, as
+    /// the Hi-Fi Mac's Music did on Dec 23, 2026 after the eighth skip. Nil for a Music that plays on.
+    public var pausesAfterSkips: Int?
+    /// True for a Music that play does not take out of that pause.
+    public var staysPaused = false
+    private var skipsActedOn = 0
     /// How many links Music takes no notice of, staying on the page it shows.
     public var linksNotActedOn = 0
     /// A command this Music answers with an error, such as "next".
@@ -210,7 +216,10 @@ public final class FakeMusic: MusicControlling, Pacing {
         try note("play")
         guard !stuck, volume > 0 else { return }
         if state == .paused, current != nil {
+            guard !staysPaused else { return }
             state = .playing
+            // The track begins when it is taken up, as a track that stood paused at its start does.
+            if let current { self.current = (current.album, current.index, clock, current.persistentID, current.catalog) }
             return
         }
         guard state != .playing else { return }
@@ -251,6 +260,8 @@ public final class FakeMusic: MusicControlling, Pacing {
             }
             guard current.index + 1 < current.album.tracks.count else { return }
             self.current = (current.album, current.index + 1, self.clock, "", true)
+            self.skipsActedOn += 1
+            if self.skipsActedOn == self.pausesAfterSkips { self.state = .paused }
         }))
     }
 

@@ -99,7 +99,7 @@ A remote can put a track after the one that plays. Music's scripting has no comm
 
 **Before macOS 27.3,** the first track a remote asks to play next should bring up macOS's notice that the helper would like to control this computer using accessibility features. Under **System Settings → Privacy & Security → Accessibility**, turn on RateCue Remote Helper. Play Next has not been run on such a Mac.
 
-Then, with something playing, ask for a track to play next from a remote. Music comes to the front for a second or two while its menu is open, and what was in front comes back. Music's window is left showing the track.
+Then, with something playing, ask for a track to play next from a remote. Music comes to the front for a second or two while its menu is open, and what was in front comes back. Music's window is left showing the track. What is typed at the Mac in that second goes to Music, so the helper waits for the keyboard to have been quiet for a second first, and tells the remote to try again when somebody keeps typing.
 
 ### Apple Music, for Home
 
@@ -190,7 +190,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Apple Music's Home is not turned on at the Mac:** `helper home --allow` at the Mac. See [Apple Music, for Home](#apple-music-for-home).
 - **The remote says macOS has not yet said whether the helper may use Apple Music:** macOS's question is likely on the Mac's screen. Answer it there.
 - **The remote says macOS has not let the helper use Apple Music:** it was refused at the Mac. System Settings, Privacy & Security, Media & Apple Music, and turn on RateCue Remote Helper.
-- **The remote says Apple does not know this helper yet:** Apple's token service has not given the helper what says which developer asks. For a helper its developer released, the developer registers its identifier at Apple's developer site with MusicKit turned on, and the helper then gets Home by itself: it asks Apple afresh each time a remote asks, and is not restarted for it. `helper home --check` asks Apple now and says what it answers, and `helper.log` has MusicKit's own words for a refusal. A helper built and signed on this Mac is told the same for good: Home takes the helper as its developer released it.
+- **The remote says Apple does not know this helper yet:** it says so in plain words after its words for searching, and a search needs none of it. Apple's token service has not given the helper what says which developer asks. For a helper its developer released, the developer registers its identifier at Apple's developer site with MusicKit turned on, and the helper then gets Home by itself: it asks Apple afresh each time a remote asks, and is not restarted for it. `helper home --check` asks Apple now and says what it answers, and `helper.log` has MusicKit's own words for a refusal. A helper built and signed on this Mac is told the same for good: Home takes the helper as its developer released it.
 - **The remote says Apple Music did not answer, or gave no Home:** `helper.log` has why, in a line that begins `No Home was given:`. The helper asks Apple again after 15 seconds, at the next time a remote asks.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).
