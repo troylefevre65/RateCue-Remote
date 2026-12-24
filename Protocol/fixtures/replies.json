@@ -381,7 +381,7 @@
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
     "id" : 34,
-    "message" : "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow",
+    "message" : "Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
     "ok" : false
   },
   "refusedHomeUnavailable" : {

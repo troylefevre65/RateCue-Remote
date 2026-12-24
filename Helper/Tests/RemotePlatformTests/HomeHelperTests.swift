@@ -194,7 +194,7 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
 
         let first = try #require(refusal { try client.request(["type": "home"]) })
         #expect(first.code == "homeNotAllowed")
-        #expect(first.message.contains("ratecue-remote-helper home --allow"))
+        #expect(first.message.contains("off at the Mac"))
         #expect(home.timesAppleWasAsked == 0)
 
         // At the Mac: how it stands, with nothing changed and nobody asked.
@@ -352,8 +352,8 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         let first = try #require(refusal { try client.request(["type": "home"]) })
         #expect(first.code == "homeUnavailable")
         #expect(first.message.contains("Apple does not know this helper yet"))
-        // The words say whose it is to mend, and that nothing is to be done at the Mac for it.
-        #expect(first.message.contains("asks Apple again by itself"))
+        // The words say whose it is to mend, and that it is not mended at the Mac.
+        #expect(first.message.contains("not at the Mac"))
         // A tap on those words asks again. Apple is not asked again that soon.
         #expect(refusal { try client.request(["type": "home"]) }?.message == first.message)
         #expect(home.timesAppleWasAsked == 1)
