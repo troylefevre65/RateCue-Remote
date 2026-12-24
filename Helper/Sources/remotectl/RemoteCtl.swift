@@ -49,6 +49,8 @@ enum RemoteCtl {
                                              turns Music's shuffle off.
           shuffle <on|off>                   Turn Music's shuffle on or off.
           repeat <off|one|all>               Set Music's repeat.
+          favorite <on|off>                  Mark the playing track as a favourite of the listener's,
+                                             or take the mark off. `state` says how it stands.
           choose-next <album id> <track id>  Put a catalog track after the one that plays.
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
@@ -105,6 +107,7 @@ enum RemoteCtl {
         `--json` prints a reply from the helper as it came, and not as lines.
         `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
         make Music play.
+        `favorite` changes the listener's library, and the account's favourites with it.
         `shuffle` and every choice change Music's shuffle setting. `repeat` and `direct repeat` set
         Music's repeat, and a choice made while Music repeats one track turns that repeat off.
         `choose-next` and its two kin change what Music plays after the current track, and Music's
@@ -222,6 +225,15 @@ enum RemoteCtl {
         case "shuffle":
             guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("shuffle needs on or off.") }
             request = ["type": "shuffle", "on": word == "on"]
+        case "favorite":
+            guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("favorite needs on or off.") }
+            // The track is named as the state names it, so that the mark goes to the track that was
+            // playing when this was asked, and to no other.
+            let asking = try connect()
+            let state = try asking.request(["type": "state"])["state"] as? [String: Any]
+            asking.close()
+            guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
+            request = ["type": "favorite", "ref": ref, "on": word == "on"]
         case "repeat":
             guard let word = arguments.first, SongRepeat(rawValue: word) != nil else { throw Problem("repeat needs off, one or all.") }
             request = ["type": "repeat", "mode": word]

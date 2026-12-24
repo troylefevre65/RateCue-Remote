@@ -286,6 +286,13 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
+        case let .favorite(databaseID, on):
+            // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as
+            // every command is, and the look that follows brings the state with the mark as it stands.
+            onMusic(id, reply, command: on ? "favourite on" : "favourite off") {
+                try self.service.setFavorite(on, ofTrack: databaseID)
+                return [:]
+            }
         case let .setRepeat(mode):
             // Not a new choice, as for shuffle: what plays goes on, and this waits its turn.
             onMusic(id, reply, command: "repeat \(mode.rawValue)") { try self.service.setRepeat(mode); return [:] }

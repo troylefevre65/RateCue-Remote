@@ -177,10 +177,11 @@ public final class FakeMusic: MusicControlling, Pacing {
         var position = state == .playing ? max(0, clock - current.since - buffering) : 0
         if let began { position = began.at + (began.real.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0) }
         let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
+        let databaseID = (albumNumber + 1) * 1_000 + current.index
         return NowPlaying(state: state, position: position, track: TrackInfo(
             title: current.album.tracks[current.index], artist: "", album: current.album.title, duration: began?.length,
-            databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
-            fromCatalog: current.catalog
+            databaseID: databaseID, persistentID: current.persistentID,
+            fromCatalog: current.catalog, favorite: saysFavorites ? favorites.contains(databaseID) : nil
         ), volume: volume, shuffle: shuffle, repeats: repeats)
     }
 
@@ -347,6 +348,18 @@ public final class FakeMusic: MusicControlling, Pacing {
     public func setRepeat(_ mode: SongRepeat) throws {
         try note("repeat \(mode.rawValue)")
         repeats = mode
+    }
+
+    /// The tracks this listener has marked as favourites, by their database identifiers.
+    public var favorites: Set<Int> = []
+    /// False for a Music that does not say whether a track is a favourite.
+    public var saysFavorites = true
+
+    public func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool {
+        try note("favourite \(on ? "on" : "off") \(databaseID)")
+        guard try nowPlaying().track?.databaseID == databaseID else { return false }
+        if on { favorites.insert(databaseID) } else { favorites.remove(databaseID) }
+        return true
     }
 
     public func playNext(_ item: NextItem) throws {
