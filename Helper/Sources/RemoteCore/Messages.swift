@@ -148,6 +148,8 @@ public enum Request: Equatable, Sendable {
     case musicVolume(Int)
     /// Music's shuffle, on or off.
     case shuffle(Bool)
+    /// Music's repeat: off, one track, or all that is playing.
+    case setRepeat(SongRepeat)
     /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
     case home
 
@@ -398,6 +400,11 @@ public enum Messages {
         case "shuffle":
             guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
             return .success((id, .shuffle(on)))
+        case "repeat":
+            guard let mode = (fields["mode"] as? String).flatMap(SongRepeat.init(rawValue:)) else {
+                return bad("repeat needs a mode: off, one or all.")
+            }
+            return .success((id, .setRepeat(mode)))
         // No fields: it is the Home of the account Music is signed in to at that Mac.
         case "home": return .success((id, .home))
         default: return bad("The helper does not know the request \"\(type.prefix(40))\".")

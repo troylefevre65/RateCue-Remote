@@ -65,6 +65,7 @@
       "music" : {
         "allowed" : true,
         "player" : "playing",
+        "repeat" : "off",
         "running" : true,
         "shuffle" : false,
         "volume" : 100
@@ -500,6 +501,7 @@
       "music" : {
         "allowed" : true,
         "player" : "playing",
+        "repeat" : "off",
         "running" : true,
         "shuffle" : false,
         "volume" : 100

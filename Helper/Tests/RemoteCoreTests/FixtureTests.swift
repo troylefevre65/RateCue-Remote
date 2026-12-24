@@ -28,7 +28,7 @@ import Testing
     static let playing = NowPlaying(
         state: .playing, position: 12.5,
         track: TrackInfo(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, databaseID: 13976, persistentID: "D1713CFD2CF13A31"),
-        volume: 100, shuffle: false
+        volume: 100, shuffle: false, repeats: .off
     )
 
     /// A small library: two albums, one of them under an artist Music has sort words for, and a
@@ -126,7 +126,7 @@ import Testing
 
     static func events() throws -> [String: [String: Any]] {
         let state = StateBuilder.make(music: .success(playing), rateCue: try rateCue(), now: at)
-        let paused = NowPlaying(state: .paused, position: 12.5, track: playing.track, volume: 70, shuffle: true)
+        let paused = NowPlaying(state: .paused, position: 12.5, track: playing.track, volume: 70, shuffle: true, repeats: .one)
         let left = TrackInfo(title: "So What", artist: "Miles Davis", album: "Kind of Blue", databaseID: 1)
         return [
             "state": fields(Messages.event("state", state.json)),
@@ -177,7 +177,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 36)
+        #expect(requests.count >= 37)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {
@@ -188,7 +188,7 @@ import Testing
 
     @Test func everyExampleOfABadRequestIsRefused() throws {
         let requests = try #require(Self.read("refused-requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 34)
+        #expect(requests.count >= 36)
         for (name, message) in requests {
             if case .success = Messages.decode(Messages.text(message)) {
                 Issue.record("\(name) was read as a request.")

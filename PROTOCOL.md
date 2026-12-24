@@ -127,6 +127,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. For a track that has just begun, the answer comes when the track is five seconds in. [The picture](#the-picture) has the rest. Results carry no picture yet. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
+| `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
 | `home` | | `home` with its `sections` | Gives Apple Music's Home for the account Music is signed in to at the helper's Mac: what Apple Music has picked for that listener. Apple is asked, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
@@ -217,6 +218,9 @@ Music has one shuffle, a setting that stays as it was last set. A playlist can b
 - **Every `play` keeps its order.** When Music's shuffle is on, the helper turns it off before it plays what a `play` chose, and leaves it off. So a playlist chosen with `play` goes on in its own order, and a track of a catalog album, which is reached by starting the album and skipping in the album's order, is reached. This undoes a shuffle that someone turned on at the Mac. Until that day a track chosen while Music's shuffle was on was not reached: Music started the album where it liked.
 - **With nothing to play,** which is a playlist with no tracks or one Music no longer has, shuffle is not touched.
 - **The state says how it stands,** in `music.shuffle`. The field is absent when Music was not read, and from a helper built before that day. After a playlist played shuffled it is true until the next `play`.
+- **A choice ends a repeat of one track.** Music's repeat is a setting too, and at One a track that ends begins again, whatever was chosen: a playlist shuffled from a handset then plays one track without end. So when Music's repeat is at One, every `play` and `playShuffled` turns it off before Music is stopped, once there is known to be something to play. A repeat of everything is left as the listener has it, and so is no repeat. It is one setting in the helper, and the owner's to say.
+- **The state says how Music's repeat stands,** in `music.repeat`: `off`, `one` or `all`. The field is absent when Music was not read, and from a helper built before Dec 23, 2026.
+- **`repeat` sets it,** with `mode`, and changes nothing else. A `state` event follows. It waits its turn behind a play sequence, as `shuffle` does. No handset sends it yet.
 - **`shuffle` turns it on or off,** with `on`, and changes nothing else. A `state` event follows. While a play sequence is under way the request waits its turn behind it, and does not end it. No handset sends it yet.
 
 **What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. Setting it has been run against the stand-in for Music only. Where Music begins a playlist while its shuffle is on, whether each track then plays once, and whether the setting holds from one play to the next, are taken here from how Music behaves under its own controls. None of it was tried through the helper.
@@ -314,6 +318,7 @@ The values below are made up to show the shape.
 
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
+- `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
@@ -363,7 +368,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - A search of the library for albums or artists. The library is searched for songs, and its albums and artists are listed.
 - Pictures for the library's lists.
-- Repeat. Music's scripting dictionary has it, and it is simple to add. [Shuffle](#shuffle) was added on Dec 22, 2026.
+- A mark on a handset for Music's repeat, and a way to set it there. The helper has the state and the request since Dec 23, 2026. [Shuffle](#shuffle) was added on Dec 22, 2026.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.

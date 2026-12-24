@@ -90,6 +90,8 @@ public final class FakeMusic: MusicControlling, Pacing {
     public private(set) var state = PlayerState.stopped
     public var volume = 100
     public var shuffle = false
+    /// Music's repeat. With it at one, a track that ends begins again.
+    public var repeats = SongRepeat.off
     /// False for a Mac that has not let the helper use Music's window.
     public var windowAllowed = true
     /// The titles put next and not yet played, the next to play first.
@@ -132,7 +134,7 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     /// What is playing, with nothing noted and nothing held.
     private func playing() -> NowPlaying {
-        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle) }
+        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats) }
         var position = state == .playing ? max(0, clock - current.since - buffering) : 0
         if let began { position = began.at + (began.real.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0) }
         let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
@@ -140,7 +142,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             title: current.album.tracks[current.index], artist: "", album: current.album.title, duration: began?.length,
             databaseID: (albumNumber + 1) * 1_000 + current.index, persistentID: current.persistentID,
             fromCatalog: current.catalog
-        ), volume: volume, shuffle: shuffle)
+        ), volume: volume, shuffle: shuffle, repeats: repeats)
     }
 
     /// The picture of the playing track, as `MusicApp.artwork(ofTrack:)` gives it. Music is not asked
@@ -181,7 +183,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             sleep(unansweredTakes)
             throw MusicError.timedOut
         }
-        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffle) }
+        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffle, repeats: repeats) }
         return playing()
     }
 
@@ -269,6 +271,11 @@ public final class FakeMusic: MusicControlling, Pacing {
     public func setShuffle(_ on: Bool) throws {
         try note(on ? "shuffle on" : "shuffle off")
         shuffle = on
+    }
+
+    public func setRepeat(_ mode: SongRepeat) throws {
+        try note("repeat \(mode.rawValue)")
+        repeats = mode
     }
 
     public func playNext(_ item: NextItem) throws {
