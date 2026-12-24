@@ -6,13 +6,44 @@ import RemotePlatform
 import RemoteTestSupport
 import Testing
 
+/// Apple's image host, answered with one small picture and keeping what it was asked for.
+final class FakeCovers: CoverFetching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [String] = []
+    private var failing = false
+
+    /// Each asking, as the size and the address.
+    var asked: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return kept
+    }
+
+    /// True for a host that answers 503.
+    var fails: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return failing }
+        set { lock.lock(); failing = newValue; lock.unlock() }
+    }
+
+    func cover(at address: String, side: Int) throws -> Data {
+        lock.lock()
+        kept.append("\(side)|\(address)")
+        let failing = self.failing
+        lock.unlock()
+        if failing { throw CoverAddress.Failure.status(503) }
+        return Rig.png
+    }
+}
+
 /// The catalog, answered from fixed values and counting what it is asked.
 final class FakeCatalog: CatalogSearching {
     static let album = CatalogAlbum(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", tracks: [
-        CatalogTrack(trackID: 1, albumID: 193085545, title: "Blue Rondo À la Turk", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 1),
-        CatalogTrack(trackID: 2, albumID: 193085545, title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 2),
-        CatalogTrack(trackID: 3, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3)
+        CatalogTrack(trackID: 1, albumID: 193085545, title: "Blue Rondo À la Turk", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 1, artworkURL: cover),
+        CatalogTrack(trackID: 2, albumID: 193085545, title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 2, artworkURL: cover),
+        CatalogTrack(trackID: 3, albumID: 193085545, title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", trackNumber: 3, artworkURL: cover)
     ])
+    /// The address the search service gives for that album's cover, in the form its addresses have.
+    static let cover = "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/cc/cover.jpg/100x100bb.jpg"
 
     private let lock = NSLock()
     private var asked = 0
@@ -127,7 +158,8 @@ final class Rig {
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
-        homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil
+        homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
+        covers: (any CoverFetching)? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -163,6 +195,8 @@ final class Rig {
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
         if let playEndsRepeatOfOne { parts.playEndsRepeatOfOne = playEndsRepeatOfOne }
         parts.home = home
+        // A helper with no way to Apple's image host has every picture from Music, as before.
+        parts.covers = covers
         // The switch the person at the Mac turns, kept here in memory where the helper keeps a file.
         let homeSwitch = self.homeSwitch
         homeSwitch.set(homeOn)
@@ -440,6 +474,58 @@ func code(_ body: () throws -> Void) -> String? {
 
     private func isJPEG(_ reply: [String: Any]) -> Bool {
         Data(base64Encoded: reply["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true
+    }
+
+    @Test func theCoverOfACatalogTrackComesFromApplesImageHostAtOnceAndMusicIsNotAsked() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(pictureAfter: 5, covers: covers)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // The album is looked up for the choice, which is where the helper learns its cover's address.
+        let events = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        #expect(events.last?["stage"] as? String == "playing")
+        let ref = try pictureRef(on: client)
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // It did not wait for the track to be five seconds in, and Music was not asked for a picture:
+        // for a track that was put next, Music gives the cover of another.
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(askedAt(rig).isEmpty)
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        // Asked for again, the cover is the one fetched before.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(covers.asked.count == 1)
+    }
+
+    @Test func aCoverThatDoesNotComeIsNoPictureAndMusicsOwnIsNotGivenInItsPlace() throws {
+        let covers = FakeCovers()
+        covers.fails = true
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        let log = picturesLog(rig)
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let ref = try pictureRef(on: client)
+        #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+        #expect(log().contains { $0.contains("Apple's image host gave no cover for it: it answered 503") })
+        // The host answers again, and the cover comes at the next asking.
+        covers.fails = false
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+    }
+
+    @Test func aTrackOfTheLibraryStillHasItsPictureFromMusic() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try play(["source": "library", "libraryId": "D1713CFD2CF13A31"], on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": try pictureRef(on: client), "size": 64])))
+        #expect(askedAt(rig).count == 1)
+        #expect(covers.asked.isEmpty)
     }
 
     @Test func thePictureOfATrackWellUnderWayIsAskedForAtOnce() throws {

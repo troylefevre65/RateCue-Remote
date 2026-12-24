@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import RemoteCore
+
+/// Gets the cover of an album of Apple Music's catalog from Apple's image host.
+///
+/// Music's scripting cannot be relied on for the picture of a catalog track. On Dec 24, 2026 a
+/// track put after the playing one came to play with the cover of the track that had been playing
+/// when it was put next, at the Hi-Fi Mac and again at the development Mac, and Music then gave
+/// that same wrong cover for the track each time it played. Music marks nothing about such a
+/// picture. Apple's public search service gives the address of each album's cover on Apple's image
+/// host, and the owner said that day that the helper may fetch it there.
+public protocol CoverFetching: Sendable {
+    /// The picture at `address`, which is one of the search service's cover addresses, at about
+    /// `side` pixels. It throws when the address is not one of Apple's, or the picture did not come.
+    func cover(at address: String, side: Int) throws -> Data
+}
+
+public enum CoverAddress {
+    public enum Failure: Error, Equatable {
+        case notApples
+        case noAnswer(String)
+        case status(Int)
+        case notAPicture
+    }
+
+    /// The address of the same cover at a size that suits `side` pixels: 300 or 600 across. Nil for
+    /// an address that is not a cover on Apple's image host, so that nothing a search answer holds
+    /// can send the helper anywhere else.
+    public static func sized(_ address: String, side: Int) -> URL? {
+        guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased(),
+              host.hasSuffix(".mzstatic.com"), url.query == nil, url.fragment == nil, url.user == nil else { return nil }
+        // The last part of the path names the size, as in ".../cover.jpg/100x100bb.jpg".
+        guard url.lastPathComponent.range(of: #"^[0-9]{2,4}x[0-9]{2,4}[a-z]{0,4}\.(jpg|png)$"#, options: .regularExpression) != nil,
+              url.pathComponents.count >= 4 else { return nil }
+        let pixels = side <= 300 ? 300 : 600
+        return url.deletingLastPathComponent().appendingPathComponent("\(pixels)x\(pixels)bb.jpg")
+    }
+}
+
+/// Asks Apple's image host, with no cookie, no account and no identifier. What goes is the
+/// address of the cover, and so which album's cover is wanted.
+public struct AppleCoverFetcher: CoverFetching {
+    /// The most a cover may weigh. One of 600 pixels is some 60 KB.
+    static let mostBytes = 4 * 1_024 * 1_024
+
+    public init() {}
+
+    public func cover(at address: String, side: Int) throws -> Data {
+        guard let url = CoverAddress.sized(address, side: side) else { throw CoverAddress.Failure.notApples }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 12
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        final class Box: @unchecked Sendable {
+            var result: Result<Data, CoverAddress.Failure> = .failure(.noAnswer("no reply"))
+        }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        session.dataTask(with: url) { data, response, error in
+            if let error {
+                box.result = .failure(.noAnswer(error.localizedDescription))
+            } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                box.result = .failure(.status(http.statusCode))
+            } else if let data, !data.isEmpty, data.count <= Self.mostBytes,
+                      (response?.mimeType ?? "").hasPrefix("image/") {
+                box.result = .success(data)
+            } else {
+                box.result = .failure(.notAPicture)
+            }
+            done.signal()
+        }.resume()
+        done.wait()
+        return try box.result.get()
+    }
+}
+
+/// The covers the helper knows the addresses of: for each track of an album it has looked up, by
+/// the track's title and its album's. It is what tells the helper that the playing track is one
+/// whose cover Apple's search service named.
+public struct KnownCovers: Sendable {
+    /// How many tracks are kept. An album has 200 at most.
+    static let most = 4_000
+    private var addresses: [String: String] = [:]
+    private var order: [String] = []
+
+    public init() {}
+
+    static func key(title: String, album: String) -> String {
+        Titles.normalized(title) + "\u{1F}" + Titles.normalized(album)
+    }
+
+    public mutating func remember(_ album: CatalogAlbum) {
+        for track in album.tracks {
+            guard let address = track.artworkURL, CoverAddress.sized(address, side: 600) != nil else { continue }
+            let key = Self.key(title: track.title, album: track.album)
+            if addresses[key] == nil { order.append(key) }
+            addresses[key] = address
+        }
+        while order.count > Self.most { addresses[order.removeFirst()] = nil }
+    }
+
+    /// The address of the cover for a track Music names so, or nil when the helper has looked up
+    /// no album with such a track.
+    public func address(title: String, album: String) -> String? {
+        addresses[Self.key(title: title, album: album)]
+    }
+}
