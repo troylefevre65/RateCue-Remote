@@ -201,10 +201,11 @@ object Shelf {
     )
 
     /**
-     * One line of the made-up Home: an album of the catalog, or a playlist or a station of Apple
-     * Music's, which has a name here and nothing to play.
+     * One line of the made-up Home: an album of the catalog, or something the helper does not
+     * play, which has a name here and nothing to play. That is a playlist or a station of Apple
+     * Music's, or an album of the listener's own library, which no search finds.
      */
-    class Pick(val kind: String, val title: String, val by: String = "", val album: Album? = null)
+    class Pick(val kind: String, val title: String, val by: String = "", val album: Album? = null, val trackCount: Int? = null)
 
     /** One section of the made-up Home, under a title, with what is said under the title where anything is. */
     class Picked(val title: String, val reason: String? = null, val picks: List<Pick>)
@@ -214,7 +215,9 @@ object Shelf {
     /**
      * What the made-up Apple Music has picked for the listener. The titles, the playlists and the
      * stations are invented, and one playlist has a name too long for a line. The albums are the
-     * catalog's, so that each can be opened and played.
+     * catalog's, so that each can be opened and played, but for one, which stands for an album of
+     * the library and has no reference. The helper gives the albums it plays and leaves the rest
+     * out, unless it is set to name them.
      */
     val home = listOf(
         Picked(
@@ -228,7 +231,10 @@ object Shelf {
                 Pick("playlist", "Quiet Mornings, a Playlist with a Name Too Long for One Line", "The Stand-in's Editors"),
             ),
         ),
-        Picked("More Like Kind of Blue", "Because you played Kind of Blue", listOf(pick(blueTrain), pick(bitchesBrew))),
+        Picked(
+            "More Like Kind of Blue", "Because you played Kind of Blue",
+            listOf(pick(blueTrain), pick(bitchesBrew), Pick("album", "Somethin' Else", "Cannonball Adderley", trackCount = 5)),
+        ),
         Picked("Stations for You", picks = listOf(Pick("station", "Coltrane and Others"), Pick("station", "Bossa Nova Hours"))),
     )
 

@@ -55,8 +55,10 @@ Commands, one a line:
                     as one built with them and with neither Shuffle nor Play next, as one with
                     Shuffle and without Play next, as one with both and without Home, or as one
                     with all four
-  home given|refused|down|empty  how Apple Music's Home is answered by a helper that has it:
-                    given, not allowed at the Mac, Apple Music not answering, or with nothing in it
+  home given|all|off|refused|down|empty  how Apple Music's Home is answered by a helper that has
+                    it: the lines it plays, those and the ones it does not play, Home not turned
+                    on at the Mac, macOS not letting the helper use Apple Music, Apple Music not
+                    answering, or nothing in it
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -240,10 +242,12 @@ private class Console(
                 }
                 "home" -> helper.home = when (argument) {
                     "given" -> StandInHelper.Home.Given
+                    "all" -> StandInHelper.Home.Named
+                    "off" -> StandInHelper.Home.Off
                     "refused" -> StandInHelper.Home.NotAllowed
                     "down" -> StandInHelper.Home.NoAnswer
                     "empty" -> StandInHelper.Home.Empty
-                    else -> return say("home takes given, refused, down or empty.")
+                    else -> return say("home takes given, all, off, refused, down or empty.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

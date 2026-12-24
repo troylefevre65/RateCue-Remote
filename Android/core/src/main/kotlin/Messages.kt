@@ -89,7 +89,8 @@ sealed class Request {
      * sections under its own titles. The helper has it from Apple and not from Music, so it needs
      * neither Music running nor anything playing.
      *
-     * No helper has the request yet. One built before it answers that it does not know it.
+     * The helper has the request since Dec 23, 2026, and gives Home once that is turned on at its
+     * Mac. One built before it answers that it does not know the request.
      */
     data object Home : Request()
 
@@ -264,6 +265,12 @@ object Errors {
     const val REPLACED = "replaced"
     const val VOLUME_LOCKED = "volumeLocked"
     const val TOO_MANY_HANDSETS = "tooManyHandsets"
+
+    /** For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. */
+    const val HOME_NOT_ALLOWED = "homeNotAllowed"
+
+    /** For `home`: there is no Home to give, and the words say why. */
+    const val HOME_UNAVAILABLE = "homeUnavailable"
 }
 
 enum class PlayStage { Opening, Starting, Skipping, Playing, Failed }

@@ -140,24 +140,30 @@ class StandInHelper(
     var knowsShuffle = true
 
     /**
-     * How `home` is answered. No helper has the request yet: the one on the Hi-Fi Mac did not know
-     * it on Dec 23, 2026, when the app got its Home. The codes of the two refusals here are the
-     * stand-in's own choice. The app shows a refusal's words, whatever its code.
+     * How `home` is answered. The helper has the request since Dec 23, 2026, and the codes and the
+     * words here are its own. A helper begins with Home turned off at the Mac. The stand-in begins
+     * with it given, as it begins with Music allowed, so that there is something to see.
      */
     enum class Home {
-        /** Home is given, in its sections. */
+        /** Home is given as the helper gives it: the lines it plays, which are albums of the catalog. */
         Given,
+
+        /** Home is given with the lines the helper does not play as well, which have no reference: as by a helper set to name them. */
+        Named,
 
         /** As a helper built before Home: `home` is a request it does not know. */
         Unknown,
 
-        /** The listener has not let the helper read Apple Music for the account. That is done at the Mac. */
+        /** Home is not turned on at the Mac, as every helper begins. */
+        Off,
+
+        /** Home is turned on, and macOS has not let the helper use Apple Music. */
         NotAllowed,
 
         /** Apple Music does not answer the helper. */
         NoAnswer,
 
-        /** Apple Music has nothing for Home. */
+        /** Apple Music has nothing for Home that the helper plays. */
         Empty,
     }
 
@@ -542,11 +548,21 @@ class StandInHelper(
             // Home is Apple Music's to give, and not Music's: it is answered with Music closed too.
             "home" -> when (home) {
                 Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                // What is not allowed is answered at once, and Apple is not asked.
+                Home.Off ->
+                    fail(client, id, "homeNotAllowed", "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow")
                 Home.NotAllowed ->
-                    fail(client, id, "musicRefused", "The helper has not been let read Apple Music for this account. That is allowed at the Mac.")
-                Home.NoAnswer -> later(lag) { fail(client, id, "searchUnavailable", "Apple Music did not answer.") }
-                Home.Given, Home.Empty -> {
-                    val sections = if (home == Home.Empty) emptyList() else Shelf.home
+                    fail(client, id, "homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
+                Home.NoAnswer -> later(lag) { fail(client, id, "homeUnavailable", "Apple Music did not answer.") }
+                Home.Given, Home.Named, Home.Empty -> {
+                    val sections = when (home) {
+                        Home.Empty -> emptyList()
+                        Home.Named -> Shelf.home
+                        // The lines the helper plays, and no section that is left with none.
+                        else -> Shelf.home.mapNotNull { picked ->
+                            picked.picks.filter { it.album != null }.takeIf { it.isNotEmpty() }?.let { Shelf.Picked(picked.title, picked.reason, it) }
+                        }
+                    }
                     log("Home was asked for: ${sections.size} sections, ${sections.sumOf { it.picks.size }} lines.")
                     later(lag) {
                         reply(client, id) {
@@ -968,9 +984,9 @@ class StandInHelper(
     }
 
     /**
-     * One section of Home. An album has the reference a search gives it, and so is opened and
-     * played as one found by a search. A playlist or a station of Apple Music's has none: the
-     * helper does not play one.
+     * One section of Home. An album of the catalog has the reference a search gives it, and so is
+     * opened and played as one found by a search. A playlist or a station of Apple Music's has
+     * none, and neither has an album of the listener's own library: the helper plays none of them.
      */
     private fun section(picked: Shelf.Picked) = buildJsonObject {
         put("title", picked.title)
@@ -981,10 +997,8 @@ class StandInHelper(
                     put("kind", pick.kind)
                     put("title", pick.title)
                     if (pick.by.isNotEmpty()) put("artist", pick.by)
-                    pick.album?.let {
-                        put("trackCount", it.tracks.size)
-                        put("item", reference(it))
-                    }
+                    (pick.album?.tracks?.size ?: pick.trackCount)?.let { put("trackCount", it) }
+                    pick.album?.let { put("item", reference(it)) }
                 })
             }
         })

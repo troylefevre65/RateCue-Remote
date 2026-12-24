@@ -248,6 +248,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** True for a helper built before Home, which has said so. */
     val homeOlder: Boolean get() = homes.older
 
+    /** True when the helper last said that Home is not turned on at the Mac, or not allowed there. [homeSaid] has its words, and it is no fault. */
+    val homeNotAllowed: Boolean get() = homes.notAllowed
+
     /** True while the Apple Music list has nothing searched for. Home is what it shows then, where the helper has it. */
     val atHome: Boolean get() = place == Place.AppleMusic && sought.isBlank()
 
@@ -497,7 +500,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /**
      * Plays a line of Home that is not an album: a playlist or a station of Apple Music's that the
-     * helper gave a reference for. No helper gives one yet, and a line without one is not offered.
+     * helper gave a reference for. The helper gives none yet, and a line without one is not offered.
      * An album of Home is opened, and played from its own screen.
      */
     fun play(line: HomeLine) {

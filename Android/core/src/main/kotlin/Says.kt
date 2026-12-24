@@ -241,8 +241,11 @@ object Says {
     /** Said after the words for searching, where a helper built before Home is asked for it. The list is then for searching, as it was. */
     const val HOME_OLDER_HELPER = "Home is not here: the helper on the Mac does not have it yet."
 
-    /** Said of a Home that came with nothing in it. */
-    const val HOME_EMPTY = "Apple Music gave nothing for Home."
+    /**
+     * Said, after the words for searching, of a Home that came with nothing in it. The helper gives
+     * the lines it plays and leaves the others out, so a Home of playlists and stations comes so.
+     */
+    const val HOME_EMPTY = "Apple Music's Home has nothing that the helper plays."
 
     /**
      * Said at the head of a Home that has lines the listener cannot choose. The helper plays
@@ -264,8 +267,15 @@ object Says {
     /** The line under the title of a line of Home: what it is, and whose. Home has the three kinds side by side. */
     fun under(line: HomeLine): String = listOfNotNull(kind(line.kind), line.by.takeIf { it.isNotBlank() }).joinToString(" — ")
 
-    /** What the place for Home says when there is none to show: how to search, and of an older helper that it has no Home. */
-    fun noHome(older: Boolean): String = if (older) "${toSearch(SearchScope.Catalog)} $HOME_OLDER_HELPER" else toSearch(SearchScope.Catalog)
+    /**
+     * What the place for Home says when there is none to show: how to search, and after it why
+     * there is no Home, where there is something to say of that. The list is for searching then,
+     * as it was before there was a Home.
+     */
+    fun noHome(why: String? = null): String = listOfNotNull(toSearch(SearchScope.Catalog), why?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" ")
+
+    /** The same, of a helper built before Home, or of one that has said nothing against it. */
+    fun noHome(older: Boolean): String = noHome(HOME_OLDER_HELPER.takeIf { older })
 
     /** A request with no answer, where the screen has no result to show for it. */
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
