@@ -29,6 +29,22 @@ import Testing
         #expect(try request(#"{"type":"state","id":42,"aFieldOfALaterVersion":true}"#).id == 42)
     }
 
+    @Test func artistsAreSearchedForAndAnArtistsAlbumsAskedFor() throws {
+        #expect(try request(#"{"type":"search","id":4,"text":"brubeck","kind":"artists"}"#).request == .search(text: "brubeck", scope: .catalog, kind: .artists, limit: 25))
+        #expect(try request(#"{"type":"search","id":4,"text":"miles","scope":"library","kind":"artists"}"#).request == .search(text: "miles", scope: .library, kind: .artists, limit: 25))
+        // Until Dec 24, 2026 the library was searched for songs alone, and this was refused.
+        #expect(try request(#"{"type":"search","id":4,"text":"blue","scope":"library","kind":"albums"}"#).request == .search(text: "blue", scope: .library, kind: .albums, limit: 25))
+        #expect(try request(#"{"type":"artist","id":5,"artist":{"source":"catalogArtist","artistId":20425617}}"#).request == .artist(.catalogArtist(artistID: 20425617)))
+        #expect(refusal(#"{"type":"artist","id":5}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"artist","id":5,"artist":{"source":"catalogArtist","artistId":0}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"artist","id":5,"artist":{"source":"catalog","albumId":193085545}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"search","id":4,"text":"blue","kind":"playlists"}"#)?.error.code == .badRequest)
+        // An artist is listed and not played, to play or to play next.
+        #expect(refusal(#"{"type":"play","id":7,"item":{"source":"catalogArtist","artistId":20425617}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"playNext","id":7,"item":{"source":"catalogArtist","artistId":20425617}}"#)?.error.code == .badRequest)
+        #expect(ItemReference(json: ItemReference.catalogArtist(artistID: 20425617).json) == .catalogArtist(artistID: 20425617))
+    }
+
     @Test func theLibrarysListsAreAskedForByNameAndNarrowedByAReference() throws {
         #expect(try request(#"{"type":"library","id":1,"list":"artists"}"#).request
             == .library(list: .artists, within: LibraryScope(), offset: 0, limit: 100, fresh: false))
@@ -129,7 +145,8 @@ import Testing
         #expect(try request(#"{"type":"search","id":1,"text":"blue"}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 25))
         #expect(try request(#"{"type":"search","id":1,"text":"blue","limit":500}"#).request == .search(text: "blue", scope: .catalog, kind: .songs, limit: 50))
         #expect(refusal(#"{"type":"search","id":1,"text":"   "}"#)?.error.code == .badRequest)
-        #expect(refusal(#"{"type":"search","id":1,"text":"blue","scope":"library","kind":"albums"}"#)?.error.code == .badRequest)
+        // The library was searched for songs alone until Dec 24, 2026. A kind nobody has is still refused.
+        #expect(refusal(#"{"type":"search","id":1,"text":"blue","scope":"library","kind":"genres"}"#)?.error.code == .badRequest)
         #expect(refusal(#"{"type":"search","id":1,"text":"\#(String(repeating: "a", count: 201))"}"#)?.error.code == .badRequest)
     }
 

@@ -68,6 +68,33 @@ public struct CatalogAlbumSummary: Codable, Equatable, Sendable {
     }
 }
 
+/// An artist of the catalog, as a search answer lists one.
+public struct CatalogArtistSummary: Codable, Equatable, Sendable {
+    public let artistID: Int
+    public let name: String
+    /// The artist's main genre, in the service's words. Nil when it gave none.
+    public let genre: String?
+
+    public init(artistID: Int, name: String, genre: String? = nil) {
+        self.artistID = artistID
+        self.name = name
+        self.genre = genre
+    }
+}
+
+/// An artist of the catalog with its albums, in the order the service gave them.
+public struct CatalogArtistAlbums: Codable, Equatable, Sendable {
+    public let artistID: Int
+    public let name: String
+    public let albums: [CatalogAlbumSummary]
+
+    public init(artistID: Int, name: String, albums: [CatalogAlbumSummary]) {
+        self.artistID = artistID
+        self.name = name
+        self.albums = albums
+    }
+}
+
 /// Reads the answers of Apple's public search service (`itunes.apple.com/search` and `/lookup`).
 /// It takes only what it recognizes: a result that is not a song, or that lacks an identifier or a
 /// name, is left out.
@@ -75,6 +102,7 @@ public enum CatalogParser {
     public enum Failure: Error, Equatable {
         case notAnAnswer
         case noAlbum
+        case noArtist
     }
 
     public static func tracks(fromSearch data: Data) throws -> [CatalogTrack] {
@@ -90,6 +118,23 @@ public enum CatalogParser {
                 trackCount: item["trackCount"] as? Int
             )
         }
+    }
+
+    public static func artists(fromSearch data: Data) throws -> [CatalogArtistSummary] {
+        try results(in: data).compactMap { item in
+            guard item["wrapperType"] as? String == "artist", let artistID = item["artistId"] as? Int,
+                  let name = item["artistName"] as? String else { return nil }
+            return CatalogArtistSummary(artistID: artistID, name: name, genre: item["primaryGenreName"] as? String)
+        }
+    }
+
+    /// An artist's albums, from a lookup of the artist's number that asks for albums: the artist
+    /// comes first in the answer and the albums after it.
+    public static func albums(fromArtistLookup data: Data) throws -> CatalogArtistAlbums {
+        let all = try results(in: data)
+        guard let artist = all.first(where: { $0["wrapperType"] as? String == "artist" }),
+              let artistID = artist["artistId"] as? Int, let name = artist["artistName"] as? String else { throw Failure.noArtist }
+        return CatalogArtistAlbums(artistID: artistID, name: name, albums: try albums(fromSearch: data))
     }
 
     public static func album(fromLookup data: Data) throws -> CatalogAlbum {

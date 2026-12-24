@@ -147,6 +147,43 @@ import Testing
         #expect(Self.index.page(.genres, within: LibraryScope(artist: "Glenn Gould")).items.map(\.title) == ["Classical"])
     }
 
+    @Test func theFirstPageSaysWhereEachLetterBegins() {
+        func places(_ page: LibraryPage) -> [String]? { page.letters?.map { "\($0.letter)\($0.offset)" } }
+        // By the words the list is in order by: the quartets under D and M, and what has no name last.
+        #expect(places(Self.index.page(.artists)) == ["D0", "E1", "G2", "M3", "V5", "#6"])
+        #expect(places(Self.index.page(.albums)) == ["D0", "E1", "G2", "J3", "K4", "M5", "T6", "#7"])
+        // The places are in the whole list, whatever the page holds of it.
+        #expect(places(Self.index.page(.artists, limit: 2)) == ["D0", "E1", "G2", "M3", "V5", "#6"])
+        // A later page has none, and neither have the songs of an album, which are in its order.
+        #expect(Self.index.page(.artists, offset: 2).letters == nil)
+        #expect(Self.index.page(.songs, within: LibraryScope(artist: "Miles Davis", album: "Kind of Blue")).letters == nil)
+        // Within a part of the library the places are that part's.
+        #expect(places(Self.index.page(.albums, within: LibraryScope(artist: "Miles Davis"))) == ["K0", "M1"])
+        #expect(Self.index.page(.songs).letters?.first == LetterPlace(letter: "A", offset: 0))
+    }
+
+    @Test func aLineStandsUnderItsFirstLetterWhateverItsCaseOrAccent() {
+        #expect(LibraryIndex.mark(for: "élan") == "E")
+        #expect(LibraryIndex.mark(for: " zebra") == "Z")
+        #expect(LibraryIndex.mark(for: "2 Tone") == "#")
+        #expect(LibraryIndex.mark(for: "(What's the Story)") == "#")
+        #expect(LibraryIndex.mark(for: "") == "#")
+    }
+
+    @Test func albumsAndArtistsAreFoundByAPartOfTheirName() {
+        func found(_ list: LibraryList, _ text: String, limit: Int = 25) -> [String] { Self.index.search(list, matching: text, limit: limit).map(\.title) }
+        #expect(found(.albums, "blue") == ["Kind of Blue"])
+        #expect(found(.artists, "QUARTET") == ["The Dave Brubeck Quartet", "The Modern Jazz Quartet"])
+        #expect(found(.artists, "quartet", limit: 1) == ["The Dave Brubeck Quartet"])
+        #expect(found(.artists, "ella") == ["Ella Fitzgerald & Louis Armstrong"])
+        #expect(found(.albums, "nothing of the kind").isEmpty)
+        #expect(found(.albums, "  ").isEmpty)
+        // What is found is what the list gives, reference and all, so that it opens as a line of the list does.
+        let album = Self.index.search(.albums, matching: "kind of", limit: 5).first
+        #expect(album == Self.index.page(.albums).items.first { $0.title == "Kind of Blue" })
+        #expect(album?.item == .librarySet(LibraryScope(artist: "Miles Davis", album: "Kind of Blue")))
+    }
+
     @Test func aPageSaysWhereItIsInTheWholeList() {
         let first = Self.index.page(.songs, offset: 0, limit: 4)
         #expect(first.items.count == 4)

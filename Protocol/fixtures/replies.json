@@ -31,6 +31,29 @@
     "id" : 7,
     "ok" : true
   },
+  "artist" : {
+    "artist" : {
+      "albums" : [
+        {
+          "artist" : "The Dave Brubeck Quartet",
+          "item" : {
+            "albumId" : 193085545,
+            "source" : "catalog"
+          },
+          "kind" : "album",
+          "title" : "Time Out",
+          "trackCount" : 7
+        }
+      ],
+      "item" : {
+        "artistId" : 20425617,
+        "source" : "catalogArtist"
+      },
+      "title" : "The Dave Brubeck Quartet"
+    },
+    "id" : 36,
+    "ok" : true
+  },
   "artwork" : {
     "data" : "/9j/2Q==",
     "id" : 9,
@@ -201,6 +224,12 @@
           "year" : 1959
         }
       ],
+      "letters" : [
+        {
+          "letter" : "K",
+          "offset" : 0
+        }
+      ],
       "list" : "albums",
       "offset" : 0,
       "revision" : "de94706d886f",
@@ -246,6 +275,20 @@
           "trackCount" : 1
         }
       ],
+      "letters" : [
+        {
+          "letter" : "D",
+          "offset" : 0
+        },
+        {
+          "letter" : "M",
+          "offset" : 1
+        },
+        {
+          "letter" : "#",
+          "offset" : 2
+        }
+      ],
       "list" : "artists",
       "offset" : 0,
       "revision" : "de94706d886f",
@@ -267,6 +310,12 @@
           "kind" : "genre",
           "title" : "Jazz",
           "trackCount" : 3
+        }
+      ],
+      "letters" : [
+        {
+          "letter" : "J",
+          "offset" : 0
         }
       ],
       "list" : "genres",
@@ -362,6 +411,22 @@
       ]
     }
   },
+  "playlists" : {
+    "id" : 8,
+    "ok" : true,
+    "playlists" : [
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AB",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "title" : "Evening",
+        "trackCount" : 12
+      }
+    ]
+  },
   "playlistWithTracksPassedOver" : {
     "id" : 27,
     "ok" : true,
@@ -417,22 +482,6 @@
         }
       ]
     }
-  },
-  "playlists" : {
-    "id" : 8,
-    "ok" : true,
-    "playlists" : [
-      {
-        "artist" : "",
-        "item" : {
-          "playlistId" : "00000000000000AB",
-          "source" : "playlist"
-        },
-        "kind" : "playlist",
-        "title" : "Evening",
-        "trackCount" : 12
-      }
-    ]
   },
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
@@ -502,6 +551,22 @@
       }
     ]
   },
+  "searchArtists" : {
+    "id" : 35,
+    "ok" : true,
+    "results" : [
+      {
+        "artist" : "",
+        "genre" : "Jazz",
+        "item" : {
+          "artistId" : 20425617,
+          "source" : "catalogArtist"
+        },
+        "kind" : "artist",
+        "title" : "The Dave Brubeck Quartet"
+      }
+    ]
+  },
   "searchLibrary" : {
     "id" : 6,
     "ok" : true,
@@ -516,6 +581,41 @@
         },
         "kind" : "song",
         "title" : "Blue in Green"
+      }
+    ]
+  },
+  "searchLibraryAlbums" : {
+    "id" : 37,
+    "ok" : true,
+    "results" : [
+      {
+        "artist" : "Miles Davis",
+        "item" : {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "source" : "librarySet"
+        },
+        "kind" : "album",
+        "title" : "Kind of Blue",
+        "trackCount" : 2,
+        "year" : 1959
+      }
+    ]
+  },
+  "searchLibraryArtists" : {
+    "id" : 38,
+    "ok" : true,
+    "results" : [
+      {
+        "albumCount" : 1,
+        "artist" : "",
+        "item" : {
+          "artist" : "Miles Davis",
+          "source" : "librarySet"
+        },
+        "kind" : "artist",
+        "title" : "Miles Davis",
+        "trackCount" : 2
       }
     ]
   },

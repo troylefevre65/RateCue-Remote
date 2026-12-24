@@ -127,6 +127,8 @@ public struct MusicService {
                 }
             case .librarySet:
                 throw RemoteError(.badRequest, "An artist, an album, a genre or a composer of the library is listed and not played.")
+            case .catalogArtist:
+                throw RemoteError(.badRequest, "An artist of Apple Music is listed and not played.")
             }
             return (outcome, Self.error(for: outcome))
         }
@@ -164,7 +166,7 @@ public struct MusicService {
                 } catch MusicError.failed(number: Self.noSuchObject, _) {
                     throw RemoteError(.playFailed, "Music no longer has what was chosen.")
                 }
-            case .catalog, .playlist, .librarySet:
+            case .catalog, .playlist, .librarySet, .catalogArtist:
                 throw RemoteError(.badRequest, "playNext needs one track: a song from a result, or a track of an album or of a playlist.")
             }
         }

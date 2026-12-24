@@ -114,9 +114,26 @@ public struct LibraryPage: Equatable, Sendable {
     public let offset: Int
     /// The `revision` of the index the lines were taken from.
     public let revision: String
+    /// Where each letter begins in the whole list, given with its first page. Nil with a later
+    /// page, and for the songs of one album, which are in the album's order.
+    public var letters: [LetterPlace]?
 
     public var json: [String: Any] {
-        ["list": list.rawValue, "items": items.map(\.json), "total": total, "offset": offset, "revision": revision]
+        var fields: [String: Any] = ["list": list.rawValue, "items": items.map(\.json), "total": total, "offset": offset, "revision": revision]
+        if let letters { fields["letters"] = letters.map { ["letter": $0.letter, "offset": $0.offset] as [String: Any] } }
+        return fields
+    }
+}
+
+/// Where the lines under one letter begin in a list: how many lines come before the first of them.
+public struct LetterPlace: Equatable, Sendable {
+    /// A to Z, or "#" for a line that begins with no letter.
+    public let letter: String
+    public let offset: Int
+
+    public init(letter: String, offset: Int) {
+        self.letter = letter
+        self.offset = offset
     }
 }
 
@@ -272,16 +289,19 @@ public struct LibraryIndex: Sendable {
     /// `scope` with that name added, so that narrowing goes on from where it was.
     public func page(_ list: LibraryList, within scope: LibraryScope = LibraryScope(), offset: Int = 0, limit: Int = 100) -> LibraryPage {
         let chosen = rows(in: scope)
-        func cut<Line>(_ lines: [Line], _ item: (Line) -> ResultItem) -> LibraryPage {
+        func cut<Line>(_ lines: [Line], sort: ((Line) -> String)?, _ item: (Line) -> ResultItem) -> LibraryPage {
             let start = min(max(offset, 0), lines.count)
             let end = min(start + max(limit, 0), lines.count)
-            return LibraryPage(list: list, items: lines[start..<end].map(item), total: lines.count, offset: start, revision: revision)
+            var page = LibraryPage(list: list, items: lines[start..<end].map(item), total: lines.count, offset: start, revision: revision)
+            if start == 0, let sort { page.letters = Self.letters(lines.map(sort)) }
+            return page
         }
         switch list {
         case .songs:
-            return cut(songs(chosen, inAlbumOrder: scope.album != nil)) { ResultItem(librarySong: $0.track) }
+            let inAlbumOrder = scope.album != nil
+            return cut(songs(chosen, inAlbumOrder: inAlbumOrder), sort: inAlbumOrder ? nil : { $0.titleSort }) { ResultItem(librarySong: $0.track) }
         case .albums:
-            return cut(albums(chosen)) { album in
+            return cut(albums(chosen), sort: { $0.sort }) { album in
                 var part = scope
                 part.artist = album.owner
                 part.album = album.name
@@ -289,26 +309,58 @@ public struct LibraryIndex: Sendable {
             }
         case .artists:
             let groups = groups(chosen, key: { $0.ownerKey }, name: { $0.owner }, sort: { $0.ownerSort }, keepsUnnamed: true)
-            return cut(groups) { artist in
+            return cut(groups, sort: { $0.sort }) { artist in
                 var part = scope
                 part.artist = artist.name
                 return ResultItem(libraryPart: "artist", title: artist.name, trackCount: artist.tracks, albumCount: artist.albums.count, scope: part)
             }
         case .genres:
             let groups = groups(chosen, key: { $0.genreKey }, name: { $0.track.genre }, sort: { $0.track.genre }, keepsUnnamed: false)
-            return cut(groups) { genre in
+            return cut(groups, sort: { $0.sort }) { genre in
                 var part = scope
                 part.genre = genre.name
                 return ResultItem(libraryPart: "genre", title: genre.name, trackCount: genre.tracks, albumCount: genre.albums.count, scope: part)
             }
         case .composers:
             let groups = groups(chosen, key: { $0.composerKey }, name: { $0.track.composer }, sort: { Self.sortWords($0.track.composer) }, keepsUnnamed: false)
-            return cut(groups) { composer in
+            return cut(groups, sort: { $0.sort }) { composer in
                 var part = scope
                 part.composer = composer.name
                 return ResultItem(libraryPart: "composer", title: composer.name, trackCount: composer.tracks, albumCount: composer.albums.count, scope: part)
             }
         }
+    }
+
+    /// The mark a line stands under, by the words it is put in order by: their first letter as A to
+    /// Z, with case and accents set aside, and "#" for a digit, a sign or no name at all.
+    static func mark(for sort: String) -> String {
+        let trimmed = sort.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "#" }
+        let plain = String(first).folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX")).uppercased()
+        let letters: ClosedRange<Unicode.Scalar> = "A"..."Z"
+        guard let scalar = plain.unicodeScalars.first, letters.contains(scalar) else { return "#" }
+        return String(Character(scalar))
+    }
+
+    /// Where each mark first comes in a list given by its lines' sort words, in the list's order.
+    static func letters(_ sorts: [String]) -> [LetterPlace] {
+        var seen: Set<String> = []
+        var places: [LetterPlace] = []
+        for (offset, sort) in sorts.enumerated() {
+            let mark = mark(for: sort)
+            if seen.insert(mark).inserted { places.append(LetterPlace(letter: mark, offset: offset)) }
+        }
+        return places
+    }
+
+    /// The albums or the artists of the library whose name has `text` in it, with case and accents
+    /// set aside, in the list's own order and with the references the list gives. Music is not asked.
+    public func search(_ list: LibraryList, matching text: String, limit: Int) -> [ResultItem] {
+        let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !wanted.isEmpty else { return [] }
+        let all = page(list, offset: 0, limit: rows.count).items
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+        return Array(all.filter { $0.title.range(of: wanted, options: options) != nil }.prefix(max(limit, 0)))
     }
 
     private func rows(in scope: LibraryScope) -> [Row] {

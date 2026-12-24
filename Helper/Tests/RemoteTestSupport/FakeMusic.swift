@@ -435,7 +435,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             }
             if tracksWithNoFile.contains(trackID) { throw MusicError.trackHasNoFile }
             return 1
-        case .catalog, .librarySet: return 0
+        case .catalog, .librarySet, .catalogArtist: return 0
         }
     }
 
