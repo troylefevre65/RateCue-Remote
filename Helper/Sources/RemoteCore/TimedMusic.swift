@@ -130,6 +130,12 @@ public final class TimedMusic: MusicControlling {
         }
     }
 
+    public func showPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        try timed("show a track of a playlist") {
+            try music.showPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
+        }
+    }
+
     public func tracksToPlay(for reference: ItemReference) throws -> Int {
         try timed("the tracks of what was chosen") { try music.tracksToPlay(for: reference) }
     }

@@ -246,6 +246,13 @@ public final class MusicApp: MusicControlling {
         try call("playplaylisttrack", [.init(string: playlistID), .init(string: trackID), .init(int32: Int32(clamping: index))])
     }
 
+    public func showPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID), index >= 1 else {
+            throw MusicError.unreadableReply
+        }
+        try call("showplaylisttrack", [.init(string: playlistID), .init(string: trackID), .init(int32: Int32(clamping: index))])
+    }
+
     public func tracksToPlay(for reference: ItemReference) throws -> Int {
         switch reference {
         case let .library(persistentID):
@@ -672,6 +679,26 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end playplaylisttrack
+
+        on showplaylisttrack(thePlaylistID, theTrackID, thePlace)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set p to (first user playlist whose persistent ID is thePlaylistID)
+                    set stillThere to false
+                    try
+                        set stillThere to ((persistent ID of track thePlace of p) is theTrackID)
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                    end try
+                    if stillThere then
+                        reveal track thePlace of p
+                    else
+                        reveal (first track of p whose persistent ID is theTrackID)
+                    end if
+                end timeout
+            end tell
+        end showplaylisttrack
 
         on currentartwork(theID)
             ensure()

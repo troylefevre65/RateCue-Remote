@@ -26,6 +26,7 @@ enum Direct {
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
         case "library": try library(&arguments)
         case "playlist": try playlist(&arguments)
+        case "choose-playlist": try choosePlaylist(&arguments, country: country)
         case "look": try look(arguments)
         case "picture": try picture()
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
@@ -106,6 +107,65 @@ enum Direct {
             print("  \(describe(stage))")
         })
         print(summary(of: outcome))
+    }
+
+    /// Plays a playlist, or plays it from one of its tracks, as the helper does for a handset, and
+    /// says how the track was started and whether the playlist is lined up after it. With --next
+    /// it then sends Music one skip and says what Music did, which is how a trial sees whether the
+    /// playlist goes on. It prints no title: a track is named by its place in what Music did.
+    static func choosePlaylist(_ arguments: inout [String], country: String) throws {
+        var settings = PlaySettings()
+        settings.showsATrackToPlayOn = RemoteCtl.flag("--shown", in: &arguments)
+        let thenNext = RemoteCtl.flag("--next", in: &arguments)
+        let reference: ItemReference
+        switch arguments.count {
+        case 1: reference = .playlist(persistentID: arguments[0])
+        case 3:
+            guard let place = Int(arguments[2]), place >= 1 else { throw RemoteCtl.Problem("The place is a number, counted from 1.") }
+            reference = .playlistTrack(playlistID: arguments[0], trackID: arguments[1], index: place)
+        default: throw RemoteCtl.Problem("direct choose-playlist needs: <playlist id>, or <playlist id> <track id> <place>.")
+        }
+        let music = MusicApp()
+        let pacing = RealPacing()
+        var service = MusicService(music: music, pacing: pacing)
+        service.settings = settings
+        // As the helper plays what was not asked for shuffled: with Music's shuffle off.
+        let result = try service.play(reference, album: nil, country: country, shuffle: false, report: { stage in
+            print("  \(describe(stage))")
+        })
+        let outcome = result.outcome
+        let sound = outcome.secondsToSound.map { String(format: "sound after %.2f s", $0) } ?? "no sound seen"
+        print((outcome.played ? "Played" : "Not played (\(outcome.failure?.rawValue ?? "unknown"))")
+            + "; \(sound); play sent \(outcome.playCommands) time\(outcome.playCommands == 1 ? "" : "s")"
+            + String(format: "; %.2f s in all", outcome.secondsTotal))
+        switch outcome.playsOn {
+        case true?: print(settings.showsATrackToPlayOn && arguments.count == 3 && arguments[2] != "1"
+            ? "Started by having Music show the track and play: the track Music began is the one chosen."
+            : "Started as the whole playlist, which begins with the track chosen.")
+        case false?: print(outcome.otherTrackBegun
+            ? "Music began another track than the one chosen. That was stopped, and the track chosen was played by itself."
+            : "The track was played by itself, with Music's command for a track of a playlist.")
+        case nil: break
+        }
+        if let error = result.error { print("The helper would say: \(error.message)") }
+        guard thenNext, outcome.played, let before = try music.nowPlaying().track else { return }
+        pacing.sleep(2)
+        try music.nextTrack()
+        var after: NowPlaying?
+        for _ in 0..<30 {
+            pacing.sleep(0.1)
+            let now = try music.nowPlaying()
+            after = now
+            if now.track?.databaseID != before.databaseID { break }
+        }
+        switch (after?.track, after?.state) {
+        case let (track?, state?) where track.databaseID != before.databaseID:
+            print("After one skip: Music went on to another track, and is \(state.rawValue). The playlist is lined up after the track.")
+        case let (_?, state?):
+            print("After one skip: Music stayed on the track, and is \(state.rawValue). Nothing is lined up after it.")
+        default:
+            print("After one skip: Music has no current track, and is \(after?.state.rawValue ?? "not read"). Nothing was lined up after it.")
+        }
     }
 
     /// Reads the library from Music and lists it, as the helper does for a handset. Nothing is

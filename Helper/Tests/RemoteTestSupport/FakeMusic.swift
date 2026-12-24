@@ -13,6 +13,11 @@ import RemoteCore
 /// album starts on its last track and not its first, a skip goes two tracks on and not one, and a
 /// playlist starts on a track other than its first. A track that is named is played all the same.
 ///
+/// A playlist played whole begins with its first track that Music does not pass over and has the
+/// rest lined up, and a track of a playlist played by the command for it is alone, with nothing
+/// after it: both as the Hi-Fi Mac's Music did on Dec 23, 2026. What it does when it is told to play
+/// with a track shown in its window was not tried against Music, and is set by `selectionPlays`.
+///
 /// A track put next plays when the playing one is skipped, and what was lined up goes on after it.
 /// On Dec 22, 2026 one track put next in Music played when the track before it had ended, and a
 /// track of another album came after it. Of two put next the later plays first here, as Apple's
@@ -21,11 +26,26 @@ public final class FakeMusic: MusicControlling, Pacing {
     public struct Album {
         public let title: String
         public let tracks: [String]
+        /// The lasting identifier of each track, for the tracks of a playlist. Empty for an album
+        /// of the catalog, whose tracks have none here.
+        public let ids: [String]
 
-        public init(title: String, tracks: [String]) {
+        public init(title: String, tracks: [String], ids: [String] = []) {
             self.title = title
             self.tracks = tracks
+            self.ids = ids
         }
+
+        func id(at index: Int) -> String { ids.indices.contains(index) ? ids[index] : "" }
+    }
+
+    /// What this Music does when it is told to play with a track of a playlist shown in its window.
+    public enum SelectionPlays: Sendable {
+        /// It plays the playlist on from that track.
+        case fromTheTrack
+        /// It plays the playlist from its top.
+        case fromTheTop
+        case nothing
     }
 
     public struct Refusal: Error {}
@@ -61,6 +81,11 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var tracksThatDoNotStart: Set<String> = []
     /// Tracks, by their identifier, that this Music holds as files and has no file for.
     public var tracksWithNoFile: Set<String> = []
+    /// Tracks, by their identifier, that are not ticked. A playlist played whole goes past them.
+    public var tracksNotTicked: Set<String> = []
+    public var selectionPlays = SelectionPlays.fromTheTrack
+    /// The track of a playlist this Music shows selected in its window.
+    private var selected: (playlistID: String, trackID: String)?
     /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
     /// of real time, holding the queue it was asked on, and is then given.
     public var libraryHoldsFor = 0.0
@@ -203,6 +228,7 @@ public final class FakeMusic: MusicControlling, Pacing {
         }
         guard let album = albums[link.text] else { return }
         // Music leaves the page it showed at once, and has nothing to play until the new one has loaded.
+        selected = nil
         shown = nil
         pending.append((clock + linkTakes, { self.shown = album }))
     }
@@ -226,10 +252,32 @@ public final class FakeMusic: MusicControlling, Pacing {
         }
         guard state != .playing else { return }
         pending.append((clock + startTakes, {
+            if let selected = self.selected {
+                // A track of a playlist is shown, selected. What Music then plays was not tried.
+                let list = self.lineUp(ofPlaylist: selected.playlistID)
+                let place: Int?
+                switch self.selectionPlays {
+                case .fromTheTrack: place = list.ids.firstIndex(of: selected.trackID)
+                case .fromTheTop: place = list.tracks.isEmpty ? nil : 0
+                case .nothing: place = nil
+                }
+                guard let place else { return }
+                self.state = .playing
+                self.current = (list, place, self.clock, list.id(at: place), false)
+                return
+            }
             guard let album = self.shown else { return }
             self.state = .playing
             self.current = (album, self.shuffle ? album.tracks.count - 1 : 0, self.clock, "", true)
         }))
+    }
+
+    /// The tracks of a playlist that this Music plays when it plays the playlist, in their order.
+    private func lineUp(ofPlaylist persistentID: String) -> Album {
+        let tracks = (playlistContents[persistentID] ?? []).filter {
+            !tracksNotTicked.contains($0.persistentID) && !tracksWithNoFile.contains($0.persistentID)
+        }
+        return Album(title: "", tracks: tracks.map(\.title), ids: tracks.map(\.persistentID))
     }
 
     public func pause() throws {
@@ -257,11 +305,12 @@ public final class FakeMusic: MusicControlling, Pacing {
                 return
             }
             if self.shuffle, current.album.tracks.count > 2 {
-                self.current = (current.album, (current.index + 2) % current.album.tracks.count, self.clock, "", true)
+                let place = (current.index + 2) % current.album.tracks.count
+                self.current = (current.album, place, self.clock, current.album.id(at: place), current.catalog)
                 return
             }
             guard current.index + 1 < current.album.tracks.count else { return }
-            self.current = (current.album, current.index + 1, self.clock, "", true)
+            self.current = (current.album, current.index + 1, self.clock, current.album.id(at: current.index + 1), current.catalog)
             self.skipsActedOn += 1
             if self.skipsActedOn == self.pausesAfterSkips { self.state = .paused }
         }))
@@ -350,6 +399,14 @@ public final class FakeMusic: MusicControlling, Pacing {
         }))
     }
 
+    public func showPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
+        try note("show playlist \(playlistID) track \(trackID) at \(index)")
+        guard playlistContents[playlistID]?.contains(where: { $0.persistentID == trackID }) == true else {
+            throw Self.cannotGet("track 1 of user playlist 1", trackID)
+        }
+        selected = (playlistID, trackID)
+    }
+
     public func tracksToPlay(for reference: ItemReference) throws -> Int {
         switch reference {
         case let .library(persistentID):
@@ -398,11 +455,15 @@ public final class FakeMusic: MusicControlling, Pacing {
         guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
         // A playlist with nothing in it starts nothing. What the real Music does with one was not tried.
         guard !stuck, volume > 0, playlistContents[persistentID]?.isEmpty == false else { return }
+        _ = playlist
         pending.append((clock + startTakes, {
+            // The tracks Music does not pass over, from the first of them, or from the last while
+            // its shuffle is on, as an album is here.
+            let list = self.lineUp(ofPlaylist: persistentID)
+            guard !list.tracks.isEmpty else { return }
+            let place = self.shuffle ? list.tracks.count - 1 : 0
             self.state = .playing
-            self.current = self.shuffle
-                ? (Album(title: "", tracks: ["One of \(playlist.title)"]), 0, self.clock, "BBBBBBBBBBBBBBBB", false)
-                : (Album(title: "", tracks: ["First of \(playlist.title)"]), 0, self.clock, "AAAAAAAAAAAAAAAA", false)
+            self.current = (list, place, self.clock, list.id(at: place), false)
         }))
     }
 
