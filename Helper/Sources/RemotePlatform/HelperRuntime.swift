@@ -147,6 +147,12 @@ public final class HelperRuntime: RemoteBackend {
     private let coverSlots = DispatchSemaphore(value: 4)
     private var lastCoverNotGiven = ""
     private var knownCovers = KnownCovers()
+    /// The playing tracks of the catalog that Apple's search service was asked for by their words
+    /// and did not have, by the key `KnownCovers` keeps a track under. Under the cover lock.
+    private var notFoundByTheirWords: [String] = []
+    static let notFoundKept = 400
+    /// Why a cover was last not looked for by its track's words, for the log. On the search queue.
+    private var lastNotLookedFor = ""
     private var fetchedCovers: [(key: String, data: Data)] = []
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
@@ -575,24 +581,43 @@ public final class HelperRuntime: RemoteBackend {
     ///
     /// The client is told "There is no picture for that." whatever the reason. The helper's log has
     /// the reason, once for each track and reason, since a handset asks again while it has no picture.
-    private func picture(_ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void, since: Double, lastAt: Double?) {
+    private func picture(
+        _ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void, since: Double, lastAt: Double?, lookedFor: Bool = false
+    ) {
         onMusicOrLater(id, reply) {
             let now = try self.music.nowPlaying()
             guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
                 throw self.noPicture(ref, "Music is on another track, or on none")
+            }
+            // The cover at an address of Apple's image host, for the answer. On the search queue.
+            let fromApple: (String) -> Void = { address in
+                do {
+                    let jpeg = try self.cover(at: address, side: size)
+                    reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                } catch {
+                    let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
+                    self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                }
             }
             // A track of the catalog whose cover Apple's search service named has it from Apple's
             // image host, at once, and Music is not asked. For a track that was put next, Music
             // gives the cover of the track that played when it was put next, and goes on giving
             // that one whenever the track plays: seen on Dec 24, 2026 at both Macs.
             if let address = self.coverAddress(for: track) {
+                self.searchQueue.async { fromApple(address) }
+                return nil
+            }
+            // A track of the catalog that this helper never looked up: it was put next before the
+            // helper was started again, or it was chosen at the Mac. Apple's search service is
+            // asked for it by its words, once, and Music only when that finds no cover.
+            if !lookedFor, self.isToBeLookedFor(track) {
                 self.searchQueue.async {
-                    do {
-                        let jpeg = try self.cover(at: address, side: size)
-                        reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
-                    } catch {
-                        let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
-                        self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                    if let address = self.coverAddressByItsWords(for: track) {
+                        fromApple(address)
+                    } else {
+                        self.musicQueue.async {
+                            self.picture(ref, size: size, id: id, reply, since: since, lastAt: lastAt, lookedFor: true)
+                        }
                     }
                 }
                 return nil
@@ -624,7 +649,7 @@ public final class HelperRuntime: RemoteBackend {
                     throw self.noPicture(ref, "its track is \(whereItIs), and the request would have waited too long")
                 }
                 self.musicQueue.asyncAfter(deadline: .now() + wait) {
-                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position)
+                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position, lookedFor: lookedFor)
                 }
                 return nil
             case .ending:
@@ -1141,6 +1166,53 @@ public final class HelperRuntime: RemoteBackend {
         coverLock.lock()
         defer { coverLock.unlock() }
         return knownCovers.address(title: track.title, album: track.album)
+    }
+
+    /// True for a playing track whose cover Apple's search service is to be asked for by the
+    /// track's words: a track of the catalog, with a title and an album, that was not looked for
+    /// before without one being found. From any queue.
+    private func isToBeLookedFor(_ track: TrackInfo) -> Bool {
+        guard track.fromCatalog, parts.covers != nil, PlayingTrackSearch.text(for: track) != nil else { return false }
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        return !notFoundByTheirWords.contains(KnownCovers.key(title: track.title, album: track.album))
+    }
+
+    /// The address of the cover of a playing track of the catalog, asked of Apple's search service
+    /// by the track's title, artist and album. What is found is remembered, and so is a track for
+    /// which nothing was found, which is then not asked for again. Nil when there is none, when the
+    /// service did not answer, and when too many searches were made a moment ago: Music's own
+    /// picture is then given, as before. It counts among the searches the helper is allowed in a
+    /// minute. On the search queue.
+    private func coverAddressByItsWords(for track: TrackInfo) -> String? {
+        // A request that waited its turn behind another for the same track finds its answer here.
+        if let known = coverAddress(for: track) { return known }
+        guard isToBeLookedFor(track), let text = PlayingTrackSearch.text(for: track) else { return nil }
+        let name = "track-\(track.databaseID)"
+        do {
+            try admit(ProcessInfo.processInfo.systemUptime)
+            let found = try parts.catalog.songs(matching: text, limit: 25)
+            coverLock.lock()
+            defer { coverLock.unlock() }
+            guard let song = PlayingTrackSearch.match(track, among: found), let address = song.artworkURL,
+                  CoverAddress.sized(address, side: 600) != nil else {
+                notFoundByTheirWords.append(KnownCovers.key(title: track.title, album: track.album))
+                if notFoundByTheirWords.count > Self.notFoundKept { notFoundByTheirWords.removeFirst() }
+                // The words are not written: the log holds no title and no search text.
+                log("No cover was found for \(name) by its words: Apple's search service gave \(found.count) songs and none is the track. Music's own picture is given for it.")
+                return nil
+            }
+            knownCovers.remember(title: track.title, album: track.album, albumID: song.albumID, address: address)
+            return address
+        } catch {
+            let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not answer"
+            // Once for each reason in a row: a handset asks for a picture again while it has none.
+            if why != lastNotLookedFor {
+                lastNotLookedFor = why
+                log("The cover of \(name) was not looked for by its words: \(why). Music's own picture is given for it.")
+            }
+            return nil
+        }
     }
 
     /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before or from
