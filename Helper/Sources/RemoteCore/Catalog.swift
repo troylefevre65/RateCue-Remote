@@ -59,12 +59,15 @@ public struct CatalogAlbumSummary: Codable, Equatable, Sendable {
     public let title: String
     public let artist: String
     public let trackCount: Int?
+    /// The address the search service gives for the album's cover. Nil when it gave none.
+    public let artworkURL: String?
 
-    public init(albumID: Int, title: String, artist: String, trackCount: Int? = nil) {
+    public init(albumID: Int, title: String, artist: String, trackCount: Int? = nil, artworkURL: String? = nil) {
         self.albumID = albumID
         self.title = title
         self.artist = artist
         self.trackCount = trackCount
+        self.artworkURL = artworkURL
     }
 }
 
@@ -95,6 +98,20 @@ public struct CatalogArtistAlbums: Codable, Equatable, Sendable {
     }
 }
 
+/// The name a handset asks for the cover of an album of the catalog by: one name for the album and
+/// for each of its tracks, so that a list of an album's tracks asks for one picture.
+public enum CoverName {
+    static let prefix = "cover-"
+
+    public static func name(albumID: Int) -> String { prefix + String(albumID) }
+
+    /// The album a name is for, or nil when it is no such name.
+    public static func albumID(inRef ref: String) -> Int? {
+        guard ref.hasPrefix(prefix), let albumID = Int(ref.dropFirst(prefix.count)), albumID > 0, String(albumID) == ref.dropFirst(prefix.count) else { return nil }
+        return albumID
+    }
+}
+
 /// Reads the answers of Apple's public search service (`itunes.apple.com/search` and `/lookup`).
 /// It takes only what it recognizes: a result that is not a song, or that lacks an identifier or a
 /// name, is left out.
@@ -115,7 +132,7 @@ public enum CatalogParser {
                   let title = item["collectionName"] as? String else { return nil }
             return CatalogAlbumSummary(
                 albumID: albumID, title: title, artist: item["artistName"] as? String ?? "",
-                trackCount: item["trackCount"] as? Int
+                trackCount: item["trackCount"] as? Int, artworkURL: item["artworkUrl100"] as? String
             )
         }
     }

@@ -6,6 +6,7 @@
   "album" : {
     "album" : {
       "artist" : "The Dave Brubeck Quartet",
+      "artwork" : "cover-193085545",
       "item" : {
         "albumId" : 193085545,
         "source" : "catalog"
@@ -15,6 +16,7 @@
         {
           "album" : "Time Out",
           "artist" : "The Dave Brubeck Quartet",
+          "artwork" : "cover-193085545",
           "discNumber" : 1,
           "duration" : 328.83199999999999,
           "item" : {
@@ -36,6 +38,7 @@
       "albums" : [
         {
           "artist" : "The Dave Brubeck Quartet",
+          "artwork" : "cover-193085545",
           "item" : {
             "albumId" : 193085545,
             "source" : "catalog"
@@ -541,6 +544,7 @@
     "results" : [
       {
         "artist" : "The Dave Brubeck Quartet",
+        "artwork" : "cover-193085545",
         "item" : {
           "albumId" : 193085545,
           "source" : "catalog"
@@ -626,6 +630,7 @@
       {
         "album" : "Time Out",
         "artist" : "The Dave Brubeck Quartet",
+        "artwork" : "cover-193085545",
         "discNumber" : 1,
         "duration" : 328.83199999999999,
         "item" : {

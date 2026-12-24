@@ -134,7 +134,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
 | `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. |
 | `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
-| `artwork` | `ref`, from the state; `size` in pixels | `mime`, `data` in base64 | Returns the current track's picture as a JPEG, no larger than 600 pixels on its longer side. For a track that has just begun, the answer comes when the track is five seconds in. [The picture](#the-picture) has the rest. Results carry no picture yet. |
+| `artwork` | `ref`, from the state or from a result; `size` in pixels, from 32 to 600 | `mime`, `data` in base64 | Returns a picture as a JPEG, no larger than `size` pixels on its longer side: the current track's, by the `ref` the state gives, or the cover of an album of the catalog, by the `artwork` a result gives. For a picture that is Music's, of a track that has just begun, the answer comes when the track is five seconds in. [The picture](#the-picture) has the rest. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
@@ -152,7 +152,7 @@ A **reference** is an object the helper made and the handset hands back unchange
 {"source": "catalogArtist", "artistId": 20425617}
 ```
 
-A **result** carries what the handset shows and the reference to play it:
+A **result** carries what the handset shows and the reference to play it. A song or an album of the catalog also has `artwork`, the name of its cover, where the search service gave one: [The picture](#the-picture) has what it is asked for by.
 
 ```json
 {"kind": "song", "title": "Take Five", "artist": "The Dave Brubeck Quartet",
@@ -241,6 +241,23 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **When Apple's image host gives no cover,** the answer is `badRequest`, "There is no picture for that.", and Music's picture is not given in its place, since it may be another track's. The helper's log says why, with no address and no title. The cover is asked for again at the next request.
 - **A track of the catalog whose album the helper never looked up** has its picture from Music, as before: one started at the Mac itself, or one that plays after the helper was started again. Such a picture can be another track's.
 - **A helper built before Dec 24, 2026 has every picture from Music.**
+
+**The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog.
+
+```json
+{"kind": "album", "title": "Time Out", "artist": "The Dave Brubeck Quartet", "trackCount": 7,
+ "artwork": "cover-193085545", "item": {"source": "catalog", "albumId": 193085545}}
+{"type": "artwork", "id": 40, "ref": "cover-193085545", "size": 200}
+{"id": 40, "ok": true, "mime": "image/jpeg", "data": "…"}
+```
+
+- **`artwork` on a result is the name of its cover.** A song and an album found in the catalog have it, and so have the albums `artist` lists and the tracks `album` lists. The reply to `album` has it for the album itself. It is one name for an album and for each of its tracks, so that an album's screen asks for one picture. An artist has none: the search service gives no picture for one. A line of the library, a playlist and a line of Home have none either.
+- **A handset hands the name back as the `ref` of `artwork`,** unchanged, with the `size` it wants. 200 pixels does for a line on any phone. The cover comes from Apple's image host, as the playing track's does, with nothing playing and Music asked nothing.
+- **The helper keeps the covers it fetched,** 160 of them, and fetches four at a time at most. A handset asks for the pictures of the lines on show, and not for a whole list at once: a connection that sends more than forty requests in two seconds is closed, pictures among them.
+- **A name stays good.** After the helper was started again it has no address for a name it gave before. It then looks the album up, which counts among the twenty searches a minute, and fetches the cover.
+- **When there is no cover to give,** the answer is `badRequest`, "There is no picture for that.": an album the catalog does not have, a host that gave none, or a helper with no way to that host. The handset shows the line without a picture.
+- **A helper built before Dec 24, 2026 gives no `artwork` on a result,** and answers `badRequest` to a name of this kind.
+- **No handset asks for these yet.**
 
 - **For a picture that is Music's, Music is asked only when the track is five seconds in,** and not within two seconds of the track's end. Asked for the picture of a track it had only just begun, Music stopped answering every program for a minute, twice on the Hi-Fi Mac. [The plan](PLAN.md#hardening-for-a-mac-with-nobody-at-it) has what was seen.
 - **A request that comes sooner is kept, and answered when the track is that far in.** A handset asks for a new track's picture the moment the state names it. It has the picture some five seconds into the track, in the one answer. A request is kept eight seconds at most, and only while the track goes on playing. So an answer to `artwork` may take eight seconds where it took under one.
@@ -423,7 +440,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Pictures for the library's lists.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Choosing an AirPlay output.
-- Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper contacts since Dec 24, 2026 for the cover of the playing track alone.
+- Pictures for the library's lists, for a playlist's tracks and for the lines of Home. A search's results in the catalog, an album's tracks and an artist's albums have theirs since Dec 24, 2026.
 - Radio stations, playing an artist's page, and Apple Music's own playlists. An artist's albums are listed since Dec 24, 2026. In the trials of Dec 21, 2026 a station link left Music not responding.
 - Playing a playlist of Apple Music's or a station that [Apple Music's Home](#apple-musics-home) names, and pictures for its items. Home itself was added on Dec 23, 2026.
 - Anything that changes RateCue.
