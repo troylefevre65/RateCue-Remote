@@ -167,6 +167,13 @@ class StandInHelper(
     var knowsCovers = true
 
     /**
+     * False to answer as a helper built before the star, later still on Dec 24, 2026: its state
+     * does not say whether the track is a favorite, and `favorite` is a request it does not know.
+     */
+    @Volatile
+    var knowsStar = true
+
+    /**
      * The most requests one connection may send in two seconds, as the helper has it. A test that
      * asks faster than a handset does sets it higher.
      */
@@ -724,6 +731,38 @@ class StandInHelper(
                 log("Music's repeat was set to $mode.")
                 reply(client, id)
                 thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+            }
+            "favorite" -> {
+                if (!knowsStar) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                // The track is named by the artwork the state gave with it. The name of a list's cover is not one.
+                val ref = (fields["ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith(TRACK) }
+                val on = (fields["on"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                if (ref == null || on == null) {
+                    fail(client, id, "badRequest", "favorite needs ref, the artwork the state gave with the track, and on, true or false.")
+                    return
+                }
+                val refusal = world.unasked()
+                if (refusal != null) {
+                    fail(client, id, refusal.code, refusal.message)
+                    return
+                }
+                world.settle()
+                val playing = world.artworkRef()
+                when {
+                    playing == null -> fail(client, id, "wrongTrack", "Music has no track to mark. Nothing was changed.")
+                    // A tap that arrives after Music has gone on marks nothing.
+                    playing != ref -> fail(client, id, "wrongTrack", "Music has gone on to another track. Nothing was marked.")
+                    else -> {
+                        // The mark and nothing else: what plays goes on. The star is filled from the state that follows.
+                        world.mark(on)
+                        log(if (on) "A handset marked the track that plays as a favorite." else "A handset took the star off the track that plays.")
+                        reply(client, id)
+                        thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+                    }
+                }
             }
             "playShuffled" -> {
                 if (!knowsShuffle) {
@@ -1387,7 +1426,7 @@ class StandInHelper(
     }
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
-    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat)
+    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar)
 
     /** Sends the state to every handset when a listener would see a difference. */
     private fun announce() {
@@ -1491,6 +1530,9 @@ class StandInHelper(
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"
+
+        /** What the name of a track's picture begins with, in the state. Music's number for the track follows. */
+        const val TRACK = "track-"
         const val MOST_CLIENTS = 8
         const val MOST_STRANGERS = 4
         const val HELLO_WITHIN = 5_000L

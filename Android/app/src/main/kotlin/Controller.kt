@@ -352,6 +352,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** The same of Music's repeat. It begins as what no state says, so that the first state is noted whatever it has. */
     private var notedRepeat: String? = "not noted yet"
 
+    /** The same of the star: the track's picture name with how its mark stood. */
+    private var notedStar: String? = null
+
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             // The Wi-Fi is back: look for the helper now, and not when the next try comes due.
@@ -446,6 +449,47 @@ class Controller(private val context: Context) : Session.Listener {
     fun repeat(mode: MusicRepeat) {
         note { "music: asking for repeat ${mode.wire}" }
         ask(Request.Repeat(mode))
+    }
+
+    /** True from a tap on the star until the helper has answered it. The star is not tapped again meanwhile. */
+    var starAsked = false
+        private set
+
+    /**
+     * Marks the track that plays as a favorite in Music, or takes the mark off. It is the one
+     * thing the app changes in the listener's library. The helper is told which track by the name
+     * of its picture, as the state gave it, and marks nothing when Music has gone on to another.
+     *
+     * Nothing on the screen changes at the answer: the star is filled when the helper's state says
+     * that Music's mark is. What the helper refuses is said in its own words.
+     */
+    fun favorite(on: Boolean) {
+        val ref = state?.track?.artwork ?: return
+        if (starAsked) return
+        starAsked = true
+        // The log has the picture's name, as for a picture, and no name of the track.
+        note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
+        val began = timer.tick()
+        session.request(Request.Favorite(ref, on)) { outcome ->
+            starAsked = false
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> "taken"
+                    is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                }
+                "star: $came, after ${timer.tick() - began} ms"
+            }
+            when (outcome) {
+                is Outcome.Done -> Unit
+                // The star is shown only for a helper that says it, so this is a helper that was replaced by an older one.
+                is Outcome.Refused -> say(if (outcome.error.unknownRequest) "The helper on the Mac does not have the star. Nothing was changed." else outcome.error.message)
+                // A request that got no answer may have been taken. The state says how the mark stands.
+                is Outcome.Lost -> if (outcome.connected) say("The helper did not answer. The star is as the helper last read it.")
+            }
+            tell()
+        }
+        tell()
     }
 
     /** Where the playing track is now, worked out from when the helper read it. */
@@ -1186,6 +1230,12 @@ class Controller(private val context: Context) : Session.Listener {
             notedRepeat = state.music.repeat?.wire
             // Music was not read, or the helper was built before its state said it.
             Log.d(TAG, "music: " + (state.music.repeat?.let { "the helper says Music's repeat is ${it.wire}" } ?: "the helper does not say how Music's repeat stands"))
+        }
+        // The star, for each track and each time its mark changes. The track is named by its picture.
+        val starred = state?.track?.let { "${it.artwork}: " + (it.favorite?.let { on -> if (on) "the helper says the track is a favorite" else "the helper says the track is not a favorite" } ?: "the helper does not say whether the track is a favorite") }
+        if (chatty && starred != notedStar) {
+            notedStar = starred
+            if (starred != null) Log.d(TAG, "star: $starred")
         }
         picture()
         if (!had && hasMusic(state)) musicIsBack()

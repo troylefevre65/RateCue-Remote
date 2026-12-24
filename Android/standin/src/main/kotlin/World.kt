@@ -305,15 +305,37 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         position = 0.0
     }
 
+    /**
+     * The tracks the listener has marked as favorites, with Music's star, each by its title, its
+     * artist and its album. The `favorite` request marks the one that plays or takes its mark off,
+     * as a person at the Mac can. It is the one thing a handset changes in this library.
+     */
+    private val starred = hashSetOf("Three to Get Ready\nThe Dave Brubeck Quartet\nTime Out")
+
+    /** False when Music does not say whether a track is a favorite. The state then leaves it out. */
+    var saysFavorites = true
+
+    private fun starOf(song: Song) = song.title + "\n" + song.artist + "\n" + song.album
+
+    /** Whether the track that plays is a favorite. Null with no track. */
+    val favorite: Boolean? get() = song?.let { starOf(it) in starred }
+
+    /** Marks the track that plays as a favorite, or takes the mark off. */
+    fun mark(on: Boolean) {
+        val playing = song ?: return
+        if (on) starred.add(starOf(playing)) else starred.remove(starOf(playing))
+    }
+
     /** What to ask `artwork` for: it changes when the track does. */
     fun artworkRef(): String? = index?.let { "track-${firstNumber + it}" }
 
     /**
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
-     * Music's repeat stands.
+     * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
+     * favorite.
      */
-    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true): JsonObject {
+    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -341,6 +363,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                     put("positionAt", stamp(positionAt))
                     put("from", if (playing.fromCatalog) "catalog" else "library")
                     put("artwork", artworkRef())
+                    if (starSaid && saysFavorites) put("favorite", starOf(playing) in starred)
                 }
             }
             putJsonObject("format") {

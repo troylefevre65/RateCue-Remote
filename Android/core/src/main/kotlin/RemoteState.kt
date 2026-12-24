@@ -102,6 +102,12 @@ data class RemoteState(
         val fromCatalog: Boolean,
         /** What to ask `artwork` for. It changes when the track does. */
         val artwork: String?,
+        /**
+         * Whether the listener has marked the track as a favorite, with Music's star. Null when
+         * Music did not say, and from a helper built before Dec 24, 2026, whose state does not
+         * have it: the app then shows no star.
+         */
+        val favorite: Boolean? = null,
     )
 
     data class Format(
@@ -172,6 +178,7 @@ data class RemoteState(
             positionAtMillis = Stamp.millis(fields.text("positionAt")),
             fromCatalog = fields.text("from") == "catalog",
             artwork = fields.text("artwork")?.takeIf { it.isNotEmpty() },
+            favorite = fields.flag("favorite"),
         )
 
         private fun format(fields: JsonObject): Format {

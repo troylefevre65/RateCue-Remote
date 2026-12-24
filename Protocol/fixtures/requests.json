@@ -275,6 +275,18 @@
     "ref": "cover-193085545",
     "size": 200
   },
+  "favoriteOn": {
+    "type": "favorite",
+    "id": 40,
+    "ref": "track-4102",
+    "on": true
+  },
+  "favoriteOff": {
+    "type": "favorite",
+    "id": 41,
+    "ref": "track-4102",
+    "on": false
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

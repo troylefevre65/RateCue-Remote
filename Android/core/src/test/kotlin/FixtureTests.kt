@@ -74,6 +74,8 @@ class FixtureTests {
             "searchLibraryAlbums" to Request.Search("blue", SearchScope.Library, SearchKind.Albums, 25).text(37),
             "searchLibraryArtists" to Request.Search("miles", SearchScope.Library, SearchKind.Artists, 25).text(38),
             "artworkOfALine" to Request.Artwork("cover-193085545", CoverWatch.LINE).text(39),
+            "favoriteOn" to Request.Favorite("track-4102", true).text(40),
+            "favoriteOff" to Request.Favorite("track-4102", false).text(41),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -511,5 +513,19 @@ class FixtureTests {
         // A helper built before the state said Music's shuffle leaves it out, and that is not taken for off.
         assertNull(other.state.music.shuffle)
         assertNull(other.state.music.repeat)
+
+        // The star of the track that plays, as Music has it.
+        fun track(more: String) = assertNotNull(
+            assertIs<Incoming.State>(
+                Messages.read("""{"type":"state","music":{"running":true,"allowed":true,"player":"playing"},"track":{"title":"t","artist":"a","album":"b","artwork":"track-4102"$more}}"""),
+            ).state.track,
+        )
+        assertEquals(true, track(""","favorite":true""").favorite)
+        assertEquals(false, track(""","favorite":false""").favorite)
+        // A helper built before the star leaves it out, and so does one whose Music did not say. That is not taken for no favorite.
+        assertNull(track("").favorite)
+        // A word where true or false belongs is not read as either.
+        assertNull(track(""","favorite":"true"""").favorite)
+        assertEquals("track-4102", track(""","favorite":"true"""").artwork)
     }
 }

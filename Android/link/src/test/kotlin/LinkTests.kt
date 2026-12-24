@@ -1298,6 +1298,82 @@ class LinkTests {
     }
 
     @Test
+    fun theStarIsSaidByTheStateAndSetForTheTrackThatPlaysAndForNoOther() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun star() = remote.state?.track?.favorite
+        assertEquals("Take Five", remote.state?.track?.title)
+        val first = assertNotNull(remote.state?.track?.artwork)
+        assertEquals(false, star())
+
+        // The mark is set for the track that plays, named by its picture. The state that follows says so, and what plays is left as it was.
+        assertIs<Outcome.Done>(remote.ask(Request.Favorite(first, true)))
+        remote.await("the state should say that the track is a favorite") { star() == true }
+        assertEquals(true, helper.change { favorite })
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertTrue(remote.plays.isEmpty())
+        assertIs<Outcome.Done>(remote.ask(Request.Favorite(first, false)))
+        remote.await("the state should say that the track is not a favorite") { star() == false }
+
+        // A star set at the Mac reaches the handset, and so does one taken off there.
+        helper.change { mark(true) }
+        remote.await("a star set at the Mac should reach the handset") { star() == true }
+        helper.change { mark(false) }
+        remote.await("and one taken off there") { star() == false }
+
+        // A Music that does not say leaves it out, and that is not taken for no favorite.
+        helper.change { saysFavorites = false }
+        remote.await("the state should leave the star out") { remote.state?.track != null && star() == null }
+        helper.change { saysFavorites = true }
+        remote.await("the state should say the star again") { star() == false }
+
+        // Each track has its own. The one Music goes on to is a favorite already.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("the next track should be current, with its own star") { remote.state?.track?.title == "Three to Get Ready" && star() == true }
+        val second = assertNotNull(remote.state?.track?.artwork)
+        assertNotEquals(first, second)
+
+        // A tap that arrives after Music has gone on marks nothing: not the track it was for, and not the one that plays.
+        val late = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(first, false))).error
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track. Nothing was marked.", late.message)
+        assertEquals(true, helper.change { favorite })
+
+        // The name of a list's cover is not a track's.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Favorite("cover-193085545", false))).error.code)
+        assertEquals(true, helper.change { favorite })
+
+        // A Music that cannot be asked is sent nothing.
+        helper.change { musicAnswers = false }
+        assertEquals(Errors.MUSIC_TIMEOUT, assertIs<Outcome.Refused>(remote.ask(Request.Favorite(second, false))).error.code)
+        helper.change { musicAnswers = true }
+        remote.await("the state should have the track and its star again") { star() == true }
+
+        // With no track there is none to mark.
+        helper.change { quitMusic(); musicRunning = true }
+        remote.await("Music should have no track") { remote.state != null && remote.state?.track == null }
+        val none = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(second, true))).error
+        assertEquals(Errors.WRONG_TRACK, none.code)
+        assertEquals("Music has no track to mark. Nothing was changed.", none.message)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeTheStarSaysNothingOfItAndDoesNotKnowTheRequest() {
+        val helper = helper()
+        helper.knowsStar = false
+        val remote = connected(helper)
+        val track = assertNotNull(remote.state?.track)
+        assertNull(track.favorite, "What is not said is not taken for no favorite.")
+
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(assertNotNull(track.artwork), true))).error
+        assertEquals(Errors.BAD_REQUEST, error.code)
+        assertEquals("The helper does not know the request \"favorite\".", error.message)
+        assertTrue(error.unknownRequest)
+        assertEquals(false, helper.change { favorite })
+    }
+
+    @Test
     fun aHelperBuiltBeforeShuffleSaysItDoesNotKnowItAndPlaysNothing() {
         val helper = helper()
         val remote = connected(helper)
