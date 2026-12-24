@@ -312,10 +312,20 @@ object Says {
     /** Said of a playlist the helper counted no tracks in. */
     const val EMPTY_PLAYLIST = "It has no tracks to play."
 
+    /** Said of a track Music holds as a file and has no file for. Music goes past it, and the helper sends Music nothing for it. */
+    const val NO_FILE = "Music has no file for it."
+
+    /** Said of a track whose tick is off in Music's library. Music goes past it in a list, and a tap sends it like any other. */
+    const val UNTICKED = "Not ticked: a list goes past it."
+
     /** Why a line is not to be tapped, under its title. Null for one that is. */
     fun unplayable(entry: Entry): String? = when {
         !entry.streamable -> NOT_STREAMED
+        entry.passedOver == PassedOver.NoFile -> NO_FILE
         !entry.playable -> EMPTY_PLAYLIST
         else -> null
     }
+
+    /** What is said under a track that a list goes past and a tap still sends. Null for any other line. */
+    fun goesPast(entry: Entry): String? = UNTICKED.takeIf { entry.passedOver == PassedOver.Unticked }
 }

@@ -825,9 +825,29 @@ Not done:
 
 - **The checks that play, on the phone, since the script was mended.** They play on the Hi-Fi for some minutes and are the owner's to ask for, at a time when no other session drives that Music. `search-play` among them has not met the real helper: the owner chose songs found by a search on Dec 22, and the script has not.
 - **One command for the emulator's side.** The stand-in and the emulator are started by hand, and the emulator is paired by hand once.
-- **Tracks that a tap cannot play, shown like any other.** By the Hi-Fi Mac's report of Dec 23, four of the first six tracks of one playlist are such. The app can dim them once the helper's list says which they are.
+- **Tracks that a tap cannot play, shown like any other.** By the Hi-Fi Mac's report of Dec 23, four of the first six tracks of one playlist are such. The app can dim them once the helper's list says which they are. **Built since,** on Dec 24: [the tracks Music goes past](#the-tracks-music-goes-past-in-the-app).
 - **A track of a playlist, tapped, plays alone, and Music stops after it,** by the same report, which the owner heard that evening. That is in how the helper has Music play it, and the app sends the same choice as before.
 - **The emulator of Android 17,** the phone on its side and the light look.
+
+#### The tracks Music goes past, in the app
+
+The helper's lists say since Dec 24, 2026 which tracks Music goes past, with [`passedOver`](PROTOCOL.md#the-library), and the helper refuses one that Music has no file for. The app's half was built the same day, on the PC:
+
+- **A track that is not ticked** is dimmed and says "Not ticked: a list goes past it." where its artist would be. A tap sends it like any other, and so does Play next.
+- **A track Music has no file for** is dimmed, says "Music has no file for it.", and is not to be tapped. The helper would answer a tap in words and send Music nothing, to play and to play next.
+- **A word in that field that this build does not know** is passed over, and the track is shown like any other. So is every track of a helper built before that day.
+- **The stand-in has two such tracks,** in its library and in a sixth playlist, at its second and third places. Its Music goes past both when it plays a list, it refuses the one with no file in the helper's words, and it plays the one not ticked when that is chosen by itself. The last was not tried at a Mac.
+- **Checked on the PC:** the build with 204 tests and no failure, and lint with no issues. The tests read the protocol's two new examples, and put the stand-in's playlist through the app's link: played from its top it went from its first place to its fourth.
+- **Seen on the emulator of Android 6 against the stand-in:** the two lines dimmed, each with its words, and the mark for Play next on the one and not on the other. A tap on the track with no file sent nothing. A tap on the one not ticked played it. [The script](#the-app-tried-by-a-script) passed 13 of 13 with this build.
+
+Not done:
+
+- **Any of it against the helper.** The helper on the Hi-Fi Mac on the morning of Dec 24 was the one of Dec 23, which marks no track. The build is not on the phone.
+- **The artist of such a track,** which its line does not show: the reason stands where the artist would.
+- **The script reading the marks.** On a phone it could then hold a plain Play to the order of the tracks that are not marked, where it now takes any later track for the next.
+- **The stand-in playing a playlist's track by itself.** By the protocol since Dec 24, the helper plays the playlist on from its first track, and a track further down by itself. The stand-in's Music goes on down the playlist from any track.
+- **A playlist of nothing but such tracks.** Its buttons are offered, and the helper's answer is then the one to say that nothing plays.
+- **TalkBack.** The reason is read with the line, and nobody has listened.
 
 #### Apple Music's Home
 

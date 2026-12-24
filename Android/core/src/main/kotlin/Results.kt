@@ -7,6 +7,27 @@ import kotlinx.serialization.json.JsonObject
 enum class EntryKind { Song, Album, Playlist, Artist, Genre, Composer }
 
 /**
+ * Why Music goes past a track when it plays the list the track is in. A helper built before
+ * Dec 24, 2026 says it of no track.
+ */
+enum class PassedOver {
+    /** The track's tick is off in Music's library. Chosen by itself it is sent to Music like any other. */
+    Unticked,
+
+    /** Music holds the track as a file and has no file for it. The helper sends Music nothing for it, and says so. */
+    NoFile;
+
+    companion object {
+        /** Null for a track Music plays, and for a word this build does not know: such a track is shown like any other. */
+        fun of(word: String?): PassedOver? = when (word) {
+            "unticked" -> Unticked
+            "noFile" -> NoFile
+            else -> null
+        }
+    }
+}
+
+/**
  * One line of a search's results, of an album's tracks, of the list of playlists, or of a list of
  * the library, as the helper gives it: what the screen shows, and the reference that is handed back
  * to open it or to play it.
@@ -32,15 +53,20 @@ data class Entry(
     val duration: Double? = null,
     /** False for what Apple Music does not stream. The helper does not play it. */
     val streamable: Boolean = true,
+    /** Set for a track of the library or of a playlist that Music goes past when it plays the list. */
+    val passedOver: PassedOver? = null,
     val item: ItemReference,
 ) {
     /**
-     * False for a line a tap would play nothing of: what Apple Music does not stream, and a playlist
-     * the helper counted no tracks in. The helper stops Music before it plays a choice, so one with
-     * nothing in it would leave the listener in silence. A playlist with no count given is not
-     * known to be empty.
+     * False for a line a tap would play nothing of: what Apple Music does not stream, a track Music
+     * has no file for, and a playlist the helper counted no tracks in. The helper stops Music
+     * before it plays a choice, so one with nothing in it would leave the listener in silence. A
+     * playlist with no count given is not known to be empty.
+     *
+     * A track that is not ticked is not among them. Music goes past it in a list, and the helper
+     * sends it to Music like any other when it is chosen by itself.
      */
-    val playable: Boolean get() = streamable && !(kind == EntryKind.Playlist && trackCount == 0)
+    val playable: Boolean get() = streamable && passedOver != PassedOver.NoFile && !(kind == EntryKind.Playlist && trackCount == 0)
 
     /** True for a line a tap opens: everything but a song, which a tap plays. */
     val opens: Boolean get() = kind != EntryKind.Song
@@ -73,6 +99,7 @@ data class Entry(
                 year = fields.whole("year")?.takeIf { it > 0 },
                 duration = fields.number("duration")?.takeIf { it > 0 },
                 streamable = fields.flag("streamable") ?: true,
+                passedOver = PassedOver.of(fields.text("passedOver")),
                 item = ItemReference(item),
             )
         }
@@ -135,8 +162,9 @@ data class LibraryPage(val list: LibraryList?, val page: ListPage) {
 
 /**
  * One of the listener's playlists as the reply to `playlist` gives it: its name, the reference
- * that plays it from its top, and a page of its tracks. Each track's own reference plays the
- * playlist from that track.
+ * that plays it from its top, and a page of its tracks. Each track's own reference says its place
+ * in the playlist. What a choice of one plays is the helper's to say: since Dec 24, 2026 the first
+ * track plays the playlist on, and a track further down plays by itself.
  */
 data class PlaylistListing(val title: String, val item: ItemReference?, val page: ListPage) {
     companion object {
