@@ -203,11 +203,22 @@ class LinkTests {
     }
 
     @Test
+    fun aHelperWhoseBuildDoesNotSayItsCommitIsConnectedToAllTheSame() {
+        val helper = helper()
+        helper.commit = null
+        val remote = connected(helper)
+
+        assertEquals(Link.Connected(StandInHelper.VERSION), remote.link)
+        assertNull((remote.link as Link.Connected).helperCommit)
+        assertNotNull(remote.state)
+    }
+
+    @Test
     fun aPairedHandsetSaysHelloAndIsGivenTheState() {
         val helper = helper()
         val remote = connected(helper, "Living room remote")
 
-        assertEquals(Link.Connected(StandInHelper.VERSION), remote.link)
+        assertEquals(Link.Connected(StandInHelper.VERSION, StandInHelper.COMMIT), remote.link)
         val state = assertNotNull(remote.state)
         assertEquals("Take Five", state.track?.title)
         assertEquals("The Dave Brubeck Quartet", state.track?.artist)
@@ -1275,14 +1286,14 @@ class LinkTests {
         // The app then says how to search, and that Home is not there.
         assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
 
-        // Home is off until it is turned on at the Mac. The helper says how that is done, and the app says it after the words for searching.
+        // Home is off until it is turned on at the Mac. The helper says where that is done, and the app says it after the words for searching.
         helper.home = StandInHelper.Home.Off
         val off = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
         assertEquals(Errors.HOME_NOT_ALLOWED, off.code)
         assertFalse(off.unknownRequest)
-        assertEquals("Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow", off.message)
+        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", off.message)
         assertEquals(
-            "Search Apple Music for songs or albums. Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow",
+            "Search Apple Music for songs or albums. Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
             Says.noHome(off.message),
         )
 
@@ -1292,10 +1303,22 @@ class LinkTests {
         assertEquals(Errors.HOME_NOT_ALLOWED, notAllowed.code)
         assertEquals("macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.", notAllowed.message)
 
+        // Apple does not know the helper yet, as on the Hi-Fi Mac on Dec 23, 2026: no Home, and nothing to be done about it at the Mac.
+        helper.home = StandInHelper.Home.NotKnownToApple
+        val notKnown = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
+        assertEquals(Errors.HOME_UNAVAILABLE, notKnown.code)
+        assertEquals("Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac.", notKnown.message)
+
         helper.home = StandInHelper.Home.NoAnswer
         val noAnswer = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
         assertEquals(Errors.HOME_UNAVAILABLE, noAnswer.code)
         assertEquals("Apple Music did not answer.", noAnswer.message)
+
+        // The helper's words for Home are for a phone's screen: 135 letters at most, and no command in them.
+        for (words in listOf(off.message, notAllowed.message, notKnown.message, noAnswer.message)) {
+            assertTrue(words.length <= 135, words)
+            assertFalse("--" in words || "ratecue-remote-helper" in words, words)
+        }
 
         helper.home = StandInHelper.Home.Empty
         assertEquals(emptyList(), assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections)

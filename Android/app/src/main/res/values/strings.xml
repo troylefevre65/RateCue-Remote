@@ -121,6 +121,7 @@
     <string name="settings_options">Options</string>
     <string name="row_paired_with">Paired with</string>
     <string name="row_helper_version">Helper\'s version</string>
+    <string name="row_helper_commit">Helper\'s commit</string>
     <string name="row_address">Address</string>
     <string name="row_certificate">Certificate</string>
     <string name="row_music">Music</string>
@@ -137,6 +138,7 @@
     <string name="row_protocol">Protocol</string>
     <string name="value_not_paired">No helper</string>
     <string name="value_unknown">Not known while not connected</string>
+    <string name="value_not_said">Not said by this helper</string>
     <string name="settings_notices">What the helper notes</string>
     <string name="value_dash">—</string>
     <string name="row_spoken">%1$s: %2$s</string>

@@ -103,6 +103,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
         } else {
             line(R.string.row_paired_with, paired.helper.ifBlank { dash })
             line(R.string.row_helper_version, (connection as? Link.Connected)?.helperVersion?.ifBlank { dash } ?: unknown)
+            // Every build of a version says that version. The commit says which build it is, when the helper's build wrote it down.
+            line(R.string.row_helper_commit, (connection as? Link.Connected)?.let { it.helperCommit ?: getString(R.string.value_not_said) } ?: unknown)
             line(R.string.row_address, controller.address ?: "${paired.host}:${paired.port}")
             // The digits the helper advertises itself by: the first sixteen of its certificate's SHA-256.
             line(R.string.row_certificate, paired.certificate.id.chunked(4).joinToString(" "))

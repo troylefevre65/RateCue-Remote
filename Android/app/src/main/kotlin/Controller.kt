@@ -951,6 +951,7 @@ class Controller(private val context: Context) : Session.Listener {
         this.link = link
         note { "link: ${link::class.simpleName}" }
         if (link is Link.Connected) {
+            note { "link: the helper's version is ${link.helperVersion.ifBlank { "not said" }}, its commit ${link.helperCommit ?: "not said"}" }
             pictures.anew()
             // The address that answered as the helper is the one to start from next time.
             val reached = whereabouts?.reached()

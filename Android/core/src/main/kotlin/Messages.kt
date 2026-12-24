@@ -6,6 +6,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** The helper says which commit it was built from in forty characters at the most. */
+private const val MOST_OF_A_COMMIT = 40
+
 /** One of Music's transport commands, as the protocol names them. */
 enum class TransportAction(val wire: String) {
     Play("play"), Pause("pause"), PlayPause("playpause"), Next("next"),
@@ -319,6 +322,18 @@ sealed class Incoming {
 
         /** The helper's version, in the reply to `hello`. Its name, in the reply to `pair`. */
         val helper: String? get() = fields.text("helper")
+
+        /**
+         * The commit the helper was built from, in the reply to `hello`: the first seven characters
+         * of the commit's name, with `-dirty` after them when the files had been changed. A helper
+         * says it only when its build wrote it down. One made before the evening of Dec 23, 2026
+         * does not, and neither does one that the build script did not make. It is one word of
+         * forty characters at the most: the helper gives no other, and no other is kept.
+         */
+        val commit: String?
+            get() = fields.text("commit")?.takeIf { word ->
+                word.length in 1..MOST_OF_A_COMMIT && word.none { it.isWhitespace() || it.isISOControl() }
+            }
 
         /** The token for this handset, in the reply to `pair`. */
         val token: String? get() = fields.text("token")
