@@ -511,6 +511,7 @@ enum RemoteCtl {
             let format = event["format"] as? [String: Any]
             let title = track.map { "\($0["title"] ?? "") | \($0["album"] ?? "")" } ?? "no current track"
             let position = (track?["position"] as? Double).map { String(format: " at %.1f s", $0) } ?? ""
+            let star = (track?["favorite"] as? Bool).map { $0 ? " | a favourite" : " | not a favourite" } ?? ""
             let notices = (event["notices"] as? [String] ?? []).joined(separator: ", ")
             if music?["running"] as? Bool == false {
                 print("state: Music is not running")
@@ -522,7 +523,7 @@ enum RemoteCtl {
             }
             let shuffle = ((music?["shuffle"] as? Bool).map { $0 ? " | shuffle on" : " | shuffle off" } ?? "")
                 + ((music?["repeat"] as? String).map { " | repeat \($0)" } ?? "")
-            print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))\(shuffle)" + (notices.isEmpty ? "" : " | \(notices)"))
+            print("state: \(music?["player"] ?? "?") | \(title)\(position)\(star) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))\(shuffle)" + (notices.isEmpty ? "" : " | \(notices)"))
         default:
             print(Messages.text(event))
         }
