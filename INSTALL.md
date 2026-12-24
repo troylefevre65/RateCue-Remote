@@ -64,7 +64,7 @@ It takes the newest release of this repository whose tag begins `helper-`, or th
 
 A release is tagged with the commit it was built from, and a helper says which commit it was built from: `helper status` has it, and `status --json` gives it as `commit`. So `install-release.sh` installs nothing when the helper here is that release already, and says so. With `--again` it installs it once more. On the Mac that makes the releases, `sh Packaging/publish-helper.sh` builds, signs, notarizes and publishes one from `main`.
 
-Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. Neither has installed or set up a helper on a Mac yet.
+Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. On the Hi-Fi Mac that evening `install-release.sh` installed the release `helper-0.2.0-9c13aab` and ran the setup. macOS let the helper control Music with no question, the pane opened and the owner gave the access to Music's window there, and Apple gave no Home, which the setup said was left. Run again, the script said that the helper installed is the release already. `install.sh` has not yet ended in a setup for a helper built on the Mac it runs on.
 
 ## 4. Allow what macOS asks
 
