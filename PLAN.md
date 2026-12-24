@@ -842,7 +842,7 @@ The helper's lists say since Dec 24, 2026 which tracks Music goes past, with [`p
 
 Not done:
 
-- **Any of it against the helper.** The helper on the Hi-Fi Mac on the morning of Dec 24 was the one of Dec 23, which marks no track. The build is not on the phone.
+- **Any of it against the helper.** The build is on the phone since 10:06 on Dec 24, put there at the owner's word with the phone asleep and nothing tapped. The helper that marks tracks, of commit `9216039`, is on the Hi-Fi Mac since 10:25 that day. By that Mac's report its list has places 2 and 4 of one playlist as not ticked and places 5 and 6 as having no file. The phone has not been looked at with the two together.
 - **The artist of such a track,** which its line does not show: the reason stands where the artist would.
 - **The script reading the marks.** On a phone it could then hold a plain Play to the order of the tracks that are not marked, where it now takes any later track for the next.
 - **The stand-in playing a playlist's track by itself.** By the protocol since Dec 24, the helper plays the playlist on from its first track, and a track further down by itself. The stand-in's Music goes on down the playlist from any track.

@@ -228,8 +228,12 @@ object Says {
     /**
      * Said over the tracks of an album of the library. The helper plays the chosen track directly,
      * and does not play an album of the library as one: Music's scripting has no command for it.
+     *
+     * Until Dec 24, 2026 this said that Music went on in its own order of the library. Music's own
+     * log at the Hi-Fi Mac on Dec 23 has the one track lined up and nothing after it, as the
+     * protocol now says. What is heard when such a track ends was not listened for.
      */
-    const val PLAYS_ALONE = "A track plays by itself. What Music plays after it is Music's own order of the library, which may not be the album's."
+    const val PLAYS_ALONE = "A track plays by itself. Music lines nothing up after it."
 
     /** Why a list of the library or a playlist's tracks did not come, in the helper's words, or in the app's for a helper that has no such list. */
     fun unlisted(error: RemoteError): String = if (error.unknownRequest) OLDER_HELPER else error.message
