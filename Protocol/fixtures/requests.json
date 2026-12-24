@@ -237,6 +237,38 @@
     "type": "home",
     "id": 34
   },
+  "searchCatalogArtists": {
+    "type": "search",
+    "id": 35,
+    "text": "brubeck",
+    "scope": "catalog",
+    "kind": "artists",
+    "limit": 25
+  },
+  "artist": {
+    "type": "artist",
+    "id": 36,
+    "artist": {
+      "source": "catalogArtist",
+      "artistId": 20425617
+    }
+  },
+  "searchLibraryAlbums": {
+    "type": "search",
+    "id": 37,
+    "text": "blue",
+    "scope": "library",
+    "kind": "albums",
+    "limit": 25
+  },
+  "searchLibraryArtists": {
+    "type": "search",
+    "id": 38,
+    "text": "miles",
+    "scope": "library",
+    "kind": "artists",
+    "limit": 25
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

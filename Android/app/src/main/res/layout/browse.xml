@@ -186,12 +186,31 @@
         android:textColor="?attr/remoteTextDim"
         android:textSize="15sp" />
 
-    <ListView
-        android:id="@+id/list"
+    <!-- The list, and at its right edge the letters its lines begin with, where the helper says where each begins. -->
+    <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fadeScrollbars="false" />
+        android:layout_weight="1">
+
+        <org.ratecue.remote.LetterStrip
+            android:id="@+id/letters"
+            android:layout_width="28dp"
+            android:layout_height="match_parent"
+            android:layout_alignParentEnd="true"
+            android:focusable="true"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone" />
+
+        <!-- With no letters shown, the list has the whole width. -->
+        <ListView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_alignWithParentIfMissing="true"
+            android:layout_toStartOf="@id/letters"
+            android:fadeScrollbars="false" />
+    </RelativeLayout>
 
     <include
         layout="@layout/play_bar"

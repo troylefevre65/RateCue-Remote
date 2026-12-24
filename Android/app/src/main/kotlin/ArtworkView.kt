@@ -4,17 +4,43 @@ package org.ratecue.remote
 import android.content.Context
 import android.graphics.Outline
 import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.ImageView
+import kotlin.math.abs
 
 /**
  * The track's picture, with its corners rounded. It asks for no room of its own: it takes the
  * shape of its picture, as large as fits in the room it is given, so that a large picture cannot
  * push the format or the transport off the screen. Given less than a thumbnail's room it takes
  * none and is not seen.
+ *
+ * It can be swept sideways with a finger, and says so to whoever asked to be told. A sweep is a
+ * quick move across it that goes far more across than up or down, so that a touch in passing and
+ * a move to scroll the screen are neither of them one.
  */
 class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(context, attributes) {
+    /** Told of a sweep across the picture: true for one to the left. While it is null the picture takes no touch. */
+    var onSwept: ((toTheLeft: Boolean) -> Unit)? = null
+
+    private val sweeps = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                e1 ?: return false
+                val across = e2.x - e1.x
+                val down = e2.y - e1.y
+                if (abs(across) < SWEEP * resources.displayMetrics.density || abs(across) < 2 * abs(down)) return false
+                onSwept?.invoke(across < 0)
+                return true
+            }
+        },
+    )
+
     init {
         // The view has the picture's shape, so the picture fills it and the corners cut are its own.
         scaleType = ScaleType.FIT_XY
@@ -48,6 +74,16 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
         setMeasuredDimension(width, height)
     }
 
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (onSwept == null) return super.onTouchEvent(event)
+        val swept = sweeps.onTouchEvent(event)
+        // A touch let go where it began is a tap, which the picture has nothing of its own to do with.
+        if (!swept && event.actionMasked == MotionEvent.ACTION_UP) performClick()
+        return true
+    }
+
+    override fun performClick(): Boolean = super.performClick()
+
     /** The room a measure offers, or null when it sets no limit. */
     private fun room(spec: Int): Int? =
         if (MeasureSpec.getMode(spec) == MeasureSpec.UNSPECIFIED) null else MeasureSpec.getSize(spec)
@@ -58,5 +94,8 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
 
         /** In dp. */
         const val CORNER = 10
+
+        /** In dp. A move across the picture shorter than this is not a sweep. */
+        const val SWEEP = 56
     }
 }

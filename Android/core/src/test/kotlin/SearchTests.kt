@@ -148,7 +148,12 @@ class SearchTests {
     fun whatIsSaidOfASearch() {
         assertEquals("No songs were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs))
         assertEquals("No albums were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums))
+        assertEquals("No artists were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Artists))
         assertEquals("No songs were found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs))
+        // A helper that searched the library for artists and albums too found none of the three.
+        assertEquals("Nothing was found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs, everyKind = true))
+        assertEquals("Search Apple Music for songs or albums.", Says.toSearch(SearchScope.Catalog))
+        assertEquals("Search the library on the Mac for artists, albums or songs.", Says.toSearch(SearchScope.Library))
         val limited = RemoteError(Errors.SEARCH_LIMITED, "Too many searches in a short time.", retryAfter = 12)
         assertEquals("Too many searches in a short time. Searching again in 12 seconds.", Says.refused(limited))
         assertEquals("Too many searches in a short time. Searching again in a second.", Says.refused(limited.copy(retryAfter = 1)))
@@ -158,5 +163,25 @@ class SearchTests {
         assertEquals("Apple's search cannot be reached.", Says.refused(RemoteError(Errors.SEARCH_UNAVAILABLE, "Apple's search cannot be reached.")))
         assertEquals("The helper did not answer.", Says.unanswered(connected = true))
         assertEquals("Not connected to the helper.", Says.unanswered(connected = false))
+    }
+
+    @Test
+    fun aHelperBuiltBeforeItFoundArtistsIsToldByItsAnswers() {
+        // The three answers the protocol gives for such a helper.
+        val noArtists = RemoteError(Errors.BAD_REQUEST, "search needs a scope of catalog or library and a kind of songs or albums.")
+        val songsOnly = RemoteError(Errors.BAD_REQUEST, "The library is searched for songs.")
+        val noRequest = RemoteError(Errors.BAD_REQUEST, "The helper does not know the request \"artist\".")
+        assertTrue(noArtists.badRequest)
+        assertTrue(songsOnly.badRequest)
+        assertFalse(noArtists.unknownRequest)
+        assertTrue(noRequest.unknownRequest)
+        // An artist's albums that such a helper does not list are said in the app's words, and any other refusal in the helper's.
+        assertEquals(Says.ARTIST_OLDER_HELPER, Says.unlistedArtist(noRequest))
+        assertEquals("Apple Music has no such artist.", Says.unlistedArtist(RemoteError(Errors.BAD_REQUEST, "Apple Music has no such artist.")))
+        val limited = RemoteError(Errors.SEARCH_LIMITED, "Too many searches in a short time.", retryAfter = 12)
+        assertEquals("Too many searches in a short time. Asking again in 12 seconds.", Says.unlistedArtist(limited))
+        // A search that the service does not answer is not a helper that is older.
+        assertFalse(RemoteError(Errors.SEARCH_UNAVAILABLE, "Apple's search cannot be reached.").badRequest)
+        assertEquals(listOf("songs", "albums", "artists"), SearchKind.entries.map { it.wire })
     }
 }

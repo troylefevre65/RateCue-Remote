@@ -93,6 +93,23 @@
         <item name="android:paddingEnd">6dp</item>
     </style>
 
+    <!-- One of the lists along the foot of the library: its mark over its name, both in the
+         accent color when it is the one shown. It is a radio button with no mark of its own. -->
+    <style name="Remote.Tab" parent="android:Widget.Material.CompoundButton.RadioButton">
+        <item name="android:button">@null</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:textColor">@color/tab_text</item>
+        <item name="android:drawableTint">@color/tab_text</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:drawablePadding">2dp</item>
+    </style>
+
     <!-- A place to type. -->
     <style name="Remote.Field" parent="android:Widget.Material.EditText">
         <item name="android:background">@drawable/bg_field</item>

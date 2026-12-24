@@ -210,11 +210,28 @@
             android:textColor="?attr/remoteTextDim"
             android:textSize="15sp" />
 
-        <!-- The last in its column, and so it has what height is left. -->
-        <ListView
-            android:id="@+id/list"
+        <!-- The last in its column, and so it has what height is left. The letters its lines begin with are at its right edge. -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fadeScrollbars="false" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <ListView
+                android:id="@+id/list"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:fadeScrollbars="false" />
+
+            <org.ratecue.remote.LetterStrip
+                android:id="@+id/letters"
+                android:layout_width="28dp"
+                android:layout_height="match_parent"
+                android:focusable="true"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

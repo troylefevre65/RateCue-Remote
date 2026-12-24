@@ -50,6 +50,8 @@ data class Entry(
     val albumCount: Int? = null,
     /** For an album of the library: the latest year any of its tracks has. */
     val year: Int? = null,
+    /** For an artist of Apple Music's catalog: its main genre, in the search service's words, where it gives one. */
+    val genre: String? = null,
     val duration: Double? = null,
     /** False for what Apple Music does not stream. The helper does not play it. */
     val streamable: Boolean = true,
@@ -97,6 +99,7 @@ data class Entry(
                 trackCount = fields.whole("trackCount")?.takeIf { it >= 0 },
                 albumCount = fields.whole("albumCount")?.takeIf { it >= 0 },
                 year = fields.whole("year")?.takeIf { it > 0 },
+                genre = fields.text("genre")?.trim()?.takeIf { it.isNotEmpty() },
                 duration = fields.number("duration")?.takeIf { it > 0 },
                 streamable = fields.flag("streamable") ?: true,
                 passedOver = PassedOver.of(fields.text("passedOver")),
@@ -129,13 +132,69 @@ data class AlbumListing(val title: String, val artist: String, val item: ItemRef
 }
 
 /**
+ * An artist of Apple Music's catalog as the reply to `artist` gives it: its name, its reference,
+ * and its albums in the order Apple's search service has them, 200 at most. Each album is as a
+ * search for albums gives one, and opens as one does. An artist is listed and never played.
+ */
+data class ArtistListing(val title: String, val item: ItemReference, val albums: List<Entry>) {
+    companion object {
+        fun read(fields: JsonObject): ArtistListing? {
+            val item = fields.part("item") ?: return null
+            return ArtistListing(
+                title = fields.text("title").orEmpty(),
+                item = ItemReference(item),
+                albums = Entry.list(fields, "albums").orEmpty(),
+            )
+        }
+    }
+}
+
+/**
+ * Where a letter begins in a list of the library: `offset` lines of the whole list come before
+ * the first line under it. The letter is the helper's: A to Z by the words the list is in order
+ * by, and `#` for every line that begins with anything else.
+ */
+data class Letter(val letter: String, val offset: Int) {
+    companion object {
+        /** No list has more letters than this. What a helper sends beyond it is left out. */
+        const val MOST = 64
+
+        /**
+         * Reads the letters of a list's first page. One with no letter or no place is left out, and
+         * so is one that does not come after the one before it: the edge of a list goes downward.
+         */
+        internal fun list(fields: JsonObject): List<Letter> {
+            val read = ArrayList<Letter>()
+            for (one in fields.list("letters").orEmpty()) {
+                val told = one as? JsonObject ?: continue
+                val letter = told.text("letter")?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                val offset = told.whole("offset")?.takeIf { it >= 0 } ?: continue
+                if (read.isNotEmpty() && offset <= read.last().offset) continue
+                // One letter as it is written: a mark of two code units stays whole.
+                read.add(Letter(letter.substring(0, letter.offsetByCodePoints(0, 1)), offset))
+                if (read.size == MOST) break
+            }
+            return read
+        }
+    }
+}
+
+/**
  * Some lines of a list that comes a page at a time: a list of the library, or a playlist's tracks.
  *
  * `count` is how many lines the helper sent. It is more than [lines] has when some were of a kind
  * this build does not know, and the page after this one begins after all of them. `revision` is
- * the same for the same library, and a list of the library has one.
+ * the same for the same library, and a list of the library has one. `letters` comes with the first
+ * page of a list of the library, from a helper built since Dec 24, 2026.
  */
-data class ListPage(val lines: List<Entry>, val count: Int, val total: Int, val offset: Int, val revision: String? = null) {
+data class ListPage(
+    val lines: List<Entry>,
+    val count: Int,
+    val total: Int,
+    val offset: Int,
+    val revision: String? = null,
+    val letters: List<Letter> = emptyList(),
+) {
     companion object {
         /** Null when the answer has no list under `key`. */
         internal fun read(fields: JsonObject, key: String): ListPage? {
@@ -148,6 +207,7 @@ data class ListPage(val lines: List<Entry>, val count: Int, val total: Int, val 
                 total = fields.whole("total")?.takeIf { it >= 0 } ?: (offset + sent.size),
                 offset = offset,
                 revision = fields.text("revision")?.takeIf { it.isNotEmpty() },
+                letters = Letter.list(fields),
             )
         }
     }

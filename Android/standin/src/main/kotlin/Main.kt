@@ -219,6 +219,7 @@ private class Console(
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -228,6 +229,7 @@ private class Console(
                         helper.knowsShuffle = false
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -237,6 +239,7 @@ private class Console(
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -246,6 +249,7 @@ private class Console(
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -255,6 +259,7 @@ private class Console(
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = null
                     }
@@ -264,10 +269,21 @@ private class Console(
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
+                        helper.knowsArtists = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home or newer.")
+                    // The helper since Dec 24, 2026: it finds artists, searches the library for albums and artists, and says where each letter begins.
+                    "artists" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer or artists.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")

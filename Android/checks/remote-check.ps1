@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Runs the app through what a listener does with it and says of each thing whether it was seen to
-# work: the connection, a search of Apple Music and a song it found, chosen, the playlists, a
-# playlist shuffled, a track that ends going on to another, a playlist played in its own order, a
-# track put next, and the transport.
+# work: the connection, a search of Apple Music, a song it found, chosen, an artist it found,
+# opened on its albums, the playlists, a playlist shuffled, a track that ends going on to another,
+# a playlist played in its own order, a track put next, and the transport.
 #
 #   remote-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   remote-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -22,11 +22,15 @@ param(
     # Where the app's log and the results are written. The log of a run on a phone has the helper's
     # own words, which can name what was chosen, so this is outside the repository unless it is given.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-remote-check"),
-    # Which checks to run, by their short names: connects, search, search-play, playlists, playlist,
-    # shuffle, goes-on, in-order, play-next, transport. All of them when none is given.
+    # Which checks to run, by their short names: connects, search, search-play, artists, playlists,
+    # playlist, shuffle, goes-on, in-order, play-next, transport. All of them when none is given.
+    # connects, search and artists play nothing.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
+    # The word artists are searched for. The same word when none is given, and on an emulator a word
+    # that is in a name the stand-in has.
+    [ValidatePattern("^[a-z]{0,20}$")][string]$Artist = "",
     # Leaves the app as it is found, with no fresh start. The checks of the connection then go by Settings alone.
     [switch]$NoRestart,
     # Sends the device to sleep at the end, also when it was awake at the start.
@@ -488,7 +492,7 @@ try {
     if ((Get-Front) -ne "LibraryActivity") { throw "STOP: the library did not open." }
 
     # 3. Apple Music: a search, which is what that list is for, and a song it found, chosen.
-    if ((Wanted "search") -or (Wanted "search-play")) {
+    if ((Wanted "search") -or (Wanted "search-play") -or (Wanted "artists")) {
         Send-Tap (Get-Box (Find-Id (Get-Xml) "place_apple_music")) "LibraryActivity" 2
         # What the place shows before anything is searched for: Home, or words. The helper is asked for Home, and may take its time.
         $words = ""
@@ -511,6 +515,8 @@ try {
         Assert-Safe "LibraryActivity"
         $asked = Get-Date
         Sh "input text $Search" | Out-Null
+        # What stands in the field, so that as many letters are taken away again at the end.
+        $typed = $Search
         # Enter sends the search at once, and the app puts its keyboard away.
         Sh "input keyevent KEYCODE_ENTER" | Out-Null
         Set-Mine
@@ -549,10 +555,72 @@ try {
                 }
             }
         } elseif (Wanted "search-play") { Add-Result "search-play" "SKIP" "no song was found to choose" }
+        # Artists, the third kind, found by the same word, and the first opened on its albums. It plays nothing.
+        if (Wanted "artists") {
+            $kind = Find-Id (Get-Xml) "kind_artists"
+            if (-not $kind) { Add-Result "artists" "SKIP" "this build of the app has no artists among the kinds it searches for" }
+            else {
+                $word = if ($Artist) { $Artist } elseif ($onPhone) { $Search } else { "miles" }
+                Send-Tap (Get-Box $kind) "LibraryActivity" 1
+                if ($word -ne $typed) {
+                    Send-Tap (Get-Box (Find-Id (Get-Xml) "search")) "LibraryActivity" 1
+                    Assert-Safe "LibraryActivity"
+                    Sh ("input keyevent KEYCODE_MOVE_END" + (" KEYCODE_DEL" * $typed.Length)) | Out-Null
+                    Sh "input text $word" | Out-Null
+                    $typed = $word
+                    Sh "input keyevent KEYCODE_ENTER" | Out-Null
+                    Set-Mine
+                    Start-Sleep -Milliseconds 800
+                    Hide-Keyboard
+                }
+                $asked = Get-Date
+                $artists = @()
+                $words = ""
+                $until = (Get-Date).AddSeconds(25)
+                do {
+                    $xml = Get-Xml
+                    $artists = @(Get-Rows $xml | Where-Object { $_.Opens -and $_.Whole -and $_.Enabled })
+                    $status = Find-Id $xml "status"
+                    $words = if ($status) { [string]$status.text } else { "" }
+                    if ($artists.Count -gt 0 -or ($words -and $words -notmatch "^(Searching|Asking)")) { break }
+                    Start-Sleep -Seconds 1
+                } while ((Get-Date) -lt $until)
+                $took = [int][Math]::Ceiling(((Get-Date) - $asked).TotalSeconds)
+                if ($artists.Count -eq 0 -and $words -match "does not find artists yet") { Add-Result "artists" "SKIP" "the helper is one built before it found artists, and the app says so in plain words" }
+                elseif ($artists.Count -eq 0 -and $words -match "^No artists were found") { Add-Result "artists" "SKIP" "Apple Music has no artist for `"$word`", so there was none to open" }
+                elseif ($artists.Count -eq 0) { Add-Result "artists" "FAIL" "a search of Apple Music for artists by `"$word`" brought none in 25 s, and the place says: `"$words`"" }
+                else {
+                    Send-Tap $artists[0].Box "LibraryActivity" 2
+                    if ((Get-Front) -ne "BrowseActivity") { Add-Result "artists" "FAIL" "$($artists.Count) artists were found within $took s, and the first did not open" }
+                    else {
+                        $albums = @()
+                        $words = ""
+                        $until = (Get-Date).AddSeconds(20)
+                        do {
+                            $xml = Get-Xml
+                            $albums = @(Get-Rows $xml | Where-Object { $_.Opens -and $_.Whole -and $_.Enabled })
+                            $status = Find-Id $xml "status"
+                            $words = if ($status) { [string]$status.text } else { "" }
+                            if ($albums.Count -gt 0 -or ($words -and $words -notmatch "^(Searching|Asking)")) { break }
+                            Start-Sleep -Seconds 1
+                        } while ((Get-Date) -lt $until)
+                        $count = Find-Id $xml "part_count"
+                        $counted = if ($count -and ([string]$count.text) -match "^\d+ albums?$") { [string]$count.text } else { "a number of albums it does not say" }
+                        if ($albums.Count -gt 0) { Add-Result "artists" "PASS" "a search of Apple Music for artists by `"$word`" brought $($artists.Count) to the first screen within $took s, and the first opened on $counted, $($albums.Count) of them on its first screen" }
+                        elseif ($words -match "^Apple Music lists no albums") { Add-Result "artists" "PASS" "a search of Apple Music for artists by `"$word`" brought $($artists.Count) to the first screen within $took s, and the first opened: Apple Music lists no albums for it" }
+                        else { Add-Result "artists" "FAIL" "$($artists.Count) artists were found, the first opened, and no album came in 20 s. The list says: `"$words`"" }
+                        Send-Back 1.5
+                    }
+                }
+                # Back to songs, the kind the place was found on.
+                $songs = Find-Id (Get-Xml) "kind_songs"
+                if ($songs) { Send-Tap (Get-Box $songs) "LibraryActivity" 1 }
+            }
+        }
         # The search is taken away again, so that the place is left as it was found.
         Send-Tap (Get-Box (Find-Id (Get-Xml) "search")) "LibraryActivity" 1
         Assert-Safe "LibraryActivity"
-        Sh ("input keyevent KEYCODE_MOVE_END" + (" KEYCODE_DEL" * $Search.Length)) | Out-Null
+        Sh ("input keyevent KEYCODE_MOVE_END" + (" KEYCODE_DEL" * $typed.Length)) | Out-Null
         Sh "input keyevent KEYCODE_ENTER" | Out-Null
         Set-Mine
         Start-Sleep -Milliseconds 800

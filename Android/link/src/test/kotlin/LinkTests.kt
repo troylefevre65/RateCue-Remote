@@ -368,9 +368,111 @@ class LinkTests {
         assertEquals(3, remote.search("blue", limit = 3).size)
         assertTrue(remote.search("blue").size > 3)
 
+        // A helper built before Dec 24, 2026 searches the library for songs alone, finds no artists, and lists no artist's albums.
+        helper.knowsArtists = false
         val refused = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Library, SearchKind.Albums)))
         assertEquals(Errors.BAD_REQUEST, refused.error.code)
         assertEquals("The library is searched for songs.", refused.error.message)
+        val noArtists = assertIs<Outcome.Refused>(remote.ask(Request.Search("miles", SearchScope.Catalog, SearchKind.Artists)))
+        assertTrue(noArtists.error.badRequest)
+        assertFalse(noArtists.error.unknownRequest)
+        assertEquals("search needs a scope of catalog or library and a kind of songs or albums.", noArtists.error.message)
+        val anArtist = ItemReference(kotlinx.serialization.json.JsonObject(mapOf(
+            "source" to kotlinx.serialization.json.JsonPrimitive("catalogArtist"), "artistId" to kotlinx.serialization.json.JsonPrimitive(20_425_617),
+        )))
+        val noRequest = assertIs<Outcome.Refused>(remote.ask(Request.Artist(anArtist)))
+        assertTrue(noRequest.error.unknownRequest)
+        assertEquals(Says.ARTIST_OLDER_HELPER, Says.unlistedArtist(noRequest.error))
+        assertEquals(emptyList(), remote.library(LibraryList.Artists).letters, "And its lists say where no letter begins.")
+    }
+
+    @Test
+    fun artistsAreFoundAndAnArtistIsListedWithItsAlbums() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val miles = remote.search("miles", kind = SearchKind.Artists).single()
+        assertEquals(EntryKind.Artist, miles.kind)
+        assertEquals(listOf("Miles Davis", "", "Jazz"), listOf(miles.title, miles.artist, miles.genre))
+        assertEquals("Jazz", Says.under(miles))
+        assertTrue(miles.opens)
+        assertEquals(emptyList(), remote.search("nothing of the kind", kind = SearchKind.Artists))
+        assertEquals(listOf("Stan Getz & João Gilberto"), remote.search("JOAO", kind = SearchKind.Artists).map { it.title })
+
+        val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artist(miles.item))).reply.artist)
+        assertEquals("Miles Davis", listing.title)
+        assertEquals(miles.item, listing.item)
+        assertEquals(listOf("Kind of Blue", "Bitches Brew"), listing.albums.map { it.title })
+        // Each album is as a search for albums gives it, and the same request opens it.
+        assertEquals(remote.search("miles davis", kind = SearchKind.Albums), listing.albums)
+        val album = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(listing.albums.first().item))).reply.album)
+        assertEquals("Kind of Blue", album.title)
+
+        // An artist is listed and not played.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Play(miles.item))).error.code)
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(miles.item))).error.code)
+        // One the service does not have is refused in the helper's words.
+        val unknown = ItemReference(kotlinx.serialization.json.JsonObject(mapOf(
+            "source" to kotlinx.serialization.json.JsonPrimitive("catalogArtist"), "artistId" to kotlinx.serialization.json.JsonPrimitive(7),
+        )))
+        val none = assertIs<Outcome.Refused>(remote.ask(Request.Artist(unknown)))
+        assertEquals(listOf(Errors.BAD_REQUEST, "Apple Music has no such artist."), listOf(none.error.code, none.error.message))
+        assertFalse(none.error.unknownRequest)
+    }
+
+    @Test
+    fun theLibraryIsSearchedForAlbumsAndArtistsAndAListSaysWhereEachLetterBegins() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        // What is found is what the list of that kind gives, with the reference that opens it.
+        val album = remote.search("of blue", SearchScope.Library, SearchKind.Albums).single()
+        assertEquals(remote.library(LibraryList.Albums).lines.first { it.title == "Kind of Blue" }, album)
+        assertEquals(album.trackCount, remote.library(LibraryList.Songs, within = album.item).total)
+        val artist = remote.search("DAVIS", SearchScope.Library, SearchKind.Artists).single()
+        assertEquals(remote.library(LibraryList.Artists).lines.first { it.title == "Miles Davis" }, artist)
+        assertEquals(listOf(album), remote.library(LibraryList.Albums, within = artist.item).lines)
+        assertEquals(emptyList(), remote.search("nothing of the kind", SearchScope.Library, SearchKind.Artists))
+        // A song's title is not an album's: the words are looked for in the album's title alone.
+        assertEquals(emptyList(), remote.search("blue in green", SearchScope.Library, SearchKind.Albums))
+        // The songs of one album are in the album's order, and have no letters.
+        assertEquals(emptyList(), remote.library(LibraryList.Songs, within = album.item).letters)
+
+        // The letter a line stands under: the first of its name without a leading article, with its accent set aside.
+        fun letterOf(title: String): String {
+            val plain = title.trim().replace(Regex("^(the|an|a) ", RegexOption.IGNORE_CASE), "")
+            val first = java.text.Normalizer.normalize(plain, java.text.Normalizer.Form.NFD).firstOrNull()?.uppercaseChar()
+            return if (first != null && first in 'A'..'Z') first.toString() else "#"
+        }
+        // A reading asked for afresh within five seconds of the last is answered from that one, so the wait is taken away.
+        helper.freshAfter = -1
+        helper.largeLibrary(true)
+        for (list in listOf(LibraryList.Songs, LibraryList.Artists)) {
+            val top = remote.library(list, fresh = true)
+            val letters = top.letters
+            assertTrue(letters.size > 4, "$list: ${letters.map { it.letter }}")
+            assertEquals(0, letters.first().offset)
+            assertEquals(letters.map { it.offset }.sorted().distinct(), letters.map { it.offset })
+            for (letter in letters) {
+                // The page at a letter's place begins with a line under that letter, and the line before it is under another.
+                val at = remote.library(list, offset = maxOf(0, letter.offset - 1), limit = 2)
+                val first = at.lines[if (letter.offset == 0) 0 else 1]
+                assertEquals(letter.letter, letterOf(first.title), "$list at ${letter.offset}: ${first.title}")
+                if (letter.offset > 0) {
+                    assertNotEquals(letter.letter, letterOf(at.lines[0].title), "$list before ${letter.offset}")
+                    // The page asked for here begins one line before the letter, so it is the first page when the letter is at 1.
+                    if (letter.offset > 1) assertEquals(emptyList(), at.letters, "Only the first page says where the letters begin.")
+                }
+            }
+        }
+        // An accent is nothing to the letter, and an article is passed over.
+        val songs = remote.library(LibraryList.Songs).letters
+        val etudes = remote.library(LibraryList.Songs, offset = songs.first { it.letter == "E" }.offset, limit = 1).lines.single()
+        assertTrue(etudes.title.startsWith("Étude"), etudes.title)
+        val artists = remote.library(LibraryList.Artists)
+        fun begins(letter: String) = artists.letters.first { it.letter == letter }.offset
+        val amber = artists.lines.indexOfFirst { it.title == "The Amber Quartet" }
+        assertTrue(amber in begins("A") until begins("B"), "The Amber Quartet is line $amber, and B begins at ${begins("B")}.")
     }
 
     @Test

@@ -59,16 +59,23 @@ class AlbumActivity : Activity(), Controller.Watcher {
         findViewById<View>(R.id.back).setOnClickListener { finish() }
         play.setOnClickListener { controller.album?.listing?.let(controller::play) }
         more.setOnClickListener {
-            // The protocol has no list of an artist's albums. Apple's search finds albums by whose they are.
+            // An album names its artist and gives no reference for one. The artist is searched for by name, and opens on its albums.
             val by = controller.album?.let { it.listing?.artist ?: it.entry.artist }.orEmpty()
             if (by.isNotBlank()) {
+                val under = controller.part(0) != null
                 controller.albumsBy(by)
-                finish()
+                if (under) {
+                    // The album was opened from an artist's albums. The library screen is under that screen, and comes in front with the search.
+                    startActivity(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    slide(toTheRight = false)
+                } else {
+                    finish()
+                }
             }
         }
-        list.setOnItemClickListener { _, _, position, _ -> controller.play(adapter.getItem(position)) }
+        list.setOnItemClickListener { _, _, position, _ -> adapter.getItem(position)?.let(controller::play) }
         // A press held on a track offers the ways to play it, as the mark at its end does.
-        list.setOnItemLongClickListener { _, _, position, _ -> ways.offer(adapter.getItem(position)) }
+        list.setOnItemLongClickListener { _, _, position, _ -> adapter.getItem(position)?.let(ways::offer) == true }
         // Where the tracks did not come, a tap on what says so asks for them again.
         status.setOnClickListener { controller.listAgain() }
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- With the phone on its side the bar at the foot is narrow, and has play and pause alone. -->
+<resources>
+    <bool name="bar_next">false</bool>
+</resources>

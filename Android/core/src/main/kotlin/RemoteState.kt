@@ -17,6 +17,14 @@ enum class Player {
 enum class MusicRepeat(val wire: String) {
     Off("off"), One("one"), All("all");
 
+    /** The setting a tap on its mark asks for: from nothing to everything, to the one track, and to nothing again. */
+    val next: MusicRepeat
+        get() = when (this) {
+            Off -> All
+            All -> One
+            One -> Off
+        }
+
     companion object {
         /** Null for no word, and for a word this build does not know. */
         fun read(word: String?): MusicRepeat? = entries.firstOrNull { it.wire == word }
@@ -34,6 +42,13 @@ object Notices {
 
     /** Music did not answer the helper's question, or answered in a way the helper could not use. */
     const val MUSIC_NOT_ANSWERING = "musicNotAnswering"
+
+    /**
+     * Music shows an alert of its own on the Mac's screen. It plays nothing while one stands, and
+     * the helper sends it nothing that plays. A helper has the notice once it looks for an alert,
+     * which the development Mac's pull request 52 of Dec 24, 2026 adds.
+     */
+    const val MUSIC_SHOWS_ALERT = "musicShowsAlert"
     const val OTHER_RATE_SWITCHER = "otherRateSwitcher"
     const val LOG_HELPER_NOT_RUNNING = "logHelperNotRunning"
 }

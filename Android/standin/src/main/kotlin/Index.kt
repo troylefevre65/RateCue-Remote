@@ -113,22 +113,9 @@ internal class Index(tracks: List<Shelf.Owned>) {
             (scope.artist == null || row.ownerKey == key(scope.artist)) && (scope.album == null || row.albumKey == key(scope.album)) &&
                 (scope.genre == null || row.genreKey == key(scope.genre)) && (scope.composer == null || row.composerKey == key(scope.composer))
         }
-        val lines: List<JsonObject> = when (list) {
-            "songs" -> songs(chosen, inAlbumOrder = scope.album != null).map { song(it.track) }
-            "albums" -> albums(chosen).map { album ->
-                part("album", album.name, album.owner, album.tracks, null, album.year, scope.copy(artist = album.owner, album = album.name))
-            }
-            "artists" -> groups(chosen, { it.ownerKey }, { it.owner }, { it.ownerSort }, keepsUnnamed = true).map {
-                part("artist", it.name, "", it.tracks, it.albums.size, null, scope.copy(artist = it.name))
-            }
-            "genres" -> groups(chosen, { it.genreKey }, { it.track.genre }, { it.track.genre }, keepsUnnamed = false).map {
-                part("genre", it.name, "", it.tracks, it.albums.size, null, scope.copy(genre = it.name))
-            }
-            "composers" -> groups(chosen, { it.composerKey }, { it.track.composer }, { sortWords(it.track.composer) }, keepsUnnamed = false).map {
-                part("composer", it.name, "", it.tracks, it.albums.size, null, scope.copy(composer = it.name))
-            }
-            else -> return null
-        }
+        // Each line with the words it is in order by, which its letter is taken from.
+        val sorted: List<kotlin.Pair<String, JsonObject>> = lines(list, chosen, scope) ?: return null
+        val lines = sorted.map { it.second }
         // An offset past the end gives no lines, and the offset of the end.
         val start = offset.coerceIn(0, lines.size)
         val end = (start + limit.coerceAtLeast(0)).coerceAtMost(lines.size)
@@ -138,7 +125,46 @@ internal class Index(tracks: List<Shelf.Owned>) {
             put("total", lines.size)
             put("offset", start)
             put("revision", revision)
+            // With the first page, and not for the songs of one album, which are in the album's order.
+            if (start == 0 && !(list == "songs" && scope.album != null)) {
+                put("letters", buildJsonArray {
+                    for ((letter, at) in lettersOf(sorted.map { it.first })) add(buildJsonObject {
+                        put("letter", letter)
+                        put("offset", at)
+                    })
+                })
+            }
         }
+    }
+
+    /**
+     * The albums or the artists of the whole library that have `text` in their title or their
+     * name, anywhere in it, with case and accents set aside: what the list of that kind gives, in
+     * the list's order, `limit` at most. Null for a kind the index is not searched for.
+     */
+    fun found(kind: String, text: String, limit: Int): List<JsonObject>? {
+        if (kind != "albums" && kind != "artists") return null
+        val sought = folded(text.trim())
+        return lines(kind, rows, Scope()).orEmpty().map { it.second }
+            .filter { line -> sought in folded((line["title"] as? JsonPrimitive)?.content.orEmpty()) }
+            .take(limit)
+    }
+
+    private fun lines(list: String, chosen: List<Row>, scope: Scope): List<kotlin.Pair<String, JsonObject>>? = when (list) {
+        "songs" -> songs(chosen, inAlbumOrder = scope.album != null).map { it.titleSort to song(it.track) }
+        "albums" -> albums(chosen).map { album ->
+            album.sort to part("album", album.name, album.owner, album.tracks, null, album.year, scope.copy(artist = album.owner, album = album.name))
+        }
+        "artists" -> groups(chosen, { it.ownerKey }, { it.owner }, { it.ownerSort }, keepsUnnamed = true).map {
+            it.sort to part("artist", it.name, "", it.tracks, it.albums.size, null, scope.copy(artist = it.name))
+        }
+        "genres" -> groups(chosen, { it.genreKey }, { it.track.genre }, { it.track.genre }, keepsUnnamed = false).map {
+            it.sort to part("genre", it.name, "", it.tracks, it.albums.size, null, scope.copy(genre = it.name))
+        }
+        "composers" -> groups(chosen, { it.composerKey }, { it.track.composer }, { sortWords(it.track.composer) }, keepsUnnamed = false).map {
+            it.sort to part("composer", it.name, "", it.tracks, it.albums.size, null, scope.copy(composer = it.name))
+        }
+        else -> null
     }
 
     private fun songs(rows: List<Row>, inAlbumOrder: Boolean): List<Row> {
@@ -212,6 +238,21 @@ internal class Index(tracks: List<Shelf.Owned>) {
 
         /** The lists the helper has. */
         val LISTS = setOf("artists", "albums", "songs", "genres", "composers")
+
+        /**
+         * Where each letter begins among lines that are in order by these words: A to Z by a
+         * line's first letter with its accent set aside, and `#` once, at the first line that
+         * begins with anything else or has no name.
+         */
+        fun lettersOf(sortWords: List<String>): List<kotlin.Pair<String, Int>> {
+            val found = LinkedHashMap<String, Int>()
+            sortWords.forEachIndexed { at, words ->
+                val first = folded(words.trim()).firstOrNull()?.uppercaseChar()
+                val letter = if (first != null && first in 'A'..'Z') first.toString() else "#"
+                if (letter !in found) found[letter] = at
+            }
+            return found.entries.sortedBy { it.value }.map { it.key to it.value }
+        }
 
         /** What two names are compared by to say whether they are the same one. */
         fun key(name: String): String = name.trim().lowercase()

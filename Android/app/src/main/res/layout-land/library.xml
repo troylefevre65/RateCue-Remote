@@ -95,6 +95,15 @@
                     android:layout_weight="1"
                     android:minHeight="40dp"
                     android:text="@string/kind_albums" />
+
+                <RadioButton
+                    android:id="@+id/kind_artists"
+                    style="@style/Remote.Choice"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="40dp"
+                    android:text="@string/kind_artists" />
             </RadioGroup>
 
             <!-- The bar keeps to the foot of the side while there is room above it. -->

@@ -256,6 +256,20 @@ object Shelf {
         Picked("Stations for You", picks = listOf(Pick("station", "Coltrane and Others"), Pick("station", "Bossa Nova Hours"))),
     )
 
+    /** An artist of the made-up catalog: a number, the name its albums have, and a genre in the service's word. */
+    class Artist(val artistId: Int, val name: String, val genre: String)
+
+    /** The catalog's artists, each as its albums name it. The numbers and the genre are made up. */
+    val artists: List<Artist> = catalog.map { it.artist }.distinct().mapIndexed { at, name -> Artist(20_425_617 + at, name, "Jazz") }
+
+    fun artist(artistId: Int): Artist? = artists.firstOrNull { it.artistId == artistId }
+
+    /** The catalog's artists that have every word of `text` in their name. */
+    fun artists(text: String, limit: Int): List<Artist> = artists.filter { has(text, it.name) }.take(limit)
+
+    /** An artist's albums, in the catalog's order. */
+    fun albumsBy(artist: Artist): List<Album> = catalog.filter { it.artist == artist.name }
+
     fun album(albumId: Int): Album? = catalog.firstOrNull { it.albumId == albumId }
 
     fun playlist(persistentId: String): Playlist? = playlists.firstOrNull { it.persistentId == persistentId }
