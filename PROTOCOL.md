@@ -12,7 +12,7 @@ The `--json` answers of the helper's own commands were added on Dec 22, 2026. Th
 
 The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's own Mac. The helper on the Hi-Fi Mac has it since that evening, with Home turned on there and macOS's question answered. Apple has been asked, and does not know the helper yet, so no Home has come: [Apple Music's Home](#apple-musics-home) says what is taken there without having been seen.
 
-The request `artist`, the kind `artists` of `search`, the library searched for albums and for artists, and `letters` in a list of the library were added on Dec 24, 2026. The helper's tests run them against stand-ins. A build of the helper on the development Mac was also asked each of them, against Apple's search service and that Mac's library, with nothing played. No handset sends them yet. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has them.
+The request `artist`, the kind `artists` of `search`, the library searched for albums and for artists, and `letters` in a list of the library were added on Dec 24, 2026. The helper's tests run them against stand-ins. A build of the helper on the development Mac was also asked each of them, against Apple's search service and that Mac's library, with nothing played. The app has them since the same day, and the owner's phone sent the first two that afternoon: a search of Apple Music for artists, and one artist's albums, each answered by the helper on the Hi-Fi Mac. The library searched for albums and for artists, and a list's letters, had not been sent from a phone by then. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has them.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
@@ -230,7 +230,7 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **A search of the library for `albums` or `artists`** is answered from the index the lists are made from. Music is asked only when what was read of it is older than a list may be. What is found is what the list of that kind gives: an album with its `artist`, `trackCount` and `year`, an artist with its `trackCount` and `albumCount`, each with its `librarySet` reference, in the list's order. So a result opens as a line of the list does. The words are looked for in the album's title or the artist's name, anywhere in it, with case and accents set aside.
 - **A search of the library for `songs`** is as it was: Music is asked, and looks in every field of a track.
 - **A helper built before Dec 24, 2026 answers `badRequest`** to each: "The library is searched for songs." for albums of the library, "search needs a scope of catalog or library and a kind of songs or albums." for artists, and "The helper does not know the request …" for `artist`. Nothing is sent to Apple or to Music for a request it refuses.
-- **No handset sends these yet.**
+- **The app sends them since Dec 24, 2026.** A search of Apple Music for artists and one artist's albums were asked from the owner's phone that day. The two searches of the library had not been by then.
 
 ### The picture
 
@@ -260,8 +260,8 @@ Music has one shuffle, a setting that stays as it was last set. A playlist can b
 - **The state says how it stands,** in `music.shuffle`. The field is absent when Music was not read, and from a helper built before that day. After a playlist played shuffled it is true until the next `play`.
 - **A choice ends a repeat of one track.** Music's repeat is a setting too, and at One a track that ends begins again, whatever was chosen: a playlist shuffled from a handset then plays one track without end. So when Music's repeat is at One, every `play` and `playShuffled` turns it off before Music is stopped, once there is known to be something to play. A repeat of everything is left as the listener has it, and so is no repeat. It is one setting in the helper, and the owner's to say.
 - **The state says how Music's repeat stands,** in `music.repeat`: `off`, `one` or `all`. The field is absent when Music was not read, and from a helper built before Dec 23, 2026.
-- **`repeat` sets it,** with `mode`, and changes nothing else. A `state` event follows. It waits its turn behind a play sequence, as `shuffle` does. No handset sends it yet.
-- **`shuffle` turns it on or off,** with `on`, and changes nothing else. A `state` event follows. While a play sequence is under way the request waits its turn behind it, and does not end it. No handset sends it yet.
+- **`repeat` sets it,** with `mode`, and changes nothing else. A `state` event follows. It waits its turn behind a play sequence, as `shuffle` does. The app has a mark that sends it since Dec 24, 2026, and no phone had sent it by then.
+- **`shuffle` turns it on or off,** with `on`, and changes nothing else. A `state` event follows. While a play sequence is under way the request waits its turn behind it, and does not end it. The app has a mark that sends it since Dec 24, 2026, and no phone had sent it by then. What Music does when its shuffle is turned on while an album or a single track plays is not known.
 
 **What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. On Dec 23 the helper there played a playlist shuffled, and Music's shuffle was on three seconds after. On Dec 24 the owner chose a playlist of 129 tracks shuffled from the phone, through the helper released the evening before: Music's own log has its shuffle set, the track begun with another lined up after it, and, when that track ended, the next begun with no command sent. The repeat of one track was set and read back at the development Mac on Dec 23, with nothing played. Not seen: whether each track of a shuffled playlist plays once, whether the setting holds from one play to the next, a repeat of one ended by a choice at the Hi-Fi Mac, and why the phone read shuffle as off for ten seconds after one `playShuffled` on Dec 23.
 
@@ -415,7 +415,6 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Showing or changing the queue: Up Next, play later, and taking out what was put next. [Play Next](#play-next) was added on Dec 22, 2026.
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - Pictures for the library's lists.
-- A mark on a handset for Music's repeat, and a way to set it there. The helper has the state and the request since Dec 23, 2026. [Shuffle](#shuffle) was added on Dec 22, 2026.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
