@@ -1306,8 +1306,10 @@ class LinkTests {
         // Apple does not know the helper yet, as on the Hi-Fi Mac on Dec 23, 2026: no Home, and nothing to be done about it at the Mac.
         helper.home = StandInHelper.Home.NotKnownToApple
         val notKnown = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
-        assertEquals(Errors.HOME_UNAVAILABLE, notKnown.code)
-        assertEquals("Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac.", notKnown.message)
+        // The helper says it as it says a Home that is off, and not as a failure: a search needs none of it.
+        assertEquals(Errors.HOME_NOT_ALLOWED, notKnown.code)
+        assertEquals("Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.", notKnown.message)
+        assertEquals("Search Apple Music for songs or albums. ${notKnown.message}", Says.noHome(notKnown.message))
 
         helper.home = StandInHelper.Home.NoAnswer
         val noAnswer = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error

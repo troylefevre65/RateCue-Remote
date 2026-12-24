@@ -102,6 +102,17 @@ data class HomeListing(val sections: List<HomeSection>) {
  * so. It is no fault: the words are said after the words for searching, and not as a warning. The
  * helper answers it without asking Apple, so it is asked each time Home comes in front, and what
  * was said stays in sight meanwhile. Turned on at the Mac, Home is there the next time.
+ *
+ * A helper that Apple does not know yet answers `homeNotAllowed` too, since the evening of Dec 23,
+ * 2026, and is said the same way.
+ *
+ * Apple Music can also give the helper no Home: Music is signed in to no account, the account has
+ * no subscription, or Apple does not answer. The helper then answers `homeUnavailable`, in words
+ * of its own, as the helpers released before that evening did where Apple did not know them.
+ * Searching needs no Home, and searching is what the list is for, as the owner said that day on
+ * reading such words alone and as a warning where the search is. So they too are said after the
+ * words for searching and not as a warning, they stay in sight while the helper is asked again,
+ * and a tap on them asks.
  */
 class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     /** One asking of the helper. */
@@ -131,6 +142,10 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     var notAllowed = false
         private set
 
+    /** True when the helper last said that Apple Music gave it no Home. [said] has its words, after the words for searching. */
+    var unavailable = false
+        private set
+
     private var turn = 0
 
     /** When [listing] came, by the timer's clock. Null when it is to be asked for again whatever its age. */
@@ -141,8 +156,8 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         if (asking || older) return
         val came = cameAt
         if (listing != null && came != null && timer.tick() - came < KEPT_FOR) return
-        // Of a Home that is not turned on, the words stay while the helper is asked whether it is now.
-        ask(keep = notAllowed)
+        // Of a Home that is not turned on, the words stay while the helper is asked whether it is now. The same of one that Apple Music did not give.
+        ask(keep = notAllowed || unavailable)
     }
 
     /** The listener asked for it again, with a tap on what says that it did not come. */
@@ -168,6 +183,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         if (asking.turn != turn || !this.asking) return false
         this.asking = false
         notAllowed = false
+        unavailable = false
         when (outcome) {
             is Outcome.Done -> {
                 val came = outcome.reply.home
@@ -189,6 +205,10 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
                     says(null)
                 } else if (outcome.error.code == Errors.HOME_NOT_ALLOWED) {
                     notAllowed = true
+                    says(Says.noHome(outcome.error.message))
+                } else if (outcome.error.code == Errors.HOME_UNAVAILABLE) {
+                    // Searching needs no Home, and searching is what the list is for. So this is no warning.
+                    unavailable = true
                     says(Says.noHome(outcome.error.message))
                 } else {
                     says(outcome.error.message, failed = true)
@@ -216,6 +236,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         cameAt = null
         older = false
         notAllowed = false
+        unavailable = false
         says(null)
     }
 

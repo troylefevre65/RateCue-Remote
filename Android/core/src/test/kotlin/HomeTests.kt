@@ -200,15 +200,17 @@ class HomeTests {
     }
 
     @Test
-    fun aRefusalIsSaidInTheHelpersWordsAndWhatWasShownIsPutAway() {
+    fun aHomeThatAppleMusicDidNotGiveIsSaidAfterTheWordsForSearchingAndWhatWasShownIsPutAway() {
         watch.wanted()
         watch.answered(sent[0], done())
         timer.pass(HomeWatch.KEPT_FOR)
         watch.wanted()
         val words = "Apple Music did not answer."
         assertTrue(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, words)))
-        assertEquals(words, watch.said)
-        assertTrue(watch.failed)
+        // Searching needs no Home, and searching is what the list is for. So the words for it come first, and this is no warning.
+        assertEquals("Search Apple Music for songs or albums. $words", watch.said)
+        assertFalse(watch.failed)
+        assertTrue(watch.unavailable)
         assertFalse(watch.older)
         assertFalse(watch.notAllowed)
         // What the helper will not give is not shown as what it gives.
@@ -221,6 +223,38 @@ class HomeTests {
         assertTrue(watch.answered(sent[2], done()))
         assertEquals(2, assertNotNull(watch.listing).sections.size)
         assertFalse(watch.failed)
+        assertFalse(watch.unavailable)
+    }
+
+    @Test
+    fun aHomeThatCannotBeGivenIsAskedAgainEachTimeHomeIsInFrontWithTheWordsLeftInSight() {
+        // As the helpers released before the evening of Dec 23, 2026 answered where Apple did not know them. The later ones say it as a Home that is off.
+        val words = "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac."
+        val shown = "Search Apple Music for songs or albums. $words"
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], refused(Errors.HOME_UNAVAILABLE, words)))
+        assertEquals(shown, watch.said)
+        assertFalse(watch.failed)
+        // The helper asks Apple afresh each time, so the app asks the helper each time. The words do not blink meanwhile.
+        watch.wanted()
+        assertEquals(2, sent.size)
+        assertTrue(watch.asking)
+        assertEquals(shown, watch.said)
+        assertTrue(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, words)))
+        assertEquals(shown, watch.said)
+        // The day Apple Music gives it, Home is there with nothing done at the phone.
+        watch.wanted()
+        assertTrue(watch.answered(sent[2], done()))
+        assertNull(watch.said)
+        assertFalse(watch.unavailable)
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+        // What one helper said of its Home is not said of another's.
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.answered(sent[3], refused(Errors.HOME_UNAVAILABLE, words)))
+        watch.forget()
+        assertFalse(watch.unavailable)
+        assertNull(watch.said)
     }
 
     @Test

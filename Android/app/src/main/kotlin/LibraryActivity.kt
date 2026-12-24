@@ -301,8 +301,8 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status.text = words.orEmpty()
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
-        // A Home that is not turned on at the Mac is no fault, and a tap on what says so asks whether it is now.
-        status.isClickable = failed || (controller.atHome && controller.homeNotAllowed)
+        // A Home that is not turned on at the Mac is no fault, nor is one that Apple Music did not give: the list is for searching. A tap on what says so asks whether there is a Home now.
+        status.isClickable = failed || (controller.atHome && (controller.homeNotAllowed || controller.homeUnavailable))
         val wanted = when {
             listing -> lists
             picks != null && picks.sections.isNotEmpty() -> home
