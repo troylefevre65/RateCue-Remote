@@ -50,6 +50,7 @@ Commands, one a line:
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   pictures on|off   whether Music has a picture for the track
+  pictures carried|own  whether a track put next has the picture of what played as it was put in
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
@@ -208,9 +209,13 @@ private class Console(
                     "takes" -> helper.change { keepsWhatItHad = false }
                     else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps or takes.")
                 }
-                "pictures" -> {
-                    val on = flag(argument) ?: return say("pictures takes on or off.")
-                    helper.change { hasPictures = on }
+                "pictures" -> when (argument) {
+                    "carried" -> helper.change { carriesPictures = true }
+                    "own" -> helper.change { carriesPictures = false }
+                    else -> {
+                        val on = flag(argument) ?: return say("pictures takes on, off, carried or own.")
+                        helper.change { hasPictures = on }
+                    }
                 }
                 "search" -> when (argument) {
                     "down" -> helper.searchAnswers = false

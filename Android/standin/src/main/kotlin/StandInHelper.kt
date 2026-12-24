@@ -602,8 +602,10 @@ class StandInHelper(
                 } else if (index == null || fields.text("ref") != world.artworkRef() || !world.hasPictures) {
                     fail(client, id, "badRequest", "There is no picture for that.")
                 } else {
-                    val song = world.songs[index]
-                    val picture = Pictures.cover(index, song.title, song.album, minOf(size, Wire.LARGEST_ARTWORK))
+                    // Music's picture for the track, which for one put next may be that of what played then.
+                    val (place, song) = world.pictured() ?: (index to world.songs[index])
+                    if (song !== world.songs[index]) log("A handset asked for the picture of \"${world.songs[index].title}\", and Music gave the one of \"${song.title}\".")
+                    val picture = Pictures.cover(place, song.title, song.album, minOf(size, Wire.LARGEST_ARTWORK))
                     reply(client, id) {
                         put("mime", "image/jpeg")
                         put("data", Base64.getEncoder().encodeToString(picture))

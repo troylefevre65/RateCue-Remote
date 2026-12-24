@@ -71,6 +71,16 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     var hasPictures = true
 
     /**
+     * True when a track put next has the picture of what played as it was put in, and keeps it.
+     * Music gave the helper such pictures for tracks of the catalog in the trials, and the helper
+     * hands them on for a track whose album it has not looked up, as after it was started again.
+     */
+    var carriesPictures = false
+
+    /** The tracks put next while [carriesPictures] was set, each with what played then and its place. */
+    private val carried = java.util.IdentityHashMap<Song, Pair<Int, Song>>()
+
+    /**
      * True when Music goes on with what it had and not with what it is handed. In the trials on the
      * Hi-Fi Mac a link had twice in twenty not taken when play was sent, and Music started the
      * album its page still showed.
@@ -192,6 +202,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         stop()
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
+            carried.clear()
             songs = lined
             beginsAt = from
         }
@@ -204,6 +215,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     fun putNext(song: Song): Boolean {
         settle()
         val current = index ?: return false
+        if (carriesPictures) carried[song] = current to songs[current]
         songs = songs.subList(0, current + 1) + song + songs.subList(current + 1, songs.size)
         return true
     }
@@ -324,6 +336,16 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     fun mark(on: Boolean) {
         val playing = song ?: return
         if (on) starred.add(starOf(playing)) else starred.remove(starOf(playing))
+    }
+
+    /**
+     * Whose picture Music gives for the track that plays, and that track's place: its own, or
+     * those of what played as it was put next. Null with no track.
+     */
+    fun pictured(): Pair<Int, Song>? {
+        val at = index ?: return null
+        val playing = songs[at]
+        return carried[playing] ?: (at to playing)
     }
 
     /** What to ask `artwork` for: it changes when the track does. */

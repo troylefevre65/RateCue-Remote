@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -1141,6 +1142,48 @@ class LinkTests {
         assertIs<Outcome.Done>(remote.ask(Request.PlayNext(soWhat.item)))
         assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
         remote.await("the track put next should play") { remote.state?.track?.title == "So What" }
+    }
+
+    @Test
+    fun aTrackPutNextMayHaveThePictureOfWhatPlayedThenAndItsLinesCoverIsItsAlbums() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun picture(name: String): ByteArray =
+            java.util.Base64.getDecoder().decode(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(name, 300))).reply.artworkData))
+        fun putNextAndGoOn(title: String, after: String): String {
+            val line = remote.search(title).first { it.kind == EntryKind.Song }
+            assertIs<Outcome.Done>(remote.ask(Request.PlayNext(line.item)))
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            // The track has a name of its own for its picture, another than the one before it had.
+            remote.await("the track put next should play") { remote.state?.track?.let { it.title == line.title && it.artwork != null && it.artwork != after } == true }
+            return assertNotNull(remote.state?.track?.artwork)
+        }
+        // Music as the Hi-Fi Mac's was on Dec 24, with a helper that has looked no album up.
+        helper.change { carriesPictures = true }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.track?.title == "Take Five" && remote.state?.music?.player == Player.Playing }
+        val first = assertNotNull(remote.state?.track?.artwork)
+        val before = picture(first)
+
+        // Under its own name the track put next has the picture of what played as it was put in.
+        val line = remote.search("so what").single()
+        val second = putNextAndGoOn("so what", after = first)
+        assertTrue(picture(second).contentEquals(before))
+        assertTrue(said.any { it == "A handset asked for the picture of \"So What\", and Music gave the one of \"Take Five\"." })
+
+        // The cover its line named is its album's, and the track in the state has the line's words, by which the app finds that cover.
+        val cover = assertNotNull(line.artwork)
+        assertFalse(picture(cover).contentEquals(before))
+        val chosen = ChosenCovers().also { it.chose(listOf(line)) }
+        val playing = assertNotNull(remote.state?.track)
+        assertEquals(cover, chosen.of(playing.title, playing.artist, playing.album))
+        // A track nobody chose from a line here is asked about by its own name.
+        assertNull(chosen.of("Take Five", "The Dave Brubeck Quartet", "Time Out"))
+
+        // A Music that gives each track put next its own picture, as for a track whose album the helper looked up.
+        helper.change { carriesPictures = false }
+        val third = putNextAndGoOn("so what", after = second)
+        assertFalse(picture(third).contentEquals(before))
     }
 
     @Test
