@@ -1,0 +1,12 @@
+
+
+
+{
+ "resultCount":3,
+ "results": [
+{"wrapperType":"artist", "artistType":"Artist", "artistName":"The Dave Brubeck Quartet", "artistLinkUrl":"https://music.apple.com/us/artist/the-dave-brubeck-quartet/20425617?uo=4", "artistId":20425617, "amgArtistId":6198, "primaryGenreName":"Jazz", "primaryGenreId":11}, 
+{"wrapperType":"artist", "artistType":"Artist", "artistName":"Dave Brubeck", "artistLinkUrl":"https://music.apple.com/us/artist/dave-brubeck/545242?uo=4", "artistId":545242, "amgArtistId":6198, "primaryGenreName":"Jazz", "primaryGenreId":11}, 
+{"wrapperType":"artist", "artistType":"Artist", "artistName":"George Gershwin", "artistLinkUrl":"https://music.apple.com/us/artist/george-gershwin/10829?uo=4", "artistId":10829, "amgArtistId":1083, "primaryGenreName":"Classical", "primaryGenreId":5}]
+}
+
+

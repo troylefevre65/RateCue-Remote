@@ -7,6 +7,8 @@ public protocol CatalogSearching {
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
     func album(_ albumID: Int) throws -> CatalogAlbum
+    func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary]
+    func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums
 }
 
 /// Apple's public search service, `itunes.apple.com`. It needs no key and no account. A request
@@ -49,6 +51,21 @@ public struct SearchService: CatalogSearching {
             URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
             URLQueryItem(name: "entity", value: "album"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
             URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    public func artists(matching text: String, limit: Int = 25) throws -> [CatalogArtistSummary] {
+        try CatalogParser.artists(fromSearch: fetch("search", [
+            URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "musicArtist"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
+            URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    public func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums {
+        try CatalogParser.albums(fromArtistLookup: fetch("lookup", [
+            URLQueryItem(name: "id", value: String(artistID)), URLQueryItem(name: "entity", value: "album"),
+            URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "country", value: country)
         ]))
     }
 

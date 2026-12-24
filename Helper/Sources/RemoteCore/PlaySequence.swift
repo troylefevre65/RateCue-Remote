@@ -275,6 +275,7 @@ public struct PlaySequence {
                 chosen = trackID
             case .catalog: preconditionFailure("A catalog item is played with run(_:).")
             case .librarySet: preconditionFailure("A part of the library is listed, and not played.")
+            case .catalogArtist: preconditionFailure("An artist of the catalog is listed, and not played.")
             }
             if case .playlistTrack = reference {} else { outcome.playCommands = 1 }
             let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in

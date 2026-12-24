@@ -38,6 +38,19 @@ final class FakeCatalog: CatalogSearching {
         return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3)]
     }
 
+    func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] {
+        count()
+        return [CatalogArtistSummary(artistID: 120199, name: "The Dave Brubeck Quartet", genre: "Jazz")]
+    }
+
+    func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums {
+        count()
+        guard artistID == 120199 else { throw CatalogParser.Failure.noArtist }
+        return CatalogArtistAlbums(artistID: 120199, name: "The Dave Brubeck Quartet", albums: [
+            CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3)
+        ])
+    }
+
     func album(_ albumID: Int) throws -> CatalogAlbum {
         count()
         guard albumID == Self.album.albumID else { throw CatalogParser.Failure.noAlbum }
@@ -309,6 +322,54 @@ func code(_ body: () throws -> Void) -> String? {
             #expect((fields["retryAfter"] as? Int ?? 0) > 0)
         }
         #expect(rig.catalog.questions == 20)
+    }
+
+    @Test func artistsAreFoundInAppleMusicAndAnArtistListsItsAlbums() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let found = try #require(try client.request(["type": "search", "text": "brubeck", "kind": "artists"])["results"] as? [[String: Any]])
+        #expect(found.first?["kind"] as? String == "artist")
+        #expect(found.first?["title"] as? String == "The Dave Brubeck Quartet")
+        #expect(found.first?["genre"] as? String == "Jazz")
+        let reference = try #require(found.first?["item"] as? [String: Any])
+        #expect(ItemReference(json: reference) == .catalogArtist(artistID: 120199))
+        let artist = try #require(try client.request(["type": "artist", "artist": reference])["artist"] as? [String: Any])
+        #expect(artist["title"] as? String == "The Dave Brubeck Quartet")
+        let albums = try #require(artist["albums"] as? [[String: Any]])
+        #expect(albums.first?["kind"] as? String == "album")
+        // An album of the artist's is the album a search gives: it opens and plays as one.
+        #expect(ItemReference(json: albums.first?["item"]) == .catalog(albumID: 193085545, trackID: nil))
+        // Asked for again, each is answered from what was kept.
+        try client.request(["type": "artist", "artist": reference])
+        try client.request(["type": "search", "text": "Brubeck", "kind": "artists"])
+        #expect(rig.catalog.questions == 2)
+        #expect(code { try client.request(["type": "artist", "artist": ["source": "catalogArtist", "artistId": 5]]) } == "badRequest")
+        #expect(code { try client.request(["type": "play", "item": reference]) } == "badRequest")
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func theLibrarysAlbumsAndArtistsAreFoundWithoutTheCatalog() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let albums = try #require(try client.request(["type": "search", "text": "blue", "scope": "library", "kind": "albums"])["results"] as? [[String: Any]])
+        #expect(albums.map { $0["title"] as? String } == ["Kind of Blue"])
+        #expect(albums.first?["kind"] as? String == "album")
+        let artists = try #require(try client.request(["type": "search", "text": "quartet", "scope": "library", "kind": "artists"])["results"] as? [[String: Any]])
+        #expect(artists.map { $0["title"] as? String } == ["The Dave Brubeck Quartet"])
+        // What was found opens as a line of the library's lists does.
+        let songs = try library("songs", within: try #require(albums.first?["item"] as? [String: Any]), on: client)
+        #expect(titles(songs) == ["So What", "Blue in Green"])
+        // The first page of a list says where each letter begins.
+        let list = try library("artists", on: client)
+        let letters = try #require(list["letters"] as? [[String: Any]])
+        #expect(letters.map { "\($0["letter"] as? String ?? "")\($0["offset"] as? Int ?? -1)" } == ["D0", "M1"])
+        // Two searches and two lists, and Music was asked for its library once. The catalog was not asked.
+        #expect(rig.sent == ["library"])
+        #expect(rig.catalog.questions == 0)
     }
 
     @Test func anAlbumListsItsTracks() throws {

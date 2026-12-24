@@ -65,6 +65,8 @@ public enum ItemReference: Equatable, Sendable {
     /// An artist, an album, a genre or a composer of the library. It is listed, and not played:
     /// Music's scripting plays a track or a playlist, and has no command for any of these.
     case librarySet(LibraryScope)
+    /// An artist of Apple Music's catalog. Its albums are listed, and it is not played.
+    case catalogArtist(artistID: Int)
 
     public var json: [String: Any] {
         switch self {
@@ -80,6 +82,7 @@ public enum ItemReference: Equatable, Sendable {
             var fields = scope.json
             fields["source"] = "librarySet"
             return fields
+        case let .catalogArtist(artistID): return ["source": "catalogArtist", "artistId": artistID]
         }
     }
 
@@ -88,7 +91,7 @@ public enum ItemReference: Equatable, Sendable {
         switch self {
         case let .catalog(_, trackID): trackID != nil
         case .library, .playlistTrack: true
-        case .playlist, .librarySet: false
+        case .playlist, .librarySet, .catalogArtist: false
         }
     }
 
@@ -114,6 +117,9 @@ public enum ItemReference: Equatable, Sendable {
         case "librarySet":
             guard let scope = LibraryScope(json: fields) else { return nil }
             self = .librarySet(scope)
+        case "catalogArtist":
+            guard let artistID = Messages.integer(fields["artistId"]), artistID > 0 else { return nil }
+            self = .catalogArtist(artistID: artistID)
         default: return nil
         }
     }
@@ -125,7 +131,7 @@ public enum TransportAction: Equatable, Sendable {
 }
 
 public enum SearchScope: String, Equatable, Sendable { case catalog, library }
-public enum SearchKind: String, Equatable, Sendable { case songs, albums }
+public enum SearchKind: String, Equatable, Sendable { case songs, albums, artists }
 
 public enum Request: Equatable, Sendable {
     /// From a handset that is not paired yet: the secret from the QR code or the typed code, and the
@@ -136,6 +142,8 @@ public enum Request: Equatable, Sendable {
     case transport(TransportAction)
     case search(text: String, scope: SearchScope, kind: SearchKind, limit: Int)
     case album(ItemReference)
+    /// The albums of an artist of the catalog.
+    case artist(ItemReference)
     case playlists
     /// One list of the library, or of the part of it that `within` names. `fresh` asks for the
     /// library to be read from Music again.
@@ -196,6 +204,8 @@ public struct ResultItem: Equatable, Sendable {
     public var streamable = true
     /// For a track of the library or of a playlist: why Music passes it over when it plays a list.
     public var passedOver: PassedOver?
+    /// For an artist of the catalog: the artist's main genre, in the search service's words.
+    public var genre: String?
     public var item: ItemReference
 
     public init(track: CatalogTrack) {
@@ -216,6 +226,13 @@ public struct ResultItem: Equatable, Sendable {
         artist = album.artist
         trackCount = album.trackCount
         item = .catalog(albumID: album.albumID, trackID: nil)
+    }
+
+    public init(artist: CatalogArtistSummary) {
+        kind = "artist"
+        title = artist.name
+        genre = artist.genre
+        item = .catalogArtist(artistID: artist.artistID)
     }
 
     public init(libraryTrack: LibraryEntry) {
@@ -281,6 +298,7 @@ public struct ResultItem: Equatable, Sendable {
         if let duration { fields["duration"] = duration }
         if !streamable { fields["streamable"] = false }
         if let passedOver { fields["passedOver"] = passedOver.rawValue }
+        if let genre { fields["genre"] = genre }
         return fields
     }
 }
@@ -353,9 +371,8 @@ public enum Messages {
             }
             guard let scope = SearchScope(rawValue: fields["scope"] as? String ?? "catalog"),
                   let kind = SearchKind(rawValue: fields["kind"] as? String ?? "songs") else {
-                return bad("search needs a scope of catalog or library and a kind of songs or albums.")
+                return bad("search needs a scope of catalog or library and a kind of songs, albums or artists.")
             }
-            if scope == .library, kind == .albums { return bad("The library is searched for songs.") }
             let limit = min(max(integer(fields["limit"]) ?? 25, 1), 50)
             return .success((id, .search(text: text, scope: scope, kind: kind, limit: limit)))
         case "album":
@@ -363,6 +380,11 @@ public enum Messages {
                 return bad("album needs the reference of a catalog album.")
             }
             return .success((id, .album(reference)))
+        case "artist":
+            guard let reference = ItemReference(json: fields["artist"]), case .catalogArtist = reference else {
+                return bad("artist needs the reference of an artist of Apple Music.")
+            }
+            return .success((id, .artist(reference)))
         case "playlists": return .success((id, .playlists))
         case "library":
             guard let list = LibraryList(rawValue: fields["list"] as? String ?? "") else {
@@ -387,6 +409,9 @@ public enum Messages {
             guard let reference = ItemReference(json: fields["item"]) else { return bad("play needs an item from a result.") }
             if case .librarySet = reference {
                 return bad("An artist, an album, a genre or a composer of the library is listed and not played. play needs one of its tracks.")
+            }
+            if case .catalogArtist = reference {
+                return bad("An artist of Apple Music is listed and not played. play needs one of the artist's albums, or a track.")
             }
             return .success((id, .play(reference, shuffled: false)))
         case "playShuffled":

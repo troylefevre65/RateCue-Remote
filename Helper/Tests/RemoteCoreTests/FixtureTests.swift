@@ -94,6 +94,15 @@ import Testing
             "searchLibrary": fields(Messages.reply(id: 6, ["results": [
                 ResultItem(libraryTrack: LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)).json
             ]])),
+            "searchArtists": fields(Messages.reply(id: 35, ["results": [
+                ResultItem(artist: CatalogArtistSummary(artistID: 20425617, name: "The Dave Brubeck Quartet", genre: "Jazz")).json
+            ]])),
+            "artist": fields(Messages.reply(id: 36, ["artist": [
+                "title": "The Dave Brubeck Quartet", "item": ItemReference.catalogArtist(artistID: 20425617).json,
+                "albums": [ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)).json]
+            ] as [String: Any]])),
+            "searchLibraryAlbums": fields(Messages.reply(id: 37, ["results": library.search(.albums, matching: "blue", limit: 25).map(\.json)])),
+            "searchLibraryArtists": fields(Messages.reply(id: 38, ["results": library.search(.artists, matching: "miles", limit: 25).map(\.json)])),
             "album": fields(Messages.reply(id: 7, ["album": [
                 "title": "Time Out", "artist": "The Dave Brubeck Quartet",
                 "item": ItemReference.catalog(albumID: 193085545, trackID: nil).json, "tracks": [ResultItem(track: takeFive).json]

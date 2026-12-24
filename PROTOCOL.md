@@ -12,6 +12,8 @@ The `--json` answers of the helper's own commands were added on Dec 22, 2026. Th
 
 The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's own Mac. The helper on the Hi-Fi Mac has it since that evening, with Home turned on there and macOS's question answered. Apple has been asked, and does not know the helper yet, so no Home has come: [Apple Music's Home](#apple-musics-home) says what is taken there without having been seen.
 
+The request `artist`, the kind `artists` of `search`, the library searched for albums and for artists, and `letters` in a list of the library were added on Dec 24, 2026. The helper's tests run them against stand-ins. A build of the helper on the development Mac was also asked each of them, against Apple's search service and that Mac's library, with nothing played. No handset sends them yet. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -124,8 +126,9 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | --- | --- | --- | --- |
 | `state` | | `state` | Returns the state as the helper last read it. The position in it is worked out as for an event. |
 | `transport` | `action`: `play`, `pause`, `playpause`, `next`, `back`, `previous` or `seek`; `position` with `seek` | | Sends Music the one command. `back` goes to the start of the track, or to the track before when already at the start, as Music's own command does. |
-| `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs` or `albums`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library. The library is searched for songs only. |
+| `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs`, `albums` or `artists`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library, for songs, for albums or for artists. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has the rest. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
+| `artist` | `artist`, a reference from a result of a search of the catalog for artists | `artist` with its `albums` | Lists the albums of an artist of Apple Music. |
 | `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
 | `playlist` | `playlist`, a reference from `playlists`; `offset`; `limit`, at most 200; `fresh` | `playlist` with its `tracks` | Lists a playlist's tracks in the playlist's own order. [The library](#the-library) has the rest. |
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
@@ -146,6 +149,7 @@ A **reference** is an object the helper made and the handset hands back unchange
 {"source": "playlist", "playlistId": "…"}
 {"source": "playlistTrack", "playlistId": "…", "libraryId": "…", "index": 2}
 {"source": "librarySet", "artist": "Miles Davis", "album": "Kind of Blue"}
+{"source": "catalogArtist", "artistId": 20425617}
 ```
 
 A **result** carries what the handset shows and the reference to play it:
@@ -175,6 +179,7 @@ A **result** carries what the handset shows and the reference to play it:
 - **Pages.** `offset` is how many items to pass over, 0 unless given, and `limit` how many to send, 100 unless given and 200 at most. `total` is how many the whole list has. An `offset` past the end gives no items and the `offset` of the end.
 - **`revision`** is the same for the same library and changes when a track is added, removed or named anew, or comes to be passed over or to be played again. A handset that pages through a list and sees another `revision` starts the list again.
 - **A track Music passes over has `passedOver`:** `unticked` for a track whose tick is off in the library, and `noFile` for a track Music holds as a file and has no file for. Music does not play either when it plays the list the track is in. A track Music plays has no such field. It is on a song of a `library` list, a track of a `playlist` and a result of a search of the library. A handset shows such a track as one that a list goes past, and passes over a value it does not know. A helper built before Dec 24, 2026 gives the field for no track. [What plays](#what-plays-from-these-lists) has what a choice of such a track does.
+- **`letters` says where each letter begins,** in the whole list and not in the page: for each letter that has a line, `letter` and `offset`, which is how many lines come before the first under it. A handset that shows letters down the edge of a list asks for the page at that `offset`. The letter is the first of the words the list is in order by, as A to Z with case and accents set aside, so an artist Music sorts without its "The" stands under the letter after it. Every line that begins with anything else, a digit or a sign or no name, stands under `#`, which is given once, at the first such line. It comes with a list's first page, the one from `offset` 0, and with no later page. The songs of one album have none: they are in the album's order. A helper built before Dec 24, 2026 gives none.
 - **How old a list may be.** What was read of Music answers for 60 seconds. After that the next request has Music asked again, which took about half a second on the Hi-Fi Mac, for 28 tracks. With `fresh` true the helper asks Music again unless it did within the last 5 seconds: for the listener who pulls a list down to see what was just added.
 - **While Music cannot be asked,** which is while it is not answering and while a play sequence is under way, a list is answered from what was last read, however old. When nothing was read yet the reply is `musicTimeout` in the first case, and waits for the sequence in the second.
 
@@ -204,6 +209,28 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **An artist, an album, a genre or a composer is not played.** `play` with a `librarySet` reference is answered `badRequest`. Music's scripting plays a track or a playlist and has no command for anything between, and a playlist made for the purpose would change the library, which the product never does.
 
 **Music is asked before it is stopped.** The sequence for a choice from the library, which is a `library`, `playlist` or `playlistTrack` reference, begins with a stop. Before the stop the helper asks Music how many tracks there are to play. A playlist with no tracks fails with `playFailed`, "That playlist has no tracks to play." A track or a playlist that Music no longer has fails with `playFailed`, "Music no longer has what was chosen." In both the `failed` event is the only one, Music was sent no command, and what was playing goes on. Until Dec 22, 2026 the stop went out first, and what was playing ended with nothing to follow it.
+
+### Artists, and a search of the library
+
+```json
+{"type": "search", "id": 35, "text": "brubeck", "kind": "artists"}
+{"id": 35, "ok": true, "results": [
+  {"kind": "artist", "title": "The Dave Brubeck Quartet", "artist": "", "genre": "Jazz",
+   "item": {"source": "catalogArtist", "artistId": 20425617}}]}
+{"type": "artist", "id": 36, "artist": {"source": "catalogArtist", "artistId": 20425617}}
+{"id": 36, "ok": true, "artist": {"title": "The Dave Brubeck Quartet",
+  "item": {"source": "catalogArtist", "artistId": 20425617}, "albums": [
+  {"kind": "album", "title": "Time Out", "artist": "The Dave Brubeck Quartet", "trackCount": 7,
+   "item": {"source": "catalog", "albumId": 193085545}}]}}
+```
+
+- **A search of the catalog for `artists`** gives results of the `kind` `artist`, each with its name as `title`, its main `genre` where the search service gives one, in the service's words, and a reference of the source `catalogArtist`. It counts among the twenty searches a minute, and an answer is kept and given again, as for songs and albums.
+- **`artist` lists that artist's albums,** 200 at most, in the order Apple's search service gives them, each as a search for albums gives an album: with the reference that `album` opens and `play` plays. So an artist adds nothing to what is played. `title` is the artist's name. An artist the service does not have is answered `badRequest`, "Apple Music has no such artist."
+- **An artist is listed and not played.** `play` and `playNext` with a `catalogArtist` reference are answered `badRequest`. Music plays nothing for a link to an artist's page, as the trials of Dec 21, 2026 found.
+- **A search of the library for `albums` or `artists`** is answered from the index the lists are made from. Music is asked only when what was read of it is older than a list may be. What is found is what the list of that kind gives: an album with its `artist`, `trackCount` and `year`, an artist with its `trackCount` and `albumCount`, each with its `librarySet` reference, in the list's order. So a result opens as a line of the list does. The words are looked for in the album's title or the artist's name, anywhere in it, with case and accents set aside.
+- **A search of the library for `songs`** is as it was: Music is asked, and looks in every field of a track.
+- **A helper built before Dec 24, 2026 answers `badRequest`** to each: "The library is searched for songs." for albums of the library, "search needs a scope of catalog or library and a kind of songs or albums." for artists, and "The helper does not know the request …" for `artist`. Nothing is sent to Apple or to Music for a request it refuses.
+- **No handset sends these yet.**
 
 ### The picture
 
@@ -387,12 +414,11 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 
 - Showing or changing the queue: Up Next, play later, and taking out what was put next. [Play Next](#play-next) was added on Dec 22, 2026.
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
-- A search of the library for albums or artists. The library is searched for songs, and its albums and artists are listed.
 - Pictures for the library's lists.
 - A mark on a handset for Music's repeat, and a way to set it there. The helper has the state and the request since Dec 23, 2026. [Shuffle](#shuffle) was added on Dec 22, 2026.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
-- Radio stations, artists' pages and Apple Music's own playlists. In the trials of Dec 21, 2026 a station link left Music not responding.
+- Radio stations, playing an artist's page, and Apple Music's own playlists. An artist's albums are listed since Dec 24, 2026. In the trials of Dec 21, 2026 a station link left Music not responding.
 - Playing a playlist of Apple Music's or a station that [Apple Music's Home](#apple-musics-home) names, and pictures for its items. Home itself was added on Dec 23, 2026.
 - Anything that changes RateCue.
