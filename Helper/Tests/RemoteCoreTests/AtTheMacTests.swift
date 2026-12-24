@@ -82,4 +82,20 @@ import Testing
         #expect(off["leave"] as? String == "allowed")
         #expect(off["asking"] as? Bool == false)
     }
+
+    @Test func setupSaysHowEachThingStandsAndWhetherAnythingIsLeft() throws {
+        let ready = try #require(try read(AtTheMac.setup(music: "allowed", window: true, home: (on: true, leave: "allowed"), ready: true))["setup"] as? [String: Any])
+        #expect(ready["music"] as? String == "allowed")
+        #expect(ready["window"] as? Bool == true)
+        #expect(ready["ready"] as? Bool == true)
+        let home = try #require(ready["home"] as? [String: Any])
+        #expect(home["on"] as? Bool == true)
+        #expect(home["leave"] as? String == "allowed")
+        // With Home left alone the line says nothing of it.
+        let left = try #require(try read(AtTheMac.setup(music: "notRunning", window: false, home: nil, ready: false))["setup"] as? [String: Any])
+        #expect(left["home"] == nil)
+        #expect(left["music"] as? String == "notRunning")
+        #expect(left["window"] as? Bool == false)
+        #expect(left["ready"] as? Bool == false)
+    }
 }

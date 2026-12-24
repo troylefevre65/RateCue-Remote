@@ -91,6 +91,8 @@ public final class MusicApp: MusicControlling {
 
     public func setRepeat(_ mode: SongRepeat) throws { try call("setrepeat", [.init(string: mode.rawValue)]) }
 
+    public var windowAllowed: Bool { MusicWindow.isAllowed }
+
     /// True once macOS has been asked, in this run, to list the program under Accessibility.
     private var askedForTheWindow = false
 

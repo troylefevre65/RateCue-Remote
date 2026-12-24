@@ -50,6 +50,15 @@ public enum AtTheMac {
         line(["home": ["on": on, "leave": leave, "asking": asking] as [String: Any]])
     }
 
+    /// `setup --json`: how each thing the helper needs from macOS stands when the command ends.
+    /// `music` is `allowed`, `refused`, `notRunning` or `notAnswering`. `home` is absent when Home
+    /// was left alone. `ready` is true when nothing is left for the person at the Mac.
+    public static func setup(music: String, window: Bool, home: (on: Bool, leave: String)?, ready: Bool) -> String {
+        var fields: [String: Any] = ["music": music, "window": window, "ready": ready]
+        if let home { fields["home"] = ["on": home.on, "leave": home.leave] as [String: Any] }
+        return line(["setup": fields])
+    }
+
     /// A command that failed, in the words a person would have been given.
     public static func problem(_ text: String) -> String { line(["error": text]) }
 

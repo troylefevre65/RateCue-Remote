@@ -359,6 +359,9 @@ public final class HelperRuntime: RemoteBackend {
         case let .homeLeave(allow):
             // The server hands this on only from this Mac's own client.
             homeLeave(allow: allow, id: id, reply)
+        case .windowAccess:
+            // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
+            reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
         }
     }
 

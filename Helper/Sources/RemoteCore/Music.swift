@@ -159,6 +159,9 @@ public protocol MusicControlling {
     func setShuffle(_ on: Bool) throws
     /// Sets Music's repeat: its property `song repeat`. What is playing goes on.
     func setRepeat(_ mode: SongRepeat) throws
+    /// True when macOS lets this program use Music's window, which `playNext` takes. Nothing is
+    /// asked of Music or of anybody.
+    var windowAllowed: Bool { get }
 
     /// Puts a track after the one that plays, with Music's own Play Next. Music's scripting has no
     /// command for its queue, so Music is made to show the track in its window, and Play Next is

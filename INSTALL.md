@@ -44,6 +44,24 @@ sh Packaging/install.sh
 
 It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgents`. The helper starts at once, starts at every login, and is started again whenever it stops. No administrator is needed. macOS registers it as an item that runs in the background, under the helper's name.
 
+**It ends by setting the helper up,** so that nothing has to be typed afterwards: `install.sh` runs `ratecue-remote-helper setup`, and that command can be run again at any time. Somebody has to be at the Mac, since macOS asks its questions on the screen. The setup:
+
+- **Has the helper look at Music,** which is what makes macOS ask whether the helper may control it. It opens Music, behind what is in front, when Music is not open.
+- **Opens System Settings where the access to Music's window is given,** which Play Next takes, lists the steps, and looks for the access to come. macOS puts no question for this one, whatever a program does: [Music's window, for Play Next](#musics-window-for-play-next) has that.
+- **Turns Apple Music's Home on,** and waits for macOS's answer if it asks. With `--no-home` Home is left as it is: [Apple Music, for Home](#apple-music-for-home) has what goes to Apple with it.
+- **Says what it found and what is left.** It waits five minutes for each answer, or as long as `--wait` gives in seconds, and ends with 2 when something is left. With `--no-open` it opens nothing. `sh Packaging/install.sh --no-setup` leaves the setup for later.
+
+**A helper published for this Mac is installed with one command,** with nothing built here:
+
+```sh
+sh Packaging/install-release.sh --dry-run    # downloads and checks, and installs nothing
+sh Packaging/install-release.sh
+```
+
+It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does. It needs `gh`, the GitHub command line, signed in to an account that can read the repository.
+
+Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. Neither has installed or set up a helper on a Mac yet.
+
 ## 4. Allow what macOS asks
 
 Have Music open, and stay at the Mac until each question has come and been answered. macOS asks once for each, on the screen, the first time the helper needs it:

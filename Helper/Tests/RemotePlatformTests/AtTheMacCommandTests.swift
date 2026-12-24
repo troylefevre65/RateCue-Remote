@@ -258,4 +258,67 @@ import RemoteTestSupport
         #expect(apple.timesThePersonWasAsked == 1)
         #expect(apple.timesAppleWasAsked == 0)
     }
+
+    @Test func setupBringsUpWhatMacOSIsAskedForAndSaysThatNothingIsLeft() throws {
+        let apple = FakeHome(leave: .notAsked)
+        apple.set(answers: .allowed, after: 0.3)
+        let rig = try Rig(home: apple, homeOn: false)
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+
+        // It opens nothing here: no System Settings and no Music.
+        let done = try home.run(["setup", "--no-open", "--wait", "5", "--json"])
+        #expect(done.status == 0)
+        #expect(done.lines.count == 1)
+        #expect(done.lines.first?["interface"] as? Int == AtTheMac.interface)
+        let setup = try #require(done.lines.first?["setup"] as? [String: Any])
+        #expect(setup["music"] as? String == "allowed")
+        #expect(setup["window"] as? Bool == true)
+        #expect(setup["ready"] as? Bool == true)
+        let said = try #require(setup["home"] as? [String: Any])
+        #expect(said["on"] as? Bool == true)
+        #expect(said["leave"] as? String == "allowed")
+        // Home was turned on and macOS was set to ask, once. Apple was sent nothing, and Music no command.
+        #expect(rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 1)
+        #expect(apple.timesAppleWasAsked == 0)
+        #expect(rig.sent.isEmpty)
+    }
+
+    @Test func setupSaysWhatIsLeftAndEndsWithTwo() throws {
+        let apple = FakeHome(leave: .notAsked)
+        let rig = try Rig(home: apple, homeOn: false)
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.windowAllowed = false }
+        let home = Home()
+        try home.stand(rig)
+
+        // The access to Music's window has not been given, and Home is left alone.
+        let left = try home.run(["setup", "--no-open", "--no-home", "--wait", "1", "--json"])
+        #expect(left.status == 2)
+        let setup = try #require(left.lines.first?["setup"] as? [String: Any])
+        #expect(setup["music"] as? String == "allowed")
+        #expect(setup["window"] as? Bool == false)
+        #expect(setup["home"] == nil)
+        #expect(setup["ready"] as? Bool == false)
+        #expect(!rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 0)
+
+        // Given while the command looks for it, it is found.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { rig.musicQueue.sync { rig.music.windowAllowed = true } }
+        let found = try home.run(["setup", "--no-open", "--no-home", "--wait", "8", "--json"])
+        #expect(found.status == 0)
+        #expect((found.lines.first?["setup"] as? [String: Any])?["window"] as? Bool == true)
+    }
+
+    @Test func withNoHelperRunningSetupSaysSoAfterWaitingForOne() throws {
+        let home = Home()
+        let began = Date()
+        let refused = try home.run(["setup", "--no-open", "--json"])
+        #expect(refused.status == 1)
+        #expect(refused.lines.first?["error"] is String)
+        // It gives a helper that an install has just started time to come up.
+        #expect(Date().timeIntervalSince(began) >= 15)
+    }
 }

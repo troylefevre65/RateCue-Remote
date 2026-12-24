@@ -22,6 +22,13 @@ enum HelperMain {
           handsets            List the paired handsets.
           forget <id>         Remove a handset. Its token stops working at once.
           status              Say whether the helper is running, and how it is reached.
+          setup [--no-home] [--no-open] [--wait <seconds>]
+                              After an install: bring up what macOS has to be asked for, and say what
+                              is left. It has the helper look at Music, so that macOS asks about that.
+                              It opens System Settings where the access to Music's window is given,
+                              which Play Next takes, and looks for it to come. And it turns Apple
+                              Music's Home on, unless --no-home is given. It waits five minutes for
+                              each answer, or as long as --wait says. With --no-open it opens nothing.
           home [--allow | --off]
                               Say whether Apple Music's Home is turned on for the remotes. With
                               --allow, turn it on: macOS may then ask on this Mac's screen, and the
@@ -29,7 +36,7 @@ enum HelperMain {
                               turned on here, and while it is off nothing is asked of Apple for it.
           --version           Print the version.
 
-        `pair`, `handsets`, `forget`, `status` and `home` talk to the running helper from this Mac.
+        `pair`, `handsets`, `forget`, `status`, `setup` and `home` talk to the running helper from this Mac.
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
@@ -53,7 +60,7 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status", "home"].contains(command ?? "") { json = flag("--json", in: &arguments) }
+        if ["pair", "handsets", "forget", "status", "home", "setup"].contains(command ?? "") { json = flag("--json", in: &arguments) }
         do {
             switch command {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
@@ -73,6 +80,7 @@ enum HelperMain {
             case "forget": try forget(arguments)
             case "status": status()
             case "home": try home(&arguments)
+            case "setup": try setup(&arguments)
             default: print(usage)
             }
         } catch {
@@ -315,6 +323,135 @@ enum HelperMain {
             }
         }
         if allow, !(on && leave == "allowed") { exit(2) }
+    }
+
+    // MARK: Setting up
+
+    /// Runs a program of the system and waits for it. Used to open System Settings and Music.
+    static func open(_ arguments: [String]) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+        process.waitUntilExit()
+    }
+
+    /// `setup`: after an install, everything the helper needs from macOS is brought up in turn, as
+    /// far as a program can bring it, and what is left for the person at the Mac is said. It ends
+    /// the program with 2 when something is left.
+    static func setup(_ arguments: inout [String]) throws {
+        let opens = !flag("--no-open", in: &arguments)
+        let wantsHome = !flag("--no-home", in: &arguments)
+        let wait = value(of: "--wait", in: &arguments).flatMap(Double.init).map { max(0, $0) } ?? 300
+        func say(_ line: String) { if !json { print(line) } }
+
+        // The helper itself. After an install the launch agent has just been told to start it.
+        var connected: RemoteClient?
+        let startedBy = Date().addingTimeInterval(20)
+        while connected == nil {
+            do {
+                connected = try local()
+            } catch {
+                guard Date() < startedBy else { throw error }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        guard let client = connected else { return }
+        defer { client.close() }
+        say("The helper is running.")
+
+        // Music. A client that has said hello has the helper look at Music, and that look is what
+        // has macOS ask whether the helper may control it.
+        var music = "notAnswering"
+        var openedMusic = false
+        var saidToAllow = false
+        let musicBy = Date().addingTimeInterval(wait)
+        while true {
+            let state = try client.request(["type": "state"])["state"] as? [String: Any] ?? [:]
+            let fields = state["music"] as? [String: Any] ?? [:]
+            let notices = state["notices"] as? [String] ?? []
+            if fields["running"] as? Bool == false {
+                music = "notRunning"
+                if opens, !openedMusic {
+                    openedMusic = true
+                    say("Music is not open. Opening it, behind what is in front, so that macOS can ask about it.")
+                    open(["-g", "-a", "Music"])
+                }
+            } else if fields["allowed"] as? Bool == false {
+                music = "refused"
+                break
+            } else if state.isEmpty || notices.contains("musicNotAnswering") {
+                music = "notAnswering"
+                if !saidToAllow {
+                    saidToAllow = true
+                    say("Music has not answered yet. If macOS is asking whether RateCue Remote Helper may control Music, allow it.")
+                }
+            } else {
+                music = "allowed"
+                break
+            }
+            guard Date() < musicBy else { break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        switch music {
+        case "allowed": say("macOS lets the helper control Music.")
+        case "refused": say("macOS has not let the helper control Music. Allow it in System Settings, Privacy & Security, Automation: Music, under RateCue Remote Helper.")
+        case "notRunning": say("Music is not open, so macOS has not been asked about it. Open Music and run this again.")
+        default: say("Music is still not answering. macOS's question may be waiting on this Mac's screen.")
+        }
+
+        // Music's window, for Play Next. macOS puts no question for it, so the place is opened.
+        var window = try client.request(["type": "windowAccess"])["allowed"] as? Bool == true
+        if !window {
+            say("")
+            say("Play Next takes one more access, to Music's window, and macOS does not ask for it: it is given in System Settings.")
+            if opens {
+                open([WindowAccess.settingsURL.absoluteString])
+                say("System Settings is open at the place. There:")
+            } else {
+                say("In System Settings, Privacy & Security:")
+            }
+            for (number, step) in WindowAccess.steps.enumerated() { say("  \(number + 1). \(step)") }
+            let windowBy = Date().addingTimeInterval(wait)
+            while !window, Date() < windowBy {
+                Thread.sleep(forTimeInterval: 2)
+                window = try client.request(["type": "windowAccess"])["allowed"] as? Bool == true
+            }
+        }
+        say(window ? "macOS lets the helper use Music's window. Play Next is ready." : "The helper does not have the access to Music's window yet. Everything but Play Next works without it.")
+
+        // Apple Music's Home. Turned on here unless it was said not to be.
+        var home: (on: Bool, leave: String)?
+        if wantsHome {
+            var state = try client.request(["type": "homeLeave", "allow": true])
+            if state["asking"] as? Bool == true {
+                say("")
+                say("macOS is asking whether RateCue Remote Helper may use Apple Music, for Home on the remotes. Allow it.")
+                let homeBy = Date().addingTimeInterval(wait)
+                while state["asking"] as? Bool == true, Date() < homeBy {
+                    Thread.sleep(forTimeInterval: 1)
+                    state = try client.request(["type": "homeLeave"])
+                }
+            }
+            home = (state["on"] as? Bool == true, state["leave"] as? String ?? "")
+            if home?.on == true, home?.leave == "allowed" {
+                say("Apple Music's Home is turned on. To turn it off: ratecue-remote-helper home --off")
+            } else {
+                say("Apple Music's Home is turned on, and macOS has not let the helper use Apple Music (\(home?.leave ?? "")). ratecue-remote-helper home says how it stands.")
+            }
+        }
+
+        let ready = music == "allowed" && window && (home.map { $0.on && $0.leave == "allowed" } ?? true)
+        if json {
+            print(AtTheMac.setup(music: music, window: window, home: home, ready: ready))
+        } else {
+            say("")
+            say(ready ? "The helper has what it needs. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
+                : "Something is left, as said above. Run this again when it is done: ratecue-remote-helper setup")
+        }
+        if !ready { exit(2) }
     }
 
     // MARK: Small things
