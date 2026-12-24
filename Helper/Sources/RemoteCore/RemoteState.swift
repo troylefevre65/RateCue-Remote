@@ -125,8 +125,11 @@ public enum StateBuilder {
     /// `stuckIsConfirmed` is false when Music has only just been seen "paused" with nothing loaded.
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
     /// stays there.
-    public static func make(music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true) -> RemoteState {
+    public static func make(
+        music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false
+    ) -> RemoteState {
         var notices: [String] = []
+        if showsAnAlert { notices.append("musicShowsAlert") }
         var playing: NowPlaying?
         var musicState = RemoteState.Music(running: true, allowed: true, player: .stopped, volume: nil)
         switch music {
@@ -185,6 +188,16 @@ public enum StateBuilder {
 /// is not: its own volume at 0, where it does not start, and "paused" with no current track, where
 /// stop and play do nothing.
 public enum MusicFitness {
+    /// What a handset is told of a Music that stands in an alert of its own.
+    public static let alertWords = "Music is showing a message on the Mac's screen, and plays nothing until it is answered there."
+
+    /// Throws when Music is showing an alert, before anything that plays is sent to it. A Music that
+    /// stands in one keeps what it is sent and acts on all of it when the alert is closed: on
+    /// Dec 24, 2026, on the Hi-Fi Mac, that was 13 plays and 2 stops, nearly two hours late.
+    public static func checkForAnAlert(_ music: any MusicControlling) throws {
+        if music.showsAnAlert { throw RemoteError(.playFailed, alertWords + " Nothing was sent to Music.") }
+    }
+
     public static func looksStuck(_ now: NowPlaying) -> Bool {
         now.state == .paused && now.track == nil
     }
@@ -194,6 +207,7 @@ public enum MusicFitness {
     /// It returns what Music said of itself, so that whoever asked need not ask again.
     @discardableResult
     public static func check(_ music: any MusicControlling) throws -> NowPlaying {
+        try checkForAnAlert(music)
         var now = try music.nowPlaying()
         if now.volume == 0 {
             throw RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")

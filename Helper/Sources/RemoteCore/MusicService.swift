@@ -37,6 +37,8 @@ public struct MusicService {
 
     public func transport(_ action: TransportAction) throws {
         try remote {
+            // A command sent into an alert is acted on when the alert closes, however late.
+            try MusicFitness.checkForAnAlert(music)
             switch action {
             case .play: try music.play()
             case .pause: try music.pause()
@@ -139,6 +141,7 @@ public struct MusicService {
     /// what was asked for.
     public func playNext(_ reference: ItemReference, album: CatalogAlbum?, country: String) throws {
         try remote {
+            try MusicFitness.checkForAnAlert(music)
             let now = try music.nowPlaying()
             guard now.track != nil, now.state == .playing || now.state == .paused else {
                 throw RemoteError(.playFailed, "Nothing is playing to put it after.")
@@ -180,6 +183,7 @@ public struct MusicService {
         case .replaced: return RemoteError(.replaced, "Another choice took this one's place.")
         case .tookTooLong: return RemoteError(.playFailed, "Music took too long, and the helper stopped waiting." + left)
         case .emptyPlaylist: return RemoteError(.playFailed, "That playlist has no tracks to play.")
+        case .musicShowsAnAlert: return RemoteError(.playFailed, MusicFitness.alertWords + " Nothing more was sent to Music.")
         }
     }
 

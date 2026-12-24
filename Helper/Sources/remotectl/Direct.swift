@@ -29,6 +29,9 @@ enum Direct {
         case "choose-playlist": try choosePlaylist(&arguments, country: country)
         case "look": try look(arguments)
         case "picture": try picture()
+        case "alert":
+            // Music is asked nothing: the system's list of windows is read.
+            print(MusicApp().showsAnAlert ? "Music is showing an alert. The helper sends it nothing that plays." : "Music shows no alert.")
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
         }
     }
@@ -44,6 +47,7 @@ enum Direct {
         print("Music's volume: \(playing.volume.map(String.init) ?? "not read")")
         print("Music's shuffle: \(playing.shuffle.map { $0 ? "on" : "off" } ?? "not read")")
         print("Music's repeat: \(playing.repeats?.rawValue ?? "not read")")
+        print("An alert in Music: \(MusicApp().showsAnAlert ? "one is showing" : "none")")
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
     }
 

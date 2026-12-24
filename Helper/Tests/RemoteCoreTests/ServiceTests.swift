@@ -285,6 +285,54 @@ import Testing
         #expect(try music.nowPlaying().track?.album == "Time Out")
     }
 
+    @Test func aMusicThatShowsAnAlertIsSentNothingThatPlays() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        music.showsAnAlert = true
+        let service = MusicService(music: music, pacing: music)
+        let refused = RemoteError(
+            .playFailed, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing was sent to Music."
+        )
+        let track = ItemReference.catalog(albumID: 193085545, trackID: 3)
+        #expect(error { _ = try service.play(track, album: Self.album, country: "us") } == refused)
+        #expect(error { _ = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us") } == refused)
+        #expect(error { try service.playNext(track, album: Self.album, country: "us") } == refused)
+        // A tap on play or on next would wait behind the alert and be acted on when it closes.
+        #expect(error { try service.transport(.play) } == refused)
+        #expect(error { try service.transport(.next) } == refused)
+        #expect(music.sent.isEmpty)
+        #expect(music.linedUpNext.isEmpty)
+        // With the alert answered at the Mac, the same choice plays.
+        music.showsAnAlert = false
+        #expect(try service.play(track, album: Self.album, country: "us").error == nil)
+    }
+
+    @Test func anAlertThatComesWithTheFirstPlayEndsTheChoiceWithNoPlayAfterIt() throws {
+        // As on the Hi-Fi Mac on Dec 24, 2026: Music put up an alert 0.2 seconds after the first play
+        // of a chosen track, and the plays sent after it all ran when the alert was closed.
+        let music = music()
+        music.alertComesAtPlay = 1
+        let service = MusicService(music: music, pacing: music)
+        var stages: [PlayStage] = []
+        let result = try service.play(.catalog(albumID: 193085545, trackID: 3), album: Self.album, country: "us", report: { stages.append($0) })
+        #expect(result.outcome.failure == .musicShowsAnAlert)
+        #expect(!result.outcome.played)
+        #expect(result.error == RemoteError(
+            .playFailed, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing more was sent to Music."
+        ))
+        #expect(music.sent.filter { $0 == "play" }.count == 1)
+        #expect(stages.last == .failed(.musicShowsAnAlert))
+    }
+
+    @Test func aMusicThatShowsAnAlertIsSaidInTheState() throws {
+        let music = music()
+        let now = try music.nowPlaying()
+        let shown = StateBuilder.make(music: .success(now), rateCue: nil, now: Date(), showsAnAlert: true)
+        #expect(shown.notices.contains("musicShowsAlert"))
+        let none = StateBuilder.make(music: .success(now), rateCue: nil, now: Date())
+        #expect(!none.notices.contains("musicShowsAlert"))
+    }
+
     @Test func aTrackMusicHasNoFileForIsRefusedWithNothingSent() throws {
         let music = music()
         music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
