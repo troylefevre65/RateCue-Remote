@@ -101,6 +101,10 @@ public final class TimedMusic: MusicControlling {
     public func setVolume(_ percent: Int) throws { try timed("a new volume") { try music.setVolume(percent) } }
     public func setShuffle(_ on: Bool) throws { try timed(on ? "shuffle on" : "shuffle off") { try music.setShuffle(on) } }
     public func setRepeat(_ mode: SongRepeat) throws { try timed("repeat \(mode.rawValue)") { try music.setRepeat(mode) } }
+    public func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool {
+        try timed(on ? "favourite on" : "favourite off") { try music.setFavorite(on, ofTrack: databaseID) }
+    }
+
     public var windowAllowed: Bool { music.windowAllowed }
     public var showsAnAlert: Bool { music.showsAnAlert }
     public func playNext(_ item: NextItem) throws { try timed("play next") { try music.playNext(item) } }

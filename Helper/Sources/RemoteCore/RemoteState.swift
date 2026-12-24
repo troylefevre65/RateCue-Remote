@@ -26,6 +26,8 @@ public struct RemoteState: Equatable, Sendable {
         public var fromCatalog: Bool
         /// What to ask `artwork` for. It changes when the track does.
         public var artwork: String
+        /// Whether the track is a favourite of the listener's. Nil when Music did not say.
+        public var favorite: Bool?
     }
 
     /// The format, from RateCue's status and from nowhere else.
@@ -89,6 +91,7 @@ public struct RemoteState: Equatable, Sendable {
             ]
             if let duration = track.duration { fields["duration"] = duration }
             if let position = track.position { fields["position"] = position }
+            if let favorite = track.favorite { fields["favorite"] = favorite }
             state["track"] = fields
         }
         var format: [String: Any] = ["available": self.format.available]
@@ -149,7 +152,7 @@ public enum StateBuilder {
             track = RemoteState.Track(
                 title: info.title, artist: info.artist, album: info.album, duration: info.duration,
                 position: playing?.position, positionAt: now, fromCatalog: info.fromCatalog,
-                artwork: "track-\(info.databaseID)"
+                artwork: "track-\(info.databaseID)", favorite: info.favorite
             )
         }
 

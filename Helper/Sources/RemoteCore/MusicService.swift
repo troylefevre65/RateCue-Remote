@@ -62,6 +62,24 @@ public struct MusicService {
         try remote { try music.setRepeat(mode) }
     }
 
+    /// Marks the playing track as a favourite of the listener's, or takes the mark off. The track
+    /// is named by its database identifier, as the state named it, so that a tap that arrives after
+    /// Music has gone on to another track marks nothing.
+    ///
+    /// A Music that shows an alert is sent nothing: it would keep the mark and make it when the
+    /// alert is closed, which may be hours later.
+    public func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws {
+        try remote {
+            try MusicFitness.checkForAnAlert(music)
+            let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was marked.")
+            guard let track = try music.nowPlaying().track else {
+                throw RemoteError(.wrongTrack, "Music has no track to mark. Nothing was changed.")
+            }
+            guard track.databaseID == databaseID else { throw moved }
+            guard try music.setFavorite(on, ofTrack: databaseID) else { throw moved }
+        }
+    }
+
     public func setShuffle(_ on: Bool) throws {
         try remote { try music.setShuffle(on) }
     }

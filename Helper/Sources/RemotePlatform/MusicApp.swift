@@ -66,7 +66,8 @@ public final class MusicApp: MusicControlling {
         let track = TrackInfo(
             title: title, artist: reply.atIndex(6)?.stringValue ?? "", album: reply.atIndex(7)?.stringValue ?? "",
             duration: reply.atIndex(8).flatMap(Self.number), databaseID: Int(reply.atIndex(9)?.int32Value ?? 0),
-            persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: reply.atIndex(11)?.stringValue == "URL track"
+            persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: reply.atIndex(11)?.stringValue == "URL track",
+            favorite: reply.atIndex(13).flatMap(Self.flag)
         )
         return NowPlaying(
             state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle, repeats: repeats
@@ -90,6 +91,10 @@ public final class MusicApp: MusicControlling {
     public func setShuffle(_ on: Bool) throws { try call("setshuffle", [.init(boolean: on)]) }
 
     public func setRepeat(_ mode: SongRepeat) throws { try call("setrepeat", [.init(string: mode.rawValue)]) }
+
+    public func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool {
+        try call("setfavorite", [.init(int32: Int32(truncatingIfNeeded: databaseID)), .init(boolean: on)]).stringValue == "done"
+    }
 
     public var windowAllowed: Bool { MusicWindow.isAllowed }
 
@@ -381,7 +386,13 @@ public final class MusicApp: MusicControlling {
                     end try
                     try
                         set t to current track
-                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text), theRepeat}
+                        set theFavorite to missing value
+                        try
+                            set theFavorite to favorited of t
+                        on error number theNumber
+                            if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        end try
+                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text), theRepeat, theFavorite}
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return {theState, theVolume, theShuffle, theRepeat}
@@ -488,6 +499,18 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end setshuffle
+
+        on setfavorite(theID, theValue)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    set t to current track
+                    if (database ID of t) is not theID then return "other"
+                    set favorited of t to theValue
+                    return "done"
+                end timeout
+            end tell
+        end setfavorite
 
         on setrepeat(theMode)
             ensure()

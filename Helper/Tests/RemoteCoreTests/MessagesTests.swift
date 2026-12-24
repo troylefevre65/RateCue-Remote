@@ -114,6 +114,16 @@ import Testing
             == .play(.library(persistentID: "D1713CFD2CF13A31"), shuffled: false))
     }
 
+    @Test func theStarNamesTheTrackTheStateNamed() throws {
+        #expect(try request(#"{"type":"favorite","id":9,"ref":"track-13976","on":true}"#).request == .favorite(databaseID: 13976, on: true))
+        #expect(try request(#"{"type":"favorite","id":9,"ref":"track-13976","on":false}"#).request == .favorite(databaseID: 13976, on: false))
+        // Without the track's name a tap could mark whatever plays when it arrives, so it is refused.
+        #expect(refusal(#"{"type":"favorite","id":9,"on":true}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"favorite","id":9,"ref":"track-13976"}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"favorite","id":9,"ref":"cover-193085545","on":true}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"favorite","id":9,"ref":"track-0","on":true}"#)?.error.code == .badRequest)
+    }
+
     @Test func shuffleIsARequestOfItsOwnAndSoIsAPlaylistPlayedShuffled() throws {
         #expect(try request(#"{"type":"shuffle","id":7,"on":true}"#).request == .shuffle(true))
         #expect(try request(#"{"type":"shuffle","id":7,"on":false}"#).request == .shuffle(false))

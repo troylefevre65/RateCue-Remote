@@ -160,6 +160,9 @@ public enum Request: Equatable, Sendable {
     case shuffle(Bool)
     /// Music's repeat: off, one track, or all that is playing.
     case setRepeat(SongRepeat)
+    /// The playing track marked as a favourite, or the mark taken off. The track is the one the
+    /// state named, by its database identifier.
+    case favorite(databaseID: Int, on: Bool)
     /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
     case home
 
@@ -442,6 +445,12 @@ public enum Messages {
                 return bad("musicVolume needs a percent from 0 to 100.")
             }
             return .success((id, .musicVolume(percent)))
+        case "favorite":
+            guard let ref = fields["ref"] as? String, let databaseID = PictureTiming.databaseID(inRef: ref), databaseID > 0,
+                  let on = flag(fields["on"]) else {
+                return bad("favorite needs ref, the playing track's name from the state, and on, true or false.")
+            }
+            return .success((id, .favorite(databaseID: databaseID, on: on)))
         case "shuffle":
             guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
             return .success((id, .shuffle(on)))

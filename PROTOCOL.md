@@ -14,6 +14,8 @@ The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's 
 
 The request `artist`, the kind `artists` of `search`, the library searched for albums and for artists, and `letters` in a list of the library were added on Dec 24, 2026. The helper's tests run them against stand-ins. A build of the helper on the development Mac was also asked each of them, against Apple's search service and that Mac's library, with nothing played. The app has them since the same day, and the owner's phone sent the first two that afternoon: a search of Apple Music for artists, and one artist's albums, each answered by the helper on the Hi-Fi Mac. The library searched for albums and for artists, and a list's letters, had not been sent from a phone by then. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has them.
 
+The request `favorite` and the state's `track.favorite` were added on Dec 24, 2026. The helper's tests run them against a stand-in for Music. A build of the helper on the development Mac read `favorite` for a playing track of the catalog and for one of the library, each as Music itself gave it. At the owner's word the request was then put to Music there, once each way: a favourite track of the library had its mark taken off and set again, and Music and the state agreed each time. [The star](#the-star) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -138,6 +140,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
+| `favorite` | `ref`, the `artwork` the state gives for the track that plays; `on`, true or false | | Marks the track that plays as a favourite of the listener's, or takes the mark off. It changes the listener's library. What plays goes on. [The star](#the-star) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
 | `home` | | `home` with its `sections` | Gives Apple Music's Home for the account Music is signed in to at the helper's Mac: what Apple Music has picked for that listener. Apple is asked, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
@@ -288,6 +291,27 @@ Music has one shuffle, a setting that stays as it was last set. A playlist can b
 
 **What has been run.** Music on the Hi-Fi Mac was asked how its shuffle stands, by the helper's own script, on Dec 22, 2026, and answered. On Dec 23 the helper there played a playlist shuffled, and Music's shuffle was on three seconds after. On Dec 24 the owner chose a playlist of 129 tracks shuffled from the phone, through the helper released the evening before: Music's own log has its shuffle set, the track begun with another lined up after it, and, when that track ended, the next begun with no command sent. The repeat of one track was set and read back at the development Mac on Dec 23, with nothing played. Not seen: whether each track of a shuffled playlist plays once, whether the setting holds from one play to the next, a repeat of one ended by a choice at the Hi-Fi Mac, and why the phone read shuffle as off for ten seconds after one `playShuffled` on Dec 23.
 
+### The star
+
+Music lets a listener mark a track as a favourite, with a star. The state says whether the track that plays has the mark, and one request sets it or takes it off. It is the one thing in the protocol that changes the listener's library.
+
+```json
+{"type": "favorite", "id": 40, "ref": "track-4102", "on": true}
+{"id": 40, "ok": true}
+```
+
+- **The state says how it stands,** in `track.favorite`, true or false. It is Music's `favorited` for the track, read in the same look as its title. The field is absent when Music did not say, and from a helper built before Dec 24, 2026. A handset shows no star then.
+- **`favorite` sets it,** with `on`, for the track that plays and for no other. `ref` is the `artwork` the state gave with that track, handed back unchanged. It names the track, and the helper marks nothing unless Music is still on it.
+- **A tap that arrives late marks nothing.** When Music has gone on to another track the answer is `wrongTrack`, "Music has gone on to another track. Nothing was marked." With no track at all it is `wrongTrack`, "Music has no track to mark. Nothing was changed." Music is asked twice which track it is on: by the helper before anything is sent, and again in the one script that sets the mark.
+- **The reply says that Music took it.** A `state` event follows, with `favorite` as Music then gives it. A handset fills its star from the state, and not from its own tap or from the reply.
+- **What plays goes on.** The request waits its turn behind a play sequence, as `shuffle` does, and ends none.
+- **Nothing is sent into an alert.** While Music shows an alert on the Mac's screen the answer is `playFailed`, in the words a play is refused in then. Music would keep the mark and make it when the alert is closed, however late.
+- **`ref` must be a track's name from the state.** The name of a cover from a list is not one. Without it, or without `on`, the answer is `badRequest`. A helper built before that day answers `badRequest` to the request itself.
+- **It changes the listener's library, and the account with it.** The mark is the listener's own, as a star set at the Mac is. What else Music does with it has not been seen: whether a marked track of the catalog is added to the library, which Music has a setting for, as recalled, and how soon the mark reaches the account's other devices.
+- **Only the track that plays.** No request marks a line of a list, an album, an artist or a playlist. There is no rating, and nothing for Music's Suggest Less.
+
+**What has been run.** The helper's tests, against a stand-in for Music: the mark set and taken off, a late tap refused with Music told nothing, an alert, and a handset that sets the star over a connection and sees the state say so. On Dec 24, 2026 a build of the helper at the development Mac read `favorite` for a playing track of the catalog, false, and for a playing track of the library, true, and Music's own answer was the same each time. At the owner's word, the same afternoon and at that Mac, the request was put to Music through that build, with a favourite track of the library playing. `remotectl favorite off`, which connects and asks for the state first, was answered in 0.9 s. Music itself said at once that the mark was gone, and the state said so when looked at 1.5 s later. `favorite on` brought the mark back the same way, in 0.8 s. The track played on throughout. The library had 31 tracks, 27 of them favourites, and 13 playlists before, and the same after. Not seen: a mark for a track of the catalog that is not in the library, and whether Music then adds the track. A track that was not a favourite to begin with. The mark on another device of the account. The refusals against a real Music, which the tests alone have run. And any of it from a handset, or at the Hi-Fi Mac.
+
 ### Play Next
 
 Puts one track after the one that plays, and what Music had lined up goes on after it. It is Music's own Play Next, chosen for the track in Music's window.
@@ -372,7 +396,7 @@ The values below are made up to show the shape.
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
-    "from": "catalog", "artwork": "…"
+    "from": "catalog", "artwork": "…", "favorite": false
   },
   "format": {
     "available": true,
@@ -390,12 +414,13 @@ The values below are made up to show the shape.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.
+- `track.favorite` is whether the track is a favourite of the listener's, as Music says. It is absent when Music does not say. [The star](#the-star) has the rest.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
 - `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.
 - `musicNotAnswering` is given when Music left the helper's last look unanswered, in whole or in part, within its ten seconds. The state then has no track, `music.player` is `stopped`, and `music.volume`, `music.shuffle` and `music.repeat` are absent: nothing of Music was read. The first look Music answers takes the notice away and brings them back, so a handset that marks each change sees them set anew then, with nothing having changed at the Mac.
-- `musicShowsAlert` is given while Music shows an alert of its own on the Mac's screen. Music plays nothing while one stands, keeps what it is sent, and acts on all of it when the alert is closed: on Dec 24, 2026, on the Hi-Fi Mac, that was 13 plays and 2 stops, nearly two hours late. So while the notice is given, `play`, `playShuffled`, `playNext` and every `transport` are answered `playFailed`, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing was sent to Music." A sequence under way when the alert comes ends with a `failed` event in the same words, but for "Nothing more was sent to Music." The helper reads it from the system's list of windows and asks Music nothing. It does not say what the alert says. A handset passes over a notice it does not know, and a helper built before that day gives this one never.
+- `musicShowsAlert` is given while Music shows an alert of its own on the Mac's screen. Music plays nothing while one stands, keeps what it is sent, and acts on all of it when the alert is closed: on Dec 24, 2026, on the Hi-Fi Mac, that was 13 plays and 2 stops, nearly two hours late. So while the notice is given, `play`, `playShuffled`, `playNext`, `favorite` and every `transport` are answered `playFailed`, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing was sent to Music." A sequence under way when the alert comes ends with a `failed` event in the same words, but for "Nothing more was sent to Music." The helper reads it from the system's list of windows and asks Music nothing. It does not say what the alert says. A handset passes over a notice it does not know, and a helper built before that day gives this one never.
 - `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `musicNotAnswering`, `musicShowsAlert`, `otherRateSwitcher`, `logHelperNotRunning`.
 
 **`play`** follows a `play` request, once for each stage:
@@ -426,8 +451,8 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchUnavailable` | Apple's search service did not answer. |
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
-| `wrongTrack` | Music is playing something other than what was chosen. |
-| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or Music is showing an alert of its own on the Mac's screen, and nothing that plays is sent into one: that is also the answer to a `transport` then. Or, for `playNext`, the track was not put next. `message` says why. |
+| `wrongTrack` | Music is playing something other than what was chosen. Or, for `favorite`, something other than the track the request named, or nothing, and no mark was made. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or Music is showing an alert of its own on the Mac's screen, and nothing that plays is sent into one: that is also the answer to a `transport` and to a `favorite` then. Or, for `playNext`, the track was not put next. `message` says why. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 | `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. |
@@ -439,6 +464,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - Pictures for the library's lists.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
+- A star for anything but the track that plays: a line of a list, an album, an artist or a playlist. Ratings, and Suggest Less. [The star](#the-star) was added on Dec 24, 2026.
 - Choosing an AirPlay output.
 - Pictures for the library's lists, for a playlist's tracks and for the lines of Home. A search's results in the catalog, an album's tracks and an artist's albums have theirs since Dec 24, 2026.
 - Radio stations, playing an artist's page, and Apple Music's own playlists. An artist's albums are listed since Dec 24, 2026. In the trials of Dec 21, 2026 a station link left Music not responding.

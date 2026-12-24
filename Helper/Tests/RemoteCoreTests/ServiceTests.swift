@@ -324,6 +324,49 @@ import Testing
         #expect(stages.last == .failed(.musicShowsAnAlert))
     }
 
+    @Test func theStarMarksThePlayingTrackAndNoOther() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track)
+        #expect(playing.favorite == false)
+        try service.setFavorite(true, ofTrack: playing.databaseID)
+        #expect(try music.nowPlaying().track?.favorite == true)
+        #expect(music.sent == ["favourite on \(playing.databaseID)"])
+        try service.setFavorite(false, ofTrack: playing.databaseID)
+        #expect(try music.nowPlaying().track?.favorite == false)
+        // A tap that arrives after Music has gone on to another track marks nothing, and Music is
+        // not told to mark anything.
+        let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was marked.")
+        #expect(error { try service.setFavorite(true, ofTrack: playing.databaseID + 1) } == moved)
+        #expect(music.favorites.isEmpty)
+        #expect(music.sent.count == 2)
+        // What plays is untouched by any of it.
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.databaseID == playing.databaseID)
+        // A Music that shows an alert keeps what it is sent until the alert is closed. So it is
+        // sent no mark.
+        music.showsAnAlert = true
+        let alert = RemoteError(.playFailed, MusicFitness.alertWords + " Nothing was sent to Music.")
+        #expect(error { try service.setFavorite(true, ofTrack: playing.databaseID) } == alert)
+        #expect(music.favorites.isEmpty)
+        #expect(music.sent.count == 2)
+    }
+
+    @Test func theStateSaysWhetherTheTrackIsAFavouriteWhenMusicSays() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        func star() throws -> Any? {
+            (StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date()).json["track"] as? [String: Any])?["favorite"]
+        }
+        #expect(try star() as? Bool == false)
+        music.favorites = [try #require(try music.nowPlaying().track).databaseID]
+        #expect(try star() as? Bool == true)
+        // A Music that does not say gives no field, and a handset then shows no star.
+        music.saysFavorites = false
+        #expect(try star() == nil)
+    }
+
     @Test func aMusicThatShowsAnAlertIsSaidInTheState() throws {
         let music = music()
         let now = try music.nowPlaying()
