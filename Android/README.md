@@ -406,6 +406,13 @@ On the phone against the helper on the Hi-Fi Mac, from 12:19 to 12:20 on Dec 24,
 - **Nothing was chosen and nothing played.** By the helper's state, Music was at the end as it was found.
 - **No fault of the app's in its log.** Its only refusals were of Home.
 
+On the phone against the helper on the Hi-Fi Mac, between 12:21 and 12:26 on Dec 24, 2026, read from the app's log after the owner said that the picture did not match the track:
+
+- **The picture was another album's than the track's,** by a picture of the phone's screen at 12:23, which is not kept here.
+- **The helper gave that picture for that one track every time:** the same 103,262 bytes at twelve askings in four minutes, over three connections. The tracks before it and between had pictures of their own, of other sizes. So it was not the picture of the track before, carried over, which is what the app's rule is for.
+- **The app showed what it was given.** It declines the picture it last showed for another album, and this one it had shown for no other.
+- **Not known:** whether Music itself shows that cover for the track. That is for the helper's side to read.
+
 224 tests pass: 171 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the picture and the colour taken from it, 48 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
@@ -440,3 +447,4 @@ Not tried yet:
 
 - **A typed code rests on six digits twice.** The check number is worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays the code to the real helper could make a certificate with the same check number in little time. The QR code is not open to this, because it carries the whole fingerprint. Until the protocol gives the typed code more to compare, the QR code is the pairing to prefer.
 - **`otherRateSwitcher` names no program,** so the app can only say that there is one.
+- **A picture that Music holds wrongly for a track is shown as it comes.** The helper gives what Music gives, and the app cannot tell it from the right one unless it showed the same picture for another album just before. Seen on the phone on Dec 24, 2026. For a track of Apple Music the catalog has the right picture, and the helper asking Apple's image host for it is [decision 15](../PLAN.md#decisions-for-the-owner), which is the owner's.
