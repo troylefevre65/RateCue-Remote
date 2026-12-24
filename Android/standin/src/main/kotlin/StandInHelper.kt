@@ -149,6 +149,16 @@ class StandInHelper(
     var knowsRepeat = true
 
     /**
+     * The commit this helper says it was built from, in its answer to `hello`. Null to answer as a
+     * helper whose build does not say: one made before the evening of Dec 23, 2026, as the one on
+     * the Hi-Fi Mac then was, or one that the build script did not make. It is said at `hello` and
+     * at no other time, so a handset that is connected keeps what it was told until it connects
+     * again.
+     */
+    @Volatile
+    var commit: String? = COMMIT
+
+    /**
      * How `home` is answered. The helper has the request since Dec 23, 2026, and the codes and the
      * words here are its own. A helper begins with Home turned off at the Mac. The stand-in begins
      * with it given, as it begins with Music allowed, so that there is something to see.
@@ -168,6 +178,9 @@ class StandInHelper(
 
         /** Home is turned on, and macOS has not let the helper use Apple Music. */
         NotAllowed,
+
+        /** Apple does not know the helper: the one who released it has not registered it with Apple for Apple Music. */
+        NotKnownToApple,
 
         /** Apple Music does not answer the helper. */
         NoAnswer,
@@ -443,6 +456,7 @@ class StandInHelper(
         lastSaid = state
         reply(client, id) {
             put("helper", VERSION)
+            commit?.let { put("commit", it) }
             put("protocols", buildJsonArray { add(JsonPrimitive(Wire.VERSION)) })
             put("state", state)
         }
@@ -559,9 +573,11 @@ class StandInHelper(
                 Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
                 // What is not allowed is answered at once, and Apple is not asked.
                 Home.Off ->
-                    fail(client, id, "homeNotAllowed", "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow")
+                    fail(client, id, "homeNotAllowed", "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
                 Home.NotAllowed ->
                     fail(client, id, "homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
+                Home.NotKnownToApple ->
+                    later(lag) { fail(client, id, "homeUnavailable", "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac.") }
                 Home.NoAnswer -> later(lag) { fail(client, id, "homeUnavailable", "Apple Music did not answer.") }
                 Home.Given, Home.Named, Home.Empty -> {
                     val sections = when (home) {
@@ -1314,6 +1330,9 @@ class StandInHelper(
     companion object {
         /** The helper's version is `0.2.0`. The stand-in says what it is, wherever that version is shown. */
         const val VERSION = "0.2.0 stand-in"
+
+        /** A made-up commit, in the form the helper's build gives one: the first seven characters of its name. */
+        const val COMMIT = "0a1b2c3"
         const val DEFAULT_PORT = 47_826
         const val PAIRING_LASTS = 120_000L
         const val MOST_WRONG_TRIES = 5

@@ -225,7 +225,7 @@ class HomeTests {
 
     @Test
     fun aHomeThatIsNotTurnedOnAtTheMacIsSaidQuietlyAndAskedForEachTimeItIsInFront() {
-        val words = "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow"
+        val words = "Apple Music's Home is off at the Mac. The helper's setup turns it on there."
         val shown = "Search Apple Music for songs or albums. $words"
         watch.wanted()
         assertTrue(watch.answered(sent[0], refused(Errors.HOME_NOT_ALLOWED, words)))

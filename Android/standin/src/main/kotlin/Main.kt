@@ -55,11 +55,15 @@ Commands, one a line:
   helper older|lists|shuffles|next|home|newer  answer as a helper built before the library's
                     lists, as one built with them and with neither Shuffle nor Play next, as one
                     with Shuffle and without Play next, as one with both and without Home, as one
-                    with Home that does not look at Music's repeat, or as one with everything
-  home given|all|off|refused|down|empty  how Apple Music's Home is answered by a helper that has
-                    it: the lines it plays, those and the ones it does not play, Home not turned
-                    on at the Mac, macOS not letting the helper use Apple Music, Apple Music not
-                    answering, or nothing in it
+                    with Home that does not look at Music's repeat, or as one with everything.
+                    Only the last says which commit it was built from
+  commit WORD|none  the commit the helper says it was built from when a handset says hello, or
+                    none, for a helper whose build does not say. A handset that is connected
+                    keeps what it was told
+  home given|all|off|refused|unregistered|down|empty  how Apple Music's Home is answered by a
+                    helper that has it: the lines it plays, those and the ones it does not play,
+                    Home not turned on at the Mac, macOS not letting the helper use Apple Music,
+                    Apple not knowing the helper, Apple Music not answering, or nothing in it
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -216,6 +220,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
+                        helper.commit = null
                     }
                     // The helper as it was on the Hi-Fi Mac until the evening of Dec 22, 2026.
                     "lists" -> {
@@ -224,6 +229,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
+                        helper.commit = null
                     }
                     // Shuffle is in Music's scripting and Play next is not, so a helper may well have the one before the other.
                     "shuffles" -> {
@@ -232,6 +238,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
+                        helper.commit = null
                     }
                     // The helper as it was on the Hi-Fi Mac from that evening: everything but Home.
                     "next" -> {
@@ -240,6 +247,7 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Unknown
+                        helper.commit = null
                     }
                     // A helper with Home, made before the helper came to look at Music's repeat on Dec 23, 2026.
                     "home" -> {
@@ -248,24 +256,33 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.home = StandInHelper.Home.Given
+                        helper.commit = null
                     }
+                    // The helper came to say its commit on the day it came to look at Music's repeat, a few hours later.
                     "newer" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
                         helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
                     }
                     else -> return say("helper takes older, lists, shuffles, next, home or newer.")
+                }
+                "commit" -> {
+                    val word = argument ?: return say("commit takes the commit to say, or none.")
+                    helper.commit = word.takeUnless { it == "none" }
+                    println(helper.commit?.let { "A handset that says hello is told that the helper is from the commit $it." } ?: "A handset that says hello is not told which commit the helper is from.")
                 }
                 "home" -> helper.home = when (argument) {
                     "given" -> StandInHelper.Home.Given
                     "all" -> StandInHelper.Home.Named
                     "off" -> StandInHelper.Home.Off
                     "refused" -> StandInHelper.Home.NotAllowed
+                    "unregistered" -> StandInHelper.Home.NotKnownToApple
                     "down" -> StandInHelper.Home.NoAnswer
                     "empty" -> StandInHelper.Home.Empty
-                    else -> return say("home takes given, all, off, refused, down or empty.")
+                    else -> return say("home takes given, all, off, refused, unregistered, down or empty.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

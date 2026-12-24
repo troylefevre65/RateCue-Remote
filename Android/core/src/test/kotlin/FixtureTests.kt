@@ -115,6 +115,7 @@ class FixtureTests {
         val hello = reply("hello", replies)
         assertTrue(hello.ok)
         assertEquals("0.1.0", hello.helper)
+        assertNull(hello.commit, "The example is of a helper whose build does not say which commit it is from.")
         checkThePlayingState(assertNotNull(hello.state))
         checkThePlayingState(assertNotNull(reply("state", replies).state))
 
@@ -223,10 +224,10 @@ class FixtureTests {
         assertFalse(notPlayed.offered || notPlayed.opens)
         assertNull(notPlayed.album)
 
-        // Home is off until it is turned on at the Mac, and the helper says how that is done.
+        // Home is off until it is turned on at the Mac, and the helper says where that is done, with no command in its words: a phone breaks one at its hyphens.
         val notAllowed = assertNotNull(reply("refusedHomeNotAllowed", replies).error)
         assertEquals(Errors.HOME_NOT_ALLOWED, notAllowed.code)
-        assertEquals("Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow", notAllowed.message)
+        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", notAllowed.message)
         assertFalse(notAllowed.unknownRequest)
         val unavailable = assertNotNull(reply("refusedHomeUnavailable", replies).error)
         assertEquals(Errors.HOME_UNAVAILABLE, unavailable.code)
@@ -390,6 +391,24 @@ class FixtureTests {
         assertNull(notAllowed.track)
         assertNull(notAllowed.music.shuffle)
         assertNull(notAllowed.music.repeat)
+    }
+
+    @Test
+    fun theHelpersCommitIsReadFromItsHelloWhenItIsOneWordOfFortyCharactersAtTheMost() {
+        fun read(commit: String) = assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":true,"helper":"0.2.0"$commit,"protocols":[0]}""")).commit
+        assertEquals("77c95fa", read(""","commit":"77c95fa""""))
+        assertEquals("77c95fa-dirty", read(""","commit":"77c95fa-dirty""""))
+        // One word is kept as it came. For a few hours the helper's build named a commit with a tag before it.
+        assertEquals("v0.2.0-3-g77c95fa", read(""","commit":"v0.2.0-3-g77c95fa""""))
+        assertEquals("a".repeat(40), read(""","commit":"${"a".repeat(40)}""""))
+        // A helper whose build does not say leaves it out. Nothing else is shown as a commit.
+        assertNull(read(""))
+        assertNull(read(""","commit":"""""))
+        assertNull(read(""","commit":"${"a".repeat(41)}""""))
+        assertNull(read(""","commit":"77c95fa and more""""))
+        assertNull(read(""","commit":"77c95fa\n""""))
+        assertNull(read(""","commit":7"""))
+        assertNull(read(""","commit":true"""))
     }
 
     @Test

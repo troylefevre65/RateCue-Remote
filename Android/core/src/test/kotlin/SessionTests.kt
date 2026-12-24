@@ -113,6 +113,26 @@ class SessionTests {
     }
 
     @Test
+    fun theCommitTheHelperWasBuiltFromIsKeptWhenItsHelloSaysIt() {
+        session.start("token")
+        line.events!!.opened()
+        val said = helloReply
+            .replace("\"id\":1", "\"id\":${line.last().whole("id")}")
+            .replace("\"helper\":\"0.1.0\"", "\"helper\":\"0.1.0\",\"commit\":\"77c95fa-dirty\"")
+        assertTrue("\"commit\"" in said, "The example reply is written as this test takes it to be.")
+        line.events!!.text(said)
+        assertEquals(Link.Connected("0.1.0", "77c95fa-dirty"), session.link)
+
+        // The helper is changed for one whose build does not say, and the commit of the other is not kept.
+        line.events!!.closed(null)
+        timer.pass(500)
+        line.events!!.opened()
+        line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+        assertEquals(Link.Connected("0.1.0"), session.link)
+        assertNull((session.link as Link.Connected).helperCommit)
+    }
+
+    @Test
     fun aHelperThatComesBackIsFoundAndTheCountStartsOver() {
         connect()
         line.events!!.closed(null)

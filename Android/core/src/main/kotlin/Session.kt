@@ -46,7 +46,12 @@ sealed class Link {
      */
     data class Looking(val failures: Int, val why: String?) : Link()
 
-    data class Connected(val helperVersion: String) : Link()
+    /**
+     * Connected. `helperCommit` is the commit the helper was built from, and null for a helper
+     * whose build does not say: every build of a version says that version, so the commit is what
+     * tells one build of it from the next.
+     */
+    data class Connected(val helperVersion: String, val helperCommit: String? = null) : Link()
 
     /** The helper no longer knows this handset. It has to be paired again at the Mac. */
     data object Removed : Link()
@@ -211,7 +216,7 @@ class Session(
         when {
             error == null -> {
                 failures = 0
-                show(Link.Connected(reply.helper.orEmpty()))
+                show(Link.Connected(reply.helper.orEmpty(), reply.commit))
                 reply.state?.let(::keep)
             }
             error.code == Errors.UNAUTHORIZED -> finish(Link.Removed)
