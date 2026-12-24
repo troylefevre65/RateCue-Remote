@@ -32,7 +32,10 @@ import Testing
     )
     static let playing = NowPlaying(
         state: .playing, position: 12.5,
-        track: TrackInfo(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, databaseID: 13976, persistentID: "D1713CFD2CF13A31"),
+        track: TrackInfo(
+            title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, databaseID: 13976,
+            persistentID: "D1713CFD2CF13A31", favorite: false
+        ),
         volume: 100, shuffle: false, repeats: .off
     )
 

@@ -19,10 +19,13 @@ public struct TrackInfo: Codable, Equatable, Sendable {
     public let persistentID: String
     /// True for a track Music streams from the catalog, which it gives the class `URL track`.
     public let fromCatalog: Bool
+    /// Whether the track is one of the listener's favourites, as Music's `favorited` gives it. Nil
+    /// when Music did not say.
+    public let favorite: Bool?
 
     public init(
         title: String, artist: String, album: String, duration: Double? = nil, databaseID: Int,
-        persistentID: String = "", fromCatalog: Bool = true
+        persistentID: String = "", fromCatalog: Bool = true, favorite: Bool? = nil
     ) {
         self.title = title
         self.artist = artist
@@ -31,6 +34,7 @@ public struct TrackInfo: Codable, Equatable, Sendable {
         self.databaseID = databaseID
         self.persistentID = persistentID
         self.fromCatalog = fromCatalog
+        self.favorite = favorite
     }
 }
 
@@ -186,6 +190,11 @@ public protocol MusicControlling {
     func setShuffle(_ on: Bool) throws
     /// Sets Music's repeat: its property `song repeat`. What is playing goes on.
     func setRepeat(_ mode: SongRepeat) throws
+    /// Marks Music's current track as a favourite of the listener's, or takes the mark off, when it
+    /// is still the track with this database identifier. False when Music is on another track, and
+    /// nothing was marked. It is the one thing the helper changes in the listener's library, which
+    /// the owner asked for on Dec 24, 2026.
+    func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool
     /// True when macOS lets this program use Music's window, which `playNext` takes. Nothing is
     /// asked of Music or of anybody.
     var windowAllowed: Bool { get }

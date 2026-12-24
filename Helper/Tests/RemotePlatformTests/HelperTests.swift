@@ -406,6 +406,29 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.catalog.questions == 0)
     }
 
+    @Test func aHandsetSetsTheStarForTheTrackItSeesAndTheStateSaysSo() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        func track() throws -> [String: Any] {
+            try #require((try client.request(["type": "state"])["state"] as? [String: Any])?["track"] as? [String: Any])
+        }
+        let before = try track()
+        #expect(before["favorite"] as? Bool == false)
+        let ref = try #require(before["artwork"] as? String)
+        try client.request(["type": "favorite", "ref": ref, "on": true])
+        #expect(try track()["favorite"] as? Bool == true)
+        try client.request(["type": "favorite", "ref": ref, "on": false])
+        #expect(try track()["favorite"] as? Bool == false)
+        // Named for a track that is not the one playing, nothing is marked.
+        #expect(code { try client.request(["type": "favorite", "ref": "track-1", "on": true]) } == "wrongTrack")
+        #expect(code { try client.request(["type": "favorite", "ref": ref]) } == "badRequest")
+        #expect(rig.sent.filter { $0.hasPrefix("favourite") }.count == 2)
+        #expect(try track()["title"] as? String == "Take Five")
+    }
+
     @Test func anAlbumListsItsTracks() throws {
         let rig = try Rig()
         defer { rig.stop() }
