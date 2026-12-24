@@ -157,8 +157,8 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 | `playlists`, `playlist` | The playlists come, and one of the first six opens with three tracks or more to tell apart. |
 | `shuffle` | Shuffle is taken, the playlist plays, and the helper says that Music's shuffle is on. |
 | `goes-on` | A track sent near its end goes on to another by itself, twice, with three different tracks in a row. |
-| `in-order` | Play begins at the playlist's first track and goes on to its second, and the helper does not say that shuffle is on. |
-| `play-next` | A track above the playing one, put next, is the one that comes when the playing track ends. Music would not have gone on to that one by itself. |
+| `in-order` | Play begins at the playlist's first track and goes on to its second, and the helper does not say that shuffle is on. On a phone the order may pass over tracks and must not go back: Music does not play a track that is not ticked, nor one it has no file for, and the helper's list does not mark them. `-Order` says which way to judge. |
+| `play-next` | A track above the playing one, put next, is the one that comes when the playing track ends. Music would not have gone on to that one by itself. Where it can, the script takes a track that played earlier in the run, so one that Music can play. |
 | `transport` | Next brings another track, pause and play show in the helper's state, and back puts a track at its start. The results name them `next`, `pause`, `play` and `back`. |
 
 - **On a phone, everything from `search-play` on plays on the helper's Mac,** for some minutes. It puts a song and then a playlist of the library in the place of what Music had, and ends with Music paused. That is the owner's to ask for. `connects`, `search`, `playlists` and `playlist` play nothing and change nothing at the Mac.
@@ -303,7 +303,7 @@ Later that evening, by [the script](#tried-by-a-script), on the emulator of Andr
 - **With the stand-in's Music playing at the start:** the run stopped before it changed anything and left Music playing. A run of the checks that play nothing went through and left it playing. With `-EvenIfPlaying` every check ran and passed.
 - **With the build that says how to search first,** and the stand-in told that Apple does not know the helper: the Apple Music list read "Search Apple Music for songs or albums." and then the helper's sentence, in the colour of plain words, and took a tap. Every check passed, 13 of 13: the search for "blue" brought five songs within four seconds, and the first of them, tapped, played.
 - **After the stand-in was brought over to the helper's new answer,** `homeNotAllowed` with "Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.": `connects` and `search` passed, and the list said how to search first.
-- **With Play next tried after the plain Play:** 13 of 13. The first track of the playlist was put next while its second played, and it was the one that came when the second ended.
+- **With Play next tried after the plain Play:** 13 of 13. The first track of the playlist was put next while its second played, and it was the one that came when the second ended. The plain Play and Play next passed again judged as on a phone, with `-Order loose`.
 
 By the script on the phone, against the helper on the Hi-Fi Mac, on Dec 23. [The plan](../PLAN.md#the-app-tried-by-a-script) has each run with what it means:
 

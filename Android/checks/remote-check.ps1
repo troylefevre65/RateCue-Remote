@@ -33,6 +33,10 @@ param(
     [switch]$SleepAfter,
     # Runs also when Music is playing at the start. What it was playing is then lost.
     [switch]$EvenIfPlaying,
+    # How the plain Play is judged. "strict": the first track and then the second, as the stand-in's
+    # Music plays. "loose": the list's order with tracks passed over, as a Music does that cannot play
+    # every track of a real library. Loose on a phone and strict on an emulator, unless it is given.
+    [ValidateSet("", "strict", "loose")][string]$Order = "",
     # Keeps a picture of the Apple Music list as it stands before the search, beside the results.
     # On a phone its foot can name what plays, so it is not for the repository.
     [switch]$Shots
@@ -436,6 +440,9 @@ function Wait-Choice([string]$since, [string]$kind, [double]$seconds = 25) {
 $state = [ordered]@{ wasAwake = $true; playerAtStart = $null; playlistOpen = $false; rows = @(); stopped = $null }
 # Whether the run has changed what Music plays. Until it has, Music is left as it was found.
 $script:changed = $false
+# The tracks of the playlist that were seen to play in this run, by name, and kept nowhere else.
+$script:played = @()
+$loose = if ($Order) { $Order -eq "loose" } else { $onPhone }
 try {
     if ((& $adb @sel get-state 2>$null) -ne "device") { throw "STOP: the device is not there." }
     Start-Stream
@@ -593,7 +600,9 @@ try {
             else {
                 $word = Wait-ShuffleWord "on" 20
                 # Where it began is told and not judged: a shuffled playlist can begin at its first track.
-                $place = Get-Place (Read-Bar).Title $state.rows
+                $began = (Read-Bar).Title
+                $script:played += $began
+                $place = Get-Place $began $state.rows
                 $where = if ($place) { "it began at track $place of the playlist" } else { "it began at a track that is not among the $($state.rows.Count) on the playlist's first screen" }
                 if ($word -eq "on") { Add-Result "shuffle" "PASS" "accepted, plays, and the helper says Music's shuffle is on; $where" }
                 else { Add-Result "shuffle" "FAIL" "it plays, and in 20 s the helper did not say that Music's shuffle is on; $where" }
@@ -612,6 +621,7 @@ try {
         }
         $came = @($moves | Where-Object { $_.After })
         $names = @($moves[0].Before) + @($came | ForEach-Object { $_.After })
+        $script:played += $names
         if ($came.Count -eq 2 -and @($names | Select-Object -Unique).Count -eq 3) { Add-Result "goes-on" "PASS" "two tracks ended, and each time another track came by itself, after $($moves[0].Seconds) s and $($moves[1].Seconds) s: three different tracks in a row" }
         elseif ($came.Count -eq 2) { Add-Result "goes-on" "FAIL" "two tracks ended, and the first of the three came again as the third" }
         else { Add-Result "goes-on" "FAIL" "track $($came.Count + 1) was sent to its end, and the bar named no other track in $($moves[-1].Seconds) s: it played again, or Music stopped" }
@@ -635,15 +645,28 @@ try {
                 Start-Sleep -Seconds 5
                 $first = Read-Bar
                 $move = Send-ToTheEnd "BrowseActivity"
+                $script:played += @($first.Title, $move.After) | Where-Object { $_ }
                 $said = @()
-                $place = Get-Place $first.Title $rows
-                if ($place -ne 1) { $said += "it began at $(if ($place) { "track $place of the playlist" } else { "a track that is not on the playlist's first screen" }) and not at its first" }
-                $place = if ($move.After) { Get-Place $move.After $rows }
-                if (-not $move.After) { $said += "the bar named no other track when the first was sent to its end" }
-                elseif ($place -ne 2) { $said += "after it came $(if ($place) { "track $place" } else { "a track that is not on the first screen" }) and not the second" }
+                $from = Get-Place $first.Title $rows
+                $to = if ($move.After) { Get-Place $move.After $rows }
+                $shuffleSays = if ($word) { "says Music's shuffle is $word" } else { "has not said how Music's shuffle stands" }
                 if ($word -eq "on") { $said += "the helper still says that Music's shuffle is on" }
-                if ($said.Count -eq 0) { Add-Result "in-order" "PASS" "it began at the first track, went on to the second by itself, and the helper $(if ($word) { "says Music's shuffle is off" } else { "has not said how Music's shuffle stands" })" }
-                else { Add-Result "in-order" "FAIL" ($said -join "; ") }
+                if (-not $move.After) { $said += "the bar named no other track when the first was sent to its end" }
+                if ($loose) {
+                    # Music passes over a track that is not ticked and one it has no file for, and the helper's
+                    # list does not mark them, as the Hi-Fi Mac found on Dec 23, 2026. So in a real library the
+                    # order may skip. It must not go back.
+                    if (-not $from) { $said += "it began at a track that is not on the playlist's first screen" }
+                    elseif ($to -and $to -le $from) { $said += "it began at track $from and went back to track $to" }
+                    if ($said.Count -gt 0) { Add-Result "in-order" "FAIL" ($said -join "; ") }
+                    elseif (-not $to) { Add-Result "in-order" "SKIP" "it began at track $from and went on to a track below the first screen, so the order could not be judged; the helper $shuffleSays" }
+                    else { Add-Result "in-order" "PASS" "it began at track $from and went on to track $to by itself, in the list's order$(if ($from -ne 1 -or $to -ne $from + 1) { ', passing over what Music does not play' }); the helper $shuffleSays" }
+                } else {
+                    if ($from -ne 1) { $said += "it began at $(if ($from) { "track $from of the playlist" } else { "a track that is not on the playlist's first screen" }) and not at its first" }
+                    if ($move.After -and $to -ne 2) { $said += "after it came $(if ($to) { "track $to" } else { "a track that is not on the first screen" }) and not the second" }
+                    if ($said.Count -eq 0) { Add-Result "in-order" "PASS" "it began at the first track, went on to the second by itself, and the helper $shuffleSays" }
+                    else { Add-Result "in-order" "FAIL" ($said -join "; ") }
+                }
             }
         }
     }
@@ -660,7 +683,12 @@ try {
         $at = Get-Place $bar.Title $rows
         $pick = $null
         $how = "a track above the playing one"
-        if ($at -and $at -gt 1) { $pick = $rows[0..($at - 2)] | Where-Object { $_.Title -ne $bar.Title } | Select-Object -Last 1 }
+        if ($at -and $at -gt 1) {
+            $above = @($rows[0..($at - 2)] | Where-Object { $_.Title -ne $bar.Title })
+            # Best of all one that played earlier in the run: the helper's list does not say which tracks Music can play.
+            $pick = $above | Where-Object { $script:played -contains $_.Title } | Select-Object -Last 1
+            if ($pick) { $how = "a track above the playing one, which played earlier in the run" } else { $pick = $above | Select-Object -Last 1 }
+        }
         if (-not $pick) {
             # The playing track is the first on the screen, or is not on it. Then a track that is not the line after it.
             $pick = $rows | Where-Object { $_.Title -ne $bar.Title -and (-not $at -or (Get-Place $_.Title $rows) -gt $at + 1) } | Select-Object -Last 1
