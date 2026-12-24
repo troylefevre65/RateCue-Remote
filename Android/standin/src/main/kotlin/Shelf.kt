@@ -14,6 +14,10 @@ import java.text.Normalizer
  * relied on.
  */
 object Shelf {
+    /** The protocol's words for a track Music goes past. */
+    const val UNTICKED = "unticked"
+    const val NO_FILE = "noFile"
+
     /** `bitDepth` is null for a lossy stream, and `atmos` names such a stream as Dolby Atmos. */
     class Track(
         val trackId: Int,
@@ -51,6 +55,8 @@ object Shelf {
         val year: Int = 0,
         /** True for a track of an album Music holds as a compilation. */
         val compilation: Boolean = false,
+        /** Why Music goes past the track in a list, in the protocol's word: `unticked` or `noFile`. Null for a track it plays. */
+        val passedOver: String? = null,
     )
 
     class Playlist(val persistentId: String, val title: String, val tracks: List<Owned>)
@@ -147,11 +153,20 @@ object Shelf {
     /**
      * A made-up compilation, which Music lists as one album under "Various Artists". The genre of
      * its second track differs from the others' only in a capital, and is the same genre.
+     *
+     * Its second track is not ticked, and Music has no file for its third. Music goes past both
+     * when it plays a list they are in.
      */
     private val ownedCompilation = listOf(
         Owned(hex(0x5A3C_91E0_0000_5000), "Ferry Song", "Marlow Street Band", "Songs from the Quay", 204.0, 44_100, 16, genre = "Folk", trackNumber = 1, year = 2021, compilation = true),
-        Owned(hex(0x5A3C_91E0_0000_5001), "Night Crossing", "The Tin Lanterns", "Songs from the Quay", 251.0, 44_100, 16, genre = "folk", trackNumber = 2, year = 2021, compilation = true),
-        Owned(hex(0x5A3C_91E0_0000_5002), "Low Water", "Quay Lane Players", "Songs from the Quay", 187.0, 44_100, 16, genre = "Folk", trackNumber = 3, year = 2022, compilation = true),
+        Owned(
+            hex(0x5A3C_91E0_0000_5001), "Night Crossing", "The Tin Lanterns", "Songs from the Quay", 251.0, 44_100, 16,
+            genre = "folk", trackNumber = 2, year = 2021, compilation = true, passedOver = UNTICKED,
+        ),
+        Owned(
+            hex(0x5A3C_91E0_0000_5002), "Low Water", "Quay Lane Players", "Songs from the Quay", 187.0, 44_100, 16,
+            genre = "Folk", trackNumber = 3, year = 2022, compilation = true, passedOver = NO_FILE,
+        ),
     )
 
     /** A made-up recording that Music has no artist and no album for. */
@@ -188,8 +203,10 @@ object Shelf {
     }
 
     /**
-     * The last but one has no tracks: Music does not start playing one of those. The last has one
-     * track twice, so that a place in it is not the same as a track.
+     * The fourth has no tracks: Music does not start playing one of those. The fifth has one track
+     * twice, so that a place in it is not the same as a track. The last has two tracks that Music
+     * goes past, at its second and third places, so that played from its top it goes from its
+     * first place to its fourth.
      */
     val playlists = listOf(
         Playlist("00000000000000AB", "Evening", ownedKindOfBlue + ownedTimeOut),
@@ -198,6 +215,7 @@ object Shelf {
         Playlist("00000000000000AD", "From the Boathouse, Late in the Summer", ownedTape),
         Playlist("00000000000000AE", "Not Yet Filled", emptyList()),
         Playlist("00000000000000AF", "Twice Over", listOf(ownedTape[0], ownedCompilation[0], ownedTape[0], ownedNameless)),
+        Playlist("00000000000000B0", "Along the Quay", ownedCompilation + ownedTape),
     )
 
     /**

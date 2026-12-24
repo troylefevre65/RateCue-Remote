@@ -189,6 +189,7 @@ internal class Index(tracks: List<Shelf.Owned>) {
         if (track.trackNumber > 0) put("trackNumber", track.trackNumber)
         if (track.discNumber > 0) put("discNumber", track.discNumber)
         put("duration", track.duration)
+        track.passedOver?.let { put("passedOver", it) }
         put("item", buildJsonObject {
             put("source", "library")
             put("libraryId", track.persistentId)

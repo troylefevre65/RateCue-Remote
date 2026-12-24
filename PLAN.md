@@ -806,7 +806,7 @@ On the phone against the helper on the Hi-Fi Mac, 19:55:53 to 20:01:38 on Dec 23
 
 - **9 of 11.** The helper said version 0.2.0 and commit `956178e`.
 - **Music was playing when the run began.** The run put the first playlist of the list in its place and left Music paused. The script had not looked. It does now, and stops before it changes anything while Music plays.
-- **Play next was taken, and is not shown to work.** `playNext` was sent at 19:58:22 and taken at 19:58:25, and when the playing track was sent to its end the track put next was the one that came. The script had put the last track of the screen next, and did not make sure that Music was not going on to that track anyway. The Hi-Fi Mac's trials of that evening have Play Next for a playlist's track answered `ok` with nothing put next, twice of two. So the script's pass is as likely a chance.
+- **Play next was taken, and is not shown to work.** `playNext` was sent at 19:58:22 and taken at 19:58:25, and when the playing track was sent to its end the track put next was the one that came. The script had put the last track of the screen next, and did not make sure that Music was not going on to that track anyway. The Hi-Fi Mac's trials of that evening have Play Next for a playlist's track answered `ok` with nothing put next, twice of two. So the script's pass is as likely a chance. **Seen since, on Dec 24:** the owner chose Play next at the phone, and by the Hi-Fi Mac's report on pull request 48 Music's log has `queue playNext=1` at 09:43:03.780 and one item put after the playing one at 09:43:03.960. That is the first Play next from the phone seen in Music's log. Which kind of track it was for is not known. The owner also had a playlist play shuffled at 09:45:51, and Music went on to another track by itself at 09:46:53. Both were through the helper of commit `28e0ea6` and the app's build of Dec 23.
 - **A track that ends goes on to another:** twice between 19:56:48 and 19:57:50, three different tracks in a row. Music's repeat was off, so this is not the helper ending a repeat of one track.
 - **Shuffle failed its check.** `playShuffled` was sent at 19:56:37.224 and taken 35 milliseconds later, and the helper said the playlist was playing at 19:56:39.665. From then until 19:56:47 the app's log was read every 0.7 seconds, and it has no line of the helper saying that Music's shuffle is on. At the start of the run the helper had said it off.
 - **What the helper said of shuffle in the next minute is not known.** The run kept no line of the app's between 19:57:03 and 19:57:48: the phone's log is short, and the script read it between other things. At 19:57:48.171 the app wrote that the helper says shuffle off and repeat off. It writes either only when what the helper says has changed, so in those 45 seconds the helper said something else of both. No `play` was sent in that time. By [the protocol](PROTOCOL.md) `music.shuffle` is true after a playlist played shuffled until the next `play`. The helper's own log for 19:56:37 to 19:57:48 would say what it sent.
@@ -825,9 +825,29 @@ Not done:
 
 - **The checks that play, on the phone, since the script was mended.** They play on the Hi-Fi for some minutes and are the owner's to ask for, at a time when no other session drives that Music. `search-play` among them has not met the real helper: the owner chose songs found by a search on Dec 22, and the script has not.
 - **One command for the emulator's side.** The stand-in and the emulator are started by hand, and the emulator is paired by hand once.
-- **Tracks that a tap cannot play, shown like any other.** By the Hi-Fi Mac's report of Dec 23, four of the first six tracks of one playlist are such. The app can dim them once the helper's list says which they are.
+- **Tracks that a tap cannot play, shown like any other.** By the Hi-Fi Mac's report of Dec 23, four of the first six tracks of one playlist are such. The app can dim them once the helper's list says which they are. **Built since,** on Dec 24: [the tracks Music goes past](#the-tracks-music-goes-past-in-the-app).
 - **A track of a playlist, tapped, plays alone, and Music stops after it,** by the same report, which the owner heard that evening. That is in how the helper has Music play it, and the app sends the same choice as before.
 - **The emulator of Android 17,** the phone on its side and the light look.
+
+#### The tracks Music goes past, in the app
+
+The helper's lists say since Dec 24, 2026 which tracks Music goes past, with [`passedOver`](PROTOCOL.md#the-library), and the helper refuses one that Music has no file for. The app's half was built the same day, on the PC:
+
+- **A track that is not ticked** is dimmed and says "Not ticked: a list goes past it." where its artist would be. A tap sends it like any other, and so does Play next.
+- **A track Music has no file for** is dimmed, says "Music has no file for it.", and is not to be tapped. The helper would answer a tap in words and send Music nothing, to play and to play next.
+- **A word in that field that this build does not know** is passed over, and the track is shown like any other. So is every track of a helper built before that day.
+- **The stand-in has two such tracks,** in its library and in a sixth playlist, at its second and third places. Its Music goes past both when it plays a list, it refuses the one with no file in the helper's words, and it plays the one not ticked when that is chosen by itself. The last was not tried at a Mac.
+- **Checked on the PC:** the build with 204 tests and no failure, and lint with no issues. The tests read the protocol's two new examples, and put the stand-in's playlist through the app's link: played from its top it went from its first place to its fourth.
+- **Seen on the emulator of Android 6 against the stand-in:** the two lines dimmed, each with its words, and the mark for Play next on the one and not on the other. A tap on the track with no file sent nothing. A tap on the one not ticked played it. [The script](#the-app-tried-by-a-script) passed 13 of 13 with this build.
+
+Not done:
+
+- **Any of it against the helper.** The helper on the Hi-Fi Mac on the morning of Dec 24 was the one of Dec 23, which marks no track. The build is not on the phone.
+- **The artist of such a track,** which its line does not show: the reason stands where the artist would.
+- **The script reading the marks.** On a phone it could then hold a plain Play to the order of the tracks that are not marked, where it now takes any later track for the next.
+- **The stand-in playing a playlist's track by itself.** By the protocol since Dec 24, the helper plays the playlist on from its first track, and a track further down by itself. The stand-in's Music goes on down the playlist from any track.
+- **A playlist of nothing but such tracks.** Its buttons are offered, and the helper's answer is then the one to say that nothing plays.
+- **TalkBack.** The reason is read with the line, and nobody has listened.
 
 #### Apple Music's Home
 

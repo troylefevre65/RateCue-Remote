@@ -14,6 +14,7 @@ import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.PairingLink
+import org.ratecue.remote.core.PassedOver
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayStage
 import org.ratecue.remote.core.Player
@@ -502,7 +503,10 @@ class LinkTests {
 
         val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
         assertEquals(
-            listOf("Evening" to 12, "Sunday Morning" to 7, "From the Boathouse, Late in the Summer" to 2, "Not Yet Filled" to 0, "Twice Over" to 4),
+            listOf(
+                "Evening" to 12, "Sunday Morning" to 7, "From the Boathouse, Late in the Summer" to 2, "Not Yet Filled" to 0, "Twice Over" to 4,
+                "Along the Quay" to 5,
+            ),
             playlists.map { it.title to it.trackCount },
         )
         assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })
@@ -740,6 +744,65 @@ class LinkTests {
         assertFalse(gone.error.unknownRequest)
         // The playlist with nothing in it is listed as that.
         assertEquals(listOf(0, 0), listed(playlists[3].item).page.let { listOf(it.lines.size, it.total) })
+    }
+
+    @Test
+    fun aTrackMusicGoesPastIsMarkedInEveryListAndOneWithNoFileIsRefusedInWords() {
+        val helper = helper()
+        val remote = connected(helper)
+        val noFileWords = "Music has no file for that track, and does not play it. Nothing was sent to Music."
+        fun next() {
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+
+        // In a playlist: its second place is not ticked, and Music has no file for its third.
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val quay = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(playlists[5].item, 0, 100))).reply.playlist)
+        assertEquals("Along the Quay", quay.title)
+        val lines = quay.page.lines
+        assertEquals(listOf("Ferry Song", "Night Crossing", "Low Water", "Evening Rain", "First Light"), lines.map { it.title })
+        assertEquals(listOf(null, PassedOver.Unticked, PassedOver.NoFile, null, null), lines.map { it.passedOver })
+        assertEquals(listOf(true, true, false, true, true), lines.map { it.playable })
+        assertEquals(listOf(null, Says.UNTICKED, null, null, null), lines.map(Says::goesPast))
+        assertEquals(Says.NO_FILE, Says.unplayable(lines[2]))
+
+        // In a list of the library and in a search of it, the same two and no other.
+        val songs = remote.library(LibraryList.Songs).lines
+        assertEquals(
+            mapOf("Night Crossing" to PassedOver.Unticked, "Low Water" to PassedOver.NoFile),
+            songs.filter { it.passedOver != null }.associate { it.title to it.passedOver },
+        )
+        val found = remote.search("low water", SearchScope.Library).single()
+        assertEquals(PassedOver.NoFile, found.passedOver)
+        assertNull(remote.search("ferry song", SearchScope.Library).single().passedOver)
+        // What is in no list of the listener's has no such mark.
+        assertTrue(remote.search("blue").all { it.passedOver == null })
+
+        // Played from its top, the playlist goes from its first place to its fourth.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[5].item).map { it.stage })
+        remote.await("the playlist's first track should be playing") { remote.state?.track?.title == "Ferry Song" }
+        next()
+        remote.await("Music should go past the two it does not play") { remote.state?.track?.title == "Evening Rain" }
+
+        // A track with no file is not sent to Music, to play or to play next. The failure is the only event, and what played goes on.
+        for (item in listOf(lines[2].item, found.item)) {
+            val refused = remote.play(item).single()
+            assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, noFileWords), listOf(refused.stage, refused.reason, refused.message))
+            val notNext = assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(item))).error
+            assertEquals(listOf(Errors.PLAY_FAILED, noFileWords), listOf(notNext.code, notNext.message))
+            assertEquals(noFileWords, Says.notNext(notNext))
+        }
+        assertEquals("Evening Rain", remote.state?.track?.title)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // A track that is not ticked is sent like any other when it is chosen by itself, and can be put next.
+        assertEquals(PlayStage.Playing, remote.play(lines[1].item).last().stage)
+        remote.await("the chosen track should be playing") { remote.state?.track?.title == "Night Crossing" }
+        next()
+        remote.await("what follows it is the next track Music plays") { remote.state?.track?.title == "Evening Rain" }
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(lines[1].item)))
+        next()
+        remote.await("the track put next should be playing") { remote.state?.track?.title == "Night Crossing" }
     }
 
     @Test
