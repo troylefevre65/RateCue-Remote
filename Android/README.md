@@ -398,6 +398,14 @@ Artists, the library searched in groups, and the letters, on the emulator of And
 - **With the stand-in as a helper built before these,** the list had no letters and its whole width, the library's search showed its songs with no group named, and artists in Apple Music read "The helper on the Mac does not find artists yet. It finds songs and albums.", in the colour of plain words.
 - **[The script](#tried-by-a-script) passed, 14 checks of 14,** with its new check for artists.
 
+On the phone against the helper on the Hi-Fi Mac, from 12:19 to 12:20 on Dec 24, 2026, by [the script](#tried-by-a-script) with its three checks that play nothing, at the owner's word. The phone had the build of 12:15, and the helper was 0.3.0:
+
+- **It connected,** and Settings had the helper's version, 0.3.0, and its commit, `b29e0c9`.
+- **A search of Apple Music for a word brought songs** to the first screen within 6 s. Before it the list said how to search, in plain words: the helper gave no Home, as `homeNotAllowed`.
+- **Artists by the same word came within 2 s,** five on the first screen, and the first opened on 26 albums. It is the first time a handset asked the helper for artists, and for an artist's albums.
+- **Nothing was chosen and nothing played.** By the helper's state, Music was at the end as it was found.
+- **No fault of the app's in its log.** Its only refusals were of Home.
+
 224 tests pass: 171 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the picture and the colour taken from it, 48 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
@@ -413,7 +421,8 @@ Not tried yet:
 - **The tracks Music goes past, against a helper that marks them, and on the phone.** The app marks them since Dec 24, 2026. On the emulator of Android 6 against the stand-in that day, the two such lines of its sixth playlist were dimmed, each with its words, a tap on the one with no file sent nothing, a tap on the one not ticked played it, and the playlist played from its top began at its first track. That build is on the phone since 10:06 on Dec 24, put there at the owner's word with the phone asleep and nothing tapped. The helper that marks tracks is on the Hi-Fi Mac since 10:25 that day. The phone has not been looked at with the two together.
 - **The marks for shuffle and repeat against the real helper.** Now Playing has them since Dec 24, 2026, and they have met the stand-in alone. The phone has them since 12:15 that day, and what a tap on either does there has not been read. The helper has taken `shuffle` and `repeat` from its own trials and from no handset. What Music does when shuffle is turned on while an album or a single track plays is not known.
 - **The new bar, the ground's colour, the sweep and the lists along the foot, on the phone.** They were seen on the emulator of Android 6. The phone has them since 12:15 on Dec 24, 2026, and has not been looked at with them.
-- **Artists, the library searched in groups, and the letters, on the phone and against the real helper.** The helper has them since Dec 24, 2026. The phone has the build with them since 12:15 that day, put there at the owner's word over USB with nothing tapped. The package on the phone was compared with the built one, and they are the same. The two have not been seen together: of helpers, the app with these has met the stand-in alone. A touch on a letter with the phone on its side was not tried either, nor the letters with the screen read out.
+- **The library searched in groups, and the letters, on the phone and against the real helper.** The helper has them since Dec 24, 2026. The phone has the build with them since 12:15 that day, put there at the owner's word over USB with nothing tapped. The package on the phone was compared with the built one, and they are the same. Artists in Apple Music were seen there at 12:20, as above. The library's search and a list with its letters were not asked for in that run.
+- **An album opened from an artist's albums, and "More by this artist", on the phone.** The script opens an artist and goes back. A touch on a letter with the phone on its side was not tried either, nor the letters with the screen read out.
 - **The ground's colour on Android 17,** where the app is drawn under the system's bars.
 - **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.

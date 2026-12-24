@@ -597,6 +597,7 @@ What it says the helper would send or take is a proposal. The protocol and the s
 - **The example requests** are in `Protocol/fixtures/requests.json`: `searchCatalogArtists`, `artist`, `searchLibraryAlbums` and `searchLibraryArtists`, with the ids 35 to 38. The helper's test that reads every example request was not run at the PC.
 - **Checked:** the app's 224 tests, 13 of them new, and the lint. On the emulator of Android 6 each was seen against the stand-in, and against the stand-in acting as a helper built before that day. The script that tries the app has a check for artists, which plays nothing, and passed 14 checks of 14.
 - **Not seen:** any of it on a phone, or against the real helper. The phone has the build since 12:15 on Dec 24, 2026, put there at the owner's word over USB with nothing tapped.
+- **Seen since, at 12:20 that day:** artists in a search of Apple Music, and an artist opened on its albums, on the phone against helper 0.3.0 on the Hi-Fi Mac, by the script's three checks that play nothing, at the owner's word. Five artists came within 2 s and the first opened on 26 albums. The library's search in groups and the letters are still to be seen there.
 
 #### For M6, from the helper: the library's lists
 
