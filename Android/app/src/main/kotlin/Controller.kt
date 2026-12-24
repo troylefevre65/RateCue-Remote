@@ -11,6 +11,7 @@ import android.net.NetworkRequest
 import android.util.Base64
 import android.util.Log
 import org.ratecue.remote.core.AlbumListing
+import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -173,6 +174,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     private var whereabouts: Whereabouts? = pairing?.let { Whereabouts(it.certificate, it.host, it.port) }
     private val line = HelperLine(::endpoint, timer::post)
+    /** The covers of a list's lines, which the helper names and gives by name. The screens that show lists put them in. */
+    val covers = Covers(context, timer, { link is Link.Connected }, ::askForCover).also { it.of(pairing?.certificate?.hex) }
+
     private val session = Session(line, timer, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", this)
 
     var link: Link = Link.Idle
@@ -401,6 +405,7 @@ class Controller(private val context: Context) : Session.Listener {
     fun keep(made: Vault.Pairing): Boolean {
         if (!vault.keep(made)) return false
         pairing = made
+        covers.of(made.certificate.hex)
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
         // What was found at another helper is not this one's to play.
         putAwayTheLibrary()
@@ -414,6 +419,7 @@ class Controller(private val context: Context) : Session.Listener {
         session.stop()
         vault.forget()
         pairing = null
+        covers.of(null)
         whereabouts = null
         address = null
         putAwayTheLibrary()
@@ -1136,6 +1142,7 @@ class Controller(private val context: Context) : Session.Listener {
             }
             note { "link: the helper's version is ${link.helperVersion.ifBlank { "not said" }}, its commit ${link.helperCommit ?: "not said"}" }
             pictures.anew()
+            covers.anew()
             // The address that answered as the helper is the one to start from next time.
             val reached = whereabouts?.reached()
             val paired = pairing
@@ -1237,6 +1244,38 @@ class Controller(private val context: Context) : Session.Listener {
                 lastPicture = picture
                 tell()
             }
+        }
+    }
+
+    /**
+     * Asks the helper for the cover of a list's line, by the name the line gave. [CoverWatch] says
+     * when to. The log has how many bytes came and how long it took, and the name, which is the
+     * helper's and not a title.
+     */
+    private fun askForCover(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came) -> Unit) {
+        val began = timer.tick()
+        session.request(Request.Artwork(of.name, of.size)) { outcome ->
+            val bytes = try {
+                (outcome as? Outcome.Done)?.reply?.artworkData?.let { Base64.decode(it, Base64.DEFAULT) }
+            } catch (_: Exception) {
+                null
+            }
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> if (bytes == null) "nothing that is a picture" else "${bytes.size} bytes"
+                    is Outcome.Refused -> "refused, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                }
+                "cover: ${of.name} at ${of.size}: $came, after ${timer.tick() - began} ms"
+            }
+            answered(
+                bytes,
+                when {
+                    bytes != null -> CoverWatch.Came.PICTURE
+                    outcome is Outcome.Lost -> CoverWatch.Came.LOST
+                    else -> CoverWatch.Came.NONE
+                },
+            )
         }
     }
 

@@ -57,6 +57,12 @@ data class Entry(
     val streamable: Boolean = true,
     /** Set for a track of the library or of a playlist that Music goes past when it plays the list. */
     val passedOver: PassedOver? = null,
+    /**
+     * The helper's name for the line's cover, which `artwork` gives by that name. A song and an
+     * album of Apple Music's catalog have one, from a helper built since Dec 24, 2026, and an
+     * album's tracks have the album's. It is handed back unchanged.
+     */
+    val artwork: String? = null,
     val item: ItemReference,
 ) {
     /**
@@ -103,9 +109,15 @@ data class Entry(
                 duration = fields.number("duration")?.takeIf { it > 0 },
                 streamable = fields.flag("streamable") ?: true,
                 passedOver = PassedOver.of(fields.text("passedOver")),
+                artwork = coverName(fields),
                 item = ItemReference(item),
             )
         }
+
+        /** The name of a cover, where one is given that can be handed back: not empty, and not longer than a name is. */
+        internal fun coverName(fields: JsonObject): String? = fields.text("artwork")?.takeIf { it.isNotBlank() && it.length <= LONGEST_NAME }
+
+        private const val LONGEST_NAME = 200
 
         /** Reads a list of lines, leaving out what cannot be read. Null when there is no list. */
         internal fun list(fields: JsonObject, key: String): List<Entry>? =
@@ -113,8 +125,11 @@ data class Entry(
     }
 }
 
-/** An album as the helper lists it: its names, the reference that plays it from the top, and its tracks in order. */
-data class AlbumListing(val title: String, val artist: String, val item: ItemReference, val tracks: List<Entry>) {
+/**
+ * An album as the helper lists it: its names, the reference that plays it from the top, and its
+ * tracks in order. `artwork` is the helper's name for its cover, as a line has one.
+ */
+data class AlbumListing(val title: String, val artist: String, val item: ItemReference, val tracks: List<Entry>, val artwork: String? = null) {
     /** True when the album has tracks on more than one disc, and a track's number alone does not place it. */
     val discs: Boolean get() = tracks.mapNotNull { it.discNumber }.distinct().size > 1
 
@@ -126,6 +141,7 @@ data class AlbumListing(val title: String, val artist: String, val item: ItemRef
                 artist = fields.text("artist").orEmpty(),
                 item = ItemReference(item),
                 tracks = Entry.list(fields, "tracks").orEmpty(),
+                artwork = Entry.coverName(fields),
             )
         }
     }

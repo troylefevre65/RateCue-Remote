@@ -103,7 +103,7 @@ class BrowseActivity : Activity(), Controller.Watcher {
         list = findViewById(R.id.list)
         strip = findViewById(R.id.letters)
         ways = SongChoices(this)
-        adapter = EntryAdapter(this) { ways.offer(it) }
+        adapter = EntryAdapter(this, controller.covers) { ways.offer(it) }
         list.adapter = adapter
         note.text = Says.PLAYS_ALONE
         // A letter whose lines have come is gone to under the finger. Any other is asked for when the finger is lifted, and not at every letter it passes.

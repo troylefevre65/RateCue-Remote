@@ -49,6 +49,34 @@ object Pictures {
         return bytes.toByteArray()
     }
 
+    /**
+     * A made-up cover for an album of the catalog, as a line of a list has one: a color for the
+     * album, the first letters of its title, and the words. It is not the album's artwork.
+     */
+    fun albumCover(albumId: Int, title: String, artist: String, size: Int): ByteArray {
+        val side = size.coerceIn(16, 600)
+        val image = BufferedImage(side, side, BufferedImage.TYPE_INT_RGB)
+        val pen = image.createGraphics()
+        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        pen.color = Color(colors[Math.floorMod(albumId, colors.size)])
+        pen.fillRect(0, 0, side, side)
+        pen.color = Color(255, 255, 255, 40)
+        pen.fillOval(side / 3, -side / 4, side, side)
+        pen.color = Color.WHITE
+        pen.font = Font(Font.SANS_SERIF, Font.BOLD, side * 2 / 5)
+        val letters = title.split(' ', '/').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }
+        pen.drawString(letters, side / 12, side * 11 / 20)
+        pen.font = Font(Font.SANS_SERIF, Font.BOLD, maxOf(8, side / 14))
+        pen.drawString(title, side / 12, side * 3 / 4)
+        pen.font = Font(Font.SANS_SERIF, Font.PLAIN, maxOf(7, side / 20))
+        pen.drawString(artist, side / 12, side * 3 / 4 + side / 10)
+        pen.dispose()
+        val bytes = ByteArrayOutputStream()
+        ImageIO.write(image, "jpg", bytes)
+        return bytes.toByteArray()
+    }
+
     /** Writes `text` as a QR code to a PNG file, with a quiet border, black on white. */
     fun writeQRCode(text: String, to: File, scale: Int = 8) {
         val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4)

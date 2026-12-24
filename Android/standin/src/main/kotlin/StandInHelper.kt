@@ -68,6 +68,9 @@ class StandInHelper(
 
     private class Client(val socket: WebSocket) {
         var handset: Handset? = null
+
+        /** When each of its last requests came, on a clock that never jumps, for the most a connection may send. */
+        val came = ArrayDeque<Long>()
     }
 
     /** What a handset handed back to be played or listed, read as the helper reads it. */
@@ -155,6 +158,20 @@ class StandInHelper(
      */
     @Volatile
     var knowsArtists = true
+
+    /**
+     * False to answer as a helper built before the covers of a list's lines, later on Dec 24, 2026:
+     * a line of the catalog then names no cover, and `artwork` has no picture for such a name.
+     */
+    @Volatile
+    var knowsCovers = true
+
+    /**
+     * The most requests one connection may send in two seconds, as the helper has it. A test that
+     * asks faster than a handset does sets it higher.
+     */
+    @Volatile
+    var mostRequests = MOST_REQUESTS
 
     /**
      * The commit this helper says it was built from, in its answer to `hello`. Null to answer as a
@@ -414,6 +431,16 @@ class StandInHelper(
         }
         val id = fields?.whole("id")
         val type = fields?.text("type")
+        // Forty requests in two seconds at most from one connection, as the helper has it. One that sends more is told so and closed.
+        val now = System.nanoTime() / 1_000_000
+        while (client.came.isNotEmpty() && now - client.came.first() >= 2_000) client.came.removeFirst()
+        client.came.addLast(now)
+        if (client.came.size > mostRequests) {
+            log("A handset sent more than $mostRequests requests in two seconds, and its connection is closed.")
+            fail(client, id, "badRequest", "More than $mostRequests requests in two seconds.")
+            drop(client, after = 0)
+            return
+        }
         val unreadable = when {
             fields == null -> "The message is not a JSON object."
             id == null -> "The request has no id."
@@ -547,8 +574,24 @@ class StandInHelper(
             "artwork" -> {
                 val size = fields.whole("size")
                 val index = world.index
-                if (fields.text("ref") == null || size == null || size < 1) {
+                val ref = fields.text("ref")
+                if (ref == null || size == null || size < 1) {
                     fail(client, id, "badRequest", "artwork needs a ref and a size.")
+                } else if (ref.startsWith(COVER)) {
+                    // The cover of a line of a list, by the name the line gave. Music is asked nothing, and nothing need play.
+                    val album = ref.removePrefix(COVER).toIntOrNull()?.let(Shelf::album)
+                    if (!knowsCovers || album == null || album.albumId in Shelf.noCoverAtTheHost) {
+                        log("A handset asked for the cover $ref, and there is none to give.")
+                        fail(client, id, "badRequest", "There is no picture for that.")
+                    } else {
+                        val side = size.coerceIn(32, Wire.LARGEST_ARTWORK)
+                        log("A handset asked for the cover of \"${album.title}\" at $side pixels.")
+                        val picture = Pictures.albumCover(album.albumId, album.title, album.artist, side)
+                        reply(client, id) {
+                            put("mime", "image/jpeg")
+                            put("data", Base64.getEncoder().encodeToString(picture))
+                        }
+                    }
                 } else if (index == null || fields.text("ref") != world.artworkRef() || !world.hasPictures) {
                     fail(client, id, "badRequest", "There is no picture for that.")
                 } else {
@@ -1051,12 +1094,21 @@ class StandInHelper(
         put("discNumber", track.disc)
         put("duration", track.duration)
         if (!track.streamable) put("streamable", false)
+        // A track has its album's name for the cover, so that an album's screen asks for one picture.
+        cover(album)?.let { put("artwork", it) }
         put("item", buildJsonObject {
             put("source", "catalog")
             put("albumId", album.albumId)
             put("trackId", track.trackId)
         })
     }
+
+    /**
+     * The name of an album's cover, which `artwork` gives by that name. None from a helper built
+     * before the covers, and none for the album the stand-in says the search service gave no cover
+     * for.
+     */
+    private fun cover(album: Shelf.Album): String? = if (knowsCovers && album.albumId !in Shelf.noCoverNamed) "$COVER${album.albumId}" else null
 
     private fun line(artist: Shelf.Artist) = buildJsonObject {
         put("kind", "artist")
@@ -1074,6 +1126,7 @@ class StandInHelper(
         put("title", album.title)
         put("artist", album.artist)
         put("trackCount", album.tracks.size)
+        cover(album)?.let { put("artwork", it) }
         put("item", reference(album))
     }
 
@@ -1130,6 +1183,7 @@ class StandInHelper(
     private fun listing(album: Shelf.Album) = buildJsonObject {
         put("title", album.title)
         put("artist", album.artist)
+        cover(album)?.let { put("artwork", it) }
         put("item", reference(album))
         put("tracks", buildJsonArray { for (track in album.tracks) add(line(album, track)) })
     }
@@ -1431,6 +1485,12 @@ class StandInHelper(
         const val PAIRING_LASTS = 120_000L
         const val MOST_WRONG_TRIES = 5
         const val MOST_HANDSETS = 16
+
+        /** The most requests one connection may send in two seconds. */
+        const val MOST_REQUESTS = 40
+
+        /** What the name of an album's cover begins with. The album's number follows. */
+        const val COVER = "cover-"
         const val MOST_CLIENTS = 8
         const val MOST_STRANGERS = 4
         const val HELLO_WITHIN = 5_000L

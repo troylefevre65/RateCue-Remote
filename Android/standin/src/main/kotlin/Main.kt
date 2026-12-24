@@ -52,11 +52,12 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer  answer as a helper built before the library's
-                    lists, as one built with them and with neither Shuffle nor Play next, as one
-                    with Shuffle and without Play next, as one with both and without Home, as one
-                    with Home that does not look at Music's repeat, or as one with everything.
-                    Only the last says which commit it was built from
+  helper older|lists|shuffles|next|home|newer|artists|covers  answer as a helper built before
+                    the library's lists, as one built with them and with neither Shuffle nor Play
+                    next, as one with Shuffle and without Play next, as one with both and without
+                    Home, as one with Home that does not look at Music's repeat, as one that looks
+                    at it and finds no artists, as one that finds artists and names no covers, or
+                    as one with everything. The last three say which commit they were built from
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
@@ -220,6 +221,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -230,6 +232,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -240,6 +243,7 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -250,6 +254,7 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -260,6 +265,7 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = null
                     }
@@ -270,6 +276,7 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -280,10 +287,22 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
                         helper.knowsArtists = true
+                        helper.knowsCovers = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer or artists.")
+                    // The helper since later that day: a line of the catalog names its cover, and the cover comes by that name.
+                    "covers" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists or covers.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")

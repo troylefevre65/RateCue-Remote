@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
@@ -75,6 +76,8 @@ class LinkTests {
     ): StandInHelper {
         val helper = StandInHelper(identity, "Hi-Fi Mac", clock, handsets)
         helper.lag = 20
+        // These tests ask faster than a handset does. The one that tries the most a connection may send sets it back.
+        helper.mostRequests = 10_000
         helper.pace = 30
         helper.log = { line -> said.add(line) }
         helper.start(port)
@@ -418,6 +421,76 @@ class LinkTests {
         val none = assertIs<Outcome.Refused>(remote.ask(Request.Artist(unknown)))
         assertEquals(listOf(Errors.BAD_REQUEST, "Apple Music has no such artist."), listOf(none.error.code, none.error.message))
         assertFalse(none.error.unknownRequest)
+    }
+
+    @Test
+    fun aLineOfTheCatalogNamesItsCoverAndTheCoverComesByThatName() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val albums = remote.search("miles davis", kind = SearchKind.Albums)
+        assertEquals(listOf("Kind of Blue", "Bitches Brew"), albums.map { it.title })
+        val named = assertNotNull(albums[0].artwork)
+        // A song has its album's name for the cover, and so have the album itself and every track it lists.
+        assertEquals(named, remote.search("so what").first { it.album == "Kind of Blue" }.artwork)
+        val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(albums[0].item))).reply.album)
+        assertEquals(named, listing.artwork)
+        assertTrue(listing.tracks.isNotEmpty() && listing.tracks.all { it.artwork == named })
+        // The albums an artist is listed with name theirs as a search does.
+        val miles = remote.search("miles", kind = SearchKind.Artists).single()
+        assertEquals(albums, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artist(miles.item))).reply.artist).albums)
+        // An artist has none, and nothing of the library has.
+        assertNull(miles.artwork)
+        assertTrue(remote.search("blue", SearchScope.Library).all { it.artwork == null })
+        assertTrue(remote.library(LibraryList.Albums).lines.all { it.artwork == null })
+
+        // The cover comes by the name, which is not the playing track's: a JPEG, and a larger one when a larger one is asked for.
+        assertNotEquals(named, remote.state?.track?.artwork)
+        val small = assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, CoverWatch.LINE))).reply
+        assertEquals("image/jpeg", small.artworkMime)
+        val bytes = java.util.Base64.getDecoder().decode(assertNotNull(small.artworkData))
+        assertEquals(listOf(0xFF, 0xD8), bytes.take(2).map { it.toInt() and 0xFF })
+        val large = java.util.Base64.getDecoder().decode(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, 600))).reply.artworkData))
+        assertTrue(large.size > bytes.size)
+
+        // The album the search service gave no cover for names none.
+        assertNull(remote.search("getz", kind = SearchKind.Albums).single().artwork)
+        // One whose cover the host does not give names it, and the asking is refused in the helper's words.
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.Artwork(assertNotNull(albums[1].artwork), CoverWatch.LINE)))
+        assertEquals(listOf(Errors.BAD_REQUEST, "There is no picture for that."), listOf(refused.error.code, refused.error.message))
+        // A name no album has is refused the same way.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Artwork("cover-7", CoverWatch.LINE))).error.code)
+
+        // A helper built before the covers names none, and has no picture for such a name.
+        helper.knowsCovers = false
+        // Another word than before: the stand-in answers a search it has just made from what it found then.
+        assertEquals(listOf(null), remote.search("kind of blue", kind = SearchKind.Albums).map { it.artwork })
+        assertNull(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(albums[0].item))).reply.album).artwork)
+        assertIs<Outcome.Refused>(remote.ask(Request.Artwork(named, CoverWatch.LINE)))
+    }
+
+    @Test
+    fun aConnectionThatSendsMoreThanFortyRequestsInTwoSecondsIsClosed() {
+        val helper = helper()
+        helper.mostRequests = StandInHelper.MOST_REQUESTS
+        val remote = connected(helper)
+
+        // Asked as fast as the answers come, which is what a list would do if it asked for all its covers at once.
+        var asked = 0
+        var ended: Outcome? = null
+        while (ended == null && asked < 60) {
+            val outcome = remote.ask(Request.State)
+            asked += 1
+            if (outcome !is Outcome.Done) ended = outcome
+        }
+        // Saying hello counted too, so the one too many comes a little before the forty-first of these.
+        assertTrue(asked in 30..StandInHelper.MOST_REQUESTS + 1, "asked $asked")
+        val refused = ended as? Outcome.Refused
+        if (refused != null) assertEquals(Errors.BAD_REQUEST, refused.error.code) else assertIs<Outcome.Lost>(ended)
+        // The connection was closed: the remote stopped being connected after it had been.
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (System.nanoTime() < deadline && remote.links.dropWhile { it !is Link.Connected }.drop(1).isEmpty()) Thread.sleep(10)
+        assertTrue(remote.links.dropWhile { it !is Link.Connected }.drop(1).isNotEmpty())
     }
 
     @Test
