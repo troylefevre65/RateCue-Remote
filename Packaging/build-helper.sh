@@ -33,7 +33,10 @@ cp "$bin/ratecue-remote-helper" "$bin/remotectl" "$app/Contents/MacOS/"
 cp LICENSE NOTICE "$app/Contents/Resources/"
 # The commit this is built from, which the helper gives with `status`. Every build of a version says
 # that version, and this is what tells one from another. "-dirty" is added for a tree with changes.
-commit=$(git describe --always --dirty --abbrev=7 2>/dev/null || true)
+commit=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
+if [ -n "$commit" ] && [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    commit="$commit-dirty"
+fi
 if [ -n "$commit" ]; then
     plutil -insert RateCueRemoteCommit -string "$commit" "$app/Contents/Info.plist"
 fi
