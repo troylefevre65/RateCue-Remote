@@ -81,10 +81,10 @@ The first message on a connection is `hello`, with the token from pairing. A con
 
 ```json
 {"type": "hello", "id": 1, "token": "…", "protocol": 0, "app": "0.1.0 (1)"}
-{"id": 1, "ok": true, "helper": "0.2.0", "commit": "28e0ea6", "protocols": [0], "state": { … }}
+{"id": 1, "ok": true, "helper": "0.3.0", "commit": "1a2b3c4", "protocols": [0], "state": { … }}
 ```
 
-`helper` is the helper's version, and `commit` the commit its build was made from, absent when the build did not say. Every build of a version says that version, so the commit is what tells one build from the next. A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
+`helper` is the helper's version, and `commit` the commit its build was made from, absent when the build did not say. Since Dec 24, 2026 each released helper has a version of its own, the next after the release before it, so the version tells one release from the next. Every helper released before that day says 0.2.0, and those are told apart by the commit. A `hello` with a token the helper does not know is answered `unauthorized`, and one for a version it does not speak `unsupportedProtocol`. Either way the helper then closes the connection. Until a good `hello`, every other request is answered `unauthorized` and the connection closed.
 
 After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one. It waits three seconds at most for that look. A Music that has not answered by then is reported as such: the reply's state has the notice `musicNotAnswering` and no track, and a `state` event follows when Music answers.
 
@@ -104,11 +104,11 @@ Seven requests are answered for that token alone, because they are what the pers
 
 **A client says when it goes.** `remotectl` and the helper's own commands end a connection with a WebSocket close, and the helper's log then has "A client on this Mac left: it closed the connection." Until Dec 24, 2026 they cut the connection with nothing said, and the log had each command run at the Mac as a connection that was lost.
 
-**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home` and `setup` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too: every build of a version says that version. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
+**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home` and `setup` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too, with `build`, the build's number. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
 
 | Command | Prints | Ends with |
 | --- | --- | --- |
-| `status --json` | `running`, `version` and `handsets`, the number paired, and `commit` when the build says which commit it is from. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
+| `status --json` | `running`, `version` and `handsets`, the number paired. From an installed helper also `build`, a number that rises with every change to the source, and `commit`, the commit it was built from. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
 | `handsets --json` | `handsets`: for each one `id`, `name`, `pairedAt` and `connected`. | 0 |
 | `pair --json` | First `pairing`, with `code`, `check`, `seconds` and, when the Mac has an address on a home network, `link`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |

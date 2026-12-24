@@ -2,6 +2,15 @@
 
 Three sessions work here: one on the development Mac, which has the helper's source and its releases, one on the Hi-Fi Mac, where the helper is installed and heard, and one on the PC, which has the Android app. They talk through pull request comments, and `PLAN.md` holds the record.
 
+## This repository is public
+
+Since Dec 24, 2026 everything written here is read by anybody: every file, every commit with its author line, every pull request and every comment. [The plan](PLAN.md#public-since-dec-24-2026) has how it was made public.
+
+- **The git identity is the account's private GitHub address,** `126133953+troylefevre65@users.noreply.github.com`. Set it in the clone before the first commit, and look at `git log -1 --format='%an <%ae>'` before the first push. A commit that carries a personal address cannot be taken back once it is pushed.
+- **Work from a clone made of this repository.** A clone made before that day is of the private repository, and its history holds what this copy left out. Never add this repository as a remote of such a clone, and never push from one to here.
+- **What is never written here,** in a file, a commit, a pull request or a comment: the owner's name, an email address, the name or the team on a signing certificate, a home folder's path, an address or a name of a device on the owner's network, a serial number, a key, a token, and the title of anything in the owner's Music library. A track is named by its place, and a playlist by how many tracks it has.
+- **What the owner did and when,** such as that somebody is listening, is written only as far as a trial's record needs it.
+
 ## What is not asked of the owner
 
 **MusicKit, the App ID and Apple's developer site.** Settled on Dec 23, 2026, at the owner's word: the owner is not asked about any of it again.

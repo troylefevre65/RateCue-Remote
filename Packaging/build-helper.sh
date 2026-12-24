@@ -3,6 +3,8 @@
 # Usage: sh Packaging/build-helper.sh
 # Optional: RATECUE_REMOTE_SIGN_IDENTITY="signing identity" sh Packaging/build-helper.sh
 #           The identity is given by its name, or by the SHA-1 fingerprint of its certificate.
+#           RATECUE_REMOTE_VERSION="0.3.1", which publish-helper.sh sets: the version a released
+#           helper is given. Without it the build says the version the source is at.
 #
 # Builds dist/RateCue Remote Helper.app: the helper as a small background app, with remotectl beside
 # it. It is an app, and not a bare program, so that macOS has a name and a reason to show when it asks
@@ -31,8 +33,25 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 cp "$bin/ratecue-remote-helper" "$bin/remotectl" "$app/Contents/MacOS/"
 cp LICENSE NOTICE "$app/Contents/Resources/"
-# The commit this is built from, which the helper gives with `status`. Every build of a version says
-# that version, and this is what tells one from another. "-dirty" is added for a tree with changes.
+# A released helper has a version of its own, the next after the release before it, which
+# publish-helper.sh works out and hands over here. Any other build says the source's version.
+if [ -n "${RATECUE_REMOTE_VERSION:-}" ]; then
+    case "$RATECUE_REMOTE_VERSION" in
+        *[!0-9.]* | .* | *. | *..*)
+            printf 'RATECUE_REMOTE_VERSION is not a version: %s\n' "$RATECUE_REMOTE_VERSION" >&2
+            exit 1
+            ;;
+    esac
+    plutil -replace CFBundleShortVersionString -string "$RATECUE_REMOTE_VERSION" "$app/Contents/Info.plist"
+fi
+# The build's number is how many commits led to this one, so it rises with every change.
+build=${RATECUE_REMOTE_BUILD:-$(git rev-list --count HEAD 2>/dev/null || true)}
+case "$build" in
+    '' | *[!0-9]*) build= ;;
+    *) plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist" ;;
+esac
+# The commit this is built from, which the helper gives with `status`. "-dirty" is added for a tree
+# with changes.
 commit=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
 if [ -n "$commit" ] && [ -n "$(git status --porcelain 2>/dev/null)" ]; then
     commit="$commit-dirty"
@@ -68,4 +87,4 @@ codesign --verify --strict "$app"
 
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
 test "$("$app/Contents/MacOS/ratecue-remote-helper" --version)" = "ratecue-remote-helper $version"
-printf 'Built %s, version %s%s.\n' "$app" "$version" "${commit:+, from $commit}"
+printf 'Built %s, version %s%s%s.\n' "$app" "$version" "${build:+ (build $build)}" "${commit:+, from $commit}"
