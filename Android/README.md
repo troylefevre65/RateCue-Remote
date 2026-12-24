@@ -515,7 +515,7 @@ On the phone against the helper on the Hi-Fi Mac, on Dec 24, 2026, at 15:48, aft
 
 - **Play next was sent at 15:47:28 and accepted 2.7 seconds later,** by the app's log, for a song found in Apple Music. Five covers of the list had come three seconds before, each within half a second. The file in the app's cache had one song then.
 - **The track began at 15:48:29 as `track-5859`,** which the state has from the catalog. The app's log has it asked about by its line's cover: 99,491 bytes at the first asking, 319 ms after the track came, and shown. The second asking brought the same.
-- **The screen, read at 15:48:36 with nothing tapped:** the track five seconds in, with the cover of its own album, as a picture of the screen taken from the PC has it. The track before it was of another album and had another cover, in a picture taken fifteen seconds earlier.
+- **The screen, read at 15:48:36 with nothing tapped:** the track five seconds in, with the cover of its own album, as a picture of the screen taken from the PC has it. The track before it was of another album and had another cover, in a picture taken fifteen seconds earlier. The owner said the same a minute later: the picture changed with the track.
 - **The star's line:** the helper said of this track of the catalog that it is not a favorite.
 - **What this does not show:** the helper was not started again between the Play next and the track. It had looked the album up to put the track next, so it may have given the right cover by the track's name too. The start in between is what brought the wrong cover at 15:10, and that has met the stand-in alone.
 
