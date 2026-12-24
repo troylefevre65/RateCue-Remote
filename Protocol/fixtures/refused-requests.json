@@ -34,12 +34,11 @@
     "id": 7,
     "text": "  "
   },
-  "searchLibraryForAlbums": {
+  "searchForAKindItDoesNotKnow": {
     "type": "search",
     "id": 7,
     "text": "blue",
-    "scope": "library",
-    "kind": "albums"
+    "kind": "playlists"
   },
   "albumOfTheLibrary": {
     "type": "album",
@@ -217,5 +216,25 @@
     "type": "pair",
     "id": 1,
     "code": "12345"
+  },
+  "artistWithNoReference": {
+    "type": "artist",
+    "id": 7
+  },
+  "artistOfTheLibrary": {
+    "type": "artist",
+    "id": 7,
+    "artist": {
+      "source": "librarySet",
+      "artist": "Miles Davis"
+    }
+  },
+  "playAnArtistOfAppleMusic": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "catalogArtist",
+      "artistId": 20425617
+    }
   }
 }

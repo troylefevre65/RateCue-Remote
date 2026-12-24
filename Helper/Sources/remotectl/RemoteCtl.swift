@@ -19,9 +19,12 @@ enum RemoteCtl {
           play | pause | playpause | next | back | previous
                                              Send Music the one command.
           seek <seconds>                     Move within the track.
-          search <text> [--albums] [--library] [--limit <n>]
-                                             Search Apple Music's catalog, or the library.
+          search <text> [--albums | --artists] [--library] [--limit <n>]
+                                             Search Apple Music's catalog, or the library, for songs,
+                                             for albums or for artists.
           album <album id>                   List a catalog album's tracks.
+          artist <artist id>                 List the albums of an artist of Apple Music, by the id
+                                             a search with --artists gave.
           playlists                          List the listener's own playlists.
           home                               List Apple Music's Home for the account at the helper's Mac,
                                              as the helper has it from Apple Music. An album's id is
@@ -155,15 +158,20 @@ enum RemoteCtl {
             request = ["type": "transport", "action": "seek", "position": position]
         case "search":
             let albums = flag("--albums", in: &arguments)
+            let artists = flag("--artists", in: &arguments)
             let library = flag("--library", in: &arguments)
+            guard !(albums && artists) else { throw Problem("search takes --albums or --artists, and not both.") }
             let limit = try option("--limit", in: &arguments).flatMap(Int.init) ?? 10
             request = [
                 "type": "search", "text": arguments.joined(separator: " "), "scope": library ? "library" : "catalog",
-                "kind": albums ? "albums" : "songs", "limit": limit
+                "kind": artists ? "artists" : albums ? "albums" : "songs", "limit": limit
             ]
         case "album":
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
             request = ["type": "album", "album": ["source": "catalog", "albumId": albumID]]
+        case "artist":
+            guard let artistID = arguments.first.flatMap(Int.init) else { throw Problem("artist needs an artist's id, which a search with --artists gives.") }
+            request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
         case "playlists": request = ["type": "playlists"]
         case "home": request = ["type": "home"]
         case "playlist":
@@ -373,12 +381,20 @@ enum RemoteCtl {
         } else if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
             for result in results { print(line(for: result)) }
             print("\(results.count) found.")
+        } else if let artist = reply["artist"] as? [String: Any] {
+            let albums = artist["albums"] as? [[String: Any]] ?? []
+            print("\(artist["title"] ?? "")")
+            for album in albums { print("  " + line(for: album)) }
+            print("\(albums.count) albums.")
         } else if let album = reply["album"] as? [String: Any] {
             print("\(album["title"] ?? "") | \(album["artist"] ?? "")")
             for track in album["tracks"] as? [[String: Any]] ?? [] { print("  " + line(for: track)) }
         } else if let library = reply["library"] as? [String: Any] {
             let items = library["items"] as? [[String: Any]] ?? []
             for item in items { print(line(for: item)) }
+            if let letters = library["letters"] as? [[String: Any]], !letters.isEmpty {
+                print("Letters begin at number: " + letters.map { "\($0["letter"] ?? "?") \(($0["offset"] as? Int ?? 0) + 1)" }.joined(separator: ", ") + ".")
+            }
             print("\(items.count) of \(library["total"] ?? "?") \(library["list"] ?? ""), from number \((library["offset"] as? Int ?? 0) + 1). Revision \(library["revision"] ?? "?").")
         } else if let playlist = reply["playlist"] as? [String: Any] {
             let tracks = playlist["tracks"] as? [[String: Any]] ?? []
@@ -421,6 +437,7 @@ enum RemoteCtl {
         case "catalog": id = "album \(item["albumId"] ?? "?")" + (item["trackId"].map { " track \($0)" } ?? "")
         case "library": id = "library \(item["libraryId"] ?? "?")"
         case "playlist": id = "playlist \(item["playlistId"] ?? "?")"
+        case "catalogArtist": id = "artist \(item["artistId"] ?? "?")"
         case "playlistTrack": id = "playlist \(item["playlistId"] ?? "?") \(item["libraryId"] ?? "?") \(item["index"] ?? "?")"
         case "librarySet":
             // As the options that open it, so that a line can be copied into the next command.
@@ -432,6 +449,7 @@ enum RemoteCtl {
         var parts = ["\(result["title"] ?? "")"]
         if let artist = result["artist"] as? String, !artist.isEmpty { parts.append(artist) }
         if let album = result["album"] as? String { parts.append(album) }
+        if let genre = result["genre"] as? String { parts.append(genre) }
         if let number = result["trackNumber"] { parts.append("no. \(number)") }
         if let year = result["year"] { parts.append("\(year)") }
         if let count = result["albumCount"] { parts.append("\(count) albums") }

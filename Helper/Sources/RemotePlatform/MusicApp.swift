@@ -275,7 +275,7 @@ public final class MusicApp: MusicControlling {
             return 1
         // Neither is a choice from the library: an album of the catalog is played by its link, and
         // a part of the library is listed and not played.
-        case .catalog, .librarySet: return 0
+        case .catalog, .librarySet, .catalogArtist: return 0
         }
     }
 

@@ -136,6 +136,8 @@ public final class HelperRuntime: RemoteBackend {
     private var songAnswers = RecentAnswers<[CatalogTrack]>()
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
+    private var artistAnswers = RecentAnswers<[CatalogArtistSummary]>()
+    private var artistsAlbums = RecentAnswers<CatalogArtistAlbums>()
 
     // Owned by the home queue.
     private var keptHome: (value: HomeListing, at: Double)?
@@ -303,8 +305,18 @@ public final class HelperRuntime: RemoteBackend {
                 },
                 answer: { ["playlist": $0.json(offset: offset, limit: limit)] }
             )
-        case let .search(text, .library, _, limit):
+        case let .search(text, .library, .songs, limit):
             onMusic(id, reply) { ["results": try self.service.searchLibrary(text, limit: limit).map(\.json)] }
+        case let .search(text, .library, kind, limit):
+            // Albums and artists are found in the index the lists are made from, with the references
+            // a list gives. Music is asked only when what was read of it is older than a list may be.
+            let list: LibraryList = kind == .albums ? .albums : .artists
+            fromKept(
+                id, reply, fresh: false, kept: { self.kept(\.keptLibrary) },
+                read: { try self.service.library() },
+                keep: { index, at in self.keep { $0.keptLibrary = (index, at) } },
+                answer: { ["results": $0.search(list, matching: text, limit: limit).map(\.json)] }
+            )
         case let .search(text, .catalog, kind, limit):
             searchQueue.async { reply(self.searchCatalog(id: id, text: text, kind: kind, limit: limit)) }
         case let .album(reference):
@@ -316,6 +328,18 @@ public final class HelperRuntime: RemoteBackend {
                         "title": album.title, "artist": album.artist,
                         "item": ItemReference.catalog(albumID: album.albumID, trackID: nil).json,
                         "tracks": album.tracks.map { ResultItem(track: $0).json }
+                    ] as [String: Any]]))
+                case let .failure(error): reply(Messages.failure(id: id, error))
+                }
+            }
+        case let .artist(reference):
+            searchQueue.async {
+                guard case let .catalogArtist(artistID) = reference else { return }
+                switch self.albums(ofArtist: artistID) {
+                case let .success(artist):
+                    reply(Messages.reply(id: id, ["artist": [
+                        "title": artist.name, "item": reference.json,
+                        "albums": artist.albums.map { ResultItem(album: $0).json }
                     ] as [String: Any]]))
                 case let .failure(error): reply(Messages.failure(id: id, error))
                 }
@@ -927,6 +951,14 @@ public final class HelperRuntime: RemoteBackend {
                 let found = try parts.catalog.albums(matching: text, limit: limit)
                 albumAnswers.keep(found, for: key, at: now)
                 return Messages.reply(id: id, ["results": found.map { ResultItem(album: $0).json }])
+            case .artists:
+                if let kept = artistAnswers.value(for: key, at: now) {
+                    return Messages.reply(id: id, ["results": kept.map { ResultItem(artist: $0).json }])
+                }
+                try admit(now)
+                let found = try parts.catalog.artists(matching: text, limit: limit)
+                artistAnswers.keep(found, for: key, at: now)
+                return Messages.reply(id: id, ["results": found.map { ResultItem(artist: $0).json }])
             }
         } catch let error as RemoteError {
             return Messages.failure(id: id, error)
@@ -945,6 +977,23 @@ public final class HelperRuntime: RemoteBackend {
             return .success(album)
         } catch let error as RemoteError {
             return .failure(error)
+        } catch {
+            return .failure(RemoteError(.searchUnavailable, "Apple's search service did not answer."))
+        }
+    }
+
+    private func albums(ofArtist artistID: Int) -> Result<CatalogArtistAlbums, RemoteError> {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let kept = artistsAlbums.value(for: String(artistID), at: now) { return .success(kept) }
+        do {
+            try admit(now)
+            let artist = try parts.catalog.albums(ofArtist: artistID)
+            artistsAlbums.keep(artist, for: String(artistID), at: now)
+            return .success(artist)
+        } catch let error as RemoteError {
+            return .failure(error)
+        } catch CatalogParser.Failure.noArtist {
+            return .failure(RemoteError(.badRequest, "Apple Music has no such artist."))
         } catch {
             return .failure(RemoteError(.searchUnavailable, "Apple's search service did not answer."))
         }

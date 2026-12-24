@@ -11,7 +11,7 @@ These are requirements. They were written on Dec 21, 2026, before anything was b
 RateCue Remote controls Apple Music on one Mac from a handset on the same home network. It has three jobs:
 
 1. **Transport.** Play, pause, skip, step back and move within a track, and show what is playing.
-2. **Search.** Find a song or an album in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen, at once or after the track that plays.
+2. **Search.** Find a song, an album or an artist in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen, at once or after the track that plays.
 3. **Format.** Show the sample rate and bit depth of the playing track, and of the next one when it is known, exactly as RateCue reports them.
 
 Music does all the playing. RateCue does all the reading of formats and all the setting of the DAC. The product adds a helper on the Mac and an app on the handset, and nothing else.

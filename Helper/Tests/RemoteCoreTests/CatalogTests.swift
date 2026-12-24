@@ -10,6 +10,26 @@ import Testing
         return try Data(contentsOf: url)
     }
 
+    /// Two more answers of the service, as they came on Dec 24, 2026.
+    @Test func aSearchForArtistsGivesEachWithItsNumberAndGenre() throws {
+        let artists = try CatalogParser.artists(fromSearch: Self.fixture("search-artists-dave-brubeck-quartet"))
+        #expect(artists.first == CatalogArtistSummary(artistID: 20425617, name: "The Dave Brubeck Quartet", genre: "Jazz"))
+        #expect(artists.count == 3)
+        // An answer with songs in it has no artist to give.
+        #expect(try CatalogParser.artists(fromSearch: Self.fixture("search-songs-take-five")).isEmpty)
+    }
+
+    @Test func anArtistLookupGivesTheArtistAndItsAlbums() throws {
+        let artist = try CatalogParser.albums(fromArtistLookup: Self.fixture("lookup-artist-albums-20425617"))
+        #expect(artist.artistID == 20425617)
+        #expect(artist.name == "The Dave Brubeck Quartet")
+        #expect(artist.albums.count == 4)
+        #expect(artist.albums.first == CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7))
+        #expect(throws: CatalogParser.Failure.noArtist) {
+            try CatalogParser.albums(fromArtistLookup: Data(#"{"resultCount": 0, "results": []}"#.utf8))
+        }
+    }
+
     @Test func anAlbumLookupGivesItsTracksInPlayingOrder() throws {
         let album = try CatalogParser.album(fromLookup: Self.fixture("lookup-album-193085545"))
         #expect(album.albumID == 193085545)

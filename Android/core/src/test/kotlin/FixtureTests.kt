@@ -90,12 +90,12 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "album", "artwork", "hello", "home", "homeWithWhatIsNotPlayed", "libraryAlbumsOfAnArtist",
+                "accepted", "album", "artist", "artwork", "hello", "home", "homeWithWhatIsNotPlayed", "libraryAlbumsOfAnArtist",
                 "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
                 "playlistWithTracksPassedOver", "playlists",
                 "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedPairing", "refusedSearchLimited",
                 "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked",
-                "searchAlbums", "searchLibrary", "searchSongs", "state",
+                "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs", "state",
             ),
             replies.keys,
         )
