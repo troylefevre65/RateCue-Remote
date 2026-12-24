@@ -57,6 +57,42 @@ final class Rig {
         return try! HelperIdentity.loadOrMake(in: folder)
     }()
 
+    /// Whether Home is turned on at the Mac, as the helper was last told to keep it.
+    final class HomeSwitch: @unchecked Sendable {
+        struct NotKept: Error {}
+
+        private let lock = NSLock()
+        private var on = false
+        private var fails = false
+
+        var isOn: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return on
+        }
+
+        func set(_ new: Bool) {
+            lock.lock()
+            on = new
+            lock.unlock()
+        }
+
+        /// From here on, what is chosen cannot be kept, as when the helper's folder cannot be written.
+        func failFromNowOn() {
+            lock.lock()
+            fails = true
+            lock.unlock()
+        }
+
+        func keep(_ new: Bool) throws {
+            lock.lock()
+            defer { lock.unlock() }
+            if fails { throw NotKept() }
+            on = new
+        }
+    }
+
+    let homeSwitch = HomeSwitch()
     let music = FakeMusic()
     let catalog = FakeCatalog()
     let musicQueue = DispatchQueue(label: "test.music")
@@ -76,7 +112,9 @@ final class Rig {
     init(
         handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
-        pictureAfter: Double = 0, pictureKeptFor: Double? = nil
+        pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
+        home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
+        homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -110,6 +148,15 @@ final class Rig {
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
         if let libraryFreshAfter { parts.libraryFreshAfter = libraryFreshAfter }
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
+        parts.home = home
+        // The switch the person at the Mac turns, kept here in memory where the helper keeps a file.
+        let homeSwitch = self.homeSwitch
+        homeSwitch.set(homeOn)
+        parts.homeIsOn = { homeSwitch.isOn }
+        parts.keepHomeOn = { try homeSwitch.keep($0) }
+        if let homeKeptFor { parts.homeKeptFor = homeKeptFor }
+        if let homeNotAskedAgainFor { parts.homeNotAskedAgainFor = homeNotAskedAgainFor }
+        if let homeGivesOnlyWhatPlays { parts.homeGivesOnlyWhatPlays = homeGivesOnlyWhatPlays }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()

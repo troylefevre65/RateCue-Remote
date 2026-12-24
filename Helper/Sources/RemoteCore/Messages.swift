@@ -15,6 +15,10 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case searchUnavailable, searchLimited, notStreamable
     case wrongTrack, playFailed, replaced, volumeLocked
     case tooManyHandsets
+    /// For `home`: macOS has not let the helper use Apple Music, and nothing was sent to Apple.
+    case homeNotAllowed
+    /// For `home`: Apple was asked, or could not be, and there is no Home to give.
+    case homeUnavailable
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -144,17 +148,23 @@ public enum Request: Equatable, Sendable {
     case musicVolume(Int)
     /// Music's shuffle, on or off.
     case shuffle(Bool)
+    /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
+    case home
 
     // From the helper's own Mac only: what the person at the Mac does.
     case openPairing
     case pairingState
     case handsets
     case forget(handset: String)
+    /// How Home stands at the Mac: whether it is turned on there, and macOS's leave for Apple Music.
+    /// With `allow` true it is turned on, and macOS is to ask the person at the Mac if it has not
+    /// yet. With `allow` false it is turned off. With none, nothing changes.
+    case homeLeave(allow: Bool?)
 
     /// True for the requests only the helper's own Mac may send.
     public var isForTheMacOnly: Bool {
         switch self {
-        case .openPairing, .pairingState, .handsets, .forget: true
+        case .openPairing, .pairingState, .handsets, .forget, .homeLeave: true
         default: false
         }
     }
@@ -296,6 +306,9 @@ public enum Messages {
                 return bad("forget needs a handset's identifier.")
             }
             return .success((id, .forget(handset: handset)))
+        case "homeLeave":
+            if let given = fields["allow"], flag(given) == nil { return bad("homeLeave takes allow, true or false.") }
+            return .success((id, .homeLeave(allow: flag(fields["allow"]))))
         case "hello":
             guard let token = fields["token"] as? String, let version = integer(fields["protocol"]) else {
                 return bad("hello needs a token and a protocol.")
@@ -385,6 +398,8 @@ public enum Messages {
         case "shuffle":
             guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
             return .success((id, .shuffle(on)))
+        // No fields: it is the Home of the account Music is signed in to at that Mac.
+        case "home": return .success((id, .home))
         default: return bad("The helper does not know the request \"\(type.prefix(40))\".")
         }
     }

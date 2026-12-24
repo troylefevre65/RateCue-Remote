@@ -183,7 +183,7 @@ import RemoteTestSupport
         #expect(status.lines.first?["handsets"] as? Int == 0)
         #expect(status.lines.first?["interface"] as? Int == AtTheMac.interface)
         #expect(status.lines.first?["port"] == nil)
-        for arguments in [["handsets", "--json"], ["pair", "--json"], ["forget", "5a1b2c3d", "--json"], ["forget", "--json"]] {
+        for arguments in [["handsets", "--json"], ["pair", "--json"], ["forget", "5a1b2c3d", "--json"], ["forget", "--json"], ["home", "--json"], ["home", "--allow", "--json"], ["home", "--off", "--json"]] {
             let refused = try home.run(arguments)
             #expect(refused.status == 1)
             #expect(refused.lines.count == 1)
@@ -194,5 +194,68 @@ import RemoteTestSupport
         let before = try home.run(["forget", "--json", "5a1b2c3d"])
         #expect(before.status == 1)
         #expect(before.lines.first?["error"] is String)
+    }
+
+    @Test func homeSaysHowItStandsIsTurnedOnWithMacOSsAnswerWaitedForAndIsTurnedOff() throws {
+        let apple = FakeHome(leave: .notAsked)
+        apple.set(answers: .allowed, after: 0.5)
+        let rig = try Rig(home: apple, homeOn: false)
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+
+        let standing = try home.run(["home", "--json"])
+        #expect(standing.status == 0)
+        #expect(standing.lines.count == 1)
+        #expect(standing.lines.first?["interface"] as? Int == AtTheMac.interface)
+        let before = try #require(standing.lines.first?["home"] as? [String: Any])
+        #expect(before["on"] as? Bool == false)
+        #expect(before["leave"] as? String == "notAsked")
+        #expect(before["asking"] as? Bool == false)
+        // Asking how it stands changes nothing and has macOS ask nobody.
+        #expect(!rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 0)
+
+        // With --allow it is turned on, and the command waits for the person at the Mac.
+        let allowed = try home.run(["home", "--allow", "--json"])
+        #expect(allowed.status == 0)
+        #expect(allowed.lines.count == 1)
+        let after = try #require(allowed.lines.first?["home"] as? [String: Any])
+        #expect(after["on"] as? Bool == true)
+        #expect(after["leave"] as? String == "allowed")
+        #expect(after["asking"] as? Bool == false)
+        #expect(rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 1)
+        // The switch and the leave are all that was touched. Apple was sent nothing.
+        #expect(apple.timesAppleWasAsked == 0)
+
+        let off = try home.run(["home", "--off", "--json"])
+        #expect(off.status == 0)
+        #expect((off.lines.first?["home"] as? [String: Any])?["on"] as? Bool == false)
+        #expect(!rig.homeSwitch.isOn)
+
+        // One or the other, and the helper is asked nothing when both are given.
+        let both = try home.run(["home", "--allow", "--off", "--json"])
+        #expect(both.status == 1)
+        #expect(both.lines.first?["error"] is String)
+        #expect(!rig.homeSwitch.isOn)
+    }
+
+    @Test func homeTurnedOnAndRefusedByMacOSEndsWithTwo() throws {
+        let apple = FakeHome(leave: .notAsked)
+        apple.set(answers: .refused, after: 0.2)
+        let rig = try Rig(home: apple, homeOn: false)
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let allowed = try home.run(["home", "--json", "--allow"])
+        #expect(allowed.status == 2)
+        let after = try #require(allowed.lines.first?["home"] as? [String: Any])
+        #expect(after["on"] as? Bool == true)
+        #expect(after["leave"] as? String == "refused")
+        // How it stands is said with 0, whatever it is.
+        #expect(try home.run(["home", "--json"]).status == 0)
+        #expect(apple.timesThePersonWasAsked == 1)
+        #expect(apple.timesAppleWasAsked == 0)
     }
 }

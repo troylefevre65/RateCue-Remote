@@ -22,14 +22,23 @@ enum HelperMain {
           handsets            List the paired handsets.
           forget <id>         Remove a handset. Its token stops working at once.
           status              Say whether the helper is running, and how it is reached.
+          home [--allow | --off]
+                              Say whether Apple Music's Home is turned on for the remotes. With
+                              --allow, turn it on: macOS may then ask on this Mac's screen, and the
+                              answer is waited for. With --off, turn it off. It is off until it is
+                              turned on here, and while it is off nothing is asked of Apple for it.
           --version           Print the version.
 
-        `pair`, `handsets`, `forget` and `status` talk to the running helper from this Mac. With --json
-        each prints what it has to say as JSON, one object on a line, for a program that shows the
-        helper and manages it, as RateCue does: `pair --json` prints the pairing when it opens and how
-        it ended when it ends. The helper
+        `pair`, `handsets`, `forget`, `status` and `home` talk to the running helper from this Mac.
+        With --json each prints what it has to say as JSON, one object on a line, for a program that
+        shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
+        opens and how it ended when it ends. The helper
         keeps its certificate, its list of handsets and its port in a folder only this account can
         read. It needs Music running and macOS's consent to control it, which macOS asks for once.
+
+        Home is the one thing the helper asks of Apple in the name of the account Music is signed in
+        to: what Apple Music has picked for that listener. It is asked when a paired remote shows its
+        Apple Music list, and only while it is turned on here.
         """
 
     /// Kept for as long as the helper runs.
@@ -44,7 +53,7 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status"].contains(command ?? "") { json = flag("--json", in: &arguments) }
+        if ["pair", "handsets", "forget", "status", "home"].contains(command ?? "") { json = flag("--json", in: &arguments) }
         do {
             switch command {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
@@ -63,6 +72,7 @@ enum HelperMain {
             case "handsets": try handsets()
             case "forget": try forget(arguments)
             case "status": status()
+            case "home": try home(&arguments)
             default: print(usage)
             }
         } catch {
@@ -114,6 +124,11 @@ enum HelperMain {
             catalog: try SearchService(country: country), artwork: { try music.artwork(ofTrack: $0) }
         )
         parts.country = country
+        // Nothing is asked of Apple through this until Home has been turned on at the Mac, which
+        // is kept in a file of the helper's own. macOS's leave is looked at after that.
+        parts.home = AppleMusicHome()
+        parts.homeIsOn = { HomeSwitchFile.read() }
+        parts.keepHomeOn = { try HomeSwitchFile.write($0) }
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)
         let listening: UInt16
         do {
@@ -242,6 +257,64 @@ enum HelperMain {
         print("Its certificate's SHA-256: \(file.certificate)")
         print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
         print("Handsets paired: \(HandsetFile.read().handsets.count)")
+    }
+
+    /// How long `home --allow` waits for the person at the Mac to answer macOS, in seconds. The
+    /// question stays on the screen after that, and `home` says how it stands.
+    static let leaveAwaitedFor = 300
+
+    /// `home`: whether Home is turned on at this Mac, and macOS's leave for Apple Music. With
+    /// `--allow` it is turned on, and macOS's answer is waited for when macOS asks. With `--off` it
+    /// is turned off. It ends the program with 2 when it was to be turned on and cannot be given.
+    static func home(_ arguments: inout [String]) throws {
+        let allow = flag("--allow", in: &arguments)
+        let off = flag("--off", in: &arguments)
+        guard !(allow && off) else { throw Problem("home takes --allow or --off, and not both.") }
+        let client = try local()
+        defer { client.close() }
+        var request: [String: Any] = ["type": "homeLeave"]
+        if allow { request["allow"] = true }
+        if off { request["allow"] = false }
+        var state = try client.request(request)
+        if allow, state["asking"] as? Bool == true {
+            if !json {
+                print("macOS is asking, on this Mac's screen, whether RateCue Remote Helper may use Apple Music. Answer it there.")
+            }
+            var waited = 0
+            while state["asking"] as? Bool == true, waited < leaveAwaitedFor {
+                Thread.sleep(forTimeInterval: 1)
+                waited += 1
+                state = try client.request(["type": "homeLeave"])
+            }
+        }
+        let on = state["on"] as? Bool == true
+        let leave = state["leave"] as? String ?? ""
+        let asking = state["asking"] as? Bool == true
+        if json {
+            print(AtTheMac.home(on: on, leave: leave, asking: asking))
+        } else if !on {
+            print("Apple Music's Home is turned off. Nothing is asked of Apple for it.")
+            if !off { print("To turn it on: ratecue-remote-helper home --allow") }
+        } else {
+            switch (leave, asking) {
+            case ("allowed", _):
+                print("Apple Music's Home is turned on, and macOS lets the helper use Apple Music.")
+                print("A remote's Apple Music list shows Home. To turn it off: ratecue-remote-helper home --off")
+            case ("notAsked", true):
+                print("Apple Music's Home is turned on. macOS is still asking on this Mac's screen, and nothing is asked of Apple until it is answered.")
+            case ("notAsked", false):
+                print("Apple Music's Home is turned on, and macOS has not said whether the helper may use Apple Music.")
+                print("To have macOS ask: ratecue-remote-helper home --allow")
+            case ("refused", _):
+                print("Apple Music's Home is turned on, and macOS has not let the helper use Apple Music. Nothing is asked of Apple.")
+                print("It is allowed in System Settings, Privacy & Security, under Media & Apple Music.")
+            case ("restricted", _):
+                print("Apple Music's Home is turned on, and this Mac is set to let no program use Apple Music.")
+            default:
+                print("The helper did not say how it stands.")
+            }
+        }
+        if allow, !(on && leave == "allowed") { exit(2) }
     }
 
     // MARK: Small things

@@ -10,6 +10,8 @@ The requests `library` and `playlist` were added on Dec 22, 2026, and put that d
 
 The `--json` answers of the helper's own commands were added on Dec 22, 2026. The helper's tests run the built command against a helper with a stand-in for Music: a pairing from its opening to a handset paired, the list, the status and a removal. `status --json` and `handsets --json` were also asked of the helper on the Hi-Fi Mac, before it was updated. A pairing that runs out has not been run through the command.
 
+The request `home` was added on Dec 23, 2026, with `homeLeave` for the helper's own Mac. It has been run against a stand-in for Apple Music only. Nothing has been asked of Apple, and no installed helper has it. [Apple Music's Home](#apple-musics-home) says what is taken there without having been seen.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -90,9 +92,11 @@ The helper sends a WebSocket ping every 15 seconds, and drops a connection that 
 
 Each time it starts, the helper makes a token for its own Mac and writes it, with its port and its certificate's SHA-256, to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read. It removes the file when it stops. `remotectl` and the helper's own commands on that Mac read the file, connect as a handset does, and say `hello` with that token. The token counts only on a connection from the Mac itself: read off the file and used from another device, it is refused.
 
-Four requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets` and `forget`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
+Five requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets`, `forget` and `homeLeave`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
 
-**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair` and `forget <id>` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
+`homeLeave` says how [Apple Music's Home](#apple-musics-home) stands at the Mac, and changes it. `on` is whether Home is turned on there: the helper's own switch, off until somebody at the Mac turns it on, and kept from then on. `leave` is macOS's word on whether the helper may use Apple Music: `notAsked`, `allowed`, `refused` or `restricted`. With `allow` true Home is turned on, and where macOS has not answered yet it is set to ask on the Mac's screen. With `allow` false Home is turned off. With no `allow` nothing changes. The reply does not wait for the person at the Mac. It comes at once, with `asking` true while macOS's question is up, and whoever asked looks again. macOS asks once: after an answer, turning Home on brings no question up.
+
+**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>` and `home` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
 
 | Command | Prints | Ends with |
 | --- | --- | --- |
@@ -100,6 +104,7 @@ Four requests are answered for that token alone, because they are what the perso
 | `handsets --json` | `handsets`: for each one `id`, `name`, `pairedAt` and `connected`. | 0 |
 | `pair --json` | First `pairing`, with `code`, `check`, `seconds` and, when the Mac has an address on a home network, `link`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |
+| `home --json` | `home`, with `on`, `leave` and `asking`, as `homeLeave` gives them. With `--allow` Home is turned on first, and where macOS then asks, the line is printed when the person at the Mac has answered, or after five minutes with the question still up. With `--off` it is turned off first. | 0. With `--allow`, 2 unless Home is on and macOS lets the helper use Apple Music |
 | Any of them, when it fails | `error`, in the words a person would have been given. | 1 |
 
 A program that stops `pair --json` before it ends closes nothing: the helper keeps the pairing open for the rest of its two minutes, as it does when the command is stopped at a keyboard. A helper built before Dec 22, 2026 does not know `--json`. It answers in sentences and acts on the rest of the command, so a program asks `status --json` first and asks nothing more of a helper that does not answer it with `interface`.
@@ -123,6 +128,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
+| `home` | | `home` with its `sections` | Gives Apple Music's Home for the account Music is signed in to at the helper's Mac: what Apple Music has picked for that listener. Apple is asked, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
 A **reference** is an object the helper made and the handset hands back unchanged. The handset does not build one or read into it.
 
@@ -246,6 +252,38 @@ In both cases `message` says that nothing was sent. A Music that has stopped ans
 
 The handset does not send a `search` for every key pressed. It sends one when the listener submits, or when typing has paused for 400 ms. The helper keeps recent answers and may give one again.
 
+### Apple Music's Home
+
+Home is what Apple Music has picked for the listener whose account Music is signed in to at the helper's Mac: its picks, its mixes and what was played lately, in sections under Apple Music's own titles. The helper asks Apple for it from the Mac, with MusicKit, and passes on what comes. A handset speaks to the helper and to nothing else.
+
+```json
+{"type": "home", "id": 34}
+{"id": 34, "ok": true, "home": {"sections": [
+  {"title": "Picked for You", "items": [
+    {"kind": "album", "title": "Kind of Blue", "artist": "Miles Davis", "trackCount": 5,
+     "item": {"source": "catalog", "albumId": 268443092}}]},
+  {"title": "More Like Kind of Blue", "reason": "Because you played Kind of Blue", "items": [
+    {"kind": "album", "title": "Blue Train", "artist": "John Coltrane", "trackCount": 5,
+     "item": {"source": "catalog", "albumId": 724349101}}]}]}}
+```
+
+- **The request has no fields.** It is the Home of the account that Music is signed in to at that Mac.
+- **`sections` are in Apple Music's order,** each with Apple Music's `title`, a `reason` where it gives one, and its `items`. The words are Apple Music's and are passed on as they come, cut at 200 characters. A title may be empty. There are 40 sections at most, and 40 items in one. The names in the examples are made up.
+- **An item has `kind` and `title`,** and `artist` where there is one: an album's artist, or whose a playlist is. It has `trackCount` where that is known. The kinds are `album`, `playlist` and `station`. A handset leaves out an item of a kind it does not know, so a helper may come to give more kinds.
+- **An item has `item` only where the helper plays it.** For an album of the catalog it is the reference a search gives for that album, so that `album` lists its tracks and `play` plays it, with nothing new in either.
+- **The helper gives the items it plays, and no others, unless it is set otherwise.** Those are albums of the catalog. A playlist of Apple Music's and a station are not offered by [the specification](SPECIFICATION.md), and an album of the listener's own library is found by no search. A helper set to name those too gives them with no `item`, and a handset shows such a line and sends nothing for it. A section with no item left in it is not given. So `sections` may be empty, which is an answer and not an error. [`replies.json`](Protocol/fixtures/replies.json) has both: `home`, and `homeWithWhatIsNotPlayed`.
+- **Nothing is asked of Apple until Home is turned on at the Mac.** The helper has a switch for it, off until the person at the Mac turns it on. While it is off, `home` is answered `homeNotAllowed`, in words that say how it is turned on, and nothing has been sent to Apple. A handset cannot turn it: [`homeLeave`](#on-the-helpers-own-mac) is for the helper's own Mac.
+- **macOS's leave is looked at next, and is not relied on.** macOS may ask the person at the Mac whether the helper may use Apple Music. Where it has refused, or has not answered, `home` is answered `homeNotAllowed` in words that say so, and nothing is sent. But on Dec 23, 2026 a helper built by the package and started from a terminal was told by MusicKit that it had the leave, with nobody having been asked. So the switch is the helper's own.
+- **What cannot be given is an error with words for the screen:** `homeUnavailable`. Music is signed in to no account, the account has no subscription, Apple does not take the helper for a program it knows, or Apple does not answer. `message` says which.
+- **It needs no Music.** Apple answers the helper, and Music is not asked. A play sequence under way and a Music that is slow to answer do not keep it waiting.
+- **It is a list, and changes nothing Music does.** A handset asks for it when the place for it comes in front. How long a handset keeps it is the handset's own.
+- **The helper keeps what Apple gave for ten minutes,** and answers every handset from it. After Apple gave none it is not asked again for 15 seconds, and the same answer is given. Home turned off at the Mac, or macOS's leave taken away, ends what was kept.
+- **A helper built before Dec 23, 2026 answers `badRequest`, "The helper does not know the request …",** as for every request it does not know. `hello` does not say what a helper can do.
+- **Pictures are not in it.** MusicKit gives each item the address of a picture on Apple's image host, which the helper does not contact.
+- **What goes to Apple** is the request for the listener's recommendations, with what MusicKit adds to say which developer's program asks and for which listener. Nothing of the library goes with it, nothing of what is played or searched for, and nothing is written to the account. The helper sees neither token and keeps nothing of the account. Its log has how many sections and items came, and none of their words.
+
+**What has been run.** The helper's tests, against a stand-in for Apple Music: Home given and kept, the refusals, Home turned on and off at the Mac, macOS's question answered either way, and a handset refused `homeLeave`. On the development Mac the built helper was also started for that Mac alone, in a home folder of its own, with Home off as it begins: its `home` command said so, a `home` request was answered `homeNotAllowed`, and MusicKit said the helper had macOS's leave. Nothing has been asked of Apple. Taken here without having been seen: whether macOS puts its question at all, for the helper as installed, that Apple makes the helper's token for a program signed with a Developer ID outside the App Store, that Apple Music's identifier for an album of the catalog is the number the search service gives, and how much of a real Home is albums.
+
 ## 6. Events
 
 **`state`** is the whole state, sent whenever anything in it changes and no more than four times a second. The position is not streamed: the handset works it out from `position`, `positionAt` and `player`.
@@ -316,6 +354,8 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, or a track or a playlist Music no longer has. Or, for `playNext`, the track was not put next. `message` says why. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
+| `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. `message` says which, and what is done about it at the Mac. |
+| `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, the account has no subscription, Apple does not take the helper for a program it knows, Apple did not answer, or the helper was started with no way to it. `message` says which. |
 
 ## 8. Not in version 0
 
@@ -328,4 +368,5 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Choosing an AirPlay output.
 - Pictures for search results and for an album's tracks. They would come from Apple's image host, which the helper does not contact yet.
 - Radio stations, artists' pages and Apple Music's own playlists. In the trials of Dec 21, 2026 a station link left Music not responding.
+- Playing a playlist of Apple Music's or a station that [Apple Music's Home](#apple-musics-home) names, and pictures for its items. Home itself was added on Dec 23, 2026.
 - Anything that changes RateCue.
