@@ -830,7 +830,7 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(events.map { $0["stage"] as? String } == ["starting", "playing"])
         #expect(rig.sent == ["look for playlist 00000000000000AB", "shuffle on", "stop", "play playlist 00000000000000AB"])
         var state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
-        #expect((state["track"] as? [String: Any])?["title"] as? String == "One of Evening")
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "Blue in Green")
         #expect((state["music"] as? [String: Any])?["shuffle"] as? Bool == true)
 
         // The same playlist by the other button. Music's shuffle was left on, and is turned off for it.
@@ -838,7 +838,7 @@ func code(_ body: () throws -> Void) -> String? {
         _ = try play(evening, on: client)
         #expect(rig.sent.dropFirst(before) == ["look for playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB"])
         state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
-        #expect((state["track"] as? [String: Any])?["title"] as? String == "First of Evening")
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "So What")
         // Once more, and nothing is sent about shuffle: it is off.
         _ = try play(evening, on: client)
         #expect(rig.sent.suffix(3) == ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"])

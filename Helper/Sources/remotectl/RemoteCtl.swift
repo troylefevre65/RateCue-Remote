@@ -60,6 +60,13 @@ enum RemoteCtl {
         Without the helper:
           direct <now|search|album|play|pause|stop|next|back|counts|library|playlist|look|picture> ...
                                              Talk to Music itself, as in milestone M1.
+          direct choose-playlist <id> [<track id> <place>] [--shown] [--next]
+                                             Play a playlist, or play it from one of its tracks, as
+                                             the helper does. --shown starts a track further down by
+                                             having Music show it and then play, which is to be
+                                             tried. --next sends one skip two seconds after the
+                                             track is heard and says whether Music went on to
+                                             another track. It names no track.
           trial prepare <queries.json> <plan.json>
           trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>] [--items <n,n,…>]
                                              The trials of M1 and M4: play every item of a plan for a
@@ -67,7 +74,8 @@ enum RemoteCtl {
                                              what RateCue's status showed of the track and the device.
 
         `--json` prints a reply from the helper as it came, and not as lines.
-        `choose`, the transport commands, `direct play` and `trial run` make Music play.
+        `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
+        make Music play.
         `shuffle` and every choice change Music's shuffle setting.
         `choose-next` and its two kin change what Music plays after the current track, and Music's
         window with it.

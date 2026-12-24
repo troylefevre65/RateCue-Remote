@@ -330,11 +330,131 @@ import Testing
         #expect(result.error == nil)
         #expect(result.outcome.played)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
-        // The one command, to the playlist and not to the library: the playlist goes on from there.
+        // Music's command for a track of a playlist, which plays that track and nothing after it.
         #expect(music.sent == [
             "playlist tracks 00000000000000AB", "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
             "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
         ])
+        #expect(result.outcome.playsOn == false)
+        #expect(result.outcome.playCommands == 1)
+    }
+
+    /// The stand-in with a third track in its playlist, so that there is something to go on to.
+    func musicWithThreeInThePlaylist() -> FakeMusic {
+        let music = music()
+        music.playlistContents["00000000000000AB"]?.append(
+            LibraryEntry(persistentID: "00000000000000A5", title: "Flamenco Sketches", artist: "Miles Davis", album: "Kind of Blue")
+        )
+        return music
+    }
+
+    /// Sends this Music a skip and gives it time to act, and says what it is on then.
+    func titleAfterASkip(_ music: FakeMusic) throws -> String? {
+        try music.nextTrack()
+        music.sleep(1)
+        return try music.nowPlaying().track?.title
+    }
+
+    @Test func aPlaylistChosenAtItsFirstTrackIsPlayedWholeAndGoesOn() throws {
+        let music = musicWithThreeInThePlaylist()
+        let service = MusicService(music: music, pacing: music)
+        let first = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 1)
+        let result = try service.play(first, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "So What")
+        // The playlist, and not the one track of it: on Dec 23, 2026 the owner's playlist chosen
+        // at its first place played that track and stopped.
+        #expect(music.sent == ["look for playlist 00000000000000AB track 00000000000000A1", "stop", "play playlist 00000000000000AB"])
+        #expect(result.outcome.playsOn == true)
+        #expect(!result.outcome.otherTrackBegun)
+        #expect(try titleAfterASkip(music) == "Blue in Green")
+    }
+
+    @Test func aFirstTrackMusicPassesOverIsStoppedForAndPlayedByItself() throws {
+        let music = musicWithThreeInThePlaylist()
+        music.tracksNotTicked = ["00000000000000A1"]
+        let service = MusicService(music: music, pacing: music)
+        let first = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 1)
+        let result = try service.play(first, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        // Music began the playlist at its second place. That was stopped, and the track chosen played.
+        #expect(result.outcome.leftOn?.title == "So What")
+        #expect(music.sent == [
+            "look for playlist 00000000000000AB track 00000000000000A1", "stop", "play playlist 00000000000000AB", "stop",
+            "play playlist 00000000000000AB from 00000000000000A1 at 1"
+        ])
+        #expect(result.outcome.otherTrackBegun)
+        #expect(result.outcome.playsOn == false)
+        // Nothing of the other track was heard: it was stopped before its position had moved.
+        #expect(try titleAfterASkip(music) == "So What")
+    }
+
+    @Test func aTrackFurtherDownIsShownAndPlayedOnWhenThatIsTurnedOn() throws {
+        let music = musicWithThreeInThePlaylist()
+        var service = MusicService(music: music, pacing: music)
+        service.settings.showsATrackToPlayOn = true
+        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        let result = try service.play(second, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        #expect(music.sent == [
+            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
+            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play"
+        ])
+        #expect(result.outcome.playsOn == true)
+        #expect(try titleAfterASkip(music) == "Flamenco Sketches")
+    }
+
+    @Test func aMusicThatPlaysTheTopOfWhatItShowsIsStoppedAndTheTrackPlayedByItself() throws {
+        let music = musicWithThreeInThePlaylist()
+        music.selectionPlays = .fromTheTop
+        var service = MusicService(music: music, pacing: music)
+        service.settings.showsATrackToPlayOn = true
+        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        let result = try service.play(second, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        #expect(music.sent == [
+            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
+            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play", "stop",
+            "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
+        ])
+        #expect(result.outcome.otherTrackBegun)
+        #expect(result.outcome.playsOn == false)
+    }
+
+    @Test func aMusicThatPlaysNothingOfWhatItShowsHasTheTrackPlayedByItself() throws {
+        let music = musicWithThreeInThePlaylist()
+        music.selectionPlays = .nothing
+        var service = MusicService(music: music, pacing: music)
+        service.settings.showsATrackToPlayOn = true
+        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        let result = try service.play(second, album: nil, country: "us")
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        // Play was sent until the time for it was up, with no stop after: nothing had begun.
+        #expect(music.sent.prefix(4) == [
+            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
+            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play"
+        ])
+        #expect(music.sent.last == "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2")
+        #expect(music.sent.filter { $0 == "stop" }.count == 1)
+        #expect(!result.outcome.otherTrackBegun)
+        #expect(result.outcome.playsOn == false)
+        // Within the four seconds for the start and the ten for the sound.
+        #expect(result.outcome.secondsTotal < 15)
+    }
+
+    @Test func aChoiceThatIsNotATrackOfAPlaylistSaysNothingOfPlayingOn() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        #expect(try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us").outcome.playsOn == nil)
+        #expect(try service.play(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us").outcome.playsOn == nil)
     }
 
     @Test func whatMusicNoLongerHasIsSaidInWords() throws {
@@ -484,7 +604,8 @@ import Testing
         #expect(result.outcome.played)
         // After the question that says there is something to play, and before the stop.
         #expect(music.sent == ["look for playlist 00000000000000AB", "shuffle on", "stop", "play playlist 00000000000000AB"])
-        #expect(result.outcome.leftOn?.title == "One of Evening")
+        // The stand-in's shuffled playlist begins with its last track.
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
         #expect(music.shuffle)
     }
 
@@ -495,7 +616,7 @@ import Testing
         let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: false)
         #expect(result.outcome.played)
         #expect(music.sent == ["look for playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB"])
-        #expect(result.outcome.leftOn?.title == "First of Evening")
+        #expect(result.outcome.leftOn?.title == "So What")
         #expect(!music.shuffle)
     }
 
@@ -532,6 +653,14 @@ import Testing
             "look for playlist 00000000000000AB track D1713CFD2CF13A31", "shuffle on", "stop",
             "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
         ])
+        // And so does the first track: a shuffled Music begins a playlist where it likes, so the
+        // playlist is not played whole for it.
+        let shuffled = self.music()
+        let first = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 1)
+        let begun = try MusicService(music: shuffled, pacing: shuffled).play(first, album: nil, country: "us", shuffle: true)
+        #expect(begun.outcome.leftOn?.title == "So What")
+        #expect(shuffled.sent.last == "play playlist 00000000000000AB from 00000000000000A1 at 1")
+        #expect(begun.outcome.playsOn == false)
     }
 
     @Test func aCatalogTrackChosenWhileMusicIsShuffledIsReachedAndShuffleIsOnAgainAfter() throws {
