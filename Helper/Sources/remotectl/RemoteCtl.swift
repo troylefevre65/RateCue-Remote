@@ -308,7 +308,10 @@ enum RemoteCtl {
         while let event = client.nextEvent(timeout: until.timeIntervalSinceNow) {
             printEvent(event)
             if event["type"] as? String == "play", let stage = event["stage"] as? String, stage == "playing" || stage == "failed" {
-                if stage == "failed" { exit(2) }
+                if stage == "failed" {
+                    client.close()
+                    exit(2)
+                }
                 return
             }
         }
@@ -402,6 +405,12 @@ enum RemoteCtl {
         if let count = result["albumCount"] { parts.append("\(count) albums") }
         if let count = result["trackCount"] { parts.append("\(count) tracks") }
         if result["streamable"] as? Bool == false { parts.append("cannot be streamed") }
+        switch result["passedOver"] as? String {
+        case "unticked"?: parts.append("passed over: not ticked")
+        case "noFile"?: parts.append("passed over: Music has no file for it")
+        case let other?: parts.append("passed over: \(other)")
+        case nil: break
+        }
         return "\(id)  " + parts.joined(separator: " | ")
     }
 

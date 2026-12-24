@@ -125,6 +125,7 @@ enum Direct {
         let found = index.page(list, within: scope, offset: page["offset"] as? Int ?? 0, limit: page["limit"] as? Int ?? 100)
         if !countOnly { for item in found.items { print(RemoteCtl.line(for: item.json)) } }
         print("\(found.items.count) of \(found.total) \(list.rawValue). \(tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s. Revision \(index.revision).")
+        print(passedOverLine(tracks.map(\.passedOver)))
     }
 
     /// Reads one of the listener's playlists from Music and lists its tracks. Nothing is played.
@@ -141,6 +142,16 @@ enum Direct {
             }
         }
         print("\(contents.tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s.")
+        print(passedOverLine(contents.tracks.map(\.passedOver)))
+        let places = contents.tracks.enumerated().compactMap { place, track in track.passedOver.map { "\(place + 1) \($0.rawValue)" } }
+        if !places.isEmpty { print("Their places: " + places.joined(separator: ", ") + ".") }
+    }
+
+    /// How many tracks of a list Music passes over, by why. It names no track.
+    static func passedOverLine(_ marks: [PassedOver?]) -> String {
+        let unticked = marks.filter { $0 == .unticked }.count
+        let noFile = marks.filter { $0 == .noFile }.count
+        return "Music passes over \(unticked + noFile) of them: \(unticked) not ticked, \(noFile) it has no file for."
     }
 
     /// Asks Music what the helper asks it before it stops Music for a choice from the library: how
@@ -159,6 +170,8 @@ enum Direct {
             print("\(count) to play. Music answered in \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - began)) s.")
         } catch MusicError.failed(number: MusicService.noSuchObject, _) {
             print("Music does not have it. It answered in \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - began)) s.")
+        } catch MusicError.trackHasNoFile {
+            print("Music has no file for it, and is not told to play it. It answered in \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - began)) s.")
         }
     }
 

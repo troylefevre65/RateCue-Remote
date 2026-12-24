@@ -1,0 +1,32 @@
+Play Next on the Hi-Fi Mac, Dec 23, 2026, 19:36:38 MST: where the key presses went
+From log show --info --debug --style compact on that Mac: macOS 27.3.1, helper-0.2.0-956178e.
+pid 386 is Visual Studio Code, pid 13427 is Music. Titles, ids of tracks and picture addresses are left out, and so is every line that held one.
+
+WindowServer: each key press with the process it was delivered to, and each change of the front process
+2026-12-23 19:36:38.719 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 386; token: viewbridge-key-window>
+2026-12-23 19:36:39.192 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 386; token: viewbridge-key-window>
+2026-12-23 19:36:39.282 [com.apple.SkyLight.processes:Focus] 0[outside of RPC]: [DeferringManager] Deferring events from frontmost process PSN 0x0-0xd00d (Visual Studio Code) -> <pid: 386>
+2026-12-23 19:36:39.664 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 386; token: viewbridge-key-window>
+2026-12-23 19:36:39.770 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 386; token: viewbridge-key-window>
+2026-12-23 19:36:39.932 [com.apple.SkyLight.processes:Focus] 886f3[SetFrontProcess]: [DeferringManager] Deferring events from frontmost process PSN 0x0-0x7b77b7 (Music) -> <pid: 13427>
+2026-12-23 19:36:40.231 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 13427; token: viewbridge-key-window>
+2026-12-23 19:36:40.268 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 13427; token: viewbridge-key-window>
+2026-12-23 19:36:40.566 [com.apple.SkyLight:KeyboardEvent] delivery manager destinations for kCGSEventKeyDown event: <keyboardFocus; pid: 13427>
+2026-12-23 19:36:41.106 [com.apple.SkyLight.processes:Focus] 18e20f[SetFrontProcess]: [DeferringManager] Deferring events from frontmost process PSN 0x0-0xd00d (Visual Studio Code) -> <pid: 386>
+2026-12-23 19:36:41.431 [com.apple.SkyLight.processes:Focus] 0[outside of RPC]: [DeferringManager] Deferring events from frontmost process PSN 0x0-0xd00d (Visual Studio Code) -> <pid: 386>
+2026-12-23 19:36:41.917 [com.apple.SkyLight.processes:Focus] 0[outside of RPC]: [DeferringManager] Deferring events from frontmost process PSN 0x0-0xd00d (Visual Studio Code) -> <pid: 386>
+
+Music: its menu, its queue and its player in the same seconds
+2026-12-23 19:36:40.365 [com.apple.AppKit:Window] parent <NSWindow: 0x75ae3d8280> windowNumber=c7 add <NSPopupMenuWindow: 0x75a7fab000> windowNumber=12e to group
+2026-12-23 19:36:40.803 [com.apple.AppKit:Window] parent <NSWindow: 0x75ae3d8280> windowNumber=c7 remove <NSPopupMenuWindow: 0x75a7fab000> windowNumber=12e from group
+2026-12-23 19:36:40.803 [com.apple.AppKit:Window] window <NSPopupMenuWindow: 0x75a7fab000> windowNumber=12e finishing close
+2026-12-23 19:36:40.807 (AppKit) perform action for menu item
+2026-12-23 19:36:40.816 [com.apple.Music:ampplay] play> mpc> cmd> queue playNext=1
+2026-12-23 19:36:40.840 [com.apple.AppKit:Menu] Donating invocation type KeyboardNavigation for menu item <NSMenuItem: 0x75a8009a40 <redacted>, action: doNSMenuItemAction:, action image: text.line.first.and.arrowtriangle.forward>
+2026-12-23 19:36:40.850 [com.apple.Music:ampplay] play> sn> mpc> performInsertCommand
+2026-12-23 19:36:40.950 [com.apple.AppKit:Menu] Donating invocation type KeyboardShortcut for menu item <NSMenuItem: 0x75acfddae0 <redacted>, ke='Space bar', action: doPlayPause:>
+2026-12-23 19:36:40.953 [com.apple.Music:ampplay] play> cmd> pause command (MainWindowIB)
+2026-12-23 19:36:40.954 [com.apple.Music:ampplay] play> mpc> cmd> stop> pause (reason='MainWindowIB')
+2026-12-23 19:36:41.331 [com.apple.Music:ampplay] play> queue> inserting 1 items after the playing item
+2026-12-23 19:36:41.331 [com.apple.Music:ampplay] play> sn> mpc> queue performInsertCommand
+2026-12-23 19:36:41.401 [com.apple.Music:ampplay] play> history> itemPause event

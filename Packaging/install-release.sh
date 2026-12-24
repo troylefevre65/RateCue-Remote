@@ -9,8 +9,9 @@
 #
 # It downloads the archive and its checksum into a folder of its own, checks the one against the
 # other, checks the app's signature and that Gatekeeper takes it as notarized, puts it in dist/, and
-# goes on with install.sh, which ends with the helper's setup. With --dry-run it does the checks and
-# installs nothing. When the helper installed here was built from the release's own commit, it says so
+# goes on with install.sh, which ends with the helper's setup. The copy in dist/ is removed after,
+# so that the Mac is left with the one helper, in ~/Applications. With --dry-run it does the checks
+# and installs nothing. When the helper installed here was built from the release's own commit, it says so
 # and installs nothing, unless --again is given.
 set -eu
 
@@ -85,5 +86,11 @@ fi
 mkdir -p dist
 rm -rf "dist/RateCue Remote Helper.app"
 /usr/bin/ditto "$app" "dist/RateCue Remote Helper.app"
+# install.sh copies it from dist/ to ~/Applications. The copy in dist/ is then a second application
+# with the helper's identifier on this Mac, which macOS could start in the other's place, and which
+# was left behind until Dec 24, 2026. It is removed whether the install went through or not.
+status=0
 # shellcheck disable=SC2086
-sh Packaging/install.sh $setup
+sh Packaging/install.sh $setup || status=$?
+rm -rf "dist/RateCue Remote Helper.app"
+exit "$status"

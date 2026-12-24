@@ -1021,6 +1021,42 @@ Not done:
 - **More of a section than one answer holds,** and a section opened on a screen of its own.
 - **TalkBack.** A section's title is marked as a heading from Android 9, and a line that is not offered is read with "Not played from the remote yet". Nobody has listened.
 
+#### For the helper, from the night of Dec 23
+
+The Hi-Fi Mac's session ran the helper against Music three times on Dec 23, 2026, from 19:59 to 20:14, and read Music's own log afterwards. The PC's session tried the app from the phone in the same hour. What they found, and what the helper does about it since Dec 24.
+
+**A playlist chosen at one of its tracks is that one track, and Music stops after it.**
+
+- **Music says so in its log.** It writes `queue canNextItemFromContentItemID` with 1 or 0 when a track starts. For a playlist chosen whole, which the helper plays with `play` and the playlist, it wrote 1, at 19:59:26 and at 20:11:46. For a playlist chosen at its third track, which the helper plays with `play track 3 of` the playlist, it wrote 0, at 19:59:29 and at 20:11:52.
+- **A `next` after such a choice had nothing to go to.** Music stayed on the item, at 19:59:33 and at 20:12:03.
+- **The owner heard it.** Their playlist of 129 tracks was chosen at its first place at 20:14:48 and paused. They pressed play at 20:16:21, the track ran its 242.3 seconds, and at 20:20:23 Music logged an empty queue and stood stopped with no current track.
+- **A track of the library chosen by itself had 0 as well,** at 19:59:24, going by the order of the run.
+- **So [the protocol](PROTOCOL.md#what-plays-from-these-lists) said more than Music does,** and says now what was seen. The whole playlist, chosen as a playlist, plays on.
+- **What is to be tried:** having Music show the track selected in its window, with `reveal`, and then sending the `play` that names nothing. That is the way a catalog album is started, and at the Mac a playlist played from a selected track goes on from there. It makes sound, so it waits for the owner to be there. Skipping to the track from the playlist's top is not the way: a skip took 0.6 to 1.0 seconds in [the M4 trials](Trials/M4/README.md), which is over a minute for a track far down a long playlist.
+
+**Music passes over tracks that a list shows like any other.**
+
+- **A playlist of 23 tracks played from its top went to places 1, 3, 7 and 8.** Asked of Music by AppleScript, with no title read: places 2 and 4 are not ticked (`enabled` is false), and places 5 and 6 are tracks Music holds as files (`file track`) whose `location` is `missing value`. All four are in the cloud as uploaded or unknown. The other nineteen are ticked shared tracks.
+- **Play Next for a track with no file was answered `ok` and put nothing next.** Both tracks the Hi-Fi Mac's session used for a track of the library and for a playlist's track were such tracks, chosen by position. So Play Next for a track of the library that Music can play, and for a playlist's track that it can, is still not seen.
+- **Since Dec 24 a list says which they are,** with [`passedOver`](PROTOCOL.md#the-library) on the track: `unticked` or `noFile`. Music is asked for the tick of every track, and for where the file of each of its file tracks is, in the same reading as the names.
+- **A track with no file is no longer sent to Music,** to play or to play next. The helper asks Music about the one track before it stops anything, and answers `playFailed` in words. A track that is not ticked is sent as before: whether Music plays one chosen by itself was not tried.
+
+**Every command run at the Mac was in the helper's log as a lost connection.** `RemoteClient.close()` cut the connection and sent no WebSocket close, so the helper's `receive` got error 96 and wrote "the connection was lost". All 18 clients that ended in the ordinary way after the install of 20:34 read so. The client now sends the close and waits up to half a second for it to be handed over, and the commands that end the program with a status do so first. The test that passed with either reason now holds the line to "it closed the connection".
+
+**`install-release.sh` left the app in `dist/`,** a second application with the helper's identifier on the Mac. It removes that copy now, whether the install went through or not.
+
+**From the phone, the same hour.**
+
+- **The app's script and the Hi-Fi Mac's first run overlapped, from 19:59:03 to 20:01:17.** A back at 20:01:00 and a pause at 20:01:04 were the script's. The failures above came again in the runs from 20:08, when the phone had finished. Each session now says in a pull request comment before a run that plays, and reads there first.
+- **Music gave no answer for 53 seconds, from 19:56:54 to 19:57:47,** after a playlist of 129 tracks was asked for shuffled. The device had stopped at 19:56:42.994, by coreaudiod, before the helper asked for the picture at 19:56:44. While Music does not answer, the state has no shuffle and no repeat, and they come back with the first look it answers: that is the "off and off again" the app's log wrote at 19:57:48. [The protocol](PROTOCOL.md#6-events) now says so.
+- **Not found:** why the app saw shuffle off for ten seconds after `playShuffled` was answered, with Music told to shuffle at 19:56:37.081 by its own log. The Hi-Fi Mac's `choose-playlist --shuffle` had it on after 3.0 seconds.
+
+**Where the key presses went when Play Next brought Music forward,** at 19:36:38 on the Hi-Fi Mac: [the extract of that Mac's log](Trials/Hardening/play-next-keyboard-2026-12-23.txt), 32 lines with every title, track and picture address left out. Three key presses meant for another program went to Music in the 1.2 seconds it was in front, and the third was the Space bar.
+
+**Checked, on the development Mac on Dec 24.** The helper's tests. The new reading against Music there, which holds 28 tracks and 12 playlists of up to 129 tracks: every list came whole, in 0.2 to 0.4 seconds, with no track marked. That Music holds no file track, and it answers the question about `every file track` with its error -1728, which the helper takes as none.
+
+**Not seen.** A mark on a real track: the Hi-Fi Mac has the four, and `remotectl direct playlist <id> --count` there gives their places with no title. A file track that has its file. The refusal on a phone. A handset that shows the mark.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.

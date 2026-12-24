@@ -66,6 +66,24 @@ public enum SongRepeat: String, Codable, Equatable, Sendable, CaseIterable {
     case off, one, all
 }
 
+/// Why Music passes a track over when it plays the list the track is in.
+///
+/// Seen on the Hi-Fi Mac on Dec 23, 2026: a playlist played from its top went from its first place
+/// to its third, seventh and eighth. The second and fourth were not ticked in the library, and the
+/// fifth and sixth were tracks Music holds as files of its own and had no file for.
+public enum PassedOver: String, Codable, Equatable, Sendable {
+    /// The track's tick is off in the library: Music's `enabled` is false for it.
+    case unticked
+    /// Music holds the track as a file, and has no file for it: a `file track` whose `location` is
+    /// `missing value`. Music puts nothing next for such a track either.
+    case noFile
+
+    /// What Music's two answers come to. A track with no file is said to have none, ticked or not.
+    public init?(ticked: Bool, heldAsAFileThatIsMissing: Bool) {
+        if heldAsAFileThatIsMissing { self = .noFile } else if !ticked { self = .unticked } else { return nil }
+    }
+}
+
 /// A track or playlist of the listener's library, as the remote lists it.
 public struct LibraryEntry: Codable, Equatable, Sendable {
     public let persistentID: String
@@ -75,14 +93,20 @@ public struct LibraryEntry: Codable, Equatable, Sendable {
     public let duration: Double?
     /// For a playlist in the list of playlists: how many tracks it holds.
     public let trackCount: Int?
+    /// For a track: why Music passes it over when it plays a list. Nil for a track it plays.
+    public let passedOver: PassedOver?
 
-    public init(persistentID: String, title: String, artist: String = "", album: String = "", duration: Double? = nil, trackCount: Int? = nil) {
+    public init(
+        persistentID: String, title: String, artist: String = "", album: String = "", duration: Double? = nil, trackCount: Int? = nil,
+        passedOver: PassedOver? = nil
+    ) {
         self.persistentID = persistentID
         self.title = title
         self.artist = artist
         self.album = album
         self.duration = duration
         self.trackCount = trackCount
+        self.passedOver = passedOver
     }
 
     /// Music's lasting identifiers are 16 hexadecimal digits. Nothing else is handed back to Music.
@@ -100,6 +124,8 @@ public enum MusicError: Error, Equatable, CustomStringConvertible, Sendable {
     case timedOut
     case failed(number: Int, message: String)
     case unreadableReply
+    /// The track chosen is one Music holds as a file and has no file for. Music was sent no command.
+    case trackHasNoFile
     /// macOS has not let this program work Music's window: it has not been given the access that
     /// macOS calls Accessibility.
     case windowNotAllowed
@@ -116,6 +142,7 @@ public enum MusicError: Error, Equatable, CustomStringConvertible, Sendable {
         case .timedOut: "Music did not answer in time."
         case let .failed(number, message): "Music answered with error \(number): \(message)"
         case .unreadableReply: "Music's answer could not be read."
+        case .trackHasNoFile: "Music has no file for that track."
         case .windowNotAllowed: "macOS has not let this program use Music's window."
         case .windowWithheld: "macOS is keeping this program from Music's window."
         case let .window(message): message
@@ -184,7 +211,8 @@ public protocol MusicControlling {
     /// How many tracks Music has to play for a choice from the library: 1 for a track of the library
     /// or of a playlist, and for a playlist as many as it holds, which can be none. It is a question
     /// and changes nothing. Music answers it with its own error, "Can't get", when it no longer has
-    /// the track or the playlist.
+    /// the track or the playlist. For a track Music holds as a file and has no file for, it throws
+    /// `MusicError.trackHasNoFile`.
     func tracksToPlay(for reference: ItemReference) throws -> Int
 }
 

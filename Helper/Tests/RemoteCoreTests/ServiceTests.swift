@@ -285,6 +285,30 @@ import Testing
         #expect(try music.nowPlaying().track?.album == "Time Out")
     }
 
+    @Test func aTrackMusicHasNoFileForIsRefusedWithNothingSent() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        music.tracksWithNoFile = ["D1713CFD2CF13A31"]
+        let service = MusicService(music: music, pacing: music)
+        let refused = RemoteError(.playFailed, "Music has no file for that track, and does not play it. Nothing was sent to Music.")
+        let inTheLibrary = ItemReference.library(persistentID: "D1713CFD2CF13A31")
+        let inAPlaylist = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+        // Chosen to play: Music is not stopped for a track it has nothing to play of.
+        #expect(error { _ = try service.play(inTheLibrary, album: nil, country: "us") } == refused)
+        #expect(error { _ = try service.play(inAPlaylist, album: nil, country: "us") } == refused)
+        // Chosen to play next: Music's window is not changed for it. On Dec 23, 2026 the Hi-Fi
+        // Mac's Music took Play Next for such a track and put nothing next.
+        #expect(error { try service.playNext(inTheLibrary, album: nil, country: "us") } == refused)
+        #expect(error { try service.playNext(inAPlaylist, album: nil, country: "us") } == refused)
+        #expect(music.sent.count == 4)
+        #expect(music.sent.allSatisfy { $0.hasPrefix("look for ") })
+        #expect(music.linedUpNext.isEmpty)
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.album == "Time Out")
+        // The playlist itself is played all the same: Music passes the track over.
+        #expect(try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us").error == nil)
+    }
+
     @Test func whenTheLookFailsMusicIsNotStopped() throws {
         let music = music()
         music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))

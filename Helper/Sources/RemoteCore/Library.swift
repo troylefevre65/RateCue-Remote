@@ -24,12 +24,14 @@ public struct LibraryTrack: Codable, Equatable, Sendable {
     public var sortArtist: String
     public var sortAlbumArtist: String
     public var sortAlbum: String
+    /// Why Music passes the track over when it plays a list. Nil for a track it plays.
+    public var passedOver: PassedOver?
 
     public init(
         persistentID: String, title: String, artist: String = "", albumArtist: String = "", album: String = "",
         genre: String = "", composer: String = "", trackNumber: Int = 0, discNumber: Int = 0, year: Int = 0,
         duration: Double? = nil, compilation: Bool = false, sortTitle: String = "", sortArtist: String = "",
-        sortAlbumArtist: String = "", sortAlbum: String = ""
+        sortAlbumArtist: String = "", sortAlbum: String = "", passedOver: PassedOver? = nil
     ) {
         self.persistentID = persistentID
         self.title = title
@@ -47,6 +49,7 @@ public struct LibraryTrack: Codable, Equatable, Sendable {
         self.sortArtist = sortArtist
         self.sortAlbumArtist = sortAlbumArtist
         self.sortAlbum = sortAlbum
+        self.passedOver = passedOver
     }
 }
 
@@ -166,8 +169,8 @@ public struct LibraryIndex: Sendable {
 
     public let trackCount: Int
     /// The same for the same tracks, in whatever order Music gave them, and different when a track
-    /// is added, removed or named anew. A handset that pages through a list sees by it that the
-    /// library was read again between two pages.
+    /// is added, removed or named anew, or comes to be passed over or to be played again. A handset
+    /// that pages through a list sees by it that the library was read again between two pages.
     public let revision: String
 
     private let rows: [Row]
@@ -254,6 +257,9 @@ public struct LibraryIndex: Sendable {
                 String(track.trackNumber), String(track.discNumber), String(track.year), track.duration.map { String($0) } ?? "",
                 track.compilation ? "1" : "0", track.sortTitle, track.sortArtist, track.sortAlbumArtist, track.sortAlbum
             ]
+            // Added only for a track that is passed over, so that a library with none has the
+            // revision it had before the mark was read.
+                + (track.passedOver.map { [$0.rawValue] } ?? [])
             hash.update(data: Data((fields.joined(separator: "\u{1F}") + "\u{1E}").utf8))
         }
         return hash.finalize().prefix(6).map { String(format: "%02x", $0) }.joined()
