@@ -27,12 +27,14 @@ import org.ratecue.remote.core.SearchScope
 
 /**
  * The library: where the listener chooses what to play. It has three lists. Apple Music's catalog
- * is searched for songs or for albums, and while nothing is searched for it shows Home, which is
- * what Apple Music has picked for the listener, where the helper has it. The library on the Mac
- * is searched for songs, and while nothing is searched for it offers its own lists: artists,
- * albums, songs, genres and composers. The listener's own playlists are listed.
+ * is searched for songs, for albums or for artists, and while nothing is searched for it shows
+ * Home, which is what Apple Music has picked for the listener, where the helper has it. The
+ * library on the Mac is searched for artists, albums and songs at once, shown in three groups,
+ * and while nothing is searched for it offers its own lists: artists, albums, songs, genres and
+ * composers. The listener's own playlists are listed.
  *
- * A tap on a song plays it. A tap on an album, a playlist or one of the library's lists opens it.
+ * A tap on a song plays it. A tap on an album, an artist, a playlist or one of the library's
+ * lists opens it. An artist of Apple Music opens on its albums.
  * Of Home's lines an album is opened. A playlist or a station of Apple Music's is shown, and is
  * not to be tapped until the helper plays one.
  * The mark at the end of a song's line, or a press held on the line, offers to play it next
@@ -98,7 +100,14 @@ class LibraryActivity : Activity(), Controller.Watcher {
             )
         }
         kinds.setOnCheckedChangeListener { _, id ->
-            if (!setting) controller.choose(if (id == R.id.kind_albums) SearchKind.Albums else SearchKind.Songs)
+            if (setting) return@setOnCheckedChangeListener
+            controller.choose(
+                when (id) {
+                    R.id.kind_albums -> SearchKind.Albums
+                    R.id.kind_artists -> SearchKind.Artists
+                    else -> SearchKind.Songs
+                },
+            )
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -129,12 +138,12 @@ class LibraryActivity : Activity(), Controller.Watcher {
             when {
                 list.adapter === lists -> browse(lists.getItem(position))
                 list.adapter === home -> picked(home.getItem(position))
-                else -> chosen(adapter.getItem(position))
+                else -> adapter.getItem(position)?.let(::chosen)
             }
         }
         // A press held on a song offers the ways to play it, as the mark at its end does.
         list.setOnItemLongClickListener { _, _, position, _ ->
-            if (list.adapter === adapter) offer(adapter.getItem(position)) else false
+            list.adapter === adapter && adapter.getItem(position)?.let(::offer) == true
         }
         // Where a list did not come, a tap on what says so asks for it again.
         status.setOnClickListener { controller.again() }
@@ -182,12 +191,20 @@ class LibraryActivity : Activity(), Controller.Watcher {
 
     private fun chosen(entry: Entry) {
         hideKeyboard()
+        // What a search found is Apple Music's or the library's by the list it was found in. A reference is not read to tell.
+        val ofTheLibrary = controller.place == Controller.Place.Library
         when (entry.kind) {
-            // An album here is one of Apple Music's, found by a search.
-            EntryKind.Album -> {
+            // An album of the library opens on its songs, as it does from the library's own list of albums.
+            EntryKind.Album -> if (ofTheLibrary) {
+                if (!opening) controller.browse(entry, after = -1)?.let(::show)
+            } else {
                 controller.open(entry)
                 startActivity(Intent(this, AlbumActivity::class.java))
                 slide(toTheRight = true)
+            }
+            // An artist of the library opens on its albums and its songs, and one of Apple Music on its albums there.
+            EntryKind.Artist -> if (!opening) {
+                (if (ofTheLibrary) controller.browse(entry, after = -1) else controller.artist(entry))?.let(::show)
             }
             // A playlist opens on its tracks. It is played from its top there, or from one of them.
             EntryKind.Playlist -> if (!opening) controller.browse(entry, after = -1)?.let(::show)
@@ -252,7 +269,13 @@ class LibraryActivity : Activity(), Controller.Watcher {
                 Controller.Place.Playlists -> R.id.place_playlists
             },
         )
-        kinds.check(if (controller.kind == SearchKind.Albums) R.id.kind_albums else R.id.kind_songs)
+        kinds.check(
+            when (controller.kind) {
+                SearchKind.Albums -> R.id.kind_albums
+                SearchKind.Artists -> R.id.kind_artists
+                SearchKind.Songs -> R.id.kind_songs
+            },
+        )
         if (search.text.toString() != controller.sought) {
             search.setText(controller.sought)
             search.setSelection(search.text.length)
@@ -309,7 +332,21 @@ class LibraryActivity : Activity(), Controller.Watcher {
             else -> adapter
         }
         if (list.adapter !== wanted) list.adapter = wanted
-        adapter.show(entries, controller.state?.track)
+        val others = controller.foundArtists.orEmpty().size + controller.foundAlbums.orEmpty().size
+        if (place == Controller.Place.Library && !listing && others > 0) {
+            // What the library has for the words, in three groups. The short ones come first, so that none is under a long list of songs.
+            // Songs alone need no heading: a helper built before Dec 24, 2026 finds nothing else.
+            adapter.show(
+                listOf(
+                    getString(R.string.list_artists) to controller.foundArtists.orEmpty(),
+                    getString(R.string.list_albums) to controller.foundAlbums.orEmpty(),
+                    getString(R.string.list_songs) to entries,
+                ),
+                controller.state?.track,
+            )
+        } else {
+            adapter.show(entries, controller.state?.track)
+        }
         home.show(picks)
         bar.show(controller)
     }

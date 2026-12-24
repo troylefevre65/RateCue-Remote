@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- Whether the bar at the foot has the mark for the next track beside the one for play and
+         pause. With the phone on its side the bar is at the foot of a narrow side, and the mark
+         would leave the track's name no room: values-land has it false. -->
+    <bool name="bar_next">true</bool>
+</resources>

@@ -17,6 +17,12 @@
     <string name="position">Position in the track</string>
     <string name="artwork">Picture of the playing track</string>
     <string name="artwork_none">No picture came for this track</string>
+    <!-- Music's shuffle and its repeat, as their marks on Now Playing are spoken: how each stands, and what a tap asks for. -->
+    <string name="shuffle_off">Shuffle is off. A tap turns it on.</string>
+    <string name="shuffle_on">Shuffle is on. A tap turns it off.</string>
+    <string name="repeat_off">Repeat is off. A tap repeats everything.</string>
+    <string name="repeat_all">Everything repeats. A tap repeats the one track.</string>
+    <string name="repeat_one">The one track repeats. A tap turns repeat off.</string>
     <string name="format_none">No format</string>
     <string name="format_dash">—</string>
     <string name="format_next">Next: %1$s</string>
@@ -43,6 +49,8 @@
     <string name="place_playlists">Playlists</string>
     <string name="kind_songs">Songs</string>
     <string name="kind_albums">Albums</string>
+    <string name="kind_artists">Artists</string>
+    <string name="letters_spoken">Letters, %1$s to %2$s. Go forward or backward for another letter.</string>
     <string name="search_apple_music">Search Apple Music</string>
     <string name="search_library">Search the library</string>
     <string name="search_clear">Clear the search</string>

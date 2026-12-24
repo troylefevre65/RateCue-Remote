@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The position in the track: a thin line under the picture, and under that the time gone at
-     its start, the time left at its end, and between them the format in its small place.
-     layout-land has the two times alone, and the format with the track's words. -->
+<!-- The position in the track: a thin line under the picture, with the time gone under its start
+     and the time left under its end. Under those, Music's shuffle and its repeat, and between
+     them the format in its small place. layout-land has the two times alone here, and the rest
+     with the track's words. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <SeekBar
@@ -18,43 +19,35 @@
         android:progressTint="?attr/remoteText"
         android:thumbTint="?attr/remoteText" />
 
-    <!-- The times have the same width, so that the format is in the middle of the screen. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="-10dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginTop="-8dp"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
         <TextView
             android:id="@+id/elapsed"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:importantForAccessibility="no"
-            android:minWidth="52dp"
-            android:textColor="?attr/remoteTextDim"
-            android:textSize="13sp" />
-
-        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1">
-
-            <include
-                layout="@layout/now_playing_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_gravity="center_horizontal" />
-        </FrameLayout>
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/length"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="end"
             android:importantForAccessibility="no"
-            android:minWidth="52dp"
             android:textColor="?attr/remoteTextDim"
             android:textSize="13sp" />
     </LinearLayout>
+
+    <include
+        layout="@layout/now_playing_modes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="-6dp" />
 </merge>

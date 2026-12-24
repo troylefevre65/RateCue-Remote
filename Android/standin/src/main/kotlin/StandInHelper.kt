@@ -149,6 +149,14 @@ class StandInHelper(
     var knowsRepeat = true
 
     /**
+     * False to answer as a helper built before Dec 24, 2026: a search for artists and a search of
+     * the library for albums or artists are then bad requests, `artist` is a request it does not
+     * know, and a list of the library comes without `letters`.
+     */
+    @Volatile
+    var knowsArtists = true
+
+    /**
      * The commit this helper says it was built from, in its answer to `hello`. Null to answer as a
      * helper whose build does not say: one made before the evening of Dec 23, 2026, as the one on
      * the Hi-Fi Mac then was, or one that the build script did not make. It is said at `hello` and
@@ -555,6 +563,7 @@ class StandInHelper(
             // What the person at the Mac does. A handset that asks is told so, and stays connected.
             "pairingOpen", "pairingState", "handsets", "forget" -> fail(client, id, "unauthorized", "That is done at the Mac.")
             "search" -> search(client, id, fields)
+            "artist" -> if (knowsArtists) artist(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "album" -> {
                 val album = chosen(fields["album"]) as? Chosen.OfTheCatalog
                 if (album == null) {
@@ -765,15 +774,33 @@ class StandInHelper(
         }
         val scope = fields.text("scope") ?: "catalog"
         val kind = fields.text("kind") ?: "songs"
-        if (scope !in setOf("catalog", "library") || kind !in setOf("songs", "albums")) {
+        val kinds = if (knowsArtists) setOf("songs", "albums", "artists") else setOf("songs", "albums")
+        if (scope !in setOf("catalog", "library") || kind !in kinds) {
+            // The words of a helper built before Dec 24, 2026, which are the ones the protocol gives. What the helper says since is not written there.
             fail(client, id, "badRequest", "search needs a scope of catalog or library and a kind of songs or albums.")
             return
         }
-        if (scope == "library" && kind == "albums") {
+        if (scope == "library" && kind != "songs" && !knowsArtists) {
             fail(client, id, "badRequest", "The library is searched for songs.")
             return
         }
         val limit = (fields.whole("limit") ?: 25).coerceIn(1, 50)
+        if (scope == "library" && kind != "songs") {
+            // Answered from the index the lists are made from. Music is asked only when what was read of it is too old.
+            val index = readLibrary?.takeIf { answers(it.first, fresh = false) }?.second ?: run {
+                val refusal = world.unasked()
+                if (refusal != null) {
+                    fail(client, id, refusal.code, refusal.message)
+                    return
+                }
+                log("Read the library from Music: ${library.size} tracks.")
+                Index(library).also { readLibrary = tick() to it }
+            }
+            val found = index.found(kind, text, limit).orEmpty()
+            log("Searched the library's $kind for \"${text.take(40)}\": ${found.size} found.")
+            later(lag) { reply(client, id) { put("results", buildJsonArray { for (one in found) add(one) }) } }
+            return
+        }
         if (scope == "library") {
             // The library is Music's to search, and Music has to be there to be asked.
             val refusal = world.unasked()
@@ -795,10 +822,10 @@ class StandInHelper(
                 return
             }
             val found = buildJsonArray {
-                if (kind == "songs") {
-                    for ((album, track) in Shelf.songs(text, limit)) add(line(album, track))
-                } else {
-                    for (album in Shelf.albums(text, limit)) add(line(album))
+                when (kind) {
+                    "songs" -> for ((album, track) in Shelf.songs(text, limit)) add(line(album, track))
+                    "albums" -> for (album in Shelf.albums(text, limit)) add(line(album))
+                    else -> for (artist in Shelf.artists(text, limit)) add(line(artist))
                 }
             }
             keep(key, found)
@@ -806,6 +833,37 @@ class StandInHelper(
             found
         }
         later(lag) { reply(client, id) { put("results", results) } }
+    }
+
+    /** An artist of the catalog's albums, as the helper has them from Apple's search service. An artist is listed and not played. */
+    private fun artist(client: Client, id: Int, fields: JsonObject) {
+        val reference = fields["artist"] as? JsonObject
+        val artistId = reference?.takeIf { it.text("source") == "catalogArtist" }?.whole("artistId")?.takeIf { it > 0 }
+        if (artistId == null) {
+            fail(client, id, "badRequest", "artist needs the reference of an artist of Apple Music.")
+            return
+        }
+        val key = "artist|$artistId"
+        val listing = recent(key) ?: run {
+            val refusal = admit()
+            if (refusal != null) {
+                later(lag) { fail(client, id, refusal.refusal.code, refusal.refusal.message) { refusal.retryAfter?.let { put("retryAfter", it) } } }
+                return
+            }
+            val artist = Shelf.artist(artistId)
+            if (artist == null) {
+                later(lag) { fail(client, id, "badRequest", "Apple Music has no such artist.") }
+                return
+            }
+            val albums = Shelf.albumsBy(artist)
+            log("Listed an artist of the catalog: ${albums.size} albums.")
+            buildJsonObject {
+                put("title", artist.name)
+                put("item", reference)
+                put("albums", buildJsonArray { for (album in albums) add(line(album)) })
+            }.also { keep(key, it) }
+        }
+        later(lag) { reply(client, id) { put("artist", listing) } }
     }
 
     // MARK: The library's lists
@@ -851,7 +909,9 @@ class StandInHelper(
             log("Read the library from Music: ${library.size} tracks.")
             Index(library).also { readLibrary = tick() to it }
         }
-        val page = index.page(list, scope, offset, limit) ?: return
+        // A helper built before Dec 24, 2026 says where no letter begins.
+        val told = index.page(list, scope, offset, limit) ?: return
+        val page = if (knowsArtists) told else JsonObject(told - "letters")
         later(lag) { reply(client, id) { put("library", page) } }
     }
 
@@ -995,6 +1055,17 @@ class StandInHelper(
             put("source", "catalog")
             put("albumId", album.albumId)
             put("trackId", track.trackId)
+        })
+    }
+
+    private fun line(artist: Shelf.Artist) = buildJsonObject {
+        put("kind", "artist")
+        put("title", artist.name)
+        put("artist", "")
+        put("genre", artist.genre)
+        put("item", buildJsonObject {
+            put("source", "catalogArtist")
+            put("artistId", artist.artistId)
         })
     }
 

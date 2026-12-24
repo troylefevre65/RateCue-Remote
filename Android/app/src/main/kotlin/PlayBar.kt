@@ -2,23 +2,42 @@
 package org.ratecue.remote
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Outline
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
+import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.TransportAction
 
 /**
  * The bar at the foot of the library and of an album. While the helper is playing what was chosen
- * it names the choice and says each stage as it happens, as the specification asks. Otherwise it
- * names what Music plays. A tap leads to Now Playing.
+ * it names the choice and says each stage as it happens, as the specification asks, and its words
+ * have the whole bar. Otherwise it names what Music plays, with the track's picture before the
+ * words and, after them, play or pause and the next track. With the phone on its side the bar is
+ * narrow and has play or pause alone. What the helper would not do for a tap on one of those is
+ * said in the bar, in the helper's words. A tap anywhere else leads to Now Playing.
  */
 class PlayBar(private val activity: Activity, private val bar: View, toNowPlaying: () -> Unit) {
+    private val picture: ImageView = bar.findViewById(R.id.bar_picture)
     private val title: TextView = bar.findViewById(R.id.bar_title)
     private val words: TextView = bar.findViewById(R.id.bar_words)
+    private val play: ImageButton = bar.findViewById(R.id.bar_play)
+    private val next: ImageButton = bar.findViewById(R.id.bar_next)
+
+    /** False where the bar is too narrow for the mark for the next track beside the track's name. */
+    private val roomForNext = activity.resources.getBoolean(R.bool.bar_next)
 
     /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
     private var saidOfChoice: String? = null
+
+    /** What the picture's place was last given: a picture, the mark for there being none, or nothing. */
+    private var pictureGiven: Any? = Unit
 
     init {
         bar.setOnClickListener {
@@ -26,13 +45,26 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
             activity.controller.putAway()
             toNowPlaying()
         }
+        picture.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, CORNER * view.resources.displayMetrics.density)
+            }
+        }
+        picture.clipToOutline = true
+        play.setOnClickListener {
+            // Play or pause is said outright, by what the bar shows, as on Now Playing.
+            val isPlaying = activity.controller.state?.music?.player == Player.Playing
+            activity.controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
+        }
+        next.setOnClickListener { activity.controller.transport(TransportAction.Next) }
     }
 
     fun show(controller: Controller) {
         val progress = controller.progress
         val state = controller.state
         val track = state?.track
-        val said: String
+        var said: String
+        var color = R.attr.remoteTextDim
         // What the bar names, where it names a choice or a track.
         var named = ""
         when {
@@ -40,31 +72,56 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
                 title.text = progress.title
                 named = progress.title
                 said = progress.words
-                words.setTextColor(
-                    activity.color(
-                        when {
-                            progress.failed -> R.attr.remoteWarning
-                            progress.underWay -> R.attr.remoteAccent
-                            else -> R.attr.remoteTextDim
-                        },
-                    ),
-                )
+                color = when {
+                    progress.failed -> R.attr.remoteWarning
+                    progress.underWay -> R.attr.remoteAccent
+                    else -> R.attr.remoteTextDim
+                }
             }
             track != null -> {
                 title.text = track.title
                 named = track.title
                 said = listOf(track.artist, track.album).filter(String::isNotBlank).joinToString(" — ")
-                words.setTextColor(activity.color(R.attr.remoteTextDim))
             }
             else -> {
                 // With no connection the line at the top says so, and there is nothing to add here.
                 title.setText(R.string.now_playing)
                 said = state?.let(Says::noTrack).orEmpty()
-                words.setTextColor(activity.color(R.attr.remoteTextDim))
             }
         }
+        // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
+        val refused = controller.said.takeIf { progress == null }
+        if (refused != null) {
+            said = refused
+            color = R.attr.remoteWarning
+        }
+        // What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
+        words.maxLines = if (progress != null || refused != null) 4 else 1
         words.text = said
+        words.setTextColor(activity.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE
+
+        // The playing track's picture, small. With no track there is none, and the words begin where it would be.
+        val shown: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
+        if (shown != pictureGiven) {
+            pictureGiven = shown
+            when (shown) {
+                is Bitmap -> picture.setImageBitmap(shown)
+                is Int -> picture.setImageResource(shown)
+                else -> picture.setImageDrawable(null)
+            }
+        }
+        picture.visibility = if (shown == null) View.GONE else View.VISIBLE
+
+        // Play or pause, and the next track, while the bar names what plays and Music can be told.
+        val canAct = state != null && state.music.running && state.music.allowed
+        val marks = if (progress == null && track != null && canAct) View.VISIBLE else View.GONE
+        val isPlaying = state?.music?.player == Player.Playing
+        play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        play.contentDescription = activity.getString(if (isPlaying) R.string.pause else R.string.play)
+        play.visibility = marks
+        next.visibility = if (roomForNext) marks else View.GONE
+
         val spoken = listOf(activity.getString(R.string.bar_spoken), named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         // Set only when it differs: it is read out each time it is set.
         if (spoken != bar.contentDescription?.toString()) bar.contentDescription = spoken
@@ -81,5 +138,10 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
             }
         }
         saidOfChoice = ofChoice
+    }
+
+    private companion object {
+        /** In dp. */
+        const val CORNER = 6
     }
 }

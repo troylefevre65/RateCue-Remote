@@ -19,6 +19,9 @@ import org.ratecue.remote.core.Says
  *
  * `more` is called with a song when the mark at the end of its line is tapped. A list made
  * without it has no such mark.
+ *
+ * The lines may come in groups, each under a heading: what a search of the library found is so
+ * shown, as artists, albums and songs. A group with no lines has no heading either.
  */
 class EntryAdapter(private val context: Context, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
     private class Row(view: View) {
@@ -39,6 +42,12 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
         val end: Int = view.paddingEnd
     }
 
+    private class Headed(view: View) {
+        val title: TextView = view.findViewById(R.id.section_title)
+    }
+
+    /** The lines in order, and among them the headings: an [Entry] is a line, and a [String] is the heading over the lines after it. */
+    private var rows: List<Any> = emptyList()
     private var entries: List<Entry> = emptyList()
 
     /** The album whose tracks these are, when they are an album's: each then has its number, and its artist only where it is another. */
@@ -51,14 +60,24 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
      * `discs` is true when that album has more than one disc. `playing` is the track Music has,
      * which is marked where it is among the lines.
      */
-    fun show(entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String? = null, discs: Boolean = false) {
+    fun show(entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String? = null, discs: Boolean = false) =
+        show(entries, entries, playing, ofAlbumBy, discs)
+
+    /** Shows lines in groups, each under its heading. A group that has no lines is left out, heading and all. */
+    fun show(groups: List<Pair<String, List<Entry>>>, playing: RemoteState.Track?) {
+        val rows = groups.filter { it.second.isNotEmpty() }.flatMap { (heading, lines) -> listOf<Any>(heading) + lines }
+        show(rows, groups.flatMap { it.second }, playing, null, false)
+    }
+
+    private fun show(rows: List<Any>, entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String?, discs: Boolean) {
         // The state comes once a second while Music plays, and a list is not drawn again for the same lines.
         val mark = playing?.takeIf { now -> entries.any { isPlaying(it, now) } }
         val marked = this.playing?.takeIf { now -> this.entries.any { isPlaying(it, now) } }
-        if ((entries === this.entries || entries == this.entries) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
+        if ((rows === this.rows || rows == this.rows) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
             this.playing = playing
             return
         }
+        this.rows = rows
         this.entries = entries
         this.ofAlbumBy = ofAlbumBy
         this.discs = discs
@@ -66,21 +85,31 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
         notifyDataSetChanged()
     }
 
-    override fun getCount(): Int = entries.size
+    override fun getCount(): Int = rows.size
 
-    override fun getItem(position: Int): Entry = entries[position]
+    /** The line at a place in the list. Null where a heading is. */
+    override fun getItem(position: Int): Entry? = rows[position] as? Entry
 
     override fun getItemId(position: Int): Long = position.toLong()
 
-    // What Apple Music does not stream is listed, and is not to be tapped. Nor is a track Music has no file for, or a playlist with nothing in it.
+    override fun getViewTypeCount(): Int = 2
+
+    override fun getItemViewType(position: Int): Int = if (rows[position] is Entry) LINE else HEADING
+
+    // What Apple Music does not stream is listed, and is not to be tapped. Nor is a track Music has no file for, or a playlist with nothing in it. A heading is not a line.
     override fun areAllItemsEnabled(): Boolean = false
 
-    override fun isEnabled(position: Int): Boolean = entries[position].playable
+    override fun isEnabled(position: Int): Boolean = getItem(position)?.playable == true
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val entry = rows[position] as? Entry
+        if (entry == null) {
+            val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_section, parent, false).also { it.tag = Headed(it) }
+            (view.tag as Headed).title.text = rows[position].toString()
+            return view
+        }
         val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_entry, parent, false).also { it.tag = Row(it) }
         val row = view.tag as Row
-        val entry = entries[position]
         val albumArtist = ofAlbumBy
         val now = playing?.takeIf { isPlaying(entry, it) }
 
@@ -127,6 +156,9 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
     }
 
     private companion object {
+        const val LINE = 0
+        const val HEADING = 1
+
         /**
          * True when the line is the track Music has, by its title and its album as the helper gave
          * both. It is a mark on a list and no more: where the two spell a name differently, the
