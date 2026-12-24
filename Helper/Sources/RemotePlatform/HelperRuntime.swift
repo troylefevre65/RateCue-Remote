@@ -57,6 +57,9 @@ public final class HelperRuntime: RemoteBackend {
         public var pictureKeptFor = 8.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
+        /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
+        /// every picture from Music, as every helper did until Dec 24, 2026.
+        public var covers: (any CoverFetching)?
         /// Whether the person at the Mac has turned Home on, and the way to keep what they choose.
         /// Off until it is turned on: while it is off the helper asks Apple nothing in the name of
         /// the listener's account, whatever macOS says the helper may do.
@@ -134,6 +137,12 @@ public final class HelperRuntime: RemoteBackend {
     // Owned by the search queue.
     private var limiter = SearchLimiter()
     private var songAnswers = RecentAnswers<[CatalogTrack]>()
+    /// The covers whose addresses the search service gave, and the pictures fetched of them. Both are
+    /// behind `coverLock`: albums are looked up on the search queue, and a picture is asked for on
+    /// Music's.
+    private let coverLock = NSLock()
+    private var knownCovers = KnownCovers()
+    private var fetchedCovers: [(key: String, data: Data)] = []
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
     private var artistAnswers = RecentAnswers<[CatalogArtistSummary]>()
@@ -553,6 +562,22 @@ public final class HelperRuntime: RemoteBackend {
             guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
                 throw self.noPicture(ref, "Music is on another track, or on none")
             }
+            // A track of the catalog whose cover Apple's search service named has it from Apple's
+            // image host, at once, and Music is not asked. For a track that was put next, Music
+            // gives the cover of the track that played when it was put next, and goes on giving
+            // that one whenever the track plays: seen on Dec 24, 2026 at both Macs.
+            if let address = self.coverAddress(for: track) {
+                self.searchQueue.async {
+                    do {
+                        let jpeg = try self.cover(at: address, side: size)
+                        reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                    } catch {
+                        let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
+                        self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                    }
+                }
+                return nil
+            }
             let position = now.position ?? 0
             let whereItIs = String(format: "%.1f seconds in", position)
             switch PictureTiming.verdict(position: now.position, duration: track.duration, after: self.parts.pictureAfter) {
@@ -969,11 +994,15 @@ public final class HelperRuntime: RemoteBackend {
 
     private func album(_ albumID: Int) -> Result<CatalogAlbum, RemoteError> {
         let now = ProcessInfo.processInfo.systemUptime
-        if let kept = albums.value(for: String(albumID), at: now) { return .success(kept) }
+        if let kept = albums.value(for: String(albumID), at: now) {
+            rememberCovers(of: kept)
+            return .success(kept)
+        }
         do {
             try admit(now)
             let album = try parts.catalog.album(albumID)
             albums.keep(album, for: String(albumID), at: now)
+            rememberCovers(of: album)
             return .success(album)
         } catch let error as RemoteError {
             return .failure(error)
@@ -996,6 +1025,57 @@ public final class HelperRuntime: RemoteBackend {
             return .failure(RemoteError(.badRequest, "Apple Music has no such artist."))
         } catch {
             return .failure(RemoteError(.searchUnavailable, "Apple's search service did not answer."))
+        }
+    }
+
+    // MARK: Covers from Apple's image host
+
+    /// Every album the helper looks up, to list it, to play it or to put a track of it next, is
+    /// remembered for the address of its cover.
+    private func rememberCovers(of album: CatalogAlbum) {
+        coverLock.lock()
+        knownCovers.remember(album)
+        coverLock.unlock()
+    }
+
+    /// The address of the cover Apple's search service named for the playing track, when it is a
+    /// track of the catalog and the helper looked its album up. From any queue.
+    private func coverAddress(for track: TrackInfo) -> String? {
+        guard track.fromCatalog, parts.covers != nil else { return nil }
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        return knownCovers.address(title: track.title, album: track.album)
+    }
+
+    /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before or from
+    /// Apple's image host. It waits for the host, so it is not for Music's queue.
+    private func cover(at address: String, side: Int) throws -> Data {
+        let key = "\(side <= 300 ? 300 : 600)|\(address)"
+        coverLock.lock()
+        let kept = fetchedCovers.first { $0.key == key }?.data
+        coverLock.unlock()
+        let data: Data
+        if let kept {
+            data = kept
+        } else {
+            guard let covers = parts.covers else { throw CoverAddress.Failure.notApples }
+            data = try covers.cover(at: address, side: side)
+            coverLock.lock()
+            fetchedCovers.append((key, data))
+            if fetchedCovers.count > 24 { fetchedCovers.removeFirst() }
+            coverLock.unlock()
+        }
+        guard let jpeg = ArtworkScaler.jpeg(from: data, side: side) else { throw CoverAddress.Failure.notAPicture }
+        return jpeg
+    }
+
+    /// Why a cover did not come, for the helper's log. It has no address and no name in it.
+    private static func words(for error: any Error) -> String {
+        switch error as? CoverAddress.Failure {
+        case let .status(number): "it answered \(number)"
+        case .notAPicture: "what came is no picture"
+        case .notApples: "the address is not one of its covers"
+        case .noAnswer, nil: "it did not answer"
         }
     }
 

@@ -141,6 +141,9 @@ enum HelperMain {
         // What MusicKit says of a refusal goes to the helper's log, where Apple's reason was not before.
         appleMusic.log = { line in log(line) }
         parts.home = appleMusic
+        // The cover of a track of Apple Music's catalog comes from Apple's image host, which the owner
+        // allowed on Dec 24, 2026: Music's own picture for such a track cannot be relied on.
+        parts.covers = AppleCoverFetcher()
         parts.homeIsOn = { HomeSwitchFile.read() }
         parts.keepHomeOn = { try HomeSwitchFile.write($0) }
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)
