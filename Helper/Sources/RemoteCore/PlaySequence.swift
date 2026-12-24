@@ -68,6 +68,9 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     case tookTooLong
     /// The playlist chosen has no tracks. Music was sent nothing, and goes on with what it had.
     case emptyPlaylist
+    /// Music put up an alert of its own while the sequence was under way. It plays nothing while
+    /// the alert stands, and nothing more was sent once it was seen.
+    case musicShowsAnAlert
 }
 
 /// What a play sequence does with Music's shuffle.
@@ -207,6 +210,9 @@ public struct PlaySequence {
                 request, shuffle: shuffle, shuffleSent: &shuffleSent, music: music, pacing: pacing, outcome: &outcome,
                 isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report
             )
+        } catch is AlertShown {
+            outcome.failure = .musicShowsAnAlert
+            outcome.played = false
         } catch is Replaced {
             outcome.failure = isCancelled() ? .replaced : .tookTooLong
             outcome.played = false
@@ -286,6 +292,9 @@ public struct PlaySequence {
             } else {
                 outcome.failure = outcome.leftOn == nil ? .musicDidNotStart : .noSound
             }
+        } catch is AlertShown {
+            outcome.failure = .musicShowsAnAlert
+            outcome.played = false
         } catch is Replaced {
             outcome.failure = asked() ? .replaced : .tookTooLong
         } catch is NothingToPlay {
@@ -335,6 +344,7 @@ public struct PlaySequence {
             let startBy = pacing.now() + settings.onwardStartTimeout
             while begun == nil {
                 if isCancelled() { throw Replaced() }
+                try notIntoAnAlert(music)
                 try music.play()
                 outcome.playCommands += 1
                 let left = startBy - pacing.now()
@@ -355,12 +365,21 @@ public struct PlaySequence {
             }
             if isCancelled() { throw Replaced() }
         }
+        try notIntoAnAlert(music)
         try music.playPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
         outcome.playCommands += 1
         outcome.playsOn = false
     }
 
     private struct Replaced: Error {}
+    /// Music was seen to show an alert, before something that plays was to be sent.
+    private struct AlertShown: Error {}
+
+    /// What is sent before each command that plays, once a sequence is under way. A Music that
+    /// stands in an alert keeps what it is sent and acts on all of it when the alert closes.
+    private func notIntoAnAlert(_ music: any MusicControlling) throws {
+        if music.showsAnAlert { throw AlertShown() }
+    }
     private struct NothingToPlay: Error {}
 
     /// False after an error that says Music is not there to be sent anything more.
@@ -399,6 +418,7 @@ public struct PlaySequence {
             try music.openLocation(request.link)
             pacing.sleep(settle)
             if isCancelled() { throw Replaced() }
+            try notIntoAnAlert(music)
             // Play does nothing while a track is playing, so Music is stopped first.
             try music.stop()
             report(.starting)
@@ -408,6 +428,7 @@ public struct PlaySequence {
             var begun: TrackInfo?
             var positionAtStart: Double?
             while begun == nil {
+                try notIntoAnAlert(music)
                 try music.play()
                 outcome.playCommands += 1
                 let left = playCommandAt + settings.startTimeout - pacing.now()
@@ -514,6 +535,7 @@ public struct PlaySequence {
             if heard != nil || pacing.now() >= soundDeadline { break }
             if standsStill {
                 if isCancelled() { throw Replaced() }
+                try notIntoAnAlert(music)
                 try music.play()
                 outcome.resumes += 1
             }

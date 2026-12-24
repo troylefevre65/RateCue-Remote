@@ -66,6 +66,8 @@ enum RemoteCtl {
                                              it is set; how many tracks, streams and playlists the
                                              library has; the playing track's picture, asked for
                                              as the helper asks.
+          direct alert                       Whether Music is showing an alert of its own, where it
+                                             plays nothing it is sent. Music is asked nothing.
           direct search <text> [--limit <n>] | direct album <album id>
                                              Apple's search service, with no helper between.
           direct play <album id> [<track id>] [--settle <seconds>]
