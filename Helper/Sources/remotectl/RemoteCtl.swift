@@ -28,6 +28,8 @@ enum RemoteCtl {
                                              the one `album` and `choose` take.
           playlist <id> [--offset <n>] [--limit <n>] [--fresh]
                                              List the tracks of one of the listener's playlists.
+                                             A line says when Music passes the track over: its tick
+                                             is off in the library, or Music has no file for it.
           library <artists|albums|songs|genres|composers> [--artist <name>] [--album <title>]
                   [--genre <name>] [--composer <name>] [--offset <n>] [--limit <n>] [--fresh]
                                              List the library, or the part of it the names given narrow
@@ -35,8 +37,10 @@ enum RemoteCtl {
           choose <album id> [<track id>]     Play a catalog album, or one track of it.
           choose-library <id>                Play a library track by the id a list or a search gave.
           choose-playlist <id> [<track id> <place>]
-                                             Play one of the listener's playlists, or play it from the
-                                             track that the playlist's list gave with that place.
+                                             Play one of the listener's playlists, or the track that
+                                             the playlist's list gave with that place. The playlist
+                                             plays on from its top, and from its first track. A track
+                                             further down plays by itself, and Music stops after it.
                                              A playlist from its top takes --shuffle, which plays
                                              it in an order of Music's making. Every other choice
                                              turns Music's shuffle off.
@@ -58,8 +62,25 @@ enum RemoteCtl {
           unpair                             Forget the helper this Mac paired with.
 
         Without the helper:
-          direct <now|search|album|play|pause|stop|next|back|counts|library|playlist|look|picture> ...
-                                             Talk to Music itself, as in milestone M1.
+          direct now | counts | picture      Music itself, as in milestone M1: what it plays and how
+                                             it is set; how many tracks, streams and playlists the
+                                             library has; the playing track's picture, asked for
+                                             as the helper asks.
+          direct search <text> [--limit <n>] | direct album <album id>
+                                             Apple's search service, with no helper between.
+          direct play <album id> [<track id>] [--settle <seconds>]
+                                             Play a catalog album, or one track of it.
+          direct pause | stop | next | back | repeat <off|one|all>
+                                             Send Music the one command, or set its repeat.
+          direct library <list> [--count] | direct playlist <id> [--count]
+                                             Read the library, or a playlist, from Music as the
+                                             helper does, and say how many tracks Music passes
+                                             over and, for a playlist, at which places. The library
+                                             takes the options `library` takes. With --count only
+                                             the counts are printed, and no title. Nothing is played.
+          direct look track <id> | direct look playlist <id> [<track id>]
+                                             Ask Music what the helper asks before it stops Music
+                                             for a choice: how many tracks there are to play.
           direct choose-playlist <id> [<track id> <place>] [--shown] [--next]
                                              Play a playlist, or play it from one of its tracks, as
                                              the helper does. --shown starts a track further down by
@@ -76,7 +97,8 @@ enum RemoteCtl {
         `--json` prints a reply from the helper as it came, and not as lines.
         `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
         make Music play.
-        `shuffle` and every choice change Music's shuffle setting.
+        `shuffle` and every choice change Music's shuffle setting. `repeat` and `direct repeat` set
+        Music's repeat, and a choice made while Music repeats one track turns that repeat off.
         `choose-next` and its two kin change what Music plays after the current track, and Music's
         window with it.
         `--country <cc>` sets the store for `direct` and `trial`, `us` by default.

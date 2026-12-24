@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper. The phone has paired with the real helper on the Hi-Fi Mac, the owner has started Music playing from it, and it has shown the track and its format as RateCue reports it. The week of listening that ends its milestone has not begun. Its library, where Apple Music and the library on the Mac are searched and an album, a track or a playlist is chosen, is written and has run on emulators against the stand-in. On the phone a search, the playlists and the library by artist, album, genre and composer have been read from the real helper, and the owner has chosen a song of Apple Music there, which played. A playlist's tracks have been read there too, with a playlist begun from the phone. Play next for a song and Shuffle for a playlist are in the app since Dec 22, and each waits for the helper to have its half. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It was installed on the Hi-Fi Mac on Dec 22.
+The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper. The phone has paired with the real helper on the Hi-Fi Mac, the owner has started Music playing from it, and it has shown the track and its format as RateCue reports it. The week of listening that ends its milestone has not begun. Its library, where Apple Music and the library on the Mac are searched and an album, a track or a playlist is chosen, is written and has run on emulators against the stand-in. On the phone a search, the playlists and the library by artist, album, genre and composer have been read from the real helper, and the owner has chosen a song of Apple Music there, which played. A playlist's tracks have been read there too, with a playlist begun from the phone. Play next for a song and Shuffle for a playlist are in the app and in the helper since Dec 22. On Dec 24 the owner put a track next from the phone and chose a playlist shuffled there, and Music's own log has both: one item put into its queue, and the shuffled playlist going on to another track by itself. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It was installed on the Hi-Fi Mac on Dec 22. Since Dec 23 that Mac builds nothing: a helper signed with the owner's Developer ID and notarized by Apple is published from the development Mac as a release of this repository, and installed with [one command](INSTALL.md#3-install-it).
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
@@ -41,9 +41,11 @@ RateCueRemote/
   PROTOCOL.md          the contract between the helper and a handset
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
+  CLAUDE.md            for the sessions that work here: what is not asked of the owner
   Trials/
     M1/                the record of milestone M1, with what was played and what Music did
     M4/                the record of milestone M4, on the Hi-Fi Mac: the device and RateCue with it
+    Hardening/         the helper left to run with nobody at the Mac: what went wrong, and what was changed
   Protocol/
     fixtures/          example messages as JSON; the helper's tests and the app's tests both read them
   Helper/              one Swift package
@@ -55,12 +57,14 @@ RateCueRemote/
       ratecue-remote-helper/   the helper itself
       remotectl/               the command-line client
     Tests/             tests from recorded replies; no test needs Music unless it says so
-  Android/             one Android Studio project, in Kotlin
-  Packaging/           the helper's launch agent, its install and uninstall scripts, the build script
+  Android/             one Android Studio project, in Kotlin: the app, a stand-in for the helper,
+                       and checks/, a script that tries the app from the PC
+  Packaging/           the helper's launch agent and its scripts: build, install and uninstall,
+                       notarize and publish a release, and install a published one
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents, the license and the notice, `Trials/M1`, `Trials/M4`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
+Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
 
 ## What it rests on
 
@@ -79,7 +83,15 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 
 ## Status
 
-Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. [M4](PLAN.md#m4-the-hi-fi) was started on the Hi-Fi Mac the same day: chosen tracks were played through the DAC with RateCue changing the device, 20 of 20 at best, and [the M4 record](Trials/M4/README.md) says what the logs showed and what is left for the owner to listen to. [M5](PLAN.md#m5-the-android-app-transport-and-format), the Android app, was begun the same day on a Windows PC. On Dec 22 the helper was installed on the Hi-Fi Mac by [the installation guide](INSTALL.md), macOS asked its three questions there, and the phone paired. [M6](PLAN.md#m6-the-android-app-search-and-play), the app's library, was begun that day at the owner's asking, before M5 has ended. On the phone its lists have been read from the real helper. M3 still wants `remotectl` on the development Mac paired with it. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
+Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. [M4](PLAN.md#m4-the-hi-fi) was started on the Hi-Fi Mac the same day: chosen tracks were played through the DAC with RateCue changing the device, 20 of 20 at best, and [the M4 record](Trials/M4/README.md) says what the logs showed and what is left for the owner to listen to. [M5](PLAN.md#m5-the-android-app-transport-and-format), the Android app, was begun the same day on a Windows PC. On Dec 22 the helper was installed on the Hi-Fi Mac by [the installation guide](INSTALL.md), macOS asked its three questions there, and the phone paired. [M6](PLAN.md#m6-the-android-app-search-and-play), the app's library, was begun that day at the owner's asking, before M5 has ended. On the phone its lists have been read from the real helper. M3 still wants `remotectl` on the development Mac paired with it.
+
+Since then, by [the plan](PLAN.md#development-plan):
+
+- **Dec 22:** the library's lists, Play Next and Shuffle for a playlist, in the helper and in the app.
+- **Dec 23:** the helper signed with the owner's Developer ID, notarized and published as a release of this repository, and installed on the Hi-Fi Mac with one command, where it sets itself up. Music's repeat is read and set, and a choice from a handset ends a repeat of one track. [Apple Music's Home](PLAN.md#apple-musics-home) is in the helper and in the app, and waits for Apple to know the helper. Searching Apple Music needs none of it.
+- **Dec 24:** in `main`, and in no released helper when this was written: a list marks the tracks Music passes over, a track Music has no file for is refused in words, and a playlist chosen at its first track plays on. A track further down a playlist still plays by itself: [the plan](PLAN.md#for-the-helper-from-the-night-of-dec-23) has the way that is built for it and waits to be tried. From the phone, a track was put next and a shuffled playlist went on by itself, by Music's log.
+
+The helper is still version 0.2.0. A build says which commit it is from, and a release is named for it, such as `helper-0.2.0-28e0ea6`. The repository stays private until the first release. The [decisions still open](PLAN.md#decisions-for-the-owner) wait for the milestones that need them.
 
 ## Trying it on one Mac
 
@@ -90,11 +102,13 @@ swift run ratecue-remote-helper run --this-mac-only   # the helper, until Contro
 swift run remotectl state                    # in another window: what is playing, and RateCue's format
 swift run remotectl search take five         # search Apple Music
 swift run remotectl library albums           # the library's albums; also artists, songs, genres, composers
+swift run remotectl playlists                # the listener's playlists, each with the id that playlist takes
 swift run remotectl choose 193085545 193085790   # play that track of that album
+swift run remotectl choose-next 193085545 193085790   # put it after the track that plays
 swift run remotectl --help
 ```
 
-The helper asks Music what is playing only while a client is connected, and macOS asks once whether to allow it. `remotectl choose` and the transport commands make Music play. `remotectl direct` and `remotectl trial` talk to Music with no helper, as in M1.
+The helper asks Music what is playing only while a client is connected, and macOS asks once whether to allow it. `remotectl choose` and its kin and the transport commands make Music play, and `choose-next` changes what Music plays after the current track. `remotectl direct` and `remotectl trial` talk to Music with no helper, as in M1: `direct library` and `direct playlist` only read, and say how many tracks Music passes over.
 
 Without `--this-mac-only` the helper listens on the home network, on port 47826. `ratecue-remote-helper pair` then opens a pairing, and `remotectl pair` on another Mac takes it. [INSTALL.md](INSTALL.md) has the whole of it.
 
