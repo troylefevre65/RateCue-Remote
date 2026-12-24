@@ -118,6 +118,8 @@ cd Android
 
 `Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is.
 
+The build writes into the app the commit it is made from, since Dec 24, 2026, and whether files under `Android` differ from that commit. Settings has it as "App's commit", under the app's version, and says "with changes since" after it for a build of work not yet committed. Outside a clone, or where git is not to be had, Settings says that it is not known. So commit first and build after, for a build that is to be put on a phone. A check for a newer app, which the owner asked for on Dec 24, would go by it, as the helper's goes by its own.
+
 A debug build writes to the phone's log what its connection does, each asking for a picture with what came, what it asked and said of each choice, how many sections and lines of Home came, and how the helper says Music's shuffle and its repeat stand each time either changes, under the name `RateCueRemote`: `adb logcat -s RateCueRemote`. The name of what was chosen is left out, and so is every name in Home. A release build writes nothing. The phone's log is short. On the HTC One A9 it reached back three minutes, so what a tap was answered has to be read that soon after it.
 
 A debug build is signed with a key made on the computer that built it. A phone takes an update only from that same computer: a build from another one is refused until the app is removed, and removing it forgets the pairing. There is no release key yet.
@@ -423,6 +425,14 @@ On the phone against the helper on the Hi-Fi Mac, between 12:21 and 13:07 on Dec
 - **Not seen from here:** the phone's screen, which was asleep a minute later, and the picture of a track in its first seconds.
 - **The app's log says of each track whether the state has it from the catalog,** since the build put on the phone at 13:49 that day, at the owner's word, with the phone asleep as it began and nothing tapped. Its first such line there was for `track-5572`: "from the catalog".
 - **Not known:** why the picture did not change with the track on Dec 22, further up, for two tracks streamed from the catalog before the app had Play next. In the development Mac's trial a track chosen by itself had its own cover from Music.
+
+On the emulator of Android 6 against the stand-in, on Dec 24, 2026, with the build that knows its own commit:
+
+- **Settings, under the app's version:** "App's commit" and the seven characters of the commit the build was made from.
+- **The app's log** had the app's version and that commit at the connection, before the helper's.
+- **A build of work not yet committed** wrote the commit before it and that files had changed since. That was read in the file the build makes, and was not looked at on a screen.
+- **On the phone since 14:12 that day,** at the owner's word, over USB with nothing tapped. The phone was awake on its launcher as the install began. The installed file has the checksum of the built one, which is of commit `12c5fa6`. Its Settings and its log have not been read there yet.
+- **The install left "Google Play Store has stopped" on the phone's screen.** Each install over USB makes the store stop on that phone, by a fault of its own, and with the phone awake Android says so. It is not the app's, and the app is not in it.
 
 224 tests pass: 171 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the picture and the colour taken from it, 48 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 

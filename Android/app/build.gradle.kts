@@ -3,6 +3,21 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+/** What git says in this folder, or nothing where git or a clone is not to be had. */
+fun git(vararg words: String): String = runCatching {
+    providers.exec {
+        workingDir = rootDir
+        commandLine("git", *words)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+
+// The commit the app is built from, for Settings and for the log, as the helper says its own. It
+// is empty outside a clone. The second says whether files under this folder differ from it, so
+// that a build of work not yet committed does not pass for the commit before it.
+val commit = git("rev-parse", "--short=7", "HEAD")
+val changedSince = commit.isNotEmpty() && git("status", "--porcelain", "--", ".").isNotEmpty()
+
 android {
     namespace = "org.ratecue.remote"
     // OkHttp's Android library asks for 37 to compile against. What the app does on a phone is
@@ -19,6 +34,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "COMMIT", "\"$commit\"")
+        buildConfigField("boolean", "COMMIT_CHANGED", changedSince.toString())
     }
 
     compileOptions {
