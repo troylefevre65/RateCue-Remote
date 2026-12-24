@@ -145,6 +145,16 @@ class SettingsActivity : Activity(), Controller.Watcher {
 
         heading(R.string.settings_app)
         line(R.string.row_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        // The commit the build was made from, as the helper says its own: it tells two builds of one version apart, and it
+        // is what a check for a newer app would go by.
+        line(
+            R.string.row_commit,
+            when {
+                BuildConfig.COMMIT.isEmpty() -> getString(R.string.value_commit_unknown)
+                BuildConfig.COMMIT_CHANGED -> getString(R.string.value_commit_changed, BuildConfig.COMMIT)
+                else -> BuildConfig.COMMIT
+            },
+        )
         line(R.string.row_protocol, Wire.VERSION.toString())
 
         if (lines == shown) return
