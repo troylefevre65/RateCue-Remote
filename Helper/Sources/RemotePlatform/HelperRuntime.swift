@@ -1203,6 +1203,9 @@ public final class HelperRuntime: RemoteBackend {
                 return nil
             }
             knownCovers.remember(title: track.title, album: track.album, albumID: song.albumID, address: address)
+            // Written once for a track, since what was found is kept. It is the one picture whose
+            // way the log has: a helper started again while a track waited is told by it.
+            log("The cover of \(name) was found by its words, at Apple's search service.")
             return address
         } catch {
             let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not answer"

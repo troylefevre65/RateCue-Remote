@@ -617,6 +617,8 @@ func code(_ body: () throws -> Void) -> String? {
         let covers = FakeCovers()
         let rig = try Rig(pictureAfter: 5, covers: covers)
         defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
         // Music plays a track of the catalog that this helper was never asked for: one put next
         // before the helper started, or chosen at the Mac.
         rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 1, length: 328)
@@ -640,6 +642,9 @@ func code(_ body: () throws -> Void) -> String? {
         // And the album's cover is now known by the album's number, for a list.
         #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 64])))
         #expect(rig.catalog.questions == 1)
+        // The log has that it was found so, once, by the track's number and with none of its words.
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("by its words") }
+        #expect(lines == ["The cover of \(ref) was found by its words, at Apple's search service."])
     }
 
     @Test func aCatalogTrackTheSearchServiceDoesNotHaveKeepsMusicsPictureAndIsLookedForOnce() throws {
