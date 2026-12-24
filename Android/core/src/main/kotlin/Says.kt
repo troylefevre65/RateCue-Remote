@@ -70,6 +70,8 @@ object Says {
             if (percent == null) "Music's digital volume is below 100%." else "Music's digital volume is at $percent%."
         }
         Notices.MUSIC_VOLUME_ZERO -> "Music's digital volume is at 0%. Music will not start playing until it is raised."
+        // The helper's own words for it, as it refuses a choice with them, without the half that is about one request.
+        Notices.MUSIC_SHOWS_ALERT -> "Music is showing a message on the Mac's screen, and plays nothing until it is answered there."
         Notices.MUSIC_NOT_RESPONDING ->
             "Music is paused with nothing loaded and does not act on play. In the trials, playing a track of the library in Music itself, at the Mac, brought it back."
         Notices.OTHER_RATE_SWITCHER -> "Another program that switches the sample rate is running on the Mac, beside RateCue."

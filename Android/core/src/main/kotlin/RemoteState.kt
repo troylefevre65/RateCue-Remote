@@ -34,6 +34,13 @@ object Notices {
 
     /** Music did not answer the helper's question, or answered in a way the helper could not use. */
     const val MUSIC_NOT_ANSWERING = "musicNotAnswering"
+
+    /**
+     * Music shows an alert of its own on the Mac's screen. It plays nothing while one stands, and
+     * the helper sends it nothing that plays. A helper has the notice once it looks for an alert,
+     * which the development Mac's pull request 52 of Dec 24, 2026 adds.
+     */
+    const val MUSIC_SHOWS_ALERT = "musicShowsAlert"
     const val OTHER_RATE_SWITCHER = "otherRateSwitcher"
     const val LOG_HELPER_NOT_RUNNING = "logHelperNotRunning"
 }

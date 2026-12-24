@@ -25,6 +25,7 @@ Now Playing is arranged after Apple's Remote app for iOS, which this is to be us
 - **The title, and under it the artist and the album,** in the middle.
 - **Three plain marks for the transport,** each in a large place to tap.
 - **No volume slider** where the Remote app has one. A notice says when Music's volume is below 100%, and offers to set it.
+- **An alert in Music is said as a notice,** in the helper's words: "Music is showing a message on the Mac's screen, and plays nothing until it is answered there." The app has the words since Dec 24, 2026, ahead of the helper that gives the notice, which is in the development Mac's pull request 52. A choice or a tap on the transport that such a helper refuses is said in the helper's words, as every refusal is. A build before this one says of that notice that it does not know it, by its name. No helper has sent the notice to the app, and the stand-in does not.
 
 Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners.
 

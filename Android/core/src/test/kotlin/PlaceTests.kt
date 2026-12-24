@@ -154,12 +154,19 @@ class PlaceTests {
         assertNull(Says.notice(Notices.RATECUE_NOT_RUNNING, state(format = false)))
         assertNull(Says.notice(Notices.MUSIC_NOT_ANSWERING, state(track = false)))
         assertEquals("Music is not answering the helper.", Says.notice(Notices.MUSIC_NOT_ANSWERING, state()))
+        // An alert in Music is said in the helper's words for it, with a track on show or with none.
+        assertEquals(
+            "Music is showing a message on the Mac's screen, and plays nothing until it is answered there.",
+            Says.notice(Notices.MUSIC_SHOWS_ALERT, state()),
+        )
+        assertEquals(Says.notice(Notices.MUSIC_SHOWS_ALERT, state()), Says.notice(Notices.MUSIC_SHOWS_ALERT, state(track = false)))
+        assertFalse(Says.isAboutVolume(Notices.MUSIC_SHOWS_ALERT))
         // One of a later version of the protocol is not passed over in silence.
         assertEquals("The helper gives a notice this version of the app does not know: somethingNew.", Says.notice("somethingNew", state()))
         // Every notice the protocol lists is known here.
         for (notice in listOf(
             Notices.MUSIC_VOLUME_BELOW_FULL, Notices.MUSIC_VOLUME_ZERO, Notices.MUSIC_NOT_RESPONDING, Notices.OTHER_RATE_SWITCHER,
-            Notices.LOG_HELPER_NOT_RUNNING,
+            Notices.LOG_HELPER_NOT_RUNNING, Notices.MUSIC_SHOWS_ALERT,
         )) {
             assertFalse(Says.notice(notice, state())!!.contains("does not know"), notice)
         }
