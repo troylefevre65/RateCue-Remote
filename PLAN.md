@@ -1295,6 +1295,13 @@ The owner said on Dec 24, 2026 to make the repository public, and to number the 
 - **A release's tag is as it was,** `helper-<version>-<commit>`, so `install-release.sh` holds the installed helper against it as before.
 - **Checked:** the helper's 301 tests, the script's own check of ten cases, and one build made with a number handed to it, which said that number, build 177 and its commit.
 
+**Seen the same day, from new clones of this repository.**
+
+- **On the development Mac, at 11:38:** `sh Packaging/install-release.sh --no-setup` took `helper-0.3.0-b29e0c9` in place of the last helper of the private repository. `status` then said "Version 0.3.0 (build 178), built from b29e0c9." macOS let it control Music and use Music's window with nothing asked again, and with nothing played it gave no alert, the state, and an artist found in Apple Music.
+- **On the Hi-Fi Mac, at 11:41,** by that Mac's session, in a new clone with the account's private address as its identity: the same command took 0.3.0 as another release than the one installed, which said 0.2.0, build 2. The pairing was kept, and the paired phone said hello a second after the new helper began to listen. With nothing played: songs, albums and artists found in Apple Music, an artist opened on 184 albums, songs and albums found in the library, its three lists with their letters, and 12 playlists.
+- **One thing changed under that Mac's test playlist.** Its places 5 and 6 are no longer tracks with no file: Music now gives one as a subscription track and one as a purchased one, both ticked. Places 2 and 4 are still not ticked. So the trial of a track with no file being refused has no track to be tried on there as it stands. Why Music's answer changed was not looked into.
+- **Not seen:** a clone made at the PC, and its first commit here.
+
 **Not done.**
 
 - **The installer without `gh`.** It asks GitHub through `gh`, which wants a GitHub account also for a public repository.
