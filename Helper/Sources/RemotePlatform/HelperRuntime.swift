@@ -5,9 +5,10 @@ import RemoteCore
 /// The helper: it answers each request of the protocol, watches Music and RateCue's status while a
 /// handset is connected, and sends the state when it changes.
 ///
-/// Three queues share the work. The server's queue owns the connections and the last state sent.
+/// Four queues share the work. The server's queue owns the connections and the last state sent.
 /// The Music queue is the only place Music is talked to, and a play sequence holds it until it ends
-/// or is replaced. The search queue asks Apple's search service, one request at a time.
+/// or is replaced. The search queue asks Apple's search service, one request at a time. The home
+/// queue asks Apple Music for the listener's Home, one request at a time, and waits for no other.
 ///
 /// Whatever is on the Music queue waits for what is before it, and one question that Music leaves
 /// unanswered holds the queue for ten seconds. Three rules keep that wait from doing harm. They
@@ -49,6 +50,24 @@ public final class HelperRuntime: RemoteBackend {
         /// The longest a request for a picture is kept while its track comes that far. A handset
         /// gives an answer 13 seconds.
         public var pictureKeptFor = 8.0
+        /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
+        public var home: (any HomeProviding)?
+        /// Whether the person at the Mac has turned Home on, and the way to keep what they choose.
+        /// Off until it is turned on: while it is off the helper asks Apple nothing in the name of
+        /// the listener's account, whatever macOS says the helper may do.
+        public var homeIsOn: () -> Bool = { false }
+        public var keepHomeOn: (Bool) throws -> Void = { _ in }
+        /// How long what Apple Music gave for Home answers before Apple is asked again. A handset
+        /// keeps what it was given for a minute, and asks each time its Apple Music list comes in
+        /// front after that.
+        public var homeKeptFor = 600.0
+        /// After Apple gave no Home, how long it is not asked again. A handset asks again at a tap
+        /// on the words that say so.
+        public var homeNotAskedAgainFor = 15.0
+        /// True to give a handset only the lines of Home that the helper plays, which are albums of
+        /// the catalog. False to name Apple Music's playlists and stations as well, with nothing
+        /// to play them. It is the owner's to say: the plan has what Apple's agreement says of it.
+        public var homeGivesOnlyWhatPlays = true
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -70,6 +89,7 @@ public final class HelperRuntime: RemoteBackend {
     private let serverQueue: DispatchQueue
     private let musicQueue: DispatchQueue
     private let searchQueue = DispatchQueue(label: "org.ratecue.remote.search")
+    private let homeQueue = DispatchQueue(label: "org.ratecue.remote.home")
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
@@ -111,6 +131,16 @@ public final class HelperRuntime: RemoteBackend {
     private var songAnswers = RecentAnswers<[CatalogTrack]>()
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
+
+    // Owned by the home queue.
+    private var keptHome: (value: HomeListing, at: Double)?
+    private var homeFailed: (error: RemoteError, at: Double)?
+    /// The last thing the log has about Home, so that a handset asking again does not write it again.
+    private var lastHomeLogged = ""
+
+    /// True while macOS is asking the person at the Mac whether the helper may use Apple Music.
+    private let leaveLock = NSLock()
+    private var askingLeave = false
 
     /// Each choice and each transport command gets the next number. A play sequence stops when the
     /// number has moved on from its own.
@@ -316,7 +346,133 @@ public final class HelperRuntime: RemoteBackend {
             }
         case let .artwork(ref, size):
             picture(ref, size: size, id: id, reply, since: Clocks.continuous(), lastAt: nil)
+        case .home:
+            homeQueue.async { reply(self.home(id: id)) }
+        case let .homeLeave(allow):
+            // The server hands this on only from this Mac's own client.
+            homeLeave(allow: allow, id: id, reply)
         }
+    }
+
+    // MARK: Apple Music's Home
+
+    /// Answers `home`. On the home queue.
+    ///
+    /// Apple is asked only when Home has been turned on at the Mac and macOS lets the helper use
+    /// Apple Music, and then no more often than `homeKeptFor`: what it gave answers every handset
+    /// until then. Music is not asked, so Home is given with Music closed.
+    private func home(id: Int) -> String {
+        guard let provider = parts.home else { return noHome(id, .notInThisHelper) }
+        // The helper's own switch comes first, and macOS's leave after it. Both are read at the Mac
+        // and send nothing. They are read each time, so that what was allowed a moment ago is
+        // found, and what was taken away ends what was kept.
+        guard parts.homeIsOn() else {
+            keptHome = nil
+            return noHome(id, .turnedOff)
+        }
+        let leave = provider.leave()
+        guard leave == .allowed else {
+            keptHome = nil
+            return noHome(id, .leave(leave))
+        }
+        let now = Clocks.continuous()
+        if let kept = keptHome, now - kept.at <= parts.homeKeptFor {
+            return Messages.reply(id: id, ["home": kept.value.json])
+        }
+        if let failed = homeFailed, now - failed.at <= parts.homeNotAskedAgainFor {
+            return Messages.failure(id: id, failed.error)
+        }
+        do {
+            let listing = HomeBuilder.listing(from: try provider.recommendations(), onlyWhatPlays: parts.homeGivesOnlyWhatPlays)
+            keptHome = (listing, Clocks.continuous())
+            homeFailed = nil
+            // Counts only. What Apple Music picked for the listener is not written anywhere.
+            noteHome("Apple Music gave Home: \(listing.sections.count) sections, \(listing.lines) lines, \(listing.offered) of them to choose.")
+            return Messages.reply(id: id, ["home": listing.json])
+        } catch let failure as HomeFailure {
+            homeFailed = (RemoteError(failure), Clocks.continuous())
+            return noHome(id, failure)
+        } catch {
+            let failure = HomeFailure.noAnswer("an error of the kind \(type(of: error))")
+            homeFailed = (RemoteError(failure), Clocks.continuous())
+            return noHome(id, failure)
+        }
+    }
+
+    /// What a handset is told when there is no Home to give, with why written to the log. On the
+    /// home queue.
+    private func noHome(_ id: Int, _ failure: HomeFailure) -> String {
+        noteHome("No Home was given: \(Self.why(failure)).")
+        return Messages.failure(id: id, RemoteError(failure))
+    }
+
+    /// Writes a line about Home to the log, unless it is the line last written. On the home queue.
+    private func noteHome(_ line: String) {
+        guard line != lastHomeLogged else { return }
+        lastHomeLogged = line
+        log(line)
+    }
+
+    private static func why(_ failure: HomeFailure) -> String {
+        switch failure {
+        case .turnedOff: "it is not turned on at the Mac"
+        case .leave(.notAsked): "macOS has not said whether the helper may use Apple Music"
+        case .leave(.refused): "macOS has not let the helper use Apple Music"
+        case .leave(.restricted): "this Mac lets no program use Apple Music"
+        case .leave(.allowed): "Apple Music gave none"
+        case .notSignedIn: "Music is signed in to no account"
+        case .privacyNoticeNotAgreed: "Apple Music's privacy notice is not agreed to"
+        case .developerNotKnown: "Apple gave this build nothing to say which developer asks"
+        case .accountRefused: "Apple refused the account, or it has no subscription"
+        case .notInThisHelper: "this helper was started with no way to it"
+        case let .noAnswer(word): word
+        }
+    }
+
+    /// Answers `homeLeave`: whether Home is turned on at the Mac, where macOS's leave stands, and
+    /// whether macOS is asking now. With `allow` it is turned on or off first, and what was chosen
+    /// is kept. Turned on with macOS not yet asked, macOS is set to ask. The answer does not wait
+    /// for the person at the Mac: whoever asked looks again. On the server's queue.
+    private func homeLeave(allow: Bool?, id: Int, _ reply: @escaping (String) -> Void) {
+        guard let provider = parts.home else {
+            reply(Messages.failure(id: id, RemoteError(HomeFailure.notInThisHelper)))
+            return
+        }
+        var on = parts.homeIsOn()
+        if let allow, allow != on {
+            do {
+                try parts.keepHomeOn(allow)
+            } catch {
+                reply(Messages.failure(id: id, RemoteError(.homeUnavailable, "What was chosen for Apple Music's Home could not be kept: \(error.localizedDescription)")))
+                return
+            }
+            on = allow
+            log(allow ? "Apple Music's Home was turned on at the Mac." : "Apple Music's Home was turned off at the Mac.")
+            // Turned off, what Apple gave is let go. Turned on, what was refused is asked afresh.
+            homeQueue.async {
+                self.keptHome = nil
+                self.homeFailed = nil
+            }
+        }
+        let leave = provider.leave()
+        leaveLock.lock()
+        let begin = allow == true && leave == .notAsked && !askingLeave
+        if begin { askingLeave = true }
+        // A question that has been answered is no longer being asked, whatever the flag still says.
+        let asking = askingLeave && leave == .notAsked
+        leaveLock.unlock()
+        if begin {
+            log("macOS was set to ask, at the Mac, whether the helper may use Apple Music.")
+            DispatchQueue.global(qos: .userInitiated).async {
+                let answered = provider.askLeave()
+                self.leaveLock.lock()
+                self.askingLeave = false
+                self.leaveLock.unlock()
+                self.log("macOS's leave for the helper to use Apple Music: \(answered.rawValue).")
+                self.homeQueue.async { self.homeFailed = nil }
+            }
+        }
+        reply(Messages.reply(id: id, ["on": on, "leave": leave.rawValue, "asking": asking]))
     }
 
     // MARK: The picture

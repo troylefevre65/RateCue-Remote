@@ -228,6 +228,10 @@
       "index": 3
     }
   },
+  "home": {
+    "type": "home",
+    "id": 34
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

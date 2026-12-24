@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>RateCue Remote Helper controls Music so that your remote can play, pause, skip and choose what plays.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>RateCue Remote Helper asks Apple Music what it has picked for you, so that your remote can show Apple Music's Home.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>RateCue Remote Helper listens on your home network for the remotes you have paired with it.</string>
 	<key>NSBonjourServices</key>

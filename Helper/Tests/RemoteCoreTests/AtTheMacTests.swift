@@ -69,4 +69,17 @@ import Testing
         #expect(problem["error"] as? String == "No helper is running on this Mac.")
         #expect(problem["interface"] as? Int == AtTheMac.interface)
     }
+
+    @Test func homeSaysWhetherItIsOnHowTheLeaveStandsAndWhetherMacOSIsAsking() throws {
+        let asking = try read(AtTheMac.home(on: true, leave: "notAsked", asking: true))
+        #expect(asking["interface"] as? Int == 1)
+        let home = try #require(asking["home"] as? [String: Any])
+        #expect(home["on"] as? Bool == true)
+        #expect(home["leave"] as? String == "notAsked")
+        #expect(home["asking"] as? Bool == true)
+        let off = try #require(try read(AtTheMac.home(on: false, leave: HomeLeave.allowed.rawValue, asking: false))["home"] as? [String: Any])
+        #expect(off["on"] as? Bool == false)
+        #expect(off["leave"] as? String == "allowed")
+        #expect(off["asking"] as? Bool == false)
+    }
 }

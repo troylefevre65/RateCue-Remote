@@ -44,6 +44,12 @@ public enum AtTheMac {
     /// `forget <id> --json`.
     public static func removed(_ id: String) -> String { line(["removed": id]) }
 
+    /// `home --json`: whether Home is turned on at the Mac, where macOS's leave for Apple Music
+    /// stands, and whether macOS is asking the person at the Mac now.
+    public static func home(on: Bool, leave: String, asking: Bool) -> String {
+        line(["home": ["on": on, "leave": leave, "asking": asking] as [String: Any]])
+    }
+
     /// A command that failed, in the words a person would have been given.
     public static func problem(_ text: String) -> String { line(["error": text]) }
 

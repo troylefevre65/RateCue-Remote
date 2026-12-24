@@ -31,7 +31,7 @@ sh Packaging/build-helper.sh
 
 This makes `dist/RateCue Remote Helper.app`, a small app with no window and no Dock icon, with `remotectl` inside it.
 
-**Signing.** macOS ties the helper's permissions to its signature. The script signs with the identity RateCue uses, `RateCue Local Development`, when the Mac has it, and the permissions then last across updates. Without it the app is signed ad hoc, and macOS asks for the permissions again after every build.
+**Signing.** macOS ties the helper's permissions to its signature. The script signs with the identity RateCue uses, `RateCue Local Development`, when the Mac has it, and the permissions then last across updates. Without it the app is signed ad hoc, and macOS asks for the permissions again after every build. [Apple Music's Home](#apple-music-for-home) takes more: Apple answers a program it has registered for MusicKit with its developer's account, signed by that developer. A helper built here and signed with a local identity, or ad hoc, is not that program to Apple. Everything else works in it, and where Home would be a remote says that the helper's build does not have it.
 
 ## 3. Install it
 
@@ -77,6 +77,24 @@ A remote can put a track after the one that plays. Music's scripting has no comm
 
 Then, with something playing, ask for a track to play next from a remote. Music comes to the front for a second or two while its menu is open, and what was in front comes back. Music's window is left showing the track.
 
+### Apple Music, for Home
+
+With nothing searched for, a remote's Apple Music list shows Apple Music's Home: what Apple Music has picked for the listener whose account Music is signed in to on this Mac. The helper asks Apple for it, in the name of that account. Home is off until it is turned on here, and a remote cannot turn it on. Leave this out and the helper sends Apple nothing but search text. A remote then says that Home is not turned on, and its search works as before.
+
+```sh
+helper home            # how it stands. It changes nothing, and sends nothing
+helper home --allow    # turn it on. If macOS asks on this Mac's screen, answer it there
+helper home --off      # turn it off again
+```
+
+`home --allow` turns Home on, and the helper keeps that. macOS may then ask whether RateCue Remote Helper may use Apple Music: the command waits for the answer and says what it was. macOS asks once. To change its answer later: **System Settings → Privacy & Security → Media & Apple Music**, and RateCue Remote Helper there.
+
+- **What goes to Apple:** a request for the account's recommendations, when a remote shows its Apple Music list, and no more often than every ten minutes. Apple's own framework adds what says which developer's program asks and for which listener. Nothing of the library goes, nothing of what is played or searched for, and nothing is written to the account.
+- **What comes back** is passed on to the remote that asked, and kept in the helper's memory for ten minutes. `helper.log` has how many sections and lines came, and none of their words.
+- **It takes the helper as its developer released it,** as [Signing](#2-build-the-app) says. A helper built here answers that Apple did not take it for a program it knows.
+
+None of this has been done with a helper that is installed. The helper's tests run it against a stand-in for Apple Music, and on the development Mac the built helper said that Home was off and refused a remote's request for it. Whether macOS puts its question, the place in System Settings and what a real Home holds have not been seen.
+
 ## 5. Pair a remote
 
 On the Hi-Fi Mac:
@@ -114,7 +132,7 @@ A removed remote's key stops working at once.
 - **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.
 - **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
 - **In `~/Library/Logs/RateCueRemote`:** `helper.log` says when remotes connect, pair and are removed, and what went wrong. No key and no search text. The helper keeps it under a megabyte, with the megabyte before it in `helper.previous.log`. `launch.log` has whatever was printed before the helper could write its own log, which is normally nothing.
-- **It sends search text to Apple's search service** and makes no other connection out.
+- **It sends search text to Apple's search service.** Once [turned on here](#apple-music-for-home), it also asks Apple Music for the listener's Home, in the name of the account Music is signed in to. It makes no other connection out. Whether Home is turned on is kept in `home.json`, in the folder above.
 
 An old phone used as a remote gets no security updates. Keep accounts off it, and if the network allows, put it where it can reach only port 47826 on this Mac.
 
@@ -145,5 +163,10 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
 - **The remote says macOS has not let the helper use Music's window:** the steps under [Music's window, for Play Next](#musics-window-for-play-next).
 - **The remote says macOS is keeping the helper from Music's window:** macOS's question about RateCue Remote Helper and Music is likely on the Mac's screen. Answer it, and change Music to **Always** for the helper, which is step 4 there.
+- **The remote says Apple Music's Home is not turned on at the Mac:** `helper home --allow` at the Mac. See [Apple Music, for Home](#apple-music-for-home).
+- **The remote says macOS has not yet said whether the helper may use Apple Music:** macOS's question is likely on the Mac's screen. Answer it there.
+- **The remote says macOS has not let the helper use Apple Music:** it was refused at the Mac. System Settings, Privacy & Security, Media & Apple Music, and turn on RateCue Remote Helper.
+- **The remote says Apple did not take this helper for a program it knows:** the helper was built and signed on this Mac, and Home takes the helper as its developer released it. Nothing at the Mac changes that.
+- **The remote says Apple Music did not answer, or gave no Home:** `helper.log` has why, in a line that begins `No Home was given:`. The helper asks Apple again after 15 seconds, at the next time a remote asks.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

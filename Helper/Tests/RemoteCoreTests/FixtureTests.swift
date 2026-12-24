@@ -53,6 +53,21 @@ import Testing
         LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)
     ])
 
+    /// Apple Music's Home as the plan's example has it. The names are made up, and so are the
+    /// numbers: the second album's is one that Apple Music would give for an album of the catalog,
+    /// and the third's is of the kind it gives for an album of the listener's own library.
+    static let picked = [
+        HomeRecommendation(title: "Picked for You", picks: [
+            HomePick(kind: .album, id: "268443092", title: "Kind of Blue", artist: "Miles Davis", trackCount: 5),
+            HomePick(kind: .playlist, id: "pl.0123456789abcdef", title: "Late Night Standards", artist: "The Stand-in's Editors"),
+            HomePick(kind: .station, id: "ra.978194965", title: "Brubeck and Others")
+        ]),
+        HomeRecommendation(title: "More Like Kind of Blue", reason: "Because you played Kind of Blue", picks: [
+            HomePick(kind: .album, id: "724349101", title: "Blue Train", artist: "John Coltrane", trackCount: 5),
+            HomePick(kind: .album, id: "l.AbCdEfG", title: "Somethin' Else", artist: "Cannonball Adderley", trackCount: 5)
+        ])
+    ]
+
     static func rateCue() throws -> RateCueStatus {
         try RateCueStatus.parse(Data("""
             {"schemaVersion": 2, "snapshotAt": "2026-12-21T16:47:13Z", "processIdentifier": 70548, "playbackState": "playing",
@@ -99,7 +114,13 @@ import Testing
             "refusedSearchLimited": fields(Messages.failure(id: 10, RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: 12))),
             "refusedUnsupportedProtocol": fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0."))),
             "refusedUnauthorized": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "The helper does not know this handset."))),
-            "refusedVolumeLocked": fields(Messages.failure(id: 11, RemoteError(.volumeLocked, "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings.")))
+            "refusedVolumeLocked": fields(Messages.failure(id: 11, RemoteError(.volumeLocked, "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings."))),
+            // Home as the helper gives it unless it is set otherwise: the lines it plays.
+            "home": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: true).json])),
+            // And from a helper set to name what it does not play as well. Those lines have no `item`.
+            "homeWithWhatIsNotPlayed": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: false).json])),
+            "refusedHomeNotAllowed": fields(Messages.failure(id: 34, RemoteError(HomeFailure.turnedOff))),
+            "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))
         ]
     }
 
@@ -156,7 +177,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 35)
+        #expect(requests.count >= 36)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {

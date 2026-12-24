@@ -90,6 +90,99 @@
       }
     }
   },
+  "home" : {
+    "home" : {
+      "sections" : [
+        {
+          "items" : [
+            {
+              "artist" : "Miles Davis",
+              "item" : {
+                "albumId" : 268443092,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Kind of Blue",
+              "trackCount" : 5
+            }
+          ],
+          "title" : "Picked for You"
+        },
+        {
+          "items" : [
+            {
+              "artist" : "John Coltrane",
+              "item" : {
+                "albumId" : 724349101,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Blue Train",
+              "trackCount" : 5
+            }
+          ],
+          "reason" : "Because you played Kind of Blue",
+          "title" : "More Like Kind of Blue"
+        }
+      ]
+    },
+    "id" : 34,
+    "ok" : true
+  },
+  "homeWithWhatIsNotPlayed" : {
+    "home" : {
+      "sections" : [
+        {
+          "items" : [
+            {
+              "artist" : "Miles Davis",
+              "item" : {
+                "albumId" : 268443092,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Kind of Blue",
+              "trackCount" : 5
+            },
+            {
+              "artist" : "The Stand-in's Editors",
+              "kind" : "playlist",
+              "title" : "Late Night Standards"
+            },
+            {
+              "kind" : "station",
+              "title" : "Brubeck and Others"
+            }
+          ],
+          "title" : "Picked for You"
+        },
+        {
+          "items" : [
+            {
+              "artist" : "John Coltrane",
+              "item" : {
+                "albumId" : 724349101,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Blue Train",
+              "trackCount" : 5
+            },
+            {
+              "artist" : "Cannonball Adderley",
+              "kind" : "album",
+              "title" : "Somethin' Else",
+              "trackCount" : 5
+            }
+          ],
+          "reason" : "Because you played Kind of Blue",
+          "title" : "More Like Kind of Blue"
+        }
+      ]
+    },
+    "id" : 34,
+    "ok" : true
+  },
   "libraryAlbumsOfAnArtist" : {
     "id" : 23,
     "library" : {
@@ -283,6 +376,18 @@
         "trackCount" : 12
       }
     ]
+  },
+  "refusedHomeNotAllowed" : {
+    "error" : "homeNotAllowed",
+    "id" : 34,
+    "message" : "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow",
+    "ok" : false
+  },
+  "refusedHomeUnavailable" : {
+    "error" : "homeUnavailable",
+    "id" : 34,
+    "message" : "Apple Music did not answer.",
+    "ok" : false
   },
   "refusedPairing" : {
     "error" : "unauthorized",

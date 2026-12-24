@@ -23,6 +23,9 @@ enum RemoteCtl {
                                              Search Apple Music's catalog, or the library.
           album <album id>                   List a catalog album's tracks.
           playlists                          List the listener's own playlists.
+          home                               List Apple Music's Home for the account at the helper's Mac,
+                                             as the helper has it from Apple Music. An album's id is
+                                             the one `album` and `choose` take.
           playlist <id> [--offset <n>] [--limit <n>] [--fresh]
                                              List the tracks of one of the listener's playlists.
           library <artists|albums|songs|genres|composers> [--artist <name>] [--album <title>]
@@ -129,6 +132,7 @@ enum RemoteCtl {
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
             request = ["type": "album", "album": ["source": "catalog", "albumId": albumID]]
         case "playlists": request = ["type": "playlists"]
+        case "home": request = ["type": "home"]
         case "playlist":
             let page = try pageOptions(&arguments)
             guard let id = arguments.first else { throw Problem("playlist needs a playlist's id.") }
@@ -342,6 +346,26 @@ enum RemoteCtl {
             print("\(playlist["title"] ?? "")")
             for track in tracks { print("  " + line(for: track)) }
             print("\(tracks.count) of \(playlist["total"] ?? "?") tracks, from number \((playlist["offset"] as? Int ?? 0) + 1).")
+        } else if let home = reply["home"] as? [String: Any] {
+            let sections = home["sections"] as? [[String: Any]] ?? []
+            var lines = 0
+            for section in sections {
+                let reason = (section["reason"] as? String).map { " (\($0))" } ?? ""
+                print("\(section["title"] as? String ?? "")\(reason)")
+                for item in section["items"] as? [[String: Any]] ?? [] {
+                    lines += 1
+                    var parts = [item["kind"] as? String ?? "?", item["title"] as? String ?? ""]
+                    if let artist = item["artist"] as? String { parts.append(artist) }
+                    if let count = item["trackCount"] as? Int { parts.append("\(count) tracks") }
+                    if let albumID = (item["item"] as? [String: Any])?["albumId"] as? Int {
+                        parts.append("album id \(albumID)")
+                    } else {
+                        parts.append("not played by the helper")
+                    }
+                    print("  " + parts.joined(separator: " | "))
+                }
+            }
+            print("\(sections.count) sections, \(lines) lines.")
         } else if let state = reply["state"] {
             printJSON(state)
         } else {
