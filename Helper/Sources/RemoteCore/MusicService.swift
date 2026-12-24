@@ -56,6 +56,10 @@ public struct MusicService {
         try remote { try music.setVolume(percent) }
     }
 
+    public func setRepeat(_ mode: SongRepeat) throws {
+        try remote { try music.setRepeat(mode) }
+    }
+
     public func setShuffle(_ on: Bool) throws {
         try remote { try music.setShuffle(on) }
     }
@@ -90,24 +94,30 @@ public struct MusicService {
 
     /// Plays what a reference stands for. `album` is the catalog album, looked up beforehand, for a
     /// catalog reference. `shuffle` is what the choice says of Music's shuffle, nil to leave it as
-    /// Music has it. The outcome is returned with the error that describes it when it did not play.
+    /// Music has it. With `endsRepeatOfOne`, a Music that repeats one track is set to repeat
+    /// nothing before it plays what was chosen. A repeat of everything is left as it is. The
+    /// outcome is returned with the error that describes it when it did not play.
     public func play(
-        _ reference: ItemReference, album: CatalogAlbum?, country: String, shuffle: Bool? = nil,
+        _ reference: ItemReference, album: CatalogAlbum?, country: String, shuffle: Bool? = nil, endsRepeatOfOne: Bool = true,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> (outcome: PlayOutcome, error: RemoteError?) {
         try remote {
-            let was = try MusicFitness.check(music).shuffle
+            let fit = try MusicFitness.check(music)
+            let was = fit.shuffle
+            let endsRepeat = endsRepeatOfOne && fit.repeats == .one
             let sequence = PlaySequence(settings: settings)
             let outcome: PlayOutcome
             switch reference {
             case let .catalog(_, trackID):
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
                 let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
-                let plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: trackID != nil)
+                var plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: trackID != nil)
+                plan.endsRepeatOfOne = endsRepeat
                 outcome = try sequence.run(request, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
             case .library, .playlist, .playlistTrack:
                 // Music plays a track of the library, or of a playlist, itself: nothing is skipped to.
-                let plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: false)
+                var plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: false)
+                plan.endsRepeatOfOne = endsRepeat
                 do {
                     outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
                 } catch MusicError.failed(number: Self.noSuchObject, _) {

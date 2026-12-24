@@ -44,14 +44,26 @@ public struct NowPlaying: Codable, Equatable, Sendable {
     public let volume: Int?
     /// True while Music's shuffle is on. Nil when it was not read.
     public let shuffle: Bool?
+    /// How Music's repeat stands. Nil when it was not read.
+    public let repeats: SongRepeat?
 
-    public init(state: PlayerState, position: Double? = nil, track: TrackInfo? = nil, volume: Int? = nil, shuffle: Bool? = nil) {
+    public init(
+        state: PlayerState, position: Double? = nil, track: TrackInfo? = nil, volume: Int? = nil, shuffle: Bool? = nil,
+        repeats: SongRepeat? = nil
+    ) {
         self.state = state
         self.position = position
         self.track = track
         self.volume = volume
         self.shuffle = shuffle
+        self.repeats = repeats
     }
+}
+
+/// Music's repeat, its property `song repeat`: off, one track over and over, or everything that
+/// is playing from its top again when it has ended.
+public enum SongRepeat: String, Codable, Equatable, Sendable, CaseIterable {
+    case off, one, all
 }
 
 /// A track or playlist of the listener's library, as the remote lists it.
@@ -123,7 +135,7 @@ public enum NextItem: Equatable, Sendable {
 /// Everything the product asks of Music. Each is one command or property of Music's scripting
 /// dictionary. Nothing here sets Music's `mute` property, and the volume is set only by `setVolume`,
 /// which the service allows for 100 alone unless the listener has turned the slider on. Music's
-/// shuffle is set only by `setShuffle`, and its repeat is never set.
+/// shuffle is set only by `setShuffle`, and its repeat only by `setRepeat`.
 ///
 /// One thing is not in the dictionary, and is done in Music's window: `playNext`.
 public protocol MusicControlling {
@@ -145,6 +157,8 @@ public protocol MusicControlling {
     func setVolume(_ percent: Int) throws
     /// Turns Music's shuffle on or off: its property `shuffle enabled`. What is playing goes on.
     func setShuffle(_ on: Bool) throws
+    /// Sets Music's repeat: its property `song repeat`. What is playing goes on.
+    func setRepeat(_ mode: SongRepeat) throws
 
     /// Puts a track after the one that plays, with Music's own Play Next. Music's scripting has no
     /// command for its queue, so Music is made to show the track in its window, and Play Next is

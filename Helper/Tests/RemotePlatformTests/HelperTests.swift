@@ -114,7 +114,7 @@ final class Rig {
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
-        homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil
+        homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -148,6 +148,7 @@ final class Rig {
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
         if let libraryFreshAfter { parts.libraryFreshAfter = libraryFreshAfter }
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
+        if let playEndsRepeatOfOne { parts.playEndsRepeatOfOne = playEndsRepeatOfOne }
         parts.home = home
         // The switch the person at the Mac turns, kept here in memory where the helper keeps a file.
         let homeSwitch = self.homeSwitch

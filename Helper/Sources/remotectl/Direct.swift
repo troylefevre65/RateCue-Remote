@@ -18,6 +18,9 @@ enum Direct {
         case "stop": try MusicApp().stop()
         case "next": try MusicApp().nextTrack()
         case "back": try MusicApp().backTrack()
+        case "repeat":
+            guard let mode = arguments.first.flatMap(SongRepeat.init(rawValue:)) else { throw RemoteCtl.Problem("direct repeat needs off, one or all.") }
+            try MusicApp().setRepeat(mode)
         case "counts":
             let counts = try MusicApp().libraryCounts()
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
@@ -39,6 +42,7 @@ enum Direct {
         }
         print("Music's volume: \(playing.volume.map(String.init) ?? "not read")")
         print("Music's shuffle: \(playing.shuffle.map { $0 ? "on" : "off" } ?? "not read")")
+        print("Music's repeat: \(playing.repeats?.rawValue ?? "not read")")
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
     }
 

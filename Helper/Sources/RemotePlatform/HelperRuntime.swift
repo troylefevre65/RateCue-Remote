@@ -44,6 +44,11 @@ public final class HelperRuntime: RemoteBackend {
         /// asked for shuffled plays in its order. False to leave Music's shuffle as the listener has
         /// it. It undoes a shuffle turned on at the Mac, and is the owner's to say: the plan has it.
         public var playTurnsShuffleOff = true
+        /// True for a `play` to turn Music's repeat off when it stands at one track over and over,
+        /// so that what was chosen goes on to its next track. A repeat of everything is left as the
+        /// listener has it. False to leave Music's repeat alone. It is the owner's to say: on
+        /// Dec 23, 2026 the owner called tracks that play again without end the fault to mend.
+        public var playEndsRepeatOfOne = true
         /// How far into a track Music is before it is asked for the track's picture, in seconds.
         /// Asked sooner, Music has stopped answering everyone for a minute: `PictureTiming` has it.
         public var pictureAfter = PictureTiming.after
@@ -265,6 +270,9 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
+        case let .setRepeat(mode):
+            // Not a new choice, as for shuffle: what plays goes on, and this waits its turn.
+            onMusic(id, reply, command: "repeat \(mode.rawValue)") { try self.service.setRepeat(mode); return [:] }
         case let .shuffle(on):
             // Not a new choice: a play sequence under way goes on, and this waits its turn behind it.
             onMusic(id, reply, command: on ? "shuffle on" : "shuffle off") { try self.service.setShuffle(on); return [:] }
@@ -575,6 +583,7 @@ public final class HelperRuntime: RemoteBackend {
                 do {
                     let result = try self.service.play(
                         reference, album: album, country: self.parts.country, shuffle: shuffle,
+                        endsRepeatOfOne: self.parts.playEndsRepeatOfOne,
                         isCancelled: { self.currentGeneration() != mine },
                         report: { stage in
                             // The last stage is sent below, with what went wrong.

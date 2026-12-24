@@ -238,4 +238,14 @@ import Testing
         let albums = try CatalogParser.albums(fromSearch: Data(answer.utf8))
         #expect(albums == [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7)])
     }
+
+    @Test func repeatIsReadWithOneOfMusicsThreeModes() throws {
+        #expect(try request(#"{"type":"repeat","id":35,"mode":"off"}"#).request == .setRepeat(.off))
+        #expect(try request(#"{"type":"repeat","id":35,"mode":"one"}"#).request == .setRepeat(.one))
+        #expect(try request(#"{"type":"repeat","id":35,"mode":"all"}"#).request == .setRepeat(.all))
+        #expect(!Request.setRepeat(.off).isForTheMacOnly)
+        for bad in [#"{"type":"repeat","id":7}"#, #"{"type":"repeat","id":7,"mode":"sometimes"}"#, #"{"type":"repeat","id":7,"mode":true}"#, #"{"type":"repeat","id":7,"on":false}"#] {
+            #expect(refusal(bad)?.error.code == .badRequest, "\(bad)")
+        }
+    }
 }

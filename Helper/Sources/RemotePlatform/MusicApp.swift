@@ -57,15 +57,20 @@ public final class MusicApp: MusicControlling {
         let state = PlayerState(rawValue: stateText) ?? .other
         let volume = reply.atIndex(2).map { Int($0.int32Value) }
         let shuffle = reply.atIndex(3).flatMap(Self.flag)
-        guard reply.numberOfItems >= 11, let title = reply.atIndex(5)?.stringValue else {
-            return NowPlaying(state: state, volume: volume, shuffle: shuffle)
+        // Music's repeat is the last thing in the answer, after the track's when there is a track.
+        let hasTrack = reply.numberOfItems >= 11
+        let repeats = reply.atIndex(hasTrack ? 12 : 4)?.stringValue.flatMap(SongRepeat.init(rawValue:))
+        guard hasTrack, let title = reply.atIndex(5)?.stringValue else {
+            return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats)
         }
         let track = TrackInfo(
             title: title, artist: reply.atIndex(6)?.stringValue ?? "", album: reply.atIndex(7)?.stringValue ?? "",
             duration: reply.atIndex(8).flatMap(Self.number), databaseID: Int(reply.atIndex(9)?.int32Value ?? 0),
             persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: reply.atIndex(11)?.stringValue == "URL track"
         )
-        return NowPlaying(state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle)
+        return NowPlaying(
+            state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle, repeats: repeats
+        )
     }
 
     public func openLocation(_ link: MusicLink) throws { try call("openlink", [.init(string: link.text)]) }
@@ -83,6 +88,8 @@ public final class MusicApp: MusicControlling {
     }
 
     public func setShuffle(_ on: Bool) throws { try call("setshuffle", [.init(boolean: on)]) }
+
+    public func setRepeat(_ mode: SongRepeat) throws { try call("setrepeat", [.init(string: mode.rawValue)]) }
 
     /// True once macOS has been asked, in this run, to list the program under Accessibility.
     private var askedForTheWindow = false
@@ -294,12 +301,18 @@ public final class MusicApp: MusicControlling {
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
                     end try
+                    set theRepeat to missing value
                     try
-                        set t to current track
-                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text)}
+                        set theRepeat to (song repeat as text)
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                        return {theState, theVolume, theShuffle}
+                    end try
+                    try
+                        set t to current track
+                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text), theRepeat}
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return {theState, theVolume, theShuffle, theRepeat}
                     end try
                 end timeout
             end tell
@@ -403,6 +416,21 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end setshuffle
+
+        on setrepeat(theMode)
+            ensure()
+            tell application "Music"
+                with timeout of 10 seconds
+                    if theMode is "one" then
+                        set song repeat to one
+                    else if theMode is "all" then
+                        set song repeat to all
+                    else
+                        set song repeat to off
+                    end if
+                end timeout
+            end tell
+        end setrepeat
 
         on activatemusic()
             ensure()

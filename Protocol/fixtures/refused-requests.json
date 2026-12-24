@@ -189,6 +189,15 @@
       "album": "Kind of Blue"
     }
   },
+  "repeatWithoutAMode": {
+    "type": "repeat",
+    "id": 7
+  },
+  "repeatNowAndThen": {
+    "type": "repeat",
+    "id": 7,
+    "mode": "sometimes"
+  },
   "volumeAbove100": {
     "type": "musicVolume",
     "id": 7,

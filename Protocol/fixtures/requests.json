@@ -228,6 +228,11 @@
       "index": 3
     }
   },
+  "repeatOff": {
+    "type": "repeat",
+    "id": 35,
+    "mode": "off"
+  },
   "home": {
     "type": "home",
     "id": 34
