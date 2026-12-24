@@ -985,6 +985,39 @@ Not done:
 - **More of a section than one answer holds,** and a section opened on a screen of its own.
 - **TalkBack.** A section's title is marked as a heading from Android 9, and a line that is not offered is read with "Not played from the remote yet". Nobody has listened.
 
+#### The app tried by a script
+
+The owner asked on Dec 23, 2026 for the trying to be done without the owner's taps, and said the same evening that searching Apple Music is the main point of the app. [`Android/checks/remote-check.ps1`](Android/checks/remote-check.ps1) does the trying from the PC, over adb. It starts the app afresh, searches Apple Music for a word and chooses the first song found, opens the first playlist with three tracks to tell apart, and tries Shuffle, a track that ends going on to another, Play next, a plain Play in the playlist's order, and next, pause, play and back. It judges by the app's own log and by what the screens say, and writes PASS or FAIL for each. [The app's page](Android/README.md#tried-by-a-script) has how it is run and what it holds to.
+
+On the emulator of Android 6 against the stand-in:
+
+- **Every check passed,** 11 of 11 three times before the search was among them, and 13 of 13 with it.
+- **A check fails when the app would fail the listener.** With the stand-in as a helper that leaves a repeat of one track alone, and its Music at Repeat One, the track sent to its end played again and the check said so.
+
+On the phone against the helper on the Hi-Fi Mac, 19:55:53 to 20:01:38 on Dec 23, with every check there was then. This played on the Hi-Fi for five minutes:
+
+- **9 of 11.** The helper said version 0.2.0 and commit `956178e`.
+- **Music was playing when the run began.** The run put the first playlist of the list in its place and left Music paused. The script had not looked. It does now, and stops before it changes anything while Music plays.
+- **Play next works from the phone,** seen for the first time. `playNext` was sent at 19:58:22 and taken at 19:58:25, and when the playing track was sent to its end the track put next was the one that came.
+- **A track that ends goes on to another:** twice between 19:56:48 and 19:57:50, three different tracks in a row. Music's repeat was off, so this is not the helper ending a repeat of one track.
+- **Shuffle failed its check.** `playShuffled` was sent at 19:56:37.224 and taken 35 milliseconds later, and the helper said the playlist was playing at 19:56:39.665. From then until 19:56:47 the app's log was read every 0.7 seconds, and it has no line of the helper saying that Music's shuffle is on. At the start of the run the helper had said it off.
+- **What the helper said of shuffle in the next minute is not known.** The run kept no line of the app's between 19:57:03 and 19:57:48: the phone's log is short, and the script read it between other things. At 19:57:48.171 the app wrote that the helper says shuffle off and repeat off. It writes either only when what the helper says has changed, so in those 45 seconds the helper said something else of both. No `play` was sent in that time. By [the protocol](PROTOCOL.md) `music.shuffle` is true after a playlist played shuffled until the next `play`. The helper's own log for 19:56:37 to 19:57:48 would say what it sent.
+- **The last five checks prove nothing.** The Hi-Fi Mac's own trials drove the same Music from 19:59:03 to 20:01:17, by their report. The script's plain Play was sent at 19:58:55, and its next, pause, play and back came after. So the plain Play that did not begin at the playlist's first track, which the script counted as a failure, and the four that it counted as passed, are each as likely the other session's doing. The Hi-Fi Mac's first run saw the script's taps the same way.
+- **The script was mended after it:** it reads the app's log as it is written, it notes where in the playlist a play began, by the track's place and not its name, and it does not start while Music plays.
+
+On the phone later that evening, with the checks that play nothing, `connects` and `search`:
+
+- **The build that says how to search first** was put on the phone at 20:32, asleep and with nothing tapped, and the build of this record at 20:38. [The app's half of Home](#apple-musics-home) had shown `homeUnavailable` alone and as a warning, where a search is typed. It now says every reason for having no Home after "Search Apple Music for songs or albums.", in plain words.
+- **20:33: 2 of 2.** A search of Apple Music for "blue" brought five songs to the first screen within seven seconds. At 20:34:20, under the run, the connection went and came back in under two seconds to the helper of commit `28e0ea6`, which had just been installed on the Hi-Fi Mac.
+- **20:39: 2 of 2,** against that helper from the start. Home was refused `homeNotAllowed` half a second after it was asked, in the helper's new words, and the list showed them after the words for searching, in the colour of plain words and in four lines. The search brought five songs within seven seconds. Music stood stopped, and nothing was played.
+- **The stand-in answers as that helper does,** and its test holds it to the helper's words.
+
+Not done:
+
+- **The checks that play, on the phone, since the script was mended.** They play on the Hi-Fi for some minutes and are the owner's to ask for, at a time when no other session drives that Music. `search-play` among them has not met the real helper: the owner chose songs found by a search on Dec 22, and the script has not.
+- **One command for the emulator's side.** The stand-in and the emulator are started by hand, and the emulator is paired by hand once.
+- **The emulator of Android 17,** the phone on its side and the light look.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
@@ -1102,6 +1135,7 @@ The rest can wait for the milestone that needs them.
 - **To end M4:** the owner's listening on the Hi-Fi Mac, to [what the M4 record says to listen for](Trials/M4/README.md#what-to-listen-for).
 - **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where it is installed since Dec 22. `ratecue-remote-helper pair` at that Mac opens the pairing, so it takes the owner or a session there.
 - **For M5:** the phone reachable over USB from the PC the app is built on. The helper on the Hi-Fi Mac is there to pair with, and the phone paired with it on Dec 22.
+- **For [the script's checks that play](#the-app-tried-by-a-script):** the owner's word for a run on the phone, which plays on the Hi-Fi for some minutes and ends with Music paused, at a time when no other session drives that Music.
 - **For RateCue's menu:** this helper installed on the Hi-Fi Mac, and a RateCue with the **RateCue Remote** row there. Each is the owner's to ask for.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
 - **For Play next:** the owner's word on [the route the helper's half takes](#play-next), which changes the specification. Then, on the Hi-Fi Mac, where the helper with Play Next is installed since Dec 22: the permission for Music's window given to the helper, and a track put next from the phone with something playing. The helper there carries the Developer ID's signature since Dec 23 at 18:07, and the owner gave that helper the permission at about 19:04, at the setup's asking: the helper says it has the access. A track put next from the phone is what is left. The build with Play next is on the phone since Dec 22, and the owner has tapped the choice there, against the helper that was there before. Of the choices named for M6, the owner has since begun a playlist from the phone and tapped a second found track. A playlist left to go on, and one begun at a track other than its first, are still to be seen.

@@ -577,7 +577,8 @@ class StandInHelper(
                 Home.NotAllowed ->
                     fail(client, id, "homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
                 Home.NotKnownToApple ->
-                    later(lag) { fail(client, id, "homeUnavailable", "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac.") }
+                    // In the helper's code and words since the release of the evening of Dec 23, 2026. The ones before it answered homeUnavailable.
+                    later(lag) { fail(client, id, "homeNotAllowed", "Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.") }
                 Home.NoAnswer -> later(lag) { fail(client, id, "homeUnavailable", "Apple Music did not answer.") }
                 Home.Given, Home.Named, Home.Empty -> {
                     val sections = when (home) {

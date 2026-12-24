@@ -251,6 +251,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** True when the helper last said that Home is not turned on at the Mac, or not allowed there. [homeSaid] has its words, and it is no fault. */
     val homeNotAllowed: Boolean get() = homes.notAllowed
 
+    /** True when the helper last said that Apple Music gave it no Home. [homeSaid] has its words after the words for searching, and it is no fault of the list. */
+    val homeUnavailable: Boolean get() = homes.unavailable
+
     /** True while the Apple Music list has nothing searched for. Home is what it shows then, where the helper has it. */
     val atHome: Boolean get() = place == Place.AppleMusic && sought.isBlank()
 
