@@ -157,6 +157,18 @@ class FixtureTests {
         checkTheLibrarysLists(replies)
         checkHome(replies)
 
+        // The tracks Music goes past are marked, each with its reason, and the one with no file is refused in the helper's words.
+        val passed = assertNotNull(reply("playlistWithTracksPassedOver", replies).playlist).page
+        assertEquals(listOf(3, 3, 3, 0), listOf(passed.lines.size, passed.count, passed.total, passed.offset))
+        assertEquals(listOf(null, PassedOver.Unticked, PassedOver.NoFile), passed.lines.map { it.passedOver })
+        assertEquals(listOf(true, true, false), passed.lines.map { it.playable })
+        assertEquals(listOf(null, null, Says.NO_FILE), passed.lines.map(Says::unplayable))
+        assertEquals(listOf(null, Says.UNTICKED, null), passed.lines.map(Says::goesPast))
+        val noFile = assertNotNull(reply("refusedTrackHasNoFile", replies).error)
+        assertEquals(Errors.PLAY_FAILED, noFile.code)
+        assertEquals("Music has no file for that track, and does not play it. Nothing was sent to Music.", noFile.message)
+        assertEquals(noFile.message, Says.notNext(noFile))
+
         // A reply to something else has none of these.
         assertNull(accepted.home)
         assertNull(accepted.results)

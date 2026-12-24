@@ -72,7 +72,7 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
 
     override fun getItemId(position: Int): Long = position.toLong()
 
-    // What Apple Music does not stream is listed, and is not to be tapped. Nor is a playlist with nothing in it.
+    // What Apple Music does not stream is listed, and is not to be tapped. Nor is a track Music has no file for, or a playlist with nothing in it.
     override fun areAllItemsEnabled(): Boolean = false
 
     override fun isEnabled(position: Int): Boolean = entries[position].playable
@@ -98,8 +98,11 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
         row.number.visibility = if (albumArtist != null) View.VISIBLE else View.GONE
 
         val why = Says.unplayable(entry)
+        // A track Music goes past in a list says so where its artist would be, and is dimmed with what is not to be tapped.
+        val past = Says.goesPast(entry)
         val under = when {
             why != null -> why
+            past != null -> past
             // On its own album a track's artist is said only where it is not the album's.
             albumArtist != null -> entry.artist.takeIf { it.isNotBlank() && it != albumArtist }.orEmpty()
             else -> Says.under(entry)
@@ -115,7 +118,7 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
         row.more.contentDescription = if (offers) context.getString(R.string.row_more, title) else null
         row.more.setOnClickListener(if (offers) View.OnClickListener { more?.invoke(entry) } else null)
         view.setPaddingRelative(view.paddingStart, view.paddingTop, if (offers) 0 else row.end, view.paddingBottom)
-        view.alpha = if (why == null) 1f else 0.5f
+        view.alpha = if (why == null && past == null) 1f else 0.5f
 
         // Read out as one thing, and as the playing track where it is that.
         val spoken = listOf(row.number.text, title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")

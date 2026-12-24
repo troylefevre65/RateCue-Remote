@@ -54,6 +54,42 @@ class EntryTests {
     }
 
     @Test
+    fun aTrackMusicGoesPastIsMarkedAndOneWithNoFileIsNotToBeTapped() {
+        fun line(more: String) = assertNotNull(
+            Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "album": "B"$more, "item": {"source": "library", "libraryId": "2"}}""")),
+        )
+
+        val usual = line("")
+        assertNull(usual.passedOver)
+        assertTrue(usual.playable && usual.canPlayNext)
+        assertNull(Says.unplayable(usual))
+        assertNull(Says.goesPast(usual))
+
+        // Not ticked: Music goes past it in a list, and a tap sends it like any other.
+        val unticked = line(""", "passedOver": "unticked"""")
+        assertEquals(PassedOver.Unticked, unticked.passedOver)
+        assertTrue(unticked.playable && unticked.canPlayNext)
+        assertNull(Says.unplayable(unticked))
+        assertEquals("Not ticked: a list goes past it.", Says.goesPast(unticked))
+
+        // No file: the helper sends Music nothing for it, to play or to play next, so the line is not to be tapped.
+        val noFile = line(""", "passedOver": "noFile"""")
+        assertEquals(PassedOver.NoFile, noFile.passedOver)
+        assertFalse(noFile.playable)
+        assertFalse(noFile.canPlayNext)
+        assertEquals("Music has no file for it.", Says.unplayable(noFile))
+        assertNull(Says.goesPast(noFile))
+
+        // A word this build does not know is passed over, and so is what is no word. The track is then like any other.
+        for (later in listOf(""", "passedOver": "somethingLater"""", """, "passedOver": """"", """, "passedOver": 3""", """, "passedOver": true""", """, "passedOver": null""")) {
+            val read = line(later)
+            assertNull(read.passedOver, later)
+            assertTrue(read.playable && read.canPlayNext, later)
+            assertEquals(usual, read, later)
+        }
+    }
+
+    @Test
     fun whatIsNotStreamedIsMarkedAndTheRestIsTakenToBe() {
         val not = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "streamable": false, "item": {"source": "catalog"}}""")))
         assertFalse(not.streamable)

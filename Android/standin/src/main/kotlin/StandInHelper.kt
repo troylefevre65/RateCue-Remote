@@ -740,6 +740,8 @@ class StandInHelper(
                 val persistentId = (item as? Chosen.OfTheLibrary)?.persistentId ?: (item as Chosen.PlaylistTrack).trackId
                 val owned = library.firstOrNull { it.persistentId == persistentId }
                     ?: return fail(client, id, "playFailed", "Music no longer has what was chosen.")
+                // Refused before Music's window is changed. The helper put two such tracks next on Dec 23, and Music put nothing next.
+                if (owned.passedOver == Shelf.NO_FILE) return fail(client, id, "playFailed", NO_FILE_FOR_IT)
                 World.lined(listOf(owned)).single()
             }
         }
@@ -905,6 +907,7 @@ class StandInHelper(
         put("artist", track.artist)
         put("album", track.album)
         put("duration", track.duration)
+        track.passedOver?.let { put("passedOver", it) }
         put("item", buildJsonObject {
             put("source", "playlistTrack")
             put("playlistId", playlist.persistentId)
@@ -1009,6 +1012,7 @@ class StandInHelper(
         put("artist", owned.artist)
         put("album", owned.album)
         put("duration", owned.duration)
+        owned.passedOver?.let { put("passedOver", it) }
         put("item", buildJsonObject {
             put("source", "library")
             put("libraryId", owned.persistentId)
@@ -1091,7 +1095,7 @@ class StandInHelper(
                 }
             }
             // What the library no longer has is handed on as nothing, and is said before Music is touched.
-            is Chosen.OfTheLibrary -> direct(running, library.filter { it.persistentId == item.persistentId }.take(1).ifEmpty { null })
+            is Chosen.OfTheLibrary -> direct(running, library.filter { it.persistentId == item.persistentId }.take(1).ifEmpty { null }, oneTrack = true)
             is Chosen.Playlist -> direct(running, Shelf.playlist(item.persistentId)?.tracks)
             is Chosen.PlaylistTrack -> {
                 // From the place the reference names when the track is still there, and otherwise from the first place it is at.
@@ -1099,7 +1103,7 @@ class StandInHelper(
                 val there = tracks?.getOrNull(item.index - 1)?.persistentId == item.trackId
                 val from = if (there) item.index - 1 else tracks?.indexOfFirst { it.persistentId == item.trackId } ?: -1
                 // A track that has left its playlist is one Music no longer has there.
-                direct(running, tracks?.takeIf { from >= 0 }, from)
+                direct(running, tracks?.takeIf { from >= 0 }, from, oneTrack = true)
             }
             // Refused before it was accepted, when the request was read.
             is Chosen.PartOfTheLibrary -> end(running, World.Refusal("badRequest", "An artist, an album, a genre or a composer of the library is listed and not played."))
@@ -1117,15 +1121,30 @@ class StandInHelper(
      *
      * Music's shuffle is set after that question and before the stop: on for a playlist asked for
      * `shuffled`, and off for every other choice. With nothing to play it is left as it was.
+     *
+     * `oneTrack` is true when the choice named a track, which is then the one at `from`. A track
+     * Music has no file for is not sent to Music: the failure is the only event, and what was
+     * playing goes on. Music goes past a track that is not ticked and one it has no file for when
+     * it plays a list, so neither is lined up, but for a track that is not ticked and was chosen
+     * by itself: the helper sends that one like any other, and this Music is taken to play it.
+     * That was not tried at a Mac.
+     *
+     * This Music goes on down the playlist from a track that was chosen. The helper's Music, as
+     * the protocol has it since Dec 24, 2026, goes on from the first track alone and plays a track
+     * further down by itself. That is not acted out here.
      */
-    private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0, shuffled: Boolean = false) = step(running, lag) {
+    private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0, shuffled: Boolean = false, oneTrack: Boolean = false) = step(running, lag) {
         world.unfit()?.let { return@step end(running, it) }
         if (lined == null) return@step end(running, World.Refusal("playFailed", "Music no longer has what was chosen."))
         if (lined.isEmpty()) return@step end(running, World.Refusal("playFailed", "That playlist has no tracks to play."))
+        if (oneTrack && lined[from].passedOver == Shelf.NO_FILE) return@step end(running, World.Refusal("playFailed", NO_FILE_FOR_IT))
+        val heard = lined.indices.filter { lined[it].passedOver == null || (oneTrack && it == from) }
+        // A playlist of nothing but tracks Music goes past: Music is told to play and starts nothing.
+        if (heard.isEmpty()) return@step end(running, World.Refusal("playFailed", "Music did not start playing."))
         world.shuffle = shuffled
         endRepeatOfOne()
         say(running, "starting")
-        world.handOver(World.lined(lined), from)
+        world.handOver(World.lined(heard.map { lined[it] }), if (oneTrack) heard.indexOf(from) else 0)
         world.transport("play", null)
         announce()
         step(running, pace) {
@@ -1329,6 +1348,9 @@ class StandInHelper(
     private fun tick(): Long = System.nanoTime() / 1_000_000
 
     companion object {
+        /** The helper's words for a track Music has no file for, to a `play` and to a `playNext` alike. */
+        const val NO_FILE_FOR_IT = "Music has no file for that track, and does not play it. Nothing was sent to Music."
+
         /** The helper's version is `0.2.0`. The stand-in says what it is, wherever that version is shown. */
         const val VERSION = "0.2.0 stand-in"
 
