@@ -1193,10 +1193,13 @@ class Controller(private val context: Context) : Session.Listener {
         }
         note {
             val now = state
+            // Music gives a wrong picture for some tracks that are not the library's, so the log
+            // says which kind a track is. It is the state's word, and no name is written.
+            val from = if (track?.fromCatalog == true) "from the catalog" else "not from the catalog"
             when {
                 of != null && then == PictureWatch.Then.RETURNS ->
-                    "picture: the track is ${of.ref}, words ${of.copy(ref = "").hashCode()}, and the picture last shown is its own or its album's"
-                of != null -> "picture: the track is now ${of.ref}, words ${of.copy(ref = "").hashCode()}"
+                    "picture: the track is ${of.ref}, $from, words ${of.copy(ref = "").hashCode()}, and the picture last shown is its own or its album's"
+                of != null -> "picture: the track is now ${of.ref}, $from, words ${of.copy(ref = "").hashCode()}"
                 now == null -> "picture: no state, and so no track"
                 now.track != null -> "picture: the track has no name for its picture"
                 else -> "picture: the state has no track. Music running ${now.music.running}, allowed ${now.music.allowed}, ${now.music.player}"
