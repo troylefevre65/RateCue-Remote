@@ -124,7 +124,7 @@ sealed class Request {
      * Turns Music's shuffle on or off, and changes nothing else: what is playing goes on. The state
      * that follows says how it stands, in [RemoteState.Music.shuffle].
      *
-     * No screen sends it yet. It is here so that the app writes the request as the protocol has it.
+     * Now Playing sends it since Dec 24, 2026, from its mark for shuffle.
      */
     data class Shuffle(val on: Boolean) : Request()
 
@@ -133,7 +133,7 @@ sealed class Request {
      * follows says how it stands, in [RemoteState.Music.repeat]. The helper has the request since
      * Dec 23, 2026, and since then a choice from a handset ends a repeat of one track by itself.
      *
-     * No screen sends it yet. It is here so that the app writes the request as the protocol has it.
+     * Now Playing sends it since Dec 24, 2026, from its mark for repeat.
      */
     data class Repeat(val mode: MusicRepeat) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()

@@ -2,9 +2,12 @@
 package org.ratecue.remote
 
 import android.app.Activity
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.transition.TransitionManager
 import android.view.LayoutInflater
@@ -16,8 +19,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import org.ratecue.remote.core.Backdrop
 import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
@@ -30,6 +35,11 @@ import org.ratecue.remote.core.TransportAction
  * Whatever is on this screen came from the helper while it was connected. When the connection is
  * lost the track, the controls and the format go, and the line at the top says what is happening.
  * The app works no format out and remembers none.
+ *
+ * Beside the format are Music's shuffle and its repeat, each as the helper last read it. A tap on
+ * one asks the helper to change it, and the mark changes when the helper says that Music's
+ * setting has. The picture swept to the left goes on to the next track, and swept to the right
+ * goes to the one before. The ground behind it all takes its color from the picture.
  *
  * It is the screen the app starts on, with the library to its left. It also comes over an album
  * or one of the library's lists when the bar at their foot is tapped, and its way back then leads
@@ -55,6 +65,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var back: ImageButton
     private lateinit var play: ImageButton
     private lateinit var next: ImageButton
+    private lateinit var shuffleMark: ImageButton
+    private lateinit var repeatMark: ImageButton
     private lateinit var format: TextView
     private lateinit var formatDetails: View
     private lateinit var formatCertainty: TextView
@@ -76,6 +88,14 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
+
+    /** The ground behind the screen: the picture's color at its top, going down into the look's own. */
+    private val ground = GradientDrawable().apply { orientation = GradientDrawable.Orientation.TOP_BOTTOM }
+
+    /** The color the top of the ground has now, the one it is on its way to, and the way there. */
+    private var groundShown = 0
+    private var groundWanted: Int? = null
+    private var grounding: ValueAnimator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -109,6 +129,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         formatNext = findViewById(R.id.format_next)
         formatDevice = findViewById(R.id.format_device)
         notices = findViewById(R.id.notices)
+        shuffleMark = findViewById(R.id.shuffle)
+        repeatMark = findViewById(R.id.repeat)
+        findViewById<View>(R.id.screen).background = ground
+        paint(color(R.attr.remoteBackground))
 
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         // The library is to the left of Now Playing: the way to it is a way back.
@@ -134,6 +158,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         formatDetails.setOnClickListener(showOrHide)
         back.setOnClickListener { controller.transport(TransportAction.Back) }
         next.setOnClickListener { controller.transport(TransportAction.Next) }
+        // Music's shuffle and its repeat are asked for as what they are not now. A mark for a
+        // setting the helper has not said is not shown, and so is not tapped.
+        shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
+        repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
+        (artwork as? ArtworkView)?.onSwept = ::swept
         play.setOnClickListener {
             // Play or pause is said outright, by what the screen shows. A toggle sent twice, or
             // sent on an old state, would undo itself.
@@ -182,6 +211,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         super.onStop()
         ticking?.cancel()
         ticking = null
+        // The ground is left at the color it was on its way to, and not part of the way there.
+        grounding?.end()
         controller.unwatch(this)
         controller.hidden()
     }
@@ -242,6 +273,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                     pair.setText(R.string.pair)
                 }
             }
+            // With no helper there is no picture, and the ground is the look's own. The picture's
+            // view is given its picture anew when there is a helper again.
+            pictureGiven = Unit
+            backdrop(null)
             tick()
             return
         }
@@ -266,6 +301,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         val isPlaying = state?.music?.player == Player.Playing
         play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if (isPlaying) R.string.pause else R.string.play)
+        modes(state, canAct)
 
         title.text = track?.title.orEmpty()
         byline.text = track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty()
@@ -290,6 +326,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                 is Int -> artwork.setImageResource(picture)
                 else -> artwork.setImageBitmap(null)
             }
+            backdrop(picture)
         }
         artwork.contentDescription = when (picture) {
             null -> null
@@ -309,6 +346,90 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         position.isEnabled = movable
         position.visibility = if (track == null) View.INVISIBLE else View.VISIBLE
         if (track == null) times(null, null)
+    }
+
+    /**
+     * Music's shuffle and its repeat, each as the helper last read it. A setting that is on has
+     * its mark in the accent color on a round place. One the helper does not say has no mark:
+     * Music was not read, or the helper was built before its state said it.
+     */
+    private fun modes(state: RemoteState?, canAct: Boolean) {
+        val shuffled = state?.music?.shuffle
+        mode(shuffleMark, said = shuffled != null, on = shuffled == true, canAct = canAct)
+        shuffleMark.contentDescription = getString(if (shuffled == true) R.string.shuffle_on else R.string.shuffle_off)
+
+        val repeats = state?.music?.repeat
+        mode(repeatMark, said = repeats != null, on = repeats == MusicRepeat.All || repeats == MusicRepeat.One, canAct = canAct)
+        repeatMark.setImageResource(if (repeats == MusicRepeat.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
+        repeatMark.contentDescription = getString(
+            when (repeats) {
+                MusicRepeat.All -> R.string.repeat_all
+                MusicRepeat.One -> R.string.repeat_one
+                else -> R.string.repeat_off
+            },
+        )
+    }
+
+    private fun mode(mark: ImageButton, said: Boolean, on: Boolean, canAct: Boolean) {
+        // It keeps its room while it is not shown, so that the format stays in the middle.
+        mark.visibility = if (said) View.VISIBLE else View.INVISIBLE
+        mark.isActivated = on
+        mark.imageTintList = ColorStateList.valueOf(color(if (on) R.attr.remoteAccent else R.attr.remoteTextDim))
+        mark.isEnabled = canAct
+        mark.alpha = if (canAct) 1f else 0.35f
+    }
+
+    /** The picture was swept sideways: to the left is on to the next track, and to the right is to the one before. */
+    private fun swept(toTheLeft: Boolean) {
+        val state = controller.state ?: return
+        if (!state.music.running || !state.music.allowed || state.track == null) return
+        controller.transport(if (toTheLeft) TransportAction.Next else TransportAction.Previous)
+        // The picture gives way the way it was swept and comes back. The next one is shown when the helper names it.
+        val by = (if (toTheLeft) -SWEPT_BY else SWEPT_BY) * resources.displayMetrics.density
+        artwork.animate().translationX(by).alpha(SWEPT_FADES_TO).setDuration(SWEEP_TAKES).withEndAction {
+            artwork.animate().translationX(0f).alpha(1f).setDuration(SWEEP_TAKES).start()
+        }.start()
+    }
+
+    /**
+     * Gives the ground the color of this picture, or the look's own ground for no picture and for
+     * the mark that says there is none. The color comes over a moment, and is not switched.
+     */
+    private fun backdrop(picture: Any?) {
+        val plain = color(R.attr.remoteBackground)
+        val wanted = (picture as? Bitmap)?.let(::tint) ?: plain
+        if (wanted == groundWanted) return
+        groundWanted = wanted
+        grounding?.cancel()
+        grounding = ValueAnimator.ofArgb(groundShown, wanted).apply {
+            duration = BACKDROP_TAKES
+            addUpdateListener { paint(it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    /** The picture's color for this look, from a few points of it. Null when it cannot be had, and the ground is then plain. */
+    private fun tint(picture: Bitmap): Int? = try {
+        val small = Bitmap.createScaledBitmap(picture, SAMPLES, SAMPLES, true)
+        val points = IntArray(SAMPLES * SAMPLES)
+        small.getPixels(points, 0, SAMPLES, 0, 0, SAMPLES, SAMPLES)
+        if (small !== picture) small.recycle()
+        Backdrop.tint(points, light)
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /**
+     * Draws the ground with this color at its top, going down into the look's own by the middle
+     * of the screen. The bar over the screen takes the color too, where the phone still lets an
+     * app color that bar: from Android 15 the app is drawn under it, and the ground is seen there.
+     */
+    @Suppress("DEPRECATION")
+    private fun paint(top: Int) {
+        groundShown = top
+        val plain = color(R.attr.remoteBackground)
+        ground.colors = intArrayOf(top, Backdrop.between(top, plain, 0.5), plain, plain)
+        window.statusBarColor = top
     }
 
     /**
@@ -437,5 +558,14 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         /** The size of the picture while its track does not play, against its size while it does. */
         private const val DRAWN_BACK = 0.86f
         private const val DRAW_BACK_TAKES = 220L
+
+        /** How far a swept picture gives way, in dp, how faint it goes, and how long each way takes. */
+        private const val SWEPT_BY = 36
+        private const val SWEPT_FADES_TO = 0.4f
+        private const val SWEEP_TAKES = 140L
+
+        /** How long the ground takes to come to a new picture's color, and how many points across and down the color is taken from. */
+        private const val BACKDROP_TAKES = 450L
+        private const val SAMPLES = 12
     }
 }

@@ -22,6 +22,7 @@ import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PictureWatch
@@ -385,6 +386,21 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Sets Music's own volume to 100%, the one volume the app sets. */
     fun fullVolume() = ask(Request.MusicVolume(100))
+
+    /**
+     * Turns Music's own shuffle on or off. What is playing goes on. Nothing on the screen changes
+     * until the helper's state says how the setting stands, and a refusal is said in its words.
+     */
+    fun shuffle(on: Boolean) {
+        note { "music: asking for shuffle ${if (on) "on" else "off"}" }
+        ask(Request.Shuffle(on))
+    }
+
+    /** Sets Music's own repeat, in the same way. */
+    fun repeat(mode: MusicRepeat) {
+        note { "music: asking for repeat ${mode.wire}" }
+        ask(Request.Repeat(mode))
+    }
 
     /** Where the playing track is now, worked out from when the helper read it. */
     fun position(): Double? = state?.positionAt(timer.tick(), session.clock)

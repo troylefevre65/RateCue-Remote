@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The bar at the foot of the library and of an album: what was chosen and what the helper says
-     is becoming of it, or else what plays. A tap leads to Now Playing. Its margins are given
-     where it is included. -->
+<!-- The bar at the foot of the library and of an album. While the helper is doing what was chosen
+     it names the choice and says what is becoming of it, and its words have the whole bar.
+     Otherwise it names what plays, with the track's picture before the words and, after them,
+     play or pause and the next track. A tap anywhere else on it leads to Now Playing. Its margins
+     are given where it is included. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bar"
     android:layout_width="match_parent"
@@ -14,16 +16,28 @@
     android:gravity="center_vertical"
     android:minHeight="60dp"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
+    android:paddingStart="8dp"
     android:paddingTop="8dp"
-    android:paddingEnd="10dp"
+    android:paddingEnd="4dp"
     android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/bar_picture"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="2dp"
+        android:background="?attr/remoteBackground"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="6dp">
 
         <TextView
             android:id="@+id/bar_title"
@@ -46,10 +60,25 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginStart="6dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_chevron_right" />
+    <ImageButton
+        android:id="@+id/bar_play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/play"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_play"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/bar_next"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/next"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_next"
+        android:visibility="gone" />
 </LinearLayout>

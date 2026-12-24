@@ -17,6 +17,14 @@ enum class Player {
 enum class MusicRepeat(val wire: String) {
     Off("off"), One("one"), All("all");
 
+    /** The setting a tap on its mark asks for: from nothing to everything, to the one track, and to nothing again. */
+    val next: MusicRepeat
+        get() = when (this) {
+            Off -> All
+            All -> One
+            One -> Off
+        }
+
     companion object {
         /** Null for no word, and for a word this build does not know. */
         fun read(word: String?): MusicRepeat? = entries.firstOrNull { it.wire == word }

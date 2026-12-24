@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The track in words with the phone on its side: under them the format in its small place, the
-     rest of what RateCue says of it when that is asked for, and the notices. -->
+<!-- The track in words with the phone on its side: under them Music's shuffle and its repeat with
+     the format in its small place between them, the rest of what RateCue says of the format when
+     that is asked for, and the notices. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
@@ -28,10 +29,9 @@
         android:textSize="17sp" />
 
     <include
-        layout="@layout/now_playing_badge"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:layout_gravity="center_horizontal"
+        layout="@layout/now_playing_modes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_marginTop="2dp" />
 
     <include layout="@layout/now_playing_format_details" />

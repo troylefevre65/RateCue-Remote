@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The library, held upright: the three lists to choose from, the search field, what Apple Music is
-  searched for, the list itself, and at the foot the bar that says what is becoming of the last
-  choice and leads to Now Playing.
+  The library, held upright: the search field, what Apple Music is searched for, the list itself,
+  the bar that says what is becoming of the last choice or what plays, and leads to Now Playing,
+  and along the foot the three lists to choose from.
 
   The keyboard lies over the foot of the screen and moves nothing, so the field and the first
   results stay where they are while it is up. The screen can hold the focus itself, so that the
@@ -34,41 +34,6 @@
         android:minHeight="40dp"
         android:textColor="?attr/remoteTextDim"
         android:textSize="14sp" />
-
-    <RadioGroup
-        android:id="@+id/places"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:background="@drawable/bg_card"
-        android:orientation="horizontal"
-        android:padding="4dp">
-
-        <RadioButton
-            android:id="@+id/place_apple_music"
-            style="@style/Remote.Choice"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/place_apple_music" />
-
-        <RadioButton
-            android:id="@+id/place_library"
-            style="@style/Remote.Choice"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/place_library" />
-
-        <RadioButton
-            android:id="@+id/place_playlists"
-            style="@style/Remote.Choice"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/place_playlists" />
-    </RadioGroup>
 
     <FrameLayout
         android:id="@+id/search_row"
@@ -164,5 +129,46 @@
         android:layout_marginStart="12dp"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginBottom="6dp" />
+
+    <!-- The three lists, along the foot under the bar. The one shown has its mark and its name in
+         the accent color. -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/remoteSurface" />
+
+    <RadioGroup
+        android:id="@+id/places"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/place_apple_music"
+            style="@style/Remote.Tab"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_search"
+            android:text="@string/place_apple_music" />
+
+        <RadioButton
+            android:id="@+id/place_library"
+            style="@style/Remote.Tab"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_library"
+            android:text="@string/place_library" />
+
+        <RadioButton
+            android:id="@+id/place_playlists"
+            style="@style/Remote.Tab"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_playlists"
+            android:text="@string/place_playlists" />
+    </RadioGroup>
 </LinearLayout>
