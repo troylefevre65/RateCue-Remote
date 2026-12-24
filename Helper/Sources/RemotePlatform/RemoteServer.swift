@@ -21,6 +21,14 @@ public protocol RemoteBackend: AnyObject {
 /// pairing open.
 public final class RemoteServer {
     public static let helperVersion = "0.2.0"
+    /// The commit this helper was built from, which `build-helper.sh` writes into the app. Nil for
+    /// the bare program the package builds. Every build of a version says that version, and this is
+    /// what tells one from another.
+    public static let helperCommit: String? = {
+        guard let commit = Bundle.main.object(forInfoDictionaryKey: "RateCueRemoteCommit") as? String,
+              !commit.isEmpty, commit.count <= 40 else { return nil }
+        return commit
+    }()
     public static let serviceType = "_ratecue-remote._tcp"
     static let mostClients = 8
     static let mostStrangers = 4
@@ -296,9 +304,9 @@ public final class RemoteServer {
         backend?.clientsChanged(count: clientCount)
         let answer: ([String: Any]) -> Void = { [weak self] state in
             self?.queue.async {
-                self?.send(Messages.reply(id: id, [
-                    "helper": Self.helperVersion, "protocols": [Wire.version], "state": state
-                ]), to: client)
+                var fields: [String: Any] = ["helper": Self.helperVersion, "protocols": [Wire.version], "state": state]
+                if let commit = Self.helperCommit { fields["commit"] = commit }
+                self?.send(Messages.reply(id: id, fields), to: client)
             }
         }
         if let backend { backend.greet(reply: answer) } else { answer([:]) }
@@ -361,7 +369,7 @@ public final class RemoteServer {
                 }
             }
             send(Messages.reply(id: id), to: client)
-        case .homeLeave, .windowAccess:
+        case .homeLeave, .windowAccess, .homeCheck:
             // About Apple Music and Music's window, and not about who may connect: the backend has the answer.
             guard let backend else {
                 send(Messages.failure(id: id, RemoteError(HomeFailure.notInThisHelper)), to: client)

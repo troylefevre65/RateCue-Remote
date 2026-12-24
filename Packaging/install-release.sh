@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Usage: sh Packaging/install-release.sh [<tag>] [--dry-run] [--no-setup]
+# Usage: sh Packaging/install-release.sh [<tag>] [--dry-run] [--no-setup] [--again]
 #
 # Installs a helper that was built, signed and notarized on another Mac and published as a release of
 # this repository. Nothing is built here. With no tag it takes the newest release whose tag begins
@@ -10,7 +10,8 @@
 # It downloads the archive and its checksum into a folder of its own, checks the one against the
 # other, checks the app's signature and that Gatekeeper takes it as notarized, puts it in dist/, and
 # goes on with install.sh, which ends with the helper's setup. With --dry-run it does the checks and
-# installs nothing.
+# installs nothing. When the helper installed here was built from the release's own commit, it says so
+# and installs nothing, unless --again is given.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -23,10 +24,12 @@ fail() {
 tag=
 dry=
 setup=
+again=
 for argument in "$@"; do
     case "$argument" in
         --dry-run) dry=1 ;;
         --no-setup) setup=--no-setup ;;
+        --again) again=1 ;;
         -*) fail "Unknown option $argument." ;;
         *) tag=$argument ;;
     esac
@@ -37,6 +40,14 @@ if [ -z "$tag" ]; then
     tag=$(gh release list --limit 50 --json tagName,createdAt \
         --jq '[.[] | select(.tagName | startswith("helper-"))] | sort_by(.createdAt) | last | .tagName // empty')
     [ -n "$tag" ] || fail 'This repository has no release whose tag begins "helper-".'
+fi
+
+# A release is tagged helper-<version>-<commit>, and a helper says which commit it was built from.
+installed="$HOME/Applications/RateCue Remote Helper.app/Contents/Info.plist"
+have=$(plutil -extract RateCueRemoteCommit raw -o - "$installed" 2>/dev/null || true)
+if [ -z "$again" ] && [ -n "$have" ] && [ "$have" = "${tag##*-}" ]; then
+    printf 'The helper installed here is the release %s already. Nothing to do. With --again it is installed once more.\n' "$tag"
+    exit 0
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ratecue-remote-release.XXXXXX")

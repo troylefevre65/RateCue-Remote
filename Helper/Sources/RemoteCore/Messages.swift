@@ -164,11 +164,13 @@ public enum Request: Equatable, Sendable {
     case homeLeave(allow: Bool?)
     /// Whether macOS lets the helper use Music's window, which Play Next takes.
     case windowAccess
+    /// Whether Apple knows the helper, asked of Apple afresh: Home takes that.
+    case homeCheck
 
     /// True for the requests only the helper's own Mac may send.
     public var isForTheMacOnly: Bool {
         switch self {
-        case .openPairing, .pairingState, .handsets, .forget, .homeLeave, .windowAccess: true
+        case .openPairing, .pairingState, .handsets, .forget, .homeLeave, .windowAccess, .homeCheck: true
         default: false
         }
     }
@@ -311,6 +313,7 @@ public enum Messages {
             }
             return .success((id, .forget(handset: handset)))
         case "windowAccess": return .success((id, .windowAccess))
+        case "homeCheck": return .success((id, .homeCheck))
         case "homeLeave":
             if let given = fields["allow"], flag(given) == nil { return bad("homeLeave takes allow, true or false.") }
             return .success((id, .homeLeave(allow: flag(fields["allow"]))))

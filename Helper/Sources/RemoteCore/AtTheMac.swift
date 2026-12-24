@@ -12,8 +12,13 @@ public enum AtTheMac {
 
     /// `status --json`. `running` is nil for a helper that is not running: the count of handsets is
     /// then the one it kept when it last ran.
-    public static func status(version: String, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int) -> String {
+    /// `commit` is the commit the installed helper was built from, when its build says: every build
+    /// of one version says the same version, and this tells them apart.
+    public static func status(
+        version: String, commit: String? = nil, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int
+    ) -> String {
         var fields: [String: Any] = ["version": version, "running": running != nil, "handsets": handsets]
+        if let commit { fields["commit"] = commit }
         if let running {
             fields["processIdentifier"] = Int(running.processIdentifier)
             fields["port"] = Int(running.port)
@@ -46,16 +51,40 @@ public enum AtTheMac {
 
     /// `home --json`: whether Home is turned on at the Mac, where macOS's leave for Apple Music
     /// stands, and whether macOS is asking the person at the Mac now.
-    public static func home(on: Bool, leave: String, asking: Bool) -> String {
-        line(["home": ["on": on, "leave": leave, "asking": asking] as [String: Any]])
+    /// With `--check`, `apple` is there too: `known` is whether Apple knows the helper, asked of
+    /// Apple afresh, and `says` has the words for it when it does not.
+    public static func home(on: Bool, leave: String, asking: Bool, apple: (known: Bool, says: String?)? = nil) -> String {
+        var fields: [String: Any] = ["on": on, "leave": leave, "asking": asking]
+        if let apple {
+            var answer: [String: Any] = ["known": apple.known]
+            if let says = apple.says { answer["says"] = says }
+            fields["apple"] = answer
+        }
+        return line(["home": fields])
     }
 
     /// `setup --json`: how each thing the helper needs from macOS stands when the command ends.
     /// `music` is `allowed`, `refused`, `notRunning` or `notAnswering`. `home` is absent when Home
     /// was left alone. `ready` is true when nothing is left for the person at the Mac.
-    public static func setup(music: String, window: Bool, home: (on: Bool, leave: String)?, ready: Bool) -> String {
-        var fields: [String: Any] = ["music": music, "window": window, "ready": ready]
-        if let home { fields["home"] = ["on": home.on, "leave": home.leave] as [String: Any] }
+    /// `apple` under `home` is whether Apple gave Home when the setup asked for it once, which it
+    /// does when Home is on and macOS lets the helper use Apple Music. `says` has the helper's
+    /// words when Apple gave none. `handsets` is how many are paired and how many are connected
+    /// now: the setup does not look at whether a remote on the network reaches the helper, and a
+    /// connected one is what shows it. `ready` is false while Apple refuses.
+    public static func setup(
+        music: String, window: Bool, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
+        handsets: (paired: Int, connected: Int), ready: Bool
+    ) -> String {
+        var fields: [String: Any] = [
+            "music": music, "window": window, "ready": ready,
+            "handsets": ["paired": handsets.paired, "connected": handsets.connected]
+        ]
+        if let home {
+            var said: [String: Any] = ["on": home.on, "leave": home.leave]
+            if let apple = home.apple { said["apple"] = apple }
+            if let says = home.says { said["says"] = says }
+            fields["home"] = said
+        }
         return line(["setup": fields])
     }
 

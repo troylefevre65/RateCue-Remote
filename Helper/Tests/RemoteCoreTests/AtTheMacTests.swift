@@ -84,15 +84,33 @@ import Testing
     }
 
     @Test func setupSaysHowEachThingStandsAndWhetherAnythingIsLeft() throws {
-        let ready = try #require(try read(AtTheMac.setup(music: "allowed", window: true, home: (on: true, leave: "allowed"), ready: true))["setup"] as? [String: Any])
+        let ready = try #require(try read(AtTheMac.setup(
+            music: "allowed", window: true, home: (on: true, leave: "allowed", apple: false, says: "Apple does not know this helper yet."),
+            handsets: (paired: 2, connected: 1), ready: true
+        ))["setup"] as? [String: Any])
         #expect(ready["music"] as? String == "allowed")
         #expect(ready["window"] as? Bool == true)
         #expect(ready["ready"] as? Bool == true)
         let home = try #require(ready["home"] as? [String: Any])
         #expect(home["on"] as? Bool == true)
         #expect(home["leave"] as? String == "allowed")
+        // What Apple answered when Home was asked for is said, with the helper's words for a refusal.
+        #expect(home["apple"] as? Bool == false)
+        #expect(home["says"] as? String == "Apple does not know this helper yet.")
+        let remotes = try #require(ready["handsets"] as? [String: Any])
+        #expect(remotes["paired"] as? Int == 2)
+        #expect(remotes["connected"] as? Int == 1)
+        // The commit a helper was built from tells one build of a version from another.
+        let built = try read(AtTheMac.status(version: "0.2.0", commit: "34870da", running: nil, handsets: 0))
+        #expect(built["commit"] as? String == "34870da")
+        #expect(try read(AtTheMac.status(version: "0.2.0", running: nil, handsets: 0))["commit"] == nil)
+        let checked = try #require(try read(AtTheMac.home(on: true, leave: "allowed", asking: false, apple: (known: false, says: "Apple does not know this helper yet.")))["home"] as? [String: Any])
+        #expect((checked["apple"] as? [String: Any])?["known"] as? Bool == false)
+        #expect((checked["apple"] as? [String: Any])?["says"] as? String == "Apple does not know this helper yet.")
         // With Home left alone the line says nothing of it.
-        let left = try #require(try read(AtTheMac.setup(music: "notRunning", window: false, home: nil, ready: false))["setup"] as? [String: Any])
+        let left = try #require(try read(AtTheMac.setup(
+            music: "notRunning", window: false, home: nil, handsets: (paired: 0, connected: 0), ready: false
+        ))["setup"] as? [String: Any])
         #expect(left["home"] == nil)
         #expect(left["music"] as? String == "notRunning")
         #expect(left["window"] as? Bool == false)

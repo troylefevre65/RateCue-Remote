@@ -29,11 +29,13 @@ enum HelperMain {
                               which Play Next takes, and looks for it to come. And it turns Apple
                               Music's Home on, unless --no-home is given. It waits five minutes for
                               each answer, or as long as --wait says. With --no-open it opens nothing.
-          home [--allow | --off]
+          home [--allow | --off | --check]
                               Say whether Apple Music's Home is turned on for the remotes. With
                               --allow, turn it on: macOS may then ask on this Mac's screen, and the
                               answer is waited for. With --off, turn it off. It is off until it is
                               turned on here, and while it is off nothing is asked of Apple for it.
+                              With --check, ask Apple now whether it knows the helper, which Home
+                              takes, and say what it answers.
           --version           Print the version.
 
         `pair`, `handsets`, `forget`, `status`, `setup` and `home` talk to the running helper from this Mac.
@@ -134,7 +136,10 @@ enum HelperMain {
         parts.country = country
         // Nothing is asked of Apple through this until Home has been turned on at the Mac, which
         // is kept in a file of the helper's own. macOS's leave is looked at after that.
-        parts.home = AppleMusicHome()
+        var appleMusic = AppleMusicHome()
+        // What MusicKit says of a refusal goes to the helper's log, where Apple's reason was not before.
+        appleMusic.log = { line in log(line) }
+        parts.home = appleMusic
         parts.homeIsOn = { HomeSwitchFile.read() }
         parts.keepHomeOn = { try HomeSwitchFile.write($0) }
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)
@@ -148,7 +153,7 @@ enum HelperMain {
         runtime.start()
         Self.runtime = runtime
         let handsets = kept.list.handsets.count
-        log("ratecue-remote-helper \(RemoteServer.helperVersion) is listening on port \(listening), "
+        log("ratecue-remote-helper \(RemoteServer.helperVersion)\(RemoteServer.helperCommit.map { " (\($0))" } ?? "") is listening on port \(listening), "
             + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
             + " \(handsets) handset\(handsets == 1 ? "" : "s") paired.")
 
@@ -252,8 +257,8 @@ enum HelperMain {
         let running = HelperFile.isRunning() ? try? HelperFile.read() : nil
         if json {
             print(AtTheMac.status(
-                version: RemoteServer.helperVersion, running: running.map { ($0.processIdentifier, $0.port) },
-                handsets: HandsetFile.read().handsets.count
+                version: RemoteServer.helperVersion, commit: RemoteServer.helperCommit,
+                running: running.map { ($0.processIdentifier, $0.port) }, handsets: HandsetFile.read().handsets.count
             ))
             return
         }
@@ -262,6 +267,7 @@ enum HelperMain {
             return
         }
         print("The helper is running as process \(file.processIdentifier), on port \(file.port).")
+        print("Version \(RemoteServer.helperVersion)" + (RemoteServer.helperCommit.map { ", built from \($0)." } ?? "."))
         print("Its certificate's SHA-256: \(file.certificate)")
         print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
         print("Handsets paired: \(HandsetFile.read().handsets.count)")
@@ -277,9 +283,24 @@ enum HelperMain {
     static func home(_ arguments: inout [String]) throws {
         let allow = flag("--allow", in: &arguments)
         let off = flag("--off", in: &arguments)
-        guard !(allow && off) else { throw Problem("home takes --allow or --off, and not both.") }
+        let check = flag("--check", in: &arguments)
+        guard [allow, off, check].filter({ $0 }).count <= 1 else { throw Problem("home takes one of --allow, --off and --check.") }
         let client = try local()
         defer { client.close() }
+        if check {
+            let state = try client.request(["type": "homeLeave"])
+            let on = state["on"] as? Bool == true
+            let leave = state["leave"] as? String ?? ""
+            let asking = state["asking"] as? Bool == true
+            let apple = knownToApple(client)
+            if json {
+                print(AtTheMac.home(on: on, leave: leave, asking: asking, apple: apple))
+            } else {
+                print(apple.known ? "Apple knows the helper, and gives it what Home takes." : (apple.says ?? "Apple did not answer."))
+            }
+            if !apple.known { exit(2) }
+            return
+        }
         var request: [String: Any] = ["type": "homeLeave"]
         if allow { request["allow"] = true }
         if off { request["allow"] = false }
@@ -323,6 +344,18 @@ enum HelperMain {
             }
         }
         if allow, !(on && leave == "allowed") { exit(2) }
+    }
+
+    /// Asks the running helper to ask Apple, afresh, whether it knows the helper. `says` has the
+    /// helper's words when it does not, or when Apple was not asked.
+    static func knownToApple(_ client: RemoteClient) -> (known: Bool, says: String?) {
+        do {
+            return (try client.request(["type": "homeCheck"], timeout: 45)["known"] as? Bool == true, nil)
+        } catch let RemoteClient.Failure.refused(_, message, _) {
+            return (false, message)
+        } catch {
+            return (false, "The helper did not answer: \(error)")
+        }
     }
 
     // MARK: Setting up
@@ -423,7 +456,7 @@ enum HelperMain {
         say(window ? "macOS lets the helper use Music's window. Play Next is ready." : "The helper does not have the access to Music's window yet. Everything but Play Next works without it.")
 
         // Apple Music's Home. Turned on here unless it was said not to be.
-        var home: (on: Bool, leave: String)?
+        var home: (on: Bool, leave: String, apple: Bool?, says: String?)?
         if wantsHome {
             var state = try client.request(["type": "homeLeave", "allow": true])
             if state["asking"] as? Bool == true {
@@ -435,20 +468,56 @@ enum HelperMain {
                     state = try client.request(["type": "homeLeave"])
                 }
             }
-            home = (state["on"] as? Bool == true, state["leave"] as? String ?? "")
+            home = (state["on"] as? Bool == true, state["leave"] as? String ?? "", nil, nil)
             if home?.on == true, home?.leave == "allowed" {
                 say("Apple Music's Home is turned on. To turn it off: ratecue-remote-helper home --off")
+                // Apple is asked afresh whether it knows the helper, and then for Home once, as a
+                // remote would ask, so that what Apple answers is said here and not first on a
+                // remote. A refusal the helper was given a moment ago does not answer in Apple's
+                // place. What Home holds is counted and not shown.
+                let known = knownToApple(client)
+                do {
+                    if !known.known { throw RemoteClient.Failure.refused(code: "homeUnavailable", message: known.says ?? "Apple did not answer.", fields: [:]) }
+                    let given = try client.request(["type": "home"], timeout: 45)["home"] as? [String: Any]
+                    let sections = given?["sections"] as? [[String: Any]] ?? []
+                    let lines = sections.reduce(0) { $0 + (($1["items"] as? [Any])?.count ?? 0) }
+                    home?.apple = true
+                    say("Apple gave Home: \(sections.count) sections, \(lines) lines. A remote's Apple Music list shows it.")
+                } catch let RemoteClient.Failure.refused(_, message, _) {
+                    home?.apple = false
+                    home?.says = message
+                    say("Apple gave no Home. \(message)")
+                    say("That is not mended at this Mac. The helper asks Apple again each time a remote asks for Home, and needs no restart for it.")
+                } catch {
+                    home?.apple = false
+                    home?.says = "The helper did not answer about Home: \(error)"
+                    say(home?.says ?? "")
+                }
             } else {
                 say("Apple Music's Home is turned on, and macOS has not let the helper use Apple Music (\(home?.leave ?? "")). ratecue-remote-helper home says how it stands.")
             }
         }
 
-        let ready = music == "allowed" && window && (home.map { $0.on && $0.leave == "allowed" } ?? true)
+        // The remotes. Whether one on the network reaches the helper is not something this command
+        // can look at: macOS does not say how the local network stands. A remote that is connected
+        // shows it, and so the count is given.
+        let list = (try? client.request(["type": "handsets"])["handsets"] as? [[String: Any]]) ?? []
+        let handsets = (paired: list.count, connected: list.filter { $0["connected"] as? Bool == true }.count)
+        say("")
+        if handsets.connected > 0 {
+            say("\(handsets.connected) of \(handsets.paired) paired remote\(handsets.paired == 1 ? "" : "s") is connected now: the network reaches the helper.")
+        } else if handsets.paired > 0 {
+            say("\(handsets.paired) remote\(handsets.paired == 1 ? " is" : "s are") paired, and none is connected now. Not looked at: whether a remote on the network reaches this helper. Open the remote, and run this again to see it connected.")
+        } else {
+            say("No remote is paired. Not looked at: whether a remote on the network reaches this helper, which the first pairing shows.")
+        }
+
+        let ready = music == "allowed" && window && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
-            print(AtTheMac.setup(music: music, window: window, home: home, ready: ready))
+            print(AtTheMac.setup(music: music, window: window, home: home, handsets: handsets, ready: ready))
         } else {
             say("")
-            say(ready ? "The helper has what it needs. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
+            say(ready ? "Music, Music's window\(home == nil ? "" : " and Home") are in order. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
                 : "Something is left, as said above. Run this again when it is done: ratecue-remote-helper setup")
         }
         if !ready { exit(2) }

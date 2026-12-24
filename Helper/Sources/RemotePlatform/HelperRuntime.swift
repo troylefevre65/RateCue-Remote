@@ -359,6 +359,9 @@ public final class HelperRuntime: RemoteBackend {
         case let .homeLeave(allow):
             // The server hands this on only from this Mac's own client.
             homeLeave(allow: allow, id: id, reply)
+        case .homeCheck:
+            // Also only from this Mac's own client. Apple is asked, so it has its turn on the home queue.
+            homeQueue.async { reply(self.homeCheck(id: id)) }
         case .windowAccess:
             // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
             reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
@@ -410,6 +413,24 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
+    /// Answers `homeCheck`: whether Apple knows the helper, asked of Apple now. With Home off, or
+    /// without macOS's leave, Apple is not asked, as for `home`. An answer that Apple knows the
+    /// helper lets the next `home` ask at once. On the home queue.
+    private func homeCheck(id: Int) -> String {
+        guard let provider = parts.home else { return noHome(id, .notInThisHelper) }
+        guard parts.homeIsOn() else { return noHome(id, .turnedOff) }
+        do {
+            try provider.knownToApple()
+            homeFailed = nil
+            noteHome("Apple knows the helper.")
+            return Messages.reply(id: id, ["known": true])
+        } catch let failure as HomeFailure {
+            return noHome(id, failure)
+        } catch {
+            return noHome(id, .noAnswer("an error of the kind \(type(of: error))"))
+        }
+    }
+
     /// What a handset is told when there is no Home to give, with why written to the log. On the
     /// home queue.
     private func noHome(_ id: Int, _ failure: HomeFailure) -> String {
@@ -433,7 +454,7 @@ public final class HelperRuntime: RemoteBackend {
         case .leave(.allowed): "Apple Music gave none"
         case .notSignedIn: "Music is signed in to no account"
         case .privacyNoticeNotAgreed: "Apple Music's privacy notice is not agreed to"
-        case .developerNotKnown: "Apple gave this build nothing to say which developer asks"
+        case .developerNotKnown: "Apple does not know the helper, and gave it nothing to say which developer asks"
         case .accountRefused: "Apple refused the account, or it has no subscription"
         case .notInThisHelper: "this helper was started with no way to it"
         case let .noAnswer(word): word

@@ -5,9 +5,10 @@
 # Optional: RATECUE_REMOTE_SIGN_IDENTITY="SHA-1 fingerprint" sh Packaging/notarize-helper.sh
 #
 # Builds dist/RateCue Remote Helper.app signed with a Developer ID (see build-helper.sh), has Apple
-# notarize it, staples Apple's ticket to the app, then writes dist/RateCue-Remote-Helper-<version>.zip
-# and its SHA-256 checksum. It is how a helper is made on one Mac for another: a helper that is built
-# where it runs needs none of this.
+# notarize it, staples Apple's ticket to the app, then writes
+# dist/RateCue-Remote-Helper-<version>-<commit>.zip and its SHA-256 checksum. It is how a helper is
+# made on one Mac for another: a helper that is built where it runs needs none of this.
+# publish-helper.sh runs this and publishes what it made.
 #
 # It takes two things that are on one Mac and in no repository:
 # - A Developer ID Application certificate with its private key, in the keychain. The one found there
@@ -61,8 +62,11 @@ sh Packaging/build-helper.sh
 
 app="dist/RateCue Remote Helper.app"
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
-archive="dist/RateCue-Remote-Helper-$version.zip"
-notary_log="dist/RateCue-Remote-Helper-$version-notary.log"
+# The commit the build says it is from, so that two builds of one version have two names.
+commit=$(plutil -extract RateCueRemoteCommit raw -o - "$app/Contents/Info.plist" 2>/dev/null || true)
+name="RateCue-Remote-Helper-$version${commit:+-$commit}"
+archive="dist/$name.zip"
+notary_log="dist/$name-notary.log"
 stage="$(mktemp -d "dist/.notarize-helper.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 # An archive of this version from an earlier run is not left to be taken for this run's.
@@ -121,7 +125,7 @@ if [ "$assessed" -ne 0 ]; then
 fi
 
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
-(cd dist && /usr/bin/shasum -a 256 "RateCue-Remote-Helper-$version.zip" > "RateCue-Remote-Helper-$version.zip.sha256")
+(cd dist && /usr/bin/shasum -a 256 "$name.zip" > "$name.zip.sha256")
 
 # Whoever gets the archive unpacks it, so the app is taken out of it and looked at once more.
 mkdir "$stage/unpacked"
