@@ -182,6 +182,45 @@ import Testing
         #expect(empty.trackCount == 0)
     }
 
+    @Test func aTrackMusicPassesOverIsMarkedInEveryList() {
+        // Music's two answers come to one mark, and a track with no file is said to have none.
+        #expect(PassedOver(ticked: true, heldAsAFileThatIsMissing: false) == nil)
+        #expect(PassedOver(ticked: false, heldAsAFileThatIsMissing: false) == .unticked)
+        #expect(PassedOver(ticked: true, heldAsAFileThatIsMissing: true) == .noFile)
+        #expect(PassedOver(ticked: false, heldAsAFileThatIsMissing: true) == .noFile)
+
+        // A list of the library.
+        var tracks = Self.tracks
+        tracks[1].passedOver = .unticked  // So What
+        tracks[2].passedOver = .noFile  // Freddie Freeloader
+        let songs = LibraryIndex(tracks: tracks).page(.songs, within: LibraryScope(album: "Kind of Blue")).items
+        #expect(songs.map(\.title) == ["So What", "Freddie Freeloader", "Blue in Green"])
+        #expect(songs.map { $0.json["passedOver"] as? String } == ["unticked", "noFile", nil])
+        // A track Music plays says nothing of it, as every track did before the mark.
+        #expect(Self.index.page(.songs).items.allSatisfy { $0.json["passedOver"] == nil })
+
+        // A playlist, and a result of a search of the library.
+        let contents = PlaylistContents(persistentID: "00000000000000AB", title: "Evening", tracks: [
+            LibraryEntry(persistentID: "00000000000000A1", title: "So What"),
+            LibraryEntry(persistentID: "00000000000000A2", title: "Freddie Freeloader", passedOver: .noFile)
+        ])
+        let listed = contents.json(offset: 0, limit: 5)["tracks"] as? [[String: Any]] ?? []
+        #expect(listed.map { $0["passedOver"] as? String } == [nil, "noFile"])
+        #expect(ResultItem(libraryTrack: LibraryEntry(persistentID: "00000000000000A1", title: "So What", passedOver: .unticked)).json["passedOver"] as? String == "unticked")
+    }
+
+    @Test func theRevisionChangesWhenATrackComesToBePassedOver() {
+        var tracks = Self.tracks
+        tracks[1].passedOver = .unticked
+        let unticked = LibraryIndex(tracks: tracks).revision
+        #expect(unticked != Self.index.revision)
+        tracks[1].passedOver = .noFile
+        #expect(LibraryIndex(tracks: tracks).revision != unticked)
+        // Ticked again, the library is the one it was.
+        tracks[1].passedOver = nil
+        #expect(LibraryIndex(tracks: tracks).revision == Self.index.revision)
+    }
+
     @Test func aPlaylistsTracksKeepTheirPlaces() {
         let contents = PlaylistContents(persistentID: "00000000000000AB", title: "Evening", tracks: [
             LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", duration: 562),

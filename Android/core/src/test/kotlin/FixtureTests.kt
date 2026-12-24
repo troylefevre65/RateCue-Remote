@@ -91,10 +91,11 @@ class FixtureTests {
         assertEquals(
             setOf(
                 "accepted", "album", "artwork", "hello", "home", "homeWithWhatIsNotPlayed", "libraryAlbumsOfAnArtist",
-                "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist", "playlists",
+                "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
+                "playlistWithTracksPassedOver", "playlists",
                 "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedPairing", "refusedSearchLimited",
-                "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked", "searchAlbums", "searchLibrary",
-                "searchSongs", "state",
+                "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked",
+                "searchAlbums", "searchLibrary", "searchSongs", "state",
             ),
             replies.keys,
         )

@@ -138,6 +138,10 @@ The helper asks Music one thing at a time, from one queue. A question that gets 
 - **Hours.** The longest the changed helper has looked at a playing Music is the eight minutes of the comparison.
 - **One run of the small program did harm.** From 10:04:44 it sent `pause` with every ninth question, to a Music that was paused when it began. The owner started Music from the phone meanwhile, and it was paused three times, at 10:07:29, 10:07:35 and 10:07:44. Those pauses in Music's log and in the phone's are that program's.
 
+## Play Next and the keyboard, Dec 23
+
+[`play-next-keyboard-2026-12-23.txt`](play-next-keyboard-2026-12-23.txt) is an extract of the Hi-Fi Mac's log for the 1.2 seconds in which the helper had Music in front to choose Play Next, at 19:36:38 that evening, with the owner typing in another program. Each key press is there with the process it was delivered to. Three went to Music, and the third was the Space bar, which paused it. Titles, track identifiers and picture addresses are left out. [The plan](../../PLAN.md#for-the-helper-from-the-night-of-dec-23) has the rest of that night, and [the protocol](../../PROTOCOL.md#play-next) what the helper does about the keyboard since.
+
 ## Not run
 
 - **Any of it with the helper started by its launch agent.** On the Hi-Fi Mac it was started by hand.

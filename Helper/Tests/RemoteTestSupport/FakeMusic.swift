@@ -59,6 +59,8 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// Tracks of the library, by their identifier, that this Music has and does not start when told
     /// to play them.
     public var tracksThatDoNotStart: Set<String> = []
+    /// Tracks, by their identifier, that this Music holds as files and has no file for.
+    public var tracksWithNoFile: Set<String> = []
     /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
     /// of real time, holding the queue it was asked on, and is then given.
     public var libraryHoldsFor = 0.0
@@ -353,6 +355,7 @@ public final class FakeMusic: MusicControlling, Pacing {
         case let .library(persistentID):
             try note("look for library \(persistentID)")
             guard libraryTrack(persistentID) != nil else { throw Self.cannotGet("track 1 of library playlist 1", persistentID) }
+            if tracksWithNoFile.contains(persistentID) { throw MusicError.trackHasNoFile }
             return 1
         case let .playlist(persistentID):
             try note("look for playlist \(persistentID)")
@@ -364,6 +367,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             guard playlistContents[playlistID]?.contains(where: { $0.persistentID == trackID }) == true else {
                 throw Self.cannotGet("track 1 of user playlist 1", trackID)
             }
+            if tracksWithNoFile.contains(trackID) { throw MusicError.trackHasNoFile }
             return 1
         case .catalog, .librarySet: return 0
         }

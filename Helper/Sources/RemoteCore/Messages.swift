@@ -41,6 +41,8 @@ public struct RemoteError: Error, Equatable, Sendable {
         case .notAllowed: self.init(.musicRefused, "macOS has not let the helper control Music. Allow it under Privacy & Security, Automation.")
         case .timedOut: self.init(.musicTimeout, "Music did not answer in time.")
         case .failed, .unreadableReply: self.init(.playFailed, "Music answered in a way the helper could not use: \(error)")
+        case .trackHasNoFile:
+            self.init(.playFailed, "Music has no file for that track, and does not play it. Nothing was sent to Music.")
         case .windowNotAllowed:
             // macOS 27.3 moved where this is given, and the helper's words name both places.
             self.init(.musicRefused, "macOS has not let the helper use Music's window, where a track is put next. It is allowed at the Mac, in Privacy & Security: under System & App Protection Override on macOS 27.3, and under Accessibility before it.")
@@ -192,6 +194,8 @@ public struct ResultItem: Equatable, Sendable {
     public var year: Int?
     public var duration: Double?
     public var streamable = true
+    /// For a track of the library or of a playlist: why Music passes it over when it plays a list.
+    public var passedOver: PassedOver?
     public var item: ItemReference
 
     public init(track: CatalogTrack) {
@@ -220,6 +224,7 @@ public struct ResultItem: Equatable, Sendable {
         artist = libraryTrack.artist
         album = libraryTrack.album
         duration = libraryTrack.duration
+        passedOver = libraryTrack.passedOver
         item = .library(persistentID: libraryTrack.persistentID)
     }
 
@@ -239,6 +244,7 @@ public struct ResultItem: Equatable, Sendable {
         trackNumber = track.trackNumber > 0 ? track.trackNumber : nil
         discNumber = track.discNumber > 0 ? track.discNumber : nil
         duration = track.duration
+        passedOver = track.passedOver
         item = .library(persistentID: track.persistentID)
     }
 
@@ -249,6 +255,7 @@ public struct ResultItem: Equatable, Sendable {
         artist = track.artist
         album = track.album
         duration = track.duration
+        passedOver = track.passedOver
         item = .playlistTrack(playlistID: playlistID, trackID: track.persistentID, index: index)
     }
 
@@ -273,6 +280,7 @@ public struct ResultItem: Equatable, Sendable {
         if let year { fields["year"] = year }
         if let duration { fields["duration"] = duration }
         if !streamable { fields["streamable"] = false }
+        if let passedOver { fields["passedOver"] = passedOver.rawValue }
         return fields
     }
 }

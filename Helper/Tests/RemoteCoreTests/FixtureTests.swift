@@ -110,6 +110,15 @@ import Testing
             ])),
             "libraryGenres": fields(Messages.reply(id: 25, ["library": library.page(.genres).json])),
             "playlist": fields(Messages.reply(id: 26, ["playlist": evening.json(offset: 0, limit: 100)])),
+            // A playlist with a track that is not ticked and a track Music has no file for.
+            "playlistWithTracksPassedOver": fields(Messages.reply(id: 27, ["playlist": PlaylistContents(
+                persistentID: "00000000000000AB", title: "Evening", tracks: [
+                    LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", duration: 562),
+                    LibraryEntry(persistentID: "00000000000000A2", title: "Freddie Freeloader", artist: "Miles Davis", album: "Kind of Blue", duration: 586, passedOver: .unticked),
+                    LibraryEntry(persistentID: "00000000000000A4", title: "All Blues", artist: "Miles Davis", album: "Kind of Blue", duration: 60, passedOver: .noFile)
+                ]
+            ).json(offset: 0, limit: 100)])),
+            "refusedTrackHasNoFile": fields(Messages.failure(id: 28, RemoteError(MusicError.trackHasNoFile))),
             "artwork": fields(Messages.reply(id: 9, ["mime": "image/jpeg", "data": Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])),
             "refusedSearchLimited": fields(Messages.failure(id: 10, RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: 12))),
             "refusedUnsupportedProtocol": fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0."))),

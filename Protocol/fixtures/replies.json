@@ -362,6 +362,62 @@
       ]
     }
   },
+  "playlistWithTracksPassedOver" : {
+    "id" : 27,
+    "ok" : true,
+    "playlist" : {
+      "item" : {
+        "playlistId" : "00000000000000AB",
+        "source" : "playlist"
+      },
+      "offset" : 0,
+      "title" : "Evening",
+      "total" : 3,
+      "tracks" : [
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 562,
+          "item" : {
+            "index" : 1,
+            "libraryId" : "00000000000000A1",
+            "playlistId" : "00000000000000AB",
+            "source" : "playlistTrack"
+          },
+          "kind" : "song",
+          "title" : "So What"
+        },
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 586,
+          "item" : {
+            "index" : 2,
+            "libraryId" : "00000000000000A2",
+            "playlistId" : "00000000000000AB",
+            "source" : "playlistTrack"
+          },
+          "kind" : "song",
+          "passedOver" : "unticked",
+          "title" : "Freddie Freeloader"
+        },
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 60,
+          "item" : {
+            "index" : 3,
+            "libraryId" : "00000000000000A4",
+            "playlistId" : "00000000000000AB",
+            "source" : "playlistTrack"
+          },
+          "kind" : "song",
+          "passedOver" : "noFile",
+          "title" : "All Blues"
+        }
+      ]
+    }
+  },
   "playlists" : {
     "id" : 8,
     "ok" : true,
@@ -402,6 +458,12 @@
     "message" : "Too many searches in a short time.",
     "ok" : false,
     "retryAfter" : 12
+  },
+  "refusedTrackHasNoFile" : {
+    "error" : "playFailed",
+    "id" : 28,
+    "message" : "Music has no file for that track, and does not play it. Nothing was sent to Music.",
+    "ok" : false
   },
   "refusedUnauthorized" : {
     "error" : "unauthorized",

@@ -36,6 +36,8 @@ public final class RemoteClient {
     private let condition = NSCondition()
     private var inbox: [[String: Any]] = []
     private var closed = false
+    /// True once `close` has been called, so that the close is said once.
+    private var closing = false
     private var nextID = 1
     private let seen = Seen()
 
@@ -155,8 +157,32 @@ public final class RemoteClient {
         connection.send(content: Data(text.utf8), contentContext: context, isComplete: true, completion: .idempotent)
     }
 
+    /// How long `close` waits for its close to be handed to the network, in seconds.
+    public static let closeWithin = 0.5
+
+    /// Ends the connection by saying so first: a WebSocket close, which the helper logs as a
+    /// client that closed its connection. Until Dec 24, 2026 the connection was cut with nothing
+    /// said, and the helper's log had every command run at the Mac as a connection that was lost.
+    ///
+    /// It waits for the close to be handed to the network, `closeWithin` at most, because most
+    /// callers end the program straight after. A program that ends with `exit` runs no `defer`,
+    /// so it calls this before it does.
     public func close() {
-        connection.cancel()
+        condition.lock()
+        let already = closing
+        closing = true
+        condition.unlock()
+        guard !already else { return }
+        let metadata = NWProtocolWebSocket.Metadata(opcode: .close)
+        metadata.closeCode = .protocolCode(.normalClosure)
+        let context = NWConnection.ContentContext(identifier: "close", metadata: [metadata])
+        let handedOver = DispatchSemaphore(value: 0)
+        let connection = connection
+        connection.send(content: nil, contentContext: context, isComplete: true, completion: .contentProcessed { _ in
+            connection.cancel()
+            handedOver.signal()
+        })
+        if handedOver.wait(timeout: .now() + Self.closeWithin) == .timedOut { connection.cancel() }
     }
 
     private var isClosed: Bool {

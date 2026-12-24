@@ -44,10 +44,22 @@ import Testing
         Thread.sleep(forTimeInterval: 0.3)
         left = rig.serverQueue.sync { lines.filter { $0.contains(" left: ") } }
         #expect(left.count == 1)
-        let line = try #require(left.first)
-        #expect(line.hasPrefix("A client on this Mac left: "))
-        #expect(line.hasSuffix(". 0 connected."))
-        // The client went by itself: the helper did not end this one.
-        #expect(!line.contains("the helper ended the connection"))
+        // The client went by itself and said so. Until Dec 24, 2026 it cut the connection with
+        // nothing said, and this line read "the connection was lost (… 96 …)" for every command
+        // run at the Mac.
+        #expect(left.first == "A client on this Mac left: it closed the connection. 0 connected.")
+    }
+
+    @Test func closingTwiceSaysItOnce() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        var lines: [String] = []
+        rig.serverQueue.sync { rig.server.log = { lines.append($0) } }
+        let client = try rig.client()
+        client.close()
+        client.close()
+        Thread.sleep(forTimeInterval: 0.6)
+        let left = rig.serverQueue.sync { lines.filter { $0.contains(" left: ") } }
+        #expect(left == ["A client on this Mac left: it closed the connection. 0 connected."])
     }
 }

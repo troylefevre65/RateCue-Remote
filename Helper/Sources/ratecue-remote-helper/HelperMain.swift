@@ -225,6 +225,7 @@ enum HelperMain {
             }
             if state["open"] as? Bool != true {
                 print(json ? AtTheMac.closed : "The pairing closed with no handset paired.")
+                client.close()
                 exit(2)
             }
         }
@@ -298,7 +299,10 @@ enum HelperMain {
             } else {
                 print(apple.known ? "Apple knows the helper, and gives it what Home takes." : (apple.says ?? "Apple did not answer."))
             }
-            if !apple.known { exit(2) }
+            if !apple.known {
+                client.close()
+                exit(2)
+            }
             return
         }
         var request: [String: Any] = ["type": "homeLeave"]
@@ -343,7 +347,10 @@ enum HelperMain {
                 print("The helper did not say how it stands.")
             }
         }
-        if allow, !(on && leave == "allowed") { exit(2) }
+        if allow, !(on && leave == "allowed") {
+            client.close()
+            exit(2)
+        }
     }
 
     /// Asks the running helper to ask Apple, afresh, whether it knows the helper. `says` has the
@@ -520,7 +527,10 @@ enum HelperMain {
             say(ready ? "Music, Music's window\(home == nil ? "" : " and Home") are in order. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
                 : "Something is left, as said above. Run this again when it is done: ratecue-remote-helper setup")
         }
-        if !ready { exit(2) }
+        if !ready {
+            client.close()
+            exit(2)
+        }
     }
 
     // MARK: Small things
