@@ -301,7 +301,8 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status.text = words.orEmpty()
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
-        status.isClickable = failed
+        // A Home that is not turned on at the Mac is no fault, and a tap on what says so asks whether it is now.
+        status.isClickable = failed || (controller.atHome && controller.homeNotAllowed)
         val wanted = when {
             listing -> lists
             picks != null && picks.sections.isNotEmpty() -> home

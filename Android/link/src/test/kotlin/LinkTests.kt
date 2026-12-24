@@ -1127,16 +1127,31 @@ class LinkTests {
         val helper = helper()
         val remote = connected(helper)
 
+        // The helper gives the lines it plays, which are albums of the catalog, and no section that is left with none.
         val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
-        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), home.sections.map { it.title })
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue"), home.sections.map { it.title })
         assertEquals("Because you played Kind of Blue", home.sections[2].reason)
-        assertEquals(10, home.lines)
-        // The albums can be chosen. Apple Music's playlists and stations are named, and the helper gives no reference for one.
+        assertEquals(5, home.lines)
         assertEquals(5, home.offered)
-        for (line in home.sections.flatMap { it.lines }) assertEquals(line.kind == HomeKind.Album, line.offered, line.title)
-        assertEquals(listOf(HomeKind.Album, HomeKind.Playlist, HomeKind.Station), home.sections[0].lines.map { it.kind })
-        assertEquals("The Stand-in's Editors", home.sections[0].lines[1].by)
-        assertTrue(said.any { it.startsWith("Home was asked for: 4 sections, 10 lines.") })
+        for (line in home.sections.flatMap { it.lines }) assertTrue(line.kind == HomeKind.Album && line.opens, line.title)
+        assertTrue(said.any { it.startsWith("Home was asked for: 3 sections, 5 lines.") })
+
+        // Set to name what it does not play, it gives those lines with no reference: Apple Music's
+        // playlists and stations, and an album of the listener's own library.
+        helper.home = StandInHelper.Home.Named
+        val named = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), named.sections.map { it.title })
+        assertEquals(11, named.lines)
+        assertEquals(5, named.offered)
+        assertEquals(listOf(HomeKind.Album, HomeKind.Playlist, HomeKind.Station), named.sections[0].lines.map { it.kind })
+        assertEquals("The Stand-in's Editors", named.sections[0].lines[1].by)
+        val ofTheLibrary = named.sections[2].lines[2]
+        assertEquals("Somethin' Else", ofTheLibrary.title)
+        assertEquals(HomeKind.Album, ofTheLibrary.kind)
+        assertEquals(5, ofTheLibrary.trackCount)
+        assertFalse(ofTheLibrary.offered)
+        for (line in named.sections.flatMap { it.lines }) if (line.kind != HomeKind.Album) assertFalse(line.offered, line.title)
+        assertTrue(said.any { it.startsWith("Home was asked for: 4 sections, 11 lines.") })
 
         // An album of Home is opened as one found by a search is, with the reference Home gave for it.
         val blueTrain = assertNotNull(home.sections[2].lines[0].album)
@@ -1153,6 +1168,8 @@ class LinkTests {
         // Home is Apple Music's to give and not Music's: it comes with Music closed.
         helper.change { quitMusic() }
         assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
+        helper.home = StandInHelper.Home.Given
+        assertEquals(3, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
     }
 
     @Test
@@ -1167,13 +1184,27 @@ class LinkTests {
         // The app then says how to search, and that Home is not there.
         assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
 
+        // Home is off until it is turned on at the Mac. The helper says how that is done, and the app says it after the words for searching.
+        helper.home = StandInHelper.Home.Off
+        val off = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
+        assertEquals(Errors.HOME_NOT_ALLOWED, off.code)
+        assertFalse(off.unknownRequest)
+        assertEquals("Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow", off.message)
+        assertEquals(
+            "Search Apple Music for songs or albums. Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow",
+            Says.noHome(off.message),
+        )
+
+        // Turned on, it still waits for macOS to let the helper use Apple Music.
         helper.home = StandInHelper.Home.NotAllowed
         val notAllowed = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
-        assertFalse(notAllowed.unknownRequest)
-        assertEquals("The helper has not been let read Apple Music for this account. That is allowed at the Mac.", notAllowed.message)
+        assertEquals(Errors.HOME_NOT_ALLOWED, notAllowed.code)
+        assertEquals("macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.", notAllowed.message)
 
         helper.home = StandInHelper.Home.NoAnswer
-        assertEquals("Apple Music did not answer.", assertIs<Outcome.Refused>(remote.ask(Request.Home)).error.message)
+        val noAnswer = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
+        assertEquals(Errors.HOME_UNAVAILABLE, noAnswer.code)
+        assertEquals("Apple Music did not answer.", noAnswer.message)
 
         helper.home = StandInHelper.Home.Empty
         assertEquals(emptyList(), assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections)
@@ -1183,7 +1214,7 @@ class LinkTests {
         assertEquals(Player.Paused, remote.state?.music?.player)
         assertEquals(1, remote.search("take five").size)
         helper.home = StandInHelper.Home.Given
-        assertEquals(10, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).lines)
+        assertEquals(5, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).lines)
     }
 
     @Test

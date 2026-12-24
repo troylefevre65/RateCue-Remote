@@ -96,6 +96,12 @@ data class HomeListing(val sections: List<HomeSection>) {
  *
  * A helper built before the request says that it does not know it. It is then not asked again
  * until there is a new connection, behind which the helper may be another.
+ *
+ * Home is off until it is turned on at the Mac, and the helper then answers `homeNotAllowed`, in
+ * words that say how it is turned on. That is how every helper begins, and a listener may leave it
+ * so. It is no fault: the words are said after the words for searching, and not as a warning. The
+ * helper answers it without asking Apple, so it is asked each time Home comes in front, and what
+ * was said stays in sight meanwhile. Turned on at the Mac, Home is there the next time.
  */
 class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     /** One asking of the helper. */
@@ -121,6 +127,10 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     var older = false
         private set
 
+    /** True when the helper last said that Home is not turned on at the Mac, or not allowed there. [said] has its words. */
+    var notAllowed = false
+        private set
+
     private var turn = 0
 
     /** When [listing] came, by the timer's clock. Null when it is to be asked for again whatever its age. */
@@ -131,22 +141,25 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         if (asking || older) return
         val came = cameAt
         if (listing != null && came != null && timer.tick() - came < KEPT_FOR) return
-        ask()
+        // Of a Home that is not turned on, the words stay while the helper is asked whether it is now.
+        ask(keep = notAllowed)
     }
 
     /** The listener asked for it again, with a tap on what says that it did not come. */
     fun again() {
         if (asking) return
         older = false
-        ask()
+        ask(keep = false)
     }
 
-    private fun ask() {
+    private fun ask(keep: Boolean) {
         turn += 1
         asking = true
-        // What is on show stays until the answer has come. What was said of the last asking goes.
-        said = null
-        failed = false
+        // What is on show stays until the answer has come. What was said of the last asking goes, unless it is to be kept.
+        if (!keep) {
+            said = null
+            failed = false
+        }
         send(Asking(turn))
     }
 
@@ -154,6 +167,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     fun answered(asking: Asking, outcome: Outcome): Boolean {
         if (asking.turn != turn || !this.asking) return false
         this.asking = false
+        notAllowed = false
         when (outcome) {
             is Outcome.Done -> {
                 val came = outcome.reply.home
@@ -163,7 +177,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
                 } else {
                     listing = came
                     cameAt = timer.tick()
-                    says(if (came.sections.isEmpty()) Says.HOME_EMPTY else null)
+                    says(if (came.sections.isEmpty()) Says.noHome(Says.HOME_EMPTY) else null)
                 }
             }
             is Outcome.Refused -> {
@@ -173,6 +187,9 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
                 if (outcome.error.unknownRequest) {
                     older = true
                     says(null)
+                } else if (outcome.error.code == Errors.HOME_NOT_ALLOWED) {
+                    notAllowed = true
+                    says(Says.noHome(outcome.error.message))
                 } else {
                     says(outcome.error.message, failed = true)
                 }
@@ -198,6 +215,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         listing = null
         cameAt = null
         older = false
+        notAllowed = false
         says(null)
     }
 

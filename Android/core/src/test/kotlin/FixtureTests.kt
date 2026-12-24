@@ -67,6 +67,7 @@ class FixtureTests {
             "playNextPlaylistTrack" to Request.PlayNext(
                 reference("source" to "playlistTrack", "playlistId" to "00000000000000AB", "libraryId" to "D1713CFD2CF13A31", "index" to 3),
             ).text(33),
+            "home" to Request.Home.text(34),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -88,8 +89,9 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "album", "artwork", "hello", "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres",
-                "librarySongsOfAnAlbum", "paired", "playlist", "playlists", "refusedPairing", "refusedSearchLimited",
+                "accepted", "album", "artwork", "hello", "home", "homeWithWhatIsNotPlayed", "libraryAlbumsOfAnArtist",
+                "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist", "playlists",
+                "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedPairing", "refusedSearchLimited",
                 "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked", "searchAlbums", "searchLibrary",
                 "searchSongs", "state",
             ),
@@ -150,8 +152,10 @@ class FixtureTests {
             reply("playlists", replies).playlists,
         )
         checkTheLibrarysLists(replies)
+        checkHome(replies)
 
         // A reply to something else has none of these.
+        assertNull(accepted.home)
         assertNull(accepted.results)
         assertNull(accepted.playlists)
         assertNull(accepted.album)
@@ -170,6 +174,63 @@ class FixtureTests {
         assertEquals(Errors.UNSUPPORTED_PROTOCOL, unsupported.code)
         assertEquals(listOf(0), unsupported.protocols)
         assertEquals(Errors.VOLUME_LOCKED, reply("refusedVolumeLocked", replies).error?.code)
+    }
+
+    private fun checkHome(replies: Map<String, JsonObject>) {
+        val kindOfBlue = HomeLine(HomeKind.Album, "Kind of Blue", "Miles Davis", 5, reference("source" to "catalog", "albumId" to 268443092))
+        val blueTrain = HomeLine(HomeKind.Album, "Blue Train", "John Coltrane", 5, reference("source" to "catalog", "albumId" to 724349101))
+
+        // Home as the helper gives it: the lines it plays, each with the reference it is opened and played by.
+        val home = assertNotNull(reply("home", replies).home)
+        assertEquals(
+            listOf(
+                HomeSection("Picked for You", lines = listOf(kindOfBlue)),
+                HomeSection("More Like Kind of Blue", "Because you played Kind of Blue", listOf(blueTrain)),
+            ),
+            home.sections,
+        )
+        assertEquals(2, home.lines)
+        assertEquals(2, home.offered)
+        assertEquals(
+            Entry(EntryKind.Album, "Kind of Blue", "Miles Davis", trackCount = 5, item = reference("source" to "catalog", "albumId" to 268443092)),
+            home.sections[0].lines[0].album,
+        )
+
+        // And as a helper set to name what it does not play gives it. Such a line has no reference, and is shown and not offered.
+        val named = assertNotNull(reply("homeWithWhatIsNotPlayed", replies).home)
+        assertEquals(
+            listOf(
+                HomeSection(
+                    "Picked for You",
+                    lines = listOf(
+                        kindOfBlue,
+                        HomeLine(HomeKind.Playlist, "Late Night Standards", "The Stand-in's Editors"),
+                        HomeLine(HomeKind.Station, "Brubeck and Others"),
+                    ),
+                ),
+                HomeSection(
+                    "More Like Kind of Blue", "Because you played Kind of Blue",
+                    // An album of the listener's own library is an album the helper does not play from Home.
+                    listOf(blueTrain, HomeLine(HomeKind.Album, "Somethin' Else", "Cannonball Adderley", 5)),
+                ),
+            ),
+            named.sections,
+        )
+        assertEquals(5, named.lines)
+        assertEquals(2, named.offered)
+        val notPlayed = named.sections[1].lines[1]
+        assertFalse(notPlayed.offered || notPlayed.opens)
+        assertNull(notPlayed.album)
+
+        // Home is off until it is turned on at the Mac, and the helper says how that is done.
+        val notAllowed = assertNotNull(reply("refusedHomeNotAllowed", replies).error)
+        assertEquals(Errors.HOME_NOT_ALLOWED, notAllowed.code)
+        assertEquals("Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow", notAllowed.message)
+        assertFalse(notAllowed.unknownRequest)
+        val unavailable = assertNotNull(reply("refusedHomeUnavailable", replies).error)
+        assertEquals(Errors.HOME_UNAVAILABLE, unavailable.code)
+        assertEquals("Apple Music did not answer.", unavailable.message)
+        assertNull(reply("refusedHomeUnavailable", replies).home)
     }
 
     private fun checkTheLibrarysLists(replies: Map<String, JsonObject>) {

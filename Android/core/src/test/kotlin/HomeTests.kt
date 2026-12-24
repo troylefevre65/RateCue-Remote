@@ -15,8 +15,9 @@ import kotlin.test.assertTrue
 /**
  * Apple Music's Home: the request, how its answer is read, and when it is asked for.
  *
- * No helper has the request yet, and `Protocol/fixtures` has no example of it. The answer read
- * here is the one this app asks the helper's side for, in the plan. The names in it are made up.
+ * The helper has the request since Dec 23, 2026, and `Protocol/fixtures` has its examples, which
+ * `FixtureTests` reads. The answers read here are these tests' own, and the names in them are
+ * made up.
  */
 class HomeTests {
     private val timer = FakeTimer()
@@ -204,11 +205,12 @@ class HomeTests {
         watch.answered(sent[0], done())
         timer.pass(HomeWatch.KEPT_FOR)
         watch.wanted()
-        val words = "The helper has not been let read Apple Music for this account. That is allowed at the Mac."
-        assertTrue(watch.answered(sent[1], refused(Errors.MUSIC_REFUSED, words)))
+        val words = "Apple Music did not answer."
+        assertTrue(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, words)))
         assertEquals(words, watch.said)
         assertTrue(watch.failed)
         assertFalse(watch.older)
+        assertFalse(watch.notAllowed)
         // What the helper will not give is not shown as what it gives.
         assertNull(watch.listing)
 
@@ -219,6 +221,62 @@ class HomeTests {
         assertTrue(watch.answered(sent[2], done()))
         assertEquals(2, assertNotNull(watch.listing).sections.size)
         assertFalse(watch.failed)
+    }
+
+    @Test
+    fun aHomeThatIsNotTurnedOnAtTheMacIsSaidQuietlyAndAskedForEachTimeItIsInFront() {
+        val words = "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow"
+        val shown = "Search Apple Music for songs or albums. $words"
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], refused(Errors.HOME_NOT_ALLOWED, words)))
+        // It is how every helper begins, and no fault. The list is for searching, and the words say how Home is turned on.
+        assertTrue(watch.notAllowed)
+        assertFalse(watch.failed)
+        assertFalse(watch.older)
+        assertNull(watch.listing)
+        assertEquals(shown, watch.said)
+
+        // The helper answers it without asking Apple. So it is asked each time Home is in front, and the words stay meanwhile.
+        watch.wanted()
+        assertEquals(2, sent.size)
+        assertTrue(watch.asking)
+        assertEquals(shown, watch.said)
+        assertTrue(watch.answered(sent[1], refused(Errors.HOME_NOT_ALLOWED, words)))
+        assertEquals(shown, watch.said)
+
+        // A tap on the words asks too, and then they go while the answer is on its way.
+        watch.again()
+        assertEquals(3, sent.size)
+        assertNull(watch.said)
+        // Turned on at the Mac meanwhile, Home is there.
+        assertTrue(watch.answered(sent[2], done()))
+        assertFalse(watch.notAllowed)
+        assertNull(watch.said)
+        assertEquals(2, assertNotNull(watch.listing).sections.size)
+
+        // Turned off again there, what was shown is put away and the words are back.
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        val leave = "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music."
+        assertTrue(watch.answered(sent[3], refused(Errors.HOME_NOT_ALLOWED, leave)))
+        assertNull(watch.listing)
+        assertTrue(watch.notAllowed)
+        assertFalse(watch.failed)
+        assertEquals("Search Apple Music for songs or albums. $leave", watch.said)
+
+        // With the connection gone, the line at the top of the screen says so, and this says nothing.
+        watch.wanted()
+        assertTrue(watch.answered(sent[4], Outcome.Lost(connected = false)))
+        assertFalse(watch.notAllowed)
+        assertNull(watch.said)
+
+        // What one helper said of its Home is not said of another's.
+        watch.wanted()
+        assertTrue(watch.answered(sent[5], refused(Errors.HOME_NOT_ALLOWED, "")))
+        assertEquals("Search Apple Music for songs or albums.", watch.said)
+        watch.forget()
+        assertFalse(watch.notAllowed)
+        assertNull(watch.said)
     }
 
     @Test
@@ -234,8 +292,10 @@ class HomeTests {
     fun aHomeWithNothingInItSaysSoAndAnAnswerWithNoListIsAFailure() {
         watch.wanted()
         assertTrue(watch.answered(sent[0], done("""{"id":4,"ok":true,"home":{"sections":[]}}""")))
-        assertEquals(Says.HOME_EMPTY, watch.said)
+        // The helper gives the lines it plays, so a Home of playlists and stations comes with nothing in it.
+        assertEquals("Search Apple Music for songs or albums. Apple Music's Home has nothing that the helper plays.", watch.said)
         assertFalse(watch.failed)
+        assertFalse(watch.notAllowed)
         assertEquals(0, assertNotNull(watch.listing).lines)
 
         timer.pass(HomeWatch.KEPT_FOR)
@@ -258,7 +318,7 @@ class HomeTests {
 
         watch.wanted()
         assertTrue(watch.answered(sent[1], done()))
-        assertFalse(watch.answered(sent[1], refused(Errors.MUSIC_REFUSED, "No.")))
+        assertFalse(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, "No.")))
         assertEquals(2, assertNotNull(watch.listing).sections.size)
 
         watch.forget()
@@ -278,7 +338,7 @@ class HomeTests {
     }
 
     private companion object {
-        /** Home as the app asks the helper's side for it. The albums are of the stand-in's catalog, and the rest is made up. */
+        /** A Home with lines the helper does not play, which have no reference. The albums are of the stand-in's catalog, and the rest is made up. */
         const val HOME = """{"id":4,"ok":true,"home":{"sections":[
             {"title":"Picked for You","items":[
               {"kind":"album","title":"Kind of Blue","artist":"Miles Davis","trackCount":5,"item":{"source":"catalog","albumId":268443092}},
