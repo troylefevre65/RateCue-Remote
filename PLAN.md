@@ -1079,7 +1079,7 @@ The Hi-Fi Mac's session ran the helper against Music three times on Dec 23, 2026
 
 **Checked, on the development Mac on Dec 24.** The helper's tests. The new reading against Music there, which holds 28 tracks and 12 playlists of up to 129 tracks: every list came whole, in 0.2 to 0.4 seconds, with no track marked. That Music holds no file track, and it answers the question about `every file track` with its error -1728, which the helper takes as none.
 
-**Not seen.** A file track that has its file. The refusal on a phone. A handset that shows the mark. The marks on real tracks were read at the Hi-Fi Mac the next morning, which is below.
+**Not seen.** A file track that has its file. The refusal on a phone. A handset that shows the mark from the helper: the app shows it against the stand-in since Dec 24, by [the app's half](#the-tracks-music-goes-past-in-the-app). The marks on real tracks were read at the Hi-Fi Mac the next morning, which is below.
 
 #### The morning of Dec 24: the marks read, an alert in Music, and the phone
 
@@ -1102,7 +1102,7 @@ Pull requests 47, 48 and 49 were merged that morning at the owner's word, and `m
 - **The owner said both that morning:** a track is put next from the app, and a shuffled playlist goes on to a new track by itself.
 - **Once, at 09:46:09,** the helper's log had "Music gave no answer in 10.1 seconds: the picture." and three positions not sent. Music answered within the minute.
 
-**The app's tests with the two new examples.** On the PC, `:core:test` and `:link:test` ran with no failure, 152 and 45 tests, on the tree that `main` now has. `FixtureTests` is among them and names `playlistWithTracksPassedOver` and `refusedTrackHasNoFile`, which the development Mac had added without being able to run them.
+**The app's tests with the two new examples.** On the PC, `:core:test` and `:link:test` ran with no failure, 152 and 45 tests, on the tree that `main` now has. `FixtureTests` is among them and names `playlistWithTracksPassedOver` and `refusedTrackHasNoFile`, which the development Mac had added without being able to run them. [The app's half of the marks](#the-tracks-music-goes-past-in-the-app) was merged an hour later, and the PC's build then had 204 tests and no failure.
 
 **The documents, the same morning,** on the development Mac: this page's lists of what is needed and decided, the README, the specification, the protocol's accounts of what has been run, the installation guide and `remotectl`'s own help were brought level with the above. Each had Play Next and Shuffle as waiting for the helper, or as not tried.
 
