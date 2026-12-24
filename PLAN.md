@@ -1270,6 +1270,38 @@ The owner asked on Dec 22 whether RateCue should show the helper and manage it, 
 - **Asked of the helper on the Hi-Fi Mac, reading only:** `status --json` and `handsets --json`, from the new command, of the helper that runs there. That helper is not changed by this: the command asks it what it asked before, and prints the answer in another form.
 - **Not tried:** a pairing opened from RateCue's menu at the real helper, which takes this build installed on the Hi-Fi Mac and a RateCue with the row there. A pairing that runs out, through the command. The helper has no request that closes a pairing early, so closing RateCue's window leaves the pairing open for the rest of its two minutes.
 
+#### Public since Dec 24, 2026
+
+The owner said on Dec 24, 2026 to make the repository public, and to number the helper's builds from then on.
+
+**What was read first,** before anything was shown: every commit of every branch, the 54 pull requests with their comments, and the notes of the seven releases.
+
+- **Not in any of it:** a key, a token, a password, a path of anybody's home folder, a real address of the home network, a serial number, or a signer's name. The addresses and the long numbers that are there are examples and test values.
+- **One thing stood against showing the repository as it was:** 76 commits, made at the PC, carried a personal email address in their author and committer lines. The two repositories of the owner's that were public already carry none.
+
+**So the public repository is a copy.** The owner chose that over rewriting the private one, where the address would have stayed in reach through the old pull requests.
+
+- **What the copy holds:** `main`, and the app's branch with its commits that were not merged. In each commit's author and committer lines that address is replaced by the account's private GitHub address. Nothing else of any commit is changed.
+- **Held against the original:** the files at the tip of each branch are the same, by the hash of the tree, and each branch has as many commits as it had, 177 on `main`. The address is in none of them.
+- **Every commit's id is another from the fifth commit on,** which was the PC's first. So a commit these pages name before that day is the private repository's and is not found here. The last helper released there was built from `35641ba`, which is `498ee7b` here.
+- **The pull requests these pages name, up to number 54, are the private repository's** too, with their comments. That repository stays private, as the record of the work up to that day. Pull requests here are numbered from 1.
+- **The releases made before are not carried over.** They are named for the other repository's commits.
+- **The public repository has another name than the private one had,** so that no clone made before that day can push its history here by mistake. A session works here from a new clone, with the account's private address as its git identity: [CLAUDE.md](CLAUDE.md) has that.
+
+**Each released helper has a number of its own.** Until that day every build said 0.2.0 and a release was told from the next by its commit alone, which is how the Hi-Fi Mac came to answer that a release was no newer than the one it had.
+
+- **The publish script works the number out,** with `Packaging/next-version.sh`: the next after the newest release, 0.3.0 the first. When the version in the source is raised by hand, for a 0.4.0 or a 1.0.0, that one is taken. Nothing is edited for an ordinary release.
+- **The build writes it into the app,** with the build's number, which is how many commits led to the one it was built from. The helper says what its app says: `status` has "Version 0.3.1 (build 181), built from …", `status --json` has `build`, and `hello` has the version. The bare program the package builds says the version the source is at.
+- **A release's tag is as it was,** `helper-<version>-<commit>`, so `install-release.sh` holds the installed helper against it as before.
+- **Checked:** the helper's 301 tests, the script's own check of ten cases, and one build made with a number handed to it, which said that number, build 177 and its commit.
+
+**Not done.**
+
+- **The installer without `gh`.** It asks GitHub through `gh`, which wants a GitHub account also for a public repository.
+- **A released app.** It is built on the PC and put on the phone over USB.
+- **RateCue's pages,** which say that RateCue Remote is not yet released.
+- **The check for updates,** decision 20, which no longer has a private repository standing before it.
+
 ### Later
 
 An iOS app. An album of the library played in order. The queue. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
@@ -1339,7 +1371,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | | Decision | Decided, or assumed |
 | --- | --- | --- |
 | 1 | The name | **Decided:** RateCue Remote |
-| 2 | Where the repository lives | **Decided:** a private repository beside RateCue's, made public with the first release |
+| 2 | Where the repository lives | **Decided:** a private repository beside RateCue's, made public with the first release. **Made public on Dec 24, 2026,** at the owner's word and ahead of the first release, as a copy of the private one: [Public since Dec 24, 2026](#public-since-dec-24-2026). |
 | 3 | The license | **Decided:** GPL-3.0-only, as RateCue |
 | 4 | Music's volume | No slider. A warning below 100%, and one action to set 100%. |
 | 5 | Which phone, and its Android version | **Decided:** the owner's HTC One A9, which came with Android 6.0 and now has 7.0. The app runs from 6.0. |

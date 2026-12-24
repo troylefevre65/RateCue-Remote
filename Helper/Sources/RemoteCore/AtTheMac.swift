@@ -15,9 +15,10 @@ public enum AtTheMac {
     /// `commit` is the commit the installed helper was built from, when its build says: every build
     /// of one version says the same version, and this tells them apart.
     public static func status(
-        version: String, commit: String? = nil, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int
+        version: String, build: Int? = nil, commit: String? = nil, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int
     ) -> String {
         var fields: [String: Any] = ["version": version, "running": running != nil, "handsets": handsets]
+        if let build { fields["build"] = build }
         if let commit { fields["commit"] = commit }
         if let running {
             fields["processIdentifier"] = Int(running.processIdentifier)

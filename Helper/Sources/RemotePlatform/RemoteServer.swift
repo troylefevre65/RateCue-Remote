@@ -20,10 +20,28 @@ public protocol RemoteBackend: AnyObject {
 /// knows, the only other thing answered is `pair`, and that only while the person at the Mac has a
 /// pairing open.
 public final class RemoteServer {
-    public static let helperVersion = "0.2.0"
+    /// The version this source is at: the least a build of it calls itself, and what the bare
+    /// program the package builds says. `Packaging/Info.plist` has the same.
+    public static let sourceVersion = "0.3.0"
+    /// The helper's version. Since Dec 24, 2026 each released helper has a number of its own: the
+    /// next after the release before it, which `publish-helper.sh` works out and the build writes
+    /// into the app. Until then every build said 0.2.0.
+    public static let helperVersion: String = stamped("CFBundleShortVersionString", like: #"^[0-9]+\.[0-9]+\.[0-9]+$"#) ?? sourceVersion
+    /// The build's number: how many commits led to the one it was built from, so it rises with
+    /// every change. Nil for the bare program the package builds.
+    public static let helperBuild: Int? = stamped("CFBundleVersion", like: #"^[1-9][0-9]{0,8}$"#).flatMap(Int.init)
+
+    /// A value the build wrote into the helper's own app. Nil in any other program, as the one that
+    /// runs the tests is, whatever that program's own bundle says of itself.
+    private static func stamped(_ key: String, like pattern: String) -> String? {
+        guard Bundle.main.bundleIdentifier == "org.ratecue.remote.helper",
+              let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
+              value.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return value
+    }
+
     /// The commit this helper was built from, which `build-helper.sh` writes into the app. Nil for
-    /// the bare program the package builds. Every build of a version says that version, and this is
-    /// what tells one from another.
+    /// the bare program the package builds.
     public static let helperCommit: String? = {
         guard let commit = Bundle.main.object(forInfoDictionaryKey: "RateCueRemoteCommit") as? String,
               !commit.isEmpty, commit.count <= 40 else { return nil }

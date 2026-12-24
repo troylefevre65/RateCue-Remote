@@ -16,6 +16,8 @@ swift build
 swift test
 bin=$(swift build --show-bin-path)
 "$bin/remotectl" --help > /dev/null
+# The number a release is given is worked out by a script, which checks itself.
+sh ../Packaging/next-version.sh --self-test
 # The helper says the version its package says.
 version=$(plutil -extract CFBundleShortVersionString raw -o - ../Packaging/Info.plist)
 test "$("$bin/ratecue-remote-helper" --version)" = "ratecue-remote-helper $version"

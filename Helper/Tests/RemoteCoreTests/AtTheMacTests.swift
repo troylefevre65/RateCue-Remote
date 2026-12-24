@@ -104,6 +104,11 @@ import Testing
         let built = try read(AtTheMac.status(version: "0.2.0", commit: "34870da", running: nil, handsets: 0))
         #expect(built["commit"] as? String == "34870da")
         #expect(try read(AtTheMac.status(version: "0.2.0", running: nil, handsets: 0))["commit"] == nil)
+        // Since Dec 24, 2026 a released helper has a number of its own, and its build's number beside it.
+        let numbered = try read(AtTheMac.status(version: "0.3.1", build: 181, commit: "498ee7b", running: nil, handsets: 0))
+        #expect(numbered["version"] as? String == "0.3.1")
+        #expect(numbered["build"] as? Int == 181)
+        #expect(built["build"] == nil)
         let checked = try #require(try read(AtTheMac.home(on: true, leave: "allowed", asking: false, apple: (known: false, says: "Apple does not know this helper yet.")))["home"] as? [String: Any])
         #expect((checked["apple"] as? [String: Any])?["known"] as? Bool == false)
         #expect((checked["apple"] as? [String: Any])?["says"] as? String == "Apple does not know this helper yet.")

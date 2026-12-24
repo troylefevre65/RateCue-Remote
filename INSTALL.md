@@ -12,14 +12,14 @@ The handset app is [being built](Android/README.md), runs on the owner's phone, 
 
 - macOS 15 or later, with Music, on the Mac that plays.
 - The account that runs Music. The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
-- Swift, to build it: Xcode or Apple's Command Line Tools. For a published helper, `gh` in its place: the GitHub command line, signed in to an account that can read this repository.
+- Swift, to build it: Xcode or Apple's Command Line Tools. For a published helper, `gh` in its place: the GitHub command line, signed in to a GitHub account. The repository is public, and `gh` still asks for an account before it downloads.
 - RateCue, for the format. Without it the remote still controls Music and shows no format.
 
 ## 1. Get it and check it
 
 ```sh
-git clone https://github.com/troylefevre65/RateCueRemote.git
-cd RateCueRemote
+git clone https://github.com/troylefevre65/RateCue-Remote.git
+cd RateCue-Remote
 sh Scripts/check.sh
 ```
 
@@ -62,9 +62,11 @@ sh Packaging/install-release.sh --dry-run    # downloads and checks, and install
 sh Packaging/install-release.sh
 ```
 
-It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does, ending in the setup unless `--no-setup` is given. The copy it unpacked into `dist/` is removed after, whether the install went through or not, so that the Mac is left with the one helper. It needs `gh`, the GitHub command line, signed in to an account that can read the repository.
+It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does, ending in the setup unless `--no-setup` is given. The copy it unpacked into `dist/` is removed after, whether the install went through or not, so that the Mac is left with the one helper. It needs `gh`, the GitHub command line, signed in to a GitHub account.
 
-A release is tagged with the commit it was built from, and a helper says which commit it was built from: `helper status` has it, and `status --json` gives it as `commit`. So `install-release.sh` installs nothing when the helper here is that release already, and says so. With `--again` it installs it once more. On the Mac that makes the releases, `sh Packaging/publish-helper.sh` builds, signs, notarizes and publishes one from `main`.
+**Each release has a number of its own,** since Dec 24, 2026: the next after the release before it, 0.3.0 the first. Nothing is edited for it: `publish-helper.sh` works the number out and the build writes it into the app, with the build's number, which is how many commits led to the one it was built from. `helper status` says all three, as "Version 0.3.1 (build 181), built from …", and `status --json` gives them as `version`, `build` and `commit`. Every helper released before that day says 0.2.0.
+
+A release is tagged with its version and the commit it was built from, and a helper says which commit it was built from. So `install-release.sh` installs nothing when the helper here is that release already, and says so. With `--again` it installs it once more. On the Mac that makes the releases, `sh Packaging/publish-helper.sh` builds, signs, notarizes and publishes one from `main`.
 
 Run on Dec 23, 2026, on the development Mac: `install-release.sh --dry-run` downloaded the helper published that day and found it in order. The setup has been run against stand-ins for Music and for Apple Music, by the helper's tests. On the Hi-Fi Mac that evening `install-release.sh` installed the release `helper-0.2.0-9c13aab` and ran the setup. macOS let the helper control Music with no question, the pane opened and the owner gave the access to Music's window there, and Apple gave no Home, which the setup said was left. Run again, the script said that the helper installed is the release already. At 20:34 the same evening it installed `helper-0.2.0-28e0ea6` there: the access the helper had was kept, and the phone connected again. `install.sh` has not yet ended in a setup for a helper built on the Mac it runs on.
 
@@ -134,7 +136,7 @@ It shows a QR code, the same as a line of text, a six-digit code and a check num
 The Android app reads the QR code with the phone's camera, or takes the six-digit code typed in. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
 ```sh
-cd RateCueRemote/Helper
+cd RateCue-Remote/Helper
 swift run remotectl pair 'ratecue-remote://pair?…'    # the line of text from the Hi-Fi Mac
 swift run remotectl --paired state
 swift run remotectl --paired search take five

@@ -4,8 +4,8 @@
 #
 # Installs a helper that was built, signed and notarized on another Mac and published as a release of
 # this repository. Nothing is built here. With no tag it takes the newest release whose tag begins
-# "helper-". It needs gh, the GitHub command line, signed in to an account that can read the
-# repository.
+# "helper-". It needs gh, the GitHub command line, signed in to a GitHub account: gh asks for one
+# before it downloads, also from a public repository.
 #
 # It downloads the archive and its checksum into a folder of its own, checks the one against the
 # other, checks the app's signature and that Gatekeeper takes it as notarized, puts it in dist/, and

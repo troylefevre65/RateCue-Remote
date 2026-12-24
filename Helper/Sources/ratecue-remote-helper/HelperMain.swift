@@ -259,7 +259,7 @@ enum HelperMain {
         let running = HelperFile.isRunning() ? try? HelperFile.read() : nil
         if json {
             print(AtTheMac.status(
-                version: RemoteServer.helperVersion, commit: RemoteServer.helperCommit,
+                version: RemoteServer.helperVersion, build: RemoteServer.helperBuild, commit: RemoteServer.helperCommit,
                 running: running.map { ($0.processIdentifier, $0.port) }, handsets: HandsetFile.read().handsets.count
             ))
             return
@@ -269,7 +269,10 @@ enum HelperMain {
             return
         }
         print("The helper is running as process \(file.processIdentifier), on port \(file.port).")
-        print("Version \(RemoteServer.helperVersion)" + (RemoteServer.helperCommit.map { ", built from \($0)." } ?? "."))
+        print(
+            "Version \(RemoteServer.helperVersion)" + (RemoteServer.helperBuild.map { " (build \($0))" } ?? "")
+                + (RemoteServer.helperCommit.map { ", built from \($0)." } ?? ".")
+        )
         print("Its certificate's SHA-256: \(file.certificate)")
         print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
         print("Handsets paired: \(HandsetFile.read().handsets.count)")

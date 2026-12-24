@@ -5,8 +5,10 @@
 # Makes a signed and notarized helper from this checkout (see notarize-helper.sh) and publishes it as
 # a release of this repository, for the Macs that install a helper they do not build: on such a Mac,
 # "sh Packaging/install-release.sh" takes the newest one. The release is tagged
-# helper-<version>-<commit>, on that commit, and is marked a pre-release. It is not the project's
-# first release: the repository's visibility is not touched.
+# helper-<version>-<commit>, on that commit, and is marked a pre-release.
+#
+# Each release has a version of its own: the next after the newest release, which next-version.sh
+# works out, or the version the source is at when that is greater. Nothing is edited for it.
 #
 # It is run on main, with nothing changed and nothing unpushed, so that the tag names what was built.
 # It needs gh, the GitHub command line, signed in to an account that may publish here.
@@ -25,10 +27,17 @@ commit=$(git rev-parse HEAD)
 git fetch --quiet origin main
 [ "$commit" = "$(git rev-parse origin/main)" ] || fail 'This checkout is not at main as GitHub has it. Publish from main.'
 
-sh Packaging/notarize-helper.sh
+source_version=$(plutil -extract CFBundleShortVersionString raw -o - Packaging/Info.plist)
+newest=$(gh release list --limit 100 --json tagName,createdAt \
+    --jq '[.[] | select(.tagName | startswith("helper-"))] | sort_by(.createdAt) | last | .tagName // empty')
+next=$(sh Packaging/next-version.sh "$source_version" "$newest")
+build=$(git rev-list --count HEAD)
+
+RATECUE_REMOTE_VERSION=$next RATECUE_REMOTE_BUILD=$build sh Packaging/notarize-helper.sh
 
 app="dist/RateCue Remote Helper.app"
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
+[ "$version" = "$next" ] || fail "The helper built says version $version, and $next was to be its version."
 short=$(plutil -extract RateCueRemoteCommit raw -o - "$app/Contents/Info.plist")
 name="RateCue-Remote-Helper-$version-$short"
 tag="helper-$version-$short"
@@ -40,14 +49,14 @@ rm -rf "$app"
 notes=$(mktemp "${TMPDIR:-/tmp}/ratecue-remote-notes.XXXXXX")
 trap 'rm -f "$notes"' EXIT
 cat > "$notes" <<NOTES
-A build of the helper for the Macs that install one they do not build. It is not the project's first release, and the repository's visibility is not changed by it.
+The helper of RateCue Remote, for the Mac that plays the music. A development preview.
 
 **What it is**
 
-- The helper built from \`main\` at \`$short\`. Version $version, for the Mac it was built on: $(uname -m).
+- Version $version, build $build, built from \`main\` at \`$short\`, for the Mac it was built on: $(uname -m).${newest:+ The release before it is \`$newest\`.}
 - Signed with a Developer ID and notarized by Apple, with \`Packaging/notarize-helper.sh\`. Apple accepted it, the ticket is stapled, and Gatekeeper took the app out of the archive as notarized.
 
-**To install it,** in a checkout of this repository on the Mac that plays the music, with \`main\` pulled:
+**To install it,** in a clone of this repository on the Mac that plays the music, with \`main\` pulled:
 
 \`\`\`sh
 sh Packaging/install-release.sh
@@ -59,7 +68,7 @@ SHA-256 of \`$name.zip\`: \`$sum\`
 NOTES
 
 gh release create "$tag" --target "$commit" --prerelease \
-    --title "Helper $version, built from $short" --notes-file "$notes" \
+    --title "Helper $version (build $build)" --notes-file "$notes" \
     "dist/$name.zip" "dist/$name.zip.sha256"
 
 # What was published is downloaded and held against what was made.
