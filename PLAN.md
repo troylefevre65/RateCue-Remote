@@ -466,6 +466,119 @@ The first three change the protocol, and so would either of the last two. Each i
 
 **Beside the helper's change of Dec 22,** which [sends Music nothing late](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing): the app sends no tap again by itself, as the protocol now asks. It waits 13 seconds for an answer, which is longer than the five a command may wait for its turn and the ten Music is given. What the helper refuses while Music is not answering is shown in the helper's words, whether it is a list or a choice that was accepted first. The stand-in has those words since that day, and the app was seen against it, as above. A real Music that is silent has not been seen from the phone since the change.
 
+#### Closer to Apple's Remote: what the helper would be asked for
+
+The owner asked on Dec 24, 2026 what more would bring the app closer to Apple's Remote, and named pictures in the search results and Up Next. Given a list, the owner asked for it to be written down so that the helper can be made ready for it. The owner said with that that ratings are not wanted, that a star for a favourite track would be a gain, and that a check for updates belongs on the list. This part is that list. It is the PC session's, for the two sessions on the Macs.
+
+What it says the helper would send or take is a proposal. The protocol and the specification are the Mac side's to write, and no name of a field or a request is given here. Nothing in this part is built, in the helper or in the app. What is recalled, and was not read or tried for this project, is said to be so.
+
+| Asked for | What the app would show | What it would ask of the helper | What stands before it |
+| --- | --- | --- | --- |
+| A star for a favourite track | A star on Now Playing, filled for a favourite, that a tap sets and clears | Whether the playing track is a favourite, in the state, and a request that sets it | The specification's rule that the library is not changed. One trial of what Music takes |
+| Pictures in the lists | A small picture on each line: a search's results, the library's albums, a playlist's tracks | A name for a line's picture, and the picture by that name | [Decision 15](#decisions-for-the-owner), for Apple Music's pictures. For the library's, a trial of how Music bears being asked for many |
+| A check for updates | In Settings, whether a newer helper is released, and a newer app | What the newest release is, which the helper would ask where the releases are published | The specification's "no update check in the first release", and one more use of the network. The repository is private until the first release |
+| Up Next | The tracks that come after the playing one, opened from Now Playing | That list | A way to read it, which Music's scripting does not have. A trial |
+| Play later | A second choice beside Play next | A request as the one for Play next is | One trial of Music's menu |
+| Artists in a search of Apple Music | Artists among the results, each opened on its albums | Artists as a third kind of search, and a request for an artist's albums | Nothing. [Decision 14](#decisions-for-the-owner) has it after M6 |
+| Albums and artists in a search of the library | The same, for the library | Albums and artists as kinds of a search of the library | Nothing |
+| An album played in its order, and shuffled | Play and Shuffle at the top of an album of the library, and Shuffle on an album of the catalog | An album taken where a playlist is taken now | The trial of the way to play on from a track, which is built and off |
+| A way to a letter in a long list | Letters down the edge of a list of the library | Where each letter begins in the list | Nothing |
+
+**A star for a favourite track.**
+
+- **In the app** it is a star on Now Playing, beside the title. It is filled when the playing track is a favourite. A tap asks the helper to set it or to clear it, and the star changes when the state says so, and not before. With a helper that says nothing of favourites the app shows no star.
+- **From the helper, two things.** The state's track says whether it is a favourite, in a field that is absent when Music does not say. And a request sets it, on or off, for the track that plays. The request would name the track, by something the state gave and the handset hands back unchanged, so that a tap that arrives after Music has gone on to another track is refused and marks nothing. An older helper answers `badRequest`, as for every request it does not know.
+- **How Music takes it is for the Mac side to find.** There are three routes, and the first is the least.
+  - Music's scripting. A track had a property named `loved`, which later versions of Music name `favorited`, as recalled. Neither was read for this project. Whether it can be set, for a track of the library and for a catalog track that is not in the library, is one trial.
+  - The menu of the selected row, as for Play Next. Read on the Hi-Fi Mac on Dec 22, for a catalog track shown by its link, [that menu](#play-next) had Favorite among its nine items. This route brings Music to the front and leaves its window on the track, which is much for a mark.
+  - Apple's web service for Apple Music, which has a request for favourites in the listener's name, as recalled. It needs what [Home](#apple-musics-home) needs, and Apple is asked and not Music.
+- **It changes the listener's library, and the account.** It would be the first thing the product changes there. The specification has "No track, playlist, rating or setting in the listener's library is added, removed or edited." That line is the Mac side's to change for this one thing, as the line on Music's window was changed for Play Next. The owner asked for the star on Dec 24.
+- **What a favourite sets off in Music** is recalled and not confirmed. Music has a setting that adds a favourite song to the library, so a star on a catalog track may add the track. The account keeps a playlist of favourite songs. The mark goes to the listener's other devices. And Apple Music uses it in what it picks for the listener, Home among it. The installation guide would say which of these hold.
+- **Left out:** ratings, which the owner does not want, Suggest Less, and a favourite album, artist or playlist. A star on a line of a list, for a track that is not playing, could come later by the same request.
+
+**Pictures in the lists.**
+
+- **In the app** a line has a small picture at its left: a result of a search, an album of the library, a track of a playlist. An album's screen has one at its top. The app asks for a picture when its line comes into view, keeps it on the phone under the name the helper gave, and asks for none twice. A line whose picture has not come, or that has none, shows a plain square.
+- **From the helper:** on each result and each item, a name for its picture, as the state names the playing track's, and the picture by that name in a small size. 200 pixels across is enough for a line on any phone. One name for all the tracks of an album saves requests.
+- **Apple Music's pictures are on Apple's image host.** The search service gives an address with each item, and the helper keeps it already: `artworkUrl100`, in `Catalog.swift`. It sends none of it on. The helper would fetch the picture and pass it to the handset, since a handset speaks to the helper and to nothing else. That is one more host for the helper to contact, which [decision 15](#decisions-for-the-owner) keeps for the owner. No account and no identifier would go to it. It would see which pictures are asked for, and those follow what was searched for.
+- **The owner's word so far.** The owner named these pictures first on Dec 24, was asked that day whether the helper may contact that host, and answered by asking for this list. This part takes that as leave to get ready, and not as the answer to decision 15. That reading is the PC session's.
+- **The library's pictures are in Music.** Asked for the picture of a track it had only just begun, Music stopped answering every program for a minute, twice, as [the hardening](#hardening-for-a-mac-with-nobody-at-it) has it. What Music does when asked for the picture of a track that is not playing, how long one takes, and whether Music goes on answering through a hundred of them, is not known. That is a trial at the Hi-Fi Mac, and until it is made these are not proposed. If it goes well: one picture at a time, none during a play sequence, and each kept by the helper for its album.
+- **Home's items** have their pictures at Apple too, as the protocol's last section says. They wait on the same decision.
+
+**A check for updates.**
+
+- **What was asked.** The owner asked for it on Dec 24, and did not say for which of the two programs. This part takes it as both, the helper first. That reading is the PC session's.
+- **The helper would make the check,** for both. The app speaks to the helper and to nothing else, and a handset may be kept where it reaches only the helper's port, as the installation guide advises.
+- **In the app** it is in Settings, under the helper's version and commit, which are there since Dec 23: that the helper is the newest released, or which one is newer and from what day, with when that was last looked for, and a line that looks now. The same for the app, under its own version. It is nowhere else: nothing in the lists or on Now Playing reads as a fault because a release is out.
+- **From the helper:** what the newest released helper is, by version, commit and day, what the newest released app is, and when it last looked, in an answer the app can ask for. And a request that has it look now, answered in words when the place could not be reached.
+- **How the helper would look.** A released helper is a release of this repository whose tag begins `helper-` and ends in its commit, and a helper knows its own commit. So the check is what `install-release.sh` does first: find the newest such release, and compare. It would look once a day at most, and when a handset asks. It would send no identifier and no account. A switch at the Mac would turn it off, as Home has one.
+- **What stands before it.** The specification has "No analytics and no update check in the first release", and three uses of the network with "It makes no other connection." Those lines are the Mac side's to change. And the repository is private until the first release: `install-release.sh` reads it with the GitHub command line signed in at the Mac. A helper that runs by itself and looks with that login is a thing to decide. Once the repository is public no login is needed.
+- **No app is released yet.** The app is built on the PC and put on the phone over USB. A released app is a signed package with its checksum, under a tag of its own, and its signing key is the owner's and is never in the repository. That is the PC session's to prepare, for M7.
+- **Installing is a second step, and a decision of its own.** A check that only tells leaves the owner to go to the Hi-Fi Mac, which has nobody at it, for `install-release.sh`. A request by which a handset has the helper install the release it found would save that. The helper would do what that script does, with its checks of the checksum, the signature and the notarization, and start again with its pairings kept. A handset could choose nothing but the newest release. It would still be the first time a handset has the Mac run new code, where the specification has "It cannot run a command". For the app, Android installs a package only with a yes on the phone's own screen, and only one signed as the app already there is. The package would have to come through the helper, or over USB as now.
+- **Assumed until the owner says more:** the check tells, and installs nothing.
+
+**Up Next.**
+
+- **In the app** it is a list opened from Now Playing: the tracks that come after the playing one, in their order. It is shown and not changed. Taking a track out, or moving one, is not asked for here.
+- **Music's scripting has no queue,** as M1 found. [Where this app stands beside Apple's Remote](#where-this-app-stands-beside-apples-remote) has Music's own Remote service, which is not proposed. Two routes are left.
+  - **Music's window.** Music shows what it has lined up in a list of its window, Playing Next in [Apple's guide](https://support.apple.com/guide/music/queue-your-songs-musb1e6d1c76/mac), as recalled. The helper has the access to Music's window since Play Next. Whether that list can be read through it, whether it has to be opened first, and what a person at the Mac then sees, is not known: a trial at the Hi-Fi Mac. The specification's "Operating Music's window, but for one thing" would come to a second thing.
+  - **What was chosen through the helper.** The helper knows what it had Music start: an album from one of its tracks, a playlist from its top, and each track put next. From that it can say what comes after the playing track, and Music is not asked. This is the helper's own account and not Music's queue. It is wrong after a change made at the Mac. For a playlist played shuffled it has no order, and would say so.
+- **One line may cost less.** The state has the format of the next item, from RateCue. If RateCue's status named that item, Now Playing could name the next track with nothing asked of Music. Whether RateCue knows the name is not known here, and this product does not change RateCue.
+
+**Play later.**
+
+- **In the app** it is a third choice on a song's line, with Play next and Play now, and the bar at the foot says what became of it as it does for Play next.
+- **From the helper:** a request of its own, with the references, the answers and the waits of the one for Play next, done by the same menu.
+- **What was seen of that menu,** on the Hi-Fi Mac on Dec 22: it had nine items and none for the end of the queue. After one track was put next, a third reading had a tenth item, Add to Queue, after Play Next. So Music may offer it only once something is lined up, and under that name. Whether it puts the track last, and whether it is offered while an album plays, is one trial.
+
+**Artists in a search of Apple Music.**
+
+- **In the app** artists come among the results, after songs and albums. An artist opens on its albums, and each album opens as an album does now. "More by this artist" would lead there, where it now searches the albums for the name.
+- **From the helper:** artists as a third kind of search of the catalog, each with a reference, and a request that gives an artist's albums as a search for albums gives them. Apple's public search service answers for artists and gives an artist's albums by the artist's number, as recalled and to be confirmed. Music is not asked.
+
+**Albums and artists in a search of the library.**
+
+- **In the app** the results come in three groups, songs, albums and artists, as Apple's Remote has them.
+- **From the helper:** albums and artists as kinds of a search of the library, answered from the index it holds, with the items and the references a list of the library gives. The app's screens open those already. Whether one request gives all three kinds is the Mac side's to choose.
+
+**An album played in its order, and shuffled.**
+
+- **In the app** an album of the library has Play and Shuffle at its top, as a playlist has, and an album of the catalog has Shuffle.
+- **From the helper:** a choice of an album of the library, which is answered `badRequest` now, and an album taken by the request that plays a playlist shuffled.
+- **It waits on a trial.** [Decision 12](#decisions-for-the-owner) has an album of the library as not offered. The way to play on from a track, [built and off since Dec 23](#for-the-helper-from-the-night-of-dec-23), is what would carry it, once it has been tried against Music. For an album of the catalog played shuffled, the helper turns Music's shuffle off before every choice today. What Music does with an album begun and shuffle then turned on is for that trial too.
+
+**A way to a letter in a long list.**
+
+- **In the app** a list of the library has letters down its right edge. A tap on one goes to the first item under it, and asks for that page.
+- **From the helper:** for a list, where each letter begins, as a count of the items before it, sent with the first page or when asked. The helper's order goes by Music's sort words and passes over a leading "The", so a handset cannot work the places out from the titles it has. Items that begin with no letter would stand under one mark.
+- **Without it** the app can put a letter above the items it has loaded, and can go to none it has not.
+
+**What the app does by itself.** These need nothing new from the helper. They are the PC session's to build, at the owner's word.
+
+- **Marks for shuffle and repeat on Now Playing.** The state has both, and the helper takes a request for each, which no handset sends yet. The app would be the first, so each would be seen from a phone for the first time. What Music does when shuffle is turned on while an album or a single track plays is not known. The protocol's line under "Not in version 0", on a mark for repeat, would then be out of date.
+- **The bar at the foot** with the playing track's picture, its title, play and pause, and next.
+- **Now Playing:** a backdrop tinted from the picture, a swipe on the picture for the next track and the one before, and the time gone beside the time left.
+- **The lists along the foot,** as tabs, in place of the chooser at the top.
+
+**Left out, and why.**
+
+- **A volume slider.** Music stays at 100, and the helper takes no other volume unless its own setting allows the slider.
+- **Choosing an AirPlay output.** The protocol leaves it out of version 0.
+- **Ratings.** The owner does not want them.
+- **Changing the queue, and adding to a playlist.** Neither was asked for.
+
+**An order, as the PC session would take it.**
+
+1. **The star.** It was asked for by name. It is small in the protocol, and takes one trial and one line of the specification.
+2. **Pictures for Apple Music's results.** They were named first. The helper has the addresses, and only decision 15 stands before them.
+3. **The check for updates,** as far as telling goes. It was asked for by name, and takes no Music and no trial. It waits on the specification's lines and on how the releases are read.
+4. **Artists in a search of Apple Music, albums and artists in a search of the library, and the letters.** No trial, and no Music.
+5. **Play later.** One trial.
+6. **Up Next.** A trial before anything is designed.
+7. **An album in its order.** It waits on the trial of the way built on Dec 23.
+
+**The app's half** of each is written when the protocol has it, against the stand-in, which acts it out first, as it was for Play next, for Shuffle and for Home. An answer to any of this goes in the pull request this part came with.
+
 #### For M6, from the helper: the library's lists
 
 Added on Dec 22, 2026, in a session on the Hi-Fi Mac, at the owner's asking: the helper's side of two of the routes above, a playlist's tracks and the library by artist and by album. [The protocol](PROTOCOL.md#the-library) has the two requests, `library` and `playlist`, and what plays from them. The app uses them [since the same day](#the-librarys-lists-in-the-app), and its stand-in answers them as this helper does.
@@ -1233,6 +1346,8 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 16 | Apple Music's Home page in the app. The owner asked for it on Dec 22 | **Decided on Dec 23:** the page itself, by MusicKit in the helper, in the name of the listener's account. Both halves are written, and the helper on the Hi-Fi Mac has it since Dec 23. Apple does not know the helper yet, so no Home has come. Still the owner's to say: whether a handset is also given the playlists and stations of Home, which the helper does not play and leaves out as it stands. |
 | 17 | Whether RateCue shows the helper and manages it. The owner asked on Dec 22 | **Decided on Dec 22:** yes. RateCue's menu shows the helper, pairs and removes handsets, and starts and stops it, [through the helper's own commands](#ahead-of-m7-ratecue-shows-the-helper-and-manages-it). The helper stays a program of its own. |
 | 18 | An icon for the helper. The owner said on Dec 24, with the released helper just installed on the development Mac, that it is going to need an icon or a glyph. Its app has none, so System Settings, macOS's questions and the Finder show it with the picture macOS gives a program that has none | For the first release. Assumed: one mark for the helper and the phone's app, which has its own drawn mark, so that the two read as one product beside RateCue's. It goes into the helper's bundle as RateCue's build puts its own there, from one picture. Which mark is the owner's to say. |
+| 19 | A star for a favourite track. The owner said on Dec 24 that ratings are not wanted, and that a star for a favourite track would be a gain. It would be the first thing the product changes in the listener's library, which the specification rules out | **Asked for on Dec 24.** Nothing is built. [What it would take](#closer-to-apples-remote-what-the-helper-would-be-asked-for) is under M6. Assumed: the star is for the playing track, the helper sets it by Music's scripting if Music takes it so, the specification's rule gives way for this one thing, and ratings stay out. |
+| 20 | A check for updates. The owner asked for it on Dec 24. The specification has no update check in the first release, and has the helper use the network for three things | **Asked for on Dec 24.** Nothing is built. [What it would take](#closer-to-apples-remote-what-the-helper-would-be-asked-for) is under M6. Assumed: the helper looks, for itself and for the app, once a day at most and when a handset asks, with a switch at the Mac. The app says what was found in Settings. Nothing is installed from a handset until the owner says so. |
 
 The rest can wait for the milestone that needs them.
 
