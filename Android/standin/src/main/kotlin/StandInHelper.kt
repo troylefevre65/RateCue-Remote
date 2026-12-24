@@ -741,7 +741,7 @@ class StandInHelper(
                 val ref = (fields["ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith(TRACK) }
                 val on = (fields["on"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
                 if (ref == null || on == null) {
-                    fail(client, id, "badRequest", "favorite needs ref, the artwork the state gave with the track, and on, true or false.")
+                    fail(client, id, "badRequest", "favorite needs ref, the playing track's name from the state, and on, true or false.")
                     return
                 }
                 val refusal = world.unasked()

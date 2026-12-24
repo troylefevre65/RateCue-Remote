@@ -382,6 +382,8 @@ class FixtureTests {
         assertEquals(state.atMillis, track.positionAtMillis)
         assertTrue(track.fromCatalog)
         assertEquals("track-13976", track.artwork)
+        // The star, as the helper says it since 0.3.3.
+        assertEquals(false, track.favorite)
         assertEquals(
             RemoteState.Format(
                 available = true, text = "96 kHz / 24-bit", rateHz = 96_000, bitDepth = 24, lossy = false, dolbyAtmos = false,
@@ -431,6 +433,7 @@ class FixtureTests {
         assertEquals(Player.Paused, withoutRateCue.music.player)
         assertEquals(70, withoutRateCue.music.volume)
         assertEquals(true, withoutRateCue.music.shuffle)
+        assertEquals(false, withoutRateCue.track?.favorite)
         // Music set to play the one track again and again, which is what the owner heard on Dec 22.
         assertEquals(MusicRepeat.One, withoutRateCue.music.repeat)
         assertFalse(withoutRateCue.format.available)

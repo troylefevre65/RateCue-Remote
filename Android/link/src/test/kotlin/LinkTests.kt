@@ -1341,7 +1341,10 @@ class LinkTests {
         assertEquals(true, helper.change { favorite })
 
         // The name of a list's cover is not a track's.
-        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Favorite("cover-193085545", false))).error.code)
+        val cover = assertIs<Outcome.Refused>(remote.ask(Request.Favorite("cover-193085545", false))).error
+        assertEquals(Errors.BAD_REQUEST, cover.code)
+        assertEquals("favorite needs ref, the playing track's name from the state, and on, true or false.", cover.message)
+        assertFalse(cover.unknownRequest)
         assertEquals(true, helper.change { favorite })
 
         // A Music that cannot be asked is sent nothing.
