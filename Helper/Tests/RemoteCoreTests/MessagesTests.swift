@@ -124,6 +124,17 @@ import Testing
         #expect(refusal(#"{"type":"favorite","id":9,"ref":"track-0","on":true}"#)?.error.code == .badRequest)
     }
 
+    @Test func theCheckForUpdatesIsAskedForByAnyoneAndItsSwitchIsTheMacs() throws {
+        #expect(try request(#"{"type":"updates","id":9}"#).request == .updates(fresh: false))
+        #expect(try request(#"{"type":"updates","id":9,"fresh":true}"#).request == .updates(fresh: true))
+        #expect(refusal(#"{"type":"updates","id":9,"fresh":"now"}"#)?.error.code == .badRequest)
+        #expect(try request(#"{"type":"updatesSwitch","id":9}"#).request == .updatesSwitch(on: nil))
+        #expect(try request(#"{"type":"updatesSwitch","id":9,"on":false}"#).request == .updatesSwitch(on: false))
+        #expect(refusal(#"{"type":"updatesSwitch","id":9,"on":0}"#)?.error.code == .badRequest)
+        #expect(Request.updatesSwitch(on: true).isForTheMacOnly)
+        #expect(!Request.updates(fresh: true).isForTheMacOnly)
+    }
+
     @Test func aTrackIsAddedToAPlaylistByTheTracksNameAndThePlaylistsReference() throws {
         let playlist = #"{"source":"playlist","playlistId":"00000000000000AB"}"#
         #expect(try request(#"{"type":"addToPlaylist","id":9,"ref":"track-13976","playlist":\#(playlist)}"#).request

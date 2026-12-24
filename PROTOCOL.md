@@ -18,6 +18,8 @@ The request `favorite` and the state's `track.favorite` were added on Dec 24, 20
 
 The request `addToPlaylist`, and `takesTracks` on a line of `playlists`, were added on Dec 24, 2026, at the owner's asking. The helper's tests run them against a stand-in for Music, and a build of the helper on the development Mac listed that Mac's playlists with the new field from the real Music. No track has been added to a playlist of a real Music: it changes the listener's library, and waits for the owner's word. [Add to a playlist](#add-to-a-playlist) has them.
 
+The request `updates` was added on Dec 24, 2026, at the owner's asking, with `updatesSwitch` for the helper's own Mac. The helper's tests run them against a stand-in for the place the releases are published, and one reads GitHub's own answer as it came that day. A build of the helper on the development Mac asked GitHub that afternoon and was told of the newest released helper. No handset has asked. [The check for updates](#the-check-for-updates) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -98,7 +100,7 @@ The helper sends a WebSocket ping every 15 seconds, and drops a connection that 
 
 Each time it starts, the helper makes a token for its own Mac and writes it, with its port and its certificate's SHA-256, to `~/Library/Application Support/RateCueRemote/helper.json`, which only the account that runs it can read. It removes the file when it stops. `remotectl` and the helper's own commands on that Mac read the file, connect as a handset does, and say `hello` with that token. The token counts only on a connection from the Mac itself: read off the file and used from another device, it is refused.
 
-Seven requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets`, `forget`, `homeLeave`, `homeCheck` and `windowAccess`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
+Eight requests are answered for that token alone, because they are what the person at the Mac does: `pairingOpen`, `pairingState`, `handsets`, `forget`, `homeLeave`, `homeCheck`, `windowAccess` and `updatesSwitch`. A handset that sends one is answered `unauthorized`. They are not part of what a handset app implements.
 
 `homeLeave` says how [Apple Music's Home](#apple-musics-home) stands at the Mac, and changes it. `on` is whether Home is turned on there: the helper's own switch, off until somebody at the Mac turns it on, and kept from then on. `leave` is macOS's word on whether the helper may use Apple Music: `notAsked`, `allowed`, `refused` or `restricted`. With `allow` true Home is turned on, and where macOS has not answered yet it is set to ask on the Mac's screen. With `allow` false Home is turned off. With no `allow` nothing changes. The reply does not wait for the person at the Mac. It comes at once, with `asking` true while macOS's question is up, and whoever asked looks again. macOS asks once: after an answer, turning Home on brings no question up.
 
@@ -106,9 +108,11 @@ Seven requests are answered for that token alone, because they are what the pers
 
 `homeCheck` asks Apple, afresh, whether it knows the helper: whether it gives it what says which developer asks. The reply has `known`, which is true, or it is a refusal in the words `home` gives. With Home off, or without macOS's leave, Apple is not asked. Nothing of the listener's is asked for.
 
+`updatesSwitch` says whether [the check for updates](#the-check-for-updates) is turned on at the Mac, in `on`, and with `on` true or false turns it on or off first. It is on until it is turned off, and what was chosen is kept. Turned off, what the helper had found of the releases is let go.
+
 **A client says when it goes.** `remotectl` and the helper's own commands end a connection with a WebSocket close, and the helper's log then has "A client on this Mac left: it closed the connection." Until Dec 24, 2026 they cut the connection with nothing said, and the log had each command run at the Mac as a connection that was lost.
 
-**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home` and `setup` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too, with `build`, the build's number. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
+**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home`, `setup` and `updates` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too, with `build`, the build's number. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
 
 | Command | Prints | Ends with |
 | --- | --- | --- |
@@ -118,6 +122,7 @@ Seven requests are answered for that token alone, because they are what the pers
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |
 | `home --json` | `home`, with `on`, `leave` and `asking`, as `homeLeave` gives them. With `--allow` Home is turned on first, and where macOS then asks, the line is printed when the person at the Mac has answered, or after five minutes with the question still up. With `--off` it is turned off first. With `--check` there is `apple` as well: `known`, from `homeCheck`, and `says`, the helper's words when Apple does not know it. | 0. With `--allow`, 2 unless Home is on and macOS lets the helper use Apple Music. With `--check`, 2 unless Apple knows the helper |
 | `setup --json` | `setup`, with `music`, which is `allowed`, `refused`, `notRunning` or `notAnswering`; `window`, true when the helper may use Music's window; `home`, unless Home was left alone with `--no-home`, with `on`, `leave`, and, once Apple was asked for Home, `apple`, true when it gave it, and `says`, the helper's words when it gave none; `handsets`, with `paired` and `connected`; and `ready`, true when nothing is left. A refusal by Apple is something left. It is printed when the command has brought up what macOS is asked for and waited for the answers. | 0 when nothing is left, 2 when something is |
+| `updates --json` | `updates`, with `on`, whether the check is turned on at the Mac. When it is on, also `helper`, `app` and `lookedAt`, as the reply to `updates` gives them, or `says`, the helper's words when the releases could not be looked at. With `--now` the helper looks now. With `--off` and `--on` the check is turned off or on first. | 0, and 2 when the check is on and the releases could not be looked at |
 | Any of them, when it fails | `error`, in the words a person would have been given. | 1 |
 
 A program that stops `pair --json` before it ends closes nothing: the helper keeps the pairing open for the rest of its two minutes, as it does when the command is stopped at a keyboard. A helper built before Dec 22, 2026 does not know `--json`. It answers in sentences and acts on the rest of the command, so a program asks `status --json` first and asks nothing more of a helper that does not answer it with `interface`.
@@ -145,6 +150,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `favorite` | `ref`, the `artwork` the state gives for the track that plays; `on`, true or false | | Marks the track that plays as a favourite of the listener's, or takes the mark off. It changes the listener's library. What plays goes on. [The star](#the-star) has the rest. |
 | `addToPlaylist` | `ref`, the `artwork` the state gives for the track that plays; `playlist`, a reference from `playlists` | | Adds the track that plays to one of the listener's playlists. It changes the listener's library. What plays goes on. [Add to a playlist](#add-to-a-playlist) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
+| `updates` | `fresh`, true to look now | `updates` with `helper`, `app` and `lookedAt` | Says whether a newer helper is released, and which app is the newest. It installs nothing. [The check for updates](#the-check-for-updates) has the rest. |
 | `home` | | `home` with its `sections` | Gives Apple Music's Home for the account Music is signed in to at the helper's Mac: what Apple Music has picked for that listener. Apple is asked, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
 A **reference** is an object the helper made and the handset hands back unchanged. The handset does not build one or read into it.
@@ -410,6 +416,33 @@ Home is what Apple Music has picked for the listener whose account Music is sign
 
 **What has been run.** The helper's tests, against a stand-in for Apple Music: Home given and kept, the refusals, Home turned on and off at the Mac, macOS's question answered either way, and a handset refused `homeLeave`. On the development Mac the built helper was also started for that Mac alone, in a home folder of its own, with Home off as it begins: its `home` command said so, a `home` request was answered `homeNotAllowed`, and MusicKit said the helper had macOS's leave. On the Hi-Fi Mac on Dec 23, with the helper as its developer released it: Home was turned on, macOS put its question on the screen and was answered there, and Apple was asked. Apple's token service does not know the helper yet, which the helper says as `homeNotAllowed` in plain words, and it has asked afresh at each asking since, with no restart. The phone shows those words after its words for searching. Taken here without having been seen: that Apple makes the helper's token for a program signed with a Developer ID outside the App Store, that Apple Music's identifier for an album of the catalog is the number the search service gives, and how much of a real Home is albums.
 
+### The check for updates
+
+The helper says whether a newer helper is released, and which app is the newest. It tells and installs nothing. The owner asked for it on Dec 24, 2026.
+
+```json
+{"type": "updates", "id": 43}
+{"id": 43, "ok": true, "updates": {
+  "lookedAt": "2026-12-25T18:00:05.120Z",
+  "helper": {"version": "0.3.3", "build": 210, "commit": "34e1f07", "newer": true,
+             "newest": {"version": "0.3.4", "build": 220, "commit": "bbbbbbb", "published": "2026-12-25T17:00:05.000Z"}},
+  "app": {"newest": {"version": "0.2.0", "build": 12, "commit": "1234abc", "published": "2026-12-25T17:00:05.000Z"}}
+}}
+```
+
+- **`helper` is the helper that answers,** by `version`, and by `build` and `commit` when its build says them. `newest` is the newest released helper, with the day it was `published`. `newer` is true when that one has a later version than the helper that answers, and false otherwise: the helper does the comparing for itself.
+- **`app` has the newest released app in `newest`,** and no `newest` while no app is released. The helper does not know which app a handset runs, so the app holds its own version and commit against it.
+- **`lookedAt` is when the releases were last looked at.** What was found then answers every handset for a day. With `fresh` true the helper looks now, but not within five minutes of the last look. Nothing is looked at by a clock: with no request there is no look.
+- **A released helper is a release of this project's repository whose tag is `helper-<version>-<commit>`,** as `helper-0.3.3-34e1f07`, and its title has the build's number. A released app is one whose tag is `app-<version>-<commit>`. That second form is proposed here, and no app is released yet. The newest is the one with the highest version. A draft is no release, and a tag of any other form is passed over.
+- **The helper asks GitHub for the list,** where the repository is public. The request carries no account, no token, no cookie and no identifier, and names the program and not its version. GitHub sees the address it comes from. An address with no login is given sixty answers an hour, which is why what was found is kept.
+- **What a handset is told holds versions, build numbers, commits and days.** Nothing else of the list is passed on, nothing in it is fetched or followed, and nothing is installed.
+- **Turned off at the Mac,** the answer is `updatesOff`, "The check for updates is turned off at the Mac.", and GitHub is asked nothing. It is on until it is turned off there, with `ratecue-remote-helper updates --off`. No handset can turn it.
+- **When the releases could not be looked at,** the answer is `updatesUnavailable`, with words that say why: the place did not answer, it was asked too often from this network, with `retryAfter` in seconds, or what came was no list. It is then not asked again for a minute, or for as long as it said.
+- **A handset says it in Settings and nowhere else.** A release that is out is no fault, and nothing on Now Playing or in the lists reads as one.
+- **A helper built before that day answers `badRequest`,** as to every request it does not know.
+
+**What has been run.** The helper's tests, against a stand-in for the place: the answer, one look for every handset in a day, a request to look now, the switch at the Mac, a place that does not answer and one asked too often. One of them reads GitHub's own answer for this repository, kept as it came on Dec 24, 2026. A build of the helper at the development Mac asked GitHub that afternoon, through `remotectl updates` and through the helper's own command: it said that helper 0.3.3, build 210, is released and is newer than that build, and that no app is released. Turned off there, it answered `updatesOff` and asked nothing. Not seen: a released app, since there is none. GitHub's answer when it is asked too often. And anything from a handset.
+
 ## 6. Events
 
 **`state`** is the whole state, sent whenever anything in it changes and no more than four times a second. The position is not streamed: the handset works it out from `position`, `positionAt` and `player`.
@@ -485,6 +518,8 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 | `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. |
+| `updatesOff` | For `updates`: the check for updates is turned off at the Mac, and nothing was asked of anybody. |
+| `updatesUnavailable` | For `updates`: the releases could not be looked at. The place did not answer, was asked too often, with `retryAfter` in seconds, or gave no list. `message` says which. |
 | `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, Apple Music's privacy notice has not been agreed to at the Mac, the account has no subscription, Apple did not answer, or the helper was started with no way to it. `message` says which. |
 
 ## 8. Not in version 0
@@ -495,6 +530,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
 - Making, renaming or deleting a playlist, taking a track out of one, and adding anything to one but the track that plays. [Add to a playlist](#add-to-a-playlist) was added on Dec 24, 2026.
 - A star for anything but the track that plays: a line of a list, an album, an artist or a playlist. Ratings, and Suggest Less. [The star](#the-star) was added on Dec 24, 2026.
+- Installing a release, from a handset or by the helper itself. [The check for updates](#the-check-for-updates), which tells, was added on Dec 24, 2026.
 - Choosing an AirPlay output.
 - Pictures for the library's lists, for a playlist's tracks and for the lines of Home. A search's results in the catalog, an album's tracks and an artist's albums have theirs since Dec 24, 2026.
 - Radio stations, playing an artist's page, and Apple Music's own playlists. An artist's albums are listed since Dec 24, 2026. In the trials of Dec 21, 2026 a station link left Music not responding.

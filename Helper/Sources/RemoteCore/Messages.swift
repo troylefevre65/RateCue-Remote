@@ -21,6 +21,10 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case homeNotAllowed
     /// For `home`: Apple was asked, or could not be, and there is no Home to give.
     case homeUnavailable
+    /// For `updates`: the check for updates is turned off at the Mac, and nothing was asked.
+    case updatesOff
+    /// For `updates`: the releases could not be looked at.
+    case updatesUnavailable
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -170,6 +174,9 @@ public enum Request: Equatable, Sendable {
     case addToPlaylist(databaseID: Int, playlistID: String)
     /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
     case home
+    /// Whether a newer helper is released, and which app is the newest. With `fresh` the releases
+    /// are looked at now, and otherwise what was found within the last day answers.
+    case updates(fresh: Bool)
 
     // From the helper's own Mac only: what the person at the Mac does.
     case openPairing
@@ -184,11 +191,14 @@ public enum Request: Equatable, Sendable {
     case windowAccess
     /// Whether Apple knows the helper, asked of Apple afresh: Home takes that.
     case homeCheck
+    /// Whether the check for updates is turned on at the Mac. With `on` it is turned on or off
+    /// first. With none, nothing changes.
+    case updatesSwitch(on: Bool?)
 
     /// True for the requests only the helper's own Mac may send.
     public var isForTheMacOnly: Bool {
         switch self {
-        case .openPairing, .pairingState, .handsets, .forget, .homeLeave, .windowAccess, .homeCheck: true
+        case .openPairing, .pairingState, .handsets, .forget, .homeLeave, .windowAccess, .homeCheck, .updatesSwitch: true
         default: false
         }
     }
@@ -358,6 +368,12 @@ public enum Messages {
             return .success((id, .forget(handset: handset)))
         case "windowAccess": return .success((id, .windowAccess))
         case "homeCheck": return .success((id, .homeCheck))
+        case "updatesSwitch":
+            if let given = fields["on"], flag(given) == nil { return bad("updatesSwitch takes on, true or false.") }
+            return .success((id, .updatesSwitch(on: flag(fields["on"]))))
+        case "updates":
+            if let given = fields["fresh"], flag(given) == nil { return bad("updates takes fresh, true or false.") }
+            return .success((id, .updates(fresh: flag(fields["fresh"]) ?? false)))
         case "homeLeave":
             if let given = fields["allow"], flag(given) == nil { return bad("homeLeave takes allow, true or false.") }
             return .success((id, .homeLeave(allow: flag(fields["allow"]))))
