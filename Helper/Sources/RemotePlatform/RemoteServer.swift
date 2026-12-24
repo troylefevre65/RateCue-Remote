@@ -45,6 +45,36 @@ public final class RemoteServer {
         case homeNetwork(name: String)
     }
 
+    /// Why a connection ended, for the helper's log. A handset that drops off the network does not
+    /// say goodbye, so the log tells that apart from a handset that closed the connection itself.
+    public enum Leaving: Equatable, Sendable {
+        /// The client closed the connection.
+        case closed
+        /// The connection failed, with what the network said of it.
+        case lost(String)
+        /// Nothing was heard from the client for this many seconds, pings included.
+        case silent(seconds: Int)
+        /// The helper ended it: it is stopping, the handset was removed, or the client was refused.
+        case ended
+    }
+
+    /// The log's line for a client that had said hello and is gone.
+    public static func leftLine(_ who: Gatekeeper.Who, _ why: Leaving, connected: Int) -> String {
+        let name: String
+        switch who {
+        case .thisMac: name = "A client on this Mac"
+        case let .handset(handset): name = "The handset \"\(handset.name)\""
+        }
+        let reason: String
+        switch why {
+        case .closed: reason = "it closed the connection"
+        case let .lost(said): reason = "the connection was lost (\(said.prefix(80)))"
+        case let .silent(seconds): reason = "nothing was heard from it for \(seconds) seconds"
+        case .ended: reason = "the helper ended the connection"
+        }
+        return "\(name) left: \(reason). \(connected) connected."
+    }
+
     private final class Session {
         let connection: NWConnection
         let scope: PeerScope
@@ -216,7 +246,8 @@ public final class RemoteServer {
         sessions[client] = Session(connection, scope: from)
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
-            case .failed, .cancelled: self?.forget(client)
+            case let .failed(error): self?.forget(client, why: .lost("\(error)"))
+            case .cancelled: self?.forget(client, why: .ended)
             default: break
             }
         }
@@ -228,8 +259,8 @@ public final class RemoteServer {
         guard let session = sessions[client] else { return }
         session.connection.receiveMessage { [weak self] data, context, _, error in
             guard let self, let session = self.sessions[client] else { return }
-            if error != nil {
-                self.forget(client)
+            if let error {
+                self.forget(client, why: .lost("\(error)"))
                 return
             }
             session.lastHeard = Clocks.continuous()
@@ -238,7 +269,7 @@ public final class RemoteServer {
             case .text?:
                 if let data { self.read(String(decoding: data, as: UTF8.self), from: client) }
             case .close?:
-                self.forget(client)
+                self.forget(client, why: .closed)
                 return
             default: break  // pings are answered by the framework; pongs only say the client is there
             }
@@ -421,7 +452,7 @@ public final class RemoteServer {
             if session.who == nil, now - session.opened > Self.helloWithin {
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
-                drop(client, after: 0)
+                drop(client, after: 0, why: .silent(seconds: Int(Self.silentFor)))
             } else if session.who != nil, now - session.lastPing >= Self.pingEvery {
                 session.lastPing = now
                 let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
@@ -431,18 +462,19 @@ public final class RemoteServer {
         }
     }
 
-    private func drop(_ client: Int, after delay: Double) {
+    private func drop(_ client: Int, after delay: Double, why: Leaving = .ended) {
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.sessions[client]?.connection.cancel()
-            self?.forget(client)
+            // Forgotten before the connection is cancelled, so that the reason given here is the
+            // one the log has, and not the cancelling.
+            self?.forget(client, why: why)
         }
     }
 
-    private func forget(_ client: Int) {
+    private func forget(_ client: Int, why: Leaving) {
         guard let session = sessions.removeValue(forKey: client) else { return }
         session.connection.cancel()
-        if session.who != nil {
-            log("A client left. \(clientCount) connected.")
+        if let who = session.who {
+            log(Self.leftLine(who, why, connected: clientCount))
             backend?.clientsChanged(count: clientCount)
         }
     }
