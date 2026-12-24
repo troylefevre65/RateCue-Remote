@@ -551,6 +551,112 @@ import Testing
         #expect(!state.looksTheSame(as: StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100, shuffle: false)), rateCue: nil, now: Date())))
     }
 
+    // MARK: Repeat
+
+    @Test func repeatIsOneCommandAndAFailureOfMusicIsNamed() throws {
+        let music = music()
+        let service = MusicService(music: music, pacing: music)
+        try service.setRepeat(.one)
+        #expect(music.repeats == .one)
+        try service.setRepeat(.all)
+        try service.setRepeat(.off)
+        #expect(music.repeats == .off)
+        #expect(music.sent == ["repeat one", "repeat all", "repeat off"])
+        music.fails = .notRunning
+        #expect(error { try service.setRepeat(.off) }?.code == .musicNotRunning)
+    }
+
+    @Test func aPlaylistChosenShuffledEndsARepeatOfOneTrackBeforeMusicIsStopped() throws {
+        // As the Hi-Fi Mac stood on Dec 22, 2026: Music's repeat at One, and a playlist shuffled
+        // from the phone, of which each track then began again at its end.
+        let music = music()
+        music.repeats = .one
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true)
+        #expect(result.error == nil)
+        #expect(result.outcome.played)
+        // After the question that says there is something to play, and before the stop.
+        #expect(music.sent == ["look for playlist 00000000000000AB", "repeat off", "shuffle on", "stop", "play playlist 00000000000000AB"])
+        #expect(music.repeats == .off)
+    }
+
+    @Test func everyKindOfChoiceEndsARepeatOfOneTrack() throws {
+        let choices: [(ItemReference, CatalogAlbum?)] = [
+            (.playlist(persistentID: "00000000000000AB"), nil),
+            (.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2), nil),
+            (.library(persistentID: "D1713CFD2CF13A31"), nil),
+            (.catalog(albumID: 193085545, trackID: nil), Self.album),
+            (.catalog(albumID: 193085545, trackID: 3), Self.album)
+        ]
+        for (reference, album) in choices {
+            let music = music()
+            music.repeats = .one
+            let service = MusicService(music: music, pacing: music)
+            let result = try service.play(reference, album: album, country: "us")
+            #expect(result.error == nil, "\(reference)")
+            #expect(music.sent.filter { $0.hasPrefix("repeat") } == ["repeat off"], "\(reference)")
+            #expect(music.repeats == .off, "\(reference)")
+            // Before Music is told to stop or to open anything.
+            let ended = try #require(music.sent.firstIndex(of: "repeat off"))
+            let begun = music.sent.firstIndex { $0 == "stop" || $0.hasPrefix("open ") } ?? music.sent.count
+            #expect(ended < begun, "\(reference): \(music.sent)")
+        }
+    }
+
+    @Test func aRepeatOfEverythingAndNoRepeatAreLeftAsTheListenerHasThem() throws {
+        for mode in [SongRepeat.all, .off] {
+            let music = music()
+            music.repeats = mode
+            let service = MusicService(music: music, pacing: music)
+            let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true)
+            #expect(result.outcome.played)
+            #expect(!music.sent.contains { $0.hasPrefix("repeat") }, "\(mode)")
+            #expect(music.repeats == mode)
+        }
+    }
+
+    @Test func aHelperSetToLeaveMusicsRepeatAloneSendsNothingForIt() throws {
+        let music = music()
+        music.repeats = .one
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true, endsRepeatOfOne: false)
+        #expect(result.outcome.played)
+        #expect(!music.sent.contains { $0.hasPrefix("repeat") })
+        #expect(music.repeats == .one)
+    }
+
+    @Test func aPlaylistWithNoTracksLeavesARepeatOfOneAsItWas() throws {
+        let music = music()
+        music.repeats = .one
+        music.playlists.append(LibraryEntry(persistentID: "00000000000000EE", title: "Nothing yet", trackCount: 0))
+        music.playlistContents["00000000000000EE"] = []
+        let service = MusicService(music: music, pacing: music)
+        let result = try service.play(.playlist(persistentID: "00000000000000EE"), album: nil, country: "us", shuffle: true)
+        #expect(result.outcome.failure == .emptyPlaylist)
+        // Nothing to play, so nothing of Music's is changed for it.
+        #expect(music.sent == ["look for playlist 00000000000000EE"])
+        #expect(music.repeats == .one)
+    }
+
+    @Test func theStateSaysHowMusicsRepeatStands() throws {
+        let music = music()
+        let off = StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date())
+        #expect(off.music.repeats == .off)
+        #expect((off.json["music"] as? [String: Any])?["repeat"] as? String == "off")
+        music.repeats = .one
+        let one = StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date())
+        #expect((one.json["music"] as? [String: Any])?["repeat"] as? String == "one")
+        music.repeats = .all
+        #expect((StateBuilder.make(music: .success(try music.nowPlaying()), rateCue: nil, now: Date()).json["music"] as? [String: Any])?["repeat"] as? String == "all")
+        // A Music that was not read has no repeat to tell, and one read by an older reading has none either.
+        let unread = StateBuilder.make(music: .failure(.timedOut), rateCue: nil, now: Date())
+        #expect((unread.json["music"] as? [String: Any])?["repeat"] == nil)
+        let without = StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100, shuffle: false)), rateCue: nil, now: Date())
+        #expect((without.json["music"] as? [String: Any])?["repeat"] == nil)
+        // A change of repeat alone is a change of the state, and so is sent.
+        #expect(!one.looksTheSame(as: off))
+    }
+
     @Test func aNewChoiceEndsTheOneUnderWay() throws {
         let music = music()
         let service = MusicService(music: music, pacing: music)

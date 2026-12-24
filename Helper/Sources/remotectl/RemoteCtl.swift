@@ -41,6 +41,7 @@ enum RemoteCtl {
                                              it in an order of Music's making. Every other choice
                                              turns Music's shuffle off.
           shuffle <on|off>                   Turn Music's shuffle on or off.
+          repeat <off|one|all>               Set Music's repeat.
           choose-next <album id> <track id>  Put a catalog track after the one that plays.
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
@@ -178,6 +179,9 @@ enum RemoteCtl {
         case "shuffle":
             guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("shuffle needs on or off.") }
             request = ["type": "shuffle", "on": word == "on"]
+        case "repeat":
+            guard let word = arguments.first, SongRepeat(rawValue: word) != nil else { throw Problem("repeat needs off, one or all.") }
+            request = ["type": "repeat", "mode": word]
         case "choose-next":
             guard arguments.count >= 2, let albumID = Int(arguments[0]), let trackID = Int(arguments[1]) else {
                 throw Problem("choose-next needs an album id and a track id.")
@@ -423,7 +427,8 @@ enum RemoteCtl {
                 print("state: macOS has not let the helper control Music")
                 return
             }
-            let shuffle = (music?["shuffle"] as? Bool).map { $0 ? " | shuffle on" : " | shuffle off" } ?? ""
+            let shuffle = ((music?["shuffle"] as? Bool).map { $0 ? " | shuffle on" : " | shuffle off" } ?? "")
+                + ((music?["repeat"] as? String).map { " | repeat \($0)" } ?? "")
             print("state: \(music?["player"] ?? "?") | \(title)\(position) | format \(format?["text"] ?? "none") (\(format?["level"] ?? "none"))\(shuffle)" + (notices.isEmpty ? "" : " | \(notices)"))
         default:
             print(Messages.text(event))

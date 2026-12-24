@@ -76,11 +76,18 @@ public struct ShufflePlan: Equatable, Sendable {
     /// True for a catalog album from its top, shuffled: Music picks the track it begins with, so
     /// the track it begins with is not checked against the album's first.
     public var musicPicksTheFirst = false
+    /// True to turn Music's repeat off before it is told to play, because it stands at one track
+    /// over and over. Whoever chooses an album or a playlist from a remote does not mean its first
+    /// track without end, and on Dec 22, 2026 that is what a playlist shuffled from the phone gave:
+    /// Music's repeat was at One, set by nothing of this project, and each track began again at
+    /// its end. Sent where the shuffle is, once there is known to be something to play.
+    public var endsRepeatOfOne = false
 
-    public init(before: Bool? = nil, after: Bool? = nil, musicPicksTheFirst: Bool = false) {
+    public init(before: Bool? = nil, after: Bool? = nil, musicPicksTheFirst: Bool = false, endsRepeatOfOne: Bool = false) {
         self.before = before
         self.after = after
         self.musicPicksTheFirst = musicPicksTheFirst
+        self.endsRepeatOfOne = endsRepeatOfOne
     }
 
     /// Music's shuffle is not touched and not known: the sequence as it was before shuffle.
@@ -222,6 +229,7 @@ public struct PlaySequence {
         let isCancelled = { asked() || pacing.now() >= deadline }
         do {
             guard try music.tracksToPlay(for: reference) > 0 else { throw NothingToPlay() }
+            if shuffle.endsRepeatOfOne { try music.setRepeat(.off) }
             if let before = shuffle.before { try music.setShuffle(before) }
             report(.starting)
             try music.stop()
@@ -290,6 +298,7 @@ public struct PlaySequence {
         outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
     ) throws {
         if isCancelled() { throw Replaced() }
+        if shuffle.endsRepeatOfOne { try music.setRepeat(.off) }
         if let before = shuffle.before {
             try music.setShuffle(before)
             shuffleSent.before = true

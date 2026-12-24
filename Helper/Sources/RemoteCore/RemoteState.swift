@@ -11,6 +11,8 @@ public struct RemoteState: Equatable, Sendable {
         public var volume: Int?
         /// True while Music's shuffle is on. Nil when Music was not read.
         public var shuffle: Bool?
+        /// How Music's repeat stands. Nil when Music was not read.
+        public var repeats: SongRepeat?
     }
 
     public struct Track: Equatable, Sendable {
@@ -77,6 +79,7 @@ public struct RemoteState: Equatable, Sendable {
         var music: [String: Any] = ["running": self.music.running, "allowed": self.music.allowed, "player": self.music.player.rawValue]
         if let volume = self.music.volume { music["volume"] = volume }
         if let shuffle = self.music.shuffle { music["shuffle"] = shuffle }
+        if let repeats = self.music.repeats { music["repeat"] = repeats.rawValue }
         var state: [String: Any] = ["at": Messages.stamp(at), "music": music, "notices": notices]
         if let track {
             var fields: [String: Any] = [
@@ -132,6 +135,7 @@ public enum StateBuilder {
             musicState.player = now.state
             musicState.volume = now.volume
             musicState.shuffle = now.shuffle
+            musicState.repeats = now.repeats
         case .failure(.notRunning): musicState.running = false
         case .failure(.notAllowed): musicState.allowed = false
         case .failure: notices.append("musicNotAnswering")

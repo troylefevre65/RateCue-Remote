@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Usage: sh Packaging/build-helper.sh
 # Optional: RATECUE_REMOTE_SIGN_IDENTITY="signing identity" sh Packaging/build-helper.sh
+#           The identity is given by its name, or by the SHA-1 fingerprint of its certificate.
 #
 # Builds dist/RateCue Remote Helper.app: the helper as a small background app, with remotectl beside
 # it. It is an app, and not a bare program, so that macOS has a name and a reason to show when it asks
@@ -10,6 +11,8 @@
 # It is signed with the identity RateCue uses, "RateCue Local Development", when this Mac has it.
 # macOS ties those permissions to the signature, so a stable identity keeps them across updates.
 # Without one the app is signed ad hoc, and macOS asks again after every build.
+#
+# For a helper that Apple notarizes, signed with a Developer ID, see notarize-helper.sh.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -30,7 +33,12 @@ cp "$bin/ratecue-remote-helper" "$bin/remotectl" "$app/Contents/MacOS/"
 cp LICENSE NOTICE "$app/Contents/Resources/"
 
 sign_identity=${RATECUE_REMOTE_SIGN_IDENTITY:-RateCue Local Development}
-if security find-identity -v -p codesigning 2>/dev/null | grep -F "\"$sign_identity\"" > /dev/null; then
+# Found by its name, or by the fingerprint of its certificate, which names one certificate and no
+# person. The fingerprint also tells apart two certificates with one name, as a renewed one and the
+# one before it are.
+identity_line=$(security find-identity -v -p codesigning 2>/dev/null \
+    | grep -F -e "\"$sign_identity\"" -e ") $sign_identity \"" | head -n 1 || true)
+if [ -n "$identity_line" ]; then
     :
 elif [ -n "${RATECUE_REMOTE_SIGN_IDENTITY:-}" ]; then
     printf 'Missing signing identity "%s".\n' "$sign_identity" >&2
@@ -39,8 +47,14 @@ else
     printf '%s\n' 'No stable signing identity on this Mac: signing ad hoc. macOS will ask for its permissions again after each build.' >&2
     sign_identity=-
 fi
-codesign --force --options runtime --sign "$sign_identity" "$app/Contents/MacOS/remotectl"
-codesign --force --options runtime --entitlements Packaging/Helper.entitlements --sign "$sign_identity" "$app"
+set -- --force --options runtime
+# Apple notarizes only what carries a secure timestamp, which is asked of its timestamp server.
+# Every other build is signed as before and needs no network.
+case "$identity_line" in
+    *'"Developer ID Application: '*) set -- "$@" --timestamp ;;
+esac
+codesign "$@" --sign "$sign_identity" "$app/Contents/MacOS/remotectl"
+codesign "$@" --entitlements Packaging/Helper.entitlements --sign "$sign_identity" "$app"
 codesign --verify --strict "$app"
 
 version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")

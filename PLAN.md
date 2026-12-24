@@ -766,8 +766,8 @@ Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a
 
 **Asked of the helper's side** by this:
 
-- **The state to say how Music's repeat stands,** beside `music.shuffle`, and a request that sets it. Music's dictionary has `song repeat`, which is off, one or all. With the two the phone could show a Music that repeats one track, and turn that off. Apple's Remote shows shuffle and repeat and sets both.
-- **For the owner to say: whether a playlist chosen from the phone turns a repeat of one track off.** A listener who asks for a playlist does not mean its first track over and over. It is the listener's setting all the same, and of Music's settings the helper changes shuffle alone, by a setting of its own.
+- **The state to say how Music's repeat stands,** beside `music.shuffle`, and a request that sets it. Music's dictionary has `song repeat`, which is off, one or all. With the two the phone could show a Music that repeats one track, and turn that off. Apple's Remote shows shuffle and repeat and sets both. **Done on Dec 23,** in the helper's source: the state has `music.repeat`, and `repeat` sets it. No handset reads the one or sends the other yet.
+- **For the owner to say: whether a playlist chosen from the phone turns a repeat of one track off.** A listener who asks for a playlist does not mean its first track over and over. It is the listener's setting all the same, and of Music's settings the helper changes shuffle alone, by a setting of its own. **The owner said on Dec 23 that tracks repeating without end are the fault to mend,** and the helper now does it: with Music's repeat at One, every choice from a handset turns it off before it plays. A repeat of everything is left alone. It is one setting in the helper, `playEndsRepeatOfOne`, should the owner want Music's repeat left as it is.
 
 **Found by running it, and changed:**
 
@@ -783,7 +783,9 @@ Not done:
 - **The bar seen wholly in sight on the phone held on its side.** The build with it is on the phone since 17:01 on Dec 22, and nobody has looked at it there with words of a choice in the bar.
 - **A tap on Shuffle or on Play next read from the phone's log, against the helper that has them.** The log keeps three minutes, so the PC has to read it that soon after the tap.
 - **What turned Music's repeat to One on Dec 22.** That it is One was read at the Hi-Fi Mac the next morning, as set out above, and it is what plays a track again at its end, as the owner heard with a playlist shuffled from the phone. Nothing of this project sets it.
-- **Music's repeat on the phone:** shown, and turned off there. The state does not say it and no request sets it.
+- **Music's repeat on the phone:** shown, and turned off there. The helper's state says it and its request sets it since Dec 23. The app has neither.
+- **The helper with the repeat's fix installed.** It is in the source since Dec 23 and in no installed helper. Until it is on the Hi-Fi Mac, a Music left at One plays each track of a shuffled playlist again at its end, as the owner heard, and turning repeat off in Music's Controls menu ends it.
+- **Seen at a Mac for it,** on the development Mac on Dec 23, with Music stopped and nothing played: the helper's reading gave Music's repeat as off, the helper's setting put it to One, to All and back to off, and Music gave each when asked again a fifth of a second later. Asked at once, it still gave the one before. The 257 tests pass, 11 of them new, against the stand-in. Not seen: a choice from a handset ending a repeat of one in a real Music, and a shuffled playlist then going on to its next track by itself.
 - **A line in the phone's log for a track that begins again.** The log names a track when another takes its place, and says nothing when the same one starts over.
 - **A mark on Now Playing that Music shuffles,** and a way to turn it off there. The helper's half has the state say it, and takes `shuffle` to turn it off.
 - **An album shuffled, or the library's songs.** The owner asked for playlists.
@@ -926,6 +928,8 @@ Not done:
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
+
+**A signed helper can be made since Dec 23.** The owner's Developer ID is on the development Mac since that day, and `Packaging/notarize-helper.sh` makes a helper there that Apple notarizes, for another Mac to install without building. `Packaging/build-helper.sh` takes an identity by the fingerprint of its certificate as well as by its name, and asks for a secure timestamp when the identity is a Developer ID. Run once, for `main` at the merge of pull request 33, which has [Home](#apple-musics-home): Apple accepted it in under two minutes with no issues, the ticket was stapled, Gatekeeper said "Notarized Developer ID", and the app taken out of the archive verified, for an Apple silicon Mac. Not done: that helper installed anywhere. On the Hi-Fi Mac its signature is new, so macOS asks there again for Music, for the local network and for Music's window.
 
 #### Ahead of M7: RateCue shows the helper and manages it
 
