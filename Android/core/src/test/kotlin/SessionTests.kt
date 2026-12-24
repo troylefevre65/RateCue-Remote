@@ -180,6 +180,28 @@ class SessionTests {
     }
 
     @Test
+    fun homeIsWaitedForLongerThanTheHelperWaitsForApple() {
+        connect()
+        var outcome: Outcome? = null
+        session.request(Request.Home) { outcome = it }
+        val id = line.last().whole("id")!!
+        // The helper waits twenty seconds for Apple. An answer that comes in the nineteenth is taken, where other requests are given up at thirteen.
+        assertTrue(Session.HOME_WITHIN > 20_000)
+        timer.pass(19_000)
+        assertNull(outcome)
+        line.events!!.text("""{"id":$id,"ok":true,"home":{"sections":[]}}""")
+        assertEquals(emptyList(), assertNotNull(assertIs<Outcome.Done>(outcome).reply.home).sections)
+
+        // With no answer at all it is told so, once the helper would have said that Apple Music did not answer.
+        var second: Outcome? = null
+        session.request(Request.Home) { second = it }
+        timer.pass(Session.HOME_WITHIN - 1)
+        assertNull(second)
+        timer.pass(1)
+        assertEquals(Outcome.Lost(connected = true), second)
+    }
+
+    @Test
     fun aRequestIsNotSentWithoutAConnectionAndOneInFlightIsToldWhenItIsLost() {
         var outcome: Outcome? = null
         session.request(Request.State) { outcome = it }

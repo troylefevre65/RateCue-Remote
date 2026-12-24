@@ -151,7 +151,9 @@ class Session(
             done(Outcome.Lost(connected = false))
             return null
         }
-        val timeout = timer.after(ANSWER_WITHIN) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
+        // Home is asked of Apple by the helper, which waits longer for Apple than it waits for Music.
+        val within = if (request is Request.Home) HOME_WITHIN else ANSWER_WITHIN
+        val timeout = timer.after(within) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
         waiting[id] = Waiting(done, timeout)
         return id
     }
@@ -295,6 +297,14 @@ class Session(
          * helper waits for Music, so that the helper's own answer is the one that is shown.
          */
         const val ANSWER_WITHIN = 13_000L
+
+        /**
+         * The same for `home`. The helper waits twenty seconds for Apple before it answers that
+         * Apple Music did not, and that answer is the one to show. With the wait for other
+         * requests the handset gave up first, said that the helper did not answer, and passed over
+         * a Home that came a moment later.
+         */
+        const val HOME_WITHIN = 23_000L
 
         /**
          * How long to wait before each new try, in milliseconds. The last is repeated, so that a
