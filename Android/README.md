@@ -84,6 +84,10 @@ The helper names the picture in the state, and the app asks for it by that name.
 
 A track that has no picture has a faint mark of two notes in the picture's place, which says that none came. An empty place said nothing.
 
+Since helper 0.3.1, of Dec 24, 2026, a track of Apple Music's catalog that was chosen or put next from a handset has its album's cover from Apple, by way of the helper, and Music is not asked for it. [The protocol](../PROTOCOL.md#the-picture) has it. The app asks the helper as before and keeps its rule, which the pictures that are Music's still need.
+
+The log of a debug build has a line for each track and one for each answer: the picture's name, whether the state has the track from the catalog, the bytes that came with their mark, and whether they were shown. The records of pictures further down were read from it. It says whether a track is from the catalog since Dec 24, 2026.
+
 The rule cannot tell a wrong picture that is the first the app is given after it starts. And it cannot supply a picture the helper does not have: against the real helper, of eleven tracks in one quarter of an hour, five had none. [What was seen](#what-was-seen-working-and-what-was-not) has the count.
 
 ## Where things are
@@ -398,6 +402,28 @@ Artists, the library searched in groups, and the letters, on the emulator of And
 - **With the stand-in as a helper built before these,** the list had no letters and its whole width, the library's search showed its songs with no group named, and artists in Apple Music read "The helper on the Mac does not find artists yet. It finds songs and albums.", in the colour of plain words.
 - **[The script](#tried-by-a-script) passed, 14 checks of 14,** with its new check for artists.
 
+On the phone against the helper on the Hi-Fi Mac, from 12:19 to 12:20 on Dec 24, 2026, by [the script](#tried-by-a-script) with its three checks that play nothing, at the owner's word. The phone had the build of 12:15, and the helper was 0.3.0:
+
+- **It connected,** and Settings had the helper's version, 0.3.0, and its commit, `b29e0c9`.
+- **A search of Apple Music for a word brought songs** to the first screen within 6 s. Before it the list said how to search, in plain words: the helper gave no Home, as `homeNotAllowed`.
+- **Artists by the same word came within 2 s,** five on the first screen, and the first opened on 26 albums. It is the first time a handset asked the helper for artists, and for an artist's albums.
+- **Nothing was chosen and nothing played.** By the helper's state, Music was at the end as it was found.
+- **No fault of the app's in its log.** Its only refusals were of Home.
+
+On the phone against the helper on the Hi-Fi Mac, between 12:21 and 13:07 on Dec 24, 2026, read from the app's log after the owner said that the picture did not match the track, and again after the owner said that it goes with Play next:
+
+- **The picture was another album's than the track's,** by a picture of the phone's screen at 12:23, which is not kept here. The track was `track-4847`, which had been put next from Apple Music.
+- **The helper gave that picture for that track every time:** the same 103,262 bytes at thirteen askings, twelve of them between 12:21 and 12:26 over three connections, and one at 13:05, when the track played again. The tracks between had pictures of their own, of other sizes.
+- **The track put next while it played got another picture, and by the owner's eyes it was the cover of the album `track-4847` is from.** Play next was sent at 13:05:36 and accepted two seconds later. The track began at 13:06:25 as `track-5572`, and the helper gave 78,281 bytes for it at three askings. Those bytes are nowhere else in the app's logs that were kept that day. The phone's screen was not seen for it: the phone was asleep when it was looked at.
+- **So the picture goes with Play next, which is the owner's reading, and it is one carried over.** This page said at first that it was not, since the tracks played before had other pictures. That was wrong. The picture is carried from what played as the track was put in, and that is another picture than the app was given for that track.
+- **The session on the Hi-Fi Mac read it at the Mac the same day,** and its comments on pull request 2 have the record. In three Play nexts, a track put in from Apple Music got, from Music, the cover of the album that was playing as it was put in, and kept it when it was put in again. Music has both tracks as `URL track`. The picture Music gives for `track-4847` was looked at there, and the catalog's own picture for its album, which is the right one.
+- **The app showed what it was given.** It declines the picture it last showed for another album, and neither of these was that picture.
+- **Mended the same day on the helper's side.** Helper 0.3.1 gives a track of the catalog its album's cover from Apple, and does not ask Music for it. [The plan](../PLAN.md#a-cover-that-was-another-tracks-and-where-the-helper-gets-covers-now) has how it was found and what the helper does.
+- **Seen from the phone at 13:49, in the app's log:** the helper said 0.3.1, and for `track-5572` it gave 87,089 bytes at four askings, where it had given 78,281 at 13:06. The track had been put next again at 13:47, by Music's log as the session on the Hi-Fi Mac read it. That session read the same 87,089 bytes at the Mac and looked at them: the cover of the track's own album. The owner told that session that Play next shows the right cover now. On a new connection the answer came 0.7 s after the connection was made, with the track nearly two minutes in.
+- **Not seen from here:** the phone's screen, which was asleep a minute later, and the picture of a track in its first seconds.
+- **The app's log says of each track whether the state has it from the catalog,** since the build put on the phone at 13:49 that day, at the owner's word, with the phone asleep as it began and nothing tapped. Its first such line there was for `track-5572`: "from the catalog".
+- **Not known:** why the picture did not change with the track on Dec 22, further up, for two tracks streamed from the catalog before the app had Play next. In the development Mac's trial a track chosen by itself had its own cover from Music.
+
 224 tests pass: 171 of the protocol, the session, the words and the rules for a search, a choice, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the picture and the colour taken from it, 48 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet:
@@ -413,7 +439,8 @@ Not tried yet:
 - **The tracks Music goes past, against a helper that marks them, and on the phone.** The app marks them since Dec 24, 2026. On the emulator of Android 6 against the stand-in that day, the two such lines of its sixth playlist were dimmed, each with its words, a tap on the one with no file sent nothing, a tap on the one not ticked played it, and the playlist played from its top began at its first track. That build is on the phone since 10:06 on Dec 24, put there at the owner's word with the phone asleep and nothing tapped. The helper that marks tracks is on the Hi-Fi Mac since 10:25 that day. The phone has not been looked at with the two together.
 - **The marks for shuffle and repeat against the real helper.** Now Playing has them since Dec 24, 2026, and they have met the stand-in alone. The phone has them since 12:15 that day, and what a tap on either does there has not been read. The helper has taken `shuffle` and `repeat` from its own trials and from no handset. What Music does when shuffle is turned on while an album or a single track plays is not known.
 - **The new bar, the ground's colour, the sweep and the lists along the foot, on the phone.** They were seen on the emulator of Android 6. The phone has them since 12:15 on Dec 24, 2026, and has not been looked at with them.
-- **Artists, the library searched in groups, and the letters, on the phone and against the real helper.** The helper has them since Dec 24, 2026. The phone has the build with them since 12:15 that day, put there at the owner's word over USB with nothing tapped. The package on the phone was compared with the built one, and they are the same. The two have not been seen together: of helpers, the app with these has met the stand-in alone. A touch on a letter with the phone on its side was not tried either, nor the letters with the screen read out.
+- **The library searched in groups, and the letters, on the phone and against the real helper.** The helper has them since Dec 24, 2026. The phone has the build with them since 12:15 that day, put there at the owner's word over USB with nothing tapped. The package on the phone was compared with the built one, and they are the same. Artists in Apple Music were seen there at 12:20, as above. The library's search and a list with its letters were not asked for in that run.
+- **An album opened from an artist's albums, and "More by this artist", on the phone.** The script opens an artist and goes back. A touch on a letter with the phone on its side was not tried either, nor the letters with the screen read out.
 - **The ground's colour on Android 17,** where the app is drawn under the system's bars.
 - **A search of the library that finds something,** the phone's own keyboard over the list, and the library with the phone on its side, on the phone.
 - **Typing as a person types,** and what an evening's searching costs of the twenty searches a minute the helper allows.
@@ -431,3 +458,4 @@ Not tried yet:
 
 - **A typed code rests on six digits twice.** The check number is worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays the code to the real helper could make a certificate with the same check number in little time. The QR code is not open to this, because it carries the whole fingerprint. Until the protocol gives the typed code more to compare, the QR code is the pairing to prefer.
 - **`otherRateSwitcher` names no program,** so the app can only say that there is one.
+- **A track of Apple Music that the helper did not look up can still come with another track's cover.** Since helper 0.3.1 a track chosen or put next from a handset has its cover from Apple. One started at the Mac itself, or one that plays after the helper was started again, has Music's picture, and for a track that was put next Music gives the cover of what played as it was put in. The app shows such a picture unless it is the one it showed last. [The plan](../PLAN.md#a-cover-that-was-another-tracks-and-where-the-helper-gets-covers-now) has what is not covered.
