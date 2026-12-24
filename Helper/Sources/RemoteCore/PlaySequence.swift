@@ -133,6 +133,8 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     public var skipsSent = 0
     /// Skips sent a second time because Music's track had not changed.
     public var skipsRepeated = 0
+    /// How many times play was sent to a Music that stood paused or stopped on the chosen track.
+    public var resumes = 0
     /// Each track Music made current on the way, the first track of the album first.
     public var titlesPassed: [String] = []
     /// How far each track that was skipped over was last seen to have played before Music left it,
@@ -402,12 +404,35 @@ public struct PlaySequence {
             return
         }
 
-        // Music says "playing" before any sound. The position moving is what says it is heard.
+        // Music says "playing" before any sound. The position moving is what says it is heard, and
+        // only while Music says it is playing: a track that stands paused part way in is not heard.
+        //
+        // A Music that stands paused or stopped on the chosen track is told to play. On Dec 23, 2026
+        // the Hi-Fi Mac's Music was left paused at the start of the ninth track of an album, twice
+        // of two, after eight skips and with no pause sent. Play then takes up that track, which is
+        // the chosen one. It is sent as the play at the start is: again after `playResend`, while
+        // Music still stands there, until the time for the sound is up.
         let playing = current
-        let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
-            guard let track = now.track, track.databaseID == playing.databaseID, (now.position ?? 0) > 0 else { return nil }
-            return track
-        })
+        let soundDeadline = pacing.now() + settings.soundTimeout
+        var heard: TrackInfo?
+        while heard == nil {
+            var standsStill = false
+            let left = soundDeadline - pacing.now()
+            heard = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
+                guard let track = now.track, track.databaseID == playing.databaseID else {
+                    standsStill = false
+                    return nil
+                }
+                standsStill = now.state != .playing
+                return !standsStill && (now.position ?? 0) > 0 ? track : nil
+            })
+            if heard != nil || pacing.now() >= soundDeadline { break }
+            if standsStill {
+                if isCancelled() { throw Replaced() }
+                try music.play()
+                outcome.resumes += 1
+            }
+        }
         guard heard != nil else {
             outcome.failure = .noSound
             return

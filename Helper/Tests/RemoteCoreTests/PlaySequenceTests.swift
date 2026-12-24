@@ -207,6 +207,51 @@ import Testing
         #expect(commands[(first + 1)..<second].contains("now"))
     }
 
+    @Test func aMusicLeftPausedOnTheChosenTrackIsToldToPlay() throws {
+        // As on the Hi-Fi Mac on Dec 23, 2026: after the last skip Music stood paused at the start of
+        // the chosen track, with no pause sent, and the sequence waited for a sound that never came.
+        let music = music()
+        music.pausesAfterSkips = 2
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music)
+        #expect(outcome.played)
+        #expect(outcome.failure == nil)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.resumes == 1)
+        #expect(stages.last == .playing)
+        #expect(music.state == .playing)
+        // Play went out after the last skip, and nothing else did: no stop, no link, no further skip.
+        let commands = music.commands.filter { $0 != "now" }
+        let lastSkip = try #require(commands.lastIndex(of: "next"))
+        #expect(Array(commands[(lastSkip + 1)...]) == ["play"])
+    }
+
+    @Test func aMusicThatPlaysOnIsNotSentPlayAgain() throws {
+        let music = music()
+        let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music)
+        #expect(outcome.played)
+        #expect(outcome.resumes == 0)
+        let commands = music.commands.filter { $0 != "now" }
+        let lastSkip = try #require(commands.lastIndex(of: "next"))
+        #expect(!commands[(lastSkip + 1)...].contains("play"))
+    }
+
+    @Test func aMusicThatStaysPausedIsGivenUpOnWithinTheTimeForTheSound() throws {
+        let music = music()
+        music.pausesAfterSkips = 2
+        music.staysPaused = true
+        var settings = PlaySettings()
+        settings.soundTimeout = 4
+        let began = music.now()
+        let (outcome, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Take Five", skips: 2), on: music, settings: settings)
+        #expect(!outcome.played)
+        #expect(outcome.failure == .noSound)
+        #expect(stages.last == .failed(.noSound))
+        // Play is sent again only as often as at the start: every `playResend` while Music stands there.
+        #expect(outcome.resumes >= 1)
+        #expect(outcome.resumes <= 3)
+        #expect(music.now() - began < 12)
+    }
+
     @Test func aSkipMusicDoesNotActOnIsSentOnceMore() throws {
         let music = music()
         music.skipsNotActedOn = [1]
