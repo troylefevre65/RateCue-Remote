@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The place of a cover in a list: a plain square until the picture comes, and where none does. The picture is cut to its corners. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/remoteSurface" />
+    <corners android:radius="5dp" />
+</shape>

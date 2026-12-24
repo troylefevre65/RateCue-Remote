@@ -83,7 +83,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         list = findViewById(R.id.list)
         bar = PlayBar(this, findViewById(R.id.bar)) { finish() }
         ways = SongChoices(this)
-        adapter = EntryAdapter(this) { offer(it) }
+        adapter = EntryAdapter(this, controller.covers) { offer(it) }
         lists = ListsAdapter(this)
         home = HomeAdapter(this)
         list.adapter = adapter

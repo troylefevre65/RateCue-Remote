@@ -148,6 +148,18 @@ sealed class Request {
      * Now Playing sends it since Dec 24, 2026, from its mark for repeat.
      */
     data class Repeat(val mode: MusicRepeat) : Request()
+
+    /**
+     * Marks the track that plays as a favorite, with Music's star, or takes the mark off. It is
+     * the one request that changes the listener's library. `ref` is the `artwork` the state gave
+     * with the track, handed back unchanged: it names the track, and the helper marks nothing when
+     * Music has gone on to another. The state that follows says how the mark stands, in
+     * [RemoteState.Track.favorite], and the star is filled from that and not from the answer.
+     *
+     * The helper has the request since Dec 24, 2026. One built before it does not say
+     * `favorite` in its state, so the app shows no star and does not send this.
+     */
+    data class Favorite(val ref: String, val on: Boolean) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -230,6 +242,11 @@ sealed class Request {
             is Repeat -> {
                 put("type", "repeat")
                 put("mode", request.mode.wire)
+            }
+            is Favorite -> {
+                put("type", "favorite")
+                put("ref", request.ref)
+                put("on", request.on)
             }
             is Artwork -> {
                 put("type", "artwork")

@@ -118,6 +118,12 @@ object Shelf {
 
     val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew)
 
+    /** The album the stand-in says the search service gave no cover for: its lines name none. */
+    val noCoverNamed = setOf(getzGilberto.albumId)
+
+    /** The album whose cover is named and is not to be had: Apple's image host gives none for it. */
+    val noCoverAtTheHost = setOf(bitchesBrew.albumId)
+
     /** The library's copy of an album of the catalog: what Apple Music streams of it, numbered as the album numbers it. */
     private fun owned(album: Album, first: Long, genre: String, year: Int, composer: (Track) -> String = { "" }) =
         album.tracks.filter { it.streamable }.mapIndexed { at, track ->

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import org.ratecue.remote.core.ChosenCovers
+import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
@@ -75,6 +77,8 @@ class LinkTests {
     ): StandInHelper {
         val helper = StandInHelper(identity, "Hi-Fi Mac", clock, handsets)
         helper.lag = 20
+        // These tests ask faster than a handset does. The one that tries the most a connection may send sets it back.
+        helper.mostRequests = 10_000
         helper.pace = 30
         helper.log = { line -> said.add(line) }
         helper.start(port)
@@ -418,6 +422,76 @@ class LinkTests {
         val none = assertIs<Outcome.Refused>(remote.ask(Request.Artist(unknown)))
         assertEquals(listOf(Errors.BAD_REQUEST, "Apple Music has no such artist."), listOf(none.error.code, none.error.message))
         assertFalse(none.error.unknownRequest)
+    }
+
+    @Test
+    fun aLineOfTheCatalogNamesItsCoverAndTheCoverComesByThatName() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        val albums = remote.search("miles davis", kind = SearchKind.Albums)
+        assertEquals(listOf("Kind of Blue", "Bitches Brew"), albums.map { it.title })
+        val named = assertNotNull(albums[0].artwork)
+        // A song has its album's name for the cover, and so have the album itself and every track it lists.
+        assertEquals(named, remote.search("so what").first { it.album == "Kind of Blue" }.artwork)
+        val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(albums[0].item))).reply.album)
+        assertEquals(named, listing.artwork)
+        assertTrue(listing.tracks.isNotEmpty() && listing.tracks.all { it.artwork == named })
+        // The albums an artist is listed with name theirs as a search does.
+        val miles = remote.search("miles", kind = SearchKind.Artists).single()
+        assertEquals(albums, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artist(miles.item))).reply.artist).albums)
+        // An artist has none, and nothing of the library has.
+        assertNull(miles.artwork)
+        assertTrue(remote.search("blue", SearchScope.Library).all { it.artwork == null })
+        assertTrue(remote.library(LibraryList.Albums).lines.all { it.artwork == null })
+
+        // The cover comes by the name, which is not the playing track's: a JPEG, and a larger one when a larger one is asked for.
+        assertNotEquals(named, remote.state?.track?.artwork)
+        val small = assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, CoverWatch.LINE))).reply
+        assertEquals("image/jpeg", small.artworkMime)
+        val bytes = java.util.Base64.getDecoder().decode(assertNotNull(small.artworkData))
+        assertEquals(listOf(0xFF, 0xD8), bytes.take(2).map { it.toInt() and 0xFF })
+        val large = java.util.Base64.getDecoder().decode(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, 600))).reply.artworkData))
+        assertTrue(large.size > bytes.size)
+
+        // The album the search service gave no cover for names none.
+        assertNull(remote.search("getz", kind = SearchKind.Albums).single().artwork)
+        // One whose cover the host does not give names it, and the asking is refused in the helper's words.
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.Artwork(assertNotNull(albums[1].artwork), CoverWatch.LINE)))
+        assertEquals(listOf(Errors.BAD_REQUEST, "There is no picture for that."), listOf(refused.error.code, refused.error.message))
+        // A name no album has is refused the same way.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Artwork("cover-7", CoverWatch.LINE))).error.code)
+
+        // A helper built before the covers names none, and has no picture for such a name.
+        helper.knowsCovers = false
+        // Another word than before: the stand-in answers a search it has just made from what it found then.
+        assertEquals(listOf(null), remote.search("kind of blue", kind = SearchKind.Albums).map { it.artwork })
+        assertNull(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(albums[0].item))).reply.album).artwork)
+        assertIs<Outcome.Refused>(remote.ask(Request.Artwork(named, CoverWatch.LINE)))
+    }
+
+    @Test
+    fun aConnectionThatSendsMoreThanFortyRequestsInTwoSecondsIsClosed() {
+        val helper = helper()
+        helper.mostRequests = StandInHelper.MOST_REQUESTS
+        val remote = connected(helper)
+
+        // Asked as fast as the answers come, which is what a list would do if it asked for all its covers at once.
+        var asked = 0
+        var ended: Outcome? = null
+        while (ended == null && asked < 60) {
+            val outcome = remote.ask(Request.State)
+            asked += 1
+            if (outcome !is Outcome.Done) ended = outcome
+        }
+        // Saying hello counted too, so the one too many comes a little before the forty-first of these.
+        assertTrue(asked in 30..StandInHelper.MOST_REQUESTS + 1, "asked $asked")
+        val refused = ended as? Outcome.Refused
+        if (refused != null) assertEquals(Errors.BAD_REQUEST, refused.error.code) else assertIs<Outcome.Lost>(ended)
+        // The connection was closed: the remote stopped being connected after it had been.
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (System.nanoTime() < deadline && remote.links.dropWhile { it !is Link.Connected }.drop(1).isEmpty()) Thread.sleep(10)
+        assertTrue(remote.links.dropWhile { it !is Link.Connected }.drop(1).isNotEmpty())
     }
 
     @Test
@@ -1071,6 +1145,48 @@ class LinkTests {
     }
 
     @Test
+    fun aTrackPutNextMayHaveThePictureOfWhatPlayedThenAndItsLinesCoverIsItsAlbums() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun picture(name: String): ByteArray =
+            java.util.Base64.getDecoder().decode(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(name, 300))).reply.artworkData))
+        fun putNextAndGoOn(title: String, after: String): String {
+            val line = remote.search(title).first { it.kind == EntryKind.Song }
+            assertIs<Outcome.Done>(remote.ask(Request.PlayNext(line.item)))
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            // The track has a name of its own for its picture, another than the one before it had.
+            remote.await("the track put next should play") { remote.state?.track?.let { it.title == line.title && it.artwork != null && it.artwork != after } == true }
+            return assertNotNull(remote.state?.track?.artwork)
+        }
+        // Music as the Hi-Fi Mac's was on Dec 24, with a helper that has looked no album up.
+        helper.change { carriesPictures = true }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.track?.title == "Take Five" && remote.state?.music?.player == Player.Playing }
+        val first = assertNotNull(remote.state?.track?.artwork)
+        val before = picture(first)
+
+        // Under its own name the track put next has the picture of what played as it was put in.
+        val line = remote.search("so what").single()
+        val second = putNextAndGoOn("so what", after = first)
+        assertTrue(picture(second).contentEquals(before))
+        assertTrue(said.any { it == "A handset asked for the picture of \"So What\", and Music gave the one of \"Take Five\"." })
+
+        // The cover its line named is its album's, and the track in the state has the line's words, by which the app finds that cover.
+        val cover = assertNotNull(line.artwork)
+        assertFalse(picture(cover).contentEquals(before))
+        val chosen = ChosenCovers().also { it.chose(listOf(line)) }
+        val playing = assertNotNull(remote.state?.track)
+        assertEquals(cover, chosen.of(playing.title, playing.artist, playing.album))
+        // A track nobody chose from a line here is asked about by its own name.
+        assertNull(chosen.of("Take Five", "The Dave Brubeck Quartet", "Time Out"))
+
+        // A Music that gives each track put next its own picture, as for a track whose album the helper looked up.
+        helper.change { carriesPictures = false }
+        val third = putNextAndGoOn("so what", after = second)
+        assertFalse(picture(third).contentEquals(before))
+    }
+
+    @Test
     fun aHelperBuiltBeforePlayNextSaysItDoesNotKnowItAndPlaysNothing() {
         val helper = helper()
         val remote = connected(helper)
@@ -1222,6 +1338,85 @@ class LinkTests {
         helper.change { musicAnswers = true }
         helper.change { quitMusic() }
         assertEquals(Errors.MUSIC_NOT_RUNNING, remote.play(playlists[0].item, shuffled = true).single().reason)
+    }
+
+    @Test
+    fun theStarIsSaidByTheStateAndSetForTheTrackThatPlaysAndForNoOther() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun star() = remote.state?.track?.favorite
+        assertEquals("Take Five", remote.state?.track?.title)
+        val first = assertNotNull(remote.state?.track?.artwork)
+        assertEquals(false, star())
+
+        // The mark is set for the track that plays, named by its picture. The state that follows says so, and what plays is left as it was.
+        assertIs<Outcome.Done>(remote.ask(Request.Favorite(first, true)))
+        remote.await("the state should say that the track is a favorite") { star() == true }
+        assertEquals(true, helper.change { favorite })
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertTrue(remote.plays.isEmpty())
+        assertIs<Outcome.Done>(remote.ask(Request.Favorite(first, false)))
+        remote.await("the state should say that the track is not a favorite") { star() == false }
+
+        // A star set at the Mac reaches the handset, and so does one taken off there.
+        helper.change { mark(true) }
+        remote.await("a star set at the Mac should reach the handset") { star() == true }
+        helper.change { mark(false) }
+        remote.await("and one taken off there") { star() == false }
+
+        // A Music that does not say leaves it out, and that is not taken for no favorite.
+        helper.change { saysFavorites = false }
+        remote.await("the state should leave the star out") { remote.state?.track != null && star() == null }
+        helper.change { saysFavorites = true }
+        remote.await("the state should say the star again") { star() == false }
+
+        // Each track has its own. The one Music goes on to is a favorite already.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("the next track should be current, with its own star") { remote.state?.track?.title == "Three to Get Ready" && star() == true }
+        val second = assertNotNull(remote.state?.track?.artwork)
+        assertNotEquals(first, second)
+
+        // A tap that arrives after Music has gone on marks nothing: not the track it was for, and not the one that plays.
+        val late = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(first, false))).error
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track. Nothing was marked.", late.message)
+        assertEquals(true, helper.change { favorite })
+
+        // The name of a list's cover is not a track's.
+        val cover = assertIs<Outcome.Refused>(remote.ask(Request.Favorite("cover-193085545", false))).error
+        assertEquals(Errors.BAD_REQUEST, cover.code)
+        assertEquals("favorite needs ref, the playing track's name from the state, and on, true or false.", cover.message)
+        assertFalse(cover.unknownRequest)
+        assertEquals(true, helper.change { favorite })
+
+        // A Music that cannot be asked is sent nothing.
+        helper.change { musicAnswers = false }
+        assertEquals(Errors.MUSIC_TIMEOUT, assertIs<Outcome.Refused>(remote.ask(Request.Favorite(second, false))).error.code)
+        helper.change { musicAnswers = true }
+        remote.await("the state should have the track and its star again") { star() == true }
+
+        // With no track there is none to mark.
+        helper.change { quitMusic(); musicRunning = true }
+        remote.await("Music should have no track") { remote.state != null && remote.state?.track == null }
+        val none = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(second, true))).error
+        assertEquals(Errors.WRONG_TRACK, none.code)
+        assertEquals("Music has no track to mark. Nothing was changed.", none.message)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeTheStarSaysNothingOfItAndDoesNotKnowTheRequest() {
+        val helper = helper()
+        helper.knowsStar = false
+        val remote = connected(helper)
+        val track = assertNotNull(remote.state?.track)
+        assertNull(track.favorite, "What is not said is not taken for no favorite.")
+
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.Favorite(assertNotNull(track.artwork), true))).error
+        assertEquals(Errors.BAD_REQUEST, error.code)
+        assertEquals("The helper does not know the request \"favorite\".", error.message)
+        assertTrue(error.unknownRequest)
+        assertEquals(false, helper.change { favorite })
     }
 
     @Test

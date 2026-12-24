@@ -71,6 +71,16 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     var hasPictures = true
 
     /**
+     * True when a track put next has the picture of what played as it was put in, and keeps it.
+     * Music gave the helper such pictures for tracks of the catalog in the trials, and the helper
+     * hands them on for a track whose album it has not looked up, as after it was started again.
+     */
+    var carriesPictures = false
+
+    /** The tracks put next while [carriesPictures] was set, each with what played then and its place. */
+    private val carried = java.util.IdentityHashMap<Song, Pair<Int, Song>>()
+
+    /**
      * True when Music goes on with what it had and not with what it is handed. In the trials on the
      * Hi-Fi Mac a link had twice in twenty not taken when play was sent, and Music started the
      * album its page still showed.
@@ -192,6 +202,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         stop()
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
+            carried.clear()
             songs = lined
             beginsAt = from
         }
@@ -204,6 +215,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     fun putNext(song: Song): Boolean {
         settle()
         val current = index ?: return false
+        if (carriesPictures) carried[song] = current to songs[current]
         songs = songs.subList(0, current + 1) + song + songs.subList(current + 1, songs.size)
         return true
     }
@@ -305,15 +317,47 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         position = 0.0
     }
 
+    /**
+     * The tracks the listener has marked as favorites, with Music's star, each by its title, its
+     * artist and its album. The `favorite` request marks the one that plays or takes its mark off,
+     * as a person at the Mac can. It is the one thing a handset changes in this library.
+     */
+    private val starred = hashSetOf("Three to Get Ready\nThe Dave Brubeck Quartet\nTime Out")
+
+    /** False when Music does not say whether a track is a favorite. The state then leaves it out. */
+    var saysFavorites = true
+
+    private fun starOf(song: Song) = song.title + "\n" + song.artist + "\n" + song.album
+
+    /** Whether the track that plays is a favorite. Null with no track. */
+    val favorite: Boolean? get() = song?.let { starOf(it) in starred }
+
+    /** Marks the track that plays as a favorite, or takes the mark off. */
+    fun mark(on: Boolean) {
+        val playing = song ?: return
+        if (on) starred.add(starOf(playing)) else starred.remove(starOf(playing))
+    }
+
+    /**
+     * Whose picture Music gives for the track that plays, and that track's place: its own, or
+     * those of what played as it was put next. Null with no track.
+     */
+    fun pictured(): Pair<Int, Song>? {
+        val at = index ?: return null
+        val playing = songs[at]
+        return carried[playing] ?: (at to playing)
+    }
+
     /** What to ask `artwork` for: it changes when the track does. */
     fun artworkRef(): String? = index?.let { "track-${firstNumber + it}" }
 
     /**
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
-     * Music's repeat stands.
+     * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
+     * favorite.
      */
-    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true): JsonObject {
+    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -341,6 +385,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                     put("positionAt", stamp(positionAt))
                     put("from", if (playing.fromCatalog) "catalog" else "library")
                     put("artwork", artworkRef())
+                    if (starSaid && saysFavorites) put("favorite", starOf(playing) in starred)
                 }
             }
             putJsonObject("format") {
