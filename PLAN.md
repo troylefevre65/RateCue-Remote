@@ -927,6 +927,8 @@ Not done:
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, and a release with its notes saying what was and was not tried.
 
+**A signed helper can be made since Dec 23.** The owner's Developer ID is on the development Mac since that day, and `Packaging/notarize-helper.sh` makes a helper there that Apple notarizes, for another Mac to install without building. `Packaging/build-helper.sh` takes an identity by the fingerprint of its certificate as well as by its name, and asks for a secure timestamp when the identity is a Developer ID. Run once, for `main` at the merge of pull request 33, which has [Home](#apple-musics-home): Apple accepted it in under two minutes with no issues, the ticket was stapled, Gatekeeper said "Notarized Developer ID", and the app taken out of the archive verified, for an Apple silicon Mac. Not done: that helper installed anywhere. On the Hi-Fi Mac its signature is new, so macOS asks there again for Music, for the local network and for Music's window.
+
 #### Ahead of M7: RateCue shows the helper and manages it
 
 The owner asked on Dec 22 whether RateCue should show the helper and manage it, and had it built the same day ([decision 17](#decisions-for-the-owner)). Until then the helper could be seen, paired with and stopped only from Terminal. The helper stays a program of its own, with its own LaunchAgent, its own permission from macOS and its own release. What it gains is a way for a program on the same Mac to ask it.
