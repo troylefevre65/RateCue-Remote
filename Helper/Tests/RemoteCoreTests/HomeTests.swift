@@ -144,7 +144,20 @@ import Testing
             #expect(error.code == .homeNotAllowed, "\(failure)")
             #expect(error.message.count > 20)
         }
-        #expect(RemoteError(HomeFailure.turnedOff).message.contains("ratecue-remote-helper home --allow"))
+        #expect(RemoteError(HomeFailure.turnedOff).message.contains("The helper's setup turns it on"))
+        // The app shows these under its search field, about 45 letters to a line. None is longer
+        // than three such lines, and none has a command in it for the phone to break at a hyphen.
+        let all: [HomeFailure] = [
+            .turnedOff, .leave(.notAsked), .leave(.refused), .leave(.restricted), .notSignedIn, .privacyNoticeNotAgreed,
+            .developerNotKnown, .accountRefused, .notInThisHelper, .noAnswer("status 500")
+        ]
+        for failure in all {
+            let words = RemoteError(failure).message
+            #expect(words.count <= 135, "\(failure): \(words.count) letters")
+            #expect(!words.contains("--"), "\(failure)")
+            #expect(!words.contains("ratecue-remote-helper"), "\(failure)")
+        }
+        #expect(RemoteError(HomeFailure.developerNotKnown).message.contains("at Apple's developer site, not at the Mac"))
         #expect(RemoteError(HomeFailure.leave(.refused)).message.contains("Privacy & Security"))
         let others: [HomeFailure] = [.notSignedIn, .privacyNoticeNotAgreed, .developerNotKnown, .accountRefused, .notInThisHelper, .noAnswer("status 500"), .leave(.allowed)]
         for failure in others {

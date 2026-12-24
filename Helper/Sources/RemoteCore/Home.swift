@@ -183,11 +183,14 @@ public enum HomeFailure: Error, Equatable, Sendable {
 }
 
 extension RemoteError {
-    /// What a failure to get Home is called on the wire, in words for a handset's screen.
+    /// What a failure to get Home is called on the wire, in words for a handset's screen. The app
+    /// shows them under its search field, at about 45 letters to a line, and three lines read
+    /// well: so each is a sentence or two, and none has a command in it, which the phone would
+    /// break at a hyphen. The helper's own commands at the Mac say which command does what.
     public init(_ failure: HomeFailure) {
         switch failure {
         case .turnedOff:
-            self.init(.homeNotAllowed, "Apple Music's Home is not turned on at the Mac. It is turned on there: ratecue-remote-helper home --allow")
+            self.init(.homeNotAllowed, "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
         case .leave(.notAsked):
             self.init(.homeNotAllowed, "macOS has not yet said whether the helper may use Apple Music. Its question may be waiting on the Mac's screen.")
         case .leave(.refused):
@@ -201,7 +204,7 @@ extension RemoteError {
         case .privacyNoticeNotAgreed:
             self.init(.homeUnavailable, "Apple Music's privacy notice has not been agreed to at the Mac. Music shows it there.")
         case .developerNotKnown:
-            self.init(.homeUnavailable, "Apple does not know this helper yet, and gave it no Home. Its developer registers it with Apple for Apple Music. The helper asks Apple again by itself, each time Home is asked for.")
+            self.init(.homeUnavailable, "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac.")
         case .accountRefused:
             self.init(.homeUnavailable, "Apple Music gave no Home for the account at the Mac. Home takes an Apple Music subscription.")
         case .notInThisHelper:

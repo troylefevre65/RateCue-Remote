@@ -88,7 +88,9 @@ public enum HomeSwitchFile {
 /// `recommendations()` asks nothing of Apple while macOS says the helper may not. That is not the
 /// helper's own switch, which the runtime looks at before it comes here.
 public struct AppleMusicHome: HomeProviding {
-    /// The longest Apple is waited for, in seconds.
+    /// The longest Apple is waited for, in seconds, for the whole of an answer: when Apple is asked
+    /// about the helper before it is asked for Home, the two share it. A handset waits a little
+    /// longer than this for the reply to `home`, and the protocol has the figure.
     public var answerWithin = 20.0
     /// How many of Apple Music's recommendations are asked for. Each is a section of Home.
     public var sections = 30
@@ -109,10 +111,14 @@ public struct AppleMusicHome: HomeProviding {
     }
 
     public func knownToApple() throws {
+        try knownToApple(within: answerWithin)
+    }
+
+    private func knownToApple(within seconds: Double) throws {
         let leave = leave()
         guard leave == .allowed else { throw HomeFailure.leave(leave) }
         let log = log
-        let answer: Result<Void, HomeFailure>? = Self.wait(answerWithin) {
+        let answer: Result<Void, HomeFailure>? = Self.wait(seconds) {
             do {
                 // Passed over MusicKit's kept answer: this is to be Apple's word now.
                 _ = try await Self.tokens.developerToken(options: .ignoreCache)
@@ -122,7 +128,7 @@ public struct AppleMusicHome: HomeProviding {
                 return .failure(Self.failure(error))
             }
         }
-        guard let answer else { throw HomeFailure.noAnswer("no answer about the helper in \(Int(answerWithin)) seconds") }
+        guard let answer else { throw HomeFailure.noAnswer("no answer about the helper in \(Int(seconds)) seconds") }
         try answer.get()
     }
 
@@ -141,10 +147,14 @@ public struct AppleMusicHome: HomeProviding {
         guard leave == .allowed else { throw HomeFailure.leave(leave) }
         // After a refusal Apple is asked afresh whether it knows the helper, before Home is asked
         // for: MusicKit's kept refusal is not to answer in Apple's place.
-        if Self.tokens.wasRefused { try knownToApple() }
+        let began = ProcessInfo.processInfo.systemUptime
+        if Self.tokens.wasRefused { try knownToApple(within: answerWithin) }
+        // What is left of the one wait, so that the whole answer comes inside it.
+        let left = answerWithin - (ProcessInfo.processInfo.systemUptime - began)
+        guard left >= 1 else { throw HomeFailure.noAnswer("Apple's answer about the helper left no time to ask for Home") }
         let sections = sections
         let log = log
-        let answer: Result<[HomeRecommendation], HomeFailure>? = Self.wait(answerWithin) {
+        let answer: Result<[HomeRecommendation], HomeFailure>? = Self.wait(left) {
             do {
                 var request = MusicPersonalRecommendationsRequest()
                 request.limit = sections
