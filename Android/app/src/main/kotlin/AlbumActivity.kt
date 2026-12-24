@@ -6,10 +6,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
+import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.Wire
 
 /**
  * An album from Apple Music's catalog: its names, its tracks in order, and the ways to play it.
@@ -22,6 +25,7 @@ import org.ratecue.remote.core.Says
  */
 class AlbumActivity : Activity(), Controller.Watcher {
     private lateinit var link: TextView
+    private lateinit var cover: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var play: Button
@@ -41,6 +45,8 @@ class AlbumActivity : Activity(), Controller.Watcher {
         setContentView(R.layout.album)
 
         link = findViewById(R.id.link)
+        // The cover is cut to the round corners of its place.
+        cover = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
         title = findViewById(R.id.album_title)
         artist = findViewById(R.id.album_artist)
         play = findViewById(R.id.play_album)
@@ -48,7 +54,7 @@ class AlbumActivity : Activity(), Controller.Watcher {
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
         ways = SongChoices(this)
-        adapter = EntryAdapter(this) { ways.offer(it) }
+        adapter = EntryAdapter(this, controller.covers) { ways.offer(it) }
         list.adapter = adapter
         bar = PlayBar(this, findViewById(R.id.bar)) {
             // Now Playing comes over the album, which is still here when the listener comes back from it.
@@ -122,6 +128,12 @@ class AlbumActivity : Activity(), Controller.Watcher {
         val listing = opened.listing
         val by = listing?.artist ?: opened.entry.artist
         title.text = listing?.title ?: opened.entry.title
+        // An album of Apple Music's names its cover, from a helper that names covers: the line it was opened from, and then the
+        // album itself. It is asked for in the size it is shown at, in hundreds of pixels, and the line's picture stands in until it comes.
+        val named = listing?.artwork ?: opened.entry.artwork
+        cover.visibility = if (named == null) View.GONE else View.VISIBLE
+        val side = cover.layoutParams.width
+        controller.covers.show(cover, named, ((side + 99) / 100 * 100).coerceIn(CoverWatch.LINE, Wire.LARGEST_ARTWORK))
         artist.text = by
         artist.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
         more.visibility = if (by.isBlank()) View.GONE else View.VISIBLE

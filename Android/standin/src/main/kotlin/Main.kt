@@ -44,19 +44,25 @@ Commands, one a line:
   volume N          set Music's own volume, as a person at the Mac would
   shuffle on|off    set Music's own shuffle, as a person at the Mac would
   repeat off|one|all  set Music's own repeat, as a person at the Mac would
+  star on|off       mark the track that plays as a favorite, or take the mark off, as a person
+                    at the Mac would
+  star unsaid|said  whether Music says if a track is a favorite
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   pictures on|off   whether Music has a picture for the track
+  pictures carried|own  whether a track put next has the picture of what played as it was put in
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer  answer as a helper built before the library's
-                    lists, as one built with them and with neither Shuffle nor Play next, as one
-                    with Shuffle and without Play next, as one with both and without Home, as one
-                    with Home that does not look at Music's repeat, or as one with everything.
-                    Only the last says which commit it was built from
+  helper older|lists|shuffles|next|home|newer|artists|covers|star  answer as a helper built before
+                    the library's lists, as one built with them and with neither Shuffle nor Play
+                    next, as one with Shuffle and without Play next, as one with both and without
+                    Home, as one with Home that does not look at Music's repeat, as one that looks
+                    at it and finds no artists, as one that finds artists and names no covers, as one
+                    that names them and has no star, or as one with everything. The last four say
+                    which commit they were built from
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
@@ -184,6 +190,13 @@ private class Console(
                     val mode = argument?.takeIf { it in setOf("off", "one", "all") } ?: return say("repeat takes off, one or all.")
                     helper.change { settle(); repeat = mode }
                 }
+                "star" -> when (argument) {
+                    "on" -> helper.change { mark(true) }
+                    "off" -> helper.change { mark(false) }
+                    "unsaid" -> helper.change { saysFavorites = false }
+                    "said" -> helper.change { saysFavorites = true }
+                    else -> return say("star takes on, off, unsaid or said.")
+                }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
                     "open" -> helper.change { musicRunning = true }
@@ -196,9 +209,13 @@ private class Console(
                     "takes" -> helper.change { keepsWhatItHad = false }
                     else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps or takes.")
                 }
-                "pictures" -> {
-                    val on = flag(argument) ?: return say("pictures takes on or off.")
-                    helper.change { hasPictures = on }
+                "pictures" -> when (argument) {
+                    "carried" -> helper.change { carriesPictures = true }
+                    "own" -> helper.change { carriesPictures = false }
+                    else -> {
+                        val on = flag(argument) ?: return say("pictures takes on, off, carried or own.")
+                        helper.change { hasPictures = on }
+                    }
                 }
                 "search" -> when (argument) {
                     "down" -> helper.searchAnswers = false
@@ -220,6 +237,8 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -230,6 +249,8 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -240,6 +261,8 @@ private class Console(
                         helper.knowsPlayNext = false
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -250,6 +273,8 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -260,6 +285,8 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = false
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = null
                     }
@@ -270,6 +297,8 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
                         helper.knowsArtists = false
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -280,10 +309,36 @@ private class Console(
                         helper.knowsPlayNext = true
                         helper.knowsRepeat = true
                         helper.knowsArtists = true
+                        helper.knowsCovers = false
+                        helper.knowsStar = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer or artists.")
+                    // The helper since later that day: a line of the catalog names its cover, and the cover comes by that name.
+                    "covers" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = false
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    // The helper since later still that day: its state says whether the track is a favorite, and `favorite` sets the mark.
+                    "star" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers or star.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")

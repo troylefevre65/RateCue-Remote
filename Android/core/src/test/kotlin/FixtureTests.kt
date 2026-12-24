@@ -73,6 +73,9 @@ class FixtureTests {
             "artist" to Request.Artist(reference("source" to "catalogArtist", "artistId" to 20425617)).text(36),
             "searchLibraryAlbums" to Request.Search("blue", SearchScope.Library, SearchKind.Albums, 25).text(37),
             "searchLibraryArtists" to Request.Search("miles", SearchScope.Library, SearchKind.Artists, 25).text(38),
+            "artworkOfALine" to Request.Artwork("cover-193085545", CoverWatch.LINE).text(39),
+            "favoriteOn" to Request.Favorite("track-4102", true).text(40),
+            "favoriteOff" to Request.Favorite("track-4102", false).text(41),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -132,11 +135,13 @@ class FixtureTests {
         val takeFive = Entry(
             kind = EntryKind.Song, title = "Take Five", artist = "The Dave Brubeck Quartet", album = "Time Out",
             trackNumber = 3, discNumber = 1, duration = 328.832,
+            // A line of the catalog names its cover, and a track has its album's name for it.
+            artwork = "cover-193085545",
             item = reference("source" to "catalog", "albumId" to 193085545, "trackId" to 193085790),
         )
         assertEquals(listOf(takeFive), reply("searchSongs", replies).results)
         assertEquals(
-            listOf(Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, item = timeOut)),
+            listOf(Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, artwork = "cover-193085545", item = timeOut)),
             reply("searchAlbums", replies).results,
         )
         assertEquals(
@@ -148,7 +153,11 @@ class FixtureTests {
             ),
             reply("searchLibrary", replies).results,
         )
-        assertEquals(AlbumListing("Time Out", "The Dave Brubeck Quartet", timeOut, listOf(takeFive)), reply("album", replies).album)
+        // The album says its cover once more for itself, so that its screen asks for one picture.
+        assertEquals(
+            AlbumListing("Time Out", "The Dave Brubeck Quartet", timeOut, listOf(takeFive), artwork = "cover-193085545"),
+            reply("album", replies).album,
+        )
         assertEquals(
             listOf(
                 Entry(
@@ -210,7 +219,10 @@ class FixtureTests {
         assertTrue(found.opens)
         assertFalse(found.canPlayNext)
 
-        val timeOutListed = Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, item = timeOut)
+        val timeOutListed = Entry(EntryKind.Album, "Time Out", "The Dave Brubeck Quartet", trackCount = 7, artwork = "cover-193085545", item = timeOut)
+        // An artist has no cover, and nothing of the library has one.
+        assertEquals(null, found.artwork)
+        assertTrue(reply("searchLibrary", replies).results.orEmpty().all { it.artwork == null })
         assertEquals(ArtistListing("The Dave Brubeck Quartet", brubeck, listOf(timeOutListed)), reply("artist", replies).artist)
         // Each album is as a search for albums gives it, and so it opens as one does.
         assertEquals(reply("searchAlbums", replies).results, reply("artist", replies).artist?.albums)
@@ -370,6 +382,8 @@ class FixtureTests {
         assertEquals(state.atMillis, track.positionAtMillis)
         assertTrue(track.fromCatalog)
         assertEquals("track-13976", track.artwork)
+        // The star, as the helper says it since 0.3.3.
+        assertEquals(false, track.favorite)
         assertEquals(
             RemoteState.Format(
                 available = true, text = "96 kHz / 24-bit", rateHz = 96_000, bitDepth = 24, lossy = false, dolbyAtmos = false,
@@ -419,6 +433,7 @@ class FixtureTests {
         assertEquals(Player.Paused, withoutRateCue.music.player)
         assertEquals(70, withoutRateCue.music.volume)
         assertEquals(true, withoutRateCue.music.shuffle)
+        assertEquals(false, withoutRateCue.track?.favorite)
         // Music set to play the one track again and again, which is what the owner heard on Dec 22.
         assertEquals(MusicRepeat.One, withoutRateCue.music.repeat)
         assertFalse(withoutRateCue.format.available)
@@ -501,5 +516,19 @@ class FixtureTests {
         // A helper built before the state said Music's shuffle leaves it out, and that is not taken for off.
         assertNull(other.state.music.shuffle)
         assertNull(other.state.music.repeat)
+
+        // The star of the track that plays, as Music has it.
+        fun track(more: String) = assertNotNull(
+            assertIs<Incoming.State>(
+                Messages.read("""{"type":"state","music":{"running":true,"allowed":true,"player":"playing"},"track":{"title":"t","artist":"a","album":"b","artwork":"track-4102"$more}}"""),
+            ).state.track,
+        )
+        assertEquals(true, track(""","favorite":true""").favorite)
+        assertEquals(false, track(""","favorite":false""").favorite)
+        // A helper built before the star leaves it out, and so does one whose Music did not say. That is not taken for no favorite.
+        assertNull(track("").favorite)
+        // A word where true or false belongs is not read as either.
+        assertNull(track(""","favorite":"true"""").favorite)
+        assertEquals("track-4102", track(""","favorite":"true"""").artwork)
     }
 }

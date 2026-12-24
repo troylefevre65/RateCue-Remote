@@ -41,6 +41,13 @@ import org.ratecue.remote.core.TransportAction
  * setting has. The picture swept to the left goes on to the next track, and swept to the right
  * goes to the one before. The ground behind it all takes its color from the picture.
  *
+ * A tap on the picture takes the transport away and puts the accessory functions in its place,
+ * and another tap brings the transport back. The owner asked for that on Dec 24, 2026, so that
+ * the star takes no room from the controls. The star is the first of those functions: whether
+ * the track is a favorite in Music, as the helper last read it. A tap on it asks the helper to
+ * mark the track or to take the mark off, which is the one thing the app changes in the
+ * listener's library. The star is filled when the helper's state says that Music's mark is.
+ *
  * It is the screen the app starts on, with the library to its left. It also comes over an album
  * or one of the library's lists when the bar at their foot is tapped, and its way back then leads
  * to that screen, which is as the listener left it.
@@ -67,6 +74,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var next: ImageButton
     private lateinit var shuffleMark: ImageButton
     private lateinit var repeatMark: ImageButton
+    private lateinit var transport: View
+    private lateinit var accessories: View
+    private lateinit var star: ImageButton
+    private lateinit var starWords: TextView
     private lateinit var format: TextView
     private lateinit var formatDetails: View
     private lateinit var formatCertainty: TextView
@@ -85,6 +96,12 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
     /** What the picture's view was last given: a picture, the mark for there being none, or nothing. */
     private var pictureGiven: Any? = Unit
+
+    /** The person tapped the picture for the accessory functions, and has not tapped it again. */
+    private var accessoriesAsked = false
+
+    /** Which of the two the foot of the screen has now: the accessory functions, or the transport. */
+    private var accessoriesShown = false
 
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
@@ -131,6 +148,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         notices = findViewById(R.id.notices)
         shuffleMark = findViewById(R.id.shuffle)
         repeatMark = findViewById(R.id.repeat)
+        transport = findViewById(R.id.transport)
+        accessories = findViewById(R.id.accessories)
+        star = findViewById(R.id.star)
+        starWords = findViewById(R.id.star_words)
         findViewById<View>(R.id.screen).background = ground
         paint(color(R.attr.remoteBackground))
 
@@ -163,6 +184,14 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
         (artwork as? ArtworkView)?.onSwept = ::swept
+        // A tap on the picture changes what the foot of the screen offers, and another changes it back.
+        accessoriesAsked = savedInstanceState?.getBoolean(ACCESSORIES) == true
+        artwork.setOnClickListener {
+            accessoriesAsked = !accessoriesAsked
+            changed()
+        }
+        // The star is asked for as what it is not now. One the helper has not said is not shown, and so is not tapped.
+        star.setOnClickListener { controller.state?.track?.favorite?.let { controller.favorite(!it) } }
         play.setOnClickListener {
             // Play or pause is said outright, by what the screen shows. A toggle sent twice, or
             // sent on an old state, would undo itself.
@@ -192,6 +221,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(DETAILS, detailsAsked)
+        outState.putBoolean(ACCESSORIES, accessoriesAsked)
     }
 
     override fun onStart() {
@@ -213,6 +243,9 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         ticking = null
         // The ground is left at the color it was on its way to, and not part of the way there.
         grounding?.end()
+        // The transport is what the screen has when it is come back to: after another screen, and
+        // after the phone has slept. A phone that is turned keeps what it had.
+        if (!isChangingConfigurations) accessoriesAsked = false
         controller.unwatch(this)
         controller.hidden()
     }
@@ -302,6 +335,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if (isPlaying) R.string.pause else R.string.play)
         modes(state, canAct)
+        accessories(state, canAct)
 
         title.text = track?.title.orEmpty()
         byline.text = track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty()
@@ -328,10 +362,13 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             }
             backdrop(picture)
         }
-        artwork.contentDescription = when (picture) {
+        val pictured = when (picture) {
             null -> null
             is Bitmap -> getString(R.string.artwork)
             else -> getString(R.string.artwork_none)
+        }
+        artwork.contentDescription = pictured?.let {
+            getString(if (accessoriesShown) R.string.artwork_tap_for_controls else R.string.artwork_tap_for_more, it)
         }
         // The picture draws back a little while its track does not play.
         val drawnBack = track != null && !isPlaying
@@ -368,6 +405,49 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                 else -> R.string.repeat_off
             },
         )
+    }
+
+    /**
+     * The foot of the screen: the transport, or the accessory functions after a tap on the
+     * picture. With no track there is no picture to tap, and the transport is there.
+     *
+     * The star is as the helper last said Music has it, and not as it was tapped. While the
+     * helper is asked it cannot be tapped again. A track the helper says nothing of has no star,
+     * and words in its place: Music did not say, or the helper was built before the star.
+     */
+    private fun accessories(state: RemoteState?, canAct: Boolean) {
+        val track = state?.track
+        val shown = accessoriesAsked && track != null
+        if (shown != accessoriesShown) {
+            accessoriesShown = shown
+            val coming = if (shown) accessories else transport
+            val going = if (shown) transport else accessories
+            going.animate().cancel()
+            going.visibility = View.INVISIBLE
+            coming.alpha = 0f
+            coming.visibility = View.VISIBLE
+            coming.animate().alpha(1f).setDuration(SWAP_TAKES).start()
+        }
+
+        val favorite = track?.favorite
+        val asked = controller.starAsked
+        star.visibility = if (favorite == null) View.GONE else View.VISIBLE
+        star.setImageResource(if (favorite == true) R.drawable.ic_star else R.drawable.ic_star_outline)
+        star.imageTintList = ColorStateList.valueOf(color(if (favorite == true) R.attr.remoteAccent else R.attr.remoteTextDim))
+        star.contentDescription = getString(if (favorite == true) R.string.star_on else R.string.star_off)
+        // The helper is told which track by the name of its picture, so a track with no such name cannot be marked.
+        val canMark = canAct && !asked && track?.artwork != null
+        star.isEnabled = canMark
+        star.alpha = if (canMark) 1f else 0.35f
+        starWords.setText(
+            when {
+                favorite == null -> R.string.star_words_none
+                asked -> R.string.star_words_asked
+                favorite -> R.string.star_words_on
+                else -> R.string.star_words_off
+            },
+        )
+        starWords.setTextColor(color(if (favorite == true && !asked) R.attr.remoteAccent else R.attr.remoteTextDim))
     }
 
     private fun mode(mark: ImageButton, said: Boolean, on: Boolean, canAct: Boolean) {
@@ -552,6 +632,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         const val OVER = "over"
 
         private const val DETAILS = "details"
+        private const val ACCESSORIES = "accessories"
+
+        /** How long the transport or the accessory functions take to come into the other's place. */
+        private const val SWAP_TAKES = 160L
         private const val POSITION_STEPS = 1_000
         private const val TICK_EVERY = 500L
 

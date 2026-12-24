@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.ImageView
 import android.widget.TextView
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
@@ -22,10 +23,17 @@ import org.ratecue.remote.core.Says
  *
  * The lines may come in groups, each under a heading: what a search of the library found is so
  * shown, as artists, albums and songs. A group with no lines has no heading either.
+ *
+ * A list in which a line names its cover has a place for a picture on every line, so that the
+ * words stand in one column. `covers` puts the pictures in. An album's tracks have none: they
+ * share one cover, which the album's screen shows once.
  */
-class EntryAdapter(private val context: Context, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
+class EntryAdapter(private val context: Context, private val covers: Covers? = null, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
     private class Row(view: View) {
         val number: TextView = view.findViewById(R.id.row_number)
+
+        /** The cover is cut to the round corners of its place. */
+        val picture: ImageView = view.findViewById<ImageView>(R.id.row_picture).apply { clipToOutline = true }
         val title: TextView = view.findViewById(R.id.row_title)
         val under: TextView = view.findViewById(R.id.row_under)
         val beside: TextView = view.findViewById(R.id.row_beside)
@@ -55,6 +63,9 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
     private var discs = false
     private var playing: RemoteState.Track? = null
 
+    /** True for a list in which some line names its cover, and which is not an album's tracks. */
+    private var pictured = false
+
     /**
      * Shows these lines. `ofAlbumBy` is the album's artist when they are an album's tracks, and
      * `discs` is true when that album has more than one disc. `playing` is the track Music has,
@@ -82,6 +93,7 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
         this.ofAlbumBy = ofAlbumBy
         this.discs = discs
         this.playing = playing
+        this.pictured = covers != null && ofAlbumBy == null && entries.any { it.artwork != null }
         notifyDataSetChanged()
     }
 
@@ -125,6 +137,9 @@ class EntryAdapter(private val context: Context, private val more: ((Entry) -> U
             else -> number.toString()
         }
         row.number.visibility = if (albumArtist != null) View.VISIBLE else View.GONE
+
+        row.picture.visibility = if (pictured) View.VISIBLE else View.GONE
+        covers?.show(row.picture, entry.artwork.takeIf { pictured })
 
         val why = Says.unplayable(entry)
         // A track Music goes past in a list says so where its artist would be, and is dimmed with what is not to be tapped.

@@ -11,6 +11,8 @@ import android.net.NetworkRequest
 import android.util.Base64
 import android.util.Log
 import org.ratecue.remote.core.AlbumListing
+import org.ratecue.remote.core.ChosenCovers
+import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -46,6 +48,8 @@ import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
 import org.ratecue.remote.link.Endpoint
 import org.ratecue.remote.link.HelperLine
+import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * What every screen shows: the pairing, the connection to the helper, the state it last sent, the
@@ -173,6 +177,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     private var whereabouts: Whereabouts? = pairing?.let { Whereabouts(it.certificate, it.host, it.port) }
     private val line = HelperLine(::endpoint, timer::post)
+    /** The covers of a list's lines, which the helper names and gives by name. The screens that show lists put them in. */
+    val covers = Covers(context, timer, { link is Link.Connected }, ::askForCover).also { it.of(pairing?.certificate?.hex) }
+
     private val session = Session(line, timer, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", this)
 
     var link: Link = Link.Idle
@@ -203,6 +210,29 @@ class Controller(private val context: Context) : Session.Listener {
     private var leaving: Timer.Pending? = null
     private var unsaying: Timer.Pending? = null
     private val pictures = PictureWatch(timer, ::askForPicture)
+
+    /**
+     * Where [chosen] is kept on the phone, with the helper it is of in the first line. It is in the
+     * app's cache, which Android may empty: a track is then asked about by its own name.
+     */
+    private val chosenFile = File(context.cacheDir, "chosen")
+
+    /** Writes [chosenFile], off the screen's thread and one writing at a time. */
+    private val keeper = Executors.newSingleThreadExecutor { work -> Thread(work, "chosen").apply { isDaemon = true } }
+
+    /** The covers of the songs chosen from Apple Music's lines, by which their pictures are asked for when they play. */
+    private val chosen = ChosenCovers().also { kept ->
+        try {
+            val helper = pairing?.certificate?.hex?.take(HELPER_MARK)
+            val text = chosenFile.takeIf { it.isFile && it.length() < MOST_CHOSEN_KEPT }?.readText()
+            if (helper != null && text != null && text.substringBefore('\n') == helper) kept.read(text.substringAfter('\n', ""))
+        } catch (_: Exception) {
+            // What cannot be read is done without.
+        }
+    }
+
+    /** The track whose picture was last asked about, and the track's own name for it, which the log gives. */
+    private var pictured: Pair<PictureWatch.Of, String?>? = null
 
     /**
      * The picture last shown. [PictureWatch] says when its track is back, or another track of its
@@ -348,6 +378,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** The same of Music's repeat. It begins as what no state says, so that the first state is noted whatever it has. */
     private var notedRepeat: String? = "not noted yet"
 
+    /** The same of the star: the track's picture name with how its mark stood. */
+    private var notedStar: String? = null
+
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             // The Wi-Fi is back: look for the helper now, and not when the next try comes due.
@@ -401,6 +434,8 @@ class Controller(private val context: Context) : Session.Listener {
     fun keep(made: Vault.Pairing): Boolean {
         if (!vault.keep(made)) return false
         pairing = made
+        covers.of(made.certificate.hex)
+        forgetTheChosen()
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
         // What was found at another helper is not this one's to play.
         putAwayTheLibrary()
@@ -414,6 +449,8 @@ class Controller(private val context: Context) : Session.Listener {
         session.stop()
         vault.forget()
         pairing = null
+        covers.of(null)
+        forgetTheChosen()
         whereabouts = null
         address = null
         putAwayTheLibrary()
@@ -440,6 +477,47 @@ class Controller(private val context: Context) : Session.Listener {
     fun repeat(mode: MusicRepeat) {
         note { "music: asking for repeat ${mode.wire}" }
         ask(Request.Repeat(mode))
+    }
+
+    /** True from a tap on the star until the helper has answered it. The star is not tapped again meanwhile. */
+    var starAsked = false
+        private set
+
+    /**
+     * Marks the track that plays as a favorite in Music, or takes the mark off. It is the one
+     * thing the app changes in the listener's library. The helper is told which track by the name
+     * of its picture, as the state gave it, and marks nothing when Music has gone on to another.
+     *
+     * Nothing on the screen changes at the answer: the star is filled when the helper's state says
+     * that Music's mark is. What the helper refuses is said in its own words.
+     */
+    fun favorite(on: Boolean) {
+        val ref = state?.track?.artwork ?: return
+        if (starAsked) return
+        starAsked = true
+        // The log has the picture's name, as for a picture, and no name of the track.
+        note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
+        val began = timer.tick()
+        session.request(Request.Favorite(ref, on)) { outcome ->
+            starAsked = false
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> "taken"
+                    is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                }
+                "star: $came, after ${timer.tick() - began} ms"
+            }
+            when (outcome) {
+                is Outcome.Done -> Unit
+                // The star is shown only for a helper that says it, so this is a helper that was replaced by an older one.
+                is Outcome.Refused -> say(if (outcome.error.unknownRequest) "The helper on the Mac does not have the star. Nothing was changed." else outcome.error.message)
+                // A request that got no answer may have been taken. The state says how the mark stands.
+                is Outcome.Lost -> if (outcome.connected) say("The helper did not answer. The star is as the helper last read it.")
+            }
+            tell()
+        }
+        tell()
     }
 
     /** Where the playing track is now, worked out from when the helper read it. */
@@ -575,7 +653,9 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun play(entry: Entry) {
         if (entry.kind != EntryKind.Song && entry.kind != EntryKind.Playlist) return
-        if (entry.playable) choose(Says.named(entry), entry.item)
+        if (!entry.playable) return
+        chose(listOf(entry))
+        choose(Says.named(entry), entry.item)
     }
 
     /**
@@ -596,6 +676,8 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun playNext(entry: Entry) {
         if (!entry.canPlayNext) return
+        // Music gives a track put next the cover of what played as it was put in. The line's own cover is kept for it.
+        chose(listOf(entry))
         val choice = nexts.next(Says.named(entry))
         val id = session.request(Request.PlayNext(entry.item)) {
             note { "choice: playNext, ${answer(it)}" }
@@ -766,7 +848,38 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** Plays an album from its first track. */
-    fun play(album: AlbumListing) = choose(album.title, album.item)
+    fun play(album: AlbumListing) {
+        chose(album.tracks)
+        choose(album.title, album.item)
+    }
+
+    /**
+     * These lines were chosen to play or to go next. The covers the songs among them name are
+     * kept, in memory and on the phone, for when the songs play.
+     */
+    private fun chose(lines: List<Entry>) {
+        if (!chosen.chose(lines)) return
+        val helper = pairing?.certificate?.hex?.take(HELPER_MARK) ?: return
+        val text = helper + "\n" + chosen.written()
+        val file = chosenFile
+        keeper.execute {
+            // Whole or not at all: a file cut short would be read as far as it goes.
+            try {
+                val part = File(file.path + ".part")
+                part.writeText(text)
+                if (!part.renameTo(file)) part.delete()
+            } catch (_: Exception) {
+                // It is still in memory, and is written again with the next choice.
+            }
+        }
+    }
+
+    /** The pairing is another, or there is none: what was chosen at the last helper is not kept. */
+    private fun forgetTheChosen() {
+        chosen.forget()
+        val file = chosenFile
+        keeper.execute { file.delete() }
+    }
 
     /** Puts away what is said of the last choice, and of the last track asked to play next, once each has ended. */
     fun putAway() {
@@ -1136,6 +1249,7 @@ class Controller(private val context: Context) : Session.Listener {
             }
             note { "link: the helper's version is ${link.helperVersion.ifBlank { "not said" }}, its commit ${link.helperCommit ?: "not said"}" }
             pictures.anew()
+            covers.anew()
             // The address that answered as the helper is the one to start from next time.
             val reached = whereabouts?.reached()
             val paired = pairing
@@ -1180,6 +1294,12 @@ class Controller(private val context: Context) : Session.Listener {
             // Music was not read, or the helper was built before its state said it.
             Log.d(TAG, "music: " + (state.music.repeat?.let { "the helper says Music's repeat is ${it.wire}" } ?: "the helper does not say how Music's repeat stands"))
         }
+        // The star, for each track and each time its mark changes. The track is named by its picture.
+        val starred = state?.track?.let { "${it.artwork}: " + (it.favorite?.let { on -> if (on) "the helper says the track is a favorite" else "the helper says the track is not a favorite" } ?: "the helper does not say whether the track is a favorite") }
+        if (chatty && starred != notedStar) {
+            notedStar = starred
+            if (starred != null) Log.d(TAG, "star: $starred")
+        }
         picture()
         if (!had && hasMusic(state)) musicIsBack()
         tell()
@@ -1188,7 +1308,11 @@ class Controller(private val context: Context) : Session.Listener {
     /** Has the playing track's picture asked for when the track has changed. The old one is not shown for the new track. */
     private fun picture() {
         val track = state?.track
-        val of = track?.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) }
+        // A track chosen from a line of Apple Music is asked about by that line's cover. Under
+        // its own name the helper may give Music's picture, which for a track put next is another's.
+        val cover = track?.let { chosen.of(it.title, it.artist, it.album) }
+        val of = track?.let { playing -> (cover ?: playing.artwork)?.let { PictureWatch.Of(it, playing.title, playing.artist, playing.album) } }
+        pictured = of?.let { it to track.artwork }
         val then = pictures.track(of)
         when (then) {
             PictureWatch.Then.STAYS -> return
@@ -1202,13 +1326,22 @@ class Controller(private val context: Context) : Session.Listener {
             val from = if (track?.fromCatalog == true) "from the catalog" else "not from the catalog"
             when {
                 of != null && then == PictureWatch.Then.RETURNS ->
-                    "picture: the track is ${of.ref}, $from, words ${of.copy(ref = "").hashCode()}, and the picture last shown is its own or its album's"
-                of != null -> "picture: the track is now ${of.ref}, $from, words ${of.copy(ref = "").hashCode()}"
+                    "picture: the track is ${named(of)}, $from, words ${of.copy(ref = "").hashCode()}, and the picture last shown is its own or its album's"
+                of != null -> "picture: the track is now ${named(of)}, $from, words ${of.copy(ref = "").hashCode()}"
                 now == null -> "picture: no state, and so no track"
                 now.track != null -> "picture: the track has no name for its picture"
                 else -> "picture: the state has no track. Music running ${now.music.running}, allowed ${now.music.allowed}, ${now.music.player}"
             }
         }
+    }
+
+    /**
+     * How the log names what a picture is asked for: by the track's own name, and with the cover
+     * of the line it was chosen from when the picture is asked for by that.
+     */
+    private fun named(of: PictureWatch.Of): String {
+        val own = pictured?.takeIf { it.first == of }?.second
+        return if (own == null || own == of.ref) of.ref else "$own, by its line's ${of.ref}"
     }
 
     /** Asks the helper for a picture. [PictureWatch] says when to, and whether what comes is shown. */
@@ -1230,13 +1363,45 @@ class Controller(private val context: Context) : Session.Listener {
                     is Outcome.Refused -> "refused, \"${outcome.error.message}\""
                     is Outcome.Lost -> "no answer"
                 }
-                "picture: ${of.ref}, asking ${asking.attempt + 1}: $came. ${if (show) "Shown." else "Not shown."}"
+                "picture: ${named(of)}, asking ${asking.attempt + 1}: $came. ${if (show) "Shown." else "Not shown."}"
             }
             if (show) {
                 artwork = picture
                 lastPicture = picture
                 tell()
             }
+        }
+    }
+
+    /**
+     * Asks the helper for the cover of a list's line, by the name the line gave. [CoverWatch] says
+     * when to. The log has how many bytes came and how long it took, and the name, which is the
+     * helper's and not a title.
+     */
+    private fun askForCover(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came) -> Unit) {
+        val began = timer.tick()
+        session.request(Request.Artwork(of.name, of.size)) { outcome ->
+            val bytes = try {
+                (outcome as? Outcome.Done)?.reply?.artworkData?.let { Base64.decode(it, Base64.DEFAULT) }
+            } catch (_: Exception) {
+                null
+            }
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> if (bytes == null) "nothing that is a picture" else "${bytes.size} bytes"
+                    is Outcome.Refused -> "refused, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                }
+                "cover: ${of.name} at ${of.size}: $came, after ${timer.tick() - began} ms"
+            }
+            answered(
+                bytes,
+                when {
+                    bytes != null -> CoverWatch.Came.PICTURE
+                    outcome is Outcome.Lost -> CoverWatch.Came.LOST
+                    else -> CoverWatch.Came.NONE
+                },
+            )
         }
     }
 
@@ -1259,6 +1424,12 @@ class Controller(private val context: Context) : Session.Listener {
 
         /** How many results a search is asked for: the most the helper gives. */
         const val MOST_RESULTS = 50
+
+        /** How much of the helper's certificate says whose the chosen covers are, as it does for the covers of the lists. */
+        const val HELPER_MARK = 16
+
+        /** A file of chosen covers larger than this is not one the app wrote: two hundred songs are some 20 KB. */
+        const val MOST_CHOSEN_KEPT = 256 * 1024L
 
         /** What the library is searched for, each by a request of its own. The songs are the first, and their answer is the search's. */
         private val LIBRARY_KINDS = listOf(SearchKind.Songs, SearchKind.Albums, SearchKind.Artists)

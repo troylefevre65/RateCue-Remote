@@ -1,44 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The transport: three plain marks, each in a large place to tap, far apart. -->
+<!-- The foot of Now Playing. It has the transport: three plain marks, each in a large place to
+     tap, far apart. A tap on the track's picture puts the accessory functions in the transport's
+     place, in the same room, so that nothing else on the screen moves, and another tap brings
+     the transport back. The star is the first of them: whether the track is a favorite in
+     Music, as the helper last read it. A tap on it asks the helper to mark the track or to take
+     the mark off, and the star changes when the helper says that Music's mark has. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content">
 
-        <ImageButton
-            android:id="@+id/back"
-            android:layout_width="@dimen/transport_side"
-            android:layout_height="@dimen/transport_side"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:padding="@dimen/transport_side_padding"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_back" />
+        <LinearLayout
+            android:id="@+id/transport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/play"
-            android:layout_width="@dimen/transport_play"
-            android:layout_height="@dimen/transport_play"
-            android:layout_marginStart="@dimen/transport_gap"
-            android:layout_marginEnd="@dimen/transport_gap"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/play"
-            android:padding="@dimen/transport_play_padding"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_play" />
+            <ImageButton
+                android:id="@+id/back"
+                android:layout_width="@dimen/transport_side"
+                android:layout_height="@dimen/transport_side"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/back"
+                android:padding="@dimen/transport_side_padding"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_back" />
 
-        <ImageButton
-            android:id="@+id/next"
-            android:layout_width="@dimen/transport_side"
-            android:layout_height="@dimen/transport_side"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/next"
-            android:padding="@dimen/transport_side_padding"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_next" />
-    </LinearLayout>
+            <ImageButton
+                android:id="@+id/play"
+                android:layout_width="@dimen/transport_play"
+                android:layout_height="@dimen/transport_play"
+                android:layout_marginStart="@dimen/transport_gap"
+                android:layout_marginEnd="@dimen/transport_gap"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/play"
+                android:padding="@dimen/transport_play_padding"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_play" />
+
+            <ImageButton
+                android:id="@+id/next"
+                android:layout_width="@dimen/transport_side"
+                android:layout_height="@dimen/transport_side"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/next"
+                android:padding="@dimen/transport_side_padding"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_next" />
+        </LinearLayout>
+
+        <!-- As high as the transport, whose room it takes. -->
+        <LinearLayout
+            android:id="@+id/accessories"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="invisible">
+
+            <ImageButton
+                android:id="@+id/star"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/star_off"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_star_outline" />
+
+            <TextView
+                android:id="@+id/star_words"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:maxLines="3"
+                android:textColor="?attr/remoteTextDim"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </FrameLayout>
 </merge>
