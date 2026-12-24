@@ -2,8 +2,8 @@
 #
 # Runs the app through what a listener does with it and says of each thing whether it was seen to
 # work: the connection, a search of Apple Music and a song it found, chosen, the playlists, a
-# playlist shuffled, a track that ends going on to another, a track put next, a playlist played in
-# its own order, and the transport.
+# playlist shuffled, a track that ends going on to another, a playlist played in its own order, a
+# track put next, and the transport.
 #
 #   remote-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   remote-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -23,7 +23,7 @@ param(
     # own words, which can name what was chosen, so this is outside the repository unless it is given.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-remote-check"),
     # Which checks to run, by their short names: connects, search, search-play, playlists, playlist,
-    # shuffle, goes-on, play-next, in-order, transport. All of them when none is given.
+    # shuffle, goes-on, in-order, play-next, transport. All of them when none is given.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
@@ -617,35 +617,7 @@ try {
         else { Add-Result "goes-on" "FAIL" "track $($came.Count + 1) was sent to its end, and the bar named no other track in $($moves[-1].Seconds) s: it played again, or Music stopped" }
     }
 
-    # 8. Play next.
-    if (Wanted "play-next") {
-        $script:changed = $true
-        if ((Get-Front) -ne "BrowseActivity") { throw "STOP: the playlist is not in front." }
-        $bar = Read-Bar
-        $rows = @(Get-Rows (Get-Xml) | Where-Object { -not $_.Opens -and $_.Whole -and $_.Enabled -and $_.More })
-        $pick = $rows | Where-Object { $_.Title -ne $bar.Title } | Select-Object -Last 1
-        if (-not $pick) { Add-Result "play-next" "SKIP" "no other track on the screen to put next" }
-        else {
-            Send-Tap $pick.More "BrowseActivity" 1.5
-            $next = Find-Id (Get-Xml) "song_next"
-            if (-not $next) { Add-Result "play-next" "FAIL" "the ways to play a song did not open" }
-            else {
-                $since = Get-Stamp
-                Send-Tap (Get-Box $next) $null 0.5
-                $choice = Wait-Choice $since "playNext" 30
-                if ($choice.Answer -ne "accepted") { Add-Result "play-next" "FAIL" "the helper's answer: $($choice.Answer)" }
-                else {
-                    Start-Sleep -Seconds 5
-                    $move = Send-ToTheEnd "BrowseActivity"
-                    if (-not $move.After) { Add-Result "play-next" "FAIL" "accepted, and when the track was sent to its end the bar named no other in $($move.Seconds) s" }
-                    elseif ($move.After -eq $pick.Title) { Add-Result "play-next" "PASS" "accepted, and the track put next was the one that came when the track ended" }
-                    else { Add-Result "play-next" "FAIL" "accepted, and a different track came when the track ended" }
-                }
-            }
-        }
-    }
-
-    # 9. A plain Play: the playlist's own order, and shuffle off again.
+    # 8. A plain Play: the playlist's own order, and shuffle off again.
     if (Wanted "in-order") {
         $script:changed = $true
         if ((Get-Front) -ne "BrowseActivity") { throw "STOP: the playlist is not in front." }
@@ -672,6 +644,48 @@ try {
                 if ($word -eq "on") { $said += "the helper still says that Music's shuffle is on" }
                 if ($said.Count -eq 0) { Add-Result "in-order" "PASS" "it began at the first track, went on to the second by itself, and the helper $(if ($word) { "says Music's shuffle is off" } else { "has not said how Music's shuffle stands" })" }
                 else { Add-Result "in-order" "FAIL" ($said -join "; ") }
+            }
+        }
+    }
+
+    # 9. Play next. It comes after the plain Play, when Music goes through the playlist in an order,
+    # and a track above the playing one is put next: Music would not have gone on to that one by
+    # itself. On Dec 23, 2026 this check passed on the phone with the last track of the screen put
+    # next, which Music may have been going on to anyway.
+    if (Wanted "play-next") {
+        $script:changed = $true
+        if ((Get-Front) -ne "BrowseActivity") { throw "STOP: the playlist is not in front." }
+        $bar = Read-Bar
+        $rows = @(Get-Rows (Get-Xml) | Where-Object { -not $_.Opens -and $_.Whole -and $_.Enabled -and $_.More })
+        $at = Get-Place $bar.Title $rows
+        $pick = $null
+        $how = "a track above the playing one"
+        if ($at -and $at -gt 1) { $pick = $rows[0..($at - 2)] | Where-Object { $_.Title -ne $bar.Title } | Select-Object -Last 1 }
+        if (-not $pick) {
+            # The playing track is the first on the screen, or is not on it. Then a track that is not the line after it.
+            $pick = $rows | Where-Object { $_.Title -ne $bar.Title -and (-not $at -or (Get-Place $_.Title $rows) -gt $at + 1) } | Select-Object -Last 1
+            $how = if ($at) { "a track two lines or more below the playing one" } else { "a track of the first screen, with the playing one not on it" }
+        }
+        if (-not $pick) { Add-Result "play-next" "SKIP" "no track on the screen to put next that Music would not go on to anyway" }
+        else {
+            $place = Get-Place $pick.Title $rows
+            $playing = if ($at) { "track $at" } else { "a track beyond the first screen" }
+            Send-Tap $pick.More "BrowseActivity" 1.5
+            $next = Find-Id (Get-Xml) "song_next"
+            if (-not $next) { Add-Result "play-next" "FAIL" "the ways to play a song did not open" }
+            else {
+                $since = Get-Stamp
+                Send-Tap (Get-Box $next) $null 0.5
+                $choice = Wait-Choice $since "playNext" 30
+                if ($choice.Answer -ne "accepted") { Add-Result "play-next" "FAIL" "the helper's answer: $($choice.Answer)" }
+                else {
+                    Start-Sleep -Seconds 5
+                    $move = Send-ToTheEnd "BrowseActivity"
+                    $came = if ($move.After) { Get-Place $move.After $rows }
+                    if (-not $move.After) { Add-Result "play-next" "FAIL" "$how, track $place, was put next while $playing played, and the helper took it. When the playing track was sent to its end the bar named no other in $($move.Seconds) s" }
+                    elseif ($move.After -eq $pick.Title) { Add-Result "play-next" "PASS" "$how, track $place, was put next while $playing played. The helper took it, and it was the one that came when the playing track ended" }
+                    else { Add-Result "play-next" "FAIL" "$how, track $place, was put next while $playing played, and the helper took it. When the playing track ended, $(if ($came) { "track $came" } else { "a track that is not on the first screen" }) came" }
+                }
             }
         }
     }
