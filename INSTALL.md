@@ -2,18 +2,38 @@
 
 **For the Mac that plays the music**
 
-This installs the helper on the Hi-Fi Mac, so that it starts by itself and a paired remote can reach it. It is written on Dec 21, 2026, for version 0.2.0. **On Dec 22 it was followed on the Hi-Fi Mac,** with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. Step 4 now says when each question comes, which is where the day differed from what was written. [The plan](PLAN.md#m3-the-network) has the record. The helper has been updated there many times since. Removing has not been tried, nor a login after the install: say what happens where they differ.
+RateCue Remote has two halves. This page is for the helper, the Mac's half: a small program beside Music that starts by itself and that a paired remote reaches over the home network. The other half is the app on an Android phone, and [its own page](Android/INSTALL.md) has that. `remotectl` on another Mac is a remote too.
 
-**There are two ways to it.** A Mac that only runs the helper takes one that was published for it, signed with a Developer ID and notarized by Apple: one command, with nothing built there, under [A helper published for this Mac](#3-install-it) in step 3. That is how the Hi-Fi Mac has its helper since Dec 23, 2026, and steps 1 and 2 are then passed over but for the `git clone`. A Mac that builds its own follows the steps in order.
+## The short way
 
-The handset app is [being built](Android/README.md), runs on the owner's phone, and pairs as step 5 says. `remotectl` on another Mac is a remote too.
+On the Mac that plays the music, open Terminal, which is in the Utilities folder of Applications, and run:
+
+```sh
+curl -L https://github.com/troylefevre65/RateCue-Remote/archive/refs/heads/main.tar.gz | tar xz
+cd RateCue-Remote-main
+sh Packaging/install-release.sh
+```
+
+This takes the newest released helper, checks that Apple has notarized it, and installs it for your account alone. It needs no GitHub account and no developer tools, and an administrator only where the Mac's firewall is on, for one of macOS's questions. It ends by bringing up what macOS asks and by saying what is left, so stay at the Mac until it has ended: [step 4](#4-allow-what-macos-asks) has each question. Then [pair a remote](#5-pair-a-remote). Keep the folder, since [removing the helper](#removing) is done from it.
+
+The steps further down are for whoever builds the helper. Step 3 also says what the short way does.
+
+**What has been tried.** On Dec 22, 2026 this page was followed on the project's own Hi-Fi Mac, with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. [The plan](PLAN.md#m3-the-network) has the record. That Mac has had released helpers since Dec 23, and has been updated many times. Not tried: any Mac but the project's own two, removing the helper, and a login after the install. Say what happens where they differ.
 
 ## What you need
 
-- macOS 15 or later, with Music, on the Mac that plays.
-- The account that runs Music. The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
-- Swift, to build it: Xcode or Apple's Command Line Tools. For a published helper, `gh` in its place: the GitHub command line, signed in to a GitHub account. The repository is public, and `gh` still asks for an account before it downloads.
-- RateCue, for the format. Without it the remote still controls Music and shows no format.
+- **A Mac with Apple silicon,** for a released helper, which is built for no other. A Mac with an Intel processor would have to [build its own](#2-build-the-app), and nobody has tried that.
+- **macOS 15 or later, with Music.** The helper has run with macOS 27.3 and 27.3.1. Nothing older has been tried.
+- **The account that runs Music.** The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
+- **RateCue, for the format.** Without it the remote still controls Music and shows no format.
+- **Only to build the helper:** Swift, from Xcode or Apple's Command Line Tools, and `git`.
+
+What may be different on your Mac:
+
+- **Playing what a search finds takes an Apple Music subscription,** in Music on that Mac. The search and the covers take no account.
+- **The helper searches the United States store,** and what it hands Music is of that store. With an account of another country, an album may be missing or not play. That has not been tried, and the installer cannot name another store yet.
+- **Play Next needs Music in English,** because the helper finds it in Music's own menu by that name. In another language the remote says that it was not found there. The rest does not go by Music's menus, and has not been tried in another language.
+- **Apple Music's Home comes on no Mac yet.** Apple does not know the helper, and the remote says so. A search needs none of it. [Apple Music, for Home](#apple-music-for-home) has more.
 
 ## 1. Get it and check it
 
@@ -62,7 +82,7 @@ sh Packaging/install-release.sh --dry-run    # downloads and checks, and install
 sh Packaging/install-release.sh
 ```
 
-It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does, ending in the setup unless `--no-setup` is given. The copy it unpacked into `dist/` is removed after, whether the install went through or not, so that the Mac is left with the one helper. It needs `gh`, the GitHub command line, signed in to a GitHub account.
+It takes the newest release of this repository whose tag begins `helper-`, or the one named. It checks the archive against its checksum, the app's signature, and that Gatekeeper takes it as notarized, and then goes on as `install.sh` does, ending in the setup unless `--no-setup` is given. The copy it unpacked into `dist/` is removed after, whether the install went through or not, so that the Mac is left with the one helper. On a Mac with an Intel processor, or with a macOS before 15, it says so and installs nothing. Since Dec 25, 2026 it takes no GitHub account. Before that it asked GitHub through `gh`, the GitHub command line, which wants one.
 
 **Each release has a number of its own,** since Dec 24, 2026: the next after the release before it, 0.3.0 the first. Nothing is edited for it: `publish-helper.sh` works the number out and the build writes it into the app, with the build's number, which is how many commits led to the one it was built from. `helper status` says all three, as "Version 0.3.1 (build 181), built from …", and `status --json` gives them as `version`, `build` and `commit`. Every helper released before that day says 0.2.0.
 
@@ -177,7 +197,7 @@ helper updates --now    # look now
 
 A remote says the same in its Settings. Neither installs anything.
 
-A published helper:
+A released helper, in a folder made by [the short way](#the-short-way): run the three commands again, where they were run before. In a clone:
 
 ```sh
 git pull

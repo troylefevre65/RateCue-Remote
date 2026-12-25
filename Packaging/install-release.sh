@@ -3,9 +3,10 @@
 # Usage: sh Packaging/install-release.sh [<tag>] [--dry-run] [--no-setup] [--again]
 #
 # Installs a helper that was built, signed and notarized on another Mac and published as a release of
-# this repository. Nothing is built here. With no tag it takes the newest release whose tag begins
-# "helper-". It needs gh, the GitHub command line, signed in to a GitHub account: gh asks for one
-# before it downloads, also from a public repository.
+# this project. Nothing is built here. With no tag it takes the newest release whose tag begins
+# "helper-". It needs a Mac with Apple silicon, which is what a released helper is built for, and
+# macOS 15 or later. It uses nothing that such a Mac does not have: no developer tools, and no GitHub
+# account, since GitHub gives a public project's releases to anybody.
 #
 # It downloads the archive and its checksum into a folder of its own, checks the one against the
 # other, checks the app's signature and that Gatekeeper takes it as notarized, puts it in dist/, and
@@ -16,6 +17,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+repository=troylefevre65/RateCue-Remote
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -36,12 +38,24 @@ for argument in "$@"; do
     esac
 done
 
-command -v gh > /dev/null 2>&1 || fail 'gh, the GitHub command line, is not on the PATH. The release is downloaded with it.'
+[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ] \
+    || fail 'A released helper is built for Macs with Apple silicon, and this Mac has an Intel processor. Nothing installed.'
+macos=$(sw_vers -productVersion)
+[ "${macos%%.*}" -ge 15 ] || fail "The helper needs macOS 15 or later, and this Mac has $macos. Nothing installed."
+
 if [ -z "$tag" ]; then
-    tag=$(gh release list --limit 50 --json tagName,createdAt \
-        --jq '[.[] | select(.tagName | startswith("helper-"))] | sort_by(.createdAt) | last | .tagName // empty')
-    [ -n "$tag" ] || fail 'This repository has no release whose tag begins "helper-".'
+    # GitHub's list is not in the order of the releases' days, so it is sorted here.
+    releases=$(curl -fsSL --proto '=https' "https://api.github.com/repos/$repository/releases?per_page=100") \
+        || fail 'GitHub did not give the list of releases. Nothing installed. Is this Mac on the network? GitHub also stops answering after 60 such questions in an hour.'
+    tag=$(printf '%s' "$releases" \
+        | jq -r '[.[] | select(.tag_name | startswith("helper-"))] | sort_by(.created_at) | last | .tag_name // empty')
+    [ -n "$tag" ] || fail 'This project has no release whose tag begins "helper-".'
 fi
+case "$tag" in
+    *[!0-9a-z.-]*) fail "That is no released helper's tag: $tag" ;;
+    helper-?*-?*) ;;
+    *) fail "That is no released helper's tag: $tag" ;;
+esac
 
 # A release is tagged helper-<version>-<commit>, and a helper says which commit it was built from.
 installed="$HOME/Applications/RateCue Remote Helper.app/Contents/Info.plist"
@@ -53,15 +67,17 @@ fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ratecue-remote-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-gh release download "$tag" --dir "$work" --pattern 'RateCue-Remote-Helper-*.zip' --pattern 'RateCue-Remote-Helper-*.zip.sha256'
-archive=$(find "$work" -maxdepth 1 -name 'RateCue-Remote-Helper-*.zip' | head -n 1)
-[ -n "$archive" ] || fail "The release $tag has no helper archive."
-[ -f "$archive.sha256" ] || fail "The release $tag has no checksum for its archive."
-(cd "$work" && /usr/bin/shasum -a 256 -c "$(basename "$archive").sha256" > /dev/null) \
+# publish-helper.sh names the archive after the tag, and its checksum after the archive.
+archive="RateCue-Remote-Helper-${tag#helper-}.zip"
+for file in "$archive" "$archive.sha256"; do
+    curl -fsSL --proto '=https' -o "$work/$file" "https://github.com/$repository/releases/download/$tag/$file" \
+        || fail "GitHub did not give $file, of the release $tag. Nothing installed."
+done
+(cd "$work" && /usr/bin/shasum -a 256 -c "$archive.sha256" > /dev/null) \
     || fail 'The archive does not agree with its checksum. Nothing installed.'
 
 mkdir "$work/unpacked"
-/usr/bin/ditto -x -k "$archive" "$work/unpacked"
+/usr/bin/ditto -x -k "$work/$archive" "$work/unpacked"
 app="$work/unpacked/RateCue Remote Helper.app"
 [ -x "$app/Contents/MacOS/ratecue-remote-helper" ] || fail 'The archive holds no RateCue Remote Helper.app. Nothing installed.'
 codesign --verify --deep --strict "$app" || fail 'The app in the archive does not verify. Nothing installed.'

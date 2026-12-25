@@ -1393,12 +1393,18 @@ The owner said on Dec 24, 2026 to make the repository public, and to number the 
 - **One thing changed under that Mac's test playlist.** Its places 5 and 6 are no longer tracks with no file: Music now gives one as a subscription track and one as a purchased one, both ticked. Places 2 and 4 are still not ticked. So the trial of a track with no file being refused has no track to be tried on there as it stands. Why Music's answer changed was not looked into.
 - **Not seen:** a clone made at the PC, and its first commit here.
 
-**Not done.**
+**Not done that day, and done since.**
 
-- **The installer without `gh`.** It asks GitHub through `gh`, which wants a GitHub account also for a public repository.
-- **A released app.** It is built on the PC and put on the phone over USB.
-- **RateCue's pages,** which say that RateCue Remote is not yet released.
-- **The check for updates,** decision 20, which no longer has a private repository standing before it.
+- **The installer without `gh`,** on Dec 25, 2026. `install-release.sh` asks GitHub with no account, and uses nothing that a Mac with macOS 15 does not have. It was tried that day at the development Mac in ten dry runs, with nothing on the PATH but what macOS has: the newest release, the one installed already, an older one, one that is not there, two tags that are no helper's, an archive damaged on the way, no network, and stand-ins for an Intel Mac and for macOS 14. The install that follows the checks is as it was, and was not run again.
+- **A released app,** on Dec 25, 2026: 0.1.0.
+- **RateCue's pages,** on Dec 24, 2026.
+- **The check for updates,** decision 20, in helper 0.3.4 and in the app.
+
+**For a reader who is not the owner, and not built.** [What you need](INSTALL.md#what-you-need) says each of these where such a reader looks first.
+
+- **A released helper for Intel Macs.** The released one is built for Apple silicon alone.
+- **Another country's store.** The helper takes `run --country`, and an installed helper is started without it.
+- **Play Next where Music is not in English.**
 
 ### Later
 
