@@ -20,6 +20,8 @@ The request `addToPlaylist`, and `takesTracks` on a line of `playlists`, were ad
 
 The request `updates` was added on Dec 24, 2026, at the owner's asking, with `updatesSwitch` for the helper's own Mac. The helper's tests run them against a stand-in for the place the releases are published, and one reads GitHub's own answer as it came that day. A build of the helper on the development Mac asked GitHub that afternoon and was told of the newest released helper. No handset has asked. [The check for updates](#the-check-for-updates) has them.
 
+The request `upNext` was added on Dec 25, 2026, at the owner's asking, with `musicPairing`, which it takes once for each Mac. The helper's tests run them against stand-ins. Music itself has not answered the helper yet, since no helper had been made one of its remotes when this was written. [Up Next](#up-next) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -112,7 +114,7 @@ Eight requests are answered for that token alone, because they are what the pers
 
 **A client says when it goes.** `remotectl` and the helper's own commands end a connection with a WebSocket close, and the helper's log then has "A client on this Mac left: it closed the connection." Until Dec 24, 2026 they cut the connection with nothing said, and the log had each command run at the Mac as a connection that was lost.
 
-**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home`, `stations`, `setup` and `updates` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too, with `build`, the build's number. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
+**For a program on that Mac.** The helper's own commands `status`, `handsets`, `pair`, `forget <id>`, `home`, `stations`, `up-next`, `setup` and `updates` take `--json`, and then print what they have to say as JSON, one object on a line, in place of sentences. It is how RateCue shows the helper in its menu, pairs a handset there and removes one. `hello` is answered with `commit` beside `helper` when the helper's build says which commit it is from, and `status --json` has it too, with `build`, the build's number. Every line carries `interface`, which is 1. It is raised when a field leaves or changes its meaning, and not when one is added, so a reader takes the fields it knows and passes over the rest. No line has the token or the certificate in it.
 
 | Command | Prints | Ends with |
 | --- | --- | --- |
@@ -122,7 +124,8 @@ Eight requests are answered for that token alone, because they are what the pers
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |
 | `home --json` | `home`, with `on`, `leave` and `asking`, as `homeLeave` gives them. With `--allow` Home is turned on first, and where macOS then asks, the line is printed when the person at the Mac has answered, or after five minutes with the question still up. With `--off` it is turned off first. With `--check` there is `apple` as well: `known`, from `homeCheck`, and `says`, the helper's words when Apple does not know it. | 0. With `--allow`, 2 unless Home is on and macOS lets the helper use Apple Music. With `--check`, 2 unless Apple knows the helper |
 | `stations --json` | `stations`: for each station kept at the Mac for the remotes, in the order they show them, `number`, `title` and `id`, which is Apple Music's name for the station. With `--add <link>` one is kept first, under the name given with `--name`. With `--remove <number>` one is taken off the list first. It needs no running helper. The `id` of a listener's own station stands for that listener. | 0 |
-| `setup --json` | `setup`, with `music`, which is `allowed`, `refused`, `notRunning` or `notAnswering`; `window`, true when the helper may use Music's window; `home`, unless Home was left alone with `--no-home`, with `on`, `leave`, and, once Apple was asked for Home, `apple`, true when it gave it, and `says`, the helper's words when it gave none; `handsets`, with `paired` and `connected`; and `ready`, true when nothing is left. A refusal by Apple is something left. It is printed when the command has brought up what macOS is asked for and waited for the answers. | 0 when nothing is left, 2 when something is |
+| `up-next --json` | `upNext`, with `available`, true when Music tells the helper what it plays next. It then has `tracks`, how many Music named, and otherwise `says`, the helper's words for why not. With `--pair`, when Music does not know the helper yet, first `musicPairing`, with `passcode`, `name` and `seconds`, and then the line with `upNext`, once somebody typed the passcode in Music or nobody did in time. | 0 when it is available, 2 when it is not |
+| `setup --json` | `setup`, with `music`, which is `allowed`, `refused`, `notRunning` or `notAnswering`; `window`, true when the helper may use Music's window; `upNext`, true when Music tells the helper what it plays next, and absent when that was left alone with `--no-up-next` or Music was not reached; `home`, unless Home was left alone with `--no-home`, with `on`, `leave`, and, once Apple was asked for Home, `apple`, true when it gave it, and `says`, the helper's words when it gave none; `handsets`, with `paired` and `connected`; and `ready`, true when nothing is left. A refusal by Apple is something left. It is printed when the command has brought up what macOS is asked for and waited for the answers. Where Music does not know the helper yet, a line with `musicPairing` comes before it, as from `up-next --pair`. | 0 when nothing is left, 2 when something is |
 | `updates --json` | `updates`, with `on`, whether the check is turned on at the Mac. When it is on, also `helper`, `app` and `lookedAt`, as the reply to `updates` gives them, or `says`, the helper's words when the releases could not be looked at. With `--now` the helper looks now. With `--off` and `--on` the check is turned off or on first. | 0, and 2 when the check is on and the releases could not be looked at |
 | Any of them, when it fails | `error`, in the words a person would have been given. | 1 |
 
@@ -151,6 +154,8 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `favorite` | `ref`, the `artwork` the state gives for the track that plays; `on`, true or false | | Marks the track that plays as a favourite of the listener's, or takes the mark off. It changes the listener's library. What plays goes on. [The star](#the-star) has the rest. |
 | `addToPlaylist` | `ref`, the `artwork` the state gives for the track that plays; `playlist`, a reference from `playlists` | | Adds the track that plays to one of the listener's playlists. It changes the listener's library. What plays goes on. [Add to a playlist](#add-to-a-playlist) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
+| `upNext` | | `upNext` with its `tracks` | Lists what Music has lined up after the track that plays. It changes nothing. [Up Next](#up-next) has the rest. |
+| `musicPairing` | `open`, true to begin it and false to end it | `musicPairing` with `open` and `added`, and while it is open `passcode`, `name` and `seconds` | Makes the helper one of Music's remotes, which `upNext` takes once for each Mac. [Up Next](#up-next) has the rest. |
 | `updates` | `fresh`, true to look now | `updates` with `helper`, `app` and `lookedAt` | Says whether a newer helper is released, and which app is the newest. It installs nothing. [The check for updates](#the-check-for-updates) has the rest. |
 | `home` | | `home` with its `sections` | Gives the stations kept at the helper's Mac, and Apple Music's Home for the account Music is signed in to there: what Apple Music has picked for that listener. Apple is asked for its part, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
@@ -389,7 +394,7 @@ Puts one track after the one that plays, and what Music had lined up goes on aft
 ```
 
 - **`item` is a reference to one track,** handed back unchanged: a catalog track, a track of the library, or a track of a playlist. A playlist's track is taken as the track alone, and not as the playlist from there. An album, a playlist or a part of the library is answered `badRequest`.
-- **`ok` true says that Music showed the track and took Play Next for it.** Nothing that plays is touched: no stop, no play and no skip is sent. No `play` event follows, and the state does not say what is lined up.
+- **`ok` true says that Music showed the track and took Play Next for it.** Nothing that plays is touched: no stop, no play and no skip is sent. No `play` event follows, and the state does not say what is lined up. [Up Next](#up-next) does.
 - **It is a request of its own, and not a field of `play`.** A helper built before it answers `badRequest`, "The helper does not know the request …", and sends Music nothing. Such a helper would have passed a field over and played the track at once.
 - **Something has to be playing, or paused on a track.** With nothing to put it after, the answer is `playFailed`, and Music is sent nothing.
 - **How it is done.** Music's scripting has no command for its queue. So the helper has Music show the track, by the link the play sequence uses for a catalog track and by Music's `reveal` for a track of the library or of a playlist. It then chooses Play Next from the menu that Music's list of tracks has for the selected row, through Accessibility. Music comes to the front while the menu is open, and the application that was in front is brought back after. So Music's window shows the track afterwards, and a person at the Mac sees it happen.
@@ -403,7 +408,52 @@ Puts one track after the one that plays, and what Music had lined up goes on aft
 
 **What has been run.** On the Hi-Fi Mac on Dec 22, 2026, by hand through Accessibility and not by the helper, a catalog track was shown by its link and Play Next was chosen from its row's menu, while Music was paused on a track. Music stayed paused where it was. When the listener went on, that track played to its end, the track put next began, and after it came a track of another album than its own. Looks at Music's position, 1.4 seconds apart, showed no break at either change, and could not have shown one shorter than half a second. The helper's own code for it ran against Music there on Dec 23: Music came to the front, which is where the key presses of that evening went, and for the two tracks tried of the library and of a playlist, which were tracks with no file, the helper answered `ok` and Music put nothing next. On Dec 24 the owner put a track next from the phone, through the helper released the evening before, while Music played: Music's own log has the Play Next and one item put into its queue. Which kind of track it was is not known, since the helper's log names no request. Not seen: what is heard at the change, a track of the library and of a playlist that Music can play, each known as such, the menu with Music behind another application, and a second track put next.
 
-**A request waits its turn with Music,** which the helper asks one thing at a time. Two rules keep a tap from being acted on late.
+### Up Next
+
+What Music has lined up after the track that plays, the next one first. It is Music's own list, the one Apple's Remote app shows, and it is read and not changed. A track that was [put next](#play-next) is in it, so it can be seen to be next without waiting to hear it begin.
+
+```json
+{"type": "upNext", "id": 45}
+{"id": 45, "ok": true, "upNext": {"from": "music", "more": true, "tracks": [
+    {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out",
+     "duration": 324.5, "artwork": "cover-193085545", "putNext": true},
+    {"title": "So What", "artist": "Miles Davis", "album": "Kind of Blue", "duration": 562},
+    {"title": "Moanin'", "artist": "Art Blakey", "autoplay": true}
+]}}
+```
+
+- **`tracks` has the next one first,** and 50 at most. `more` is true when Music has others after them. The track that plays is not among them. An empty list says that nothing comes after it.
+- **Of a line only `title` is sure to be there.** It is in Music's own words, and empty for a track Music gives no title. `artist`, `album` and `duration`, in seconds, are there when Music gives them.
+- **`artwork` is the name of the line's cover,** to ask [`artwork`](#the-picture) for, as on a result. It is there for a track of an album the helper has looked up, to list it, to play from it or to put a track of it next. For any other line it is absent, and the helper asks nobody for one.
+- **`putNext` is true for a track that somebody put in Music's queue by itself,** from a remote or at the Mac. Music does not say who did.
+- **`autoplay` is true for a track that Music picked itself,** to go on with when what was chosen has ended.
+- **`from` is `music`,** which says whose list it is. A helper that had only its own account to give, of what it had Music line up, would say `helper`. None does.
+- **A line has no reference.** It is shown, and cannot be played or put next from here.
+- **Music is asked each time,** and not through its scripting. So the answer waits for no other request, and comes while a play sequence is under way.
+- **No event says that the list has changed.** A handset asks when it has reason to: the track has changed, a track was put next, or somebody opens the list. On the Hi-Fi Mac on Dec 25, 2026, Music had a track in its order 0.6 seconds after Play Next was pressed. So a list asked for right after the answer to `playNext` may not have the track yet, and one asked for a second later should.
+- **Refused** with `musicNotRunning` when Music is not open, with `musicNotPaired` when Music does not know the helper yet, and with `upNextUnavailable` when Music did not say. A helper built before Dec 25, 2026 answers `badRequest`.
+
+**How it is done.** Music's scripting has no queue. Music has a service of its own for remotes, which Apple's Remote app controls it by, and which is known in public as DACP. Apple has not published it. The helper asks that service, on the Mac's own loopback, for the list and for nothing else. Music's window is not touched, and Music does not come to the front.
+
+**Music tells the list to the remotes it knows, and has to be told of the helper once.** `musicPairing` is for that. A remote may send it as well as the Mac, so that a handset can show the passcode, as Apple's Remote app does.
+
+```json
+{"type": "musicPairing", "id": 47, "open": true}
+{"id": 47, "ok": true, "musicPairing": {"open": true, "added": false,
+    "passcode": "4821", "name": "RateCue Remote", "seconds": 300}}
+```
+
+- **With `open` true the helper makes itself known to the Music on its Mac.** Music lists it below Devices in its sidebar, under `name`. Somebody at the Mac selects it there and types `passcode`, within `seconds`. The handset says both in words. Asked for again while it is open, it is the same one.
+- **Without `open` it says how it stands,** and changes nothing. `open` is true while the helper waits. Once Music has taken the helper, `open` is false and `added` true, and `upNext` is answered from then on. With `open` and `added` both false, none is open, and the last one came to nothing.
+- **With `open` false it is ended.** So it is after five wrong passcodes, and when its time is up.
+- **It gives nobody anything by itself,** which is why a handset may ask for it and may not ask for [a pairing of its own](#3-pairing). The passcode counts only when it is typed in Music at the Mac.
+- **What Music is given is a key that the helper made,** and it knows the helper by it afterwards. The helper keeps it in `music-remote.json`, in its folder, which only its account can read. With that key a program on the home network could control that Music, as Apple's Remote app can. So it goes to no handset and into no log.
+- **Nothing of it is on the network.** The helper announces itself to its own Mac alone, and listens for Music's question on the loopback alone.
+- **Music knows twenty remotes at most,** by its own words, and forgets all of them when somebody chooses Forget All Remotes in its settings. `upNext` is then refused with `musicNotPaired`, and the helper is made a remote again as the first time.
+
+**What has been run.** The helper's tests, against stand-ins for Music's service and for the person at the Mac: the list read and given, the refusals, a session that has ended, a Music that was opened again at another port, the passcode typed right and wrong, and the commands at the Mac. At the development Mac on Dec 25, 2026, Music 1.7.3 on macOS 27.3.1 was asked over the loopback with no pairing. It answered within 2 milliseconds, named the queue among what it supports, refused the queue for want of a session, and refused a made-up request in another way. The announcement was tried there as a kind that Music does not look for, and was found on that Mac alone. Not seen: the helper made one of Music's remotes, and Music's own list. How Music's answer names its parts, by which `putNext` and `autoplay` are told, is taken from the source of [OwnTone](https://github.com/owntone/owntone-server), an open server that answers Apple's Remote app, and is to be confirmed.
+
+**A request waits its turn with Music,** which the helper asks one thing at a time. `upNext` is the exception, since Music is asked for it in another way. Two rules keep a tap from being acted on late.
 
 - A request that changes what Music does, which is `transport`, `musicVolume`, `shuffle`, `playNext`, `play` and `playShuffled`, is sent to Music within five seconds of reaching the helper, or not at all. One that has waited longer is answered `musicTimeout`, and a `play` or `playShuffled` already accepted gets its `failed` event with that reason.
 - While Music is not answering, the helper sends it nothing but its own question about what is playing. That is from the first question Music leaves unanswered until the first it answers, and the state says it with `musicNotAnswering`. Every request of this table that goes to Music is then answered `musicTimeout` at once. A `library` or `playlist` request that can be answered from what was read before does not go to Music, and is answered.
@@ -588,13 +638,15 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 | `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. With a station kept at the Mac it is not the answer: the words come as the `note` of the Home that is given. |
+| `upNextUnavailable` | For `upNext`: Music did not say what it plays next, or the helper was started with no way to ask. Or, for `musicPairing`, the helper could not make itself known to Music. |
+| `musicNotPaired` | For `upNext`: Music does not know the helper as one of its remotes, and tells its list to those alone. `musicPairing` is what mends it, or the helper's setup at the Mac. |
 | `updatesOff` | For `updates`: the check for updates is turned off at the Mac, and nothing was asked of anybody. |
 | `updatesUnavailable` | For `updates`: the releases could not be looked at. The place did not answer, was asked too often, with `retryAfter` in seconds, or gave no list. `message` says which. |
 | `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, Apple Music's privacy notice has not been agreed to at the Mac, the account has no subscription, Apple did not answer, or the helper was started with no way to it. `message` says which. With a station kept at the Mac it is a `note`, as above. |
 
 ## 8. Not in version 0
 
-- Showing or changing the queue: Up Next, play later, and taking out what was put next. [Play Next](#play-next) was added on Dec 22, 2026.
+- Changing the queue but by [Play Next](#play-next), which was added on Dec 22, 2026: play later, taking a track out, moving one, and clearing it. [Up Next](#up-next), which shows the queue, was added on Dec 25, 2026.
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - Pictures for the library's lists.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.

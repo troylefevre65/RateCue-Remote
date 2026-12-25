@@ -70,6 +70,7 @@ It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgent
 
 - **Has the helper look at Music,** which is what makes macOS ask whether the helper may control it. It opens Music, behind what is in front, when Music is not open.
 - **Opens System Settings where the access to Music's window is given,** which Play Next takes, lists the steps, and looks for the access to come. macOS puts no question for this one, whatever a program does: [Music's window, for Play Next](#musics-window-for-play-next) has that.
+- **Makes the helper one of Music's remotes,** which Up Next takes. Where Music does not know the helper yet, it brings Music to the front, shows a passcode on the screen, and waits for somebody to type it in Music. This is done once. With `--no-up-next` it is left out: [Music's remotes, for Up Next](#musics-remotes-for-up-next) has it.
 - **Turns Apple Music's Home on,** and waits for macOS's answer if it asks. With `--no-home` Home is left as it is: [Apple Music, for Home](#apple-music-for-home) has what goes to Apple with it.
 - **Asks Apple for Home once,** when Home is on and macOS lets the helper use Apple Music, and says what Apple answered: how many sections came, or why none did. A refusal by Apple is among what is left, though it is not mended at this Mac.
 - **Says how many remotes are paired and connected.** It does not look at whether a remote on the network reaches the helper, and says so: a connected remote is what shows it.
@@ -124,6 +125,24 @@ A remote can put a track after the one that plays. Music's scripting has no comm
 **Before macOS 27.3,** the first track a remote asks to play next should bring up macOS's notice that the helper would like to control this computer using accessibility features. Under **System Settings → Privacy & Security → Accessibility**, turn on RateCue Remote Helper. Play Next has not been run on such a Mac.
 
 Then, with something playing, ask for a track to play next from a remote. Music comes to the front for a second or two while its menu is open, and what was in front comes back. Music's window is left showing the track. What is typed at the Mac in that second goes to Music, so the helper waits for the keyboard to have been quiet for a second first, and tells the remote to try again when somebody keeps typing.
+
+### Music's remotes, for Up Next
+
+A remote can show what Music plays next, which takes helper 0.3.8 or a later one. Music tells that to the remotes it knows, as it does to Apple's Remote app, and has to be told of the helper once. The setup sees to it, and so does this:
+
+```sh
+helper up-next           # does Music tell the helper what it plays next? It changes nothing
+helper up-next --pair    # make the helper one of Music's remotes
+```
+
+With `--pair`, Music comes to the front and a note on the screen has a passcode of four digits. In Music, select **RateCue Remote** below **Devices** in the sidebar, and type the passcode. The note goes away then, and the command says that Music has taken the helper. It waits five minutes for it, or as long as `--wait` says. With `--no-open` it prints the passcode only.
+
+- **It is done once.** The key Music knows the helper by from then on is in `music-remote.json`, in [its folder](#what-it-opens-and-what-it-keeps). Keep that file as you would a password: with it a program on your home network could control this Music.
+- **Nothing goes over the network for it.** The helper makes itself known to this Mac alone, and asks Music on the Mac's own loopback.
+- **It reads the list and changes nothing in it.** Taking a track out, or moving one, is done in Music.
+- **To take it back,** Music has **Forget All Remotes** in its Advanced settings, by [Apple's guide](https://support.apple.com/guide/music/set-up-the-itunes-remote-app-mus4cd95db32/mac). It forgets every remote, Apple's Remote app among them.
+
+When this was written it had run against stand-ins for Music alone: [the plan](PLAN.md#up-next) has what was seen since.
 
 ### Apple Music, for Home
 
@@ -196,7 +215,7 @@ A removed remote's key stops working at once.
 ## What it opens, and what it keeps
 
 - **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.
-- **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, [the stations kept for them](#stations-for-the-remotes), and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
+- **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, [the stations kept for them](#stations-for-the-remotes), [the key Music knows the helper by](#musics-remotes-for-up-next), and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
 - **In `~/Library/Logs/RateCueRemote`:** `helper.log` says when remotes connect, pair and are removed, that a track was added to a playlist, and what went wrong. A track is there by its number. No title, no key, no search text, and no station's link or name. The helper keeps it under a megabyte, with the megabyte before it in `helper.previous.log`. `launch.log` has whatever was printed before the helper could write its own log, which is normally nothing.
 - **It sends search text to Apple's search service.** It sends the same service the title, artist and album of a playing track of Apple Music whose cover it does not know, to find the cover, and never a track of your own library. Once [turned on here](#apple-music-for-home), it also asks Apple Music for the listener's Home, in the name of the account Music is signed in to. And it fetches covers from Apple's image host, `mzstatic.com`, with no account and no identifier: for a playing track of Apple Music's catalog, and for the catalog's songs and albums in a list a remote shows. It makes no other connection out, but for the check for updates below. Whether Home is turned on is kept in `home.json`, in the folder above.
 - **It changes two things in your Music library.** A remote's star marks the track that plays as a favourite, or takes the mark off, as the star in Music does. And a remote can add the track that plays to one of your own playlists. Both are your account's, so your other devices come to show them. A track of Apple Music that is not in your library is put in your library as it goes into the playlist, because Music adds no other track to a playlist for a program that asks it, and the remote is told that it was. Music does the same when you add such a track to a playlist at the Mac, unless you have turned that off in Music's settings, which the helper does not read. Nothing else in the library is added, removed or edited by the helper. Both were tried against Music on Dec 24, 2026, at one Mac: the star once each way, and a playlist with a track of the library and with one that was not in it.
