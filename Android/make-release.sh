@@ -68,8 +68,13 @@ number=$(sed -n 's/.*"versionCode": *\([0-9][0-9]*\).*/\1/p' "$outputs/output-me
 [ -n "$version" ] && [ -n "$number" ] || fail 'The build does not say its version and its number.'
 
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-signed=$("$tools/apksigner$batch" verify --print-certs "$built" | tr -d '\r') || fail 'The signature of the app that was built does not hold.'
-signer=$(printf '%s\n' "$signed" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+# What apksigner says of itself on a newer JDK goes to the second file, and is shown only when the
+# signature does not hold.
+"$tools/apksigner$batch" verify --print-certs "$built" > "$outputs/signature.txt" 2> "$outputs/signature-said.txt" || {
+    cat "$outputs/signature-said.txt" >&2
+    fail 'The signature of the app that was built does not hold.'
+}
+signer=$(tr -d '\r' < "$outputs/signature.txt" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
 [ "$signer" = "$certificate" ] || fail "The app is signed with another key than the released apps are. Its certificate is ${signer:-not said}."
 
 name="RateCue-Remote-Android-$version-$short"

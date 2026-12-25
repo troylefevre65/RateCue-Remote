@@ -1,0 +1,89 @@
+# RateCue Remote: putting the app on a phone
+
+The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
+
+This is written on Dec 25, 2026, for version 0.1.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+
+The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
+
+## What you need
+
+- **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for.
+- **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
+
+## 1. Download the file, on the phone
+
+1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
+2. Find the newest release whose name begins "App", as "App 0.1.0 (build 1)". The ones whose names begin "Helper" are for the Mac.
+3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
+4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
+
+## 2. Install it
+
+1. Open the downloaded file: tap **Open** where the browser says the download is done, or find it in the phone's Files app, under Downloads.
+2. Android now asks for leave, once. Which words it uses depends on its age.
+   - **Android 8 and later.** It says that for your security the phone is not allowed to install unknown apps from this source. Tap **Settings**, turn on **Allow from this source**, and go back. The source is the browser or the Files app, whichever opened the file, and no other app is given anything.
+   - **Android 6 and 7.** It says **Install blocked**. Tap **Settings**, and under Security turn on **Unknown sources**, and answer **OK** to the warning. Go back and open the downloaded file again.
+3. Android asks whether to install the app. Tap **Install**.
+4. When it says **App installed**, tap **Open**.
+
+The leave can be taken back afterwards, at the same switch. The app goes on working without it, and it is wanted again only to install an update.
+
+A phone with Google's Play Store may also offer to scan the app first, or say that it does not know the app's developer. Scanning takes a few seconds and does no harm. Where it offers **Install anyway**, sometimes under **More details**, that goes on.
+
+## 3. Pair it with the Mac
+
+The app opens on "This remote is not paired".
+
+1. On the Mac, in Terminal, run `ratecue-remote-helper pair`. It shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
+2. In the app, tap **Pair with the helper**.
+3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
+4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number. When it is the number the Mac shows, tap **It is the same**.
+
+The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
+
+[The helper's page](../INSTALL.md#5-pair-a-remote) has the Mac's side of the pairing, and what to allow on the Mac when the first remote connects.
+
+## Updating
+
+The app fetches nothing and installs nothing by itself. Its Settings has a group, **Updates**, which says whether a newer app or a newer helper is released, and **Look for updates now** asks the Mac to look again.
+
+To update, download the newer file and install it as above. Android then asks whether to update the app that is there, and the pairing is kept.
+
+## If Android refuses
+
+- **"App not installed", or that the package conflicts with one that is there.** The phone has a copy of the app that was built on somebody's computer and not released. Remove that copy first, as below. Removing it forgets the pairing, so pair again after.
+- **"There was a problem parsing the package."** The phone's Android is older than 6.0, or the download broke off. Download the file again.
+- **It installs no app whose developer Google has not registered.** By [Google's announcement](https://developer.android.com/developer-verification), Android phones sold with Google's services were to hold to that from Sept 30, 2026 in Brazil, Indonesia, Singapore and Thailand, and everywhere in 2027. This app's developer is not registered. By the same announcement the phone's settings for developers then have a way to let such an app in, with a day's wait the first time. None of it was seen here, and Google's page says how it stands now.
+
+## Removing it
+
+On the phone: Settings, Apps, RateCue Remote, **Uninstall**. That takes the app and its pairing off the phone.
+
+The Mac still lists the remote. `helper handsets` there shows it with its identifier, and `helper forget` with that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
+
+## What the app is allowed
+
+- **The network,** to reach the helper on the home network. It connects to nothing else, and to nothing outside the home network.
+- **The camera,** asked for when a QR code is first to be read, and never needed.
+- **Nothing more.** It has no Google services, no advertising and no analytics, and nothing of it is backed up to an account.
+
+An old phone kept as a remote gets no security updates any more. [The helper's page](../INSTALL.md#what-it-opens-and-what-it-keeps) says what follows from that.
+
+## Checking the file
+
+Nobody has to. For who wants to:
+
+- **The file's SHA-256** is in the release's text and in the `.sha256` file beside it.
+- **Every released app is signed with one key,** made for this project and kept out of the repository. The SHA-256 of its certificate is `f89b29140d11ab8a2f684046f8dd2c3811cef4c2db30b962120503812718ca7a`. On a computer with the Android SDK, `apksigner verify --print-certs` and the file's name prints the certificate a file is signed with.
+- **A released app is built from the commit its release is tagged on,** with [`make-release.sh`](make-release.sh). Settings in the app has that commit as "App's commit".
+
+## What was seen
+
+On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's services, with a file built on the PC from commit `2a1e890` and signed with the release key, and with the stand-in for the helper:
+
+- **Android 6:** the file was put into Downloads and opened from the PC, as a tap on it there opens it. That brought "Install blocked", with **Settings**. Security there has **Unknown sources**, and a warning to answer **OK**. The file opened again brought the question, **Install**, "App installed." and **Open**.
+- **Android 17:** the file tapped in the Files app brought a warning with **Continue**, then "Install this app?" with **Install**, then "App installed" with **Open**. It did not ask for **Allow from this source**, since the Files app there is the system's own.
+- **On both** the app opened unpaired, was paired with the stand-in by a pairing link, and connected. On Android 6 a search of Apple Music brought the stand-in's songs, and Settings had its groups. On Android 17 Settings had the commit the file was built from.
+- **Not seen:** any of it on a phone. A download in a browser, and the words Android 8 and later use for a browser's leave, which are given above as Android has had them since 8.0. A phone with Google's Play Store, and what its scanning says of this app. A newer file installed over an older one. The released app against the real helper. No app was released when this was written.
