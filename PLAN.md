@@ -552,6 +552,7 @@ What it says the helper would send or take is a proposal. The protocol and the s
 
 **Up Next.**
 
+- **The owner asked for it again on Dec 25, 2026,** so it is to be built. [Up Next](#up-next) has the proposal for both halves.
 - **In the app** it is a list opened from Now Playing: the tracks that come after the playing one, in their order. It is shown and not changed. Taking a track out, or moving one, is not asked for here.
 - **Music's scripting has no queue,** as M1 found. [Where this app stands beside Apple's Remote](#where-this-app-stands-beside-apples-remote) has Music's own Remote service, which is not proposed. Two routes are left.
   - **Music's window.** Music shows what it has lined up in a list of its window, Playing Next in [Apple's guide](https://support.apple.com/guide/music/queue-your-songs-musb1e6d1c76/mac), as recalled. The helper has the access to Music's window since Play Next. Whether that list can be read through it, whether it has to be opened first, and what a person at the Mac then sees, is not known: a trial at the Hi-Fi Mac. The specification's "Operating Music's window, but for one thing" would come to a second thing.
@@ -1419,6 +1420,45 @@ Written the same day, for [the alert of that morning](#the-morning-of-dec-24-the
 
 **Not seen:** a picture of Music's own at more than 600 pixels, and how large Music has them. Two remotes connected while a track of the library plays. Any of it from the app, which asks for 600 at most so far.
 
+#### Up Next
+
+The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, for the phone and the tablet: what is queued, as Apple's Remote shows it. With it a track put next can be seen to be next, without waiting to hear it begin. So it is decided, and [decision 22](#decisions-for-the-owner) has that. This part is the PC session's, and is a proposal for both halves. Nothing of it is built.
+
+**In the app,** on a phone and on a tablet:
+
+- **Now Playing names what comes next,** in a line under the track's names: "Up Next", with the title. When a track is put next the line changes to it. That line is what the owner asked for it for.
+- **A tap on the line opens the list:** the tracks that come after the playing one, in their order, each with its title, its artist, and its cover where the helper names one. A track that Play next put there is marked as that. The list is shown and not changed.
+- **The app asks for it** when Now Playing comes on show, when the track changes, and when a choice or a Play next has ended. It does not ask by the clock.
+- **With a helper that does not know the request** there is no line and no list.
+
+**From the helper, one request.** The names are proposed, and the protocol is the Mac side's to write.
+
+```json
+{"type": "upNext", "id": 41}
+{"id": 41, "ok": true, "upNext": {"from": "music", "more": true, "tracks": [
+    {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out", "duration": 324, "putNext": true},
+    {"title": "So What", "artist": "Miles Davis"}
+]}}
+```
+
+- **`tracks`** has the next one first, and 50 at most. `more` is true where there are others. Of a line only `title` is needed. `artist`, `album`, `duration` and `artwork`, which is the name of its cover as on a result, are there where they are known.
+- **`putNext`** is true for a track that Play next put there.
+- **`from`** is `music` for Music's own list, and `helper` for the helper's own account of what it had Music line up. The app says which it is. The second is wrong after a change made at the Mac.
+- **An empty list** says that nothing comes after the playing track. Where the helper cannot tell, it refuses, with a `message` that says why.
+
+**What has to be found out first,** at the Hi-Fi Mac, since Music's scripting has no queue. The way to try is the list Playing Next in Music's window, through the access the helper has for Play next. The first five make no sound and change nothing that plays.
+
+1. Whether that list can be read through Accessibility, with the title and the artist of each line.
+2. Whether it has to be opened to be read, how, and whether it can stay open on that Mac, which has nobody at it.
+3. Whether it can be read with Music behind other applications, so that Music does not come to the front.
+4. Whether all of its lines are there, or only those in sight.
+5. How long a reading takes, and whether Music stays quick to answer meanwhile.
+6. Whether a track put next is its first line at once. That waits for the owner to put one next, or for their word.
+
+**If the window does not give it,** the helper's own account is left. It knows each track it put next, and what follows in an album or a playlist that was chosen through it. For what the owner wants the list for, the tracks put next are the part that counts. Music's own log has said when it took one, as [on Dec 24](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone): "inserting 1 items after …".
+
+[The specification](SPECIFICATION.md) says that the product does not show Music's queue. That line changes with the helper's half, on the owner's asking.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.
@@ -1592,6 +1632,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 19 | A star for a favourite track. The owner said on Dec 24 that ratings are not wanted, and that a star for a favourite track would be a gain. It would be the first thing the product changes in the listener's library, which the specification rules out | **Decided on Dec 24: yes.** The owner said so at about 2 PM, knowing that it changes the library. The helper's half was built that afternoon, and tried once each way against Music at the development Mac, at the owner's word. The owner asked the same afternoon that the star sit behind a tap on the artwork, with the other accessory functions. [What it would take](#closer-to-apples-remote-what-the-helper-would-be-asked-for) is under M6. Assumed: the star is for the playing track, the helper sets it by Music's scripting if Music takes it so, the specification's rule gives way for this one thing, and ratings stay out. |
 | 20 | A check for updates. The owner asked for it on Dec 24. The specification has no update check in the first release, and has the helper use the network for three things | **Decided on Dec 24: yes,** for a check that tells and installs nothing. The owner said so at about 2 PM. The helper's half was built that afternoon and asked GitHub from the development Mac. [What it would take](#closer-to-apples-remote-what-the-helper-would-be-asked-for) is under M6. Assumed: the helper looks, for itself and for the app, once a day at most and when a handset asks, with a switch at the Mac. The app says what was found in Settings. Nothing is installed from a handset until the owner says so. **The app's half was built that evening,** by the PC session: a group in Settings, seen against the stand-in alone. |
 | 21 | Add to playlist. The owner asked for it on Dec 24, at about 3:55 PM, behind the tap on the artwork of Now Playing. It changes the listener's library, as the star does | **Decided on Dec 24: yes,** by the asking. The helper's half was built that afternoon, and tried against Music at the development Mac that evening, at the owner's word. Assumed: it is for the track that plays, to a playlist the listener fills by hand, a track the playlist has already is not added again, and no playlist is made, renamed or deleted. Assumed since the trial, and told to the owner that evening: a track of Apple Music that is not in the library is put in the library as it goes into the playlist, as Music does at the Mac, because Music's scripting adds no other. The owner's word against it would mean Music's own menu for the track's row instead. |
+| 22 | Up Next, as Apple's Remote has it: what is queued, on the phone and on the tablet. The owner asked for it on Dec 22, and again on Dec 25 so that a track put next can be seen to be next without waiting to hear it. The specification has the product not show Music's queue | **Decided on Dec 25: yes,** by the asking, for a list that is shown and not changed. Open is how the helper reads it, which [a trial at the Hi-Fi Mac](#up-next) is to say. The proposal for both halves is there |
 
 The rest can wait for the milestone that needs them.
 
