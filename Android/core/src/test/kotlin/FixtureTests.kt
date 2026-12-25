@@ -4,6 +4,8 @@ package org.ratecue.remote.core
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,6 +81,8 @@ class FixtureTests {
             "addToPlaylist" to Request.AddToPlaylist("track-4102", reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(42),
             "updates" to Request.Updates().text(43),
             "updatesFresh" to Request.Updates(fresh = true).text(44),
+            // A station is played by the reference its line of Home has, which the app hands back as it came.
+            "playStation" to Request.Play(reference("source" to "station", "stationId" to "ra.978194965")).text(45),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -100,7 +104,8 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "addedToAPlaylistAndTheLibrary", "album", "artist", "artwork", "hello", "home", "homeWithWhatIsNotPlayed",
+                "accepted", "addedToAPlaylistAndTheLibrary", "album", "artist", "artwork", "hello", "home",
+                "homeWithKeptStations", "homeWithKeptStationsAlone", "homeWithWhatIsNotPlayed",
                 "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
                 "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
                 "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedNotAdded", "refusedPairing",
@@ -298,17 +303,24 @@ class FixtureTests {
         val kindOfBlue = HomeLine(HomeKind.Album, "Kind of Blue", "Miles Davis", 5, reference("source" to "catalog", "albumId" to 268443092))
         val blueTrain = HomeLine(HomeKind.Album, "Blue Train", "John Coltrane", 5, reference("source" to "catalog", "albumId" to 724349101))
 
+        // A station has a reference since helper 0.3.5, of Dec 25, 2026. It is played at a tap, and has no tracks to list.
+        val brubeck = HomeLine(HomeKind.Station, "Brubeck and Others", item = reference("source" to "station", "stationId" to "ra.978194965"))
+        assertTrue(brubeck.offered)
+        assertFalse(brubeck.opens)
+        assertNull(brubeck.album)
+
         // Home as the helper gives it: the lines it plays, each with the reference it is opened and played by.
         val home = assertNotNull(reply("home", replies).home)
         assertEquals(
             listOf(
-                HomeSection("Picked for You", lines = listOf(kindOfBlue)),
+                HomeSection("Picked for You", lines = listOf(kindOfBlue, brubeck)),
                 HomeSection("More Like Kind of Blue", "Because you played Kind of Blue", listOf(blueTrain)),
             ),
             home.sections,
         )
-        assertEquals(2, home.lines)
-        assertEquals(2, home.offered)
+        assertEquals(3, home.lines)
+        assertEquals(3, home.offered)
+        assertNull(home.note)
         assertEquals(
             Entry(EntryKind.Album, "Kind of Blue", "Miles Davis", trackCount = 5, item = reference("source" to "catalog", "albumId" to 268443092)),
             home.sections[0].lines[0].album,
@@ -323,7 +335,7 @@ class FixtureTests {
                     lines = listOf(
                         kindOfBlue,
                         HomeLine(HomeKind.Playlist, "Late Night Standards", "The Stand-in's Editors"),
-                        HomeLine(HomeKind.Station, "Brubeck and Others"),
+                        brubeck,
                     ),
                 ),
                 HomeSection(
@@ -335,10 +347,39 @@ class FixtureTests {
             named.sections,
         )
         assertEquals(5, named.lines)
-        assertEquals(2, named.offered)
+        assertEquals(3, named.offered)
         val notPlayed = named.sections[1].lines[1]
         assertFalse(notPlayed.offered || notPlayed.opens)
         assertNull(notPlayed.album)
+
+        // The stations kept at the Mac come first, in a section of the helper's own. It is marked `kept`, which the app
+        // reads nothing from: the section is shown under its title as any other is.
+        val withKept = assertNotNull(reply("homeWithKeptStations", replies).home)
+        assertEquals(listOf("Your stations", "Picked for You", "More Like Kind of Blue"), withKept.sections.map { it.title })
+        val own = withKept.sections[0]
+        assertNull(own.reason)
+        assertEquals(listOf("Somebody's Station", "Brubeck and Others"), own.lines.map { it.title })
+        assertTrue(own.lines.all { it.kind == HomeKind.Station && it.offered && !it.opens && it.by.isEmpty() && it.trackCount == null })
+        assertEquals(brubeck, own.lines[1])
+        assertEquals(listOf(kindOfBlue, brubeck), withKept.sections[1].lines)
+        assertEquals(5, withKept.lines)
+        assertEquals(5, withKept.offered)
+        assertNull(withKept.note)
+        // A listener's own station has a name that stands for the listener. It is handed back as it came, and written nowhere else.
+        val theirs = replies.getValue("homeWithKeptStations").getValue("home").jsonObject.getValue("sections").jsonArray[0]
+            .jsonObject.getValue("items").jsonArray[0].jsonObject.getValue("item")
+        val asked = kotlinx.serialization.json.Json.parseToJsonElement(Request.Play(assertNotNull(own.lines[0].item)).text(9))
+        assertTrue(Fixtures.same(asked.jsonObject.getValue("item"), theirs))
+
+        // And they come alone where Apple Music's part is missing, with why it is missing in a note, which the start page says at its end.
+        val alone = assertNotNull(reply("homeWithKeptStationsAlone", replies).home)
+        assertEquals(listOf(own), alone.sections)
+        assertEquals(2, alone.offered)
+        assertEquals("Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac.", alone.note)
+        val page = StartPage.rows(alone, emptyList(), "Playlists", alone.note, asks = true)
+        assertEquals(StartRow.Title("Your stations", null), page.first())
+        assertEquals(StartRow.Last(assertNotNull(alone.note), asks = true), page.last())
+        assertEquals(4, page.size)
 
         // Home is off until it is turned on at the Mac, and the helper says where that is done, with no command in its words: a phone breaks one at its hyphens.
         val notAllowed = assertNotNull(reply("refusedHomeNotAllowed", replies).error)
@@ -462,7 +503,7 @@ class FixtureTests {
         val events = Fixtures.read("events.json")
         assertEquals(
             setOf(
-                "bye", "byeRemoved", "playFailed", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping",
+                "bye", "byeRemoved", "playFailed", "playFailedStationIsOn", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping",
                 "playStarting", "state", "stateMusicNotAllowed", "stateMusicNotRunning", "stateWithoutRateCue",
             ),
             events.keys,
@@ -482,6 +523,13 @@ class FixtureTests {
         assertEquals(Errors.WRONG_TRACK, failed.reason)
         assertEquals(PlayEvent.Left("So What", "Kind of Blue"), failed.playingInstead)
         assertTrue(assertNotNull(failed.message).startsWith("Music started another album"))
+        // A station that was on already: Music goes on with it, and the helper says so and names what plays.
+        val stationOn = assertIs<Incoming.Play>(event("playFailedStationIsOn", events)).event
+        assertEquals(PlayStage.Failed, stationOn.stage)
+        assertEquals(Errors.PLAY_FAILED, stationOn.reason)
+        assertEquals(PlayEvent.Left("So What", "Kind of Blue"), stationOn.playingInstead)
+        assertEquals("Music goes on with what it was playing. It does that when the station chosen is on already.", Says.stage(stationOn))
+        assertTrue(stationOn.ends)
         val silent = assertIs<Incoming.Play>(event("playFailedVolumeZero", events)).event
         assertEquals(Errors.MUSIC_VOLUME_ZERO, silent.reason)
         assertNull(silent.playingInstead)

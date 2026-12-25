@@ -85,8 +85,8 @@ class StandInHelper(
         /** An artist, an album, a genre or a composer of the library. It is listed, and not played. */
         class PartOfTheLibrary(val scope: Index.Scope) : Chosen()
 
-        /** The station the stand-in keeps as the listener's own. */
-        object Station : Chosen()
+        /** A station, by Apple Music's name for it: one kept at the Mac, or one of Home's. */
+        class Station(val id: String) : Chosen()
     }
 
     /** One play sequence under way: who asked for it, and in which request. */
@@ -191,6 +191,28 @@ class StandInHelper(
     @Volatile
     var knowsUpdates = true
 
+    /**
+     * False to answer as a helper built before Dec 25, 2026, which plays no station: a station of
+     * Home has no reference, none is kept at the Mac, and a `play` that names one is refused.
+     */
+    @Volatile
+    var knowsStations = true
+
+    /**
+     * True when a station is kept at the Mac for the remotes. The helper then puts a section of
+     * its own before Apple Music's, and gives it alone, with a note of why, where Apple Music's
+     * part is missing. The person at the Mac keeps one there. A helper begins with none.
+     */
+    @Volatile
+    var stationsKept = false
+
+    /** The station this Music is on, by its name, while what it lined up for it is still there. */
+    private var stationOn: String? = null
+
+    /** How long the helper waits for Music to change what it plays after a station's link, in milliseconds: 15 seconds, as the helper has it. */
+    @Volatile
+    var stationWait = 15_000L
+
     /** What the check for updates finds, or why it finds nothing. */
     enum class Updates {
         /** The helper that answers is the newest released, and no app is released. */
@@ -288,15 +310,6 @@ class StandInHelper(
 
         /** Apple Music has nothing for Home that the helper plays. */
         Empty,
-
-        /**
-         * Apple does not know the helper, and the listener's own stations are kept at the Mac. Home
-         * is given with a section of the helper's own, whose station has a reference, and a note
-         * beside the sections says why Apple's part is missing. The Hi-Fi Mac's session said on
-         * Dec 25, 2026 that the helper is being written so. The title, the station and the note's
-         * words here are the stand-in's own.
-         */
-        Stations,
     }
 
     @Volatile
@@ -708,55 +721,58 @@ class StandInHelper(
                 }
             }
             // Home is Apple Music's to give, and not Music's: it is answered with Music closed too.
-            "home" -> when (home) {
-                Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
-                // What is not allowed is answered at once, and Apple is not asked.
-                Home.Off ->
-                    fail(client, id, "homeNotAllowed", "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
-                Home.NotAllowed ->
-                    fail(client, id, "homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
-                Home.NotKnownToApple ->
-                    // In the helper's code and words since the release of the evening of Dec 23, 2026. The ones before it answered homeUnavailable.
-                    later(lag) { fail(client, id, "homeNotAllowed", "Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.") }
-                Home.NoAnswer -> later(lag) { fail(client, id, "homeUnavailable", "Apple Music did not answer.") }
-                Home.Stations -> {
-                    log("Home was asked for: the helper's own section, and a note of why Apple's part is missing.")
-                    later(lag) {
-                        reply(client, id) {
-                            put("home", buildJsonObject {
-                                put("sections", buildJsonArray {
-                                    add(buildJsonObject {
-                                        put("title", "Stations")
-                                        put("items", buildJsonArray {
-                                            add(buildJsonObject {
-                                                put("kind", "station")
-                                                put("title", STATION_TITLE)
-                                                put("item", buildJsonObject {
-                                                    put("source", "station")
-                                                    put("stationId", STATION_ID)
-                                                })
-                                            })
-                                        })
-                                    })
-                                })
-                                put("note", "Apple does not know this helper yet, so Apple Music's own picks are not here. That is mended at Apple's developer site, and nothing is wrong at the Mac.")
-                            })
-                        }
+            "home" -> {
+                // What is kept at the Mac takes nothing of Apple. It is given whatever Apple says, with why Apple's part is missing beside it.
+                val own = ownSection()
+                fun without(code: String, message: String, note: String = message) {
+                    if (own == null) return fail(client, id, code, message)
+                    log("Home was asked for: the station kept at the Mac alone, and a note of why Apple Music's part is missing.")
+                    reply(client, id) {
+                        put("home", buildJsonObject {
+                            put("note", note)
+                            put("sections", buildJsonArray { add(own) })
+                        })
                     }
                 }
-                Home.Given, Home.Named, Home.Empty -> {
-                    val sections = when (home) {
-                        Home.Empty -> emptyList()
-                        Home.Named -> Shelf.home
-                        // The lines the helper plays, and no section that is left with none.
-                        else -> Shelf.home.mapNotNull { picked ->
-                            picked.picks.filter { it.album != null }.takeIf { it.isNotEmpty() }?.let { Shelf.Picked(picked.title, picked.reason, it) }
+                when (home) {
+                    Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    // What is not allowed is answered at once, and Apple is not asked.
+                    Home.Off ->
+                        without("homeNotAllowed", "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
+                    Home.NotAllowed ->
+                        without("homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
+                    Home.NotKnownToApple ->
+                        // In the helper's code and words since the release of the evening of Dec 23, 2026. The ones before it answered homeUnavailable.
+                        // The note has words of its own since Dec 25, 2026: the refusal's say that there is no Home at all.
+                        later(lag) {
+                            without(
+                                "homeNotAllowed",
+                                "Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.",
+                                note = "Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac.",
+                            )
                         }
-                    }
-                    log("Home was asked for: ${sections.size} sections, ${sections.sumOf { it.picks.size }} lines.")
-                    later(lag) {
-                        reply(client, id) {
-                            put("home", buildJsonObject { put("sections", buildJsonArray { for (one in sections) add(section(one)) }) })
+                    Home.NoAnswer -> later(lag) { without("homeUnavailable", "Apple Music did not answer.") }
+                    Home.Given, Home.Named, Home.Empty -> {
+                        val sections = when (home) {
+                            Home.Empty -> emptyList()
+                            Home.Named -> Shelf.home
+                            // The lines the helper plays, and no section that is left with none.
+                            else -> Shelf.home.mapNotNull { picked ->
+                                picked.picks.filter { it.album != null || (knowsStations && it.station != null) }.takeIf { it.isNotEmpty() }
+                                    ?.let { Shelf.Picked(picked.title, picked.reason, it) }
+                            }
+                        }
+                        val kept = if (own == null) "" else " The station kept at the Mac comes before them."
+                        log("Home was asked for: ${sections.size} sections, ${sections.sumOf { it.picks.size }} lines.$kept")
+                        later(lag) {
+                            reply(client, id) {
+                                put("home", buildJsonObject {
+                                    put("sections", buildJsonArray {
+                                        own?.let { add(it) }
+                                        for (one in sections) add(section(one))
+                                    })
+                                })
+                            }
                         }
                     }
                 }
@@ -1361,8 +1377,8 @@ class StandInHelper(
                 Chosen.PlaylistTrack(playlistId, trackId, index)
             }
             "librarySet" -> Index.Scope.read(fields)?.let { Chosen.PartOfTheLibrary(it) }
-            // Only the station that Home gave: a handset hands a reference back, and builds none.
-            "station" -> Chosen.Station.takeIf { fields.text("stationId") == STATION_ID }
+            // Only a station that Home gave: a handset hands a reference back, and builds none. A helper built before stations knows none.
+            "station" -> fields.text("stationId")?.takeIf { knowsStations && it in Shelf.stations }?.let { Chosen.Station(it) }
             else -> null
         }
     }
@@ -1444,9 +1460,34 @@ class StandInHelper(
     }
 
     /**
+     * The section the helper makes itself, of the station kept at the Mac, under the helper's own
+     * title for it and marked `kept`. Null when none is kept, and for a helper built before stations.
+     */
+    private fun ownSection(): JsonObject? {
+        if (!knowsStations || !stationsKept) return null
+        return buildJsonObject {
+            put("title", "Your stations")
+            put("kept", true)
+            put("items", buildJsonArray {
+                add(buildJsonObject {
+                    put("kind", "station")
+                    put("title", Shelf.KEPT_STATION_TITLE)
+                    put("item", reference(Shelf.KEPT_STATION))
+                })
+            })
+        }
+    }
+
+    private fun reference(station: String) = buildJsonObject {
+        put("source", "station")
+        put("stationId", station)
+    }
+
+    /**
      * One section of Home. An album of the catalog has the reference a search gives it, and so is
-     * opened and played as one found by a search. A playlist or a station of Apple Music's has
-     * none, and neither has an album of the listener's own library: the helper plays none of them.
+     * opened and played as one found by a search. A station has one that `play` takes, since
+     * Dec 25, 2026. A playlist of Apple Music's has none, and neither has an album of the
+     * listener's own library: the helper plays neither.
      */
     private fun section(picked: Shelf.Picked) = buildJsonObject {
         put("title", picked.title)
@@ -1459,6 +1500,7 @@ class StandInHelper(
                     if (pick.by.isNotEmpty()) put("artist", pick.by)
                     (pick.album?.tracks?.size ?: pick.trackCount)?.let { put("trackCount", it) }
                     pick.album?.let { put("item", reference(it)) }
+                    pick.station?.takeIf { knowsStations }?.let { put("item", reference(it)) }
                 })
             }
         })
@@ -1516,13 +1558,45 @@ class StandInHelper(
             }
             // Refused before it was accepted, when the request was read.
             is Chosen.PartOfTheLibrary -> end(running, World.Refusal("badRequest", "An artist, an album, a genre or a composer of the library is listed and not played."))
-            // A station plays what Apple Music picks. Here it is an album of the catalog from its
-            // top, by the stages of an album's sequence. How the helper itself starts a station is
-            // its own, and is acted out here once the protocol has it.
-            is Chosen.Station -> {
-                log("The station was chosen.")
-                play(running, Chosen.OfTheCatalog(Shelf.timeOut.albumId, null))
+            is Chosen.Station -> station(running, item.id)
+        }
+    }
+
+    /**
+     * A station, as the helper starts one since Dec 25, 2026: Music is handed the station's link,
+     * with neither a stop nor a play after it. Nothing is looked up, so there is no `opening`:
+     * the stages are `starting`, and then `playing` or `failed`.
+     *
+     * Music starts nothing anew for the link of the station that is on already, and does not say
+     * which station is on. So the helper waits for a change, leaves Music with what it plays, and
+     * ends the sequence as failed, in the words below. This Music is on a station while it plays
+     * what was lined up for that station.
+     *
+     * Music's shuffle is left as it is, since a station has no order to keep, and a repeat of one
+     * track is ended, as for every choice. What a station plays here is an album of the catalog
+     * from its top. Not acted out: the link handed over once more to a Music that stands silent,
+     * and the stop of a Music paused on a track.
+     */
+    private fun station(running: Run, id: String) = step(running, lag) {
+        world.unfit()?.let { return@step end(running, it) }
+        val plays = Shelf.stations[id] ?: return@step end(running, World.Refusal("badRequest", "play needs an item from a result."))
+        log("A station was chosen.")
+        say(running, "starting")
+        endRepeatOfOne()
+        if (stationOn == id && world.player == World.Player.Playing && world.song != null) {
+            step(running, stationWait) {
+                end(running, World.Refusal("playFailed", STATION_IS_ON), leftOn = world.song, namedInTheWords = false)
             }
+            return@step
+        }
+        val shuffle = world.shuffle
+        world.handOver(World.lined(plays))
+        world.shuffle = shuffle
+        world.transport("play", null)
+        stationOn = id
+        announce()
+        step(running, pace) {
+            if (world.song == null) end(running, World.Refusal("playFailed", "Music did not start playing.")) else played(running)
         }
     }
 
@@ -1560,6 +1634,7 @@ class StandInHelper(
         world.shuffle = shuffled
         endRepeatOfOne()
         say(running, "starting")
+        stationOn = null
         world.handOver(World.lined(heard.map { lined[it] }), if (oneTrack) heard.indexOf(from) else 0)
         world.transport("play", null)
         announce()
@@ -1586,6 +1661,7 @@ class StandInHelper(
     private fun open(running: Run, album: Shelf.Album, skips: Int, again: Boolean) {
         say(running, "opening")
         step(running, if (again) pace * 3 else pace) {
+            stationOn = null
             world.handOver(World.lined(album))
             say(running, "starting")
             world.transport("play", null)
@@ -1629,10 +1705,13 @@ class StandInHelper(
         announce()
     }
 
-    /** Ends a sequence that did not play, with the reason, and with what Music is left on when that is something else. */
-    private fun end(running: Run, refusal: World.Refusal, leftOn: World.Song? = null) {
+    /**
+     * Ends a sequence that did not play, with the reason, and with what Music is left on when that
+     * is something else. `namedInTheWords` is false where the helper's words do not name it.
+     */
+    private fun end(running: Run, refusal: World.Refusal, leftOn: World.Song? = null, namedInTheWords: Boolean = true) {
         if (sequence === running) sequence = null
-        val left = leftOn?.let { " Music is on \"${it.title}\" from \"${it.album}\"." }.orEmpty()
+        val left = leftOn?.takeIf { namedInTheWords }?.let { " Music is on \"${it.title}\" from \"${it.album}\"." }.orEmpty()
         say(running, "failed") {
             put("reason", refusal.code)
             put("message", refusal.message + left)
@@ -1780,9 +1859,9 @@ class StandInHelper(
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
 
-        /** The station the stand-in keeps as the listener's own: a made-up title and a made-up identifier. */
-        const val STATION_TITLE = "The Stand-in's Station"
-        const val STATION_ID = "ra.stand-in"
+
+        /** The helper's words for a station that was on already. */
+        const val STATION_IS_ON = "Music goes on with what it was playing. It does that when the station chosen is on already."
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"

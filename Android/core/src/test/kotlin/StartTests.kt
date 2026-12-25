@@ -50,7 +50,7 @@ class StartTests {
             listOf(
                 "note: ${Says.HOME_NOT_ALL}",
                 // A section of the helper's own is one of Home's, and is shown like any other.
-                "title: Stations",
+                "title: Your stations",
                 "line: Brubeck and Others",
                 "title: More Like Kind of Blue (Because you played Kind of Blue)",
                 "line: Blue Train",
@@ -160,7 +160,7 @@ class StartTests {
     private companion object {
         /** A Home whose first section is one of the helper's own, with a station it plays. */
         const val HOME = """{"id":4,"ok":true,"home":{"sections":[
-            {"title":"Stations","items":[
+            {"title":"Your stations","kept":true,"items":[
               {"kind":"station","title":"Brubeck and Others","item":{"source":"somethingLater","id":"ra.1"}}]},
             {"title":"More Like Kind of Blue","reason":"Because you played Kind of Blue","items":[
               {"kind":"album","title":"Blue Train","artist":"John Coltrane","item":{"source":"catalog","albumId":724349101}}]},

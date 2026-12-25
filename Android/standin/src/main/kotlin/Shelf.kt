@@ -228,11 +228,18 @@ object Shelf {
     )
 
     /**
-     * One line of the made-up Home: an album of the catalog, or something the helper does not
-     * play, which has a name here and nothing to play. That is a playlist or a station of Apple
-     * Music's, or an album of the listener's own library, which no search finds.
+     * One line of the made-up Home: an album of the catalog, a station, or something the helper
+     * does not play, which has a name here and nothing to play. That is a playlist of Apple
+     * Music's, or an album of the listener's own library, which no search finds. A station has
+     * Apple Music's name for it in `station`, made up here, and the helper plays it since
+     * Dec 25, 2026.
      */
-    class Pick(val kind: String, val title: String, val by: String = "", val album: Album? = null, val trackCount: Int? = null)
+    class Pick(
+        val kind: String, val title: String, val by: String = "", val album: Album? = null, val trackCount: Int? = null,
+        val station: String? = null,
+    )
+
+    private fun station(title: String, id: String) = Pick("station", title, station = id)
 
     /** One section of the made-up Home, under a title, with what is said under the title where anything is. */
     class Picked(val title: String, val reason: String? = null, val picks: List<Pick>)
@@ -243,13 +250,16 @@ object Shelf {
      * What the made-up Apple Music has picked for the listener. The titles, the playlists and the
      * stations are invented, and one playlist has a name too long for a line. The albums are the
      * catalog's, so that each can be opened and played, but for one, which stands for an album of
-     * the library and has no reference. The helper gives the albums it plays and leaves the rest
-     * out, unless it is set to name them.
+     * the library and has no reference. The helper gives the albums and the stations, which it
+     * plays, and leaves the rest out, unless it is set to name them.
      */
     val home = listOf(
         Picked(
             "Picked for You",
-            picks = listOf(pick(kindOfBlue), Pick("playlist", "Late Night Standards", "The Stand-in's Editors"), Pick("station", "Brubeck and Others")),
+            picks = listOf(
+                pick(kindOfBlue), Pick("playlist", "Late Night Standards", "The Stand-in's Editors"),
+                station("Brubeck and Others", "ra.stand-in-brubeck"),
+            ),
         ),
         Picked(
             "Played Lately",
@@ -262,7 +272,25 @@ object Shelf {
             "More Like Kind of Blue", "Because you played Kind of Blue",
             listOf(pick(blueTrain), pick(bitchesBrew), Pick("album", "Somethin' Else", "Cannonball Adderley", trackCount = 5)),
         ),
-        Picked("Stations for You", picks = listOf(Pick("station", "Coltrane and Others"), Pick("station", "Bossa Nova Hours"))),
+        Picked(
+            "Stations for You",
+            picks = listOf(station("Coltrane and Others", "ra.stand-in-coltrane"), station("Bossa Nova Hours", "ra.stand-in-bossa")),
+        ),
+    )
+
+    /** The station kept at the made-up Mac for the remotes: a made-up title and a made-up name of Apple Music's. */
+    const val KEPT_STATION_TITLE = "The Stand-in's Station"
+    const val KEPT_STATION = "ra.stand-in"
+
+    /**
+     * What each station plays: an album of the catalog from its top, since something must sound
+     * like a station here. A real station plays what Apple Music picks, track by track.
+     */
+    val stations: Map<String, Album> = mapOf(
+        KEPT_STATION to kindOfBlue,
+        "ra.stand-in-brubeck" to timeOut,
+        "ra.stand-in-coltrane" to blueTrain,
+        "ra.stand-in-bossa" to getzGilberto,
     )
 
     /** An artist of the made-up catalog: a number, the name its albums have, and a genre in the service's word. */

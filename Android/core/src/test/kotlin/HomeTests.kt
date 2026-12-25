@@ -358,14 +358,14 @@ class HomeTests {
 
     @Test
     fun aHelperWithoutApplesHomeGivesItsOwnSectionAndSaysInANoteWhyTheRestIsMissing() {
-        val words = "Apple does not know this helper yet, so Apple Music's own picks are not here."
-        val text = """{"id":4,"ok":true,"home":{"note":" $words ","sections":[{"title":"Stations","items":[
+        val words = "Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac."
+        val text = """{"id":4,"ok":true,"home":{"note":" $words ","sections":[{"title":"Your stations","kept":true,"items":[
             {"kind":"station","title":"Brubeck and Others","item":{"source":"somethingLater","id":"ra.1"}}]}]}}"""
         watch.wanted()
         assertTrue(watch.answered(sent[0], done(text)))
         val home = assertNotNull(watch.listing)
         assertEquals(words, home.note)
-        assertEquals(listOf("Stations"), home.sections.map { it.title })
+        assertEquals(listOf("Your stations"), home.sections.map { it.title })
         // The section is on show, and nothing is said where the search is. The note is why the rest is missing.
         assertNull(watch.said)
         assertFalse(watch.failed)

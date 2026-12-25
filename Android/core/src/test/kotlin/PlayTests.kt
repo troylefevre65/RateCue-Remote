@@ -151,6 +151,27 @@ class PlayTests {
     }
 
     @Test
+    fun aStationHasNoOpeningAndTheOneThatIsOnAlreadyIsSaidInTheHelpersWordsAfterItsWait() {
+        // Nothing is looked up for a station, so the helper says `starting` first, and `playing` when another track sounds.
+        chosen("Brubeck and Others", 7)
+        watch.event(PlayEvent(7, PlayStage.Starting))
+        assertEquals(PlayWatch.Progress("Brubeck and Others", "Starting…", failed = false, underWay = true), shown())
+        watch.event(PlayEvent(7, PlayStage.Playing))
+        assertEquals(PlayWatch.Progress("Brubeck and Others", "Playing.", failed = false, underWay = false), shown())
+
+        // For the station that is on already Music starts nothing anew. The helper waits 15 seconds for a change before
+        // it says so, and the app waits longer than that for a sequence that says nothing.
+        chosen("Brubeck and Others", 8)
+        watch.event(PlayEvent(8, PlayStage.Starting))
+        timer.pass(15_000)
+        assertTrue(15_000 < PlayWatch.QUIET_FOR)
+        assertEquals("Starting…", shown().words)
+        val words = "Music goes on with what it was playing. It does that when the station chosen is on already."
+        watch.event(PlayEvent(8, PlayStage.Failed, reason = Errors.PLAY_FAILED, message = words, playingInstead = PlayEvent.Left("So What", "Kind of Blue")))
+        assertEquals(PlayWatch.Progress("Brubeck and Others", words, failed = true, underWay = false), shown())
+    }
+
+    @Test
     fun eachStageGivesTheSequenceItsTimeAgain() {
         chosen("Take Five", 7)
         repeat(6) {
