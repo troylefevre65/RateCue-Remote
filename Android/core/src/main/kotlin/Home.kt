@@ -62,8 +62,16 @@ data class HomeLine(
  */
 data class HomeSection(val title: String, val reason: String? = null, val lines: List<HomeLine>)
 
-/** Home as the reply to `home` gives it: its sections, in the order Apple Music has them. */
-data class HomeListing(val sections: List<HomeSection>) {
+/**
+ * Home as the reply to `home` gives it: its sections, in the order the helper has them, and in
+ * `note` what the helper says of the whole, where it says anything.
+ *
+ * A helper that Apple gives no Home may still have a section of its own to give, such as the
+ * listener's stations, which are kept at the Mac. It then answers with that section and says in
+ * `note` why Apple's part is missing. The Hi-Fi Mac's session said on Dec 25, 2026 that the helper
+ * is being written so. The words are the helper's, and the start page says them at its end.
+ */
+data class HomeListing(val sections: List<HomeSection>, val note: String? = null) {
     /** How many lines there are, and how many of them the listener can choose. */
     val lines: Int get() = sections.sumOf { it.lines.size }
     val offered: Int get() = sections.sumOf { section -> section.lines.count { it.offered } }
@@ -82,6 +90,7 @@ data class HomeListing(val sections: List<HomeSection>) {
                     if (lines.isEmpty()) return@mapNotNull null
                     HomeSection(section.text("title").orEmpty().trim(), section.text("reason")?.trim()?.takeIf { it.isNotEmpty() }, lines)
                 },
+                fields.text("note")?.trim()?.takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -113,6 +122,10 @@ data class HomeListing(val sections: List<HomeSection>) {
  * reading such words alone and as a warning where the search is. So they too are said after the
  * words for searching and not as a warning, they stay in sight while the helper is asked again,
  * and a tap on them asks.
+ *
+ * Since Dec 25, 2026 the words for searching and the words about Home stand apart on the screen:
+ * the first under the search field, and the second at the end of the start page, which see
+ * [StartPage]. [why] has the second alone.
  */
 class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     /** One asking of the helper. */
@@ -146,6 +159,16 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
     var unavailable = false
         private set
 
+    /**
+     * Why there is no Home to show, or why a part of it is missing, where that is no fault: the
+     * helper's words for a Home that is not turned on or that Apple Music did not give, its note
+     * beside the sections it does give, and the app's words for a helper built before Home and for
+     * a Home with nothing in it that the helper plays. It is [said] without the words for
+     * searching. Null with a whole Home to show, with a fault, and while the helper is asked at a tap.
+     */
+    val why: String? get() = if (older) Says.HOME_OLDER_HELPER else reason
+
+    private var reason: String? = null
     private var turn = 0
 
     /** When [listing] came, by the timer's clock. Null when it is to be asked for again whatever its age. */
@@ -156,8 +179,8 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         if (asking || older) return
         val came = cameAt
         if (listing != null && came != null && timer.tick() - came < KEPT_FOR) return
-        // Of a Home that is not turned on, the words stay while the helper is asked whether it is now. The same of one that Apple Music did not give.
-        ask(keep = notAllowed || unavailable)
+        // Of a Home that is not turned on, the words stay while the helper is asked whether it is now. The same of one that Apple Music did not give, and of one that came with a note.
+        ask(keep = notAllowed || unavailable || listing?.note != null)
     }
 
     /** The listener asked for it again, with a tap on what says that it did not come. */
@@ -174,6 +197,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         if (!keep) {
             said = null
             failed = false
+            reason = null
         }
         send(Asking(turn))
     }
@@ -184,6 +208,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         this.asking = false
         notAllowed = false
         unavailable = false
+        reason = null
         when (outcome) {
             is Outcome.Done -> {
                 val came = outcome.reply.home
@@ -193,7 +218,9 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
                 } else {
                     listing = came
                     cameAt = timer.tick()
-                    says(if (came.sections.isEmpty()) Says.noHome(Says.HOME_EMPTY) else null)
+                    // The helper's own words for what is missing come before the app's.
+                    reason = came.note ?: Says.HOME_EMPTY.takeIf { came.sections.isEmpty() }
+                    says(if (came.sections.isEmpty()) Says.noHome(reason) else null)
                 }
             }
             is Outcome.Refused -> {
@@ -205,10 +232,12 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
                     says(null)
                 } else if (outcome.error.code == Errors.HOME_NOT_ALLOWED) {
                     notAllowed = true
+                    reason = outcome.error.message.trim().takeIf { it.isNotEmpty() }
                     says(Says.noHome(outcome.error.message))
                 } else if (outcome.error.code == Errors.HOME_UNAVAILABLE) {
                     // Searching needs no Home, and searching is what the list is for. So this is no warning.
                     unavailable = true
+                    reason = outcome.error.message.trim().takeIf { it.isNotEmpty() }
                     says(Says.noHome(outcome.error.message))
                 } else {
                     says(outcome.error.message, failed = true)
@@ -237,6 +266,7 @@ class HomeWatch(private val timer: Timer, private val send: (Asking) -> Unit) {
         older = false
         notAllowed = false
         unavailable = false
+        reason = null
         says(null)
     }
 

@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.1.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for version 0.1.1, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.1.0 (build 1)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.1.1 (build 2)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -36,12 +36,20 @@ A phone with Google's Play Store may also offer to scan the app first, or say th
 
 The app opens on "This remote is not paired".
 
-1. On the Mac, in Terminal, run `ratecue-remote-helper pair`. It shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
+1. On the Mac, open the pairing. Where RateCue's menu there has a **RateCue Remote** row, it is in that row: **Pair a Handset…**. Otherwise run this in Terminal, in full, since the helper is not a command the Mac knows by a short name:
+
+   ```sh
+   "$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
+   ```
+
+   Either shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
 2. In the app, tap **Pair with the helper**.
 3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
 4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number. When it is the number the Mac shows, tap **It is the same**.
 
 The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
+
+**"Apple does not know this helper yet"** is what the app says where Apple Music is searched, while nothing is searched for: under the search field in App 0.1.0, and at the end of the list there in later ones. It is so with every Mac for now, and nothing is wrong at the Mac or at the phone. The words are about Apple Music's Home, which Apple does not give this helper yet. A search needs none of it: type what to look for, and tap a song to play it.
 
 [The helper's page](../INSTALL.md#5-pair-a-remote) has the Mac's side of the pairing, and what to allow on the Mac when the first remote connects.
 
@@ -61,7 +69,7 @@ To update, download the newer file and install it as above. Android then asks wh
 
 On the phone: Settings, Apps, RateCue Remote, **Uninstall**. That takes the app and its pairing off the phone.
 
-The Mac still lists the remote. `helper handsets` there shows it with its identifier, and `helper forget` with that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
+The Mac still lists the remote. Where RateCue's menu there has a **RateCue Remote** row, it lists the paired remotes, and **Remove Handset** removes one. In Terminal the same command as for pairing, with `handsets` in the place of `pair`, shows each with its identifier, and with `forget` and that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
 
 ## What the app is allowed
 
@@ -87,3 +95,7 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **Android 17:** the file tapped in the Files app brought a warning with **Continue**, then "Install this app?" with **Install**, then "App installed" with **Open**. It did not ask for **Allow from this source**, since the Files app there is the system's own.
 - **On both** the app opened unpaired, was paired with the stand-in by a pairing link, and connected. On Android 6 a search of Apple Music brought the stand-in's songs, and Settings had its groups. On Android 17 Settings had the commit the file was built from.
 - **Not seen:** any of it on a phone. A download in a browser, and the words Android 8 and later use for a browser's leave, which are given above as Android has had them since 8.0. A phone with Google's Play Store, and what its scanning says of this app. A newer file installed over an older one. The released app against the real helper. No app was released yet when this was seen.
+- **Since then:** the first app was released at 09:41 that morning, as `app-0.1.0-e4e8d7a`, with the same code as the file above. The released file itself was installed on the emulator of Android 6 at 12:54 that afternoon, for the trial that follows, and on no phone.
+- **A newer file over an older one, at 12:55 that afternoon,** on the emulator of Android 6. The released 0.1.0 was paired with the stand-in by a pairing link. Then a file of 0.1.1, built on the PC from commit `1754d9d` and signed with the release key, was put into Downloads and opened from the PC, as a tap on it there opens it. Android asked "Do you want to install an update to this existing application? Your existing data will not be lost.", with **Install**, and then said "App installed.", with **Open**. The app opened connected, with the pairing it had, and the stand-in was told that 0.1.1 (2) had come in the place of 0.1.0 (1). Settings began with "This remote" and its version. A station kept at the stand-in's Mac stood first on the start page, played at a tap, and a tap on it again was said plainly. The app wrote nothing to the phone's log.
+- **The same file on the emulator of Android 17, at 12:58,** installed afresh from the PC: paired by a link, connected, Settings and the start page as on Android 6.
+- **Still not seen:** any of it on a phone, a download in a browser, a phone with Google's Play Store, and the released app against the real helper.

@@ -61,24 +61,29 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
                     at it and finds no artists, as one that finds artists and names no covers, as one
                     that names them and has no star, as one with the star and without Add to
-                    playlist, as one with that and without the check for updates, or as one with
-                    everything. The last six say which commit they were built from
+                    playlist, as one with that and without the check for updates, as one with the
+                    check and without stations, as one with stations that ends a tap on the one that
+                    is on already as it ends a failure, or as one with everything. The last eight say
+                    which commit they were built from
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
                     helper and no app, a newer helper, a released app, or both. Or why it finds
                     nothing: turned off at the Mac, the place not answering, or asked too often
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
-  home given|all|off|refused|unregistered|down|empty  how Apple Music's Home is answered by a
-                    helper that has it: the lines it plays, those and the ones it does not play,
-                    Home not turned on at the Mac, macOS not letting the helper use Apple Music,
-                    Apple not knowing the helper, Apple Music not answering, or nothing in it
+  home given|all|off|refused|unregistered|down|empty  how Apple Music's Home is answered
+                    by a helper that has it: the lines it plays, those and the ones it does not
+                    play, Home not turned on at the Mac, macOS not letting the helper use Apple
+                    Music, Apple not knowing the helper, Apple Music not answering, or nothing in it
+  stations kept|none  whether a station is kept at the Mac for the remotes. One that is kept
+                    comes first in Home, in a section of the helper's own, and is given alone,
+                    with a note of why, where Apple Music's part is missing
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -271,6 +276,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -285,6 +291,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -299,6 +306,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -313,6 +321,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -327,6 +336,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = null
                     }
@@ -341,6 +351,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -355,6 +366,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -369,6 +381,7 @@ private class Console(
                         helper.knowsStar = false
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -383,6 +396,7 @@ private class Console(
                         helper.knowsStar = true
                         helper.knowsAdding = false
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -397,6 +411,7 @@ private class Console(
                         helper.knowsStar = true
                         helper.knowsAdding = true
                         helper.knowsUpdates = false
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -411,10 +426,44 @@ private class Console(
                         helper.knowsStar = true
                         helper.knowsAdding = true
                         helper.knowsUpdates = true
+                        helper.knowsStations = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds or updates.")
+                    // Helper 0.3.5, of Dec 25, 2026: it plays a station, and gives the stations kept at the Mac before Apple Music's Home.
+                    // A tap on the station that is on already it ends with the reason of every other failure.
+                    "stations" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = true
+                        helper.knowsAdding = true
+                        helper.knowsUpdates = true
+                        helper.knowsStations = true
+                        helper.saysMusicWentOn = false
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    // Helper 0.3.6, of later that day: a tap on the station that is on already ends with a reason of its own.
+                    "onalready" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = true
+                        helper.knowsAdding = true
+                        helper.knowsUpdates = true
+                        helper.knowsStations = true
+                        helper.saysMusicWentOn = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds, updates, stations or onalready.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")
@@ -430,6 +479,11 @@ private class Console(
                     "down" -> StandInHelper.Home.NoAnswer
                     "empty" -> StandInHelper.Home.Empty
                     else -> return say("home takes given, all, off, refused, unregistered, down or empty.")
+                }
+                "stations" -> helper.stationsKept = when (argument) {
+                    "kept" -> true
+                    "none" -> false
+                    else -> return say("stations takes kept or none.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

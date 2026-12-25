@@ -8,6 +8,7 @@ import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.HomeKind
+import org.ratecue.remote.core.HomeListing
 import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
@@ -30,6 +31,8 @@ import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.StarWatch
+import org.ratecue.remote.core.StartPage
+import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
 import org.ratecue.remote.core.positionAt
 import org.ratecue.remote.standin.StandInHelper
@@ -1817,22 +1820,35 @@ class LinkTests {
         val helper = helper()
         val remote = connected(helper)
 
-        // The helper gives the lines it plays, which are albums of the catalog, and no section that is left with none.
+        // The helper gives the lines it plays, and no section that is left with none. Those are albums of the catalog,
+        // which a tap opens, and since helper 0.3.5 stations, which a tap plays.
         val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
-        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue"), home.sections.map { it.title })
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), home.sections.map { it.title })
         assertEquals("Because you played Kind of Blue", home.sections[2].reason)
-        assertEquals(5, home.lines)
-        assertEquals(5, home.offered)
-        for (line in home.sections.flatMap { it.lines }) assertTrue(line.kind == HomeKind.Album && line.opens, line.title)
+        assertEquals(8, home.lines)
+        assertEquals(8, home.offered)
+        for (line in home.sections.flatMap { it.lines }) {
+            assertTrue(if (line.kind == HomeKind.Album) line.opens else line.kind == HomeKind.Station && line.offered && !line.opens, line.title)
+        }
+        assertEquals(listOf(HomeKind.Station, HomeKind.Station), home.sections[3].lines.map { it.kind })
+        assertTrue(said.any { it.startsWith("Home was asked for: 4 sections, 8 lines.") })
+
+        // A helper built before stations gives the albums alone, as every helper did until Dec 25, 2026.
+        helper.knowsStations = false
+        val before = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue"), before.sections.map { it.title })
+        assertEquals(5, before.lines)
+        for (line in before.sections.flatMap { it.lines }) assertTrue(line.kind == HomeKind.Album && line.opens, line.title)
         assertTrue(said.any { it.startsWith("Home was asked for: 3 sections, 5 lines.") })
+        helper.knowsStations = true
 
         // Set to name what it does not play, it gives those lines with no reference: Apple Music's
-        // playlists and stations, and an album of the listener's own library.
+        // playlists, and an album of the listener's own library.
         helper.home = StandInHelper.Home.Named
         val named = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
         assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), named.sections.map { it.title })
         assertEquals(11, named.lines)
-        assertEquals(5, named.offered)
+        assertEquals(8, named.offered)
         assertEquals(listOf(HomeKind.Album, HomeKind.Playlist, HomeKind.Station), named.sections[0].lines.map { it.kind })
         assertEquals("The Stand-in's Editors", named.sections[0].lines[1].by)
         val ofTheLibrary = named.sections[2].lines[2]
@@ -1840,7 +1856,7 @@ class LinkTests {
         assertEquals(HomeKind.Album, ofTheLibrary.kind)
         assertEquals(5, ofTheLibrary.trackCount)
         assertFalse(ofTheLibrary.offered)
-        for (line in named.sections.flatMap { it.lines }) if (line.kind != HomeKind.Album) assertFalse(line.offered, line.title)
+        for (line in named.sections.flatMap { it.lines }) if (line.kind == HomeKind.Playlist) assertFalse(line.offered, line.title)
         assertTrue(said.any { it.startsWith("Home was asked for: 4 sections, 11 lines.") })
 
         // An album of Home is opened as one found by a search is, with the reference Home gave for it.
@@ -1859,7 +1875,123 @@ class LinkTests {
         helper.change { quitMusic() }
         assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
         helper.home = StandInHelper.Home.Given
-        assertEquals(3, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
+        assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
+    }
+
+    @Test
+    fun aStationKeptAtTheMacComesFirstAndIsPlayedByItsReferenceInTwoStages() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+
+        // The helper's own section stands before Apple Music's, under the helper's title for it.
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Your stations", "Picked for You", "Played Lately", "More Like Kind of Blue", "Stations for You"), home.sections.map { it.title })
+        assertNull(home.note)
+        val kept = home.sections[0].lines.single()
+        assertEquals(HomeKind.Station, kept.kind)
+        assertEquals("The Stand-in's Station", kept.title)
+        val station = assertNotNull(kept.item)
+
+        // Nothing is looked up for a station, so there is no `opening`: it starts, and it plays.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(station).map { it.stage })
+        remote.await("the station should be playing") { remote.state?.track?.album == "Kind of Blue" && remote.state?.music?.player == Player.Playing }
+        assertTrue(said.any { it == "A station was chosen." })
+        // The log does not say which: a listener's own station stands for the listener.
+        assertFalse(said.any { "ra." in it || kept.title in it })
+
+        // For the station that is on already Music starts nothing anew. The helper waits for a change, and then says so in its own words,
+        // with a reason of its own, since nothing went wrong.
+        helper.stationWait = 300
+        val again = remote.play(station)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Failed), again.map { it.stage })
+        val failed = again.last()
+        assertEquals(Errors.MUSIC_WENT_ON, failed.reason)
+        assertEquals("Music goes on with what it was playing. It does that when the station chosen is on already.", failed.message)
+        assertEquals("Kind of Blue", failed.playingInstead?.album)
+        assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // Helper 0.3.5, the first with stations, says the same words with the reason of every other failure.
+        helper.saysMusicWentOn = false
+        val asFailure = remote.play(station).last()
+        assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, StandInHelper.STATION_IS_ON), listOf(asFailure.stage, asFailure.reason, asFailure.message))
+        assertEquals(Player.Playing, remote.state?.music?.player)
+        helper.saysMusicWentOn = true
+
+        // Another station takes its place, and so does the first one after that.
+        val other = assertNotNull(home.sections[4].lines[0].item)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(other).map { it.stage })
+        remote.await("the other station should be playing") { remote.state?.track?.album == "Blue Train" }
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(station).map { it.stage })
+
+        // An album chosen ends the station, so the station chosen after it starts anew.
+        val album = assertNotNull(home.sections[1].lines[0].album)
+        assertEquals(PlayStage.Playing, remote.play(album.item).last().stage)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(station).map { it.stage })
+
+        // A station is no one track, and has neither an order nor a list.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.PlayNext(station))).error.code)
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.PlayShuffled(station))).error.code)
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Album(station))).error.code)
+
+        // Music's shuffle is left as it is, and a repeat of one track is ended, as for every choice.
+        helper.change { shuffle = true; repeat = "one" }
+        assertEquals(PlayStage.Playing, remote.play(other).last().stage)
+        remote.await("the shuffle should be as it was, and the repeat off") { remote.state?.music?.shuffle == true && remote.state?.music?.repeat == MusicRepeat.Off }
+
+        // A helper built before stations keeps none, and refuses a play that names one.
+        helper.knowsStations = false
+        val before = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Picked for You", "Played Lately", "More Like Kind of Blue"), before.sections.map { it.title })
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Play(station))).error.code)
+    }
+
+    @Test
+    fun whereApplesPartIsMissingTheStationKeptAtTheMacIsGivenAloneWithANoteOfWhy() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+
+        fun alone(): HomeListing {
+            val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+            assertEquals(listOf("Your stations"), home.sections.map { it.title })
+            assertEquals(1, home.offered)
+            return home
+        }
+
+        // Each refusal comes as the note, in the refusal's words.
+        helper.home = StandInHelper.Home.Off
+        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", alone().note)
+        helper.home = StandInHelper.Home.NotAllowed
+        assertEquals("macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.", alone().note)
+        helper.home = StandInHelper.Home.NoAnswer
+        assertEquals("Apple Music did not answer.", alone().note)
+        // But for a helper Apple does not know: the refusal says that there is no Home at all, and here there is some.
+        helper.home = StandInHelper.Home.NotKnownToApple
+        val notKnown = alone()
+        assertEquals("Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac.", notKnown.note)
+
+        // The start page has the station first, the playlists after it, and the note at its end, where a tap asks again.
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val page = StartPage.rows(notKnown, playlists, "Playlists", notKnown.note, asks = true)
+        assertEquals(StartRow.Title("Your stations", null), page[0])
+        assertEquals("The Stand-in's Station", assertIs<StartRow.Line>(page[1]).line.title)
+        assertEquals(StartRow.Title("Playlists", null), page[2])
+        assertEquals(StartRow.Last(assertNotNull(notKnown.note), asks = true), page.last())
+
+        // The station plays all the same: it takes nothing of Apple that the helper asks for.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(assertNotNull(notKnown.sections[0].lines[0].item)).map { it.stage })
+
+        // With nothing in Apple Music's part the station stands alone, and nothing is said of it.
+        helper.home = StandInHelper.Home.Empty
+        val empty = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(listOf("Your stations"), empty.sections.map { it.title })
+        assertNull(empty.note)
+
+        // With none kept the refusals are the answer, as they were.
+        helper.stationsKept = false
+        helper.home = StandInHelper.Home.Off
+        assertEquals(Errors.HOME_NOT_ALLOWED, assertIs<Outcome.Refused>(remote.ask(Request.Home)).error.code)
     }
 
     @Test
@@ -1918,7 +2050,7 @@ class LinkTests {
         assertEquals(Player.Paused, remote.state?.music?.player)
         assertEquals(1, remote.search("take five").size)
         helper.home = StandInHelper.Home.Given
-        assertEquals(5, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).lines)
+        assertEquals(8, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).lines)
     }
 
     @Test

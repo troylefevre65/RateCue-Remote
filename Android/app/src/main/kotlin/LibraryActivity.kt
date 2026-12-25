@@ -24,19 +24,22 @@ import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.StartPage
+import org.ratecue.remote.core.StartRow
 
 /**
  * The library: where the listener chooses what to play. It has three lists. Apple Music's catalog
  * is searched for songs, for albums or for artists, and while nothing is searched for it shows
- * Home, which is what Apple Music has picked for the listener, where the helper has it. The
+ * the start page: Home, which is what Apple Music has picked for the listener, where the helper
+ * has it, and under it the listener's own playlists. The
  * library on the Mac is searched for artists, albums and songs at once, shown in three groups,
  * and while nothing is searched for it offers its own lists: artists, albums, songs, genres and
  * composers. The listener's own playlists are listed.
  *
  * A tap on a song plays it. A tap on an album, an artist, a playlist or one of the library's
  * lists opens it. An artist of Apple Music opens on its albums.
- * Of Home's lines an album is opened. A playlist or a station of Apple Music's is shown, and is
- * not to be tapped until the helper plays one.
+ * Of Home's lines an album is opened. A playlist or a station of Apple Music's that the helper
+ * gave a reference for is played, and one it gave none for is shown and is not to be tapped.
  * The mark at the end of a song's line, or a press held on the line, offers to play it next
  * instead: after the track that plays. What the helper then does is said in the bar at the foot,
  * a stage at a time, and the bar leads to Now Playing.
@@ -137,7 +140,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         list.setOnItemClickListener { _, _, position, _ ->
             when {
                 list.adapter === lists -> browse(lists.getItem(position))
-                list.adapter === home -> picked(home.getItem(position))
+                list.adapter === home -> started(home.getItem(position))
                 else -> adapter.getItem(position)?.let(::chosen)
             }
         }
@@ -213,11 +216,24 @@ class LibraryActivity : Activity(), Controller.Watcher {
     }
 
     /**
-     * A line of Home was tapped. An album is opened, as one found by a search is. What else the
-     * helper gave a reference for is played. Over a section's title there is nothing to do.
+     * A row of the start page was tapped: a line of Home, a playlist of the listener's own, which
+     * opens as it does in the list of playlists, or the words at the end, which ask the helper
+     * whether there is a Home now. Over a title there is nothing to do.
      */
-    private fun picked(line: HomeLine?) {
-        line ?: return
+    private fun started(row: StartRow) {
+        when (row) {
+            is StartRow.Line -> picked(row.line)
+            is StartRow.Own -> chosen(row.playlist)
+            is StartRow.Last -> if (row.asks) controller.again()
+            is StartRow.Note, is StartRow.Title -> Unit
+        }
+    }
+
+    /**
+     * A line of Home was tapped. An album is opened, as one found by a search is. What else the
+     * helper gave a reference for is played.
+     */
+    private fun picked(line: HomeLine) {
         hideKeyboard()
         val album = line.album
         if (album == null) {
@@ -288,9 +304,10 @@ class LibraryActivity : Activity(), Controller.Watcher {
         search.setHint(if (place == Controller.Place.Library) R.string.search_library else R.string.search_apple_music)
         clear.visibility = if (controller.sought.isEmpty()) View.GONE else View.VISIBLE
 
-        // With nothing searched for, the library shows the lists it can be looked through by, and Apple Music shows Home.
+        // With nothing searched for, the library shows the lists it can be looked through by, and Apple Music shows the start page.
         val listing = place == Controller.Place.Library && controller.sought.isBlank()
-        val picks = controller.home.takeIf { controller.atHome }
+        val start = controller.atHome
+        val picks = controller.home.takeIf { start }
         val entries: List<Entry>
         val words: String?
         val failed: Boolean
@@ -298,14 +315,16 @@ class LibraryActivity : Activity(), Controller.Watcher {
             entries = emptyList()
             failed = false
             words = null
-        } else if (controller.atHome) {
+        } else if (start) {
             entries = emptyList()
             failed = controller.homeFailed
-            // Without a Home to show, the place says how to search, as it did before there was one.
-            words = controller.homeSaid ?: when {
-                picks != null -> null
-                controller.homeAsking -> Says.ASKING
-                else -> Says.noHome(controller.homeOlder)
+            // Without a Home to show, the place says how to search, and nothing else: why there is
+            // no Home is said at the end of the page. Only a fault is said here.
+            words = when {
+                failed -> controller.homeSaid
+                picks != null && picks.sections.isNotEmpty() -> null
+                controller.homeAsking && controller.homeWhy == null -> Says.ASKING
+                else -> Says.toSearch(SearchScope.Catalog)
             }
         } else if (searched) {
             entries = controller.found.orEmpty()
@@ -324,11 +343,11 @@ class LibraryActivity : Activity(), Controller.Watcher {
         status.text = words.orEmpty()
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
-        // A Home that is not turned on at the Mac is no fault, nor is one that Apple Music did not give: the list is for searching. A tap on what says so asks whether there is a Home now.
-        status.isClickable = failed || (controller.atHome && (controller.homeNotAllowed || controller.homeUnavailable))
+        // Where a list did not come, a tap on what says so asks for it again.
+        status.isClickable = failed
         val wanted = when {
             listing -> lists
-            picks != null && picks.sections.isNotEmpty() -> home
+            start -> home
             else -> adapter
         }
         if (list.adapter !== wanted) list.adapter = wanted
@@ -347,7 +366,20 @@ class LibraryActivity : Activity(), Controller.Watcher {
         } else {
             adapter.show(entries, controller.state?.track)
         }
-        home.show(picks)
+        // A Home that is not turned on at the Mac is no fault, nor is one that Apple Music did not give. It is said at the page's end, and a tap there asks whether there is a Home now.
+        home.show(
+            if (start) {
+                StartPage.rows(
+                    picks,
+                    controller.playlists.orEmpty(),
+                    getString(R.string.place_playlists),
+                    controller.homeWhy.takeIf { !failed },
+                    asks = controller.homeNotAllowed || controller.homeUnavailable || picks?.note != null,
+                )
+            } else {
+                emptyList()
+            },
+        )
         bar.show(controller)
     }
 

@@ -13,7 +13,8 @@
 # nothing changed and nothing unpushed, so that the tag names what was built, and at the owner's
 # word only. It needs gh, the GitHub command line, signed in to an account that may publish here.
 #
-# The key is not in the repository. Gradle's user properties, ~/.gradle/gradle.properties, name it:
+# The key is not in the repository. Gradle's user properties name it, in gradle.properties in
+# Gradle's user home, which is ~/.gradle unless GRADLE_USER_HOME names another folder:
 #   ratecueRemote.release.storeFile, .storePassword, .keyAlias and .keyPassword
 # Every release is signed with the one key, since a phone takes an update only from the key the
 # app on it was signed with. So this script refuses a build signed with any other.
