@@ -210,6 +210,7 @@ import Testing
         #expect(ItemReference(json: ["source": "library", "libraryId": "D1713CFD2CF13A31\" of x"]) == nil)
         #expect(ItemReference(json: ["source": "library", "libraryId": "d1713cfd2cf13a31"]) == nil)
         #expect(ItemReference(json: ["source": "station", "id": "ra.1"]) == nil)
+        #expect(ItemReference(json: ["source": "station", "stationId": "ra.1\" to beep"]) == nil)
         #expect(ItemReference(json: "catalog") == nil)
         #expect(refusal(#"{"type":"album","id":5,"album":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#)?.error.code == .badRequest)
         #expect(refusal(#"{"type":"play","id":5,"item":{"source":"catalog"}}"#)?.error.code == .badRequest)
@@ -220,7 +221,8 @@ import Testing
                           .library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB"),
                           .playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 12),
                           .librarySet(LibraryScope(artist: "Miles Davis", album: "Kind of Blue")),
-                          .librarySet(LibraryScope(genre: "Jazz", composer: "Miles Davis & Bill Evans"))] {
+                          .librarySet(LibraryScope(genre: "Jazz", composer: "Miles Davis & Bill Evans")),
+                          .station(id: "ra.978194965")] {
             #expect(ItemReference(json: reference.json) == reference)
         }
     }

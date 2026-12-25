@@ -19,13 +19,16 @@ public struct TrackInfo: Codable, Equatable, Sendable {
     public let persistentID: String
     /// True for a track Music streams from the catalog, which it gives the class `URL track`.
     public let fromCatalog: Bool
+    /// True for a track of the library that Music streams from the account's cloud library, which it
+    /// gives the class `shared track`. Nil when Music did not say.
+    public let fromTheCloud: Bool?
     /// Whether the track is one of the listener's favourites, as Music's `favorited` gives it. Nil
     /// when Music did not say.
     public let favorite: Bool?
 
     public init(
         title: String, artist: String, album: String, duration: Double? = nil, databaseID: Int,
-        persistentID: String = "", fromCatalog: Bool = true, favorite: Bool? = nil
+        persistentID: String = "", fromCatalog: Bool = true, fromTheCloud: Bool? = nil, favorite: Bool? = nil
     ) {
         self.title = title
         self.artist = artist
@@ -34,7 +37,13 @@ public struct TrackInfo: Codable, Equatable, Sendable {
         self.databaseID = databaseID
         self.persistentID = persistentID
         self.fromCatalog = fromCatalog
+        self.fromTheCloud = fromTheCloud
         self.favorite = favorite
+    }
+
+    /// Whether `other` is this track, by the number Music gives it and by its title and album.
+    public func isTheSame(as other: TrackInfo) -> Bool {
+        databaseID == other.databaseID && title == other.title && album == other.album
     }
 }
 

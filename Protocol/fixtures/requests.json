@@ -183,6 +183,14 @@
       "index": 2
     }
   },
+  "playStation": {
+    "type": "play",
+    "id": 45,
+    "item": {
+      "source": "station",
+      "stationId": "ra.978194965"
+    }
+  },
   "shuffleOn": {
     "type": "shuffle",
     "id": 28,

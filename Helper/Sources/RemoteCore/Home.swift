@@ -80,33 +80,47 @@ public struct HomeLine: Equatable, Sendable {
 }
 
 /// One part of Home under the title Apple Music gives it. The words are Apple Music's, passed on.
+/// One part may be the helper's own: what is kept at the Mac.
 public struct HomeSection: Equatable, Sendable {
     public var title: String
     public var reason: String?
     public var lines: [HomeLine]
+    /// True for the part that is made of what is kept at the Mac, and not of what Apple Music picked.
+    public var isKeptAtTheMac: Bool
 
-    public init(title: String, reason: String? = nil, lines: [HomeLine]) {
+    public init(title: String, reason: String? = nil, lines: [HomeLine], isKeptAtTheMac: Bool = false) {
         self.title = title
         self.reason = reason
         self.lines = lines
+        self.isKeptAtTheMac = isKeptAtTheMac
     }
 
     public var json: [String: Any] {
         var fields: [String: Any] = ["title": title, "items": lines.map(\.json)]
         if let reason { fields["reason"] = reason }
+        if isKeptAtTheMac { fields["kept"] = true }
         return fields
     }
 }
 
-/// Home as the reply to `home` gives it: its sections, in the order Apple Music has them.
+/// Home as the reply to `home` gives it: what is kept at the Mac first, where something is, and
+/// then Apple Music's sections, in the order Apple Music has them.
 public struct HomeListing: Equatable, Sendable {
     public var sections: [HomeSection]
+    /// Why Apple Music's part is missing, in words for the screen, when the helper gives what is
+    /// kept at the Mac without it. Nil when Apple Music's part is there.
+    public var note: String?
 
-    public init(sections: [HomeSection]) {
+    public init(sections: [HomeSection], note: String? = nil) {
         self.sections = sections
+        self.note = note
     }
 
-    public var json: [String: Any] { ["sections": sections.map(\.json)] }
+    public var json: [String: Any] {
+        var fields: [String: Any] = ["sections": sections.map(\.json)]
+        if let note { fields["note"] = note }
+        return fields
+    }
 
     public var lines: Int { sections.reduce(0) { $0 + $1.lines.count } }
     /// How many of the lines have a reference, and so can be chosen on a handset.
@@ -122,9 +136,10 @@ public enum HomeBuilder {
     public static let longestText = 200
 
     /// An album of the catalog gets the reference a search gives for it, so that a handset lists
-    /// its tracks and plays it as it does a found album. A playlist of Apple Music's and a station
-    /// get none: the specification offers neither. With `onlyWhatPlays` a line with no reference
-    /// is left out. A pick with no title is left out, and so is a section with no line left in it.
+    /// its tracks and plays it as it does a found album. A station gets one that `play` takes. A
+    /// playlist of Apple Music's gets none: the specification does not offer it. With
+    /// `onlyWhatPlays` a line with no reference is left out. A pick with no title is left out, and
+    /// so is a section with no line left in it.
     public static func listing(from recommendations: [HomeRecommendation], onlyWhatPlays: Bool) -> HomeListing {
         var sections: [HomeSection] = []
         for recommendation in recommendations {
@@ -133,7 +148,11 @@ public enum HomeBuilder {
                 let title = text(pick.title)
                 guard !title.isEmpty else { continue }
                 var item: ItemReference?
-                if pick.kind == .album, let albumID = catalogAlbum(pick.id) { item = .catalog(albumID: albumID, trackID: nil) }
+                switch pick.kind {
+                case .album: item = catalogAlbum(pick.id).map { .catalog(albumID: $0, trackID: nil) }
+                case .station: item = StationID.isOne(pick.id) ? .station(id: pick.id) : nil
+                case .playlist: break
+                }
                 if onlyWhatPlays, item == nil { continue }
                 let count = pick.trackCount.flatMap { $0 > 0 ? $0 : nil }
                 lines.append(HomeLine(kind: pick.kind, title: title, artist: text(pick.artist), trackCount: count, item: item))
@@ -145,6 +164,18 @@ public enum HomeBuilder {
             if sections.count == mostSections { break }
         }
         return HomeListing(sections: sections)
+    }
+
+    /// The title of the part that has the stations kept at the Mac.
+    public static let stationsTitle = "Your stations"
+
+    /// The part of Home that the helper makes itself, of the stations kept at the Mac. Nil when none is.
+    public static func own(_ stations: [KeptStation]) -> HomeSection? {
+        guard !stations.isEmpty else { return nil }
+        return HomeSection(
+            title: stationsTitle, lines: stations.map { HomeLine(kind: .station, title: $0.title, item: .station(id: $0.id)) },
+            isKeptAtTheMac: true
+        )
     }
 
     /// The catalog's number for an album, from Apple Music's identifier for it. An album of the
@@ -161,7 +192,7 @@ public enum HomeBuilder {
     }
 }
 
-/// Why there is no Home to give.
+/// Why there is no Home to give, or none of Apple Music's part of it.
 public enum HomeFailure: Error, Equatable, Sendable {
     /// Home has not been turned on at the Mac, or was turned off there. Nothing is sent to Apple.
     case turnedOff
@@ -214,6 +245,17 @@ extension RemoteError {
             self.init(.homeUnavailable, "This helper was started with no way to Apple Music's Home.")
         case .noAnswer:
             self.init(.homeUnavailable, "Apple Music did not answer.")
+        }
+    }
+}
+
+extension HomeFailure {
+    /// Why Apple Music's part is missing from a Home that has something kept at the Mac to show:
+    /// the words of the refusal, but where those say that there is no Home at all.
+    public var note: String {
+        switch self {
+        case .developerNotKnown: "Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac."
+        default: RemoteError(self).message
         }
     }
 }

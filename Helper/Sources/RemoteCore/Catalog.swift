@@ -185,18 +185,28 @@ public enum CatalogParser {
     }
 }
 
-/// A link handed to Music with `open location`. It is always a `music://` link built from numbers.
-/// Handed an `https://` link, Music takes it for an audio stream and adds it to the library, so
-/// there is no way to make one of those here.
+/// A link handed to Music with `open location`. It is always a `music://` link, built from numbers or
+/// from a station's name that `StationID` has passed. Handed an `https://` link, Music takes it for
+/// an audio stream and adds it to the library, so there is no way to make one of those here.
 public struct MusicLink: Codable, Equatable, Sendable {
     public let text: String
 
     /// The album's page, with one of its tracks named when `trackID` is given. Music plays the album
     /// from its first track either way. Nil when `country` is not a two-letter store code.
     public static func album(_ albumID: Int, track trackID: Int? = nil, country: String = "us") -> MusicLink? {
-        guard albumID > 0, trackID.map({ $0 > 0 }) ?? true, country.count == 2,
-              country.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) }) else { return nil }
+        guard albumID > 0, trackID.map({ $0 > 0 }) ?? true, isAStore(country) else { return nil }
         let query = trackID.map { "?i=\($0)" } ?? ""
         return MusicLink(text: "music://music.apple.com/\(country)/album/\(albumID)\(query)")
+    }
+
+    /// A station of Apple Music's. Music starts it by the link alone. Nil when `id` is not a
+    /// station's or `country` is not a two-letter store code.
+    public static func station(_ id: String, country: String = "us") -> MusicLink? {
+        guard StationID.isOne(id), isAStore(country) else { return nil }
+        return MusicLink(text: "music://music.apple.com/\(country)/station/\(id)")
+    }
+
+    private static func isAStore(_ country: String) -> Bool {
+        country.count == 2 && country.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
     }
 }

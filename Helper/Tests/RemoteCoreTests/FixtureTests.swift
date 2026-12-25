@@ -76,6 +76,13 @@ import Testing
         ])
     ]
 
+    /// Two stations kept at the Mac, one with the name Apple Music would give a listener's own. Both
+    /// are made up.
+    static let stations = [
+        KeptStation(id: "ra.u-0123456789abcdef0123456789abcdef", title: "Somebody's Station")!,
+        KeptStation(id: "ra.978194965", title: "Brubeck and Others")!
+    ]
+
     static func rateCue() throws -> RateCueStatus {
         try RateCueStatus.parse(Data("""
             {"schemaVersion": 2, "snapshotAt": "2026-12-21T16:47:13Z", "processIdentifier": 70548, "playbackState": "playing",
@@ -144,6 +151,14 @@ import Testing
             "refusedVolumeLocked": fields(Messages.failure(id: 11, RemoteError(.volumeLocked, "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings."))),
             // Home as the helper gives it unless it is set otherwise: the lines it plays.
             "home": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: true).json])),
+            // The same with stations kept at the Mac, which come first and say that they are kept.
+            "homeWithKeptStations": fields(Messages.reply(id: 34, ["home": HomeListing(
+                sections: [HomeBuilder.own(stations)!] + HomeBuilder.listing(from: picked, onlyWhatPlays: true).sections
+            ).json])),
+            // And while Apple gives nothing: what is kept at the Mac alone, with why in `note`.
+            "homeWithKeptStationsAlone": fields(Messages.reply(id: 34, ["home": HomeListing(
+                sections: [HomeBuilder.own(stations)!], note: HomeFailure.developerNotKnown.note
+            ).json])),
             // And from a helper set to name what it does not play as well. Those lines have no `item`.
             "homeWithWhatIsNotPlayed": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: false).json])),
             "refusedHomeNotAllowed": fields(Messages.failure(id: 34, RemoteError(HomeFailure.turnedOff))),
@@ -196,6 +211,11 @@ import Testing
                 request: 7, stage: .failed(.musicDidNotStart),
                 reason: RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
             )),
+            // The station chosen is on already. Music goes on with it.
+            "playFailedStationIsOn": fields(Messages.playEvent(
+                request: 7, stage: .failed(.musicDidNotStart),
+                reason: MusicService.error(for: { var outcome = PlayOutcome(); outcome.failure = .musicWentOnAsItWas; return outcome }()), leftOn: left
+            )),
             "bye": fields(Messages.event("bye", ["reason": "stopping"])),
             "byeRemoved": fields(Messages.event("bye", ["reason": "removed"]))
         ]
@@ -227,7 +247,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 37)
+        #expect(requests.count >= 48)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {
@@ -238,7 +258,7 @@ import Testing
 
     @Test func everyExampleOfABadRequestIsRefused() throws {
         let requests = try #require(Self.read("refused-requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 36)
+        #expect(requests.count >= 46)
         for (name, message) in requests {
             if case .success = Messages.decode(Messages.text(message)) {
                 Issue.record("\(name) was read as a request.")

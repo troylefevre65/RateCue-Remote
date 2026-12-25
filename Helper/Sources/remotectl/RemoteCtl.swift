@@ -26,9 +26,10 @@ enum RemoteCtl {
           artist <artist id>                 List the albums of an artist of Apple Music, by the id
                                              a search with --artists gave.
           playlists                          List the listener's own playlists.
-          home                               List Apple Music's Home for the account at the helper's Mac,
-                                             as the helper has it from Apple Music. An album's id is
-                                             the one `album` and `choose` take.
+          home                               List Home: the stations kept at the helper's Mac, and what
+                                             Apple Music has picked for the account there, as the helper
+                                             has it. An album's id is the one `album` and `choose` take,
+                                             and a station's the one `choose-station` takes.
           updates [--fresh]                  Say whether a newer helper is released, and which app is
                                              the newest, as the helper found it within the last day.
                                              With --fresh the helper looks now.
@@ -50,6 +51,7 @@ enum RemoteCtl {
                                              A playlist from its top takes --shuffle, which plays
                                              it in an order of Music's making. Every other choice
                                              turns Music's shuffle off.
+          choose-station <id or link>        Play a station of Apple Music. Music's shuffle is left alone.
           shuffle <on|off>                   Turn Music's shuffle on or off.
           repeat <off|one|all>               Set Music's repeat.
           favorite <on|off>                  Mark the playing track as a favourite of the listener's,
@@ -115,7 +117,7 @@ enum RemoteCtl {
         make Music play.
         `favorite` changes the listener's library, and the account's favourites with it.
         `add-to-playlist` changes one of the listener's playlists, and may add the track to the library.
-        `shuffle` and every choice change Music's shuffle setting. `repeat` and `direct repeat` set
+        `shuffle` and every choice but a station change Music's shuffle setting. `repeat` and `direct repeat` set
         Music's repeat, and a choice made while Music repeats one track turns that repeat off.
         `choose-next` and its two kin change what Music plays after the current track, and Music's
         window with it.
@@ -204,6 +206,12 @@ enum RemoteCtl {
             var item: [String: Any] = ["source": "catalog", "albumId": albumID]
             if let trackID = arguments.dropFirst().first.flatMap(Int.init) { item["trackId"] = trackID }
             request = ["type": "play", "item": item]
+            afterReply = followPlay
+        case "choose-station":
+            guard let id = arguments.first.flatMap(StationID.read) else {
+                throw Problem("choose-station needs a station's id, which `home` gives, or Apple Music's link to it.")
+            }
+            request = ["type": "play", "item": ["source": "station", "stationId": id]]
             afterReply = followPlay
         case "choose-library":
             guard let id = arguments.first else { throw Problem("choose-library needs an id.") }
@@ -465,8 +473,11 @@ enum RemoteCtl {
                     var parts = [item["kind"] as? String ?? "?", item["title"] as? String ?? ""]
                     if let artist = item["artist"] as? String { parts.append(artist) }
                     if let count = item["trackCount"] as? Int { parts.append("\(count) tracks") }
-                    if let albumID = (item["item"] as? [String: Any])?["albumId"] as? Int {
+                    let played = item["item"] as? [String: Any]
+                    if let albumID = played?["albumId"] as? Int {
                         parts.append("album id \(albumID)")
+                    } else if let stationID = played?["stationId"] as? String {
+                        parts.append("station id \(stationID)")
                     } else {
                         parts.append("not played by the helper")
                     }
@@ -474,6 +485,7 @@ enum RemoteCtl {
                 }
             }
             print("\(sections.count) sections, \(lines) lines.")
+            if let note = home["note"] as? String { print(note) }
         } else if let state = reply["state"] {
             printJSON(state)
         } else {
@@ -491,6 +503,7 @@ enum RemoteCtl {
         case "library": id = "library \(item["libraryId"] ?? "?")"
         case "playlist": id = "playlist \(item["playlistId"] ?? "?")"
         case "catalogArtist": id = "artist \(item["artistId"] ?? "?")"
+        case "station": id = "station \(item["stationId"] ?? "?")"
         case "playlistTrack": id = "playlist \(item["playlistId"] ?? "?") \(item["libraryId"] ?? "?") \(item["index"] ?? "?")"
         case "librarySet":
             // As the options that open it, so that a line can be copied into the next command.

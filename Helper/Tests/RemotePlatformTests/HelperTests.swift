@@ -148,7 +148,29 @@ final class Rig {
         }
     }
 
+    /// The stations kept at the Mac, which the helper reads from a file at each asking.
+    final class Stations: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [KeptStation]
+
+        init(_ list: [KeptStation]) { self.list = list }
+
+        var kept: [KeptStation] {
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return list
+            }
+            set {
+                lock.lock()
+                list = newValue
+                lock.unlock()
+            }
+        }
+    }
+
     let homeSwitch = HomeSwitch()
+    let stations: Stations
     /// Whether the check for updates is turned on at the Mac, kept as the Home switch is.
     let updatesSwitch = HomeSwitch()
     let music = FakeMusic()
@@ -171,12 +193,15 @@ final class Rig {
         handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
+        pictureAfterFromTheCloud: Double? = nil, pictureQuietFor: Double = 0, pictureNotAskedAgainFor: Double? = nil,
+        stations: [KeptStation] = [],
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
         homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
         covers: (any CoverFetching)? = nil,
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
         updatesNotAskedAgainFor: Double? = nil
     ) throws {
+        self.stations = Stations(stations)
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
@@ -204,6 +229,12 @@ final class Rig {
         // a track must be, as the helper does for Music itself.
         parts.pictureAfter = pictureAfter
         if let pictureKeptFor { parts.pictureKeptFor = pictureKeptFor }
+        if let pictureAfterFromTheCloud { parts.pictureAfterFromTheCloud = pictureAfterFromTheCloud }
+        // Nor does it want to be left alone after a hello, unless a test says for how long.
+        parts.pictureQuietFor = pictureQuietFor
+        if let pictureNotAskedAgainFor { parts.pictureNotAskedAgainFor = pictureNotAskedAgainFor }
+        let keptStations = self.stations
+        parts.stations = { keptStations.kept }
         if let helloWithin { parts.helloWithin = helloWithin }
         if let commandWithin { parts.commandWithin = commandWithin }
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
@@ -896,6 +927,303 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(Date().timeIntervalSince(began) < 1)
         #expect(askedAt(rig).isEmpty)
         #expect(log().first?.hasSuffix("seconds in, and the request would have waited too long.") == true)
+    }
+
+    // MARK: The picture of a track that streams from the cloud library
+
+    /// The one track of the listener's library that the rig's Music streams from the cloud library.
+    private static let cloudID = "D1713CFD2CF13A31"
+
+    private func cloudRig(
+        after: Double = 0.8, keptFor: Double? = nil, quietFor: Double = 0, notAgainFor: Double? = nil
+    ) throws -> (rig: Rig, album: FakeMusic.Album) {
+        let rig = try Rig(
+            pictureAfter: 0, pictureKeptFor: keptFor, pictureAfterFromTheCloud: after, pictureQuietFor: quietFor, pictureNotAskedAgainFor: notAgainFor
+        )
+        rig.music.tracksFromTheCloud = [Self.cloudID]
+        return (rig, try #require(rig.music.albums.values.first))
+    }
+
+    private func artwork(_ ref: String, on client: RemoteClient) throws -> [String: Any] {
+        try client.request(["type": "artwork", "ref": ref, "size": 64])
+    }
+
+    /// Twice the Hi-Fi Mac's Music stopped answering for a minute when it was asked for the picture
+    /// of such a track five seconds after the track had begun, with the margin the others are given.
+    @Test func aTrackOfTheCloudLibraryIsAskedAboutLaterThanOneOnTheMac() throws {
+        let (rig, album) = try cloudRig()
+        defer { rig.stop() }
+        rig.music.begin(album, at: 0.2, length: 300, libraryID: Self.cloudID)
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(isJPEG(try artwork(try pictureRef(on: client), on: client)))
+        #expect(askedAt(rig).count == 1)
+        #expect(askedAt(rig).first ?? 0 >= 0.8)
+
+        // A track with its file at the Mac is asked about as before: at once, in this rig.
+        rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 0.2, length: 300, libraryID: "00000000000000A1") }
+        let ref = try pictureRef(on: client, unlike: try pictureRef(on: client))
+        #expect(isJPEG(try artwork(ref, on: client)))
+        #expect(askedAt(rig).count == 2)
+        #expect(askedAt(rig).last ?? 9 < 0.8 + 1)
+    }
+
+    /// The name of the playing track's picture, once the state has gone on from `old`.
+    private func pictureRef(on client: RemoteClient, unlike old: String) throws -> String {
+        for _ in 0..<60 {
+            let ref = try pictureRef(on: client)
+            if ref != old { return ref }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        return old
+    }
+
+    /// As on Dec 25, 2026: such a track had stood paused for twelve hours, a handset connected and
+    /// asked for its picture, and the two plays its listener then tapped were not sent.
+    @Test func aTrackOfTheCloudLibraryIsNotAskedAboutWhileItDoesNotPlay() throws {
+        let (rig, album) = try cloudRig(after: 0)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 100, length: 300, state: .paused, libraryID: Self.cloudID)
+        let client = try rig.client()
+        defer { client.close() }
+        let log = picturesLog(rig)
+        let ref = try pictureRef(on: client)
+        #expect(code { _ = try artwork(ref, on: client) } == "badRequest")
+        #expect(askedAt(rig).isEmpty)
+        #expect(log() == [
+            "No picture was given for \(ref): its track is paused, and is one of the cloud library's, which Music is asked about only while they play."
+        ])
+        // Another kind of track is asked about where it stands, as before.
+        rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 100, length: 300, state: .paused, libraryID: "00000000000000A1") }
+        #expect(code { try client.request(["type": "transport", "action": "pause"]) } == nil)
+        #expect(isJPEG(try artwork(try pictureRef(on: client, unlike: ref), on: client)))
+        #expect(askedAt(rig) == [100])
+    }
+
+    @Test func aTrackTakenUpAgainOrMovedAlongCountsFromThatMomentAndNotFromWhereItStands() throws {
+        // Paused far in, seen so by the helper, and taken up again.
+        let (rig, album) = try cloudRig()
+        defer { rig.stop() }
+        rig.music.begin(album, at: 100, length: 300, state: .paused, libraryID: Self.cloudID)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        rig.musicQueue.sync { rig.music.begin(album, at: 100, length: 300, libraryID: Self.cloudID) }
+        let began = Date()
+        try client.request(["type": "transport", "action": "seek", "position": 100])
+        #expect(isJPEG(try artwork(ref, on: client)))
+        #expect(Date().timeIntervalSince(began) >= 0.7)
+        #expect(askedAt(rig).count == 1)
+
+        // Moved along while it plays: it is found elsewhere than where it would be.
+        let (moved, movedAlbum) = try cloudRig()
+        defer { moved.stop() }
+        moved.music.begin(movedAlbum, at: 50, length: 300, libraryID: Self.cloudID)
+        let other = try moved.client()
+        defer { other.close() }
+        let name = try pictureRef(on: other)
+        moved.musicQueue.sync { moved.music.begin(movedAlbum, at: 200, length: 300, libraryID: Self.cloudID) }
+        let movedAt = Date()
+        #expect(isJPEG(try artwork(name, on: other)))
+        #expect(Date().timeIntervalSince(movedAt) >= 0.8)
+        #expect(moved.musicQueue.sync { moved.music.picturesAskedAt }.first ?? 0 >= 200.8)
+    }
+
+    @Test func aTrackOfTheCloudLibraryThatHasPlayedOnIsAskedAboutAtOnce() throws {
+        // A handset connects in the middle of it. Nothing says that it was moved or paused.
+        let (rig, album) = try cloudRig(after: 15)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
+        let client = try rig.client()
+        defer { client.close() }
+        let began = Date()
+        #expect(isJPEG(try artwork(try pictureRef(on: client), on: client)))
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(askedAt(rig).count == 1)
+    }
+
+    @Test func theLastPictureMusicGaveIsGivenWhereMusicIsNotToBeAsked() throws {
+        let (rig, album) = try cloudRig(after: 0.5)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let given = try artwork(ref, on: client)["data"] as? String
+        #expect(given != nil)
+        #expect(askedAt(rig).count == 1)
+
+        // Paused, and then begun again from its top: its picture is known, and Music is asked nothing.
+        rig.musicQueue.sync { rig.music.begin(album, at: 80, length: 300, state: .paused, libraryID: Self.cloudID) }
+        #expect(try artwork(ref, on: client)["data"] as? String == given)
+        rig.musicQueue.sync { rig.music.begin(album, at: 0, length: 300, moving: false, libraryID: Self.cloudID) }
+        #expect(try artwork(ref, on: client)["data"] as? String == given)
+        // And about to end.
+        rig.musicQueue.sync { rig.music.begin(album, at: 299, length: 300, moving: false, libraryID: Self.cloudID) }
+        #expect(try artwork(ref, on: client)["data"] as? String == given)
+        #expect(askedAt(rig).count == 1)
+        // Another size was not given before.
+        #expect(code { _ = try client.request(["type": "artwork", "ref": ref, "size": 32]) } == "badRequest")
+    }
+
+    /// A handset without a picture goes on asking for minutes, and a Music that stopped answering
+    /// over one stopped again when it was asked again.
+    @Test func aPictureMusicStoppedAnsweringOverIsNotAskedForAgainSoon() throws {
+        let (rig, album) = try cloudRig(after: 0, notAgainFor: 600)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
+        rig.music.picturesUnanswered = 1
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let log = picturesLog(rig)
+        #expect(code { _ = try artwork(ref, on: client) } == "musicTimeout")
+        // Music answers again, which the look that follows finds.
+        var answer = code { _ = try artwork(ref, on: client) }
+        for _ in 0..<20 {
+            guard answer == "musicTimeout" else { break }
+            Thread.sleep(forTimeInterval: 0.1)
+            answer = code { _ = try artwork(ref, on: client) }
+        }
+        #expect(answer == "badRequest")
+        #expect(askedAt(rig).count == 1)
+        #expect(log() == ["No picture was given for \(ref): Music stopped answering when it was last asked for it."])
+        // Another track is asked about as ever.
+        rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
+        #expect(code { try client.request(["type": "transport", "action": "seek", "position": 60]) } == nil)
+        #expect(isJPEG(try artwork(try pictureRef(on: client, unlike: ref), on: client)))
+        #expect(askedAt(rig).count == 2)
+    }
+
+    @Test func onceThatTimeIsOverMusicIsAskedForThePictureAgain() throws {
+        let (rig, album) = try cloudRig(after: 0, notAgainFor: 0.4)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
+        rig.music.picturesUnanswered = 1
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(code { _ = try artwork(ref, on: client) } == "musicTimeout")
+        Thread.sleep(forTimeInterval: 0.6)
+        #expect(isJPEG(try artwork(ref, on: client)))
+        #expect(askedAt(rig).count == 2)
+    }
+
+    @Test func afterAHelloAndAfterACommandMusicIsLeftAloneForAMoment() throws {
+        let (rig, album) = try cloudRig(after: 0, quietFor: 0.8)
+        defer { rig.stop() }
+        rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
+        let began = Date()
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try artwork(ref, on: client)))
+        #expect(Date().timeIntervalSince(began) >= 0.8)
+
+        // The quiet is over. A command begins it again.
+        let commanded = Date()
+        try client.request(["type": "transport", "action": "seek", "position": 60])
+        // This size has not been given yet, so what was given before is no answer to it.
+        #expect(Data(base64Encoded: try client.request(["type": "artwork", "ref": ref, "size": 32])["data"] as? String ?? "") != nil)
+        #expect(Date().timeIntervalSince(commanded) >= 0.8)
+        #expect(askedAt(rig).count == 2)
+
+        // A track that is not the cloud library's is asked about at once.
+        rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
+        try client.request(["type": "transport", "action": "seek", "position": 60])
+        let next = try pictureRef(on: client, unlike: ref)
+        try client.request(["type": "transport", "action": "seek", "position": 60])
+        let asked = Date()
+        #expect(isJPEG(try artwork(next, on: client)))
+        #expect(Date().timeIntervalSince(asked) < 0.7)
+    }
+
+    @Test func aCommandThatWaitsHasItsTurnBeforeAPicture() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 60, length: 300, libraryID: "00000000000000A1")
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let other = try rig.client()
+        defer { other.close() }
+        // The Music queue is held while the picture is asked for, and then a pause is tapped.
+        let held = DispatchSemaphore(value: 0)
+        rig.musicQueue.async { held.wait() }
+        let given = DispatchSemaphore(value: 0)
+        let picture = Answered()
+        Thread.detachNewThread {
+            picture.set(try? client.request(["type": "artwork", "ref": ref, "size": 64]))
+            given.signal()
+        }
+        Thread.sleep(forTimeInterval: 0.3)
+        let paused = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            _ = try? other.request(["type": "transport", "action": "seek", "position": 70])
+            paused.signal()
+        }
+        Thread.sleep(forTimeInterval: 0.3)
+        held.signal()
+        #expect(given.wait(timeout: .now() + 5) == .success)
+        #expect(paused.wait(timeout: .now() + 5) == .success)
+        #expect(isJPEG(picture.value ?? [:]))
+        // The command had gone to Music when Music was asked for the picture.
+        #expect(rig.sent == ["seek 70.0"])
+        #expect(rig.musicQueue.sync { rig.music.sentBeforeEachPicture } == [1])
+    }
+
+    /// An answer set on one thread and read on another.
+    private final class Answered: @unchecked Sendable {
+        private let lock = NSLock()
+        private var answer: [String: Any]?
+
+        func set(_ new: [String: Any]?) {
+            lock.lock()
+            answer = new
+            lock.unlock()
+        }
+
+        var value: [String: Any]? {
+            lock.lock()
+            defer { lock.unlock() }
+            return answer
+        }
+    }
+
+    // MARK: A station
+
+    private static let station = "ra.978194965"
+
+    @Test func aStationKeptAtTheMacIsPlayedByTheLineHomeHasForIt() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        let link = try #require(MusicLink.station(Self.station)?.text)
+        rig.music.stations = [link: FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        rig.music.shuffle = true
+        let client = try rig.client()
+        defer { client.close() }
+        let home = try #require(try client.request(["type": "home"])["home"] as? [String: Any])
+        let line = try #require(((home["sections"] as? [[String: Any]])?.first?["items"] as? [[String: Any]])?.first)
+        let item = try #require(line["item"] as? [String: Any])
+
+        let events = try play(item, on: client)
+        #expect(events.map { $0["stage"] as? String } == ["starting", "playing"])
+        // One link, and neither a stop nor a play. The shuffle stays as the listener has it.
+        #expect(rig.sent == ["open \(link)"])
+        #expect(rig.musicQueue.sync { rig.music.shuffle })
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "Naima")
+
+        // Tapped again while it is on, Music goes on with it, and the handset is told so in words.
+        let again = try play(item, on: client)
+        #expect(again.map { $0["stage"] as? String } == ["starting", "failed"])
+        #expect(again.last?["reason"] as? String == "playFailed")
+        #expect((again.last?["message"] as? String)?.contains("on already") == true)
+        #expect(rig.sent == ["open \(link)", "open \(link)"])
+
+        // It is no track to put next.
+        #expect(code { try client.request(["type": "playNext", "item": item]) } == "badRequest")
+        #expect(rig.sent.count == 2)
     }
 
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {
