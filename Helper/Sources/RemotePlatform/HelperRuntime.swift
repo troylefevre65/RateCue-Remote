@@ -320,10 +320,14 @@ public final class HelperRuntime: RemoteBackend {
         case let .addToPlaylist(databaseID, playlistID):
             // Not a new choice: what plays goes on, and this waits its turn as the star does.
             onMusic(id, reply, command: "add to a playlist") {
-                try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
-                // What was read of the playlist is no longer what Music has.
-                self.keep { $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID } }
-                return [:]
+                let tookItIn = try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
+                // What was read of the playlist is no longer what Music has, nor what was read of
+                // the library when the track went into that first.
+                self.keep {
+                    $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
+                    if tookItIn { $0.keptLibrary = nil }
+                }
+                return tookItIn ? ["addedToLibrary": true] : [:]
             }
         case let .favorite(databaseID, on):
             // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as

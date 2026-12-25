@@ -153,6 +153,9 @@ import Testing
                 ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12, takesTracks: true)).json,
                 ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AC", title: "Recently Played", trackCount: 25)).json
             ]])),
+            // The answer to an Add to playlist for a track of Apple Music that was not in the
+            // library: Music has put it there as well. For a track of the library it is `ok` alone.
+            "addedToAPlaylistAndTheLibrary": fields(Messages.reply(id: 42, ["addedToLibrary": true])),
             "refusedNotAdded": fields(Messages.failure(id: 42, RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))),
             "refusedAddedToNoTrack": fields(Messages.failure(id: 42, RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added."))),
             // The check for updates. With a newer helper released, and an app released as well.
