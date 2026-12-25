@@ -72,16 +72,16 @@ public protocol UpNextReading {
     func upNext() throws -> UpNext
 }
 
-/// One try at making the helper one of Music's remotes. Music tells what it plays next to those
-/// alone. It lists the helper, and somebody at the Mac types the helper's passcode there.
+/// What makes the helper one of Music's remotes. Music tells what it plays next to those alone. It
+/// lists the helper, and somebody at the Mac types the helper's passcode there.
 public protocol MusicPairing: AnyObject {
-    /// The four digits to type in Music.
+    /// The four digits to type in Music. Each time it is opened they are others than the time before.
     var passcode: String { get }
     /// The name Music lists the helper under.
     var name: String { get }
     /// Makes the helper known to Music. `ended` is called once, from any queue: with true when
     /// Music was given the key it knows the helper by from then on, and with false when it came to
-    /// nothing.
+    /// nothing. It can be opened again once it was taken back.
     func open(ended: @escaping (Bool) -> Void) throws
     /// Takes it back, as soon as Music can bear that. `ended` is not called after it, and to take it
     /// back again does nothing.

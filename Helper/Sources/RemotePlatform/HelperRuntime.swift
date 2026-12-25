@@ -74,8 +74,9 @@ public final class HelperRuntime: RemoteBackend {
         /// What reads Music's list of what comes next. Nil for a helper with no way to it, which says
         /// so when asked.
         public var upNext: (any UpNextReading)?
-        /// Makes a pairing with Music, by which the helper becomes one of its remotes. Nil for a
-        /// helper with no way to it, which says so when asked.
+        /// Makes what pairs the helper with Music, by which it becomes one of Music's remotes. Asked
+        /// for it once, and what it made is opened each time. Nil for a helper with no way to it,
+        /// which says so when asked.
         public var musicPairing: (() throws -> any MusicPairing)?
         /// How long such a pairing waits for somebody to type its passcode at the Mac.
         public var musicPairingOpenFor = 300.0
@@ -236,6 +237,10 @@ public final class HelperRuntime: RemoteBackend {
     // Owned by the queue Music is asked for its list on.
     /// The last thing the log has about Music's list.
     private var lastUpNextLogged = ""
+    /// What pairs the helper with Music, once it was needed. It is the same one each time: one that
+    /// was taken back may stand in Music's sidebar a while longer, and Music would list a second one
+    /// beside it, under the same name.
+    private var pairingWithMusic: (any MusicPairing)?
     /// The pairing with Music that is open, and until when.
     private var openMusicPairing: (pairing: any MusicPairing, until: Double)?
     /// How many were opened. Each is known by its number.
@@ -579,7 +584,8 @@ public final class HelperRuntime: RemoteBackend {
         if open == true, openMusicPairing == nil {
             guard let make = parts.musicPairing else { return Messages.failure(id: id, RemoteError(UpNextFailure.notInThisHelper)) }
             do {
-                let pairing = try make()
+                let pairing = try pairingWithMusic ?? make()
+                pairingWithMusic = pairing
                 musicPairings += 1
                 musicTookTheHelper = false
                 let mine = musicPairings

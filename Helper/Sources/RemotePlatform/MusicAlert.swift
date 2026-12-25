@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -18,6 +19,12 @@ import Foundation
 public enum MusicAlert {
     /// The level of a modal panel, 8 on macOS 27.3.
     public static let modalPanelLevel = Int(CGWindowLevelForKey(.modalPanelWindow))
+
+    /// Whether Music shows one. False when Music is not open.
+    public static var isShownByMusic: Bool {
+        guard let music = NSRunningApplication.runningApplications(withBundleIdentifier: MusicApp.bundleIdentifier).first else { return false }
+        return isShown(by: music.processIdentifier)
+    }
 
     public static func isShown(by processIdentifier: pid_t) -> Bool {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []

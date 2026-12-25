@@ -310,10 +310,12 @@ final class LoopbackProgram: @unchecked Sendable {
         return true
     }
 
-    /// A pairing at a Mac whose keyboard nobody has touched. Whoever runs the tests may be typing.
+    /// A pairing at a Mac whose keyboard nobody has touched and whose Music shows no alert. Whoever
+    /// runs the tests may be typing.
     private func made(keep: @escaping (MusicRemoteKey) throws -> Void = { _ in }) throws -> MusicRemotePairing {
         let pairing = try MusicRemotePairing(keep: keep)
         pairing.secondsSincePress = { 3_600 }
+        pairing.musicShowsAnAlert = { false }
         return pairing
     }
 
@@ -390,36 +392,88 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(outcome.all.isEmpty)
     }
 
+    /// What there is at the Mac, which a test changes while the pairing looks at it.
+    private final class AtTheMac<Value: Sendable>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Value
+
+        init(_ value: Value) { self.value = value }
+
+        var now: Value {
+            get { lock.lock(); defer { lock.unlock() }; return value }
+            set { lock.lock(); value = newValue; lock.unlock() }
+        }
+    }
+
     /// A key or a mouse button that is held down at the Mac may be held down in Music.
     @Test func oneThatIsToGoWaitsForTheKeyboardAndTheMouseAndNotForEver() throws {
-        final class Hand: @unchecked Sendable {
-            private let lock = NSLock()
-            private var since = 0.0
-            var pressed: Double {
-                get { lock.lock(); defer { lock.unlock() }; return since }
-                set { lock.lock(); since = newValue; lock.unlock() }
-            }
-        }
-        let hand = Hand()
+        let sincePress = AtTheMac(0.0)
         let pairing = try made()
         pairing.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 60)
-        pairing.secondsSincePress = { hand.pressed }
+        pairing.secondsSincePress = { sincePress.now }
         let port = try pairing.open(as: nil, ended: { _ in })
         pairing.close()
         Thread.sleep(forTimeInterval: 0.6)
         #expect(isThere(port))
-        hand.pressed = 1
+        sincePress.now = 1
         #expect(goes(port))
 
         // Somebody who goes on writing does not hold it up for good.
-        hand.pressed = 0
+        sincePress.now = 0
         let other = try made()
         other.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 0.5)
-        other.secondsSincePress = { hand.pressed }
+        other.secondsSincePress = { sincePress.now }
         let place = try other.open(as: nil, ended: { _ in })
         other.close()
         #expect(isThere(place))
         #expect(goes(place))
+    }
+
+    /// Music lists a remote for each announcement. So one that is opened again while the last one is
+    /// still announced is the same, and the digits shown last are the ones that count.
+    @Test func openedAgainWhileItStillStandsItIsTheSameOneWithOtherDigits() throws {
+        var kept = 0
+        let first = Outcome(), second = Outcome(), third = Outcome()
+        let pairing = try made(keep: { _ in kept += 1 })
+        pairing.leaving = .init(afterAQuestion: 0.4, afterAPress: 0, within: 60)
+        let port = try pairing.open(as: nil, ended: first.took)
+        let digits = pairing.passcode
+        for _ in 0..<MusicRemotePairing.mostTries { #expect(try ask(pairing, at: port, digits: another(than: digits)).status == 404) }
+        #expect(first.end() == false)
+        pairing.close()
+        #expect(try pairing.open(as: nil, ended: second.took) == port)
+        // It was to go by now, and stands because it was opened again.
+        Thread.sleep(forTimeInterval: 1)
+        #expect(isThere(port))
+        #expect(pairing.passcode != digits)
+        #expect(try ask(pairing, at: port, digits: digits).status == 404)
+        #expect(try ask(pairing, at: port, digits: pairing.passcode).status == 200)
+        #expect(second.end() == true)
+        #expect(kept == 1)
+
+        // Once it is gone it can be opened too, and is another one for Music.
+        pairing.close()
+        #expect(goes(port))
+        let place = try pairing.open(as: nil, ended: third.took)
+        defer { pairing.close() }
+        #expect(try ask(pairing, at: place, digits: pairing.passcode).status == 200)
+        #expect(third.end() == true)
+        #expect(first.all == [false])
+        #expect(second.all == [true])
+    }
+
+    /// A Music that stands in an alert of its own crashes when a remote goes, however long it stands.
+    @Test func oneThatIsToGoWaitsForAsLongAsMusicShowsAnAlert() throws {
+        let alert = AtTheMac(true)
+        let pairing = try made()
+        pairing.leaving = .init(afterAQuestion: 0, afterAPress: 0.1, within: 0)
+        pairing.musicShowsAnAlert = { alert.now }
+        let port = try pairing.open(as: nil, ended: { _ in })
+        pairing.close()
+        Thread.sleep(forTimeInterval: 0.6)
+        #expect(isThere(port))
+        alert.now = false
+        #expect(goes(port))
     }
 
     @Test func oneThatWasTakenBackListensNoMoreAndTellsNobody() throws {
@@ -514,25 +568,30 @@ final class FakeUpNext: UpNextReading, @unchecked Sendable {
     }
 }
 
-/// A stand-in for a pairing with Music, which announces nothing. A test types its passcode.
+/// A stand-in for what pairs the helper with Music, which announces nothing. A test types its
+/// passcode, which is the next number each time it is opened.
 final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
     struct NotOpened: Error {}
 
-    let passcode: String
     let name = "RateCue Remote"
     private let opens: Bool
     private let lock = NSLock()
     private var ended: ((Bool) -> Void)?
+    private var openings = 0
     private var closings = 0
 
-    init(passcode: String = "4821", opens: Bool = true) {
-        self.passcode = passcode
-        self.opens = opens
+    init(opens: Bool = true) { self.opens = opens }
+
+    var passcode: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return "\(4_820 + openings)"
     }
 
     func open(ended: @escaping (Bool) -> Void) throws {
         guard opens else { throw NotOpened() }
         lock.lock()
+        openings += 1
         self.ended = ended
         lock.unlock()
     }
@@ -667,7 +726,7 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
     @Test func aRemoteBeginsThePairingWithMusicAndSeesThatSomebodyTypedThePasscode() throws {
         var made: [FakeMusicPairing] = []
         let rig = try Rig(musicPairing: {
-            made.append(FakeMusicPairing(passcode: "482\(made.count)"))
+            made.append(FakeMusicPairing())
             return made[made.count - 1]
         })
         defer { rig.stop() }
@@ -689,7 +748,7 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
             let opened = try standing(["open": true])
             #expect(opened["open"] as? Bool == true)
             #expect(opened["added"] as? Bool == false)
-            #expect(opened["passcode"] as? String == "4820")
+            #expect(opened["passcode"] as? String == "4821")
             #expect(opened["name"] as? String == "RateCue Remote")
             #expect((290...300).contains(opened["seconds"] as? Int ?? 0))
         }
@@ -703,10 +762,12 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
         #expect(after as NSDictionary == ["open": false, "added": true] as NSDictionary)
         #expect(made[0].timesClosed == 1)
 
-        // Begun again, it is another one, and ended by the remote it came to nothing.
-        #expect(try standing(["open": true])["passcode"] as? String == "4821")
+        // Begun again it has other digits, and ended by the remote it came to nothing. It is the same
+        // one: Music may still list it, and would list a second one beside it.
+        #expect(try standing(["open": true])["passcode"] as? String == "4822")
         #expect(try standing(["open": false]) as NSDictionary == ["open": false, "added": false] as NSDictionary)
-        #expect(made[1].timesClosed == 1)
+        #expect(made.count == 1)
+        #expect(made[0].timesClosed == 2)
         // The log has what was done, and not the passcode.
         let logged = rig.serverQueue.sync { lines.filter { $0.contains("Music") } }
         #expect(logged == [

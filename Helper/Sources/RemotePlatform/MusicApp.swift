@@ -133,10 +133,7 @@ public final class MusicApp: MusicControlling {
 
     public var windowAllowed: Bool { MusicWindow.isAllowed }
 
-    public var showsAnAlert: Bool {
-        guard let music = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first else { return false }
-        return MusicAlert.isShown(by: music.processIdentifier)
-    }
+    public var showsAnAlert: Bool { MusicAlert.isShownByMusic }
 
     /// True once macOS has been asked, in this run, to list the program under Accessibility.
     private var askedForTheWindow = false
