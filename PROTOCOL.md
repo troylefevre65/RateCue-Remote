@@ -16,6 +16,8 @@ The request `artist`, the kind `artists` of `search`, the library searched for a
 
 The request `favorite` and the state's `track.favorite` were added on Dec 24, 2026. The helper's tests run them against a stand-in for Music. A build of the helper on the development Mac read `favorite` for a playing track of the catalog and for one of the library, each as Music itself gave it. At the owner's word the request was then put to Music there, once each way: a favourite track of the library had its mark taken off and set again, and Music and the state agreed each time. [The star](#the-star) has them.
 
+The request `addToPlaylist`, and `takesTracks` on a line of `playlists`, were added on Dec 24, 2026, at the owner's asking. The helper's tests run them against a stand-in for Music. At the owner's word they were run against the real Music on the development Mac that evening, with a scratch playlist that was deleted afterwards: a track of the library was added, and a track of Apple Music that was not in the library was added after the helper had asked it into the library, which the reply says with `addedToLibrary`. [Add to a playlist](#add-to-a-playlist) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -131,7 +133,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs`, `albums` or `artists`; `limit`, at most 50 | `results` | Searches Apple Music's catalog or the listener's library, for songs, for albums or for artists. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has the rest. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
 | `artist` | `artist`, a reference from a result of a search of the catalog for artists | `artist` with its `albums` | Lists the albums of an artist of Apple Music. |
-| `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. |
+| `playlists` | | `playlists` | Lists the listener's own playlists. Apple Music's playlists in the library are left out of version 0. A playlist that a track can be added to has `takesTracks` true. |
 | `playlist` | `playlist`, a reference from `playlists`; `offset`; `limit`, at most 200; `fresh` | `playlist` with its `tracks` | Lists a playlist's tracks in the playlist's own order. [The library](#the-library) has the rest. |
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
 | `play` | `item`, a reference from a result, an album's track, a playlist or a playlist's track | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. |
@@ -141,6 +143,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `favorite` | `ref`, the `artwork` the state gives for the track that plays; `on`, true or false | | Marks the track that plays as a favourite of the listener's, or takes the mark off. It changes the listener's library. What plays goes on. [The star](#the-star) has the rest. |
+| `addToPlaylist` | `ref`, the `artwork` the state gives for the track that plays; `playlist`, a reference from `playlists` | | Adds the track that plays to one of the listener's playlists. It changes the listener's library. What plays goes on. [Add to a playlist](#add-to-a-playlist) has the rest. |
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
 | `home` | | `home` with its `sections` | Gives Apple Music's Home for the account Music is signed in to at the helper's Mac: what Apple Music has picked for that listener. Apple is asked, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
@@ -315,6 +318,46 @@ Music lets a listener mark a track as a favourite, with a star. The state says w
 
 **What has been run.** The helper's tests, against a stand-in for Music: the mark set and taken off, a late tap refused with Music told nothing, an alert, and a handset that sets the star over a connection and sees the state say so. On Dec 24, 2026 a build of the helper at the development Mac read `favorite` for a playing track of the catalog, false, and for a playing track of the library, true, and Music's own answer was the same each time. At the owner's word, the same afternoon and at that Mac, the request was put to Music through that build, with a favourite track of the library playing. `remotectl favorite off`, which connects and asks for the state first, was answered in 0.9 s. Music itself said at once that the mark was gone, and the state said so when looked at 1.5 s later. `favorite on` brought the mark back the same way, in 0.8 s. The track played on throughout. The library had 31 tracks, 27 of them favourites, and 13 playlists before, and the same after. Not seen: a mark for a track of the catalog that is not in the library, and whether Music then adds the track. A track that was not a favourite to begin with. The mark on another device of the account. The refusals against a real Music, which the tests alone have run. And any of it from a handset, or at the Hi-Fi Mac.
 
+### Add to a playlist
+
+The track that plays can be added to one of the listener's playlists. It is the second thing in the protocol that changes the listener's library, after [the star](#the-star), and the owner asked for it on Dec 24, 2026.
+
+```json
+{"type": "addToPlaylist", "id": 42, "ref": "track-4102", "playlist": {"source": "playlist", "playlistId": "00000000000000AB"}}
+{"id": 42, "ok": true}
+```
+
+And for a track of Apple Music that was not in the library, which Music has now put there as well:
+
+```json
+{"id": 42, "ok": true, "addedToLibrary": true}
+```
+
+- **`playlists` says which playlists take a track,** with `takesTracks` true on the line. Those are the playlists the listener fills by hand. A playlist Music fills by a rule of its own has no such field, and neither has any line from a helper built before that day: a handset offers only the playlists that have it.
+- **`addToPlaylist` adds the track that plays, and no other,** to the playlist named. `ref` is the `artwork` the state gave with the track, handed back unchanged, as for the star. `playlist` is the `item` of a line of `playlists`, handed back unchanged.
+- **A tap that arrives late adds nothing.** When Music has gone on to another track the answer is `wrongTrack`, "Music has gone on to another track. Nothing was added." With no track at all it is `wrongTrack`, "Music has no track to add. Nothing was changed." Music is asked twice which track it is on, as for the star.
+- **A track the playlist has already is not added again.** The answer is `notAdded`, "The track is in that playlist already. Nothing was added." Music's own window asks the listener whether a second copy is wanted, and a handset has nobody to ask.
+- **`notAdded` is also the answer** for a playlist Music no longer has, for one it fills by a rule, and when Music would not add the track, with Music's own error number in the words.
+- **A track of Apple Music that is not in the library goes into the library first.** Music's scripting adds no track to a playlist from outside the library: it answered with its error -10006 on Dec 24, 2026. So the helper asks Music to put the track in the library, looks there for the track with its title, artist and album, and adds that one to the playlist. The reply then has `addedToLibrary` true, so that a handset can say so. A reply without the field means that the library was not added to. Music does the same at the Mac for a track that is added to a playlist, unless a setting of its own is turned off, as recalled. The helper does not read that setting.
+- **A track that plays from Apple Music and is in the library by those words** is added as the library's own track, and nothing is asked into the library. It was seen for a track the trial had just put there. A track that was starred is one such, since Music puts a starred track in the library by itself.
+- **That reply takes some seconds.** Music had the track in the library about four seconds after it was asked one time, and between five and six another, and the reply comes when the playlist has it: 6.4 seconds after the request the time that was measured. The helper waits 12 seconds and no longer. Then the answer is `notAdded`, "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. Asking again adds it once Music has it." A handset keeps the request waiting that long. While the helper waits, the Mac's other commands wait their turn behind it, and one that has waited more than five seconds is refused as `musicTimeout`. What plays goes on.
+- **When the track was asked into the library and is in no playlist for it,** the words of the refusal end "Music was asked to put the track in the library, and that was not undone." The helper takes nothing out of the library.
+- **The reply says that Music added it.** The helper lets go what it had read of that playlist, so the next `playlist` for it has the track, and what it had read of the library when the track went in there. No event follows: the state has nothing of playlists.
+- **What plays goes on.** The request waits its turn behind a play sequence, as `shuffle` does, and ends none.
+- **Nothing is sent into an alert.** While Music shows an alert on the Mac's screen the answer is `playFailed`, in the words a play is refused in then.
+- **It changes the listener's library, and the account with it.** The playlist is the listener's own, on every device of the account, and so is a track that went into the library for it.
+- **Only the track that plays, and only added.** No request makes, renames or deletes a playlist, takes a track out of one, or adds a line of a list.
+
+**What has been run.** The helper's tests, against a stand-in for Music: a track added and the playlist read again with it, a second tap refused, a late tap, a playlist filled by a rule, a playlist that is gone, a Music that will not add, and an alert. On Dec 24, 2026 a build of the helper at the development Mac listed that Mac's playlists from the real Music, with nothing played and nothing changed: 12 playlists, four of them taking a track, which are the four Music itself says are not filled by a rule.
+
+**Run against the real Music, at the development Mac on Dec 24, 2026, at the owner's word.** Each time a scratch playlist was made by Music's scripting, and it and what had gone into the library for it were taken away afterwards: the library had the same tracks, by their identifiers, before and after, with 33 tracks, 29 favourites and 13 playlists.
+
+- **At 5:51 PM, the build without the way through the library.** A track of the library was added in 1.2 seconds, and Music had it in the playlist at once. Asked again, it was refused as there already, in 0.9 seconds, and the playlist still had one track. A track of Apple Music that was not in the library, which Music calls a `URL track`, was refused both times with Music's error -10006, and neither the playlist nor the library changed.
+- **At 5:53 PM, Music's scripting by itself.** Asked to copy that playing track to the library, Music took it and gave nothing back. About four seconds later the library had a new track, of the kind Music gives a track of Apple Music in the library, and not a favourite. It has another identifier than the track that plays, which stayed a `URL track`. From the library Music added it to the playlist. Asked to copy the playing track to the library's own playlist instead, Music refused with -10006.
+- **At 5:57 PM, the build with the way through the library.** The same track of Apple Music, out of the library again, was added: `ok` with `addedToLibrary`, 6.4 seconds after the request. The playlist had the library's new track, and the track went on playing. Asked again, it was refused as there already, in 0.9 seconds, and nothing more went into the library. Then a track of the library was added in under a second, with no `addedToLibrary`, and the playlist had two tracks.
+
+Not seen: any of it at the Hi-Fi Mac or from a handset, which has not sent the request. Not seen: a library of many thousand tracks, where the look for the track by its words may take longer. Not seen: a track whose words in the library differ from the words it plays under, which would not be found, and would end as the 12 seconds' refusal. Not seen: Music with its own setting for this turned off. Not built: a way that does not keep the Mac's other commands waiting while the library is awaited.
+
 ### Play Next
 
 Puts one track after the one that plays, and what Music had lined up goes on after it. It is Music's own Play Next, chosen for the track in Music's window.
@@ -423,7 +466,7 @@ The values below are made up to show the shape.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
 - `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.
 - `musicNotAnswering` is given when Music left the helper's last look unanswered, in whole or in part, within its ten seconds. The state then has no track, `music.player` is `stopped`, and `music.volume`, `music.shuffle` and `music.repeat` are absent: nothing of Music was read. The first look Music answers takes the notice away and brings them back, so a handset that marks each change sees them set anew then, with nothing having changed at the Mac.
-- `musicShowsAlert` is given while Music shows an alert of its own on the Mac's screen. Music plays nothing while one stands, keeps what it is sent, and acts on all of it when the alert is closed: on Dec 24, 2026, on the Hi-Fi Mac, that was 13 plays and 2 stops, nearly two hours late. So while the notice is given, `play`, `playShuffled`, `playNext`, `favorite` and every `transport` are answered `playFailed`, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing was sent to Music." A sequence under way when the alert comes ends with a `failed` event in the same words, but for "Nothing more was sent to Music." The helper reads it from the system's list of windows and asks Music nothing. It does not say what the alert says. A handset passes over a notice it does not know, and a helper built before that day gives this one never.
+- `musicShowsAlert` is given while Music shows an alert of its own on the Mac's screen. Music plays nothing while one stands, keeps what it is sent, and acts on all of it when the alert is closed: on Dec 24, 2026, on the Hi-Fi Mac, that was 13 plays and 2 stops, nearly two hours late. So while the notice is given, `play`, `playShuffled`, `playNext`, `favorite`, `addToPlaylist` and every `transport` are answered `playFailed`, "Music is showing a message on the Mac's screen, and plays nothing until it is answered there. Nothing was sent to Music." A sequence under way when the alert comes ends with a `failed` event in the same words, but for "Nothing more was sent to Music." The helper reads it from the system's list of windows and asks Music nothing. It does not say what the alert says. A handset passes over a notice it does not know, and a helper built before that day gives this one never.
 - `notices` lists what the handset should say in words: `ratecueNotRunning`, `musicVolumeBelowFull`, `musicVolumeZero`, `musicNotResponding`, `musicNotAnswering`, `musicShowsAlert`, `otherRateSwitcher`, `logHelperNotRunning`.
 
 **`play`** follows a `play` request, once for each stage:
@@ -454,8 +497,9 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchUnavailable` | Apple's search service did not answer. |
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
-| `wrongTrack` | Music is playing something other than what was chosen. Or, for `favorite`, something other than the track the request named, or nothing, and no mark was made. |
-| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or Music is showing an alert of its own on the Mac's screen, and nothing that plays is sent into one: that is also the answer to a `transport` and to a `favorite` then. Or, for `playNext`, the track was not put next. `message` says why. |
+| `wrongTrack` | Music is playing something other than what was chosen. Or, for `favorite` and `addToPlaylist`, something other than the track the request named, or nothing, and nothing was marked or added. |
+| `notAdded` | For `addToPlaylist`: Music has not added the track. The playlist has it already, Music no longer has the playlist, Music fills the playlist by a rule of its own, Music would not add it, or the track was asked into the library and was not there in time. `message` says which. |
+| `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or Music is showing an alert of its own on the Mac's screen, and nothing that plays is sent into one: that is also the answer to a `transport`, a `favorite` and an `addToPlaylist` then. Or, for `playNext`, the track was not put next. `message` says why. |
 | `replaced` | A newer `play` request took this one's place. |
 | `volumeLocked` | A volume other than 100 was asked for while the slider is off. |
 | `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. |
@@ -467,6 +511,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 - Playing an album, an artist, a genre or a composer of the library as one, in order. [The library](#the-library) says why.
 - Pictures for the library's lists.
 - An album, or the library's songs, played shuffled. A playlist is what `playShuffled` takes.
+- Making, renaming or deleting a playlist, taking a track out of one, and adding anything to one but the track that plays. [Add to a playlist](#add-to-a-playlist) was added on Dec 24, 2026.
 - A star for anything but the track that plays: a line of a list, an album, an artist or a playlist. Ratings, and Suggest Less. [The star](#the-star) was added on Dec 24, 2026.
 - Choosing an AirPlay output.
 - Pictures for the library's lists, for a playlist's tracks and for the lines of Home. A search's results in the catalog, an album's tracks and an artist's albums have theirs since Dec 24, 2026.

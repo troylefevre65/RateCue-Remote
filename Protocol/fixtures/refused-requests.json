@@ -236,5 +236,28 @@
       "source": "catalogArtist",
       "artistId": 20425617
     }
+  },
+  "addToPlaylistWithNoPlaylist": {
+    "type": "addToPlaylist",
+    "id": 42,
+    "ref": "track-4102"
+  },
+  "addToPlaylistWithACoverForTheTrack": {
+    "type": "addToPlaylist",
+    "id": 42,
+    "ref": "cover-193085545",
+    "playlist": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    }
+  },
+  "addToPlaylistWithATrackForThePlaylist": {
+    "type": "addToPlaylist",
+    "id": 42,
+    "ref": "track-4102",
+    "playlist": {
+      "source": "library",
+      "libraryId": "D1713CFD2CF13A31"
+    }
   }
 }

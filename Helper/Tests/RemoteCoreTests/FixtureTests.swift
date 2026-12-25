@@ -147,6 +147,17 @@ import Testing
             // And from a helper set to name what it does not play as well. Those lines have no `item`.
             "homeWithWhatIsNotPlayed": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: false).json])),
             "refusedHomeNotAllowed": fields(Messages.failure(id: 34, RemoteError(HomeFailure.turnedOff))),
+            // The list of playlists from a helper that adds to them: the one the listener fills by
+            // hand takes a track, and the one Music fills by a rule does not say so.
+            "playlistsThatTakeATrack": fields(Messages.reply(id: 41, ["playlists": [
+                ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12, takesTracks: true)).json,
+                ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AC", title: "Recently Played", trackCount: 25)).json
+            ]])),
+            // The answer to an Add to playlist for a track of Apple Music that was not in the
+            // library: Music has put it there as well. For a track of the library it is `ok` alone.
+            "addedToAPlaylistAndTheLibrary": fields(Messages.reply(id: 42, ["addedToLibrary": true])),
+            "refusedNotAdded": fields(Messages.failure(id: 42, RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))),
+            "refusedAddedToNoTrack": fields(Messages.failure(id: 42, RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added."))),
             "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))
         ]
     }
