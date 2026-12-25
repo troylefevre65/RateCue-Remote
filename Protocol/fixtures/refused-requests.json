@@ -259,5 +259,10 @@
       "source": "library",
       "libraryId": "D1713CFD2CF13A31"
     }
+  },
+  "updatesWithAFreshThatIsNoFlag": {
+    "type": "updates",
+    "id": 43,
+    "fresh": "now"
   }
 }

@@ -76,6 +76,25 @@ public final class HelperRuntime: RemoteBackend {
         /// the catalog. False to name Apple Music's playlists and stations as well, with nothing
         /// to play them. It is the owner's to say: the plan has what Apple's agreement says of it.
         public var homeGivesOnlyWhatPlays = true
+        /// Where the project's releases are published, for the check for updates. Nil for a helper
+        /// with no way to it, which says so when asked.
+        public var releases: (any ReleaseLooking)?
+        /// Whether the check for updates is turned on at the Mac, and the way to keep what is chosen
+        /// there. It is on until it is turned off: the owner asked for the check on Dec 24, 2026.
+        public var updatesAreOn: () -> Bool = { true }
+        public var keepUpdatesOn: (Bool) throws -> Void = { _ in }
+        /// How long what was found of the releases answers before they are looked at again: a day.
+        /// Nothing is looked at by a clock. A handset or the Mac asks, and then this decides.
+        public var updatesKeptFor = 86_400.0
+        /// The same for a request that says to look now: the releases are not asked for again
+        /// this short a time after they were. An address with no login is given sixty answers an hour.
+        public var updatesFreshAfter = 300.0
+        /// After the place gave no answer, how long it is not asked again.
+        public var updatesNotAskedAgainFor = 60.0
+        /// The helper that answers, which the newest release is held against.
+        public var installed = InstalledHelper(
+            version: RemoteServer.helperVersion, build: RemoteServer.helperBuild, commit: RemoteServer.helperCommit
+        )
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -98,6 +117,8 @@ public final class HelperRuntime: RemoteBackend {
     private let musicQueue: DispatchQueue
     private let searchQueue = DispatchQueue(label: "org.ratecue.remote.search")
     private let homeQueue = DispatchQueue(label: "org.ratecue.remote.home")
+    /// The releases are asked for here, one request at a time, and wait for nothing else.
+    private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
@@ -164,6 +185,10 @@ public final class HelperRuntime: RemoteBackend {
     private var homeFailed: (error: RemoteError, at: Double)?
     /// The last thing the log has about Home, so that a handset asking again does not write it again.
     private var lastHomeLogged = ""
+    // Owned by the updates queue.
+    private var keptUpdates: (value: UpdatesAnswer, at: Double)?
+    private var updatesFailed: (error: RemoteError, until: Double)?
+    private var lastUpdatesLogged = ""
 
     /// True while macOS is asking the person at the Mac whether the helper may use Apple Music.
     private let leaveLock = NSLock()
@@ -432,10 +457,104 @@ public final class HelperRuntime: RemoteBackend {
         case .homeCheck:
             // Also only from this Mac's own client. Apple is asked, so it has its turn on the home queue.
             homeQueue.async { reply(self.homeCheck(id: id)) }
+        case let .updates(fresh):
+            updatesQueue.async { reply(self.updates(fresh: fresh, id: id)) }
+        case let .updatesSwitch(on):
+            // The server hands this on only from this Mac's own client.
+            updatesSwitch(on: on, id: id, reply)
         case .windowAccess:
             // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
             reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
         }
+    }
+
+    // MARK: The check for updates
+
+    /// Answers `updates`. On the updates queue.
+    ///
+    /// The releases are asked for only while the check is turned on at the Mac, and then no more
+    /// often than `updatesKeptFor`, or `updatesFreshAfter` for a request that says to look now:
+    /// what was found answers every handset until then. Nothing is looked at by a clock, and
+    /// nothing is fetched or installed: the answer says which release is the newest.
+    private func updates(fresh: Bool, id: Int) -> String {
+        guard let looker = parts.releases else { return noUpdates(id, .notInThisHelper) }
+        guard parts.updatesAreOn() else {
+            keptUpdates = nil
+            return noUpdates(id, .turnedOff)
+        }
+        let now = Clocks.continuous()
+        if let kept = keptUpdates, now - kept.at <= (fresh ? parts.updatesFreshAfter : parts.updatesKeptFor) {
+            return Messages.reply(id: id, ["updates": kept.value.json])
+        }
+        if let failed = updatesFailed, now < failed.until {
+            return Messages.failure(id: id, failed.error)
+        }
+        do {
+            let list = try looker.releases()
+            let answer = UpdatesAnswer(
+                lookedAt: parts.clock(), installed: parts.installed,
+                newestHelper: Releases.newest(.helper, among: list), newestApp: Releases.newest(.app, among: list)
+            )
+            keptUpdates = (answer, Clocks.continuous())
+            updatesFailed = nil
+            let helper = answer.newestHelper.map { "the newest helper is \($0.version)" + (answer.aNewerHelperIsOut ? ", which is newer than this one" : "") }
+                ?? "no helper is released"
+            let app = answer.newestApp.map { "the newest app is \($0.version)" } ?? "no app is released"
+            noteUpdates("The releases were looked at: \(helper), and \(app).")
+            return Messages.reply(id: id, ["updates": answer.json])
+        } catch let failure as UpdatesFailure {
+            var wait = parts.updatesNotAskedAgainFor
+            if case let .limited(retryAfter) = failure { wait = max(wait, Double(retryAfter ?? 3_600)) }
+            updatesFailed = (RemoteError(failure), Clocks.continuous() + wait)
+            return noUpdates(id, failure)
+        } catch {
+            let failure = UpdatesFailure.noAnswer("an error of the kind \(type(of: error))")
+            updatesFailed = (RemoteError(failure), Clocks.continuous() + parts.updatesNotAskedAgainFor)
+            return noUpdates(id, failure)
+        }
+    }
+
+    /// What is answered when there is nothing to say of the releases, with why written to the log.
+    /// On the updates queue.
+    private func noUpdates(_ id: Int, _ failure: UpdatesFailure) -> String {
+        let why = switch failure {
+        case .turnedOff: "the check is turned off at the Mac"
+        case .notInThisHelper: "this helper was started with no way to them"
+        case let .limited(retryAfter): "they were asked for too often from this network" + (retryAfter.map { ", and can be again in \($0) seconds" } ?? "")
+        case let .noAnswer(word): "the place did not answer (\(word))"
+        case .unreadable: "what came was no list of releases"
+        }
+        noteUpdates("The releases were not looked at: \(why).")
+        return Messages.failure(id: id, RemoteError(failure))
+    }
+
+    /// Writes a line about the check to the log, unless it is the line last written. On the updates queue.
+    private func noteUpdates(_ line: String) {
+        guard line != lastUpdatesLogged else { return }
+        lastUpdatesLogged = line
+        log(line)
+    }
+
+    /// Answers `updatesSwitch`: whether the check is turned on at the Mac. With `on` it is turned
+    /// on or off first, and what was chosen is kept. On the server's queue.
+    private func updatesSwitch(on: Bool?, id: Int, _ reply: @escaping (String) -> Void) {
+        var standing = parts.updatesAreOn()
+        if let on, on != standing {
+            do {
+                try parts.keepUpdatesOn(on)
+            } catch {
+                reply(Messages.failure(id: id, RemoteError(.updatesUnavailable, "What was chosen for the check for updates could not be kept: \(error.localizedDescription)")))
+                return
+            }
+            standing = on
+            log(on ? "The check for updates was turned on at the Mac." : "The check for updates was turned off at the Mac.")
+            // Turned off, what was found is let go. Turned on, what failed is asked afresh.
+            updatesQueue.async {
+                self.keptUpdates = nil
+                self.updatesFailed = nil
+            }
+        }
+        reply(Messages.reply(id: id, ["on": standing]))
     }
 
     // MARK: Apple Music's Home

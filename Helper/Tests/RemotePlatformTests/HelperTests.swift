@@ -149,6 +149,8 @@ final class Rig {
     }
 
     let homeSwitch = HomeSwitch()
+    /// Whether the check for updates is turned on at the Mac, kept as the Home switch is.
+    let updatesSwitch = HomeSwitch()
     let music = FakeMusic()
     let catalog = FakeCatalog()
     let musicQueue = DispatchQueue(label: "test.music")
@@ -171,7 +173,9 @@ final class Rig {
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
         homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
-        covers: (any CoverFetching)? = nil
+        covers: (any CoverFetching)? = nil,
+        releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
+        updatesNotAskedAgainFor: Double? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -217,6 +221,15 @@ final class Rig {
         if let homeKeptFor { parts.homeKeptFor = homeKeptFor }
         if let homeNotAskedAgainFor { parts.homeNotAskedAgainFor = homeNotAskedAgainFor }
         if let homeGivesOnlyWhatPlays { parts.homeGivesOnlyWhatPlays = homeGivesOnlyWhatPlays }
+        // The check for updates: where the releases are, and the switch at the Mac, on as a helper's is.
+        parts.releases = releases
+        let updatesSwitch = self.updatesSwitch
+        updatesSwitch.set(true)
+        parts.updatesAreOn = { updatesSwitch.isOn }
+        parts.keepUpdatesOn = { try updatesSwitch.keep($0) }
+        if let installed { parts.installed = installed }
+        if let updatesFreshAfter { parts.updatesFreshAfter = updatesFreshAfter }
+        if let updatesNotAskedAgainFor { parts.updatesNotAskedAgainFor = updatesNotAskedAgainFor }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()

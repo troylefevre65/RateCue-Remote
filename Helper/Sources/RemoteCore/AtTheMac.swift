@@ -89,6 +89,16 @@ public enum AtTheMac {
         return line(["setup": fields])
     }
 
+    /// `updates --json`: whether the check for updates is turned on at the Mac, and what it found:
+    /// the helper's reply to `updates`, with `helper`, `app` and `lookedAt`. `says` has the helper's
+    /// words when the releases could not be looked at, and nothing was found then.
+    public static func updates(on: Bool, found: [String: Any]?, says: String? = nil) -> String {
+        var fields: [String: Any] = found.map { kept($0, ["helper", "app", "lookedAt"]) } ?? [:]
+        fields["on"] = on
+        if let says { fields["says"] = says }
+        return line(["updates": fields])
+    }
+
     /// A command that failed, in the words a person would have been given.
     public static func problem(_ text: String) -> String { line(["error": text]) }
 

@@ -577,6 +577,19 @@
       0
     ]
   },
+  "refusedUpdatesOff" : {
+    "error" : "updatesOff",
+    "id" : 43,
+    "message" : "The check for updates is turned off at the Mac.",
+    "ok" : false
+  },
+  "refusedUpdatesUnavailable" : {
+    "error" : "updatesUnavailable",
+    "id" : 43,
+    "message" : "The releases were asked for too often from this network. They can be looked for again within the hour.",
+    "ok" : false,
+    "retryAfter" : 1200
+  },
   "refusedVolumeLocked" : {
     "error" : "volumeLocked",
     "id" : 11,
@@ -738,6 +751,55 @@
         "positionAt" : "2026-12-21T16:42:05.120Z",
         "title" : "Take Five"
       }
+    }
+  },
+  "updates" : {
+    "id" : 43,
+    "ok" : true,
+    "updates" : {
+      "app" : {
+
+      },
+      "helper" : {
+        "build" : 220,
+        "commit" : "bbbbbbb",
+        "newer" : false,
+        "newest" : {
+          "build" : 220,
+          "commit" : "bbbbbbb",
+          "published" : "2026-12-20T16:42:05.120Z",
+          "version" : "0.3.4"
+        },
+        "version" : "0.3.4"
+      },
+      "lookedAt" : "2026-12-21T16:42:05.120Z"
+    }
+  },
+  "updatesWithANewerHelperAndAnApp" : {
+    "id" : 43,
+    "ok" : true,
+    "updates" : {
+      "app" : {
+        "newest" : {
+          "build" : 12,
+          "commit" : "1234abc",
+          "published" : "2026-12-21T15:42:05.120Z",
+          "version" : "0.2.0"
+        }
+      },
+      "helper" : {
+        "build" : 210,
+        "commit" : "34e1f07",
+        "newer" : true,
+        "newest" : {
+          "build" : 220,
+          "commit" : "bbbbbbb",
+          "published" : "2026-12-20T16:42:05.120Z",
+          "version" : "0.3.4"
+        },
+        "version" : "0.3.3"
+      },
+      "lookedAt" : "2026-12-21T16:42:05.120Z"
     }
   }
 }

@@ -29,6 +29,9 @@ enum RemoteCtl {
           home                               List Apple Music's Home for the account at the helper's Mac,
                                              as the helper has it from Apple Music. An album's id is
                                              the one `album` and `choose` take.
+          updates [--fresh]                  Say whether a newer helper is released, and which app is
+                                             the newest, as the helper found it within the last day.
+                                             With --fresh the helper looks now.
           playlist <id> [--offset <n>] [--limit <n>] [--fresh]
                                              List the tracks of one of the listener's playlists.
                                              A line says when Music passes the track over: its tick
@@ -184,6 +187,7 @@ enum RemoteCtl {
             request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
         case "playlists": request = ["type": "playlists"]
         case "home": request = ["type": "home"]
+        case "updates": request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
         case "playlist":
             let page = try pageOptions(&arguments)
             guard let id = arguments.first else { throw Problem("playlist needs a playlist's id.") }
@@ -448,6 +452,8 @@ enum RemoteCtl {
             print("\(playlist["title"] ?? "")")
             for track in tracks { print("  " + line(for: track)) }
             print("\(tracks.count) of \(playlist["total"] ?? "?") tracks, from number \((playlist["offset"] as? Int ?? 0) + 1).")
+        } else if let updates = reply["updates"] as? [String: Any] {
+            for line in UpdatesWords.lines(updates) { print(line) }
         } else if let home = reply["home"] as? [String: Any] {
             let sections = home["sections"] as? [[String: Any]] ?? []
             var lines = 0

@@ -418,10 +418,12 @@ public final class RemoteServer {
                 }
             }
             send(Messages.reply(id: id), to: client)
-        case .homeLeave, .windowAccess, .homeCheck:
-            // About Apple Music and Music's window, and not about who may connect: the backend has the answer.
+        case .homeLeave, .windowAccess, .homeCheck, .updatesSwitch:
+            // About Apple Music, Music's window and the check for updates, and not about who may
+            // connect: the backend has the answer.
             guard let backend else {
-                send(Messages.failure(id: id, RemoteError(HomeFailure.notInThisHelper)), to: client)
+                let none = if case .updatesSwitch = request { RemoteError(UpdatesFailure.notInThisHelper) } else { RemoteError(HomeFailure.notInThisHelper) }
+                send(Messages.failure(id: id, none), to: client)
                 return
             }
             backend.handle(request, id: id, client: client) { [weak self] answer in
