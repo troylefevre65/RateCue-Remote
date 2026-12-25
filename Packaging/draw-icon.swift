@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Usage: swift Packaging/draw-icon.swift <folder>.iconset
 //
-// Draws the helper's icon into that folder, once for each size an .icns holds. build-helper.sh makes
-// the .icns of them. Each size is drawn and none is scaled down from a larger one, which at 16 points
-// would be a blur.
+// Draws the helper's icon into that folder, in seven sizes. build-helper.sh makes the .icns of them.
 //
 // The mark is the one of the phone's app: a waveform, and beside it a dot with two arcs, which is the
 // cue sent over the air. The app's drawing has the same numbers, on the same grid of 72 by 72, in
 // Android/app/src/main/res/drawable/ic_launcher_mark.xml. A change to the one is a change to both.
-// The grid here is the tile of a Mac's icon: 824 of 1024 across, with a clear margin around it. A
-// picture of another shape is put on a grey tile by macOS 27.
+//
+// macOS 27 sets a picture on a grey tile when it does not take its shape for an app's icon. So the
+// grid is the tile of a Mac's icon here: 824 of 1024 across, with a clear margin around it. And the
+// smallest sizes are left out: the pictures an .icns can hold for 16 and 32 points at one pixel to the
+// point are set on a grey tile whatever their shape. Without them macOS scales a larger one down.
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
@@ -30,7 +31,8 @@ func icon(pixels: Int) -> CGImage {
 
     func fill(from top: CGFloat, to foot: CGFloat, _ steps: [(at: CGFloat, rgb: UInt32)]) {
         let gradient = CGGradient(colorsSpace: space, colors: steps.map { color($0.rgb) } as CFArray, locations: steps.map(\.at))!
-        context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: foot), options: [])
+        context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: foot),
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     }
 
     // The ground, in the dark blue of RateCue's icon.
@@ -75,13 +77,12 @@ guard CommandLine.arguments.count == 2, CommandLine.arguments[1].hasSuffix(".ico
 }
 let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-for points in [16, 32, 128, 256, 512] {
-    for (scale, suffix) in [(1, ""), (2, "@2x")] {
-        let file = folder.appendingPathComponent("icon_\(points)x\(points)\(suffix).png")
-        guard let picture = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-            fail("The icon could not be written to \(file.path).")
-        }
-        CGImageDestinationAddImage(picture, icon(pixels: points * scale), nil)
-        guard CGImageDestinationFinalize(picture) else { fail("The icon could not be written to \(file.path).") }
+for (name, pixels) in [("32x32@2x", 64), ("128x128", 128), ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512),
+                       ("512x512", 512), ("512x512@2x", 1024)] {
+    let file = folder.appendingPathComponent("icon_\(name).png")
+    guard let picture = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        fail("The icon could not be written to \(file.path).")
     }
+    CGImageDestinationAddImage(picture, icon(pixels: pixels), nil)
+    guard CGImageDestinationFinalize(picture) else { fail("The icon could not be written to \(file.path).") }
 }

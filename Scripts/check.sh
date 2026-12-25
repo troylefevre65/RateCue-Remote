@@ -19,6 +19,7 @@ bin=$(swift build --show-bin-path)
 # The number a release is given is worked out by a script, which checks itself.
 sh ../Packaging/next-version.sh --self-test
 # The helper's icon can be drawn, and macOS makes an icon of the sizes drawn.
+rm -rf .build/Helper.iconset
 swift ../Packaging/draw-icon.swift .build/Helper.iconset
 iconutil -c icns .build/Helper.iconset -o .build/Helper.icns
 # The helper says the version its package says.

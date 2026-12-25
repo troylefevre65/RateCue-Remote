@@ -36,6 +36,7 @@ cp LICENSE NOTICE "$app/Contents/Resources/"
 # The icon, which the Finder, System Settings and macOS's questions show, under the name that
 # Info.plist gives it.
 icon=$(plutil -extract CFBundleIconFile raw -o - "$app/Contents/Info.plist")
+rm -rf Helper/.build/Helper.iconset
 swift Packaging/draw-icon.swift Helper/.build/Helper.iconset
 iconutil -c icns Helper/.build/Helper.iconset -o "$app/Contents/Resources/$icon.icns"
 # A released helper has a version of its own, the next after the release before it, which
