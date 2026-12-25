@@ -107,9 +107,11 @@ final class Rig {
     /// The smallest PNG: one pixel.
     static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
 
-    /// One certificate for all the tests, made by the system's openssl in a folder of its own.
+    /// One certificate for all the tests, made by the system's openssl in a folder of its own. It is
+    /// in memory once it is loaded, and the folder goes: each run of the tests used to leave one.
     static let identity: HelperIdentity = {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-tests-\(ProcessInfo.processInfo.processIdentifier)")
+        defer { try? FileManager.default.removeItem(at: folder) }
         return try! HelperIdentity.loadOrMake(in: folder)
     }()
 
