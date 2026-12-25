@@ -145,13 +145,13 @@ Done on the Hi-Fi Mac on Dec 23, 2026, with the helper as its developer released
 
 ## 5. Pair a remote
 
-On the Hi-Fi Mac:
+On the Mac that plays the music:
 
 ```sh
-helper pair
+"$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
 ```
 
-It shows a QR code, the same as a line of text, a six-digit code and a check number, for two minutes and for one remote.
+Below, `helper` is that same command, by the short name [step 4](#4-allow-what-macos-asks) gives it. It shows a QR code, the same as a line of text, a six-digit code and a check number, for two minutes and for one remote.
 
 The Android app reads the QR code with the phone's camera, or takes the six-digit code typed in. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
