@@ -1468,12 +1468,13 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 
 #### Up Next in the app
 
-The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits on the helper's. [The app's page](Android/README.md#up-next) has what it shows, when it asks, and what was seen. Four things came out otherwise than they were planned above, or were settled in the building:
+The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits on the helper's. [The app's page](Android/README.md#up-next) has what it shows, when it asks, and what was seen. Five things came out otherwise than they were planned above, or were settled in the building:
 
 - **On a phone the line is in the bar at the top of Now Playing,** under the state of the connection, and not under the track's names. The owner has asked for room for the picture, and there the line takes none of it. On a tablet it is under the names.
 - **The list is in the picture's place, and not on a screen of its own.** The transport stays under it, so a skip can be watched moving the list on.
 - **A track that was put next is looked for three times and not twice:** at once, after one second, and after two more. Only then is it said to be missing. Music had one after 0.6 seconds at the Hi-Fi Mac, and that was seen once.
 - **It is looked for by its title and artist,** since a line of the list has no reference. Where Music's words for a track are not those of the search, the app says that Up Next has no track by that name, though it is there. Whether that happens is for the trial.
+- **The app never has the helper end its offer of the passcode.** It did when the list was put away with the digits on it. At 16:27 on Dec 25, 2026 the Music at the development Mac quit unexpectedly just after the digits were typed there. By that Mac's session, the helper had taken its announcement back too soon: Music drops a remote whose announcement is gone, and can fail over it when the last it had from the person there was a key or a mouse button going down. An offer that a handset ends, as the session on the Hi-Fi Mac pointed out, could meet the same. So since that evening the digits stay good for the time they have, and the app shows them again when the list is opened.
 
 **The app can show the passcode,** by the request that the helper's half has for it. While Music does not know the helper, the opened list has a button that shows the digits to type at the Mac.
 
