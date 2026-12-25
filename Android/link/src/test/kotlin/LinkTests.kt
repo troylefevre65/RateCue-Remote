@@ -34,8 +34,14 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.UpNextListing
+import org.ratecue.remote.core.UpNextPage
+import org.ratecue.remote.core.UpNextPart
+import org.ratecue.remote.core.UpNextRow
+import org.ratecue.remote.core.UpNextWatch
 import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
+import org.ratecue.remote.standin.Shelf
 import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
 import java.util.concurrent.ArrayBlockingQueue
@@ -160,6 +166,9 @@ class LinkTests {
         fun start(token: String) = timer.run { session.start(token) }
 
         fun moveTo(endpoint: Endpoint?) = timer.ask { to = endpoint }
+
+        /** Asks from the timer's own thread, on which the answer comes too. */
+        fun request(request: Request, answered: (Outcome) -> Unit) = session.request(request, answered)
 
         fun ask(request: Request): Outcome {
             val outcomes = ArrayBlockingQueue<Outcome>(1)
@@ -1199,6 +1208,129 @@ class LinkTests {
         helper.change { carriesPictures = false }
         val third = putNextAndGoOn("so what", after = second)
         assertFalse(picture(third).contentEquals(before))
+    }
+
+    private fun Remote.upNext(): UpNextListing = assertNotNull(assertIs<Outcome.Done>(ask(Request.UpNext)).reply.upNext)
+
+    @Test
+    fun upNextHasWhatFollowsTheTrackAndATrackThatWasPutNextStandsFirst() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun next() {
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.track?.title == "Take Five" }
+
+        // The rest of the album Music was handed, in its order. Its lines have what a line can have.
+        val before = remote.upNext()
+        assertTrue(before.fromMusic)
+        assertFalse(before.more)
+        assertEquals(listOf("Three to Get Ready", "Kathy's Waltz"), before.lines.take(2).map { it.title })
+        assertTrue(before.lines.all { it.part == UpNextPart.Follows })
+        assertEquals("The Dave Brubeck Quartet — Time Out", Says.under(before.lines[0]))
+        assertNotNull(before.lines[0].duration)
+        assertNotNull(before.lines[0].artwork)
+
+        // A song of Apple Music is put next: it stands first by the names its result had, and the rest is after it as it was.
+        val soWhat = remote.search("so what").single()
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(soWhat.item)))
+        val after = remote.upNext()
+        assertEquals(1, after.place(soWhat.title, soWhat.artist))
+        assertEquals(UpNextPart.PutNext, after.lines[0].part)
+        assertEquals(before.lines, after.lines.drop(1))
+        // Another put next goes before it, as Music's own Play Next has it.
+        val ferry = remote.search("ferry", SearchScope.Library).single()
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(ferry.item)))
+        val both = remote.upNext()
+        assertEquals(listOf(1, 2), listOf(both.place(ferry.title, ferry.artist), both.place(soWhat.title, soWhat.artist)))
+        assertNull(both.lines[0].artwork, "The helper has no name for the cover of a track of the library.")
+
+        // The first plays, and the list is what is left.
+        next()
+        remote.await("the track put next should be playing") { remote.state?.track?.title == ferry.title }
+        assertEquals(after.lines, remote.upNext().lines)
+        // At the album's last track nothing is left, until Music picks something by itself.
+        repeat(after.lines.size) { next() }
+        assertEquals(UpNextListing(emptyList()), remote.upNext())
+        helper.change { autoplay = true }
+        val picked = remote.upNext().lines
+        assertTrue(picked.isNotEmpty() && picked.all { it.part == UpNextPart.Autoplay })
+        next()
+        remote.await("what Music picked should be playing") { remote.state?.track?.title == picked[0].title }
+    }
+
+    @Test
+    fun aTrackThatWasPutNextIsLookedForUntilMusicsListHasIt() {
+        val helper = helper()
+        val remote = connected(helper)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.track?.title == "Take Five" }
+        // Music goes on giving its old list for a moment, as the Hi-Fi Mac's session read from Music's log on Dec 25, 2026.
+        helper.listLags = 600
+
+        val answers = java.util.concurrent.CopyOnWriteArrayList<UpNextListing?>()
+        val found = ArrayBlockingQueue<UpNextWatch.Found>(1)
+        val soWhat = remote.search("so what").single()
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(soWhat.item)))
+        remote.timer.run {
+            lateinit var watch: UpNextWatch
+            watch = UpNextWatch(
+                remote.timer,
+                busy = { false },
+                send = { asking ->
+                    remote.request(Request.UpNext) { outcome ->
+                        answers.add((outcome as? Outcome.Done)?.reply?.upNext)
+                        watch.answered(asking, outcome)
+                    }
+                },
+                changed = {},
+            )
+            watch.connected()
+            watch.state(assertNotNull(remote.state))
+            watch.putNext(soWhat.title, soWhat.artist) { found.put(it) }
+        }
+        assertEquals(UpNextWatch.Found.At(1), found.poll(15, TimeUnit.SECONDS))
+        assertEquals(listOf(null, 1), answers.map { it?.place(soWhat.title, soWhat.artist) }, "The first answer had not the track yet.")
+    }
+
+    @Test
+    fun upNextMayBeTheHelpersOwnAccountOrNotToBeHadAtAll() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.change { autoplay = true }
+        helper.upNext = StandInHelper.UpNext.Account
+        val account = remote.upNext()
+        assertFalse(account.fromMusic)
+        assertTrue(account.lines.none { it.part == UpNextPart.Autoplay }, "The helper does not know what Music picks.")
+        assertEquals(UpNextRow.Note(Says.HELPERS_ACCOUNT), UpNextPage.rows(account).first())
+
+        helper.upNext = StandInHelper.UpNext.Refused
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error
+        assertFalse(refused.unknownRequest)
+        assertEquals("Music's list of what plays next could not be read.", refused.message)
+
+        // With Music closed there is nothing to ask, and with no helper that knows the request nothing to show.
+        helper.upNext = StandInHelper.UpNext.Music
+        helper.change { quitMusic() }
+        assertEquals(Errors.MUSIC_NOT_RUNNING, assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error.code)
+        helper.knowsUpNext = false
+        val older = assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error
+        assertTrue(older.unknownRequest)
+        assertEquals("The helper does not know the request \"upNext\".", older.message)
+    }
+
+    @Test
+    fun upNextIsCutAtFiftyLinesAndSaysThatThereAreMore() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.largeLibrary(true)
+        val tracks = helper.change { handOver(World.lined(Shelf.large())) }.let { remote }
+        assertIs<Outcome.Done>(tracks.ask(Request.Transport(TransportAction.Play)))
+        val long = remote.upNext()
+        assertEquals(UpNextListing.MOST, long.lines.size)
+        assertTrue(long.more)
+        assertEquals(UpNextRow.Last(Says.MORE_UP_NEXT), UpNextPage.rows(long).last())
     }
 
     @Test

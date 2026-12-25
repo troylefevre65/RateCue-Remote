@@ -381,6 +381,60 @@ class UpNextTests {
         assertNull(watch.listing)
     }
 
+    // MARK: The opened list
+
+    private fun line(title: String, part: UpNextPart = UpNextPart.Follows) = UpNextLine(title, part = part)
+
+    @Test
+    fun theRowsHaveAHeadingWhereAPartBeginsAndNoneOverWhatSimplyFollows() {
+        val put = line("Two", UpNextPart.PutNext)
+        val rest = line("Three")
+        val more = line("Four")
+        val picked = line("Five", UpNextPart.Autoplay)
+        assertEquals(listOf<UpNextRow>(UpNextRow.Line(rest), UpNextRow.Line(more)), UpNextPage.rows(UpNextListing(listOf(rest, more))))
+        assertEquals(
+            listOf(
+                UpNextRow.Title("Put next"),
+                UpNextRow.Line(put),
+                UpNextRow.Title("Then"),
+                UpNextRow.Line(rest),
+                UpNextRow.Line(more),
+                UpNextRow.Title("Autoplay", Says.AUTOPLAY_WHY),
+                UpNextRow.Line(picked),
+                UpNextRow.Last(Says.MORE_UP_NEXT),
+            ),
+            UpNextPage.rows(UpNextListing(listOf(put, rest, more, picked), more = true)),
+        )
+        // The parts in the order the helper has them, whatever that is.
+        assertEquals(
+            listOf(UpNextRow.Title("Autoplay", Says.AUTOPLAY_WHY), UpNextRow.Line(picked), UpNextRow.Title("Then"), UpNextRow.Line(rest)),
+            UpNextPage.rows(UpNextListing(listOf(picked, rest))),
+        )
+    }
+
+    @Test
+    fun theListSaysWhoseItIsAndThatTheOneTrackRepeats() {
+        val lines = listOf(line("Two"))
+        assertEquals(listOf(UpNextRow.Note(Says.HELPERS_ACCOUNT), UpNextRow.Line(lines[0])), UpNextPage.rows(UpNextListing(lines, fromMusic = false)))
+        assertEquals(listOf(UpNextRow.Note(Says.ONE_REPEATS), UpNextRow.Line(lines[0])), UpNextPage.rows(UpNextListing(lines), MusicRepeat.One))
+        assertEquals(listOf<UpNextRow>(UpNextRow.Line(lines[0])), UpNextPage.rows(UpNextListing(lines), MusicRepeat.All))
+        // A track that was put next waits while the playing one repeats, and the line on Now Playing says what comes in truth.
+        assertEquals("this track again", Says.comes(UpNextListing(lines), null, MusicRepeat.One))
+        assertEquals("Two", Says.comes(UpNextListing(lines), null, MusicRepeat.All))
+    }
+
+    @Test
+    fun wordsStandInTheListsPlaceWhenItHasNoLine() {
+        val none = UpNextListing(emptyList())
+        assertEquals(emptyList(), UpNextPage.rows(null))
+        assertEquals(emptyList(), UpNextPage.rows(none, MusicRepeat.One))
+        assertEquals("Asking the helper…", UpNextPage.instead(null, null))
+        assertEquals("Music did not answer.", UpNextPage.instead(null, "Music did not answer."))
+        assertEquals("Nothing comes after this track.", UpNextPage.instead(none, null))
+        assertEquals(Says.NOTHING_BUT_THIS, UpNextPage.instead(none, null, MusicRepeat.One))
+        assertNull(UpNextPage.instead(UpNextListing(listOf(line("Two"))), null))
+    }
+
     // MARK: After Play next
 
     private val found = ArrayList<UpNextWatch.Found>()

@@ -85,6 +85,59 @@ data class UpNextListing(val lines: List<UpNextLine>, val more: Boolean = false,
     }
 }
 
+/** One row of the opened list. */
+sealed class UpNextRow {
+    /** Words over the lines, about all of them. */
+    data class Note(val words: String) : UpNextRow()
+
+    /** The heading over the lines of one part, and what there is to say of that part. */
+    data class Title(val title: String, val reason: String? = null) : UpNextRow()
+
+    /** One track that comes. */
+    data class Line(val line: UpNextLine) : UpNextRow()
+
+    /** Words after the last line. */
+    data class Last(val words: String) : UpNextRow()
+}
+
+/** What the opened list shows, and in which order. */
+object UpNextPage {
+    /**
+     * The rows of a list, in the order the helper gave its lines. A heading stands where a part
+     * begins. What simply follows has one only where tracks were put before it: a list with
+     * nothing put next begins with its first track. Empty when there is no line to show, and
+     * [instead] then has the words for the list's place.
+     */
+    fun rows(listing: UpNextListing?, repeat: MusicRepeat? = null): List<UpNextRow> {
+        if (listing == null || listing.lines.isEmpty()) return emptyList()
+        val rows = ArrayList<UpNextRow>()
+        if (repeat == MusicRepeat.One) rows.add(UpNextRow.Note(Says.ONE_REPEATS))
+        if (!listing.fromMusic) rows.add(UpNextRow.Note(Says.HELPERS_ACCOUNT))
+        var before: UpNextPart? = null
+        for (line in listing.lines) {
+            if (line.part != before) {
+                when (line.part) {
+                    UpNextPart.PutNext -> rows.add(UpNextRow.Title(Says.PUT_NEXT))
+                    UpNextPart.Follows -> if (before != null) rows.add(UpNextRow.Title(Says.AFTER_THOSE))
+                    UpNextPart.Autoplay -> rows.add(UpNextRow.Title(Says.AUTOPLAY, Says.AUTOPLAY_WHY))
+                }
+                before = line.part
+            }
+            rows.add(UpNextRow.Line(line))
+        }
+        if (listing.more) rows.add(UpNextRow.Last(Says.MORE_UP_NEXT))
+        return rows
+    }
+
+    /** What stands in the list's place when it has no line. Null when it has one. */
+    fun instead(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null): String? = when {
+        listing == null -> said ?: Says.ASKING
+        listing.lines.isNotEmpty() -> null
+        repeat == MusicRepeat.One -> Says.NOTHING_BUT_THIS
+        else -> Says.NOTHING_UP_NEXT
+    }
+}
+
 /**
  * When Up Next is asked for, which answer counts, and what there is to show.
  *

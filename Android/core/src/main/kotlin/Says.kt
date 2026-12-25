@@ -168,13 +168,18 @@ object Says {
     /**
      * What Now Playing says after the words Up Next: the title of the track that comes, that none
      * does, or that it is not known, for which the opened list has the reason. Dots stand there
-     * until the helper has answered.
+     * until the helper has answered. While Music repeats the one track, that track comes again
+     * whatever is queued, and so it is said.
      */
-    fun comes(listing: UpNextListing?, said: String?): String = when {
+    fun comes(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null): String = when {
+        repeat == MusicRepeat.One -> "this track again"
         listing != null -> listing.lines.firstOrNull()?.let(::named) ?: "nothing"
         said != null -> "not known"
         else -> "…"
     }
+
+    /** Over the list while Music repeats the one track. A track that was put next waits then, too. */
+    const val ONE_REPEATS = "Repeat is on for the one track, so it begins again when it ends. What is here comes at a skip, or once repeat is off."
 
     /** Over the tracks that were put next, whoever did it: another remote does it too, and so does somebody at the Mac. */
     const val PUT_NEXT = "Put next"
@@ -188,6 +193,9 @@ object Says {
 
     /** In the list's place when nothing comes after the playing track. */
     const val NOTHING_UP_NEXT = "Nothing comes after this track."
+
+    /** The same, while Music repeats the one track. */
+    const val NOTHING_BUT_THIS = "Nothing comes after this track. Repeat is on for it, so it begins again when it ends."
 
     /** After the last line, when there are others the helper did not send. */
     const val MORE_UP_NEXT = "More comes after these."

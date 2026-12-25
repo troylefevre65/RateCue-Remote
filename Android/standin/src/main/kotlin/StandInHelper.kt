@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -220,6 +221,39 @@ class StandInHelper(
      */
     @Volatile
     var saysMusicWentOn = true
+
+    /**
+     * False to answer as a helper built before Up Next, as every helper released until the
+     * afternoon of Dec 25, 2026 is: `upNext` is then a request it does not know.
+     */
+    @Volatile
+    var knowsUpNext = true
+
+    /** Where a helper that has Up Next takes it from. */
+    enum class UpNext {
+        /** Music's own list. */
+        Music,
+
+        /** The helper's account of what it had Music line up: what a person at the Mac changed, and what Music picks by itself, is not in it. */
+        Account,
+
+        /** Nowhere: Music's list could not be read, and the helper says so. */
+        Refused,
+    }
+
+    @Volatile
+    var upNext = UpNext.Music
+
+    /**
+     * How long Music goes on giving the list it had after a track was put next, in milliseconds.
+     * The Hi-Fi Mac's session read from Music's log on Dec 25, 2026 that Music has the track in its
+     * order some 600 ms after the press, and that the answer to `playNext` can come before that.
+     */
+    @Volatile
+    var listLags = 0L
+
+    /** The track that was put next last, and until when Music's list is without it, by the clock. */
+    private var notListed: Pair<World.Song, Long>? = null
 
     /** What the check for updates finds, or why it finds nothing. */
     enum class Updates {
@@ -819,6 +853,7 @@ class StandInHelper(
                 play(running, item)
             }
             "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+            "upNext" -> if (knowsUpNext) upNext(client, id) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "shuffle" -> {
                 if (!knowsShuffle) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -1108,9 +1143,54 @@ class StandInHelper(
             return
         }
         log("Play next: \"${song.title}\" after \"${world.song?.title}\".")
+        notListed = if (listLags > 0) song to clock() + listLags else null
         reply(client, id)
         // The track after this one is another now, and so is what RateCue says of the next.
         thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * What comes after the track that plays, 50 lines at most. The names are those the app's side
+     * proposed on Dec 25, 2026, and the development Mac's session took them that day. No helper
+     * has the request yet, so what is refused here, and in which words, is this stand-in's own.
+     */
+    private fun upNext(client: Client, id: Int) {
+        world.unasked()?.let { return fail(client, id, it.code, it.message) }
+        if (upNext == UpNext.Refused) {
+            log("A handset asked for Up Next, and was told that it could not be read.")
+            fail(client, id, "musicTimeout", "Music's list of what plays next could not be read.")
+            return
+        }
+        val late = notListed?.takeIf { clock() < it.second }?.first
+        val all = world.upNext().filter { it.song !== late }
+        val account = upNext == UpNext.Account
+        val coming = if (account) all.filter { it.part != World.Coming.Part.Autoplay } else all
+        log("A handset asked for Up Next: ${coming.size} after \"${world.song?.title ?: "nothing"}\"" + coming.firstOrNull()?.let { ", the first is \"${it.song.title}\"." }.orEmpty().ifEmpty { "." })
+        reply(client, id) {
+            putJsonObject("upNext") {
+                put("from", if (account) "helper" else "music")
+                put("more", coming.size > MOST_UP_NEXT)
+                put(
+                    "tracks",
+                    buildJsonArray {
+                        for (one in coming.take(MOST_UP_NEXT)) {
+                            add(
+                                buildJsonObject {
+                                    put("title", one.song.title)
+                                    if (one.song.artist.isNotEmpty()) put("artist", one.song.artist)
+                                    if (one.song.album.isNotEmpty()) put("album", one.song.album)
+                                    put("duration", one.song.duration)
+                                    if (one.part == World.Coming.Part.PutNext) put("putNext", true)
+                                    if (one.part == World.Coming.Part.Autoplay) put("autoplay", true)
+                                    // The helper names a cover only for a track of the catalog that it has looked up.
+                                    if (one.song.fromCatalog) Shelf.catalog.firstOrNull { it.title == one.song.album }?.let(::cover)?.let { put("artwork", it) }
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
     }
 
     // MARK: Searching and listing
@@ -1875,6 +1955,9 @@ class StandInHelper(
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"
+
+        /** The most lines `upNext` is answered with. */
+        const val MOST_UP_NEXT = 50
 
         /** What the name of a track's picture begins with, in the state. Music's number for the track follows. */
         const val TRACK = "track-"
