@@ -185,7 +185,7 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         const val END_STAYS = 4_000L
         const val FAILURE_STAYS = 15_000L
 
-        /** How long "Plays next." stays while Up Next is looked at. The look may be two askings, two seconds apart. */
+        /** How long "Plays next." stays while Up Next is looked at. The look may be three askings, over some three seconds. */
         const val LOOK_STAYS = 12_000L
     }
 }

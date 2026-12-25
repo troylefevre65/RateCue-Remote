@@ -126,7 +126,7 @@ class NowPlayingPane(
     private var addingFor: String? = null
 
     /** The line that names what comes next, and the list it opens. The transport is there while the list is. */
-    private val upNext = UpNextPanel(controller, root, beside, asked = saved?.getBoolean(UP_NEXT) == true, turned = ::upNextTurned)
+    private val upNext = UpNextPanel(controller, root, beside, asked = saved != null && isKept(saved.getLong(UP_NEXT, NEVER)), turned = ::upNextTurned)
 
     /** When this went from sight, by the timer's clock. */
     private var hiddenAt: Long? = null
@@ -216,7 +216,8 @@ class NowPlayingPane(
     override fun save(state: Bundle) {
         state.putBoolean(DETAILS, detailsAsked)
         state.putBoolean(ACCESSORIES, accessoriesAsked)
-        state.putBoolean(UP_NEXT, upNext.asked)
+        // When it was left open. Android may end the app meanwhile and give this to a new one, a turn of the screen later or a day.
+        if (upNext.asked) state.putLong(UP_NEXT, controller.timer.tick())
     }
 
     // Up Next is a step of its own to go back by.
@@ -234,12 +235,17 @@ class NowPlayingPane(
         changed()
     }
 
+    /**
+     * True while an Up Next that was open when this went from sight, at that time, is still to be
+     * open. From the library it is come back to as it was left. A phone taken up again after a
+     * while shows its picture, unless it was carried to the Mac with the digits that are typed there.
+     */
+    private fun isKept(leftAt: Long): Boolean = leftAt != NEVER && (controller.timer.tick() - leftAt <= UP_NEXT_KEPT || controller.passcodeUnderWay)
+
     override fun shown() {
         // The bar over the window may have had another screen's color since.
         paint(groundShown)
-        // From the library Up Next is come back to as it was left. A phone taken up again after a while shows its picture,
-        // unless it was carried to the Mac with the digits that are typed there.
-        hiddenAt?.let { if (controller.timer.tick() - it > UP_NEXT_KEPT && !controller.passcodeUnderWay) upNext.forget() }
+        hiddenAt?.let { if (!isKept(it)) upNext.forget() }
         hiddenAt = null
         controller.upNextShown(this)
     }
@@ -714,6 +720,9 @@ class NowPlayingPane(
 
         /** How long after Now Playing went from sight Up Next is still open when it is come back to, in milliseconds. */
         const val UP_NEXT_KEPT = 60_000L
+
+        /** Stands for the time of something that has not been. */
+        const val NEVER = -1L
 
         /** How long the transport or the accessory functions take to come into the other's place. */
         const val SWAP_TAKES = 160L
