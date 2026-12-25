@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.1.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for version 0.1.1, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.1.0 (build 1)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.1.1 (build 2)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
