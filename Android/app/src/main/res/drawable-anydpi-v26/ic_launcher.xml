@@ -1,7 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The icon since Android 8. Each layer is 108 across and a launcher shows the middle 72 of it,
+  under a shape of its own. The mark is drawn on a grid of 72, so it is set in by a sixth of the
+  layer on every side. The ground's run of color is carried on over the part that is not shown,
+  so that the part that is shown has the colors of the icon before Android 8.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="@color/launcher_ground_middle"
+                android:centerY="0.433"
+                android:endColor="@color/launcher_layer_low"
+                android:startColor="@color/launcher_layer_top" />
+        </shape>
+    </background>
+    <foreground>
+        <inset
+            android:drawable="@drawable/ic_launcher_mark"
+            android:inset="16.667%" />
+    </foreground>
+    <monochrome>
+        <inset
+            android:drawable="@drawable/ic_launcher_mark"
+            android:inset="16.667%" />
+    </monochrome>
 </adaptive-icon>
