@@ -20,8 +20,10 @@ import org.ratecue.remote.core.HomeKind
 import org.ratecue.remote.core.HomeLine
 import org.ratecue.remote.core.HomeListing
 import org.ratecue.remote.core.HomeWatch
+import org.ratecue.remote.core.Incoming
 import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.KeptPicture
+import org.ratecue.remote.core.KeptPlaylists
 import org.ratecue.remote.core.Letter
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
@@ -44,6 +46,7 @@ import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
 import org.ratecue.remote.core.StarWatch
+import org.ratecue.remote.core.StartAsking
 import org.ratecue.remote.core.Timer
 import org.ratecue.remote.core.TransportAction
 import org.ratecue.remote.core.Whereabouts
@@ -337,8 +340,36 @@ class Controller(private val context: Context) : Session.Listener {
     var playlistsFailed = false
         private set
 
-    /** When [playlists] came, by the timer's clock. */
-    private var playlistsCameAt: Long? = null
+    /** When [playlists] came, by the phone's clock, which a list kept from before the app was started goes by too. */
+    private var playlistsCame: Long? = null
+
+    /**
+     * Where the playlists are kept on the phone, with the helper they came from, so that the start
+     * page has them when the app is started and Music is asked nothing. [StartAsking] says why.
+     * It is in the app's cache, which Android may empty: the helper is then asked.
+     */
+    private val playlistsFile = File(context.cacheDir, "playlists")
+
+    /** The start page's asking for the playlists, where it waits its moment. */
+    private var startAsking: Timer.Pending? = null
+
+    /** When the connection was made, and when the listener last had the helper do something, by the timer's clock. */
+    private var connectedAt: Long? = null
+    private var commandAt: Long? = null
+
+    init {
+        try {
+            val helper = pairing?.certificate?.hex?.take(HELPER_MARK)
+            val kept = playlistsFile.takeIf { helper != null && it.isFile && it.length() <= KeptPlaylists.MOST }
+                ?.let { KeptPlaylists.read(it.readText(), helper.orEmpty()) }
+            if (kept != null) {
+                playlists = kept.lines
+                playlistsCame = kept.cameAt
+            }
+        } catch (_: Exception) {
+            // What cannot be read is done without.
+        }
+    }
 
     /** Apple Music's Home, as the helper last gave it. Null until it has, and where the helper has none to give. */
     val home: HomeListing? get() = homes.listing
@@ -488,6 +519,7 @@ class Controller(private val context: Context) : Session.Listener {
         covers.of(made.certificate.hex)
         forgetTheChosen()
         forgetThePicture()
+        forgetThePlaylists()
         forgetTheReleases()
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
         // What was found at another helper is not this one's to play.
@@ -505,6 +537,7 @@ class Controller(private val context: Context) : Session.Listener {
         covers.of(null)
         forgetTheChosen()
         forgetThePicture()
+        forgetThePlaylists()
         forgetTheReleases()
         whereabouts = null
         address = null
@@ -565,6 +598,7 @@ class Controller(private val context: Context) : Session.Listener {
         // The log has the picture's name, as for a picture, and no name of the track.
         note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
         val began = timer.tick()
+        commandAt = began
         session.request(Request.Favorite(ref, on)) { outcome ->
             starSent = false
             note {
@@ -628,6 +662,7 @@ class Controller(private val context: Context) : Session.Listener {
         // The log has the picture's name and the playlist's count of tracks, and no name of either.
         note { "add: asking for $ref, to a playlist of ${playlist.trackCount?.let(Says::tracks) ?: "a count not said"}" }
         val began = timer.tick()
+        commandAt = began
         session.request(Request.AddToPlaylist(ref, playlist.item)) { outcome ->
             addAsked = false
             note {
@@ -880,6 +915,7 @@ class Controller(private val context: Context) : Session.Listener {
         // Music gives a track put next the cover of what played as it was put in. The line's own cover is kept for it.
         chose(listOf(entry))
         val choice = nexts.next(Says.named(entry))
+        commandAt = timer.tick()
         val id = session.request(Request.PlayNext(entry.item)) {
             note { "choice: playNext, ${answer(it)}" }
             nexts.answered(choice, it)
@@ -1096,6 +1132,7 @@ class Controller(private val context: Context) : Session.Listener {
         val choice = plays.choose(title, shuffled)
         val request = if (shuffled) Request.PlayShuffled(item) else Request.Play(item)
         val kind = if (shuffled) "playShuffled" else "play"
+        commandAt = timer.tick()
         val id = session.request(request) {
             note { "choice: $kind, ${answer(it)}" }
             plays.answered(choice, it)
@@ -1295,14 +1332,58 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /**
-     * The start page lists the playlists under Home. They are asked for when there are none to
-     * show, or when those there are came more than a minute ago: as long as Home is kept, and a
-     * list of the library. The list of playlists itself asks each time it comes in front.
+     * The start page lists the playlists under Home. [StartAsking] says when they are asked for:
+     * when there are none to show or those there are came ten minutes ago, and then not at the
+     * hello, not just after a command of the listener's and not while a choice is under way. The
+     * list of playlists itself asks each time it comes in front.
      */
     private fun wantPlaylistsForTheStart() {
-        val came = playlistsCameAt
-        if (playlists != null && came != null && timer.tick() - came < HomeWatch.KEPT_FOR) return
-        wantPlaylists()
+        startAsking?.cancel()
+        startAsking = null
+        if (playlistsAsking) return
+        val now = timer.tick()
+        val wait = StartAsking.wait(
+            have = playlists != null,
+            age = playlistsCame?.let { System.currentTimeMillis() - it },
+            sinceHello = connectedAt?.let { now - it },
+            sinceCommand = commandAt?.let { now - it },
+            busy = progress?.underWay == true,
+        ) ?: return
+        if (wait == 0L) {
+            note { "playlists: asked for by the start page, which had ${if (playlists == null) "none" else "some that were old"}" }
+            wantPlaylists()
+            return
+        }
+        // After the wait the page looks again: a tap may have come meanwhile, or the page may have gone.
+        startAsking = timer.after(wait) {
+            startAsking = null
+            if (atHome && choosing > 0) wantPlaylistsForTheStart()
+        }
+    }
+
+    /** Keeps the playlists that came on the phone, for the start page of the app's next start. */
+    private fun keepThePlaylists(reply: Incoming.Reply, cameAt: Long) {
+        val helper = pairing?.certificate?.hex?.take(HELPER_MARK) ?: return
+        val text = KeptPlaylists.of(helper, cameAt, reply)?.written() ?: return
+        val file = playlistsFile
+        keeper.execute {
+            // Whole or not at all: a file cut short is not read.
+            try {
+                val part = File(file.path + ".part")
+                part.writeText(text)
+                if (!part.renameTo(file)) part.delete()
+            } catch (_: Exception) {
+                // The helper is then asked when the app is started again, as it was before.
+            }
+        }
+    }
+
+    /** The pairing is another, or there is none: the playlists kept at the last helper are not kept. */
+    private fun forgetThePlaylists() {
+        startAsking?.cancel()
+        startAsking = null
+        val file = playlistsFile
+        keeper.execute { file.delete() }
     }
 
     /** Asks for the playlists. The ones on show stay until the answer has come. */
@@ -1318,7 +1399,13 @@ class Controller(private val context: Context) : Session.Listener {
                 is Outcome.Done -> {
                     val listed = outcome.reply.playlists
                     playlists = listed
-                    playlistsCameAt = timer.tick().takeIf { listed != null }
+                    if (listed != null) {
+                        val came = System.currentTimeMillis()
+                        playlistsCame = came
+                        keepThePlaylists(outcome.reply, came)
+                    } else {
+                        playlistsCame = null
+                    }
                     playlistsSaid = when {
                         listed == null -> Says.NO_LIST
                         listed.isEmpty() -> Says.NO_PLAYLISTS
@@ -1387,7 +1474,7 @@ class Controller(private val context: Context) : Session.Listener {
         when (place) {
             Place.Playlists -> if (playlistsFailed) wantPlaylists()
             Place.Library -> if (searchFailed) look(submitted = true)
-            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylists()
+            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylistsForTheStart()
         }
         // The library's lists and a playlist's tracks are Music's to give too.
         inFront?.let { if (it.failed) again(it, unasked = true) }
@@ -1405,7 +1492,7 @@ class Controller(private val context: Context) : Session.Listener {
         unfind()
         searchSays(null)
         playlists = null
-        playlistsCameAt = null
+        playlistsCame = null
         playlistsSaid = null
         playlistsFailed = false
         homes.forget()
@@ -1424,6 +1511,7 @@ class Controller(private val context: Context) : Session.Listener {
     fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post)
 
     private fun ask(request: Request) {
+        commandAt = timer.tick()
         session.request(request) { outcome ->
             when (outcome) {
                 is Outcome.Done -> Unit
@@ -1467,6 +1555,7 @@ class Controller(private val context: Context) : Session.Listener {
                 "link: this app is ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), built from $from"
             }
             note { "link: the helper's version is ${link.helperVersion.ifBlank { "not said" }}, its commit ${link.helperCommit ?: "not said"}" }
+            connectedAt = timer.tick()
             pictures.anew()
             covers.anew()
             // The address that answered as the helper is the one to start from next time.
@@ -1490,6 +1579,7 @@ class Controller(private val context: Context) : Session.Listener {
             homes.connected()
             resume()
         } else {
+            connectedAt = null
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.
             plays.lost()
             nexts.lost()

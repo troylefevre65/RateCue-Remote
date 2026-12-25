@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -84,6 +85,76 @@ class StartTests {
         assertEquals(emptyList(), StartPage.rows(null, emptyList(), "Playlists", "  ", asks = true))
         // A Home that is off and a library with no playlists: the words are all there is, and they are not to be tapped where nothing can be asked.
         assertEquals(listOf(StartRow.Last(words, asks = false)), StartPage.rows(null, emptyList(), "Playlists", " $words ", asks = false))
+    }
+
+    @Test
+    fun theStartPageAsksForThePlaylistsWhenItHasNoneOrTheyAreTenMinutesOld() {
+        val long = 60_000L
+        // None to show, a connection that has stood a while, and nothing under way: asked now.
+        assertEquals(0L, StartAsking.wait(have = false, age = null, sinceHello = long, sinceCommand = null, busy = false))
+        // Those it has are shown, and nothing is asked until they are ten minutes old.
+        assertNull(StartAsking.wait(have = true, age = 0, sinceHello = long, sinceCommand = null, busy = false))
+        assertNull(StartAsking.wait(have = true, age = StartAsking.KEPT_FOR - 1, sinceHello = long, sinceCommand = null, busy = false))
+        assertEquals(0L, StartAsking.wait(have = true, age = StartAsking.KEPT_FOR, sinceHello = long, sinceCommand = null, busy = false))
+        // When they came is not known, or the phone's clock was set back: taken as old.
+        assertEquals(0L, StartAsking.wait(have = true, age = null, sinceHello = long, sinceCommand = null, busy = false))
+        assertEquals(0L, StartAsking.wait(have = true, age = -5, sinceHello = long, sinceCommand = null, busy = false))
+        // With no connection there is nobody to ask, and nothing to wait for.
+        assertNull(StartAsking.wait(have = false, age = null, sinceHello = null, sinceCommand = null, busy = false))
+    }
+
+    @Test
+    fun itDoesNotAskAtTheHelloNorJustAfterACommandNorWhileAChoiceIsUnderWay() {
+        val long = 60_000L
+        // The first tap after the app is opened is not to wait behind a question to Music.
+        assertEquals(StartAsking.AFTER_HELLO, StartAsking.wait(have = false, age = null, sinceHello = 0, sinceCommand = null, busy = false))
+        assertEquals(1_000L, StartAsking.wait(have = false, age = null, sinceHello = StartAsking.AFTER_HELLO - 1_000, sinceCommand = null, busy = false))
+        assertEquals(0L, StartAsking.wait(have = false, age = null, sinceHello = StartAsking.AFTER_HELLO, sinceCommand = null, busy = false))
+        // Nor is what follows a command.
+        assertEquals(StartAsking.AFTER_COMMAND - 200, StartAsking.wait(have = false, age = null, sinceHello = long, sinceCommand = 200, busy = false))
+        assertEquals(0L, StartAsking.wait(have = false, age = null, sinceHello = long, sinceCommand = StartAsking.AFTER_COMMAND, busy = false))
+        // The longer of the two waits is the one that counts.
+        assertEquals(4_000L, StartAsking.wait(have = false, age = null, sinceHello = 1_000, sinceCommand = 3_000, busy = false))
+        assertEquals(4_500L, StartAsking.wait(have = false, age = null, sinceHello = 3_000, sinceCommand = 500, busy = false))
+        // While a choice is under way the page looks again in a moment, and asks nothing.
+        assertEquals(StartAsking.LOOK_AGAIN, StartAsking.wait(have = false, age = null, sinceHello = long, sinceCommand = long, busy = true))
+        assertEquals(StartAsking.LOOK_AGAIN, StartAsking.wait(have = true, age = StartAsking.KEPT_FOR, sinceHello = 0, sinceCommand = 0, busy = true))
+        // Playlists that are fresh are asked for at no time.
+        assertNull(StartAsking.wait(have = true, age = 1, sinceHello = 0, sinceCommand = 0, busy = true))
+    }
+
+    @Test
+    fun thePlaylistsAreKeptAsTheHelperSentThemAndReadBackTheSame() {
+        val helper = "0123456789abcdef"
+        val text = """{"id":3,"ok":true,"playlists":[
+            {"kind":"playlist","title":"Evening","trackCount":12,"takesTracks":true,"item":{"source":"playlist","playlistId":"00000000000000A1"}},
+            {"kind":"playlist","title":"A \"quoted\" name\non two lines","trackCount":0,"item":{"source":"playlist","playlistId":"00000000000000A2"}}]}"""
+        val reply = assertIs<Incoming.Reply>(Messages.read(text))
+        val kept = assertNotNull(KeptPlaylists.of(helper, 1_798_000_000_000, reply))
+        assertEquals(reply.playlists, kept.lines)
+
+        val written = kept.written()
+        // The helper, the time, and the lines on one line of their own, whatever a name has in it.
+        assertEquals(3, written.lines().size)
+        val read = assertNotNull(KeptPlaylists.read(written, helper))
+        assertEquals(1_798_000_000_000, read.cameAt)
+        assertEquals(reply.playlists, read.lines)
+        assertEquals(listOf(true, false), read.lines.map { it.takesTracks })
+        assertEquals(listOf(true, false), read.lines.map { it.playable })
+        assertEquals(written, read.written())
+
+        // Another helper's are not this one's.
+        assertNull(KeptPlaylists.read(written, "fedcba9876543210"))
+        // Nor is a file that is not one of these.
+        assertNull(KeptPlaylists.read("", helper))
+        assertNull(KeptPlaylists.read("$helper\n12", helper))
+        assertNull(KeptPlaylists.read("$helper\nlately\n[]", helper))
+        assertNull(KeptPlaylists.read("$helper\n12\n[{\"kind\":", helper))
+        assertNull(KeptPlaylists.read("$helper\n12\n{\"playlists\":[]}", helper))
+        // A list with nothing in it is a list.
+        assertEquals(emptyList(), assertNotNull(KeptPlaylists.read("$helper\n12\n[]", helper)).lines)
+        // A reply with no list has nothing to keep.
+        assertNull(KeptPlaylists.of(helper, 12, assertIs<Incoming.Reply>(Messages.read("""{"id":3,"ok":true}"""))))
     }
 
     private companion object {

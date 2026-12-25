@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
 /**
  * One row of the start page: what the Apple Music place shows while nothing is searched for.
  */
@@ -67,5 +71,88 @@ object StartPage {
         }
         why?.trim()?.takeIf { it.isNotEmpty() }?.let { rows.add(StartRow.Last(it, asks)) }
         return rows
+    }
+}
+
+/**
+ * When the start page asks the helper for the listener's playlists.
+ *
+ * The helper keeps no copy of that list. It asks Music each time, and at the Hi-Fi Mac on Dec 25,
+ * 2026 Music took 1.6 seconds over twelve playlists. A tap of the listener's that comes meanwhile
+ * waits behind the question, and the first tap after the app is opened is the one that matters
+ * most. So the start page shows the playlists the app had last, which [KeptPlaylists] keeps on the
+ * phone, and asks only when it has none or they are ten minutes old. Then it asks some seconds
+ * after the hello and after a command of the listener's, and not while a choice is under way. The
+ * list of playlists itself asks each time it comes in front, as it did.
+ */
+object StartAsking {
+    /** How long the playlists on the start page answer before the helper is asked again, in milliseconds. */
+    const val KEPT_FOR = 600_000L
+
+    /** How long after the hello the helper is first asked, in milliseconds. */
+    const val AFTER_HELLO = 5_000L
+
+    /** How long after a command of the listener's it is asked, in milliseconds. */
+    const val AFTER_COMMAND = 5_000L
+
+    /** How long until the page looks again while a choice of the listener's is under way, in milliseconds. */
+    const val LOOK_AGAIN = 2_000L
+
+    /**
+     * How long the start page waits before it asks, in milliseconds: 0 to ask now, and null to ask
+     * nothing and wait for nothing. After a wait the page looks again, since a tap may have come.
+     *
+     * [have] is true with playlists to show, and [age] is how long ago they came, by the phone's
+     * clock, which is null when that is not known. [sinceHello] is how long the connection has
+     * stood, and null with none. [sinceCommand] is how long ago the listener last had the helper
+     * do something, and null when that was never. [busy] is true while a choice is under way.
+     */
+    fun wait(have: Boolean, age: Long?, sinceHello: Long?, sinceCommand: Long?, busy: Boolean): Long? = when {
+        // With no connection there is nobody to ask. The page looks again when there is one.
+        sinceHello == null -> null
+        // A clock set back makes an age below nothing, and such a list is taken as old.
+        have && age != null && age in 0 until KEPT_FOR -> null
+        busy -> LOOK_AGAIN
+        sinceHello < AFTER_HELLO || (sinceCommand != null && sinceCommand < AFTER_COMMAND) ->
+            maxOf(AFTER_HELLO - sinceHello, sinceCommand?.let { AFTER_COMMAND - it } ?: 0L)
+        else -> 0L
+    }
+}
+
+/**
+ * The listener's playlists as the app keeps them on the phone, so that the start page has them
+ * when the app is started, with nothing asked of Music. What is kept is the helper they came
+ * from, by the start of its certificate's mark; when they came, by the phone's clock; and the
+ * lines as the helper sent them, which are read again as any reply is.
+ */
+class KeptPlaylists private constructor(val helper: String, val cameAt: Long, val lines: List<Entry>, private val sent: JsonElement) {
+    /** What the file holds: the helper, the time, and the lines on one line of their own. */
+    fun written(): String = "$helper\n$cameAt\n$sent"
+
+    companion object {
+        /** The largest file that is read, in bytes. */
+        const val MOST = 512 * 1024L
+
+        /** What a reply to `playlists` gave, to be kept. Null for a reply with no list in it. */
+        fun of(helper: String, cameAt: Long, reply: Incoming.Reply): KeptPlaylists? {
+            val sent = reply.fields["playlists"] ?: return null
+            val lines = reply.playlists ?: return null
+            return KeptPlaylists(helper, cameAt, lines, sent)
+        }
+
+        /** Reads what [written] wrote. Null for a file of another helper, and for one that is not one of these. */
+        fun read(text: String, helper: String): KeptPlaylists? {
+            val parts = text.split('\n', limit = 3)
+            if (parts.size != 3 || parts[0] != helper) return null
+            val cameAt = parts[1].toLongOrNull() ?: return null
+            return try {
+                val sent = Json.parseToJsonElement(parts[2])
+                val lines = Entry.list(JsonObject(mapOf("playlists" to sent)), "playlists") ?: return null
+                KeptPlaylists(helper, cameAt, lines, sent)
+            } catch (_: Exception) {
+                // What cannot be read is done without.
+                null
+            }
+        }
     }
 }
