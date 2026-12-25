@@ -172,7 +172,7 @@ A debug build writes to the phone's log what its connection does, each asking fo
 
 A debug build is signed with a key made on the computer that built it. A phone takes an update only from that same computer: a build from another one is refused until the app is removed, and removing it forgets the pairing.
 
-A release build is signed with the project's release key, since Dec 25, 2026. The key is kept outside the repository, on the PC, and Gradle's own properties for the user, `~/.gradle/gradle.properties`, name it: `ratecueRemote.release.storeFile`, `.storePassword`, `.keyAlias` and `.keyPassword`. Without them a release build is unsigned, as it was before. Every released app is signed with that one key, since a phone takes an update only from the key the app on it was signed with. A key that is lost cannot be made again: the phones that have a released app would have to remove it and install anew.
+A release build is signed with the project's release key, since Dec 25, 2026. The key is kept outside the repository, on the PC, and Gradle's own properties for the user name it, in `gradle.properties` in Gradle's user home, which is `~/.gradle` unless `GRADLE_USER_HOME` names another folder: `ratecueRemote.release.storeFile`, `.storePassword`, `.keyAlias` and `.keyPassword`. Without them a release build is unsigned, as it was before. Every released app is signed with that one key, since a phone takes an update only from the key the app on it was signed with. A key that is lost cannot be made again: the phones that have a released app would have to remove it and install anew.
 
 ```sh
 sh make-release.sh            # the tests, lint, and dist/RateCue-Remote-Android-<version>-<commit>.apk
