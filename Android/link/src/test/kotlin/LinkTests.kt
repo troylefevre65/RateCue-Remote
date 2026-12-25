@@ -1365,16 +1365,19 @@ class LinkTests {
         remote.await("the digits should have run out") { shown.last() == PasscodeWatch.Shown.RanOut }
         assertEquals(Errors.MUSIC_NOT_PAIRED, assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error.code)
 
-        // Given up by the listener they count no more either.
+        // To put the list away ends nothing. A remote can have the helper wait no more, and then these have run out here too.
         remote.timer.ask { watch.begin() }
         val second = digits()
-        remote.timer.ask { watch.end() }
-        remote.await("the helper should wait no more") { said.any { it.startsWith("A handset gave the passcode") } }
+        remote.timer.ask { watch.putAway() }
+        assertEquals(second, assertIs<Outcome.Done>(remote.ask(Request.MusicPairing())).reply.passcode?.digits)
+        assertEquals(Passcode(open = false), assertIs<Outcome.Done>(remote.ask(Request.MusicPairing(open = false))).reply.passcode)
         assertFalse(helper.typePasscode(second))
+        remote.await("the digits should have run out") { shown.last() == PasscodeWatch.Shown.RanOut }
 
-        // Typed right, Music has the helper, and says what plays next.
+        // Typed right with the list put away, Music has the helper, and says what plays next.
         remote.timer.ask { watch.begin() }
         val third = digits()
+        remote.timer.ask { watch.putAway() }
         assertTrue(helper.typePasscode(third))
         remote.await("Music should have taken the helper") { taken.get() == 1 }
         assertEquals(PasscodeWatch.Shown.None, remote.timer.ask { watch.shown })

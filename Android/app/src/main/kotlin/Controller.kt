@@ -1009,8 +1009,8 @@ class Controller(private val context: Context) : Session.Listener {
     /** The listener opened the list of what comes. */
     fun upNextOpened() = queue.opened()
 
-    /** The listener put it away, and with it the digits that were to be typed in Music. */
-    fun upNextPutAway() = passcodes.end()
+    /** The listener put it away. Digits that were on it can be typed in Music all the same. */
+    fun upNextPutAway() = passcodes.putAway()
 
     /** The listener asked for the digits. */
     fun showPasscode() = passcodes.begin()
@@ -1027,7 +1027,7 @@ class Controller(private val context: Context) : Session.Listener {
             }
             passcodes.answered(asking, outcome)
         }
-        if (id != null && asking.open != null) note { "passcode for Music: ${if (asking.open == true) "asked for" else "given up"}, as request $id" }
+        if (id != null && asking.open == true) note { "passcode for Music: asked for, as request $id" }
     }
 
     /**

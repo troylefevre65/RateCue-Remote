@@ -42,8 +42,11 @@ data class Passcode(
  * seconds how it stands, for the five minutes they count for at the most. Once Music has taken
  * the helper, `taken` is called.
  *
- * To put the list away is to give it up, and the helper is told so. To leave the screen is not:
- * the phone may be carried to the Mac dark, and has the same digits when it is taken up again.
+ * An offer is never ended from here. To put the list away does not end it, nor does leaving the
+ * screen: the phone may be carried to the Mac dark, somebody may go there with the digits in mind,
+ * and another remote may show the same ones. Nor does Music bear it well when an offer goes just as
+ * somebody types: on Dec 25, 2026 the Music at the development Mac quit over that. So an offer is
+ * left to run out.
  */
 class PasscodeWatch(
     private val timer: Timer,
@@ -51,7 +54,7 @@ class PasscodeWatch(
     private val changed: () -> Unit,
     private val taken: () -> Unit,
 ) {
-    /** One asking of the helper. `open` is what the request has by that name. */
+    /** One asking of the helper. `open` is what the request has by that name: true to have the digits, and null to hear how it stands. */
     class Asking internal constructor(internal val turn: Int, val open: Boolean?)
 
     /** What there is to show. */
@@ -90,11 +93,12 @@ class PasscodeWatch(
         ask(true)
     }
 
-    /** The listener put the list away. The helper waits no more, and what it answers to that is of no matter. */
-    fun end() {
-        if (underWay) ask(false)
-        rest()
-        show(Shown.None)
+    /**
+     * The listener put the list away. Digits that the helper waits for are there again when it is
+     * opened. Why there are none has been read, and is not said a second time.
+     */
+    fun putAway() {
+        if (!underWay) show(Shown.None)
     }
 
     /** The screen the digits are on has come in sight. */

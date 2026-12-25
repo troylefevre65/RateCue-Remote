@@ -128,21 +128,39 @@ class PasscodeTests {
     }
 
     @Test
-    fun toPutTheListAwayIsToGiveThemUp() {
+    fun toPutTheListAwayEndsNothingAndTheDigitsAreThereWhenItIsOpenedAgain() {
         begun()
-        watch.end()
-        assertEquals(listOf<Boolean?>(true, false), asked())
+        watch.putAway()
+        assertEquals(PasscodeWatch.Shown.Digits("4821", "RateCue Remote", 5), watch.shown)
+        // The helper is asked on, so that it is known when they were typed.
+        timer.pass(PasscodeWatch.ASKS_AGAIN)
+        assertEquals(listOf(true, null), asked())
+        watch.answered(sent[1], added)
+        assertEquals(1, taken)
         assertEquals(PasscodeWatch.Shown.None, watch.shown)
-        // What the helper answers to that is of no matter, and nothing is asked any more.
-        watch.answered(sent[1], nothing)
-        watch.answered(sent[0], waits())
+
+        // The same while they are still to come.
+        watch.begin()
+        watch.putAway()
+        assertEquals(PasscodeWatch.Shown.Asked, watch.shown)
+        watch.answered(sent[2], waits("0007"))
+        assertEquals(PasscodeWatch.Shown.Digits("0007", "RateCue Remote", 5), watch.shown)
+
+        // Why there are none has been read by then, and the button is back.
+        timer.pass(PasscodeWatch.ASKS_AGAIN)
+        watch.answered(sent[3], nothing)
+        assertEquals(PasscodeWatch.Shown.RanOut, watch.shown)
+        watch.putAway()
+        assertEquals(PasscodeWatch.Shown.None, watch.shown)
+        watch.begin()
+        watch.answered(sent[4], Outcome.Lost(connected = true))
+        assertIs<PasscodeWatch.Shown.Failed>(watch.shown)
+        watch.putAway()
+        assertEquals(PasscodeWatch.Shown.None, watch.shown)
+
+        // The helper was never told to wait no more.
         timer.pass(60_000)
-        assertEquals(PasscodeWatch.Shown.None, watch.shown)
-        assertEquals(2, sent.size)
-        // With nothing under way there is nothing to give up.
-        watch.end()
-        assertEquals(2, sent.size)
-        assertEquals(0, taken)
+        assertEquals(listOf(true, null, true, null, true), asked())
     }
 
     @Test
