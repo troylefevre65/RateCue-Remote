@@ -1466,6 +1466,19 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 
 [The specification](SPECIFICATION.md) had that the product does not show Music's queue. It says since that day that it does, and how.
 
+#### Up Next in the app
+
+The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits on the helper's. [The app's page](Android/README.md#up-next) has what it shows, when it asks, and what was seen. Four things came out otherwise than they were planned above, or were settled in the building:
+
+- **On a phone the line is in the bar at the top of Now Playing,** under the state of the connection, and not under the track's names. The owner has asked for room for the picture, and there the line takes none of it. On a tablet it is under the names.
+- **The list is in the picture's place, and not on a screen of its own.** The transport stays under it, so a skip can be watched moving the list on.
+- **A track that was put next is looked for three times and not twice:** at once, after one second, and after two more. Only then is it said to be missing. Music had one after 0.6 seconds at the Hi-Fi Mac, and that was seen once.
+- **It is looked for by its title and artist,** since a line of the list has no reference. Where Music's words for a track are not those of the search, the app says that Up Next has no track by that name, though it is there. Whether that happens is for the trial.
+
+**The app can show the passcode,** by the request that the helper's half has for it. While Music does not know the helper, the opened list has a button that shows the digits to type at the Mac.
+
+**Checked on Dec 25, 2026:** the app's 342 tests, which read or write the ten examples of Up Next that are the app's, and the app against its stand-in on an emulated phone and an emulated tablet. **Not seen:** the two halves together, the owner's phone, and Music's own list. A release of the app with it, and its installation on the phone, are the owner's to ask for.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

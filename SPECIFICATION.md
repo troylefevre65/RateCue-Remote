@@ -56,13 +56,15 @@ It has four screens.
 
 | Screen | Shows | Does |
 | --- | --- | --- |
-| **Now Playing** | Artwork, title, artist, album, position, the format and its certainty, the next track's format, the device's format, and whether the track is a favourite | Play or pause, skip, step back, move within the track. Mark the track as a favourite, or take the mark off. Add the track to a playlist |
+| **Now Playing** | Artwork, title, artist, album, position, the format and its certainty, the next track's format, the device's format, whether the track is a favourite, and the track that comes after it | Play or pause, skip, step back, move within the track. Mark the track as a favourite, or take the mark off. Add the track to a playlist. Show what is queued |
 | **Library** | Three lists: Apple Music, the library on the Mac, and the listener's playlists. A search field for the first two. With nothing searched for, the stations kept at the Mac and Apple Music's Home, and the library by artist, album, song, genre and composer | Open an album, a playlist or a part of the library. Play a song or a station. Put a song after the track that plays. |
 | **What was opened** | An album's tracks in order, a playlist's tracks, or the next list of the library | Play an album of Apple Music from the top, or from a chosen track. Play a playlist from its top, in its order or shuffled, or one of its tracks. Play a song of the library. Put a song after the track that plays. |
 | **Settings** | The helper it is paired with, its version and the commit it was built from, the state of each piece, and whether a newer helper or a newer app is released | Pair, forget the helper, keep the screen on, choose the look, have the helper look for releases now |
 
 - **It finds the helper by itself.** No address is typed.
 - **A tap on the artwork changes what Now Playing offers.** The owner asked on Dec 24, 2026 that the star take no room from the controls: a tap on the artwork takes the controls away and shows the accessory functions in their place, the star among them. The owner asked the same day for Add to playlist there as well. To be established with the app: which other functions go there, and what brings the controls back.
+- **Now Playing says what comes next.** The owner asked on Dec 25, 2026 for Up Next, as Apple's Remote has it, to see that a track put next is next without waiting to hear it. The title that comes is named there, and a tap shows what is queued, which can be read and not changed. After a track was put next, the app says where Music's list has it. Where Music does not know the helper yet, the app shows the passcode that somebody types in Music at the Mac.
+- **On a tablet the library and Now Playing are on the screen together,** in a window that has the room. The owner asked for it on the same day. It is the same app.
 - **It always says what state it is in:** looking for the helper, connected, the helper cannot be reached, Music is not running, RateCue is not running.
 - **It works as a remote without RateCue.** Transport and search do not need RateCue. Only the format does, and its place then says that RateCue is not running.
 - **It is usable in a dark room at arm's length:** a dark look by default, large controls, and nothing that needs a precise tap.
