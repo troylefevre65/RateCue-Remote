@@ -122,6 +122,14 @@ sealed class Request {
     data class PlayNext(val item: ItemReference) : Request()
 
     /**
+     * Asks what comes after the playing track. It is shown and not changed. The names here are
+     * the ones this app's side proposed on Dec 25, 2026, and the development Mac's session took
+     * for the protocol that day. A helper built before the request answers that it does not know
+     * it, and the app then shows nothing of Up Next.
+     */
+    data object UpNext : Request()
+
+    /**
      * Plays a playlist in an order Music makes up for the one playing, and not in the playlist's
      * own. The reference is a playlist's, handed back unchanged. It is answered as `play` is: the
      * helper accepts it at once, and what becomes of it follows in `play` events that name this
@@ -254,6 +262,7 @@ sealed class Request {
                 put("type", "playNext")
                 put("item", request.item.fields)
             }
+            UpNext -> put("type", "upNext")
             is PlayShuffled -> {
                 put("type", "playShuffled")
                 put("item", request.item.fields)
@@ -450,6 +459,9 @@ sealed class Incoming {
 
         /** Apple Music's Home in its sections, in the reply to `home`. */
         val home: HomeListing? get() = fields.part("home")?.let(HomeListing::read)
+
+        /** What comes after the playing track, in the reply to `upNext`. */
+        val upNext: UpNextListing? get() = fields.part("upNext")?.let(UpNextListing::read)
 
         /** Which helper and which app are released, in the reply to `updates`. */
         val releases: Releases? get() = fields.part("updates")?.let(Releases::read)

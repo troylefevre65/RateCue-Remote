@@ -101,20 +101,37 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         }
     }
 
+    /**
+     * Up Next is being looked at for the track this choice put next. That the helper took it
+     * stays said meanwhile, so that what the look finds is read beside the track's name.
+     */
+    fun looking(choice: Choice) {
+        if (choice !== current || !choice.next || progress?.words != Says.NEXT_TAKEN) return
+        show(choice, Says.NEXT_TAKEN, failed = false, underWay = false, stays = LOOK_STAYS)
+    }
+
+    /** What that look found. It is the end of the choice, as the helper's answer is where nothing is looked at. */
+    fun looked(choice: Choice, found: UpNextWatch.Found) {
+        if (choice !== current || !choice.next || progress?.words != Says.NEXT_TAKEN) return
+        val missing = found == UpNextWatch.Found.Missing
+        show(choice, Says.found(found), failed = false, underWay = false, stays = if (missing) FAILURE_STAYS else END_STAYS)
+    }
+
     /** The helper reported a stage. One for another request than the current choice's is dropped, and a track to play next has no stages. */
     fun event(event: PlayEvent) {
         val choice = current ?: return
         if (choice.next || event.request != request || progress?.underWay != true) return
         // The station that is on already goes on. Nothing went wrong, and the helper's words say what happened.
         val wentOn = event.stage == PlayStage.Failed && event.reason == Errors.MUSIC_WENT_ON
+        // Another choice in this one's place is no fault either: somebody chose it.
+        val failed = event.stage == PlayStage.Failed && event.reason != Errors.REPLACED && !wentOn
         show(
             choice,
             Says.stage(event, choice.shuffled),
-            // Another choice in this one's place is no fault either: somebody chose it.
-            failed = event.stage == PlayStage.Failed && event.reason != Errors.REPLACED && !wentOn,
+            failed = failed,
             underWay = !event.ends,
-            // Those words are two sentences, and stay as long as a warning does.
-            toRead = wentOn,
+            // The words for the station are two sentences, and stay as long as a warning does.
+            stays = if (failed || wentOn) FAILURE_STAYS else END_STAYS,
         )
     }
 
@@ -130,16 +147,12 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         clear()
     }
 
-    private fun show(choice: Choice, words: String, failed: Boolean, underWay: Boolean, toRead: Boolean = false) {
+    /** `stays` is how long the words are there once nothing more is awaited. */
+    private fun show(choice: Choice, words: String, failed: Boolean, underWay: Boolean, stays: Long = if (failed) FAILURE_STAYS else END_STAYS) {
         ending?.cancel()
         ending = null
         progress = Progress(choice.title, words, failed, underWay)
-        val wait = when {
-            underWay -> QUIET_FOR
-            failed || toRead -> FAILURE_STAYS
-            else -> END_STAYS
-        }
-        ending = timer.after(wait) {
+        ending = timer.after(if (underWay) QUIET_FOR else stays) {
             ending = null
             if (choice !== current) return@after
             if (underWay) {
@@ -171,5 +184,8 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         /** How long the last stage stays on the screen after a sequence that ended well, and after one that did not or whose ending has more to read. */
         const val END_STAYS = 4_000L
         const val FAILURE_STAYS = 15_000L
+
+        /** How long "Plays next." stays while Up Next is looked at. The look may be two askings, two seconds apart. */
+        const val LOOK_STAYS = 12_000L
     }
 }

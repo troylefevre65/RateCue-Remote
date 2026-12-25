@@ -142,6 +142,59 @@ object Says {
     /** Why a track was not taken to play next, in the helper's words, or in the app's for a helper that has no such request. */
     fun notNext(error: RemoteError): String = if (error.unknownRequest) NEXT_OLDER_HELPER else error.message
 
+    /**
+     * What is said of a track that was put next once Music's list was looked at: where it stands
+     * there, or that no line has its names. The names may be written otherwise in Music, so the
+     * second is said as what was seen and not as a failure. Where Music's list was not read,
+     * what the helper's answer told is all there is to say.
+     */
+    fun found(found: UpNextWatch.Found): String = when (found) {
+        is UpNextWatch.Found.At -> if (found.place == 1) NEXT_TAKEN + " It is first in Up Next." else "It is number ${found.place} in Up Next."
+        UpNextWatch.Found.Missing -> "The helper put it next, and Up Next has no track by that name."
+        UpNextWatch.Found.NotRead -> NEXT_TAKEN
+    }
+
+    // MARK: Up Next
+
+    /** What the list is called, on the line of Now Playing that opens it and over the list. */
+    const val UP_NEXT = "Up Next"
+
+    /** What a line of Up Next is called. */
+    fun named(line: UpNextLine): String = line.title.trim().ifEmpty { NO_TITLE }
+
+    /** The line under such a title: whose it is, and its album. */
+    fun under(line: UpNextLine): String = listOfNotNull(line.artist.takeIf { it.isNotBlank() }, line.album).joinToString(" — ")
+
+    /**
+     * What Now Playing says after the words Up Next: the title of the track that comes, that none
+     * does, or that it is not known, for which the opened list has the reason. Dots stand there
+     * until the helper has answered.
+     */
+    fun comes(listing: UpNextListing?, said: String?): String = when {
+        listing != null -> listing.lines.firstOrNull()?.let(::named) ?: "nothing"
+        said != null -> "not known"
+        else -> "…"
+    }
+
+    /** Over the tracks that were put next, whoever did it: another remote does it too, and so does somebody at the Mac. */
+    const val PUT_NEXT = "Put next"
+
+    /** Over what goes on after those. With nothing put next there is no heading. */
+    const val AFTER_THOSE = "Then"
+
+    /** Over what Music picks by itself. The word is Music's own for it. */
+    const val AUTOPLAY = "Autoplay"
+    const val AUTOPLAY_WHY = "Music picks these by itself, for when the rest has played."
+
+    /** In the list's place when nothing comes after the playing track. */
+    const val NOTHING_UP_NEXT = "Nothing comes after this track."
+
+    /** After the last line, when there are others the helper did not send. */
+    const val MORE_UP_NEXT = "More comes after these."
+
+    /** Over a list that is not Music's own. */
+    const val HELPERS_ACCOUNT = "This is what the helper had Music line up. A change made at the Mac is not in it."
+
     // MARK: Having a playlist play shuffled
 
     /**
