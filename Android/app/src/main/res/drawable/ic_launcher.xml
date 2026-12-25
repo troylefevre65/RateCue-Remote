@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The icon before Android 8, which has no adaptive icons. -->
+<!--
+  The icon before Android 8, which has no adaptive icons: the mark on a round ground. The ground
+  is the dark blue of RateCue's icon, lighter at its top. The mark fills the same square as the
+  ground, so the two keep their measures at whatever size a launcher draws them.
+-->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/launcher_background" />
+            <gradient
+                android:angle="270"
+                android:centerColor="@color/launcher_ground_middle"
+                android:centerY="0.4"
+                android:endColor="@color/launcher_ground_low"
+                android:startColor="@color/launcher_ground_top" />
         </shape>
     </item>
-    <item
-        android:bottom="-18dp"
-        android:drawable="@drawable/ic_launcher_foreground"
-        android:left="-18dp"
-        android:right="-18dp"
-        android:top="-18dp" />
+    <item android:drawable="@drawable/ic_launcher_mark" />
 </layer-list>

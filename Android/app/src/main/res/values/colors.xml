@@ -22,8 +22,22 @@
     <color name="light_estimate">#8A4B00</color>
     <color name="light_warning">#B3261E</color>
 
-    <color name="launcher_background">#0B0F14</color>
-    <color name="launcher_mark">#4ADE80</color>
+    <!--
+      The launcher's icon. The waveform and the cue have the colors of RateCue's mark on a dark
+      menu bar: a run of blue from the foot of the waveform to its top, and one gold. Android 6
+      draws no run of color in a drawing, and has the blue between the two. The ground is the
+      dark blue of RateCue's icon, read from it at its top, two fifths down and at its foot.
+    -->
+    <color name="launcher_wave_low">#00D6FE</color>
+    <color name="launcher_wave_high">#2FFAFE</color>
+    <color name="launcher_wave">#19E8FE</color>
+    <color name="launcher_cue">#FEC130</color>
+    <color name="launcher_ground_top">#15236B</color>
+    <color name="launcher_ground_middle">#0B185C</color>
+    <color name="launcher_ground_low">#030935</color>
+    <!-- The ground's run of color carried on to the edges of an adaptive icon's layer, which is half as large again. -->
+    <color name="launcher_layer_top">#1B2A74</color>
+    <color name="launcher_layer_low">#000325</color>
     <!-- The bar under the light look where its buttons are always white. -->
     <color name="light_navigation_bar">#FF000000</color>
 </resources>

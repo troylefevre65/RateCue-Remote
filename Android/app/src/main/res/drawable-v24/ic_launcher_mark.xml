@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The product's mark, as the file of the same name in drawable has it and says it. Android 7 and
+  later draw a run of color, so here the waveform goes from one blue at its foot to a lighter one
+  at its top, as the waveform of RateCue's mark does. The shapes are the same, and both files
+  change together.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path android:pathData="M6,34.7 a1.7,1.7 0 0 1 3.4,0 V37.3 a1.7,1.7 0 0 1 -3.4,0 Z M11.5,30.2 a1.7,1.7 0 0 1 3.4,0 V41.8 a1.7,1.7 0 0 1 -3.4,0 Z M17,24.7 a1.7,1.7 0 0 1 3.4,0 V47.3 a1.7,1.7 0 0 1 -3.4,0 Z M22.5,18.7 a1.7,1.7 0 0 1 3.4,0 V53.3 a1.7,1.7 0 0 1 -3.4,0 Z M28,24.7 a1.7,1.7 0 0 1 3.4,0 V47.3 a1.7,1.7 0 0 1 -3.4,0 Z M33.5,30.2 a1.7,1.7 0 0 1 3.4,0 V41.8 a1.7,1.7 0 0 1 -3.4,0 Z M39,34.7 a1.7,1.7 0 0 1 3.4,0 V37.3 a1.7,1.7 0 0 1 -3.4,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="@color/launcher_wave_high"
+                android:endX="0"
+                android:endY="17"
+                android:startColor="@color/launcher_wave_low"
+                android:startX="0"
+                android:startY="55"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="@color/launcher_cue"
+        android:pathData="M46.6,36 a2.8,2.8 0 1 0 5.6,0 a2.8,2.8 0 1 0 -5.6,0 Z" />
+    <path
+        android:pathData="M54.94,28.91 A9,9 0 0 1 54.94,43.09 M58.94,23.79 A15.5,15.5 0 0 1 58.94,48.21"
+        android:strokeColor="@color/launcher_cue"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+</vector>
