@@ -509,7 +509,7 @@ enum HelperMain {
         let client = try local()
         defer { client.close() }
         var told = whatIsNext(client)
-        if pairs, told.notPaired, try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client, within: 10) }
+        if pairs, told.notPaired, try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
         if json {
             print(AtTheMac.upNext(tracks: told.tracks, says: told.says))
         } else if let tracks = told.tracks {
@@ -524,22 +524,15 @@ enum HelperMain {
         }
     }
 
-    /// Asks the running helper, as a remote does, what Music plays next, and counts it. `within` is
-    /// for a Music that was just told of the helper: it is asked again for that many seconds.
-    private static func whatIsNext(_ client: RemoteClient, within seconds: Double = 0) -> (tracks: Int?, says: String?, notPaired: Bool) {
-        let until = Date().addingTimeInterval(seconds)
-        while true {
-            let refusal: (code: String, says: String)
-            do {
-                let list = try client.request(["type": "upNext"], timeout: 15)["upNext"] as? [String: Any]
-                return ((list?["tracks"] as? [Any])?.count ?? 0, nil, false)
-            } catch let RemoteClient.Failure.refused(code, message, _) {
-                refusal = (code, message)
-            } catch {
-                refusal = ("", "The helper did not answer about what Music plays next.")
-            }
-            guard Date() < until else { return (nil, refusal.says, refusal.code == ErrorCode.musicNotPaired.rawValue) }
-            Thread.sleep(forTimeInterval: 0.5)
+    /// Asks the running helper, as a remote does, what Music plays next, and counts it.
+    private static func whatIsNext(_ client: RemoteClient) -> (tracks: Int?, says: String?, notPaired: Bool) {
+        do {
+            let list = try client.request(["type": "upNext"], timeout: 15)["upNext"] as? [String: Any]
+            return ((list?["tracks"] as? [Any])?.count ?? 0, nil, false)
+        } catch let RemoteClient.Failure.refused(code, message, _) {
+            return (nil, message, code == ErrorCode.musicNotPaired.rawValue)
+        } catch {
+            return (nil, "The helper did not answer about what Music plays next.", false)
         }
     }
 
@@ -682,7 +675,7 @@ enum HelperMain {
             var told = whatIsNext(client)
             if told.notPaired {
                 say("")
-                if try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client, within: 10) }
+                if try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
             }
             upNext = told.tracks != nil
             say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")

@@ -79,6 +79,8 @@ public final class HelperRuntime: RemoteBackend {
         public var musicPairing: (() throws -> any MusicPairing)?
         /// How long such a pairing waits for somebody to type its passcode at the Mac.
         public var musicPairingOpenFor = 300.0
+        /// How long Music has, once it was given the helper's key, to let the helper in by it.
+        public var musicLetsInWithin = 20.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -581,8 +583,15 @@ public final class HelperRuntime: RemoteBackend {
                 musicPairings += 1
                 musicTookTheHelper = false
                 let mine = musicPairings
-                try pairing.open { [weak self] added in
-                    self?.upNextQueue.async { self?.musicPairingEnded(mine, added: added) }
+                try pairing.open { [weak self] given in
+                    self?.upNextQueue.async {
+                        guard let self else { return }
+                        if given {
+                            self.musicHasTheKey(mine, until: Clocks.continuous() + self.parts.musicLetsInWithin)
+                        } else {
+                            self.musicPairingEnded(mine, added: false)
+                        }
+                    }
                 }
                 openMusicPairing = (pairing, Clocks.continuous() + parts.musicPairingOpenFor)
                 upNextQueue.asyncAfter(deadline: .now() + parts.musicPairingOpenFor) { [weak self] in self?.musicPairingEnded(mine, added: false) }
@@ -600,6 +609,26 @@ public final class HelperRuntime: RemoteBackend {
             fields["seconds"] = max(0, Int((until - Clocks.continuous()).rounded(.up)))
         }
         return Messages.reply(id: id, ["musicPairing": fields])
+    }
+
+    /// Somebody typed the right passcode, and Music was given the helper's key. The pairing is over
+    /// once Music lets the helper in by it. That is tried here, so that whoever reads that the helper
+    /// was added can ask for the list at once, and so that it is not said of a Music that did not
+    /// keep the key. On the queue Music is asked for its list on.
+    private func musicHasTheKey(_ number: Int, until: Double) {
+        guard number == musicPairings, let (pairing, _) = openMusicPairing else { return }
+        // Music has nothing more to ask, and need not list the helper as one to add.
+        pairing.close()
+        do {
+            _ = try parts.upNext?.upNext()
+        } catch UpNextFailure.notPaired {
+            guard Clocks.continuous() < until else { return musicPairingEnded(number, added: false) }
+            upNextQueue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.musicHasTheKey(number, until: until) }
+            return
+        } catch {
+            // Music let the helper in, or was closed meanwhile. Asked for the list, the helper says what is wrong.
+        }
+        musicPairingEnded(number, added: true)
     }
 
     /// The pairing of this number is over, when it is the one that is open. On the queue Music is

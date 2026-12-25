@@ -466,11 +466,12 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
 
     func close() {
         lock.lock()
+        if ended != nil { closings += 1 }
         ended = nil
-        closings += 1
         lock.unlock()
     }
 
+    /// How often it was taken back while it was open.
     var timesClosed: Int {
         lock.lock()
         defer { lock.unlock() }
@@ -639,6 +640,61 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
             "A pairing with Music was opened, for 300 seconds.", "Music took the helper for one of its remotes.",
             "A pairing with Music was opened, for 300 seconds.", "The pairing with Music ended, and Music does not have the helper from it."
         ])
+    }
+
+    /// Music may take a moment to keep the key it was given. A remote that reads that the helper was
+    /// added asks for the list at once, and is not to be told then that Music does not know it.
+    @Test func theHelperIsAddedOnceMusicLetsItInAndNotBefore() throws {
+        let reader = FakeUpNext(.failure(.notPaired))
+        var made: [FakeMusicPairing] = []
+        let rig = try Rig(upNext: reader, musicPairing: {
+            made.append(FakeMusicPairing())
+            return made[made.count - 1]
+        }, musicLetsInWithin: 60)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        func standing(_ fields: [String: Any] = [:]) throws -> [String: Any] {
+            try #require(try client.request(fields.merging(["type": "musicPairing"]) { $1 })["musicPairing"] as? [String: Any])
+        }
+
+        _ = try standing(["open": true])
+        made[0].end(true)
+        // Tried more than once, and still open, with the digits as they were.
+        for _ in 0..<500 where reader.asked < 2 { Thread.sleep(forTimeInterval: 0.02) }
+        #expect(reader.asked >= 2)
+        let meanwhile = try standing(["open": true])
+        #expect(meanwhile["open"] as? Bool == true)
+        #expect(meanwhile["added"] as? Bool == false)
+        #expect(meanwhile["passcode"] as? String == "4821")
+        #expect(made.count == 1)
+        // Music lists it no more, since it has been given the key.
+        #expect(made[0].timesClosed == 1)
+
+        reader.set(.success(UpNext(lines: [UpNext.Line(title: "Take Five")])))
+        var after = try standing()
+        for _ in 0..<500 where after["open"] as? Bool == true {
+            Thread.sleep(forTimeInterval: 0.02)
+            after = try standing()
+        }
+        #expect(after as NSDictionary == ["open": false, "added": true] as NSDictionary)
+        #expect(titles(try list(client)) == ["Take Five"])
+    }
+
+    @Test func aMusicThatDoesNotLetTheHelperInDidNotAddIt() throws {
+        let pairing = FakeMusicPairing()
+        let rig = try Rig(upNext: FakeUpNext(.failure(.notPaired)), musicPairing: { pairing }, musicLetsInWithin: 0.3)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        _ = try client.request(["type": "musicPairing", "open": true])
+        pairing.end(true)
+        var after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
+        for _ in 0..<500 where after?["open"] as? Bool == true {
+            Thread.sleep(forTimeInterval: 0.02)
+            after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
+        }
+        #expect(after as NSDictionary? == ["open": false, "added": false] as NSDictionary)
     }
 
     @Test func aPairingNobodyAnswersEndsByItselfAndOneThatCannotBeOpenedIsSaid() throws {
