@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import CryptoKit
+import dnssd
+import Foundation
+import Network
+import RemoteCore
+
+/// Makes the helper one of Music's remotes, which Music has to know it for before it says what it
+/// has lined up. It is done once at a Mac, with the person at it.
+///
+/// A remote that is not paired announces itself, and Music lists it below Devices in its sidebar.
+/// The person selects it there and types the four digits the remote shows. Music then asks the
+/// remote for its key, with a mark that only the right digits make, and keeps the key. From then on
+/// it knows the remote by it.
+///
+/// All of it stays on the Mac: the helper announces itself to this Mac alone, and answers on the
+/// loopback alone, so that no other device sees it or can take its place.
+public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
+    public enum Failure: Error, Equatable {
+        /// The helper could not listen for Music, or could not announce itself.
+        case notOpened(String)
+    }
+
+    public let passcode: String
+    public let name: String
+    /// How many wrong tries end the pairing.
+    public static let mostTries = 5
+
+    /// The key Music is given, and knows the helper by afterwards.
+    let key: MusicRemoteKey
+    /// What the announcement has and the mark is made with. It is no secret.
+    let sign: String
+    private let keep: (MusicRemoteKey) throws -> Void
+    private let queue = DispatchQueue(label: "org.ratecue.remote.music-pairing")
+    private var listener: NWListener?
+    private var announced: DNSServiceRef?
+    private var wrongTries = 0
+    /// What is told when it is over. Nil once it was told, and once it was taken back.
+    private var ended: ((Bool) -> Void)?
+
+    /// `keep` puts the key where the helper finds it. Music is given no key that could not be kept.
+    public init(name: String = "RateCue Remote", keep: @escaping (MusicRemoteKey) throws -> Void = { try $0.write() }) throws {
+        self.name = name
+        self.keep = keep
+        passcode = String(format: "%04d", Int.random(in: 0...9_999))
+        sign = String(try HelperFile.newToken().prefix(16)).uppercased()
+        guard let key = MusicRemoteKey(pairingGuid: String(try HelperFile.newToken().prefix(16))) else { throw Failure.notOpened("no key could be made") }
+        self.key = key
+    }
+
+    /// The mark Music makes of the digits that were typed: the MD5 of the announcement's sign and
+    /// the digits, each digit followed by a zero byte, as 32 hexadecimal digits.
+    static func mark(sign: String, digits: String) -> String {
+        var bytes = Data(sign.utf8)
+        for digit in digits.utf8 { bytes.append(contentsOf: [digit, 0]) }
+        return Insecure.MD5.hash(data: bytes).map { String(format: "%02X", $0) }.joined()
+    }
+
+    /// True for the question Music asks once the right passcode was typed.
+    private func isRight(_ path: String) -> Bool {
+        guard let parts = URLComponents(string: path), parts.path == "/pair",
+              let given = parts.queryItems?.first(where: { $0.name == "pairingcode" })?.value else { return false }
+        return given.uppercased() == Self.mark(sign: sign, digits: passcode)
+    }
+
+    /// What gives Music the key.
+    private var answer: Data {
+        DMAP.item("cmpa", DMAP.item("cmpg", UInt64(key.pairingGuid, radix: 16) ?? 0) + DMAP.item("cmnm", name) + DMAP.item("cmty", "iPod"))
+    }
+
+    public func open(ended: @escaping (Bool) -> Void) throws { try open(announces: true, ended: ended) }
+
+    /// Listens for Music and announces the helper. `announces` false is for the tests, which have a
+    /// Music of their own and leave the one on this Mac alone. The port is what was listened on.
+    @discardableResult
+    func open(announces: Bool, ended: @escaping (Bool) -> Void) throws -> UInt16 {
+        queue.sync { self.ended = ended }
+        let parameters = NWParameters.tcp
+        // Both of the loopback's addresses reach it, since Music takes either, and no other does.
+        parameters.requiredInterfaceType = .loopback
+        let listener = try NWListener(using: parameters)
+        let started = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready, .failed, .cancelled: started.signal()
+            default: break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in self?.take(connection) }
+        listener.start(queue: queue)
+        guard started.wait(timeout: .now() + 5) == .success, case .ready = listener.state, let port = listener.port?.rawValue else {
+            listener.cancel()
+            throw Failure.notOpened("no port could be listened on")
+        }
+        self.listener = listener
+        if announces {
+            do {
+                try announce(port: port)
+            } catch {
+                close()
+                throw error
+            }
+        }
+        return port
+    }
+
+    public func close() {
+        queue.sync {
+            ended = nil
+            if let announced { DNSServiceRefDeallocate(announced) }
+            announced = nil
+            listener?.cancel()
+            listener = nil
+        }
+    }
+
+    /// Says how it ended, once. On the queue.
+    private func end(_ added: Bool) {
+        ended?(added)
+        ended = nil
+    }
+
+    /// The announcement, as a remote makes it: `Pair` has the sign, and `DvNm` the name Music shows.
+    static func record(sign: String, name: String) -> Data {
+        var record = Data()
+        for field in ["DvNm=\(name)", "RemV=10000", "DvTy=iPod", "RemN=Remote", "txtvers=1", "Pair=\(sign)"] {
+            let bytes = Array(field.utf8.prefix(255))
+            record.append(UInt8(bytes.count))
+            record.append(contentsOf: bytes)
+        }
+        return record
+    }
+
+    private func announce(port: UInt16) throws {
+        let record = Self.record(sign: sign, name: name)
+        var service: DNSServiceRef?
+        let error = record.withUnsafeBytes {
+            DNSServiceRegister(
+                &service, 0, kDNSServiceInterfaceIndexLocalOnly, String((sign + sign + sign).prefix(40)), "_touch-remote._tcp", nil,
+                "localhost.", port.bigEndian, UInt16(record.count), $0.baseAddress, nil, nil
+            )
+        }
+        guard error == kDNSServiceErr_NoError, let service else { throw Failure.notOpened("macOS did not take the announcement (\(error))") }
+        DNSServiceSetDispatchQueue(service, queue)
+        announced = service
+    }
+
+    // MARK: Music's question, on the queue
+
+    private func take(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        read(connection, Data())
+    }
+
+    private func read(_ connection: NWConnection, _ before: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { [weak self] data, _, ended, error in
+            guard let self else { return connection.cancel() }
+            let request = before + (data ?? Data())
+            guard request.range(of: Data("\r\n\r\n".utf8)) != nil else {
+                if ended || error != nil || request.count > 16_384 { return connection.cancel() }
+                return self.read(connection, request)
+            }
+            let words = String(decoding: request, as: UTF8.self).split(separator: "\r\n").first?.split(separator: " ") ?? []
+            let path = words.count >= 2 && words[0] == "GET" ? String(words[1]) : ""
+            // What it comes to: true for Music to be given the key, and nil while it goes on.
+            var added: Bool?
+            if self.ended != nil {
+                if self.isRight(path) {
+                    added = (try? self.keep(self.key)) != nil
+                } else if path.hasPrefix("/pair") {
+                    self.wrongTries += 1
+                    if self.wrongTries >= Self.mostTries { added = false }
+                }
+            }
+            let body = added == true ? self.answer : Data()
+            let head = "HTTP/1.1 \(added == true ? "200 OK" : "404 Not Found")\r\nContent-Type: application/x-dmap-tagged\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+            connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in
+                connection.cancel()
+                if let added { self.end(added) }
+            })
+        }
+    }
+}

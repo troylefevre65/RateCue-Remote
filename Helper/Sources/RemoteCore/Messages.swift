@@ -34,6 +34,11 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case updatesOff
     /// For `updates`: the releases could not be looked at.
     case updatesUnavailable
+    /// For `upNext`: Music's list of what comes next could not be had.
+    case upNextUnavailable
+    /// For `upNext`: Music does not know the helper for one of its remotes, and tells the list to
+    /// those alone. `musicPairing` is how it comes to know it.
+    case musicNotPaired
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -192,6 +197,12 @@ public enum Request: Equatable, Sendable {
     /// Whether a newer helper is released, and which app is the newest. With `fresh` the releases
     /// are looked at now, and otherwise what was found within the last day answers.
     case updates(fresh: Bool)
+    /// What Music has lined up after the track that plays. It has no fields, and changes nothing.
+    case upNext
+    /// The helper made one of Music's remotes, which `upNext` takes once: a passcode is shown, and
+    /// somebody at the Mac types it in Music. With `open` true it is begun, with `open` false it is
+    /// ended, and with none it is said how it stands.
+    case musicPairing(open: Bool?)
 
     // From the helper's own Mac only: what the person at the Mac does.
     case openPairing
@@ -508,6 +519,11 @@ public enum Messages {
             return .success((id, .setRepeat(mode)))
         // No fields: it is the Home of the account Music is signed in to at that Mac.
         case "home": return .success((id, .home))
+        // Nor here: it is Music's own list, as it stands.
+        case "upNext": return .success((id, .upNext))
+        case "musicPairing":
+            if let given = fields["open"], flag(given) == nil { return bad("musicPairing takes open, true or false.") }
+            return .success((id, .musicPairing(open: flag(fields["open"]))))
         default: return bad("The helper does not know the request \"\(type.prefix(40))\".")
         }
     }
