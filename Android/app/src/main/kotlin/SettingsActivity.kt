@@ -109,6 +109,22 @@ class SettingsActivity : Activity(), Controller.Watcher {
         fun heading(words: Int) = lines.add(null to getString(words))
         fun line(label: Int, value: String) = lines.add(getString(label) to value)
 
+        // Which app this is comes first: it is what is asked for first when something is amiss, and what tells an
+        // update that was installed from one that was not.
+        heading(R.string.settings_app)
+        line(R.string.row_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        // The commit the build was made from, as the helper says its own: it tells two builds of one version apart, and it
+        // is what a check for a newer app would go by.
+        line(
+            R.string.row_commit,
+            when {
+                BuildConfig.COMMIT.isEmpty() -> getString(R.string.value_commit_unknown)
+                BuildConfig.COMMIT_CHANGED -> getString(R.string.value_commit_changed, BuildConfig.COMMIT)
+                else -> BuildConfig.COMMIT
+            },
+        )
+        line(R.string.row_protocol, Wire.VERSION.toString())
+
         heading(R.string.settings_helper)
         if (paired == null) {
             line(R.string.row_paired_with, getString(R.string.value_not_paired))
@@ -154,20 +170,6 @@ class SettingsActivity : Activity(), Controller.Watcher {
             heading(R.string.settings_notices)
             for (words in noted) lines.add("" to words)
         }
-
-        heading(R.string.settings_app)
-        line(R.string.row_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        // The commit the build was made from, as the helper says its own: it tells two builds of one version apart, and it
-        // is what a check for a newer app would go by.
-        line(
-            R.string.row_commit,
-            when {
-                BuildConfig.COMMIT.isEmpty() -> getString(R.string.value_commit_unknown)
-                BuildConfig.COMMIT_CHANGED -> getString(R.string.value_commit_changed, BuildConfig.COMMIT)
-                else -> BuildConfig.COMMIT
-            },
-        )
-        line(R.string.row_protocol, Wire.VERSION.toString())
 
         // What is released, as the helper found it. A release that is out is no fault, and each line here is a plain one.
         // A helper built before the check has no such lines, and no row that looks now.
