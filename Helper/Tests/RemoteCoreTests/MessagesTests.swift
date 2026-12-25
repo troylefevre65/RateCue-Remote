@@ -29,6 +29,19 @@ import Testing
         #expect(try request(#"{"type":"state","id":42,"aFieldOfALaterVersion":true}"#).id == 42)
     }
 
+    @Test func aPictureIsGivenAt1200PixelsAtMostAndALargerSizeIsNoError() throws {
+        func size(_ field: String) throws -> Int? {
+            guard case let .artwork(_, size) = try request(#"{"type":"artwork","id":8,"ref":"track-13976"\#(field)}"#).request else { return nil }
+            return size
+        }
+        #expect(try size(#","size":1200"#) == 1_200)
+        // A handset can ask any helper for what it draws, and takes what comes. It was 600 at most
+        // until Dec 25, 2026.
+        #expect(try size(#","size":2560"#) == 1_200)
+        #expect(try size(#","size":1"#) == 32)
+        #expect(try size("") == 600)
+    }
+
     @Test func artistsAreSearchedForAndAnArtistsAlbumsAskedFor() throws {
         #expect(try request(#"{"type":"search","id":4,"text":"brubeck","kind":"artists"}"#).request == .search(text: "brubeck", scope: .catalog, kind: .artists, limit: 25))
         #expect(try request(#"{"type":"search","id":4,"text":"miles","scope":"library","kind":"artists"}"#).request == .search(text: "miles", scope: .library, kind: .artists, limit: 25))

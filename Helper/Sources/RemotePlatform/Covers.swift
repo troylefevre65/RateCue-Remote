@@ -24,16 +24,25 @@ public enum CoverAddress {
         case notAPicture
     }
 
-    /// The address of the same cover at a size that suits `side` pixels: 300 or 600 across. Nil for
-    /// an address that is not a cover on Apple's image host, so that nothing a search answer holds
-    /// can send the helper anywhere else.
+    /// The sizes a cover is fetched at, in pixels across. The host gives any size. With three of
+    /// them, a phone and a tablet that ask for sizes of their own are mostly served by one.
+    static let sizes = [300, 600, Wire.pictureSizes.upperBound]
+
+    /// The size a cover is fetched at for a picture of `side` pixels: the smallest that will do.
+    public static func pixels(for side: Int) -> Int {
+        sizes.first { $0 >= side } ?? Wire.pictureSizes.upperBound
+    }
+
+    /// The address of the same cover at the size that suits `side` pixels. Nil for an address that
+    /// is not a cover on Apple's image host, so that nothing a search answer holds can send the
+    /// helper anywhere else.
     public static func sized(_ address: String, side: Int) -> URL? {
         guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased(),
               host.hasSuffix(".mzstatic.com"), url.query == nil, url.fragment == nil, url.user == nil else { return nil }
         // The last part of the path names the size, as in ".../cover.jpg/100x100bb.jpg".
         guard url.lastPathComponent.range(of: #"^[0-9]{2,4}x[0-9]{2,4}[a-z]{0,4}\.(jpg|png)$"#, options: .regularExpression) != nil,
               url.pathComponents.count >= 4 else { return nil }
-        let pixels = side <= 300 ? 300 : 600
+        let pixels = pixels(for: side)
         return url.deletingLastPathComponent().appendingPathComponent("\(pixels)x\(pixels)bb.jpg")
     }
 }
@@ -41,7 +50,8 @@ public enum CoverAddress {
 /// Asks Apple's image host, with no cookie, no account and no identifier. What goes is the
 /// address of the cover, and so which album's cover is wanted.
 public struct AppleCoverFetcher: CoverFetching {
-    /// The most a cover may weigh. One of 600 pixels is some 60 KB.
+    /// The most a cover may weigh. Of thirteen covers the heaviest was 205 KB at 600 pixels and 665
+    /// at 1200.
     static let mostBytes = 4 * 1_024 * 1_024
 
     public init() {}
