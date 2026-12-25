@@ -147,6 +147,29 @@ import Testing
             // And from a helper set to name what it does not play as well. Those lines have no `item`.
             "homeWithWhatIsNotPlayed": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: false).json])),
             "refusedHomeNotAllowed": fields(Messages.failure(id: 34, RemoteError(HomeFailure.turnedOff))),
+            // The list of playlists from a helper that adds to them: the one the listener fills by
+            // hand takes a track, and the one Music fills by a rule does not say so.
+            "playlistsThatTakeATrack": fields(Messages.reply(id: 41, ["playlists": [
+                ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12, takesTracks: true)).json,
+                ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AC", title: "Recently Played", trackCount: 25)).json
+            ]])),
+            // The answer to an Add to playlist for a track of Apple Music that was not in the
+            // library: Music has put it there as well. For a track of the library it is `ok` alone.
+            "addedToAPlaylistAndTheLibrary": fields(Messages.reply(id: 42, ["addedToLibrary": true])),
+            "refusedNotAdded": fields(Messages.failure(id: 42, RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))),
+            "refusedAddedToNoTrack": fields(Messages.failure(id: 42, RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added."))),
+            // The check for updates. With a newer helper released, and an app released as well.
+            "updates": fields(Messages.reply(id: 43, ["updates": UpdatesAnswer(
+                lookedAt: at, installed: InstalledHelper(version: "0.3.4", build: 220, commit: "bbbbbbb"),
+                newestHelper: ReleasedBuild(version: "0.3.4", build: 220, commit: "bbbbbbb", published: at.addingTimeInterval(-86_400)), newestApp: nil
+            ).json])),
+            "updatesWithANewerHelperAndAnApp": fields(Messages.reply(id: 43, ["updates": UpdatesAnswer(
+                lookedAt: at, installed: InstalledHelper(version: "0.3.3", build: 210, commit: "34e1f07"),
+                newestHelper: ReleasedBuild(version: "0.3.4", build: 220, commit: "bbbbbbb", published: at.addingTimeInterval(-86_400)),
+                newestApp: ReleasedBuild(version: "0.2.0", build: 12, commit: "1234abc", published: at.addingTimeInterval(-3_600))
+            ).json])),
+            "refusedUpdatesOff": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.turnedOff))),
+            "refusedUpdatesUnavailable": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.limited(retryAfter: 1_200)))),
             "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))
         ]
     }

@@ -353,6 +353,127 @@ import Testing
         #expect(music.sent.count == 2)
     }
 
+    @Test func thePlayingTrackIsAddedToAPlaylistOnceAndToNoneThatTakesNoTrack() throws {
+        let music = music()
+        music.playlists = [
+            LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 0, takesTracks: true),
+            LibraryEntry(persistentID: "00000000000000AC", title: "Recently Played", trackCount: 9)
+        ]
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track)
+        // The list says which playlist takes a track.
+        #expect(try service.playlists().map(\.takesTracks) == [true, false])
+        try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB")
+        // It goes after the two the playlist had, and Music was told to add the one track.
+        #expect(music.playlistContents["00000000000000AB"]?.map(\.title) == ["So What", "Blue in Green", playing.title])
+        #expect(music.sent.filter { $0.hasPrefix("add ") } == ["add \(playing.databaseID) to 00000000000000AB"])
+        // A second tap adds no second copy: a handset has nobody to ask whether it is wanted twice.
+        let already = RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.")
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") } == already)
+        #expect(music.playlistContents["00000000000000AB"]?.count == 3)
+        // A playlist Music fills by a rule takes no track, and one Music no longer has takes none.
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AC") }?.code == .notAdded)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000FF") }
+            == RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added."))
+        // A tap that arrives after Music has gone on to another track adds nothing, and Music is
+        // not told to add anything.
+        let sent = music.sent.count
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID + 1, playlist: "00000000000000AB") }
+            == RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added."))
+        #expect(music.sent.count == sent)
+        // What plays is untouched by any of it.
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.databaseID == playing.databaseID)
+    }
+
+    @Test func aTrackFromOutsideTheLibraryIsAskedIntoItAndAddedWhenItIsThere() throws {
+        let music = music()
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 0, takesTracks: true)]
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        // A track of Apple Music that is not in the library: Music adds it to no playlist as it is.
+        music.playsFromOutsideTheLibrary = true
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track)
+        let began = music.now()
+        // It is asked into the library once, waited for, and added when Music has it there. The
+        // answer says that it went into the library.
+        #expect(try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB"))
+        #expect(music.sent.filter { $0.hasPrefix("library ") } == ["library \(playing.databaseID)"])
+        #expect(music.playlistContents["00000000000000AB"]?.map(\.title) == ["So What", "Blue in Green", playing.title])
+        #expect(music.now() - began >= music.takesIntoTheLibraryIn)
+        #expect(music.now() - began < MusicService.libraryWait)
+        // A second tap finds it in the library, asks nothing into it, and adds no second copy.
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") }
+            == RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))
+        #expect(music.sent.filter { $0.hasPrefix("library ") }.count == 1)
+        #expect(music.playlistContents["00000000000000AB"]?.count == 3)
+        // What plays is untouched by any of it.
+        #expect(try music.nowPlaying().state == .playing)
+        #expect(try music.nowPlaying().track?.databaseID == playing.databaseID)
+    }
+
+    @Test func aTrackTheLibraryDoesNotHaveInTimeOrDoesNotTakeIsSaidInWords() throws {
+        let playlist = LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 0, takesTracks: true)
+        // A library that is slow to have the track: it is waited for so long and no longer, and
+        // the words say where the track is.
+        let slow = music()
+        slow.playlists = [playlist]
+        slow.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        slow.playsFromOutsideTheLibrary = true
+        slow.takesIntoTheLibraryIn = 60
+        var service = MusicService(music: slow, pacing: slow)
+        var playing = try #require(try slow.nowPlaying().track)
+        let began = slow.now()
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") } == RemoteError(
+            .notAdded,
+            "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. Asking again adds it once Music has it."
+        ))
+        #expect(slow.now() - began >= MusicService.libraryWait)
+        #expect(slow.now() - began <= MusicService.libraryWait + MusicService.libraryLookEvery)
+        #expect(slow.playlistContents["00000000000000AB"]?.count == 2)
+        // Asked again when Music has it, it is added, and the library is not asked a second time
+        // to take what it has.
+        slow.sleep(60)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") == false)
+        #expect(slow.playlistContents["00000000000000AB"]?.count == 3)
+        #expect(slow.sent.filter { $0.hasPrefix("library ") }.count == 1)
+
+        // A Music that does not take the track into the library: nothing is waited for.
+        let unwilling = music()
+        unwilling.playlists = [playlist]
+        unwilling.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        unwilling.playsFromOutsideTheLibrary = true
+        unwilling.refusesTheLibraryWith = -10006
+        service = MusicService(music: unwilling, pacing: unwilling)
+        playing = try #require(try unwilling.nowPlaying().track)
+        let asked = unwilling.now()
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") } == RemoteError(
+            .notAdded, "Music did not take the track into the library, and it adds to a playlist only what is there. It gave its error -10006."
+        ))
+        #expect(unwilling.now() == asked)
+        #expect(unwilling.playlistContents["00000000000000AB"]?.count == 2)
+    }
+
+    @Test func aTrackMusicWillNotAddAndAMusicInAnAlertAreSaidInWords() throws {
+        let music = music()
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 0, takesTracks: true)]
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track)
+        music.refusesToAddWith = -1731
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") }
+            == RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error -1731."))
+        #expect(music.playlistContents["00000000000000AB"]?.count == 2)
+        // A Music that shows an alert keeps what it is sent until the alert is closed. It is sent nothing.
+        music.refusesToAddWith = nil
+        music.showsAnAlert = true
+        let sent = music.sent.count
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: playing.databaseID, playlist: "00000000000000AB") }
+            == RemoteError(.playFailed, MusicFitness.alertWords + " Nothing was sent to Music."))
+        #expect(music.sent.count == sent)
+    }
+
     @Test func theStateSaysWhetherTheTrackIsAFavouriteWhenMusicSays() throws {
         let music = music()
         music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))

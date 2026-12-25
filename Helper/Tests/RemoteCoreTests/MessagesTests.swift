@@ -124,6 +124,31 @@ import Testing
         #expect(refusal(#"{"type":"favorite","id":9,"ref":"track-0","on":true}"#)?.error.code == .badRequest)
     }
 
+    @Test func theCheckForUpdatesIsAskedForByAnyoneAndItsSwitchIsTheMacs() throws {
+        #expect(try request(#"{"type":"updates","id":9}"#).request == .updates(fresh: false))
+        #expect(try request(#"{"type":"updates","id":9,"fresh":true}"#).request == .updates(fresh: true))
+        #expect(refusal(#"{"type":"updates","id":9,"fresh":"now"}"#)?.error.code == .badRequest)
+        #expect(try request(#"{"type":"updatesSwitch","id":9}"#).request == .updatesSwitch(on: nil))
+        #expect(try request(#"{"type":"updatesSwitch","id":9,"on":false}"#).request == .updatesSwitch(on: false))
+        #expect(refusal(#"{"type":"updatesSwitch","id":9,"on":0}"#)?.error.code == .badRequest)
+        #expect(Request.updatesSwitch(on: true).isForTheMacOnly)
+        #expect(!Request.updates(fresh: true).isForTheMacOnly)
+    }
+
+    @Test func aTrackIsAddedToAPlaylistByTheTracksNameAndThePlaylistsReference() throws {
+        let playlist = #"{"source":"playlist","playlistId":"00000000000000AB"}"#
+        #expect(try request(#"{"type":"addToPlaylist","id":9,"ref":"track-13976","playlist":\#(playlist)}"#).request
+            == .addToPlaylist(databaseID: 13976, playlistID: "00000000000000AB"))
+        // Without the track's name whatever plays when the tap arrives would be added, so it is refused.
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"playlist":\#(playlist)}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"ref":"cover-193085545","playlist":\#(playlist)}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"ref":"track-13976"}"#)?.error.code == .badRequest)
+        // Nothing but a playlist's reference names where it goes.
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"ref":"track-13976","playlist":{"source":"library","libraryId":"D1713CFD2CF13A31"}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"ref":"track-13976","playlist":{"source":"playlist","playlistId":"Evening"}}"#)?.error.code == .badRequest)
+        #expect(refusal(#"{"type":"addToPlaylist","id":9,"ref":"track-13976","playlist":"00000000000000AB"}"#)?.error.code == .badRequest)
+    }
+
     @Test func shuffleIsARequestOfItsOwnAndSoIsAPlaylistPlayedShuffled() throws {
         #expect(try request(#"{"type":"shuffle","id":7,"on":true}"#).request == .shuffle(true))
         #expect(try request(#"{"type":"shuffle","id":7,"on":false}"#).request == .shuffle(false))

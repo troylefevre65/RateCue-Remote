@@ -76,6 +76,25 @@ public final class HelperRuntime: RemoteBackend {
         /// the catalog. False to name Apple Music's playlists and stations as well, with nothing
         /// to play them. It is the owner's to say: the plan has what Apple's agreement says of it.
         public var homeGivesOnlyWhatPlays = true
+        /// Where the project's releases are published, for the check for updates. Nil for a helper
+        /// with no way to it, which says so when asked.
+        public var releases: (any ReleaseLooking)?
+        /// Whether the check for updates is turned on at the Mac, and the way to keep what is chosen
+        /// there. It is on until it is turned off: the owner asked for the check on Dec 24, 2026.
+        public var updatesAreOn: () -> Bool = { true }
+        public var keepUpdatesOn: (Bool) throws -> Void = { _ in }
+        /// How long what was found of the releases answers before they are looked at again: a day.
+        /// Nothing is looked at by a clock. A handset or the Mac asks, and then this decides.
+        public var updatesKeptFor = 86_400.0
+        /// The same for a request that says to look now: the releases are not asked for again
+        /// this short a time after they were. An address with no login is given sixty answers an hour.
+        public var updatesFreshAfter = 300.0
+        /// After the place gave no answer, how long it is not asked again.
+        public var updatesNotAskedAgainFor = 60.0
+        /// The helper that answers, which the newest release is held against.
+        public var installed = InstalledHelper(
+            version: RemoteServer.helperVersion, build: RemoteServer.helperBuild, commit: RemoteServer.helperCommit
+        )
 
         public init(
             music: any MusicControlling, pacing: any Pacing, rateCue: @escaping () -> RateCueStatus?,
@@ -98,6 +117,8 @@ public final class HelperRuntime: RemoteBackend {
     private let musicQueue: DispatchQueue
     private let searchQueue = DispatchQueue(label: "org.ratecue.remote.search")
     private let homeQueue = DispatchQueue(label: "org.ratecue.remote.home")
+    /// The releases are asked for here, one request at a time, and wait for nothing else.
+    private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
@@ -147,6 +168,12 @@ public final class HelperRuntime: RemoteBackend {
     private let coverSlots = DispatchSemaphore(value: 4)
     private var lastCoverNotGiven = ""
     private var knownCovers = KnownCovers()
+    /// The playing tracks of the catalog that Apple's search service was asked for by their words
+    /// and did not have, by the key `KnownCovers` keeps a track under. Under the cover lock.
+    private var notFoundByTheirWords: [String] = []
+    static let notFoundKept = 400
+    /// Why a cover was last not looked for by its track's words, for the log. On the search queue.
+    private var lastNotLookedFor = ""
     private var fetchedCovers: [(key: String, data: Data)] = []
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
@@ -158,6 +185,10 @@ public final class HelperRuntime: RemoteBackend {
     private var homeFailed: (error: RemoteError, at: Double)?
     /// The last thing the log has about Home, so that a handset asking again does not write it again.
     private var lastHomeLogged = ""
+    // Owned by the updates queue.
+    private var keptUpdates: (value: UpdatesAnswer, at: Double)?
+    private var updatesFailed: (error: RemoteError, until: Double)?
+    private var lastUpdatesLogged = ""
 
     /// True while macOS is asking the person at the Mac whether the helper may use Apple Music.
     private let leaveLock = NSLock()
@@ -286,6 +317,18 @@ public final class HelperRuntime: RemoteBackend {
             onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
+        case let .addToPlaylist(databaseID, playlistID):
+            // Not a new choice: what plays goes on, and this waits its turn as the star does.
+            onMusic(id, reply, command: "add to a playlist") {
+                let tookItIn = try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
+                // What was read of the playlist is no longer what Music has, nor what was read of
+                // the library when the track went into that first.
+                self.keep {
+                    $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
+                    if tookItIn { $0.keptLibrary = nil }
+                }
+                return tookItIn ? ["addedToLibrary": true] : [:]
+            }
         case let .favorite(databaseID, on):
             // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as
             // every command is, and the look that follows brings the state with the mark as it stands.
@@ -414,10 +457,104 @@ public final class HelperRuntime: RemoteBackend {
         case .homeCheck:
             // Also only from this Mac's own client. Apple is asked, so it has its turn on the home queue.
             homeQueue.async { reply(self.homeCheck(id: id)) }
+        case let .updates(fresh):
+            updatesQueue.async { reply(self.updates(fresh: fresh, id: id)) }
+        case let .updatesSwitch(on):
+            // The server hands this on only from this Mac's own client.
+            updatesSwitch(on: on, id: id, reply)
         case .windowAccess:
             // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
             reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
         }
+    }
+
+    // MARK: The check for updates
+
+    /// Answers `updates`. On the updates queue.
+    ///
+    /// The releases are asked for only while the check is turned on at the Mac, and then no more
+    /// often than `updatesKeptFor`, or `updatesFreshAfter` for a request that says to look now:
+    /// what was found answers every handset until then. Nothing is looked at by a clock, and
+    /// nothing is fetched or installed: the answer says which release is the newest.
+    private func updates(fresh: Bool, id: Int) -> String {
+        guard let looker = parts.releases else { return noUpdates(id, .notInThisHelper) }
+        guard parts.updatesAreOn() else {
+            keptUpdates = nil
+            return noUpdates(id, .turnedOff)
+        }
+        let now = Clocks.continuous()
+        if let kept = keptUpdates, now - kept.at <= (fresh ? parts.updatesFreshAfter : parts.updatesKeptFor) {
+            return Messages.reply(id: id, ["updates": kept.value.json])
+        }
+        if let failed = updatesFailed, now < failed.until {
+            return Messages.failure(id: id, failed.error)
+        }
+        do {
+            let list = try looker.releases()
+            let answer = UpdatesAnswer(
+                lookedAt: parts.clock(), installed: parts.installed,
+                newestHelper: Releases.newest(.helper, among: list), newestApp: Releases.newest(.app, among: list)
+            )
+            keptUpdates = (answer, Clocks.continuous())
+            updatesFailed = nil
+            let helper = answer.newestHelper.map { "the newest helper is \($0.version)" + (answer.aNewerHelperIsOut ? ", which is newer than this one" : "") }
+                ?? "no helper is released"
+            let app = answer.newestApp.map { "the newest app is \($0.version)" } ?? "no app is released"
+            noteUpdates("The releases were looked at: \(helper), and \(app).")
+            return Messages.reply(id: id, ["updates": answer.json])
+        } catch let failure as UpdatesFailure {
+            var wait = parts.updatesNotAskedAgainFor
+            if case let .limited(retryAfter) = failure { wait = max(wait, Double(retryAfter ?? 3_600)) }
+            updatesFailed = (RemoteError(failure), Clocks.continuous() + wait)
+            return noUpdates(id, failure)
+        } catch {
+            let failure = UpdatesFailure.noAnswer("an error of the kind \(type(of: error))")
+            updatesFailed = (RemoteError(failure), Clocks.continuous() + parts.updatesNotAskedAgainFor)
+            return noUpdates(id, failure)
+        }
+    }
+
+    /// What is answered when there is nothing to say of the releases, with why written to the log.
+    /// On the updates queue.
+    private func noUpdates(_ id: Int, _ failure: UpdatesFailure) -> String {
+        let why = switch failure {
+        case .turnedOff: "the check is turned off at the Mac"
+        case .notInThisHelper: "this helper was started with no way to them"
+        case let .limited(retryAfter): "they were asked for too often from this network" + (retryAfter.map { ", and can be again in \($0) seconds" } ?? "")
+        case let .noAnswer(word): "the place did not answer (\(word))"
+        case .unreadable: "what came was no list of releases"
+        }
+        noteUpdates("The releases were not looked at: \(why).")
+        return Messages.failure(id: id, RemoteError(failure))
+    }
+
+    /// Writes a line about the check to the log, unless it is the line last written. On the updates queue.
+    private func noteUpdates(_ line: String) {
+        guard line != lastUpdatesLogged else { return }
+        lastUpdatesLogged = line
+        log(line)
+    }
+
+    /// Answers `updatesSwitch`: whether the check is turned on at the Mac. With `on` it is turned
+    /// on or off first, and what was chosen is kept. On the server's queue.
+    private func updatesSwitch(on: Bool?, id: Int, _ reply: @escaping (String) -> Void) {
+        var standing = parts.updatesAreOn()
+        if let on, on != standing {
+            do {
+                try parts.keepUpdatesOn(on)
+            } catch {
+                reply(Messages.failure(id: id, RemoteError(.updatesUnavailable, "What was chosen for the check for updates could not be kept: \(error.localizedDescription)")))
+                return
+            }
+            standing = on
+            log(on ? "The check for updates was turned on at the Mac." : "The check for updates was turned off at the Mac.")
+            // Turned off, what was found is let go. Turned on, what failed is asked afresh.
+            updatesQueue.async {
+                self.keptUpdates = nil
+                self.updatesFailed = nil
+            }
+        }
+        reply(Messages.reply(id: id, ["on": standing]))
     }
 
     // MARK: Apple Music's Home
@@ -575,24 +712,43 @@ public final class HelperRuntime: RemoteBackend {
     ///
     /// The client is told "There is no picture for that." whatever the reason. The helper's log has
     /// the reason, once for each track and reason, since a handset asks again while it has no picture.
-    private func picture(_ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void, since: Double, lastAt: Double?) {
+    private func picture(
+        _ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void, since: Double, lastAt: Double?, lookedFor: Bool = false
+    ) {
         onMusicOrLater(id, reply) {
             let now = try self.music.nowPlaying()
             guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
                 throw self.noPicture(ref, "Music is on another track, or on none")
+            }
+            // The cover at an address of Apple's image host, for the answer. On the search queue.
+            let fromApple: (String) -> Void = { address in
+                do {
+                    let jpeg = try self.cover(at: address, side: size)
+                    reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                } catch {
+                    let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
+                    self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                }
             }
             // A track of the catalog whose cover Apple's search service named has it from Apple's
             // image host, at once, and Music is not asked. For a track that was put next, Music
             // gives the cover of the track that played when it was put next, and goes on giving
             // that one whenever the track plays: seen on Dec 24, 2026 at both Macs.
             if let address = self.coverAddress(for: track) {
+                self.searchQueue.async { fromApple(address) }
+                return nil
+            }
+            // A track of the catalog that this helper never looked up: it was put next before the
+            // helper was started again, or it was chosen at the Mac. Apple's search service is
+            // asked for it by its words, once, and Music only when that finds no cover.
+            if !lookedFor, self.isToBeLookedFor(track) {
                 self.searchQueue.async {
-                    do {
-                        let jpeg = try self.cover(at: address, side: size)
-                        reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
-                    } catch {
-                        let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
-                        self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                    if let address = self.coverAddressByItsWords(for: track) {
+                        fromApple(address)
+                    } else {
+                        self.musicQueue.async {
+                            self.picture(ref, size: size, id: id, reply, since: since, lastAt: lastAt, lookedFor: true)
+                        }
                     }
                 }
                 return nil
@@ -624,7 +780,7 @@ public final class HelperRuntime: RemoteBackend {
                     throw self.noPicture(ref, "its track is \(whereItIs), and the request would have waited too long")
                 }
                 self.musicQueue.asyncAfter(deadline: .now() + wait) {
-                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position)
+                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position, lookedFor: lookedFor)
                 }
                 return nil
             case .ending:
@@ -1141,6 +1297,56 @@ public final class HelperRuntime: RemoteBackend {
         coverLock.lock()
         defer { coverLock.unlock() }
         return knownCovers.address(title: track.title, album: track.album)
+    }
+
+    /// True for a playing track whose cover Apple's search service is to be asked for by the
+    /// track's words: a track of the catalog, with a title and an album, that was not looked for
+    /// before without one being found. From any queue.
+    private func isToBeLookedFor(_ track: TrackInfo) -> Bool {
+        guard track.fromCatalog, parts.covers != nil, PlayingTrackSearch.text(for: track) != nil else { return false }
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        return !notFoundByTheirWords.contains(KnownCovers.key(title: track.title, album: track.album))
+    }
+
+    /// The address of the cover of a playing track of the catalog, asked of Apple's search service
+    /// by the track's title, artist and album. What is found is remembered, and so is a track for
+    /// which nothing was found, which is then not asked for again. Nil when there is none, when the
+    /// service did not answer, and when too many searches were made a moment ago: Music's own
+    /// picture is then given, as before. It counts among the searches the helper is allowed in a
+    /// minute. On the search queue.
+    private func coverAddressByItsWords(for track: TrackInfo) -> String? {
+        // A request that waited its turn behind another for the same track finds its answer here.
+        if let known = coverAddress(for: track) { return known }
+        guard isToBeLookedFor(track), let text = PlayingTrackSearch.text(for: track) else { return nil }
+        let name = "track-\(track.databaseID)"
+        do {
+            try admit(ProcessInfo.processInfo.systemUptime)
+            let found = try parts.catalog.songs(matching: text, limit: 25)
+            coverLock.lock()
+            defer { coverLock.unlock() }
+            guard let song = PlayingTrackSearch.match(track, among: found), let address = song.artworkURL,
+                  CoverAddress.sized(address, side: 600) != nil else {
+                notFoundByTheirWords.append(KnownCovers.key(title: track.title, album: track.album))
+                if notFoundByTheirWords.count > Self.notFoundKept { notFoundByTheirWords.removeFirst() }
+                // The words are not written: the log holds no title and no search text.
+                log("No cover was found for \(name) by its words: Apple's search service gave \(found.count) songs and none is the track. Music's own picture is given for it.")
+                return nil
+            }
+            knownCovers.remember(title: track.title, album: track.album, albumID: song.albumID, address: address)
+            // Written once for a track, since what was found is kept. It is the one picture whose
+            // way the log has: a helper started again while a track waited is told by it.
+            log("The cover of \(name) was found by its words, at Apple's search service.")
+            return address
+        } catch {
+            let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not answer"
+            // Once for each reason in a row: a handset asks for a picture again while it has none.
+            if why != lastNotLookedFor {
+                lastNotLookedFor = why
+                log("The cover of \(name) was not looked for by its words: \(why). Music's own picture is given for it.")
+            }
+            return nil
+        }
     }
 
     /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before or from

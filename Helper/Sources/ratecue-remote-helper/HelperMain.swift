@@ -37,9 +37,17 @@ enum HelperMain {
                               turned on here, and while it is off nothing is asked of Apple for it.
                               With --check, ask Apple now whether it knows the helper, which Home
                               takes, and say what it answers.
+          updates [--now | --off | --on]
+                              Say whether a newer helper is released, and which app is the newest.
+                              The helper asks GitHub for this project's releases when it is asked,
+                              and once a day at most, and it installs nothing. With --now it asks
+                              now. With --off the check is turned off, and nothing is asked of
+                              GitHub. With --on it is turned on again. It is on until it is turned
+                              off here.
           --version           Print the version.
 
-        `pair`, `handsets`, `forget`, `status`, `setup` and `home` talk to the running helper from this Mac.
+        `pair`, `handsets`, `forget`, `status`, `setup`, `home` and `updates` talk to the running helper
+        from this Mac.
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
@@ -63,7 +71,7 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status", "home", "setup"].contains(command ?? "") { json = flag("--json", in: &arguments) }
+        if ["pair", "handsets", "forget", "status", "home", "setup", "updates"].contains(command ?? "") { json = flag("--json", in: &arguments) }
         do {
             switch command {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
@@ -84,6 +92,7 @@ enum HelperMain {
             case "status": status()
             case "home": try home(&arguments)
             case "setup": try setup(&arguments)
+            case "updates": try updates(&arguments)
             default: print(usage)
             }
         } catch {
@@ -146,6 +155,11 @@ enum HelperMain {
         parts.covers = AppleCoverFetcher()
         parts.homeIsOn = { HomeSwitchFile.read() }
         parts.keepHomeOn = { try HomeSwitchFile.write($0) }
+        // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
+        // list of releases when a remote or this Mac asks, and never by a clock.
+        parts.releases = GitHubReleases()
+        parts.updatesAreOn = { UpdatesSwitchFile.read() }
+        parts.keepUpdatesOn = { try UpdatesSwitchFile.write($0) }
         let runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: .main)
         let listening: UInt16
         do {
@@ -369,6 +383,52 @@ enum HelperMain {
             return (false, message)
         } catch {
             return (false, "The helper did not answer: \(error)")
+        }
+    }
+
+    /// `updates`: whether a newer helper is released and which app is the newest, as the running
+    /// helper finds it. With `--off` and `--on` the check is turned off and on first. It ends the
+    /// program with 2 when the check is on and the releases could not be looked at.
+    static func updates(_ arguments: inout [String]) throws {
+        let now = flag("--now", in: &arguments)
+        let off = flag("--off", in: &arguments)
+        let on = flag("--on", in: &arguments)
+        guard [now, off, on].filter({ $0 }).count <= 1 else { throw Problem("updates takes one of --now, --off and --on.") }
+        let client = try local()
+        defer { client.close() }
+        var request: [String: Any] = ["type": "updatesSwitch"]
+        if off { request["on"] = false }
+        if on { request["on"] = true }
+        guard try client.request(request)["on"] as? Bool == true else {
+            if json {
+                print(AtTheMac.updates(on: false, found: nil))
+            } else {
+                print("The check for updates is turned off. Nothing is asked of GitHub.")
+                print("To turn it on: ratecue-remote-helper updates --on")
+            }
+            return
+        }
+        var found: [String: Any]?
+        var says: String?
+        do {
+            found = try client.request(["type": "updates", "fresh": now], timeout: 30)["updates"] as? [String: Any]
+        } catch let RemoteClient.Failure.refused(_, message, _) {
+            says = message
+        }
+        if json {
+            print(AtTheMac.updates(on: true, found: found, says: says))
+        } else if let found {
+            for line in UpdatesWords.lines(found) { print(line) }
+            if (found["helper"] as? [String: Any])?["newer"] as? Bool == true {
+                print("To install it, in a clone of the repository: sh Packaging/install-release.sh")
+            }
+            print("The helper asks GitHub for this project's releases when it is asked, and once a day at most. To turn that off: ratecue-remote-helper updates --off")
+        } else {
+            print(says ?? "The helper did not say what it found.")
+        }
+        if found == nil {
+            client.close()
+            exit(2)
         }
     }
 

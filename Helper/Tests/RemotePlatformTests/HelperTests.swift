@@ -59,9 +59,21 @@ final class FakeCatalog: CatalogSearching {
         lock.unlock()
     }
 
+    private var failing = false
+    /// True for a search service that does not answer a search for songs.
+    var fails: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return failing }
+        set { lock.lock(); failing = newValue; lock.unlock() }
+    }
+
+    /// The songs whose title has the text in it, and those whose title is in the text, as when a
+    /// track is asked for by its title, its artist and its album in one.
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack] {
         count()
-        return Array(Self.album.tracks.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(limit))
+        if fails { throw SearchService.Failure.noAnswer("the stand-in is set not to answer") }
+        return Array(Self.album.tracks.filter {
+            $0.title.localizedCaseInsensitiveContains(text) || text.localizedCaseInsensitiveContains($0.title)
+        }.prefix(limit))
     }
 
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary] {
@@ -137,6 +149,8 @@ final class Rig {
     }
 
     let homeSwitch = HomeSwitch()
+    /// Whether the check for updates is turned on at the Mac, kept as the Home switch is.
+    let updatesSwitch = HomeSwitch()
     let music = FakeMusic()
     let catalog = FakeCatalog()
     let musicQueue = DispatchQueue(label: "test.music")
@@ -159,12 +173,14 @@ final class Rig {
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
         homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
-        covers: (any CoverFetching)? = nil
+        covers: (any CoverFetching)? = nil,
+        releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
+        updatesNotAskedAgainFor: Double? = nil
     ) throws {
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
         music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
-        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)]
+        music.playlists = [LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12, takesTracks: true)]
         music.playlistContents = ["00000000000000AB": [
             LibraryEntry(persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue"),
             LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")
@@ -205,6 +221,15 @@ final class Rig {
         if let homeKeptFor { parts.homeKeptFor = homeKeptFor }
         if let homeNotAskedAgainFor { parts.homeNotAskedAgainFor = homeNotAskedAgainFor }
         if let homeGivesOnlyWhatPlays { parts.homeGivesOnlyWhatPlays = homeGivesOnlyWhatPlays }
+        // The check for updates: where the releases are, and the switch at the Mac, on as a helper's is.
+        parts.releases = releases
+        let updatesSwitch = self.updatesSwitch
+        updatesSwitch.set(true)
+        parts.updatesAreOn = { updatesSwitch.isOn }
+        parts.keepUpdatesOn = { try updatesSwitch.keep($0) }
+        if let installed { parts.installed = installed }
+        if let updatesFreshAfter { parts.updatesFreshAfter = updatesFreshAfter }
+        if let updatesNotAskedAgainFor { parts.updatesNotAskedAgainFor = updatesNotAskedAgainFor }
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()
@@ -429,6 +454,58 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(try track()["title"] as? String == "Take Five")
     }
 
+    @Test func aTrackFromOutsideTheLibraryIsAddedAndTheReplySaysItWentIntoTheLibrary() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.playsFromOutsideTheLibrary = true }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        // Music adds it to no playlist from outside the library. The helper asks it in, and says so.
+        #expect(try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])["addedToLibrary"] as? Bool == true)
+        #expect(rig.sent.filter { $0.hasPrefix("library ") }.count == 1)
+        let playlist = try #require(try client.request(["type": "playlist", "playlist": evening])["playlist"] as? [String: Any])
+        #expect((playlist["tracks"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String } == ["So What", "Blue in Green", "Take Five"])
+        // Tapped again, the library is asked nothing and the playlist takes no second copy.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) } == "notAdded")
+        #expect(rig.sent.filter { $0.hasPrefix("library ") }.count == 1)
+    }
+
+    @Test func aHandsetAddsThePlayingTrackToAPlaylistAndThePlaylistReadAgainHasIt() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        // The list of playlists says which take a track.
+        let listed = try #require(try client.request(["type": "playlists"])["playlists"] as? [[String: Any]])
+        #expect(listed.first?["takesTracks"] as? Bool == true)
+        func titles() throws -> [String] {
+            let playlist = try #require(try client.request(["type": "playlist", "playlist": evening])["playlist"] as? [String: Any])
+            return (playlist["tracks"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
+        }
+        #expect(try titles() == ["So What", "Blue in Green"])
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        // A track that was in the library went into the playlist and nowhere else, and the reply
+        // says nothing of the library.
+        #expect(try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])["addedToLibrary"] == nil)
+        // The playlist was read a moment ago and is kept for a minute. What is kept is let go.
+        #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
+        // Tapped again, it is not added again, and the words say why.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) } == "notAdded")
+        // Named for a track that is not the one playing, nothing is added.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": "track-1", "playlist": evening]) } == "wrongTrack")
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref]) } == "badRequest")
+        #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
+        // What plays went on through all of it.
+        #expect((try client.request(["type": "state"])["state"] as? [String: Any]).flatMap { $0["track"] as? [String: Any] }?["title"] as? String == "Take Five")
+    }
+
     @Test func anAlbumListsItsTracks() throws {
         let rig = try Rig()
         defer { rig.stop() }
@@ -599,6 +676,88 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
     }
 
+    /// On Dec 24, 2026 a track put next at 3:05 PM played at 3:09 PM with another album's cover:
+    /// the helper had been replaced at 3:07 PM, knew nothing of the track, and asked Music.
+    @Test func aCatalogTrackTheHelperNeverLookedUpHasItsCoverFoundByItsWords() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(pictureAfter: 5, covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        // Music plays a track of the catalog that this helper was never asked for: one put next
+        // before the helper started, or chosen at the Mac.
+        rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 1, length: 328)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(rig.catalog.questions == 0)
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // The search service was asked once, the cover came from Apple's image host, and Music was
+        // not asked for a picture, nor waited on for the track to be five seconds in.
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(askedAt(rig).isEmpty)
+        // A handset asks three times for a track's picture. The search is not made again.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked.count == 1)
+        // And the album's cover is now known by the album's number, for a list.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        // The log has that it was found so, once, by the track's number and with none of its words.
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("by its words") }
+        #expect(lines == ["The cover of \(ref) was found by its words, at Apple's search service."])
+    }
+
+    @Test func aCatalogTrackTheSearchServiceDoesNotHaveKeepsMusicsPictureAndIsLookedForOnce() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        let log = { rig.serverQueue.sync { written } }
+        // An album the stand-in for the search service has no track of.
+        rig.music.begin(FakeMusic.Album(title: "Somewhere Else", tracks: ["A Track of No Catalog"]), at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked.isEmpty)
+        #expect(askedAt(rig).count == 1)
+        // Asked again, the service is not, and Music's picture is given again.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(askedAt(rig).count == 2)
+        // The log says so once, by the track's number, and has none of its words.
+        let lines = log().filter { $0.contains("by its words") }
+        #expect(lines.count == 1)
+        #expect(lines.first?.contains(ref) == true)
+        #expect(lines.allSatisfy { !$0.contains("Somewhere") && !$0.contains("No Catalog") })
+    }
+
+    @Test func aSearchServiceThatDoesNotAnswerLeavesMusicsPictureAndIsAskedAgainTheNextTime() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        rig.catalog.fails = true
+        rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 60, length: 328)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(covers.asked.isEmpty)
+        #expect(askedAt(rig).count == 1)
+        // The service answers again, and the next asking has the cover from Apple.
+        rig.catalog.fails = false
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(askedAt(rig).count == 1)
+    }
+
     @Test func aTrackOfTheLibraryStillHasItsPictureFromMusic() throws {
         let covers = FakeCovers()
         let rig = try Rig(covers: covers)
@@ -609,6 +768,8 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try client.request(["type": "artwork", "ref": try pictureRef(on: client), "size": 64])))
         #expect(askedAt(rig).count == 1)
         #expect(covers.asked.isEmpty)
+        // And it is not asked for at Apple's search service by its words: it is the listener's own.
+        #expect(rig.catalog.questions == 0)
     }
 
     @Test func thePictureOfATrackWellUnderWayIsAskedForAtOnce() throws {

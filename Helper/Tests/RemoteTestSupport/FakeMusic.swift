@@ -362,6 +362,42 @@ public final class FakeMusic: MusicControlling, Pacing {
         return true
     }
 
+    /// When set, what this Music says to every track it is told to add to a playlist: its own
+    /// error number, as when it will not take a track of the catalog.
+    public var refusesToAddWith: Int?
+
+    /// True for a Music that plays a track of Apple Music from outside the library. It adds the
+    /// track to no playlist until the track has been asked into the library and has arrived there.
+    public var playsFromOutsideTheLibrary = false
+    /// How long this Music takes to have a track in the library once it is asked in.
+    public var takesIntoTheLibraryIn = 3.0
+    /// When set, what this Music says to a track it is asked to take into the library.
+    public var refusesTheLibraryWith: Int?
+    /// When each track that was asked into the library is there, by its database identifier.
+    public private(set) var inTheLibraryFrom: [Int: Double] = [:]
+
+    public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
+        try note("library \(databaseID)")
+        guard try nowPlaying().track?.databaseID == databaseID else { return .otherTrack }
+        if let refusesTheLibraryWith { return .refused(refusesTheLibraryWith) }
+        if inTheLibraryFrom[databaseID] == nil { inTheLibraryFrom[databaseID] = clock + takesIntoTheLibraryIn }
+        return .asked
+    }
+
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
+        try note("add \(databaseID) to \(persistentID)")
+        guard let track = try nowPlaying().track, track.databaseID == databaseID else { return .otherTrack }
+        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { return .noSuchPlaylist }
+        guard playlist.takesTracks else { return .takesNoTracks }
+        if playsFromOutsideTheLibrary, (inTheLibraryFrom[databaseID] ?? .infinity) > clock { return .notInLibrary }
+        // A track with no lasting identifier here is known by its title and its album.
+        let id = track.persistentID.isEmpty ? String(format: "%016llX", UInt64(abs((track.title + "|" + track.album).hashValue % 0xFFFF_FFFF))) : track.persistentID
+        if (playlistContents[persistentID] ?? []).contains(where: { $0.persistentID == id }) { return .alreadyThere }
+        if let refusesToAddWith { return .refused(refusesToAddWith) }
+        playlistContents[persistentID, default: []].append(LibraryEntry(persistentID: id, title: track.title, artist: track.artist, album: track.album))
+        return .added
+    }
+
     public func playNext(_ item: NextItem) throws {
         switch item {
         case let .catalog(link, title):

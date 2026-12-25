@@ -94,7 +94,7 @@ public struct KnownCovers: Sendable {
 
     public init() {}
 
-    static func key(title: String, album: String) -> String {
+    public static func key(title: String, album: String) -> String {
         Titles.normalized(title) + "\u{1F}" + Titles.normalized(album)
     }
 
@@ -117,6 +117,17 @@ public struct KnownCovers: Sendable {
             if addresses[key] == nil { order.append(key) }
             addresses[key] = address
         }
+        while order.count > Self.most { addresses[order.removeFirst()] = nil }
+    }
+
+    /// Remembers the cover of one track by the words Music has for it, and of its album by the
+    /// album's number: a track that was found for its words while it played.
+    public mutating func remember(title: String, album: String, albumID: Int, address: String) {
+        guard CoverAddress.sized(address, side: 600) != nil else { return }
+        remember(albumID: albumID, address: address)
+        let key = Self.key(title: title, album: album)
+        if addresses[key] == nil { order.append(key) }
+        addresses[key] = address
         while order.count > Self.most { addresses[order.removeFirst()] = nil }
     }
 

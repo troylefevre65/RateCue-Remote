@@ -3,6 +3,11 @@
     "id" : 3,
     "ok" : true
   },
+  "addedToAPlaylistAndTheLibrary" : {
+    "addedToLibrary" : true,
+    "id" : 42,
+    "ok" : true
+  },
   "album" : {
     "album" : {
       "artist" : "The Dave Brubeck Quartet",
@@ -431,6 +436,33 @@
       }
     ]
   },
+  "playlistsThatTakeATrack" : {
+    "id" : 41,
+    "ok" : true,
+    "playlists" : [
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AB",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "takesTracks" : true,
+        "title" : "Evening",
+        "trackCount" : 12
+      },
+      {
+        "artist" : "",
+        "item" : {
+          "playlistId" : "00000000000000AC",
+          "source" : "playlist"
+        },
+        "kind" : "playlist",
+        "title" : "Recently Played",
+        "trackCount" : 25
+      }
+    ]
+  },
   "playlistWithTracksPassedOver" : {
     "id" : 27,
     "ok" : true,
@@ -487,6 +519,12 @@
       ]
     }
   },
+  "refusedAddedToNoTrack" : {
+    "error" : "wrongTrack",
+    "id" : 42,
+    "message" : "Music has gone on to another track. Nothing was added.",
+    "ok" : false
+  },
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
     "id" : 34,
@@ -497,6 +535,12 @@
     "error" : "homeUnavailable",
     "id" : 34,
     "message" : "Apple Music did not answer.",
+    "ok" : false
+  },
+  "refusedNotAdded" : {
+    "error" : "notAdded",
+    "id" : 42,
+    "message" : "The track is in that playlist already. Nothing was added.",
     "ok" : false
   },
   "refusedPairing" : {
@@ -532,6 +576,19 @@
     "protocols" : [
       0
     ]
+  },
+  "refusedUpdatesOff" : {
+    "error" : "updatesOff",
+    "id" : 43,
+    "message" : "The check for updates is turned off at the Mac.",
+    "ok" : false
+  },
+  "refusedUpdatesUnavailable" : {
+    "error" : "updatesUnavailable",
+    "id" : 43,
+    "message" : "The releases were asked for too often from this network. They can be looked for again within the hour.",
+    "ok" : false,
+    "retryAfter" : 1200
   },
   "refusedVolumeLocked" : {
     "error" : "volumeLocked",
@@ -694,6 +751,55 @@
         "positionAt" : "2026-12-21T16:42:05.120Z",
         "title" : "Take Five"
       }
+    }
+  },
+  "updates" : {
+    "id" : 43,
+    "ok" : true,
+    "updates" : {
+      "app" : {
+
+      },
+      "helper" : {
+        "build" : 220,
+        "commit" : "bbbbbbb",
+        "newer" : false,
+        "newest" : {
+          "build" : 220,
+          "commit" : "bbbbbbb",
+          "published" : "2026-12-20T16:42:05.120Z",
+          "version" : "0.3.4"
+        },
+        "version" : "0.3.4"
+      },
+      "lookedAt" : "2026-12-21T16:42:05.120Z"
+    }
+  },
+  "updatesWithANewerHelperAndAnApp" : {
+    "id" : 43,
+    "ok" : true,
+    "updates" : {
+      "app" : {
+        "newest" : {
+          "build" : 12,
+          "commit" : "1234abc",
+          "published" : "2026-12-21T15:42:05.120Z",
+          "version" : "0.2.0"
+        }
+      },
+      "helper" : {
+        "build" : 210,
+        "commit" : "34e1f07",
+        "newer" : true,
+        "newest" : {
+          "build" : 220,
+          "commit" : "bbbbbbb",
+          "published" : "2026-12-20T16:42:05.120Z",
+          "version" : "0.3.4"
+        },
+        "version" : "0.3.3"
+      },
+      "lookedAt" : "2026-12-21T16:42:05.120Z"
     }
   }
 }

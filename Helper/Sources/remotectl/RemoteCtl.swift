@@ -29,6 +29,9 @@ enum RemoteCtl {
           home                               List Apple Music's Home for the account at the helper's Mac,
                                              as the helper has it from Apple Music. An album's id is
                                              the one `album` and `choose` take.
+          updates [--fresh]                  Say whether a newer helper is released, and which app is
+                                             the newest, as the helper found it within the last day.
+                                             With --fresh the helper looks now.
           playlist <id> [--offset <n>] [--limit <n>] [--fresh]
                                              List the tracks of one of the listener's playlists.
                                              A line says when Music passes the track over: its tick
@@ -51,6 +54,9 @@ enum RemoteCtl {
           repeat <off|one|all>               Set Music's repeat.
           favorite <on|off>                  Mark the playing track as a favourite of the listener's,
                                              or take the mark off. `state` says how it stands.
+          add-to-playlist <id>               Add the playing track to one of the listener's playlists,
+                                             by the identifier `playlists` gives. That list says which
+                                             take a track.
           choose-next <album id> <track id>  Put a catalog track after the one that plays.
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
@@ -108,6 +114,7 @@ enum RemoteCtl {
         `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
         make Music play.
         `favorite` changes the listener's library, and the account's favourites with it.
+        `add-to-playlist` changes one of the listener's playlists, and may add the track to the library.
         `shuffle` and every choice change Music's shuffle setting. `repeat` and `direct repeat` set
         Music's repeat, and a choice made while Music repeats one track turns that repeat off.
         `choose-next` and its two kin change what Music plays after the current track, and Music's
@@ -180,6 +187,7 @@ enum RemoteCtl {
             request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
         case "playlists": request = ["type": "playlists"]
         case "home": request = ["type": "home"]
+        case "updates": request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
         case "playlist":
             let page = try pageOptions(&arguments)
             guard let id = arguments.first else { throw Problem("playlist needs a playlist's id.") }
@@ -234,6 +242,16 @@ enum RemoteCtl {
             asking.close()
             guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
             request = ["type": "favorite", "ref": ref, "on": word == "on"]
+        case "add-to-playlist":
+            guard let playlist = arguments.first, LibraryEntry.isPersistentID(playlist) else {
+                throw Problem("add-to-playlist needs a playlist's identifier, from: remotectl playlists")
+            }
+            // The track is named as the state names it, as for the star.
+            let asking = try connect()
+            let state = try asking.request(["type": "state"])["state"] as? [String: Any]
+            asking.close()
+            guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
+            request = ["type": "addToPlaylist", "ref": ref, "playlist": ["source": "playlist", "playlistId": playlist]]
         case "repeat":
             guard let word = arguments.first, SongRepeat(rawValue: word) != nil else { throw Problem("repeat needs off, one or all.") }
             request = ["type": "repeat", "mode": word]
@@ -434,6 +452,8 @@ enum RemoteCtl {
             print("\(playlist["title"] ?? "")")
             for track in tracks { print("  " + line(for: track)) }
             print("\(tracks.count) of \(playlist["total"] ?? "?") tracks, from number \((playlist["offset"] as? Int ?? 0) + 1).")
+        } else if let updates = reply["updates"] as? [String: Any] {
+            for line in UpdatesWords.lines(updates) { print(line) }
         } else if let home = reply["home"] as? [String: Any] {
             let sections = home["sections"] as? [[String: Any]] ?? []
             var lines = 0
@@ -484,6 +504,7 @@ enum RemoteCtl {
         if let album = result["album"] as? String { parts.append(album) }
         if let genre = result["genre"] as? String { parts.append(genre) }
         if let picture = result["artwork"] as? String { parts.append("picture \(picture)") }
+        if result["takesTracks"] as? Bool == true { parts.append("takes a track") }
         if let number = result["trackNumber"] { parts.append("no. \(number)") }
         if let year = result["year"] { parts.append("\(year)") }
         if let count = result["albumCount"] { parts.append("\(count) albums") }
