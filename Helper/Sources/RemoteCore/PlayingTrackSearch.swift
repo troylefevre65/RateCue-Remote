@@ -45,4 +45,42 @@ public enum PlayingTrackSearch {
             return near.0 == near.1 ? one.offset < other.offset : near.0 < near.1
         }?.element
     }
+
+    /// What the search service is asked when none of the songs it gave is the track: the artist and
+    /// the album. The cover wanted is the album's, and the service may have the track's title in
+    /// other words. On Dec 25, 2026 it gave six songs for "Freddie Freeloader (feat. John Coltrane)"
+    /// with its artist and its album, and none was it, and it had the album for the artist and the
+    /// album alone. Nil for a track with no artist or no album, which no album could be held to.
+    public static func albumText(for track: TrackInfo) -> String? {
+        let words = [track.artist, track.album].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard words.allSatisfy({ !$0.isEmpty }) else { return nil }
+        return String(words.joined(separator: " ").prefix(longestText))
+    }
+
+    /// The album the track is on: one of the same name and by the same artist, with a cover named.
+    /// Where none is by just that artist, one by an artist who is named among the track's is taken:
+    /// a track by two is mostly on the album of one of them. An album of the same name by somebody
+    /// else is another album, as with "Greatest Hits", and is not taken.
+    public static func album(of track: TrackInfo, among found: [CatalogAlbumSummary]) -> CatalogAlbumSummary? {
+        let artist = Titles.normalized(track.artist)
+        let album = Titles.normalized(track.album)
+        guard !artist.isEmpty, !album.isEmpty else { return nil }
+        let same = found.filter { $0.artworkURL != nil && Titles.normalized($0.title) == album }
+        return same.first { Titles.normalized($0.artist) == artist }
+            ?? same.first { stands(Titles.normalized($0.artist), in: artist) }
+    }
+
+    /// Whether `name` stands in `line` by itself: with no letter and no digit right before it or
+    /// after it, so that a band called "Air" is not found in "Fairport Convention".
+    private static func stands(_ name: String, in line: String) -> Bool {
+        guard !name.isEmpty else { return false }
+        var from = line.startIndex
+        while let range = line.range(of: name, range: from..<line.endIndex) {
+            let before = range.lowerBound == line.startIndex ? nil : line[line.index(before: range.lowerBound)]
+            let after = range.upperBound == line.endIndex ? nil : line[range.upperBound]
+            if ![before, after].contains(where: { $0.map { $0.isLetter || $0.isNumber } ?? false }) { return true }
+            from = line.index(after: range.lowerBound)
+        }
+        return false
+    }
 }
