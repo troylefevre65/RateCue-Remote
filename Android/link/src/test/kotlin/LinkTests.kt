@@ -18,6 +18,8 @@ import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.PairingLink
+import org.ratecue.remote.core.Passcode
+import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PassedOver
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayStage
@@ -1307,8 +1309,8 @@ class LinkTests {
 
         helper.upNext = StandInHelper.UpNext.Refused
         val refused = assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error
-        assertFalse(refused.unknownRequest)
-        assertEquals("Music's list of what plays next could not be read.", refused.message)
+        assertEquals(Errors.UP_NEXT_UNAVAILABLE, refused.code)
+        assertEquals("Music did not say what plays next.", refused.message)
 
         // With Music closed there is nothing to ask, and with no helper that knows the request nothing to show.
         helper.upNext = StandInHelper.UpNext.Music
@@ -1318,6 +1320,72 @@ class LinkTests {
         val older = assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error
         assertTrue(older.unknownRequest)
         assertEquals("The helper does not know the request \"upNext\".", older.message)
+    }
+
+    @Test
+    fun aPasscodeTypedInMusicBringsTheListAndAWrongOneDoesNot() {
+        val helper = helper()
+        helper.upNext = StandInHelper.UpNext.Unpaired
+        val remote = connected(helper)
+        val shown = java.util.concurrent.CopyOnWriteArrayList<PasscodeWatch.Shown>()
+        val taken = java.util.concurrent.atomic.AtomicInteger()
+        lateinit var watch: PasscodeWatch
+        remote.timer.ask {
+            watch = PasscodeWatch(
+                remote.timer,
+                send = { asking -> remote.request(Request.MusicPairing(asking.open)) { watch.answered(asking, it) } },
+                changed = { shown.add(watch.shown) },
+                taken = { taken.incrementAndGet() },
+            )
+            watch.connected()
+            watch.seen(this)
+        }
+        /** The digits on the screen, once others than `but` are there. */
+        fun digits(but: String? = null): String {
+            fun now() = (shown.lastOrNull() as? PasscodeWatch.Shown.Digits)?.digits
+            remote.await("the digits should be there") { now() != null && now() != but }
+            return assertNotNull(now())
+        }
+        fun wrong(digits: String) = if (digits == "0000") "0001" else "0000"
+
+        // Music does not know the helper, and says so by a code of its own. Nothing waits for a passcode yet.
+        assertEquals(Errors.MUSIC_NOT_PAIRED, assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error.code)
+        assertEquals(Passcode(open = false), assertIs<Outcome.Done>(remote.ask(Request.MusicPairing())).reply.passcode)
+        assertFalse(helper.typePasscode("0000"))
+
+        remote.timer.ask { watch.begin() }
+        val first = digits()
+        assertTrue(first.length == 4 && first.all { it in '0'..'9' })
+        // Another remote that asks for them has the same ones.
+        assertEquals(first, assertIs<Outcome.Done>(remote.ask(Request.MusicPairing(open = true))).reply.passcode?.digits)
+
+        // Typed wrong five times they count no more, and Music does not have the helper from them.
+        repeat(StandInHelper.MOST_WRONG_TRIES) { assertFalse(helper.typePasscode(wrong(first))) }
+        assertFalse(helper.typePasscode(first))
+        remote.await("the digits should have run out") { shown.last() == PasscodeWatch.Shown.RanOut }
+        assertEquals(Errors.MUSIC_NOT_PAIRED, assertIs<Outcome.Refused>(remote.ask(Request.UpNext)).error.code)
+
+        // Given up by the listener they count no more either.
+        remote.timer.ask { watch.begin() }
+        val second = digits()
+        remote.timer.ask { watch.end() }
+        remote.await("the helper should wait no more") { said.any { it.startsWith("A handset gave the passcode") } }
+        assertFalse(helper.typePasscode(second))
+
+        // Typed right, Music has the helper, and says what plays next.
+        remote.timer.ask { watch.begin() }
+        val third = digits()
+        assertTrue(helper.typePasscode(third))
+        remote.await("Music should have taken the helper") { taken.get() == 1 }
+        assertEquals(PasscodeWatch.Shown.None, remote.timer.ask { watch.shown })
+        assertTrue(remote.upNext().lines.isNotEmpty())
+        assertEquals(Passcode(open = false, added = true), assertIs<Outcome.Done>(remote.ask(Request.MusicPairing())).reply.passcode)
+
+        // One nobody types ends when its time is up.
+        helper.passcodeLasts = 300
+        assertTrue(assertIs<Outcome.Done>(remote.ask(Request.MusicPairing(open = true))).reply.passcode?.open == true)
+        Thread.sleep(400)
+        assertEquals(Passcode(open = false), assertIs<Outcome.Done>(remote.ask(Request.MusicPairing())).reply.passcode)
     }
 
     @Test

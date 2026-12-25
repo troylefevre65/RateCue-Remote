@@ -72,8 +72,10 @@ Commands, one a line:
                     is on already as it ends a failure, as one that says that ending by its own
                     reason and is without Up Next, or as one with everything. The last nine say
                     which commit they were built from
-  upnext music|account|refused  where Up Next is taken from: Music's own list, the helper's account
-                    of what it had Music line up, or nowhere, since Music's list cannot be read
+  upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
+                    account of what it had Music line up, or nowhere, since Music does not say, or
+                    since Music does not know the helper as one of its remotes
+  passcode DIGITS   type the passcode a handset shows in the made-up Music, which then knows the helper
   upnext late|prompt  whether Music's list is without a track for some 600 ms after it was put next
   autoplay on|off   whether Music goes on by itself after the last track, with an album it picked
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
@@ -504,10 +506,12 @@ private class Console(
                     "music" -> helper.upNext = StandInHelper.UpNext.Music
                     "account" -> helper.upNext = StandInHelper.UpNext.Account
                     "refused" -> helper.upNext = StandInHelper.UpNext.Refused
+                    "unpaired" -> helper.upNext = StandInHelper.UpNext.Unpaired
                     "late" -> helper.listLags = 600
                     "prompt" -> helper.listLags = 0
-                    else -> return say("upnext takes music, account, refused, late or prompt.")
+                    else -> return say("upnext takes music, account, refused, unpaired, late or prompt.")
                 }
+                "passcode" -> helper.typePasscode(argument ?: return say("passcode needs the four digits."))
                 "autoplay" -> {
                     val on = flag(argument) ?: return say("autoplay takes on or off.")
                     helper.change { autoplay = on }

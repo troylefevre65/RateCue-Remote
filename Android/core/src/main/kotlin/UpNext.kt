@@ -100,6 +100,15 @@ sealed class UpNextRow {
     data class Last(val words: String) : UpNextRow()
 }
 
+/** What stands in the list's place while it has no line. */
+data class UpNextInstead(
+    val words: String,
+    /** What is to be typed in Music, under the words and large. */
+    val digits: String? = null,
+    /** What a button under the words says. It asks for such digits. */
+    val offer: String? = null,
+)
+
 /** What the opened list shows, and in which order. */
 object UpNextPage {
     /**
@@ -129,12 +138,22 @@ object UpNextPage {
         return rows
     }
 
-    /** What stands in the list's place when it has no line. Null when it has one. */
-    fun instead(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null): String? = when {
-        listing == null -> said ?: Says.ASKING
+    /**
+     * What stands in the list's place when it has no line. Null when it has one. `passcode` is
+     * how it stands with the passcode while Music does not know the helper, and null otherwise.
+     */
+    fun instead(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null, passcode: PasscodeWatch.Shown? = null): UpNextInstead? = when {
+        listing == null -> when (passcode) {
+            null -> UpNextInstead(said ?: Says.ASKING)
+            PasscodeWatch.Shown.None -> UpNextInstead(Says.MUSIC_DOES_NOT_KNOW, offer = Says.SHOW_PASSCODE)
+            PasscodeWatch.Shown.Asked -> UpNextInstead(Says.ASKING)
+            is PasscodeWatch.Shown.Digits -> UpNextInstead(Says.typeIt(passcode.name, passcode.minutes), digits = passcode.digits)
+            PasscodeWatch.Shown.RanOut -> UpNextInstead(Says.PASSCODE_RAN_OUT, offer = Says.SHOW_ANOTHER_PASSCODE)
+            is PasscodeWatch.Shown.Failed -> UpNextInstead(passcode.words, offer = Says.SHOW_PASSCODE)
+        }
         listing.lines.isNotEmpty() -> null
-        repeat == MusicRepeat.One -> Says.NOTHING_BUT_THIS
-        else -> Says.NOTHING_UP_NEXT
+        repeat == MusicRepeat.One -> UpNextInstead(Says.NOTHING_BUT_THIS)
+        else -> UpNextInstead(Says.NOTHING_UP_NEXT)
     }
 }
 
@@ -176,7 +195,7 @@ class UpNextWatch(
         /** Music's list has it at this place, counted from 1. */
         data class At(val place: Int) : Found()
 
-        /** Music's list was read, twice, and has no line with its names. */
+        /** Music's list was read, three times over, and has no line with its names. */
         data object Missing : Found()
 
         /** Music's list was not read, or it was the helper's own account, which says nothing of what Music did. */
@@ -184,8 +203,8 @@ class UpNextWatch(
     }
 
     private class Look(val title: String, val artist: String, val found: (Found) -> Unit) {
-        /** True once an answer did not have the track. */
-        var missed = false
+        /** How many answers did not have the track. */
+        var misses = 0
     }
 
     /** What the state says of the playing track: the name of its picture, which changes with the track, and its names. */
@@ -197,6 +216,10 @@ class UpNextWatch(
 
     /** Why there is no list, in words for the list's place. Null with nothing to say. */
     var said: String? = null
+        private set
+
+    /** True while Music does not know the helper as one of its remotes, by the last answer. A passcode mends it: [PasscodeWatch]. */
+    var notPaired = false
         private set
 
     /** True once the helper has said it does not know the request. */
@@ -274,6 +297,7 @@ class UpNextWatch(
         if (now == null) {
             // With nothing playing there is nothing to come after it.
             said = null
+            notPaired = false
             stale = true
             stop()
             end(Found.NotRead)
@@ -290,10 +314,21 @@ class UpNextWatch(
         due(AFTER_CHANGE)
     }
 
+    /** Music has taken the helper for one of its remotes, so there is a list to be had. */
+    fun mended() {
+        notPaired = false
+        said = null
+        stale = true
+        due(0)
+    }
+
     /**
      * The helper has taken a track to play next, one with these names. Music's list is asked for at
-     * once, whatever is in sight, and `found` is told once where the track stands in it. When the
-     * first answer does not have it, the list is asked for once more.
+     * once, whatever is in sight, and `found` is told once where the track stands in it.
+     *
+     * Music has such a track in its order some 600 ms after it was put there, and the helper's
+     * answer can come before that. So when the first answer does not have the track, the list is
+     * asked for a second later, and once more two seconds after that, before it is said to be missing.
      *
      * False when there is nothing to look at: `found` is then not told anything.
      */
@@ -347,10 +382,12 @@ class UpNextWatch(
         when (outcome) {
             is Outcome.Done -> {
                 known = true
+                notPaired = false
                 val came = outcome.reply.upNext
                 if (came == null) refused(Says.NO_LIST) else took(came)
             }
             is Outcome.Refused -> {
+                notPaired = outcome.error.code == Errors.MUSIC_NOT_PAIRED
                 if (outcome.error.unknownRequest) {
                     older = true
                     known = false
@@ -392,10 +429,10 @@ class UpNextWatch(
             place != null -> end(Found.At(place))
             // It plays already. Nothing is left to look for.
             now != null && UpNextLine(looked.title, looked.artist).isNamed(now.title, now.artist) -> end(Found.NotRead)
-            looked.missed -> end(Found.Missing)
+            looked.misses == 2 -> end(Found.Missing)
             else -> {
-                looked.missed = true
-                due(ONCE_MORE)
+                looked.misses += 1
+                due(if (looked.misses == 1) ONCE_MORE else A_LAST_TIME)
             }
         }
     }
@@ -421,6 +458,7 @@ class UpNextWatch(
         twice = false
         listing = null
         said = null
+        notPaired = false
         cameAt = null
         stale = true
         stop()
@@ -444,7 +482,10 @@ class UpNextWatch(
         const val AFTER_HELLO = 2_000L
 
         /** How long after an answer that Music may have given too early the list is asked for once more. */
-        const val ONCE_MORE = 2_000L
+        const val ONCE_MORE = 1_000L
+
+        /** How long after a second answer without a track that was put next it is looked for a last time. */
+        const val A_LAST_TIME = 2_000L
 
         /** How long is waited, again and again, for a play sequence to end. */
         const val LOOKS_AGAIN = 1_000L

@@ -5,10 +5,12 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.View
+import android.widget.Button
 import android.widget.ListView
 import android.widget.TextView
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.UpNextInstead
 import org.ratecue.remote.core.UpNextPage
 
 /**
@@ -22,6 +24,10 @@ import org.ratecue.remote.core.UpNextPage
  *
  * It is there only for a helper that has answered the request. What it says is Music's own list,
  * or the helper's account of it, and the opened list says which.
+ *
+ * While Music does not know the helper it has no list, and the opened panel has a button for the
+ * passcode that mends it. The digits are then in the list's place until somebody has typed them
+ * in Music, and the list follows by itself.
  */
 class UpNextPanel(private val controller: Controller, root: View, beside: Boolean, asked: Boolean, private val turned: () -> Unit) {
     private val context = root.context
@@ -31,11 +37,17 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
     private val place: View = if (beside) line else root.findViewById(R.id.middle)
     private val panel: View = root.findViewById(R.id.up_next)
     private val list: ListView = root.findViewById(R.id.up_next_list)
-    private val instead: TextView = root.findViewById(R.id.up_next_instead)
+    private val instead: View = root.findViewById(R.id.up_next_instead)
+    private val words: TextView = root.findViewById(R.id.up_next_words)
+    private val digits: TextView = root.findViewById(R.id.up_next_digits)
+    private val offer: Button = root.findViewById(R.id.up_next_offer)
     private val adapter = UpNextAdapter(context, controller.covers, controller::coverOf)
 
     /** What the line was last given: the words, and whether the list was open. */
     private var given: Pair<String, Boolean>? = null
+
+    /** What stands in the list's place, as it was last given. */
+    private var insteadGiven: UpNextInstead? = null
 
     /** The listener opened the list, and has not put it away. */
     var asked = asked
@@ -52,6 +64,7 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         // The property, and not the value this was made with, which has the same name here.
         place.setOnClickListener { turn(!this.asked) }
         place.isClickable = false
+        offer.setOnClickListener { controller.showPasscode() }
     }
 
     private fun turn(to: Boolean) {
@@ -59,6 +72,8 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         if (to) {
             list.setSelection(0)
             controller.upNextOpened()
+        } else {
+            controller.upNextPutAway()
         }
         turned()
     }
@@ -91,13 +106,27 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         val listing = controller.upNext
         val said = controller.upNextSaid
         val repeat = state?.music?.repeat
-        name(Says.comes(listing, said, repeat))
+        val passcode = controller.passcode
+        name(Says.comes(listing, said, repeat, notPaired = passcode != null))
         if (!now) return
         adapter.show(UpNextPage.rows(listing, repeat))
-        val words = UpNextPage.instead(listing, said, repeat)
-        if (words != null && words != instead.text?.toString()) instead.text = words
-        instead.visibility = if (words == null) View.GONE else View.VISIBLE
-        list.visibility = if (words == null) View.VISIBLE else View.INVISIBLE
+        val other = UpNextPage.instead(listing, said, repeat, passcode)
+        if (other != null) inPlace(other)
+        instead.visibility = if (other == null) View.GONE else View.VISIBLE
+        list.visibility = if (other == null) View.VISIBLE else View.INVISIBLE
+    }
+
+    /** Puts the words, the digits and the button in the list's place. What is the same as before is not written again, since it would be read out again. */
+    private fun inPlace(now: UpNextInstead) {
+        if (now == insteadGiven) return
+        insteadGiven = now
+        if (now.words != words.text?.toString()) words.text = now.words
+        // Apart from each other, so that they are read out one by one too.
+        val apart = now.digits?.toList()?.joinToString(" ").orEmpty()
+        if (apart != digits.text?.toString()) digits.text = apart
+        digits.visibility = if (now.digits == null) View.GONE else View.VISIBLE
+        offer.text = now.offer
+        offer.visibility = if (now.offer == null) View.GONE else View.VISIBLE
     }
 
     /** Writes the line: the words Up Next, dimmed, the title that comes, and the mark for what a tap does. */

@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
  * Up Next: the request, how its answer is read, when it is asked for, and what a look at it says
  * of a track that was put next.
  *
- * The request is not in `Protocol/fixtures` yet: the helper's tests read those too, and no helper
- * has it. So the messages here are these tests' own.
+ * What the two sides have agreed on is in `Protocol/fixtures`, which [FixtureTests] reads. The
+ * messages here are these tests' own.
  */
 class UpNextTests {
     private val timer = FakeTimer()
@@ -336,6 +336,46 @@ class UpNextTests {
     }
 
     @Test
+    fun aMusicThatDoesNotKnowTheHelperIsToldOfAndOnceItDoesTheListIsAskedForAtOnce() {
+        begun("Two")
+        watch.state(state("Two"))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        assertFalse(watch.notPaired)
+        watch.answered(sent[1], refused(Errors.MUSIC_NOT_PAIRED, "Music at the Mac does not know the helper as a remote yet."))
+        assertTrue(watch.notPaired)
+        assertTrue(watch.known)
+        // It stays so over a track that changes, until an answer says otherwise.
+        watch.state(state("Three"))
+        assertTrue(watch.notPaired)
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[2], refused(Errors.MUSIC_NOT_PAIRED, "Music at the Mac does not know the helper as a remote yet."))
+
+        // Somebody typed the passcode in Music.
+        watch.mended()
+        assertFalse(watch.notPaired)
+        assertNull(watch.said)
+        assertEquals(4, sent.size)
+        watch.answered(sent[3], list("Four"))
+        assertEquals("Four", Says.comes(watch.listing, watch.said, notPaired = watch.notPaired))
+
+        // Music has forgotten its remotes, and then gives another reason. A lost connection leaves none.
+        timer.pass(UpNextWatch.FRESH_FOR)
+        watch.opened()
+        watch.answered(sent[4], refused(Errors.MUSIC_NOT_PAIRED, "Music at the Mac does not know the helper as a remote yet."))
+        assertTrue(watch.notPaired)
+        watch.choiceEnded()
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[5], refused(Errors.UP_NEXT_UNAVAILABLE, "Music did not say what plays next."))
+        assertFalse(watch.notPaired)
+        assertEquals("Music did not say what plays next.", watch.said)
+        watch.choiceEnded()
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[6], refused(Errors.MUSIC_NOT_PAIRED, ""))
+        watch.lost()
+        assertFalse(watch.notPaired)
+    }
+
+    @Test
     fun anAnswerThatDoesNotComeLeavesWhatWasReadAndSaysSoWhereNothingWas() {
         begun("Two")
         timer.pass(UpNextWatch.FRESH_FOR)
@@ -428,10 +468,10 @@ class UpNextTests {
         val none = UpNextListing(emptyList())
         assertEquals(emptyList(), UpNextPage.rows(null))
         assertEquals(emptyList(), UpNextPage.rows(none, MusicRepeat.One))
-        assertEquals("Asking the helper…", UpNextPage.instead(null, null))
-        assertEquals("Music did not answer.", UpNextPage.instead(null, "Music did not answer."))
-        assertEquals("Nothing comes after this track.", UpNextPage.instead(none, null))
-        assertEquals(Says.NOTHING_BUT_THIS, UpNextPage.instead(none, null, MusicRepeat.One))
+        assertEquals(UpNextInstead("Asking the helper…"), UpNextPage.instead(null, null))
+        assertEquals(UpNextInstead("Music did not answer."), UpNextPage.instead(null, "Music did not answer."))
+        assertEquals(UpNextInstead("Nothing comes after this track."), UpNextPage.instead(none, null))
+        assertEquals(UpNextInstead(Says.NOTHING_BUT_THIS), UpNextPage.instead(none, null, MusicRepeat.One))
         assertNull(UpNextPage.instead(UpNextListing(listOf(line("Two"))), null))
     }
 
@@ -458,7 +498,7 @@ class UpNextTests {
     }
 
     @Test
-    fun aTrackThatIsNotInTheListYetIsLookedForOnceMore() {
+    fun aTrackThatIsNotInTheListYetIsLookedForTwiceMore() {
         begun("Two")
         watch.putNext("Three", "The Quartet") { found.add(it) }
         watch.answered(sent[1], list("Two"))
@@ -469,13 +509,29 @@ class UpNextTests {
         watch.answered(sent[2], list("Three", "Two"))
         assertEquals(listOf<UpNextWatch.Found>(UpNextWatch.Found.At(1)), found)
 
+        // A Music that is slower with it has it the third time.
         watch.putNext("Four", "The Quartet") { found.add(it) }
         watch.answered(sent[3], list("Three", "Two"))
         timer.pass(UpNextWatch.ONCE_MORE)
         watch.answered(sent[4], list("Three", "Two"))
-        assertEquals(listOf(UpNextWatch.Found.At(1), UpNextWatch.Found.Missing), found)
-        timer.pass(60_000)
+        assertEquals(1, found.size)
+        timer.pass(UpNextWatch.A_LAST_TIME - 1)
         assertEquals(5, sent.size)
+        timer.pass(1)
+        watch.answered(sent[5], list("Four", "Three", "Two"))
+        assertEquals(listOf<UpNextWatch.Found>(UpNextWatch.Found.At(1), UpNextWatch.Found.At(1)), found)
+
+        // One that has not been in it three times over is said to be missing, and is looked for no more.
+        watch.putNext("Five", "The Quartet") { found.add(it) }
+        watch.answered(sent[6], list("Four"))
+        timer.pass(UpNextWatch.ONCE_MORE)
+        watch.answered(sent[7], list("Four"))
+        timer.pass(UpNextWatch.A_LAST_TIME)
+        watch.answered(sent[8], list("Four"))
+        assertEquals(UpNextWatch.Found.Missing, found.last())
+        assertEquals(3, found.size)
+        timer.pass(60_000)
+        assertEquals(9, sent.size)
     }
 
     @Test

@@ -32,6 +32,7 @@ import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
+import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
@@ -432,6 +433,12 @@ class Controller(private val context: Context) : Session.Listener {
     /** True once this helper has answered for Up Next. One built before it never does, and nothing is said of it then. */
     val upNextKnown: Boolean get() = queue.known
 
+    /** How it stands with the passcode that has Music say what plays next. Null unless Music does not know the helper. */
+    val passcode: PasscodeWatch.Shown? get() = passcodes.shown.takeIf { queue.notPaired }
+
+    /** True while the helper waits for somebody to type digits in Music that this handset shows. */
+    val passcodeUnderWay: Boolean get() = passcodes.underWay
+
     private val searches = SearchWatch(timer, ::search)
     private val homes = HomeWatch(timer, ::askForHome)
     private val plays = PlayWatch(timer, ::spoke)
@@ -441,6 +448,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** What Music has queued. It is not asked for while a play sequence is under way. */
     private val queue = UpNextWatch(timer, { plays.progress?.underWay == true }, ::askForUpNext, ::tell)
+
+    /** The digits by which Music comes to know the helper. Once it does, the list is asked for. */
+    private val passcodes = PasscodeWatch(timer, ::askForPasscode, ::tell) { queue.mended() }
 
     /** True while a play sequence was under way when something was last said of one. */
     private var sequenceUnderWay = false
@@ -981,13 +991,40 @@ class Controller(private val context: Context) : Session.Listener {
     // MARK: Up Next
 
     /** Now Playing has come on show, on this screen. What comes after the track is asked for while it is. */
-    fun upNextShown(by: Any) = queue.shown(by)
+    fun upNextShown(by: Any) {
+        queue.shown(by)
+        passcodes.seen(by)
+    }
 
     /** Now Playing on this screen has gone from sight. */
-    fun upNextHidden(by: Any) = queue.hidden(by)
+    fun upNextHidden(by: Any) {
+        queue.hidden(by)
+        passcodes.unseen(by)
+    }
 
     /** The listener opened the list of what comes. */
     fun upNextOpened() = queue.opened()
+
+    /** The listener put it away, and with it the digits that were to be typed in Music. */
+    fun upNextPutAway() = passcodes.end()
+
+    /** The listener asked for the digits. */
+    fun showPasscode() = passcodes.begin()
+
+    /** Asks after the passcode for Music. The digits are written nowhere but on the screen. */
+    private fun askForPasscode(asking: PasscodeWatch.Asking) {
+        val id = session.request(Request.MusicPairing(asking.open)) { outcome ->
+            note {
+                "passcode for Music: " + when (outcome) {
+                    is Outcome.Done -> outcome.reply.passcode?.let { if (it.open) "waited for" else if (it.added) "Music has the helper" else "none is waited for" } ?: "an answer that says nothing of it"
+                    is Outcome.Refused -> "refused, ${outcome.error.code}"
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not asked, no connection"
+                }
+            }
+            passcodes.answered(asking, outcome)
+        }
+        if (id != null && asking.open != null) note { "passcode for Music: ${if (asking.open == true) "asked for" else "given up"}, as request $id" }
+    }
 
     /**
      * The helper's name for a line's cover. Where the helper gives none, the cover of the line of
@@ -1595,6 +1632,7 @@ class Controller(private val context: Context) : Session.Listener {
         playlistsFailed = false
         homes.forget()
         queue.forget()
+        passcodes.forget()
         albumAgain?.cancel()
         albumAgain = null
         album = null
@@ -1677,6 +1715,7 @@ class Controller(private val context: Context) : Session.Listener {
             if (settingsOnShow) wantReleases()
             homes.connected()
             queue.connected()
+            passcodes.connected()
             resume()
         } else {
             connectedAt = null
@@ -1685,6 +1724,7 @@ class Controller(private val context: Context) : Session.Listener {
             nexts.lost()
             // What is queued may change unseen meanwhile.
             queue.lost()
+            passcodes.lost()
             // Nor is the state that was to follow a star.
             starWatch.forget()
             starWaiting?.cancel()

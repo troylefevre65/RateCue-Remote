@@ -130,6 +130,15 @@ sealed class Request {
     data object UpNext : Request()
 
     /**
+     * Asks after the passcode by which Music at the Mac takes the helper for one of its remotes,
+     * which it does once, before it says what plays next: [PasscodeWatch] has how. With `open`
+     * true the helper makes one and waits for somebody to type it in Music. With false it waits
+     * no more. With null it says how that stands and changes nothing. A helper that has `upNext`
+     * has this as well.
+     */
+    data class MusicPairing(val open: Boolean? = null) : Request()
+
+    /**
      * Plays a playlist in an order Music makes up for the one playing, and not in the playlist's
      * own. The reference is a playlist's, handed back unchanged. It is answered as `play` is: the
      * helper accepts it at once, and what becomes of it follows in `play` events that name this
@@ -263,6 +272,10 @@ sealed class Request {
                 put("item", request.item.fields)
             }
             UpNext -> put("type", "upNext")
+            is MusicPairing -> {
+                put("type", "musicPairing")
+                request.open?.let { put("open", it) }
+            }
             is PlayShuffled -> {
                 put("type", "playShuffled")
                 put("item", request.item.fields)
@@ -376,6 +389,12 @@ object Errors {
     /** For `home`: there is no Home to give, and the words say why. */
     const val HOME_UNAVAILABLE = "homeUnavailable"
 
+    /** For `upNext`: Music did not say what plays next, or this helper has no way to ask it. */
+    const val UP_NEXT_UNAVAILABLE = "upNextUnavailable"
+
+    /** For `upNext`: Music says what plays next to the remotes it knows, and the helper is none of them yet. A passcode mends it: [PasscodeWatch]. */
+    const val MUSIC_NOT_PAIRED = "musicNotPaired"
+
     /** For `updates`: the check for updates is turned off at the Mac, and nobody was asked anything. */
     const val UPDATES_OFF = "updatesOff"
 
@@ -462,6 +481,9 @@ sealed class Incoming {
 
         /** What comes after the playing track, in the reply to `upNext`. */
         val upNext: UpNextListing? get() = fields.part("upNext")?.let(UpNextListing::read)
+
+        /** How it stands with the passcode to be typed in Music, in the reply to `musicPairing`. */
+        val passcode: Passcode? get() = fields.part("musicPairing")?.let(Passcode::read)
 
         /** Which helper and which app are released, in the reply to `updates`. */
         val releases: Releases? get() = fields.part("updates")?.let(Releases::read)

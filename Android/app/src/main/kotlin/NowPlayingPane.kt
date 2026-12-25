@@ -237,8 +237,9 @@ class NowPlayingPane(
     override fun shown() {
         // The bar over the window may have had another screen's color since.
         paint(groundShown)
-        // From the library Up Next is come back to as it was left. A phone taken up again after a while shows its picture.
-        hiddenAt?.let { if (controller.timer.tick() - it > UP_NEXT_KEPT) upNext.forget() }
+        // From the library Up Next is come back to as it was left. A phone taken up again after a while shows its picture,
+        // unless it was carried to the Mac with the digits that are typed there.
+        hiddenAt?.let { if (controller.timer.tick() - it > UP_NEXT_KEPT && !controller.passcodeUnderWay) upNext.forget() }
         hiddenAt = null
         controller.upNextShown(this)
     }

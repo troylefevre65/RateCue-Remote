@@ -16,6 +16,7 @@
     <dimen name="up_next_cover">46dp</dimen>
     <dimen name="up_next_title">18sp</dimen>
     <dimen name="up_next_under">15sp</dimen>
+    <dimen name="up_next_digits">64sp</dimen>
     <dimen name="part_title">24sp</dimen>
     <dimen name="part_byline">18sp</dimen>
     <dimen name="album_cover">112dp</dimen>

@@ -237,8 +237,11 @@ class StandInHelper(
         /** The helper's account of what it had Music line up: what a person at the Mac changed, and what Music picks by itself, is not in it. */
         Account,
 
-        /** Nowhere: Music's list could not be read, and the helper says so. */
+        /** Nowhere: Music did not say, and the helper says so. */
         Refused,
+
+        /** Nowhere yet: Music does not know the helper as one of its remotes. A passcode typed in Music mends it. */
+        Unpaired,
     }
 
     @Volatile
@@ -251,6 +254,20 @@ class StandInHelper(
      */
     @Volatile
     var listLags = 0L
+
+    /** The passcode that is to be typed in the made-up Music, and until when it counts, by the clock. */
+    private class ForMusic(val digits: String, val until: Long) {
+        var wrong = 0
+    }
+
+    private var forMusic: ForMusic? = null
+
+    /** True when Music took the helper by the passcode made last. */
+    private var musicTookIt = false
+
+    /** How long such a passcode counts, in milliseconds: five minutes, as the helper has it. */
+    @Volatile
+    var passcodeLasts = 300_000L
 
     /** The track that was put next last, and until when Music's list is without it, by the clock. */
     private var notListed: Pair<World.Song, Long>? = null
@@ -854,6 +871,7 @@ class StandInHelper(
             }
             "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "upNext" -> if (knowsUpNext) upNext(client, id) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+            "musicPairing" -> if (knowsUpNext) musicPairing(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "shuffle" -> {
                 if (!knowsShuffle) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -1151,14 +1169,19 @@ class StandInHelper(
 
     /**
      * What comes after the track that plays, 50 lines at most. The names are those the app's side
-     * proposed on Dec 25, 2026, and the development Mac's session took them that day. No helper
-     * has the request yet, so what is refused here, and in which words, is this stand-in's own.
+     * proposed on Dec 25, 2026, and the development Mac's session took them that day. What is
+     * refused, and in which words, is as that session has it in the helper.
      */
     private fun upNext(client: Client, id: Int) {
         world.unasked()?.let { return fail(client, id, it.code, it.message) }
         if (upNext == UpNext.Refused) {
-            log("A handset asked for Up Next, and was told that it could not be read.")
-            fail(client, id, "musicTimeout", "Music's list of what plays next could not be read.")
+            log("A handset asked for Up Next, and was told that Music did not say.")
+            fail(client, id, "upNextUnavailable", "Music did not say what plays next.")
+            return
+        }
+        if (upNext == UpNext.Unpaired) {
+            log("A handset asked for Up Next, and was told that Music does not know the helper yet.")
+            fail(client, id, "musicNotPaired", "Music at the Mac does not know the helper as a remote yet, so it does not say what plays next. The helper's setup at the Mac adds it.")
             return
         }
         val late = notListed?.takeIf { clock() < it.second }?.first
@@ -1191,6 +1214,61 @@ class StandInHelper(
                 )
             }
         }
+    }
+
+    /**
+     * The passcode by which Music takes the helper for one of its remotes: made and waited for
+     * with `open` true, given up with `open` false, and told of without it.
+     */
+    private fun musicPairing(client: Client, id: Int, fields: JsonObject) {
+        val given = fields["open"]
+        val open = (given as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+        if (given != null && open == null) return fail(client, id, "badRequest", "musicPairing takes open, true or false.")
+        if (forMusic?.let { clock() >= it.until } == true) {
+            forMusic = null
+            log("Nobody typed the passcode in Music in time.")
+        }
+        if (open == true && forMusic == null) {
+            val made = ForMusic(random.nextInt(10_000).toString().padStart(4, '0'), clock() + passcodeLasts)
+            forMusic = made
+            musicTookIt = false
+            log("Music lists \"$REMOTE\" below Devices, and waits for its passcode. To type it there: passcode ${made.digits}")
+        }
+        if (open == false && forMusic != null) {
+            forMusic = null
+            log("A handset gave the passcode for Music up.")
+        }
+        reply(client, id) {
+            putJsonObject("musicPairing") {
+                put("open", forMusic != null)
+                put("added", musicTookIt)
+                forMusic?.let {
+                    put("passcode", it.digits)
+                    put("name", REMOTE)
+                    put("seconds", (it.until - clock() + 999) / 1_000)
+                }
+            }
+        }
+    }
+
+    /** Types these digits in the made-up Music, below Devices. True when Music has the helper for one of its remotes by them. */
+    fun typePasscode(digits: String): Boolean = ask {
+        val waiting = forMusic?.takeIf { clock() < it.until }
+        when {
+            waiting == null -> log("Music lists no remote that waits for a passcode.")
+            waiting.digits == digits -> {
+                forMusic = null
+                musicTookIt = true
+                upNext = UpNext.Music
+                log("Music has taken the helper for one of its remotes.")
+            }
+            else -> {
+                waiting.wrong += 1
+                if (waiting.wrong >= MOST_WRONG_TRIES) forMusic = null
+                log("That is not the passcode." + if (forMusic == null) " It was wrong too often, and the helper waits no more." else "")
+            }
+        }
+        waiting != null && musicTookIt
     }
 
     // MARK: Searching and listing
@@ -1955,6 +2033,9 @@ class StandInHelper(
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"
+
+        /** What Music lists the helper as, below Devices in its sidebar. */
+        const val REMOTE = "RateCue Remote"
 
         /** The most lines `upNext` is answered with. */
         const val MOST_UP_NEXT = 50

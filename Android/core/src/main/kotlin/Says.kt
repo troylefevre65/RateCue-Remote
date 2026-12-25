@@ -169,14 +169,38 @@ object Says {
      * What Now Playing says after the words Up Next: the title of the track that comes, that none
      * does, or that it is not known, for which the opened list has the reason. Dots stand there
      * until the helper has answered. While Music repeats the one track, that track comes again
-     * whatever is queued, and so it is said.
+     * whatever is queued, and so it is said. `notPaired` is true while Music does not know the
+     * helper, which the opened list has the passcode for.
      */
-    fun comes(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null): String = when {
+    fun comes(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null, notPaired: Boolean = false): String = when {
         repeat == MusicRepeat.One -> "this track again"
         listing != null -> listing.lines.firstOrNull()?.let(::named) ?: "nothing"
+        notPaired -> "not set up yet"
         said != null -> "not known"
         else -> "…"
     }
+
+    /** In the list's place while Music does not know the helper. A button under it asks for the digits. */
+    const val MUSIC_DOES_NOT_KNOW = "Music on the Mac says what plays next to the remotes it knows, and this one it does not know yet. That takes a passcode, typed in Music once."
+    const val SHOW_PASSCODE = "Show the passcode"
+    const val SHOW_ANOTHER_PASSCODE = "Show another passcode"
+
+    /** Over the digits: where at the Mac they are typed, and for how long they count. */
+    fun typeIt(name: String?, minutes: Int?): String {
+        val where = "In Music on the Mac, select ${name ?: "the remote"} below Devices in the sidebar, and type this passcode there."
+        val long = when (minutes) {
+            null -> return where
+            1 -> "It counts for a minute more."
+            else -> "It counts for $minutes minutes more."
+        }
+        return "$where $long"
+    }
+
+    /** Said when the helper waits no more, and Music has not taken it. */
+    const val PASSCODE_RAN_OUT = "The passcode was not typed in Music in time, or was wrong five times. Music still does not know this remote."
+
+    /** Said of an answer without the digits it should have, which no helper of this protocol gives. */
+    const val NO_PASSCODE = "The helper did not give a passcode."
 
     /** Over the list while Music repeats the one track. A track that was put next waits then, too. */
     const val ONE_REPEATS = "Repeat is on for the one track, so it begins again when it ends. What is here comes at a skip, or once repeat is off."
