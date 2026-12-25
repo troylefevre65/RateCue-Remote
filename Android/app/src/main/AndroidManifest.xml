@@ -25,10 +25,12 @@
         android:theme="@style/Theme.Remote.Dark"
         android:usesCleartextTraffic="false">
 
+        <!-- The keyboard is for the library's search, which is on this screen on a tablet. It moves nothing, as on the library's own screen. -->
         <activity
             android:name=".NowPlayingActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateHidden|adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

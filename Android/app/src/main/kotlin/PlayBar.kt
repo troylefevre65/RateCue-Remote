@@ -22,8 +22,12 @@ import org.ratecue.remote.core.TransportAction
  * words and, after them, play or pause and the next track. With the phone on its side the bar is
  * narrow and has play or pause alone. What the helper would not do for a tap on one of those is
  * said in the bar, in the helper's words. A tap anywhere else leads to Now Playing.
+ *
+ * On a tablet, with Now Playing beside the library, `toNowPlaying` is null. The bar is then there
+ * only while there is something to say of a choice, and a tap puts away what has ended.
  */
-class PlayBar(private val activity: Activity, private val bar: View, toNowPlaying: () -> Unit) {
+class PlayBar(private val activity: Activity, private val bar: View, private val toNowPlaying: (() -> Unit)?) {
+    private val context = bar.context
     private val picture: ImageView = bar.findViewById(R.id.bar_picture)
     private val title: TextView = bar.findViewById(R.id.bar_title)
     private val words: TextView = bar.findViewById(R.id.bar_words)
@@ -31,7 +35,7 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
     private val next: ImageButton = bar.findViewById(R.id.bar_next)
 
     /** False where the bar is too narrow for the mark for the next track beside the track's name. */
-    private val roomForNext = activity.resources.getBoolean(R.bool.bar_next)
+    private val roomForNext = context.resources.getBoolean(R.bool.bar_next)
 
     /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
     private var saidOfChoice: String? = null
@@ -43,7 +47,7 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
         bar.setOnClickListener {
             // What was said of a choice that has ended has been read by now.
             activity.controller.putAway()
-            toNowPlaying()
+            toNowPlaying?.invoke()
         }
         picture.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -61,6 +65,8 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
 
     fun show(controller: Controller) {
         val progress = controller.progress
+        val beside = toNowPlaying == null
+        bar.visibility = if (beside && progress == null) View.GONE else View.VISIBLE
         val state = controller.state
         val track = state?.track
         var said: String
@@ -98,11 +104,11 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
         // What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
         words.maxLines = if (progress != null || refused != null) 4 else 1
         words.text = said
-        words.setTextColor(activity.color(color))
+        words.setTextColor(context.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE
 
-        // The playing track's picture, small. With no track there is none, and the words begin where it would be.
-        val shown: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
+        // The playing track's picture, small. With no track there is none, and the words begin where it would be. Beside Now Playing it is there, and large.
+        val shown: Any? = if (track == null || beside) null else controller.artwork ?: R.drawable.ic_no_picture
         if (shown != pictureGiven) {
             pictureGiven = shown
             when (shown) {
@@ -118,11 +124,12 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
         val marks = if (progress == null && track != null && canAct) View.VISIBLE else View.GONE
         val isPlaying = state?.music?.player == Player.Playing
         play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
-        play.contentDescription = activity.getString(if (isPlaying) R.string.pause else R.string.play)
+        play.contentDescription = context.getString(if (isPlaying) R.string.pause else R.string.play)
         play.visibility = marks
         next.visibility = if (roomForNext) marks else View.GONE
 
-        val spoken = listOf(activity.getString(R.string.bar_spoken), named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        val leads = if (beside) "" else context.getString(R.string.bar_spoken)
+        val spoken = listOf(leads, named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         // Set only when it differs: it is read out each time it is set.
         if (spoken != bar.contentDescription?.toString()) bar.contentDescription = spoken
 

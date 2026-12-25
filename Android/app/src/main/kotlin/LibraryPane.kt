@@ -3,8 +3,6 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.KeyEvent
@@ -46,50 +44,37 @@ import org.ratecue.remote.core.StartRow
  *
  * The screen holds nothing itself. What is searched for and what was found are the [Controller]'s,
  * so they are still there when the phone is turned, or has slept.
+ *
+ * With `beside` it stands beside Now Playing in a tablet's window. That window says the state of
+ * the connection over the two, and the bar is there only while there is something to say of a
+ * choice.
  */
-class LibraryActivity : Activity(), Controller.Watcher {
-    private lateinit var link: TextView
-    private lateinit var places: RadioGroup
-    private lateinit var searchRow: View
-    private lateinit var search: EditText
-    private lateinit var clear: View
-    private lateinit var kinds: RadioGroup
-    private lateinit var status: TextView
-    private lateinit var list: ListView
-    private lateinit var bar: PlayBar
-    private lateinit var adapter: EntryAdapter
-    private lateinit var lists: ListsAdapter
-    private lateinit var home: HomeAdapter
-    private lateinit var ways: SongChoices
-
-    private var light = false
+class LibraryPane(activity: Activity, root: View, private val moves: Moves, private val beside: Boolean = false) : Pane(activity, root) {
+    private val link: TextView = findViewById(R.id.link)
+    private val places: RadioGroup = findViewById(R.id.places)
+    private val searchRow: View = findViewById(R.id.search_row)
+    private val search: EditText = findViewById(R.id.search)
+    private val clear: View = findViewById(R.id.search_clear)
+    private val kinds: RadioGroup = findViewById(R.id.kinds)
+    private val status: TextView = findViewById(R.id.status)
+    private val list: ListView = findViewById(R.id.list)
+    private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
+    private val ways = SongChoices(activity)
+    private val adapter = EntryAdapter(context, controller.covers) { offer(it) }
+    private val lists = ListsAdapter(context)
+    private val home = HomeAdapter(context)
 
     /** True while the screen itself sets a view to what the controller has. It is then not the listener choosing. */
     private var setting = false
 
-    /** True once a list or a playlist was opened, until this screen is in front again. A second tap in that moment opens nothing. */
+    /** True once a list, a playlist or an album was opened, until this screen is in front again. A second tap in that moment opens nothing. */
     private var opening = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        dress()
-        light = controller.options.light
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.library)
+    override val name: Int get() = R.string.library_title
 
-        link = findViewById(R.id.link)
-        places = findViewById(R.id.places)
-        searchRow = findViewById(R.id.search_row)
-        search = findViewById(R.id.search)
-        clear = findViewById(R.id.search_clear)
-        kinds = findViewById(R.id.kinds)
-        status = findViewById(R.id.status)
-        list = findViewById(R.id.list)
-        bar = PlayBar(this, findViewById(R.id.bar)) { finish() }
-        ways = SongChoices(this)
-        adapter = EntryAdapter(this, controller.covers) { offer(it) }
-        lists = ListsAdapter(this)
-        home = HomeAdapter(this)
+    init {
         list.adapter = adapter
+        if (beside) link.visibility = View.GONE
 
         places.setOnCheckedChangeListener { _, id ->
             if (setting) return@setOnCheckedChangeListener
@@ -135,7 +120,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         clear.setOnClickListener {
             search.setText("")
             search.requestFocus()
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(search, 0)
+            (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(search, 0)
         }
         list.setOnItemClickListener { _, _, position, _ ->
             when {
@@ -160,36 +145,15 @@ class LibraryActivity : Activity(), Controller.Watcher {
         })
     }
 
-    override fun onStart() {
-        super.onStart()
-        dress()
-        controller.watch(this)
-        controller.shown()
-        controller.libraryShown()
-        if (light != controller.options.light) {
-            recreate()
-            return
-        }
-        changed()
-    }
+    override fun shown() = controller.libraryShown()
 
-    override fun onResume() {
-        super.onResume()
+    override fun front() {
         opening = false
     }
 
-    override fun onStop() {
-        super.onStop()
-        controller.unwatch(this)
+    override fun hidden() {
         controller.choosingHidden()
-        controller.hidden()
         ways.close()
-    }
-
-    /** Now Playing is to the right of the library, whichever way the listener goes there. */
-    override fun finish() {
-        super.finish()
-        slide(toTheRight = true)
     }
 
     private fun chosen(entry: Entry) {
@@ -201,9 +165,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
             EntryKind.Album -> if (ofTheLibrary) {
                 if (!opening) controller.browse(entry, after = -1)?.let(::show)
             } else {
-                controller.open(entry)
-                startActivity(Intent(this, AlbumActivity::class.java))
-                slide(toTheRight = true)
+                show(entry)
             }
             // An artist of the library opens on its albums and its songs, and one of Apple Music on its albums there.
             EntryKind.Artist -> if (!opening) {
@@ -238,11 +200,8 @@ class LibraryActivity : Activity(), Controller.Watcher {
         val album = line.album
         if (album == null) {
             controller.play(line)
-        } else if (!opening) {
-            opening = true
-            controller.open(album)
-            startActivity(Intent(this, AlbumActivity::class.java))
-            slide(toTheRight = true)
+        } else {
+            show(album)
         }
     }
 
@@ -261,8 +220,15 @@ class LibraryActivity : Activity(), Controller.Watcher {
 
     private fun show(depth: Int) {
         opening = true
-        startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
-        slide(toTheRight = true)
+        moves.toPart(depth)
+    }
+
+    /** Opens an album of Apple Music's. */
+    private fun show(album: Entry) {
+        if (opening) return
+        opening = true
+        controller.open(album)
+        moves.toAlbum()
     }
 
     override fun changed() {
@@ -270,7 +236,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
         val paired = controller.pairing
         if (paired == null || controller.link == Link.Removed) {
             // There is no helper to choose from. Now Playing says why, and what to do.
-            finish()
+            moves.back()
             return
         }
         link.text = Says.link(controller.link, paired.helper)
@@ -357,9 +323,9 @@ class LibraryActivity : Activity(), Controller.Watcher {
             // Songs alone need no heading: a helper built before Dec 24, 2026 finds nothing else.
             adapter.show(
                 listOf(
-                    getString(R.string.list_artists) to controller.foundArtists.orEmpty(),
-                    getString(R.string.list_albums) to controller.foundAlbums.orEmpty(),
-                    getString(R.string.list_songs) to entries,
+                    context.getString(R.string.list_artists) to controller.foundArtists.orEmpty(),
+                    context.getString(R.string.list_albums) to controller.foundAlbums.orEmpty(),
+                    context.getString(R.string.list_songs) to entries,
                 ),
                 controller.state?.track,
             )
@@ -372,7 +338,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
                 StartPage.rows(
                     picks,
                     controller.playlists.orEmpty(),
-                    getString(R.string.place_playlists),
+                    context.getString(R.string.place_playlists),
                     controller.homeWhy.takeIf { !failed },
                     asks = controller.homeNotAllowed || controller.homeUnavailable || picks?.note != null,
                 )
@@ -384,7 +350,7 @@ class LibraryActivity : Activity(), Controller.Watcher {
     }
 
     private fun hideKeyboard() {
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(search.windowToken, 0)
+        (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(search.windowToken, 0)
         search.clearFocus()
     }
 }

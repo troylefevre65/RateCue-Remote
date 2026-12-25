@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import org.ratecue.remote.core.Arrangement
+
+/**
+ * A screen with the window to itself, as each has on a phone. What it draws and does is its
+ * [Pane]'s, and the moves from it to another screen are made here.
+ *
+ * On a tablet the first screen has the whole of the app's window, and the others are not opened. A
+ * phone that folds becomes a tablet when it is opened out, with such a screen in front. That screen
+ * then gives way to the first, which finds what was open and shows it on the library's side.
+ */
+abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
+    private var light = false
+
+    /** What the screen shows. Null for one that gives way to the first. */
+    protected var pane: Pane? = null
+        private set
+
+    /** Makes what the screen shows. */
+    protected abstract fun pane(saved: Bundle?): Pane
+
+    /** True for the screen the app starts on, and for no other. */
+    protected open val first: Boolean get() = false
+
+    /** True when what the screen showed is to be put away with it. It is not where a tablet's window has taken it over. */
+    protected open val closes: Boolean get() = !controller.sided
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        dress()
+        light = controller.options.light
+        super.onCreate(savedInstanceState)
+        if (!first && onTablet) {
+            giveWay()
+            return
+        }
+        val made = pane(savedInstanceState)
+        pane = made
+        setContentView(made.root)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pane?.save(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val pane = pane ?: return
+        dress()
+        controller.watch(this)
+        controller.shown()
+        pane.shown()
+        if (light != controller.options.light) {
+            // The look was changed in Settings: the screen is made again in the new one.
+            recreate()
+            return
+        }
+        changed()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pane?.front()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val pane = pane ?: return
+        controller.unwatch(this)
+        pane.hidden()
+        controller.hidden()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Put away for good, and not to be made again for a turned phone: what it showed is no longer wanted.
+        if (isFinishing && closes) pane?.closed()
+    }
+
+    override fun changed() {
+        pane?.changed()
+    }
+
+    /** The views of a screen that has the window to itself. */
+    protected fun views(layout: Int): View = layoutInflater.inflate(layout, findViewById<ViewGroup>(android.R.id.content), false)
+
+    /** The app has a tablet's window now, in which the first screen shows what this one did. */
+    protected open fun giveWay() {
+        controller.sided = true
+        startActivity(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+        still()
+    }
+
+    override fun toNowPlaying() {
+        // Now Playing comes over the list or the album, which is still here when the listener comes back from it.
+        startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
+        slide(toTheRight = true)
+    }
+
+    override fun toLibrary() {
+        startActivity(Intent(this, LibraryActivity::class.java))
+        slide(toTheRight = false)
+    }
+
+    override fun toAlbum() {
+        startActivity(Intent(this, AlbumActivity::class.java))
+        slide(toTheRight = true)
+    }
+
+    override fun toPart(depth: Int) {
+        startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
+        slide(toTheRight = true)
+    }
+
+    override fun toSearch() {
+        if (controller.part(0) != null) {
+            // The album was opened from an artist's albums. The library screen is under that screen, and comes in front with the search.
+            startActivity(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            slide(toTheRight = false)
+        } else {
+            finish()
+        }
+    }
+
+    override fun back() = finish()
+}
+
+/**
+ * Now Playing, and on a tablet the library beside it. It is the screen the app starts on, with the
+ * library to its left.
+ *
+ * On a phone it also comes over an album or one of the library's lists when the bar at their foot
+ * is tapped, and its way back then leads to that screen, which is as the listener left it.
+ */
+class NowPlayingActivity : PaneActivity() {
+    /** True when this screen came over an album or a list, which is under it still. */
+    private val over: Boolean by lazy { intent.getBooleanExtra(OVER, false) }
+    private val steps = BackSteps(this) { pane?.stepBack() }
+
+    override val first: Boolean get() = !over
+
+    // What is open in a tablet's window is this screen's own, and goes with it.
+    override val closes: Boolean get() = true
+
+    override fun pane(saved: Bundle?): Pane {
+        if (over) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved)
+        // A window that was a tablet's stays one when it is made as small as a phone's, so that what is open in it stays open.
+        val shared = onTablet || saved?.getBoolean(SHARED) == true
+        controller.sided = shared
+        if (!shared) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved)
+        return TabletPane(this, windowRoom.let { Arrangement.of(it.wide, it.high) }, ::stepsChanged, saved)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        stepsChanged()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(SHARED, pane is TabletPane)
+    }
+
+    /** What this came over is under it, and gives way to the first screen in its turn. */
+    override fun giveWay() {
+        finish()
+        still()
+    }
+
+    /** What Now Playing came over is to its left. The screen the app starts on leaves as any app does. */
+    override fun finish() {
+        super.finish()
+        if (over) slide(toTheRight = false)
+    }
+
+    override fun toLibrary() = if (over) finish() else super.toLibrary()
+
+    private fun stepsChanged() = steps.take(pane?.steps == true)
+
+    // Android up to 15 calls this for every app. From Android 16 on it is called for none made for that Android, and [BackSteps] has Back.
+    @SuppressLint("GestureBackNavigation")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (pane?.stepBack() != true) super.onBackPressed()
+    }
+
+    companion object {
+        /** The extra that says this Now Playing came over an album or a list, and leads back to it. */
+        const val OVER = "over"
+
+        /** Kept with a screen that has the library beside it. */
+        private const val SHARED = "shared"
+    }
+}
+
+/** The library on a phone. */
+class LibraryActivity : PaneActivity() {
+    override fun pane(saved: Bundle?): Pane = LibraryPane(this, views(R.layout.library), this)
+
+    /** Now Playing is to the right of the library, whichever way the listener goes there. */
+    override fun finish() {
+        super.finish()
+        slide(toTheRight = true)
+    }
+
+    // The library was opened from Now Playing, which is under it.
+    override fun toNowPlaying() = finish()
+}
+
+/** One of the library's lists on a phone. */
+class BrowseActivity : PaneActivity() {
+    override fun pane(saved: Bundle?): Pane = BrowsePane(this, views(R.layout.browse), this, intent.getIntExtra(DEPTH, 0))
+
+    /** What a list was opened from is to its left. */
+    override fun finish() {
+        super.finish()
+        slide(toTheRight = false)
+    }
+
+    companion object {
+        /** The extra that says which of the lists' screens this is: 0 for the one opened from the library screen. */
+        const val DEPTH = "depth"
+    }
+}
+
+/** An album on a phone. */
+class AlbumActivity : PaneActivity() {
+    override fun pane(saved: Bundle?): Pane = AlbumPane(this, views(R.layout.album), this)
+
+    /** The results an album was opened from are to its left. */
+    override fun finish() {
+        super.finish()
+        slide(toTheRight = false)
+    }
+}
+
+/**
+ * Back, where a window has steps of its own to go back by. Android 16 is told beforehand that an
+ * app wants Back, and leaves the app at it otherwise. It no longer calls an app's `onBackPressed`,
+ * which has Back on every Android before.
+ */
+private class BackSteps(private val activity: Activity, private val step: () -> Unit) {
+    /** What was given to Android to call, while it is with it. It is of a kind that Android has since its version 13. */
+    private var given: Any? = null
+
+    /** Has Back come here, or leave the app as it does by itself. */
+    fun take(wanted: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || wanted == (given != null)) return
+        val dispatcher = activity.onBackInvokedDispatcher
+        if (wanted) {
+            val call = OnBackInvokedCallback { step() }
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, call)
+            given = call
+        } else {
+            (given as? OnBackInvokedCallback)?.let(dispatcher::unregisterOnBackInvokedCallback)
+            given = null
+        }
+    }
+}

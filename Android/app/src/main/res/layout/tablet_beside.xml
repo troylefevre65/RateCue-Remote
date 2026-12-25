@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  A tablet's window that is wider than it is high: the library at the left, on a panel of its own,
+  and Now Playing at the right, under the line with the state of the connection. The panel's width
+  is given by Arrangement.kt in the core module and set by the code. The ground behind both is Now
+  Playing's, and takes its color from the picture.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:fitsSystemWindows="true"
+    android:orientation="horizontal">
+
+    <org.ratecue.remote.Side
+        android:id="@+id/tablet_library"
+        android:layout_width="360dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_panel" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <include layout="@layout/tablet_top" />
+
+        <org.ratecue.remote.Side
+            android:id="@+id/tablet_playing"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </LinearLayout>
+</LinearLayout>

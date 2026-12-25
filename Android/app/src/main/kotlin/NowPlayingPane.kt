@@ -55,49 +55,54 @@ import org.ratecue.remote.core.TransportAction
  * helper to add the track that plays to it. That is the second thing the app changes in the
  * listener's library. The list is of the track it was opened for, and goes when that track does.
  *
- * It is the screen the app starts on, with the library to its left. It also comes over an album
- * or one of the library's lists when the bar at their foot is tapped, and its way back then leads
- * to that screen, which is as the listener left it.
+ * With `beside` it stands beside the library in a tablet's window, which has a line over the two
+ * with the state of the connection and the way to Settings. What is becoming of a choice is then
+ * said beside it, where the choice was made. `behind` is the view whose ground takes the
+ * picture's color: the pane's own, or the whole of that window.
  */
-class NowPlayingActivity : Activity(), Controller.Watcher {
-    private lateinit var link: TextView
-    private lateinit var library: View
-    private lateinit var said: TextView
-    private lateinit var choice: TextView
-    private lateinit var playing: View
-    private lateinit var unpaired: View
-    private lateinit var unpairedTitle: TextView
-    private lateinit var unpairedText: TextView
-    private lateinit var pair: Button
-    private lateinit var artwork: ImageView
-    private lateinit var nothing: TextView
-    private lateinit var title: TextView
-    private lateinit var byline: TextView
-    private lateinit var position: SeekBar
-    private lateinit var elapsed: TextView
-    private lateinit var length: TextView
-    private lateinit var back: ImageButton
-    private lateinit var play: ImageButton
-    private lateinit var next: ImageButton
-    private lateinit var shuffleMark: ImageButton
-    private lateinit var repeatMark: ImageButton
-    private lateinit var transport: View
-    private lateinit var accessories: View
-    private lateinit var star: ImageButton
-    private lateinit var starWords: TextView
-    private lateinit var add: ImageButton
-    private lateinit var addWords: TextView
-    private lateinit var format: TextView
-    private lateinit var formatDetails: View
-    private lateinit var formatCertainty: TextView
-    private lateinit var formatNext: TextView
-    private lateinit var formatDevice: TextView
-    private lateinit var notices: LinearLayout
+class NowPlayingPane(
+    activity: Activity,
+    root: View,
+    moves: Moves,
+    private val beside: Boolean = false,
+    private val behind: View = root,
+    saved: Bundle? = null,
+) : Pane(activity, root) {
+    private val link: TextView = findViewById(R.id.link)
+    private val library: View = findViewById(R.id.library)
+    private val said: TextView = findViewById(R.id.said)
+    private val choice: TextView = findViewById(R.id.choice)
+    private val playing: View = findViewById(R.id.playing)
+    private val unpaired: View = findViewById(R.id.unpaired)
+    private val unpairedTitle: TextView = findViewById(R.id.unpaired_title)
+    private val unpairedText: TextView = findViewById(R.id.unpaired_text)
+    private val pair: Button = findViewById(R.id.pair)
+    private val artwork: ImageView = findViewById(R.id.artwork)
+    private val nothing: TextView = findViewById(R.id.nothing)
+    private val title: TextView = findViewById(R.id.title)
+    private val byline: TextView = findViewById(R.id.byline)
+    private val position: SeekBar = findViewById(R.id.position)
+    private val elapsed: TextView = findViewById(R.id.elapsed)
+    private val length: TextView = findViewById(R.id.length)
+    private val back: ImageButton = findViewById(R.id.back)
+    private val play: ImageButton = findViewById(R.id.play)
+    private val next: ImageButton = findViewById(R.id.next)
+    private val shuffleMark: ImageButton = findViewById(R.id.shuffle)
+    private val repeatMark: ImageButton = findViewById(R.id.repeat)
+    private val transport: View = findViewById(R.id.transport)
+    private val accessories: View = findViewById(R.id.accessories)
+    private val star: ImageButton = findViewById(R.id.star)
+    private val starWords: TextView = findViewById(R.id.star_words)
+    private val add: ImageButton = findViewById(R.id.add)
+    private val addWords: TextView = findViewById(R.id.add_words)
+    private val format: TextView = findViewById(R.id.format)
+    private val formatDetails: View = findViewById(R.id.format_details)
+    private val formatCertainty: TextView = findViewById(R.id.format_certainty)
+    private val formatNext: TextView = findViewById(R.id.format_next)
+    private val formatDevice: TextView = findViewById(R.id.format_device)
+    private val notices: LinearLayout = findViewById(R.id.notices)
 
-    private var light = false
-
-    /** True when this screen came over an album or a list, which is under it still. */
-    private var over = false
+    private val light = controller.options.light
     private var dragging = false
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
@@ -127,63 +132,20 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private var groundWanted: Int? = null
     private var grounding: ValueAnimator? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        dress()
-        light = controller.options.light
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.now_playing)
-        over = intent.getBooleanExtra(OVER, false)
+    override val name: Int get() = R.string.now_playing
 
-        link = findViewById(R.id.link)
-        library = findViewById(R.id.library)
-        said = findViewById(R.id.said)
-        choice = findViewById(R.id.choice)
-        playing = findViewById(R.id.playing)
-        unpaired = findViewById(R.id.unpaired)
-        unpairedTitle = findViewById(R.id.unpaired_title)
-        unpairedText = findViewById(R.id.unpaired_text)
-        pair = findViewById(R.id.pair)
-        artwork = findViewById(R.id.artwork)
-        nothing = findViewById(R.id.nothing)
-        title = findViewById(R.id.title)
-        byline = findViewById(R.id.byline)
-        position = findViewById(R.id.position)
-        elapsed = findViewById(R.id.elapsed)
-        length = findViewById(R.id.length)
-        back = findViewById(R.id.back)
-        play = findViewById(R.id.play)
-        next = findViewById(R.id.next)
-        format = findViewById(R.id.format)
-        formatDetails = findViewById(R.id.format_details)
-        formatCertainty = findViewById(R.id.format_certainty)
-        formatNext = findViewById(R.id.format_next)
-        formatDevice = findViewById(R.id.format_device)
-        notices = findViewById(R.id.notices)
-        shuffleMark = findViewById(R.id.shuffle)
-        repeatMark = findViewById(R.id.repeat)
-        transport = findViewById(R.id.transport)
-        accessories = findViewById(R.id.accessories)
-        star = findViewById(R.id.star)
-        starWords = findViewById(R.id.star_words)
-        add = findViewById(R.id.add)
-        addWords = findViewById(R.id.add_words)
-        findViewById<View>(R.id.screen).background = ground
+    init {
+        behind.background = ground
         paint(color(R.attr.remoteBackground))
+        if (beside) findViewById<View>(R.id.top).visibility = View.GONE
 
-        findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        findViewById<View>(R.id.settings).setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
         // The library is to the left of Now Playing: the way to it is a way back.
-        library.setOnClickListener {
-            if (over) {
-                finish()
-            } else {
-                startActivity(Intent(this, LibraryActivity::class.java))
-                slide(toTheRight = false)
-            }
-        }
+        library.setOnClickListener { moves.toLibrary() }
         // What is said of a choice that has ended is put away with a tap.
         choice.setOnClickListener { controller.putAway() }
-        pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
-        detailsAsked = savedInstanceState?.getBoolean(DETAILS) == true
+        pair.setOnClickListener { activity.startActivity(Intent(activity, PairActivity::class.java)) }
+        detailsAsked = saved?.getBoolean(DETAILS) == true
         // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
         val showOrHide = View.OnClickListener {
             detailsAsked = !detailsAsked
@@ -199,8 +161,13 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
         (artwork as? ArtworkView)?.onSwept = ::swept
+        // The picture is asked for as large as it is drawn. Its frame has the room for it, also before it
+        // comes. With no track the words under it are gone, and the frame has more than a picture gets.
+        (artwork.parent as View).addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            if (title.visibility == View.VISIBLE) controller.pictureHasRoom(minOf(right - left, bottom - top))
+        }
         // A tap on the picture changes what the foot of the screen offers, and another changes it back.
-        accessoriesAsked = savedInstanceState?.getBoolean(ACCESSORIES) == true
+        accessoriesAsked = saved?.getBoolean(ACCESSORIES) == true
         artwork.setOnClickListener {
             accessoriesAsked = !accessoriesAsked
             // The playlists a track can be added to are asked for as the functions come, and not at every state.
@@ -236,44 +203,26 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         })
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(DETAILS, detailsAsked)
-        outState.putBoolean(ACCESSORIES, accessoriesAsked)
+    override fun save(state: Bundle) {
+        state.putBoolean(DETAILS, detailsAsked)
+        state.putBoolean(ACCESSORIES, accessoriesAsked)
     }
 
-    override fun onStart() {
-        super.onStart()
-        dress()
-        controller.watch(this)
-        controller.shown()
-        if (light != controller.options.light) {
-            // The look was changed in Settings: the screen is made again in the new one.
-            recreate()
-            return
-        }
-        changed()
+    override fun shown() {
+        // The bar over the window may have had another screen's color since.
+        paint(groundShown)
     }
 
-    override fun onStop() {
-        super.onStop()
+    override fun hidden() {
         ticking?.cancel()
         ticking = null
         // The ground is left at the color it was on its way to, and not part of the way there.
         grounding?.end()
         // The transport is what the screen has when it is come back to: after another screen, and
         // after the phone has slept. A phone that is turned keeps what it had.
-        if (!isChangingConfigurations) accessoriesAsked = false
+        if (!activity.isChangingConfigurations) accessoriesAsked = false
         // A playlist chosen behind another screen, or on a phone that sleeps, would be chosen unseen.
         closeAdding()
-        controller.unwatch(this)
-        controller.hidden()
-    }
-
-    /** What Now Playing came over is to its left. The screen the app starts on leaves as any app does. */
-    override fun finish() {
-        super.finish()
-        if (over) slide(toTheRight = false)
     }
 
     override fun changed() {
@@ -289,7 +238,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
         // What was chosen in the library, and what the helper says is becoming of it.
         val progress = controller.progress
-        val chosen = progress?.let { getString(R.string.choice_line, it.title, it.words) }
+        val chosen = progress?.let { context.getString(R.string.choice_line, it.title, it.words) }
         if (chosen != choice.text?.toString()) choice.text = chosen
         choice.setTextColor(
             color(
@@ -300,7 +249,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
                 },
             ),
         )
-        choice.visibility = if (progress == null) View.GONE else View.VISIBLE
+        choice.visibility = if (progress == null || beside) View.GONE else View.VISIBLE
         // With no helper there is nothing to choose from.
         library.visibility = if (paired == null || link == Link.Removed) View.INVISIBLE else View.VISIBLE
 
@@ -355,7 +304,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         }
         val isPlaying = state?.music?.player == Player.Playing
         play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
-        play.contentDescription = getString(if (isPlaying) R.string.pause else R.string.play)
+        play.contentDescription = context.getString(if (isPlaying) R.string.pause else R.string.play)
         modes(state, canAct)
         accessories(state, canAct)
 
@@ -386,11 +335,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         }
         val pictured = when (picture) {
             null -> null
-            is Bitmap -> getString(R.string.artwork)
-            else -> getString(R.string.artwork_none)
+            is Bitmap -> context.getString(R.string.artwork)
+            else -> context.getString(R.string.artwork_none)
         }
         artwork.contentDescription = pictured?.let {
-            getString(if (accessoriesShown) R.string.artwork_tap_for_controls else R.string.artwork_tap_for_more, it)
+            context.getString(if (accessoriesShown) R.string.artwork_tap_for_controls else R.string.artwork_tap_for_more, it)
         }
         // The picture draws back a little while its track does not play.
         val drawnBack = track != null && !isPlaying
@@ -415,12 +364,12 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private fun modes(state: RemoteState?, canAct: Boolean) {
         val shuffled = state?.music?.shuffle
         mode(shuffleMark, said = shuffled != null, on = shuffled == true, canAct = canAct)
-        shuffleMark.contentDescription = getString(if (shuffled == true) R.string.shuffle_on else R.string.shuffle_off)
+        shuffleMark.contentDescription = context.getString(if (shuffled == true) R.string.shuffle_on else R.string.shuffle_off)
 
         val repeats = state?.music?.repeat
         mode(repeatMark, said = repeats != null, on = repeats == MusicRepeat.All || repeats == MusicRepeat.One, canAct = canAct)
         repeatMark.setImageResource(if (repeats == MusicRepeat.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
-        repeatMark.contentDescription = getString(
+        repeatMark.contentDescription = context.getString(
             when (repeats) {
                 MusicRepeat.All -> R.string.repeat_all
                 MusicRepeat.One -> R.string.repeat_one
@@ -460,7 +409,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         star.visibility = if (favorite == null) View.GONE else View.VISIBLE
         star.setImageResource(if (favorite == true) R.drawable.ic_star else R.drawable.ic_star_outline)
         star.imageTintList = ColorStateList.valueOf(color(if (favorite == true) R.attr.remoteAccent else R.attr.remoteTextDim))
-        star.contentDescription = getString(if (favorite == true) R.string.star_on else R.string.star_off)
+        star.contentDescription = context.getString(if (favorite == true) R.string.star_on else R.string.star_off)
         // The helper is told which track by the name of its picture, so a track with no such name cannot be marked.
         val canMark = canAct && !asked && track?.artwork != null
         star.isEnabled = canMark
@@ -486,10 +435,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         add.isEnabled = canAdd
         add.alpha = if (canAdd) 1f else 0.35f
         addWords.text = when {
-            addAsked -> getString(R.string.add_words_asked)
-            takers == null -> controller.playlistsSaid ?: getString(R.string.add_words)
+            addAsked -> context.getString(R.string.add_words_asked)
+            takers == null -> controller.playlistsSaid ?: context.getString(R.string.add_words)
             takers.isEmpty() -> Says.NO_PLAYLIST_TAKES
-            else -> getString(R.string.add_words)
+            else -> context.getString(R.string.add_words)
         }
         // The list on offer is of one track. When Music has gone on to another, or to none, it goes.
         if (adding != null && (addingFor != ref || !shown)) closeAdding()
@@ -505,7 +454,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         val ref = track.artwork ?: return
         val takers = controller.takers?.takeIf { it.isNotEmpty() } ?: return
         closeAdding()
-        val builder = AlertDialog.Builder(this)
+        val builder = AlertDialog.Builder(activity)
         // Each playlist by its name, and under it how many tracks it has.
         val rows = object : ArrayAdapter<Entry>(builder.context, android.R.layout.simple_list_item_2, android.R.id.text1, takers) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
@@ -517,7 +466,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             }
         }
         val dialog = builder
-            .setTitle(getString(R.string.add_title, track.title))
+            .setTitle(context.getString(R.string.add_title, track.title))
             .setAdapter(rows) { _, at -> controller.addToPlaylist(ref, takers[at]) }
             .setNegativeButton(R.string.cancel, null)
             .create()
@@ -598,7 +547,7 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         groundShown = top
         val plain = color(R.attr.remoteBackground)
         ground.colors = intArrayOf(top, Backdrop.between(top, plain, 0.5), plain, plain)
-        window.statusBarColor = top
+        activity.window.statusBarColor = top
     }
 
     /**
@@ -623,11 +572,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             formatNext.visibility = View.GONE
             formatDevice.visibility = View.GONE
             formatDetails.visibility = View.VISIBLE
-            format.contentDescription = spoken(getString(R.string.format_spoken, getString(R.string.format_none)), why)
+            format.contentDescription = spoken(context.getString(R.string.format_spoken, context.getString(R.string.format_none)), why)
             return
         }
         val text = given.text
-        format.text = text ?: getString(R.string.format_dash)
+        format.text = text ?: context.getString(R.string.format_dash)
         format.setTextColor(
             color(
                 when {
@@ -645,16 +594,16 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
         // What Music has prepared, marked as that and not as what is playing.
         val next = state.next?.let(FormatWords::upNext)
-        formatNext.text = next?.let { getString(R.string.format_next, it) }
+        formatNext.text = next?.let { context.getString(R.string.format_next, it) }
         formatNext.visibility = if (next == null) View.GONE else View.VISIBLE
         val device = state.device?.let(FormatWords::device)
-        formatDevice.text = device?.let { getString(R.string.format_device, it) }
+        formatDevice.text = device?.let { context.getString(R.string.format_device, it) }
         formatDevice.visibility = if (device == null) View.GONE else View.VISIBLE
         val more = !certainty.isNullOrBlank() || next != null || device != null
         formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
-        val said = if (text == null) getString(R.string.format_none) else getString(R.string.format_spoken, text)
+        val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
         format.contentDescription = spoken(said, certainty, formatNext.text?.toString(), formatDevice.text?.toString())
     }
 
@@ -669,14 +618,14 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         shownNotices = words
         notices.removeAllViews()
         for ((notice, text) in wanted) {
-            val row = LayoutInflater.from(this).inflate(R.layout.notice, notices, false)
+            val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false)
             row.findViewById<TextView>(R.id.notice_text).text = text
             if (Says.isAboutVolume(notice)) {
                 // The one volume the app sets is 100%, and it asks first: the system may then play louder.
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
                 action.setOnClickListener {
-                    AlertDialog.Builder(this)
+                    AlertDialog.Builder(activity)
                         .setTitle(R.string.full_volume_title)
                         .setMessage(Says.BEFORE_FULL_VOLUME)
                         .setNegativeButton(R.string.cancel, null)
@@ -716,29 +665,26 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
     }
 
-    companion object {
-        /** The extra that says this Now Playing came over an album or a list, and leads back to it. */
-        const val OVER = "over"
-
-        private const val DETAILS = "details"
-        private const val ACCESSORIES = "accessories"
+    private companion object {
+        const val DETAILS = "details"
+        const val ACCESSORIES = "accessories"
 
         /** How long the transport or the accessory functions take to come into the other's place. */
-        private const val SWAP_TAKES = 160L
-        private const val POSITION_STEPS = 1_000
-        private const val TICK_EVERY = 500L
+        const val SWAP_TAKES = 160L
+        const val POSITION_STEPS = 1_000
+        const val TICK_EVERY = 500L
 
         /** The size of the picture while its track does not play, against its size while it does. */
-        private const val DRAWN_BACK = 0.86f
-        private const val DRAW_BACK_TAKES = 220L
+        const val DRAWN_BACK = 0.86f
+        const val DRAW_BACK_TAKES = 220L
 
         /** How far a swept picture gives way, in dp, how faint it goes, and how long each way takes. */
-        private const val SWEPT_BY = 36
-        private const val SWEPT_FADES_TO = 0.4f
-        private const val SWEEP_TAKES = 140L
+        const val SWEPT_BY = 36
+        const val SWEPT_FADES_TO = 0.4f
+        const val SWEEP_TAKES = 140L
 
         /** How long the ground takes to come to a new picture's color, and how many points across and down the color is taken from. */
-        private const val BACKDROP_TAKES = 450L
-        private const val SAMPLES = 12
+        const val BACKDROP_TAKES = 450L
+        const val SAMPLES = 12
     }
 }

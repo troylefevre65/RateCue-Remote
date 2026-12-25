@@ -36,7 +36,7 @@ class KeptPicture(val helper: String, val ref: String, val words: Int, val mark:
     }
 
     companion object {
-        /** The largest file that is read. A picture as the helper sends it is a tenth of this at most. */
+        /** The largest file that is read. The heaviest cover met at the largest size the helper gives was a fifth of this. */
         const val MOST = 4 * 1024 * 1024
 
         private const val FORMAT = 1

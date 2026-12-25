@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.TextureView
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -73,7 +74,9 @@ class PairActivity : Activity(), Controller.Watcher {
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.pair)
+        // A large tablet on its side has the height for the camera's picture under the words, as a phone held upright has.
+        val views = if (onTablet) layoutInflater.cloneInContext(roomed(windowRoom)) else layoutInflater
+        setContentView(views.inflate(R.layout.pair, findViewById<ViewGroup>(android.R.id.content), false))
         status = findViewById(R.id.status)
         choose = findViewById(R.id.choose)
         scanning = findViewById(R.id.scanning)

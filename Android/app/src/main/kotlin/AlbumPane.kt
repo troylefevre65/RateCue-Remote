@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.view.View
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.ListView
+import android.widget.TextView
+import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.Says
+import org.ratecue.remote.core.Wire
+
+/**
+ * An album from Apple Music's catalog: its names, its tracks in order, and the ways to play it.
+ * The button plays it from its first track, and a tap on a track plays the album from that track.
+ * The helper does that one skip at a time, and the bar at the foot says each stage as it happens.
+ * The mark at the end of a track's line, or a press held on the line, offers to play that track
+ * next instead: by itself, after the track that plays.
+ *
+ * The album and its tracks are the [Controller]'s. This screen shows the one that was open as it
+ * was made.
+ *
+ * With `beside` it is on the library's side of a tablet's window, with Now Playing beside it.
+ */
+class AlbumPane(activity: Activity, root: View, private val moves: Moves, private val beside: Boolean = false) : Pane(activity, root) {
+    private val link: TextView = findViewById(R.id.link)
+
+    /** The cover is cut to the round corners of its place. */
+    private val cover: ImageView = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
+    private val title: TextView = findViewById(R.id.album_title)
+    private val artist: TextView = findViewById(R.id.album_artist)
+    private val play: Button = findViewById(R.id.play_album)
+    private val more: Button = findViewById(R.id.more)
+    private val status: TextView = findViewById(R.id.status)
+    private val list: ListView = findViewById(R.id.list)
+    private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
+    private val ways = SongChoices(activity)
+    private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
+    private val opened: Controller.Opened? = controller.album
+
+    override val name: Int get() = R.string.album_title
+
+    // Put away, or never there: the app was started afresh behind this screen.
+    override val stands: Boolean get() = opened != null && controller.album === opened
+
+    init {
+        list.adapter = adapter
+        // The line keeps its room, as in the library's lists.
+        if (beside) link.visibility = View.INVISIBLE
+
+        findViewById<View>(R.id.back).setOnClickListener { moves.back() }
+        play.setOnClickListener { opened?.listing?.let(controller::play) }
+        more.setOnClickListener {
+            // An album names its artist and gives no reference for one. The artist is searched for by name, and opens on its albums.
+            val by = opened?.let { it.listing?.artist ?: it.entry.artist }.orEmpty()
+            if (by.isNotBlank()) {
+                controller.albumsBy(by)
+                moves.toSearch()
+            }
+        }
+        list.setOnItemClickListener { _, _, position, _ -> adapter.getItem(position)?.let(controller::play) }
+        // A press held on a track offers the ways to play it, as the mark at its end does.
+        list.setOnItemLongClickListener { _, _, position, _ -> adapter.getItem(position)?.let(ways::offer) == true }
+        // Where the tracks did not come, a tap on what says so asks for them again.
+        status.setOnClickListener { controller.listAgain() }
+    }
+
+    override fun shown() = controller.albumShown()
+
+    override fun hidden() {
+        controller.choosingHidden()
+        ways.close()
+    }
+
+    override fun closed() {
+        opened?.let(controller::close)
+    }
+
+    override fun changed() {
+        val controller = controller
+        val paired = controller.pairing
+        val opened = opened
+        if (paired == null || controller.link == Link.Removed || opened == null || !stands) {
+            // No helper, or no album. There is nothing to show.
+            moves.back()
+            return
+        }
+        link.text = Says.link(controller.link, paired.helper)
+        link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
+
+        val listing = opened.listing
+        val by = listing?.artist ?: opened.entry.artist
+        title.text = listing?.title ?: opened.entry.title
+        // An album of Apple Music's names its cover, from a helper that names covers: the line it was opened from, and then the
+        // album itself. It is asked for in the size it is shown at, in hundreds of pixels, and the line's picture stands in until it comes.
+        val named = listing?.artwork ?: opened.entry.artwork
+        cover.visibility = if (named == null) View.GONE else View.VISIBLE
+        val side = cover.layoutParams.width
+        controller.covers.show(cover, named, Wire.artworkSize(side))
+        artist.text = by
+        artist.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
+        more.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
+        val playable = listing != null && listing.tracks.any { it.streamable }
+        play.isEnabled = playable
+        play.alpha = if (playable) 1f else 0.4f
+
+        val words = opened.said ?: if (opened.asking && listing == null) Says.ASKING else null
+        status.text = words.orEmpty()
+        status.setTextColor(color(if (opened.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
+        status.isClickable = opened.failed
+
+        adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true)
+        bar.show(controller)
+    }
+}

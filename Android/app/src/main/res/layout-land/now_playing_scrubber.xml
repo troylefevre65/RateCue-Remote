@@ -21,7 +21,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="-6dp"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
         <TextView
             android:id="@+id/elapsed"
@@ -30,7 +32,7 @@
             android:layout_weight="1"
             android:importantForAccessibility="no"
             android:textColor="?attr/remoteTextDim"
-            android:textSize="13sp" />
+            android:textSize="@dimen/track_times" />
 
         <TextView
             android:id="@+id/length"
@@ -38,6 +40,6 @@
             android:layout_height="wrap_content"
             android:importantForAccessibility="no"
             android:textColor="?attr/remoteTextDim"
-            android:textSize="13sp" />
+            android:textSize="@dimen/track_times" />
     </LinearLayout>
 </merge>
