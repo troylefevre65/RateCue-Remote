@@ -1466,9 +1466,11 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 
 So the helper stays on Music's list until Music has let it in with the key. When its announcement goes, for whatever reason, it goes 5 seconds after Music last asked for the key at the soonest, 2 seconds after a key or a mouse button last went down at the Mac, which macOS tells every program, and not while Music shows an alert. The wait for the keyboard and the mouse ends after a minute, since somebody may be writing for an hour. The Hi-Fi Mac's session proposed it for the two cases in which no key was given: a time that runs out, and an end that a remote asks for. The app asks for no such end since that afternoon. A helper that is itself stopped while a pairing is open is not held to it: its announcement goes with it.
 
+**Music never lists the helper twice.** An ended pairing can stand in Music's sidebar a while longer by that rule. One that is opened again in that time is the same row, and takes the new digits. The PC's session saw what would have come otherwise, most likely after five wrong tries: two rows of the same name, and the older one refusing the right digits.
+
 **Seen at the Hi-Fi Mac that afternoon,** by its session, in Music's log: a track of Apple Music that the owner put next from the phone at 2:47 PM was in Music's order 0.6 seconds after Play Next was pressed. It was the next one at once, and it played at 2:50 with its own album's cover. Music there looked up a remote announced to its own Mac alone within a second.
 
-**Checked:** the helper's 433 tests, 40 of them new, against stand-ins for the service and for the person at the Mac. The announcement was tried at the development Mac as a kind that Music does not look for, and was found on that Mac alone.
+**Checked:** the helper's 434 tests, 41 of them new, against stand-ins for the service and for the person at the Mac. The announcement was tried at the development Mac as a kind that Music does not look for, and was found on that Mac alone.
 
 **Not seen when this was written:** the helper made one of Music's remotes, Music's own list, how it names its parts, how soon a track put next is in it, the list with Music paused and with nothing playing, and whether Music still knows the helper after it is quit and opened. The trial at the Hi-Fi Mac waits for the passcode, which the owner types.
 

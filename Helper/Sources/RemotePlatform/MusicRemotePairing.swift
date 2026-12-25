@@ -29,7 +29,7 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         case notOpened(String)
     }
 
-    public let passcode: String
+    public var passcode: String { queue.sync { digits } }
     public let name: String
     /// How many wrong tries end the pairing.
     public static let mostTries = 5
@@ -40,9 +40,14 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     let sign: String
     private let keep: (MusicRemoteKey) throws -> Void
     private let queue = DispatchQueue(label: "org.ratecue.remote.music-pairing")
+    // From here on owned by the queue.
+    private var digits: String
     private var listener: NWListener?
     private var announced: (service: DNSServiceRef, word: Word)?
     private var wrongTries = 0
+    /// How often it was opened and taken back. What one of them left to be done later is not done
+    /// once there was another.
+    private var turns = 0
     /// When Music last asked for the key, with whatever digits. Nil until it has.
     private var askedAt: Double?
     /// When the announcement goes, once it is to go. In seconds.
@@ -81,10 +86,18 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public init(name: String = "RateCue Remote", keep: @escaping (MusicRemoteKey) throws -> Void = { try $0.write() }) throws {
         self.name = name
         self.keep = keep
-        passcode = String(format: "%04d", Int.random(in: 0...9_999))
+        digits = Self.newDigits()
         sign = String(try HelperFile.newToken().prefix(16)).uppercased()
         guard let key = MusicRemoteKey(pairingGuid: String(try HelperFile.newToken().prefix(16))) else { throw Failure.notOpened("no key could be made") }
         self.key = key
+    }
+
+    /// Four digits, and others than the ones given.
+    private static func newDigits(otherThan last: String = "") -> String {
+        while true {
+            let digits = String(format: "%04d", Int.random(in: 0...9_999))
+            if digits != last { return digits }
+        }
     }
 
     /// The mark Music makes of the digits that were typed: the MD5 of the announcement's sign and
@@ -99,7 +112,7 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     private func isRight(_ path: String) -> Bool {
         guard let parts = URLComponents(string: path), parts.path == "/pair",
               let given = parts.queryItems?.first(where: { $0.name == "pairingcode" })?.value else { return false }
-        return given.uppercased() == Self.mark(sign: sign, digits: passcode)
+        return given.uppercased() == Self.mark(sign: sign, digits: digits)
     }
 
     /// What gives Music the key.
@@ -111,9 +124,18 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
 
     /// Listens for Music and announces the helper as `kind`. The tests announce nothing, or a kind
     /// Music does not look for, and leave the Music on this Mac alone. The port is what was listened on.
+    ///
+    /// One that was taken back and still stands in Music's sidebar goes on standing there, and takes
+    /// the new digits.
     @discardableResult
     func open(as kind: String?, ended: @escaping (Bool) -> Void) throws -> UInt16 {
-        queue.sync { self.ended = ended }
+        let standing = queue.sync { () -> UInt16? in
+            turns += 1
+            wrongTries = 0
+            self.ended = ended
+            return listener?.port?.rawValue
+        }
+        if let standing { return standing }
         let parameters = NWParameters.tcp
         // Both of the loopback's addresses reach it, since Music takes either, and no other does.
         parameters.requiredInterfaceType = .loopback
@@ -131,12 +153,16 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
             listener.cancel()
             throw Failure.notOpened("no port could be listened on")
         }
-        self.listener = listener
+        queue.sync { self.listener = listener }
         if let kind {
             do {
                 try announce(as: kind, port: port)
             } catch {
-                close()
+                // Music has not seen it, so it goes at once.
+                queue.sync {
+                    self.ended = nil
+                    takeBack()
+                }
                 throw error
             }
         }
@@ -146,20 +172,29 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public func close() {
         queue.sync {
             ended = nil
-            leave(within: Clocks.continuous() + leaving.within)
+            digits = Self.newDigits(otherThan: digits)
+            turns += 1
+            leave(turns, within: Clocks.continuous() + leaving.within)
         }
     }
 
-    /// Takes the announcement back as soon as Music can bear it. On the queue.
-    private func leave(within latest: Double) {
+    /// Takes the announcement back as soon as Music can bear it, unless it was opened again before
+    /// that. On the queue.
+    private func leave(_ turn: Int, within latest: Double) {
+        guard turn == turns else { return }
         let now = Clocks.continuous()
         let asked = askedAt.map { $0 + leaving.afterAQuestion - now } ?? 0
         let pressed = min(leaving.afterAPress - secondsSincePress(), latest - now)
         let wait = max(asked, pressed, musicShowsAnAlert() ? leaving.afterAPress : 0)
         guard wait <= 0 else {
             // Held until then, since whoever closed it has no more use for it.
-            return queue.asyncAfter(deadline: .now() + wait) { self.leave(within: latest) }
+            return queue.asyncAfter(deadline: .now() + wait) { self.leave(turn, within: latest) }
         }
+        takeBack()
+    }
+
+    /// On the queue.
+    private func takeBack() {
         if let announced { DNSServiceRefDeallocate(announced.service) }
         announced = nil
         listener?.cancel()
