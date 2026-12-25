@@ -167,7 +167,18 @@ class PlayTests {
         assertTrue(15_000 < PlayWatch.QUIET_FOR)
         assertEquals("Starting…", shown().words)
         val words = "Music goes on with what it was playing. It does that when the station chosen is on already."
-        watch.event(PlayEvent(8, PlayStage.Failed, reason = Errors.PLAY_FAILED, message = words, playingInstead = PlayEvent.Left("So What", "Kind of Blue")))
+        // Nothing went wrong then, and it is not said as a warning. Its two sentences stay as long as one does.
+        watch.event(PlayEvent(8, PlayStage.Failed, reason = Errors.MUSIC_WENT_ON, message = words, playingInstead = PlayEvent.Left("So What", "Kind of Blue")))
+        assertEquals(PlayWatch.Progress("Brubeck and Others", words, failed = false, underWay = false), shown())
+        timer.pass(PlayWatch.FAILURE_STAYS - 1)
+        assertNotNull(watch.progress)
+        timer.pass(1)
+        assertNull(watch.progress)
+
+        // Helper 0.3.5, the first with stations, gives it the reason of every other failure, and the app can only say it as one.
+        chosen("Brubeck and Others", 9)
+        watch.event(PlayEvent(9, PlayStage.Starting))
+        watch.event(PlayEvent(9, PlayStage.Failed, reason = Errors.PLAY_FAILED, message = words, playingInstead = PlayEvent.Left("So What", "Kind of Blue")))
         assertEquals(PlayWatch.Progress("Brubeck and Others", words, failed = true, underWay = false), shown())
     }
 

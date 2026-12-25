@@ -1900,15 +1900,23 @@ class LinkTests {
         // The log does not say which: a listener's own station stands for the listener.
         assertFalse(said.any { "ra." in it || kept.title in it })
 
-        // For the station that is on already Music starts nothing anew. The helper waits for a change, and then says so in its own words.
+        // For the station that is on already Music starts nothing anew. The helper waits for a change, and then says so in its own words,
+        // with a reason of its own, since nothing went wrong.
         helper.stationWait = 300
         val again = remote.play(station)
         assertEquals(listOf(PlayStage.Starting, PlayStage.Failed), again.map { it.stage })
         val failed = again.last()
-        assertEquals(Errors.PLAY_FAILED, failed.reason)
+        assertEquals(Errors.MUSIC_WENT_ON, failed.reason)
         assertEquals("Music goes on with what it was playing. It does that when the station chosen is on already.", failed.message)
         assertEquals("Kind of Blue", failed.playingInstead?.album)
         assertEquals(Player.Playing, remote.state?.music?.player)
+
+        // Helper 0.3.5, the first with stations, says the same words with the reason of every other failure.
+        helper.saysMusicWentOn = false
+        val asFailure = remote.play(station).last()
+        assertEquals(listOf(PlayStage.Failed, Errors.PLAY_FAILED, StandInHelper.STATION_IS_ON), listOf(asFailure.stage, asFailure.reason, asFailure.message))
+        assertEquals(Player.Playing, remote.state?.music?.player)
+        helper.saysMusicWentOn = true
 
         // Another station takes its place, and so does the first one after that.
         val other = assertNotNull(home.sections[4].lines[0].item)

@@ -526,7 +526,7 @@ class FixtureTests {
         // A station that was on already: Music goes on with it, and the helper says so and names what plays.
         val stationOn = assertIs<Incoming.Play>(event("playFailedStationIsOn", events)).event
         assertEquals(PlayStage.Failed, stationOn.stage)
-        assertEquals(Errors.PLAY_FAILED, stationOn.reason)
+        assertEquals(Errors.MUSIC_WENT_ON, stationOn.reason)
         assertEquals(PlayEvent.Left("So What", "Kind of Blue"), stationOn.playingInstead)
         assertEquals("Music goes on with what it was playing. It does that when the station chosen is on already.", Says.stage(stationOn))
         assertTrue(stationOn.ends)

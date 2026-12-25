@@ -355,6 +355,9 @@ object Errors {
     const val NOT_ADDED = "notAdded"
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
+
+    /** For a station: Music was handed its link and goes on with what it was playing, as it does when that station is on already. It is the `reason` of a `failed` stage, and no fault of anybody's. Helper 0.3.5 says `playFailed` there. */
+    const val MUSIC_WENT_ON = "musicWentOn"
     const val VOLUME_LOCKED = "volumeLocked"
     const val TOO_MANY_HANDSETS = "tooManyHandsets"
 

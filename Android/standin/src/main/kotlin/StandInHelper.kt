@@ -213,6 +213,14 @@ class StandInHelper(
     @Volatile
     var stationWait = 15_000L
 
+    /**
+     * False to answer as helper 0.3.5, the first with stations, which ends a tap on the station
+     * that is on already with `playFailed`, as it ends every other failure. Since 0.3.6 that
+     * ending has the reason `musicWentOn`.
+     */
+    @Volatile
+    var saysMusicWentOn = true
+
     /** What the check for updates finds, or why it finds nothing. */
     enum class Updates {
         /** The helper that answers is the newest released, and no app is released. */
@@ -1585,7 +1593,7 @@ class StandInHelper(
         endRepeatOfOne()
         if (stationOn == id && world.player == World.Player.Playing && world.song != null) {
             step(running, stationWait) {
-                end(running, World.Refusal("playFailed", STATION_IS_ON), leftOn = world.song, namedInTheWords = false)
+                end(running, World.Refusal(if (saysMusicWentOn) "musicWentOn" else "playFailed", STATION_IS_ON), leftOn = world.song, namedInTheWords = false)
             }
             return@step
         }

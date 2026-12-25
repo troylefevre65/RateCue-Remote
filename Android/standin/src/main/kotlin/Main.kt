@@ -61,15 +61,16 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
                     at it and finds no artists, as one that finds artists and names no covers, as one
                     that names them and has no star, as one with the star and without Add to
                     playlist, as one with that and without the check for updates, as one with the
-                    check and without stations, or as one with everything. The last seven say which
-                    commit they were built from
+                    check and without stations, as one with stations that ends a tap on the one that
+                    is on already as it ends a failure, or as one with everything. The last eight say
+                    which commit they were built from
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
                     helper and no app, a newer helper, a released app, or both. Or why it finds
                     nothing: turned off at the Mac, the place not answering, or asked too often
@@ -429,7 +430,8 @@ private class Console(
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    // The helper since Dec 25, 2026: it plays a station, and gives the stations kept at the Mac before Apple Music's Home.
+                    // Helper 0.3.5, of Dec 25, 2026: it plays a station, and gives the stations kept at the Mac before Apple Music's Home.
+                    // A tap on the station that is on already it ends with the reason of every other failure.
                     "stations" -> {
                         helper.knowsTheLists = true
                         helper.knowsShuffle = true
@@ -441,10 +443,27 @@ private class Console(
                         helper.knowsAdding = true
                         helper.knowsUpdates = true
                         helper.knowsStations = true
+                        helper.saysMusicWentOn = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds, updates or stations.")
+                    // Helper 0.3.6, of later that day: a tap on the station that is on already ends with a reason of its own.
+                    "onalready" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = true
+                        helper.knowsAdding = true
+                        helper.knowsUpdates = true
+                        helper.knowsStations = true
+                        helper.saysMusicWentOn = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds, updates, stations or onalready.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")

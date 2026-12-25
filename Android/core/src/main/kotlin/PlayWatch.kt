@@ -105,12 +105,16 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
     fun event(event: PlayEvent) {
         val choice = current ?: return
         if (choice.next || event.request != request || progress?.underWay != true) return
+        // The station that is on already goes on. Nothing went wrong, and the helper's words say what happened.
+        val wentOn = event.stage == PlayStage.Failed && event.reason == Errors.MUSIC_WENT_ON
         show(
             choice,
             Says.stage(event, choice.shuffled),
-            // Another choice in this one's place is no fault: somebody chose it.
-            failed = event.stage == PlayStage.Failed && event.reason != Errors.REPLACED,
+            // Another choice in this one's place is no fault either: somebody chose it.
+            failed = event.stage == PlayStage.Failed && event.reason != Errors.REPLACED && !wentOn,
             underWay = !event.ends,
+            // Those words are two sentences, and stay as long as a warning does.
+            toRead = wentOn,
         )
     }
 
@@ -126,13 +130,13 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         clear()
     }
 
-    private fun show(choice: Choice, words: String, failed: Boolean, underWay: Boolean) {
+    private fun show(choice: Choice, words: String, failed: Boolean, underWay: Boolean, toRead: Boolean = false) {
         ending?.cancel()
         ending = null
         progress = Progress(choice.title, words, failed, underWay)
         val wait = when {
             underWay -> QUIET_FOR
-            failed -> FAILURE_STAYS
+            failed || toRead -> FAILURE_STAYS
             else -> END_STAYS
         }
         ending = timer.after(wait) {
@@ -164,7 +168,7 @@ class PlayWatch(private val timer: Timer, private val changed: () -> Unit) {
         /** A sequence that has said nothing for this long is taken to have been lost, in milliseconds. */
         const val QUIET_FOR = 45_000L
 
-        /** How long the last stage stays on the screen after a sequence that ended well, and after one that did not. */
+        /** How long the last stage stays on the screen after a sequence that ended well, and after one that did not or whose ending has more to read. */
         const val END_STAYS = 4_000L
         const val FAILURE_STAYS = 15_000L
     }
