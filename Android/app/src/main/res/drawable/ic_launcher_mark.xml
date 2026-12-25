@@ -6,7 +6,8 @@
   RateCue's has a target on a line from the waveform, this one has a dot with two arcs about it,
   and nothing joins the two: the remote reaches the music from across the room. The owner asked on
   Dec 25, 2026 for a mark in the look of RateCue's that is the remote's own. It is drawn here, and
-  the helper's icon is to be made from the same measures.
+  the helper's icon is drawn from the same measures by Packaging/draw-icon.swift. A change to the
+  one is a change to both.
 
   The grid is 72 by 72, which is the part of an icon that a launcher shows, and the mark is 60.3
   wide about the middle line. The bars are 3.4 wide and 2.1 apart, and 6, 15, 26, 38, 26, 15 and 6

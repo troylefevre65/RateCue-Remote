@@ -88,7 +88,6 @@ class TabletPane(
         root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
 
         ahead = saved?.getBoolean(AHEAD) == true
-        over = saved?.getBoolean(OVER) == true
         // What was open before the window was made again is open still.
         put(library())
         var depth = 0
@@ -97,6 +96,8 @@ class TabletPane(
             depth += 1
         }
         if (controller.album != null) put(album())
+        // After Android has ended the app's process nothing is, and Now Playing is over nothing.
+        over = saved?.getBoolean(OVER) == true && trail.size > 1
         giveBack(playing, saved?.getBundle(PLAYING))
         trail.forEachIndexed { at, pane -> giveBack(pane, saved?.getBundle(TRAIL + at)) }
         sides()
