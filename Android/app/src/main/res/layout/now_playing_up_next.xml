@@ -57,7 +57,7 @@
                 android:textSize="@dimen/up_next_title" />
 
             <!-- The screen stays on while they are on it: they are read on the way to the Mac. -->
-            <TextView
+            <org.ratecue.remote.OneLine
                 android:id="@+id/up_next_digits"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -65,6 +65,7 @@
                 android:accessibilityLiveRegion="polite"
                 android:fontFeatureSettings="tnum"
                 android:keepScreenOn="true"
+                android:maxLines="1"
                 android:textColor="?attr/remoteText"
                 android:textSize="@dimen/up_next_digits"
                 android:visibility="gone" />

@@ -33,12 +33,14 @@
     <dimen name="row_title">17sp</dimen>
     <dimen name="row_under">14sp</dimen>
 
-    <!-- A track of Up Next, which is not to be tapped, and the least height the opened list is given. -->
+    <!-- A track of Up Next, which is not to be tapped, the least height the opened list is given, and
+         the width below which its tracks are shown without their lengths. -->
     <dimen name="up_next_row">50dp</dimen>
     <dimen name="up_next_cover">38dp</dimen>
     <dimen name="up_next_title">16sp</dimen>
     <dimen name="up_next_under">13sp</dimen>
     <dimen name="up_next_least">224dp</dimen>
+    <dimen name="up_next_narrow">260dp</dimen>
     <!-- The passcode that is typed in Music at the Mac, to be read from where the phone lies. -->
     <dimen name="up_next_digits">48sp</dimen>
 

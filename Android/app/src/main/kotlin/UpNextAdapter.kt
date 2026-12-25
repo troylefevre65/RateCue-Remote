@@ -31,6 +31,8 @@ class UpNextAdapter(private val context: Context, private val covers: Covers, pr
         val reason: TextView = view.findViewById(R.id.section_reason)
     }
 
+    /** A list narrower than this shows no lengths: they would cut the titles short, and the titles are what it is looked at for. */
+    private val narrow = context.resources.getDimensionPixelSize(R.dimen.up_next_narrow)
     private var rows: List<UpNextRow> = emptyList()
     private var pictured = false
 
@@ -73,6 +75,7 @@ class UpNextAdapter(private val context: Context, private val covers: Covers, pr
         row.under.text = under
         row.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE
         row.beside.text = length
+        row.beside.visibility = if (length.isEmpty() || parent.width in 1 until narrow) View.GONE else View.VISIBLE
         row.picture.visibility = if (pictured) View.VISIBLE else View.GONE
         covers.show(row.picture, if (pictured) cover(line) else null)
         // Read out as one thing.

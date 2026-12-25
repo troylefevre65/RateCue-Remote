@@ -433,8 +433,12 @@ class Controller(private val context: Context) : Session.Listener {
     /** True once this helper has answered for Up Next. One built before it never does, and nothing is said of it then. */
     val upNextKnown: Boolean get() = queue.known
 
-    /** How it stands with the passcode that has Music say what plays next. Null unless Music does not know the helper. */
-    val passcode: PasscodeWatch.Shown? get() = passcodes.shown.takeIf { queue.notPaired }
+    /**
+     * How it stands with the passcode that has Music say what plays next. Null unless Music does not
+     * know the helper. The answer for the list says so, and so do digits that the helper waits for:
+     * after a connection was lost those are known again at once, and that answer comes seconds later.
+     */
+    val passcode: PasscodeWatch.Shown? get() = passcodes.shown.takeIf { queue.notPaired || passcodes.underWay }
 
     /** True while the helper waits for somebody to type digits in Music that this handset shows. */
     val passcodeUnderWay: Boolean get() = passcodes.underWay
