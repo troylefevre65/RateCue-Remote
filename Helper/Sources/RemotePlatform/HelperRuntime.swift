@@ -61,6 +61,11 @@ public final class HelperRuntime: RemoteBackend {
         /// After Music stopped answering when it was asked for a track's picture, how long it is not
         /// asked for that track's again. A handset with no picture goes on asking for minutes.
         public var pictureNotAskedAgainFor = 600.0
+        /// How long the picture Music gave of a track of the library is that track's picture, with
+        /// Music not asked for it again, whichever handset asks and at whatever size. Asking is what
+        /// has stopped Music answering, and with a phone and a tablet connected it was asked twice
+        /// for each such track. A picture the listener changes in Music is had after that long.
+        public var pictureGoodFor = 3_600.0
         /// The longest a request for a picture is kept while its track comes that far. A handset
         /// gives an answer 13 seconds.
         public var pictureKeptFor = 8.0
@@ -173,10 +178,10 @@ public final class HelperRuntime: RemoteBackend {
     /// How far from where it would be, had it played on, a track is found when it was moved along or
     /// stood paused since the last look, in seconds. A look takes a part of a second.
     static let brokenOffBy = 3.0
-    /// The last pictures Music gave of tracks of the library, each under its track and its size. One
-    /// is given where Music is not to be asked, and never in place of asking it.
-    private var musicsPictures: [(key: String, jpeg: Data)] = []
-    static let musicsPicturesKept = 40
+    /// The last pictures Music gave of tracks of the library, each under its track, in the largest
+    /// size a handset can ask for. One is given in place of asking Music for as long as `pictureGoodFor`
+    /// says, and after that where Music is not to be asked.
+    private var musicsPictures = KeptPictures(most: 40, mostBytes: 12 * 1_024 * 1_024)
     /// The track whose picture Music last stopped answering over, and when.
     private var stoppedOver: (databaseID: Int, at: Double)?
 
@@ -199,7 +204,8 @@ public final class HelperRuntime: RemoteBackend {
     static let notFoundKept = 400
     /// Why a cover was last not looked for by its track's words, for the log. On the search queue.
     private var lastNotLookedFor = ""
-    private var fetchedCovers: [(key: String, data: Data)] = []
+    /// One for a line of a list is some 25 KB, and one for a tablet's cover some 300.
+    private var fetchedCovers = KeptPictures(most: 160, mostBytes: 16 * 1_024 * 1_024)
     private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
     private var artistAnswers = RecentAnswers<[CatalogArtistSummary]>()
@@ -761,7 +767,9 @@ public final class HelperRuntime: RemoteBackend {
     /// A track of the library that streams from the account's cloud library is given longer,
     /// `pictureAfterFromTheCloud`, and Music is asked for nothing of it while it does not play, nor
     /// for `pictureQuietFor` after a hello or a command. For any track of the library the last
-    /// picture Music gave of it is kept, and is the answer where Music is not to be asked.
+    /// picture Music gave of it is kept. For `pictureGoodFor` it is the answer to every request, so
+    /// that Music is asked once for a track, and after that it is the answer where Music is not to
+    /// be asked.
     ///
     /// A command that waits in the queue has its turn before Music is asked for any picture.
     ///
@@ -812,8 +820,11 @@ public final class HelperRuntime: RemoteBackend {
             let position = now.position ?? 0
             let whereItIs = String(format: "%.1f seconds in", position)
             let fromTheCloud = track.fromTheCloud == true
-            // What Music gave of the track before, for where it is not to be asked now.
-            let before = self.musicsPicture(of: track, size: size).map { ["mime": "image/jpeg", "data": $0.base64EncodedString()] }
+            // What Music gave of the track before: the answer while it is good, and after that where
+            // Music is not to be asked now.
+            let kept = self.musicsPicture(of: track)
+            let before = kept.flatMap { Self.picture($0.data, of: size) }.map { ["mime": "image/jpeg", "data": $0.base64EncodedString()] }
+            if let kept, let before, Clocks.continuous() - kept.at < self.parts.pictureGoodFor { return before }
             if let stopped = self.stoppedOver, stopped.databaseID == track.databaseID,
                Clocks.continuous() - stopped.at < self.parts.pictureNotAskedAgainFor {
                 if let before { return before }
@@ -846,10 +857,13 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 switch answer {
                 case let .picture(data):
-                    guard let jpeg = ArtworkScaler.jpeg(from: data, side: size) else {
+                    // Kept in the largest size, so that a handset that asks for another size next is
+                    // no reason to ask Music again.
+                    guard let largest = ArtworkScaler.jpeg(from: data, side: Wire.pictureSizes.upperBound),
+                          let jpeg = Self.picture(largest, of: size) else {
                         throw self.noPicture(ref, "what Music gave, \(data.count) bytes, could not be read as a picture")
                     }
-                    self.keep(musicsPicture: jpeg, of: track, size: size)
+                    self.keep(musicsPicture: largest, of: track)
                     return ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]
                 case .none: throw self.noPicture(ref, "Music has none for it")
                 case .otherTrack: throw self.noPicture(ref, "Music went on to another track as it was asked")
@@ -906,25 +920,26 @@ public final class HelperRuntime: RemoteBackend {
         underWay = (track.databaseID, since, position)
     }
 
-    private static func pictureKey(_ track: TrackInfo, _ size: Int) -> String {
-        "\(track.databaseID)|\(size)|\(track.title)|\(track.album)"
+    private static func pictureKey(_ track: TrackInfo) -> String {
+        "\(track.databaseID)|\(track.title)|\(track.album)"
     }
 
-    /// The last picture Music gave of a track of the library, at this size. On the Music queue.
-    private func musicsPicture(of track: TrackInfo, size: Int) -> Data? {
+    /// The last picture Music gave of a track of the library. On the Music queue.
+    private func musicsPicture(of track: TrackInfo) -> KeptPictures.Picture? {
         guard !track.fromCatalog else { return nil }
-        let key = Self.pictureKey(track, size)
-        return musicsPictures.first { $0.key == key }?.jpeg
+        return musicsPictures.picture(Self.pictureKey(track), side: Wire.pictureSizes.upperBound)
     }
 
-    /// Keeps a picture Music gave, for a track of the library. For a track of the catalog Music's
-    /// picture can be another track's, and is not kept. On the Music queue.
-    private func keep(musicsPicture jpeg: Data, of track: TrackInfo, size: Int) {
+    /// Keeps a picture Music gave, in the largest size, for a track of the library. For a track of
+    /// the catalog Music's picture can be another track's, and is not kept. On the Music queue.
+    private func keep(musicsPicture largest: Data, of track: TrackInfo) {
         guard !track.fromCatalog else { return }
-        let key = Self.pictureKey(track, size)
-        musicsPictures.removeAll { $0.key == key }
-        musicsPictures.append((key, jpeg))
-        if musicsPictures.count > Self.musicsPicturesKept { musicsPictures.removeFirst() }
+        musicsPictures.keep(largest, key: Self.pictureKey(track), side: Wire.pictureSizes.upperBound, at: Clocks.continuous())
+    }
+
+    /// A picture that is in the largest size, in the size a handset asks for.
+    private static func picture(_ largest: Data, of size: Int) -> Data? {
+        size >= Wire.pictureSizes.upperBound ? largest : ArtworkScaler.jpeg(from: largest, side: size)
     }
 
     /// The last picture not given that the log has, by its track and the reason. On the Music queue.
@@ -1410,9 +1425,6 @@ public final class HelperRuntime: RemoteBackend {
 
     // MARK: Covers from Apple's image host
 
-    /// How many fetched covers are kept in memory. One for a line of a list is some 20 KB.
-    static let coversKept = 160
-
     /// The lines of an answer as they are sent. A helper with no way to Apple's image host names no
     /// cover, since it could give none.
     private func lines(_ items: [ResultItem]) -> [[String: Any]] {
@@ -1567,12 +1579,13 @@ public final class HelperRuntime: RemoteBackend {
         return true
     }
 
-    /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before or from
-    /// Apple's image host. It waits for the host, so it is not for Music's queue.
+    /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before at that size
+    /// or a larger one, or from Apple's image host. It waits for the host, so it is not for Music's
+    /// queue.
     private func cover(at address: String, side: Int) throws -> Data {
-        let key = "\(side <= 300 ? 300 : 600)|\(address)"
+        let pixels = CoverAddress.pixels(for: side)
         coverLock.lock()
-        let kept = fetchedCovers.first { $0.key == key }?.data
+        let kept = fetchedCovers.picture(address, side: pixels)?.data
         coverLock.unlock()
         let data: Data
         if let kept {
@@ -1581,8 +1594,7 @@ public final class HelperRuntime: RemoteBackend {
             guard let covers = parts.covers else { throw CoverAddress.Failure.notApples }
             data = try covers.cover(at: address, side: side)
             coverLock.lock()
-            fetchedCovers.append((key, data))
-            if fetchedCovers.count > Self.coversKept { fetchedCovers.removeFirst() }
+            fetchedCovers.keep(data, key: address, side: pixels, at: Clocks.continuous())
             coverLock.unlock()
         }
         guard let jpeg = ArtworkScaler.jpeg(from: data, side: side) else { throw CoverAddress.Failure.notAPicture }

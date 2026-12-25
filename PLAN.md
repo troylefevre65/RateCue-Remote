@@ -1334,7 +1334,7 @@ Written the same day, for [the alert of that morning](#the-morning-of-dec-24-the
 
 - **For a track of the catalog whose album the helper looked up,** the cover comes from the address Apple's search service gives for the album, and Music is not asked. [The protocol](PROTOCOL.md#the-picture) has it. The helper looks an album up to list it, to play it and to put a track of it next, so every track chosen or put next from a handset is such a track.
 - **It comes at once.** A picture from Music waits for the track to be five seconds in, since Music asked sooner has stopped answering for a minute. A cover from Apple asks Music nothing.
-- **Only a cover on Apple's image host is fetched,** over `https`, at 300 or 600 pixels, with no cookie, no account and no identifier. An address of any other kind in a search answer is not followed. The last 24 covers are kept in memory.
+- **Only a cover on Apple's image host is fetched,** over `https`, at 300 or 600 pixels, with no cookie, no account and no identifier. An address of any other kind in a search answer is not followed. The last 24 covers are kept in memory. [Larger ones are fetched too](#larger-pictures-and-music-asked-once-for-all-the-remotes) since Dec 25, 2026, and more are kept.
 - **When the host gives none, the remote has no picture,** and Music's is not given in its place.
 - **Checked:** the helper's 307 tests, six of them new. And at the development Mac, with a build of this source run in a folder of its own beside the installed helper: the same three tracks, the second and third put next, each with its own cover, in about a second, two to three seconds into the track.
 - **Not covered:** a track of the catalog started at the Mac itself, of an album the helper never looked up, and one that plays after the helper was started again. Those have Music's picture, which can be another track's. Looking such a track up by its name would send what plays to the search service, which nobody has asked for.
@@ -1401,6 +1401,21 @@ Written the same day, for [the alert of that morning](#the-morning-of-dec-24-the
 **Checked:** the helper's 380 tests, 40 of them new, against stand-ins for Music and for Apple Music. The command `stations` was run by hand in an empty home folder: a station kept with a name and without one, the list, a station taken off it, and an album's link refused.
 
 **Not seen:** a station's link copied out of Music. Whether 15 seconds are enough. A station begun by the helper itself, and from a phone, was seen that afternoon: it is the one above, with Music stopped.
+
+#### Larger pictures, and Music asked once for all the remotes
+
+**A tablet draws the playing track's cover larger than the helper gave it.** The PC's session makes the app's screens for a tablet since the afternoon of Dec 25, 2026, at the owner's word. It wished that day for covers of more than the 600 pixels the helper gave at most, since a tablet draws the playing track's at about 840. The app does not wait for them.
+
+- **The most is 1200 pixels now,** and a larger `size` is no error, as before. So the app can ask any helper for what it draws. [The protocol](PROTOCOL.md#the-picture) has it, with what a cover weighs.
+- **Apple's image host has them.** Asked for thirteen covers at 1200 pixels, it gave twelve at that size and one at 600, and it makes none larger than it has it.
+- **A cover is fetched at 300, 600 or 1200 pixels,** the smallest that will do. One that the helper has in a larger size is not fetched again for a smaller one.
+- **Music is asked once for the picture of a track of the library, however many remotes ask.** That question is the one that [stopped Music five times](#a-station-to-begin-with-and-the-pictures-that-stop-music), and until now each remote had it put again: twice for each such track with a phone and a tablet connected, and once more when the app was opened again in the middle of one. With a size of its own for each, what the helper kept for the one would not have done for the other either. So what Music gives is kept once, in the largest size, and is the track's picture for an hour, for every remote and at every size.
+- **The hour is a choice and not a finding.** It is longer than nearly every track. A picture that the listener changes in Music is had after it.
+- **What is kept has a limit by weight as well,** of 16 MB for Apple's covers and 12 for Music's pictures. By the count alone 160 covers of that size could have come to some 50 MB, in a helper that takes 19.
+
+**Checked:** the helper's 393 tests, eight of them new, and four of those over a connection: two remotes that ask for one picture in two sizes, two that wait for it at the same time, a picture asked for again once its hour is over, and a cover fetched for a tablet that does for a phone. With each of the three new rules broken in a copy, the tests failed. And a build of this source was run at the development Mac in a folder of its own, with nothing played and Music asked for no picture: a cover asked for at 200, 600, 840, 1200 and 2560 pixels came at 200, 600, 840, 1200 and 1200.
+
+**Not seen:** a picture of Music's own at more than 600 pixels, and how large Music has them. Two remotes connected while a track of the library plays. Any of it from the app, which asks for 600 at most so far.
 
 ### M7. First release
 

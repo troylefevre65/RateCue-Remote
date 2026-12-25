@@ -7,6 +7,12 @@ public enum Wire {
     public static let subprotocol = "ratecue-remote.v0"
     /// The longest message the helper reads from a handset, in bytes.
     public static let longestRequest = 16 * 1_024
+    /// How large a picture a handset can ask for, in pixels on its longer side. A size outside of it
+    /// is taken as the nearest within it. The most was 600 until Dec 25, 2026, and a tablet draws the
+    /// playing track's cover larger than that.
+    public static let pictureSizes = 32...1_200
+    /// What a handset is given that names no size.
+    public static let usualPicture = 600
 }
 
 public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
@@ -473,7 +479,8 @@ public enum Messages {
             }
         case "artwork":
             guard let ref = fields["ref"] as? String, ref.count <= 64 else { return bad("artwork needs a ref.") }
-            return .success((id, .artwork(ref: ref, size: min(max(integer(fields["size"]) ?? 600, 32), 600))))
+            let size = integer(fields["size"]) ?? Wire.usualPicture
+            return .success((id, .artwork(ref: ref, size: min(max(size, Wire.pictureSizes.lowerBound), Wire.pictureSizes.upperBound))))
         case "musicVolume":
             guard let percent = integer(fields["percent"]), (0...100).contains(percent) else {
                 return bad("musicVolume needs a percent from 0 to 100.")
