@@ -3,7 +3,8 @@
 # Runs the app through what a listener does with it and says of each thing whether it was seen to
 # work: the connection, a search of Apple Music, a song it found, chosen, an artist it found,
 # opened on its albums, the playlists, a playlist shuffled, a track that ends going on to another,
-# a playlist played in its own order, a track put next, and the transport.
+# a playlist played in its own order, a track put next and looked for in Up Next, the transport, and
+# Up Next on Now Playing.
 #
 #   remote-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   remote-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -23,8 +24,8 @@ param(
     # own words, which can name what was chosen, so this is outside the repository unless it is given.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-remote-check"),
     # Which checks to run, by their short names: connects, search, search-play, artists, playlists,
-    # playlist, shuffle, goes-on, in-order, play-next, transport. All of them when none is given.
-    # connects, search and artists play nothing.
+    # playlist, shuffle, goes-on, in-order, play-next, transport, up-next. All of them when none is
+    # given. connects, search, artists and up-next play nothing.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
@@ -775,7 +776,13 @@ try {
                 $choice = Wait-Choice $since "playNext" 30
                 if ($choice.Answer -ne "accepted") { Add-Result "play-next" "FAIL" "the helper's answer: $($choice.Answer)" }
                 else {
-                    Start-Sleep -Seconds 5
+                    # The app looks for the track in Music's list by itself, three times within some seconds.
+                    $look = Wait-Log $since "^up next: the track put next (is number \d+|is not there by its names|was not looked for in Music's list)$" 10
+                    $words = if ($look) { $look.Text -replace "^up next: the track put next ", "" } else { "" }
+                    if ($words -eq "is number 1") { Add-Result "put-first" "PASS" "Music's list had the track first, by the app's own look" }
+                    elseif ($words -like "is*") { Add-Result "put-first" "FAIL" "in Music's list the track $words" }
+                    else { Add-Result "put-first" "SKIP" "the helper gave no list of Music's to look in" }
+                    Start-Sleep -Seconds 2
                     $move = Send-ToTheEnd "BrowseActivity"
                     $came = if ($move.After) { Get-Place $move.After $rows }
                     if (-not $move.After) { Add-Result "play-next" "FAIL" "$how, track $place, was put next while $playing played, and the helper took it. When the playing track was sent to its end the bar named no other in $($move.Seconds) s" }
@@ -814,6 +821,41 @@ try {
         if ($now -ne "Paused") { Add-Result "back" "FAIL" "Music could not be paused to read the place: $now" }
         elseif ($null -eq $elapsed) { Add-Result "back" "FAIL" "Now Playing gave no place to read" }
         else { Add-Result "back" $(if ($elapsed -le 6) { "PASS" } else { "FAIL" }) "twelve seconds into a track, Back put it at $elapsed s" }
+    }
+
+    # 11. Up Next on Now Playing: the line names the first track of the list that a tap on it opens,
+    # and Back puts the list away and leaves the app open. It is read with Music paused, as the
+    # transport's check leaves it, since the screen gives nothing to read while a track plays.
+    if (Wanted "up-next") {
+        Show-NowPlaying
+        $xml = Get-Xml
+        $line = Find-Id $xml "up_next_top"
+        if (-not $xml) { Add-Result "up-next" "SKIP" "Now Playing could not be read, as it cannot while a track plays" }
+        elseif (-not $line) { Add-Result "up-next" "SKIP" $(if (Find-Log "00-00" "^up next: the helper does not have it") { "the helper does not have Up Next" } else { "Now Playing has no line for it, as with no track" }) }
+        else {
+            $names = ([string]$line.text) -replace "^Up Next:\s*", ""
+            Send-Tap (Get-Box (Find-Id $xml "middle")) "NowPlayingActivity" 2
+            $open = Get-Xml
+            $rows = @(if ($open) { $open.SelectNodes("//node[@resource-id='${app}:id/up_next_list']//node[@resource-id='${app}:id/row_title']") })
+            $words = [string](Find-Id $open "up_next_words").text
+            if ($rows.Count -eq 0 -and -not $words) { Add-Result "up-next" "FAIL" "a tap on the line opened no list" }
+            else {
+                $what = if ($rows.Count -gt 0) { "the opened list has $($rows.Count) tracks in sight" } else { "the opened list has no track, and words for that" }
+                # With repeat of the one track the line says so, whatever the list has.
+                $right = $rows.Count -eq 0 -or $names -eq [string]$rows[0].text -or $names -eq "this track again"
+                Assert-Safe "NowPlayingActivity"
+                Sh "input keyevent KEYCODE_BACK" | Out-Null
+                Set-Mine
+                Start-Sleep -Milliseconds 1500
+                $stays = (Get-Front) -eq "NowPlayingActivity"
+                $after = if ($stays) { Get-Xml }
+                $gone = $after -and -not (Find-Id $after "up_next_list") -and -not (Find-Id $after "up_next_words")
+                if (-not $right) { Add-Result "up-next" "FAIL" "$what, and the line does not name the first" }
+                elseif (-not $stays) { Add-Result "up-next" "FAIL" "$what. Back left the app" }
+                elseif (-not $gone) { Add-Result "up-next" "FAIL" "$what. Back was not seen to put it away" }
+                else { Add-Result "up-next" "PASS" "$what$(if ($rows.Count -gt 0) { ", the first as the line names it" }). Back put it away, and the app stayed open" }
+            }
+        }
     }
 } catch {
     $state.stopped = $_.Exception.Message

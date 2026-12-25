@@ -249,7 +249,7 @@ A pairing link opened from outside the app is always asked about before it is us
 
 ```sh
 pwsh checks/remote-check.ps1 -Target emulator                      # against the stand-in on this computer
-pwsh checks/remote-check.ps1 -Target phone -Only connects,search,artists   # on the phone, and nothing plays
+pwsh checks/remote-check.ps1 -Target phone -Only connects,search,artists,up-next   # on the phone, and nothing plays
 pwsh checks/remote-check.ps1 -Target phone                         # on the phone: PLAYS on the helper's Mac
 ```
 
@@ -263,10 +263,11 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 | `shuffle` | Shuffle is taken, the playlist plays, and the helper says that Music's shuffle is on. |
 | `goes-on` | A track sent near its end goes on to another by itself, twice, with three different tracks in a row. |
 | `in-order` | Play begins at the playlist's first track and goes on to its second, and the helper does not say that shuffle is on. On a phone the order may pass over tracks and must not go back: Music does not play a track that is not ticked, nor one it has no file for, and the helper's list does not mark them. `-Order` says which way to judge. |
-| `play-next` | A track above the playing one, put next, is the one that comes when the playing track ends. Music would not have gone on to that one by itself. Where it can, the script takes a track that played earlier in the run, so one that Music can play. |
+| `play-next` | A track above the playing one, put next, is the one that comes when the playing track ends. Music would not have gone on to that one by itself. Where it can, the script takes a track that played earlier in the run, so one that Music can play. Before that, by the app's own look, Music's list has the track first. The results name that `put-first`, and it is a skip where the helper gives no list of Music's. |
 | `transport` | Next brings another track, pause and play show in the helper's state, and back puts a track at its start. The results name them `next`, `pause`, `play` and `back`. |
+| `up-next` | On Now Playing, a tap on the line opens the list, the line names the list's first track, and Back puts the list away and leaves the app open. It plays nothing, and is a skip while a track plays and with a helper that does not have Up Next. |
 
-- **On a phone, everything from `search-play` on plays on the helper's Mac,** for some minutes. It puts a song and then a playlist of the library in the place of what Music had, and ends with Music paused. That is the owner's to ask for. `connects`, `search`, `artists`, `playlists` and `playlist` play nothing and change nothing at the Mac.
+- **On a phone, everything from `search-play` on plays on the helper's Mac,** for some minutes. It puts a song and then a playlist of the library in the place of what Music had, and ends with Music paused. That is the owner's to ask for. `connects`, `search`, `artists`, `playlists`, `playlist` and `up-next` play nothing and change nothing at the Mac.
 - **It does not start while Music plays,** unless `-EvenIfPlaying` is given. The first run on the phone did not look, and took the place of what was playing.
 - **It does not tap a phone that somebody is using.** Before each tap it looks for a finger in the last twenty seconds, for the lock screen, and for the screen it expects in front, and stops when one is not as it should be. It wakes a sleeping phone whose lock is a slide, and puts it back to sleep. It sends Back to put the keyboard away only while the keyboard is up.
 - **It writes no name of the owner's.** A track's name is compared where it is read and let go. The results have counts and places in a list. The app's log of a run on a phone has the helper's own words, which can name what was chosen, so the log and the results go to a folder outside the repository unless `-Out` says otherwise. `-Shots` keeps a picture of the Apple Music list there too.
