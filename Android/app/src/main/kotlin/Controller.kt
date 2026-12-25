@@ -33,6 +33,7 @@ import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
 import org.ratecue.remote.core.PlaylistListing
+import org.ratecue.remote.core.Releases
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
@@ -41,6 +42,7 @@ import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
+import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.Timer
 import org.ratecue.remote.core.TransportAction
 import org.ratecue.remote.core.Whereabouts
@@ -193,8 +195,12 @@ class Controller(private val context: Context) : Session.Listener {
     var artwork: Bitmap? = null
         private set
 
-    /** What the helper last would not do, in its own words, for a few seconds. */
+    /** What the helper last would not do, in its own words, for a few seconds. Or what it did, where [saidDone] is true. */
     var said: String? = null
+        private set
+
+    /** True when what is said is that a thing was done, and not that it was refused. It is then not written as a warning is. */
+    var saidDone = false
         private set
 
     /** Where the helper was last looked for. */
@@ -436,6 +442,7 @@ class Controller(private val context: Context) : Session.Listener {
         pairing = made
         covers.of(made.certificate.hex)
         forgetTheChosen()
+        forgetTheReleases()
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
         // What was found at another helper is not this one's to play.
         putAwayTheLibrary()
@@ -451,6 +458,7 @@ class Controller(private val context: Context) : Session.Listener {
         pairing = null
         covers.of(null)
         forgetTheChosen()
+        forgetTheReleases()
         whereabouts = null
         address = null
         putAwayTheLibrary()
@@ -479,9 +487,20 @@ class Controller(private val context: Context) : Session.Listener {
         ask(Request.Repeat(mode))
     }
 
-    /** True from a tap on the star until the helper has answered it. The star is not tapped again meanwhile. */
-    var starAsked = false
-        private set
+    /** True from a tap on the star until the helper has answered it. */
+    private var starSent = false
+
+    /** The star from the helper's answer until its state says how the mark stands. */
+    private val starWatch = StarWatch()
+    private var starWaiting: Timer.Pending? = null
+
+    /**
+     * True from a tap on the star until the helper's state says that the mark is as it was asked
+     * for. The star is not tapped again meanwhile. The helper answers before Music has done with
+     * a track of the catalog, which it first adds to the library: on Dec 24, 2026 the star stood
+     * empty and open for four seconds after such an answer, and each tap in them was an edit.
+     */
+    val starAsked: Boolean get() = starSent || starWatch.waiting(timer.tick())
 
     /**
      * Marks the track that plays as a favorite in Music, or takes the mark off. It is the one
@@ -489,17 +508,18 @@ class Controller(private val context: Context) : Session.Listener {
      * of its picture, as the state gave it, and marks nothing when Music has gone on to another.
      *
      * Nothing on the screen changes at the answer: the star is filled when the helper's state says
-     * that Music's mark is. What the helper refuses is said in its own words.
+     * that Music's mark is, and stays closed until then. What the helper refuses is said in its
+     * own words.
      */
     fun favorite(on: Boolean) {
         val ref = state?.track?.artwork ?: return
         if (starAsked) return
-        starAsked = true
+        starSent = true
         // The log has the picture's name, as for a picture, and no name of the track.
         note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
         val began = timer.tick()
         session.request(Request.Favorite(ref, on)) { outcome ->
-            starAsked = false
+            starSent = false
             note {
                 val came = when (outcome) {
                     is Outcome.Done -> "taken"
@@ -509,7 +529,19 @@ class Controller(private val context: Context) : Session.Listener {
                 "star: $came, after ${timer.tick() - began} ms"
             }
             when (outcome) {
-                is Outcome.Done -> Unit
+                is Outcome.Done -> {
+                    // Music took it. The star stays closed until the state says so, or has said so already.
+                    starWatch.taken(ref, on, timer.tick())
+                    starWaiting?.cancel()
+                    starWaiting = null
+                    if (!starWatch.state(state?.track?.artwork, state?.track?.favorite)) {
+                        starWaiting = timer.after(StarWatch.WAITS) {
+                            starWaiting = null
+                            note { "star: the state has not said the mark ${StarWatch.WAITS} ms after the answer. The star is open again." }
+                            tell()
+                        }
+                    }
+                }
                 // The star is shown only for a helper that says it, so this is a helper that was replaced by an older one.
                 is Outcome.Refused -> say(if (outcome.error.unknownRequest) "The helper on the Mac does not have the star. Nothing was changed." else outcome.error.message)
                 // A request that got no answer may have been taken. The state says how the mark stands.
@@ -518,6 +550,128 @@ class Controller(private val context: Context) : Session.Listener {
             tell()
         }
         tell()
+    }
+
+    // MARK: Adding the track that plays to a playlist
+
+    /**
+     * The playlists the track that plays can be added to: the listener's own that the helper says
+     * take a track. Empty for a library with none such, and from a helper built before it said
+     * which do. Null until the helper has listed its playlists.
+     */
+    val takers: List<Entry>? get() = playlists?.filter { it.takesTracks }
+
+    /** True from the choice of a playlist until the helper has answered it. No other is chosen meanwhile. */
+    var addAsked = false
+        private set
+
+    /** The accessory functions have come on show. The playlists may have changed at the Mac, so they are asked for again. */
+    fun accessoriesShown() = wantPlaylists()
+
+    /**
+     * Adds the track that plays to one of the listener's playlists. It is the second thing the
+     * app changes in the listener's library, after the star, and the owner asked for it on Dec 24,
+     * 2026. `ref` is the name of the track's picture as the state gave it when the playlists were
+     * offered: a choice made after Music has gone on to another track adds nothing, and the helper
+     * says so. What it answers is said in its own words.
+     */
+    fun addToPlaylist(ref: String, playlist: Entry) {
+        if (addAsked) return
+        addAsked = true
+        // The log has the picture's name and the playlist's count of tracks, and no name of either.
+        note { "add: asking for $ref, to a playlist of ${playlist.trackCount?.let(Says::tracks) ?: "a count not said"}" }
+        val began = timer.tick()
+        session.request(Request.AddToPlaylist(ref, playlist.item)) { outcome ->
+            addAsked = false
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> if (outcome.reply.addedToLibrary) "added, and to the library" else "added"
+                    is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                }
+                "add: $came, after ${timer.tick() - began} ms"
+            }
+            when (outcome) {
+                is Outcome.Done -> {
+                    say(Says.added(playlist, outcome.reply.addedToLibrary), done = true)
+                    // The playlist has a track more, and its line says so once the helper has read it again.
+                    wantPlaylists()
+                }
+                is Outcome.Refused -> say(Says.notAdded(outcome.error))
+                // With no connection, the line at the top of the screen already says so.
+                is Outcome.Lost -> if (outcome.connected) say(Says.ADD_UNANSWERED)
+            }
+            tell()
+        }
+        tell()
+    }
+
+    // MARK: The check for updates
+
+    /** What the helper last said of the releases. Null until it has, and from a helper that has no such check. */
+    var releases: Releases? = null
+        private set
+
+    /** Why there is nothing of releases to say, in the helper's words: the check is turned off at the Mac, or the releases could not be looked at. */
+    var releasesSaid: String? = null
+        private set
+
+    var releasesAsking = false
+        private set
+
+    /** True when the helper answered that it does not know the request. Settings then says nothing of releases. */
+    var releasesUnknown = false
+        private set
+
+    /** True while Settings is on show, the one screen that says anything of releases. */
+    private var settingsOnShow = false
+
+    /** Settings has come on show, or has gone. The helper is asked what is released as it comes, and at no other time. */
+    fun settingsShown(on: Boolean) {
+        settingsOnShow = on
+        if (on) wantReleases()
+    }
+
+    /**
+     * Asks the helper which helper and which app are released. The owner asked for the check on
+     * Dec 24, 2026. With `fresh` the helper looks now, for the person who taps the row for it.
+     * The app asks nobody but the helper, and nothing is fetched or installed.
+     */
+    fun wantReleases(fresh: Boolean = false) {
+        if (releasesAsking || link !is Link.Connected) return
+        releasesAsking = true
+        note { "updates: asking the helper" + if (fresh) ", to look now" else "" }
+        session.request(Request.Updates(fresh)) { outcome ->
+            releasesAsking = false
+            when (outcome) {
+                is Outcome.Done -> {
+                    val read = outcome.reply.releases
+                    releases = read
+                    releasesSaid = if (read == null) Says.NO_RELEASES_SAID else null
+                    releasesUnknown = false
+                    note {
+                        val app = read?.newestApp?.let { "the newest app is ${it.version}" } ?: "no app is released"
+                        "updates: " + (read?.let { "a newer helper is ${if (it.helperNewer) "released" else "not released"}, and $app" } ?: "the answer had nothing of releases")
+                    }
+                }
+                is Outcome.Refused -> {
+                    releasesUnknown = outcome.error.unknownRequest
+                    releasesSaid = Says.noReleases(outcome.error)
+                    // What was found before stays when the releases could not be looked at again. Turned off, nothing is said of them.
+                    if (outcome.error.code != Errors.UPDATES_UNAVAILABLE) releases = null
+                    note { "updates: refused, ${outcome.error.code}, \"${outcome.error.message}\"" }
+                }
+                is Outcome.Lost -> if (outcome.connected) releasesSaid = Says.unanswered(true)
+            }
+            tell()
+        }
+        tell()
+    }
+
+    private fun forgetTheReleases() {
+        releases = null
+        releasesSaid = null
+        releasesUnknown = false
     }
 
     /** Where the playing track is now, worked out from when the helper read it. */
@@ -1216,8 +1370,9 @@ class Controller(private val context: Context) : Session.Listener {
         }
     }
 
-    private fun say(words: String) {
+    private fun say(words: String, done: Boolean = false) {
         said = words
+        saidDone = done
         unsaying?.cancel()
         unsaying = timer.after(SAID_FOR) {
             said = null
@@ -1265,12 +1420,19 @@ class Controller(private val context: Context) : Session.Listener {
                 searchSays(null)
             }
             artistsUnknown = false
+            // And may have the check for updates, which the last had not.
+            releasesUnknown = false
+            if (settingsOnShow) wantReleases()
             homes.connected()
             resume()
         } else {
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.
             plays.lost()
             nexts.lost()
+            // Nor is the state that was to follow a star.
+            starWatch.forget()
+            starWaiting?.cancel()
+            starWaiting = null
         }
         tell()
     }
@@ -1299,6 +1461,11 @@ class Controller(private val context: Context) : Session.Listener {
         if (chatty && starred != notedStar) {
             notedStar = starred
             if (starred != null) Log.d(TAG, "star: $starred")
+        }
+        // The state that was waited for after a star, or one that ends the wait otherwise.
+        if (starWatch.state(state?.track?.artwork, state?.track?.favorite)) {
+            starWaiting?.cancel()
+            starWaiting = null
         }
         picture()
         if (!had && hasMusic(state)) musicIsBack()

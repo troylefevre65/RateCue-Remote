@@ -3,6 +3,7 @@ package org.ratecue.remote.link
 
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
+import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Fingerprint
@@ -21,12 +22,14 @@ import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayStage
 import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.Proof
+import org.ratecue.remote.core.Releases
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.Session
+import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.TransportAction
 import org.ratecue.remote.core.positionAt
 import org.ratecue.remote.standin.StandInHelper
@@ -681,10 +684,12 @@ class LinkTests {
         assertEquals(
             listOf(
                 "Evening" to 12, "Sunday Morning" to 7, "From the Boathouse, Late in the Summer" to 2, "Not Yet Filled" to 0, "Twice Over" to 4,
-                "Along the Quay" to 5,
+                "Along the Quay" to 5, "Played This Week" to 7,
             ),
             playlists.map { it.title to it.trackCount },
         )
+        // The six the listener fills by hand take a track, and the one Music fills by a rule does not.
+        assertEquals(listOf(true, true, true, true, true, true, false), playlists.map { it.takesTracks })
         assertTrue(playlists.all { it.kind == EntryKind.Playlist && it.artist.isEmpty() })
 
         assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(playlists[2].item).map { it.stage })
@@ -1417,6 +1422,229 @@ class LinkTests {
         assertEquals("The helper does not know the request \"favorite\".", error.message)
         assertTrue(error.unknownRequest)
         assertEquals(false, helper.change { favorite })
+    }
+
+    @Test
+    fun aMusicThatTakesItsTimeSaysTheOldMarkUntilTheNewOneIsMadeAndTheStarWaitsForIt() {
+        val helper = helper()
+        // As for a track of the catalog that Music first adds to the library: the answer at once, the mark later.
+        helper.starTakes = 600
+        val remote = connected(helper)
+        fun star() = remote.state?.track?.favorite
+        val ref = assertNotNull(remote.state?.track?.artwork)
+        assertEquals(false, star())
+
+        val watch = StarWatch()
+        assertIs<Outcome.Done>(remote.ask(Request.Favorite(ref, true)))
+        // The helper has answered, and the state it holds says the old mark still.
+        watch.taken(ref, on = true, now = 0)
+        assertFalse(watch.state(remote.state?.track?.artwork, star()), "The star is not open at the answer.")
+        assertEquals(false, helper.change { favorite })
+        assertTrue(watch.waiting(1))
+
+        remote.await("the state should say the mark once Music has made it") { star() == true }
+        assertTrue(watch.state(remote.state?.track?.artwork, star()))
+        assertFalse(watch.waiting(2))
+        assertEquals(true, helper.change { favorite })
+    }
+
+    @Test
+    fun theTrackThatPlaysIsAddedToAPlaylistThatTakesOneAndNotTwice() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun listed(item: ItemReference) = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(item, 0, 100))).reply.playlist).page
+        fun at(item: ItemReference, vararg changed: kotlin.Pair<String, kotlinx.serialization.json.JsonElement>) =
+            ItemReference(kotlinx.serialization.json.JsonObject(item.fields + changed))
+        fun refused(ref: String, playlist: ItemReference) = assertIs<Outcome.Refused>(remote.ask(Request.AddToPlaylist(ref, playlist))).error
+        assertEquals("Take Five", remote.state?.track?.title)
+        val first = assertNotNull(remote.state?.track?.artwork)
+        val before = playlists()
+        val sunday = before[1]
+        assertEquals("Sunday Morning" to 7, sunday.title to sunday.trackCount)
+        assertEquals(7, listed(sunday.item).total)
+
+        // The track that plays goes to the end of the playlist. No event follows, and what plays is left as it was.
+        assertIs<Outcome.Done>(remote.ask(Request.AddToPlaylist(first, sunday.item)))
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertTrue(remote.plays.isEmpty())
+        assertEquals(8, playlists()[1].trackCount)
+        // What the helper had read of the playlist was let go, so the next asking has the track.
+        val after = listed(sunday.item)
+        assertEquals(8, after.total)
+        assertEquals("Take Five", after.lines.last().title)
+
+        // A track the playlist has already is not added again: by this handset just now, or by the listener before.
+        val twice = refused(first, sunday.item)
+        assertEquals(Errors.NOT_ADDED, twice.code)
+        assertEquals("The track is in that playlist already. Nothing was added.", twice.message)
+        assertEquals("Evening", before[0].title)
+        assertEquals(Errors.NOT_ADDED, refused(first, before[0].item).code)
+        assertEquals(listOf(12, 8), playlists().take(2).map { it.trackCount })
+
+        // A playlist Music fills by a rule takes none, and one Music no longer has takes none.
+        assertFalse(before[6].takesTracks)
+        val ruled = refused(first, before[6].item)
+        assertEquals(Errors.NOT_ADDED, ruled.code)
+        assertEquals("Music fills that playlist by a rule of its own, and it takes no track. Nothing was added.", ruled.message)
+        val gone = refused(first, at(sunday.item, "playlistId" to kotlinx.serialization.json.JsonPrimitive("00000000000000FF")))
+        assertEquals(Errors.NOT_ADDED, gone.code)
+        assertEquals("Music no longer has that playlist. Nothing was added.", gone.message)
+
+        // A Music that will not add says so with its own error.
+        helper.change { addsTracks = false }
+        val wouldNot = refused(first, before[2].item)
+        assertEquals(Errors.NOT_ADDED, wouldNot.code)
+        assertEquals("Music did not add the track to the playlist. It gave its error -1728.", wouldNot.message)
+        helper.change { addsTracks = true }
+        assertEquals(2, playlists()[2].trackCount)
+
+        // The track is named by its picture's name from the state, and the playlist by a playlist's reference.
+        val cover = refused("cover-193085545", before[2].item)
+        assertEquals(Errors.BAD_REQUEST, cover.code)
+        assertEquals("addToPlaylist needs ref, the playing track's name from the state, and playlist, a playlist's reference.", cover.message)
+        assertFalse(cover.unknownRequest)
+        assertEquals(Errors.BAD_REQUEST, refused(first, at(before[2].item, "source" to kotlinx.serialization.json.JsonPrimitive("library"))).code)
+
+        // A choice that arrives after Music has gone on adds nothing: not the track it was for, and not the one that plays.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("the next track should be current") { remote.state?.track?.title == "Three to Get Ready" }
+        val second = assertNotNull(remote.state?.track?.artwork)
+        val late = refused(first, before[2].item)
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track. Nothing was added.", late.message)
+        assertEquals(2, playlists()[2].trackCount)
+
+        // The track that plays now is another, and the playlist that has the first takes this one too.
+        assertIs<Outcome.Done>(remote.ask(Request.AddToPlaylist(second, sunday.item)))
+        assertEquals(listOf("Take Five", "Three to Get Ready"), listed(sunday.item).lines.takeLast(2).map { it.title })
+        // The playlist plays with what was added to it, as any other.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(sunday.item).map { it.stage })
+        remote.await("the playlist's first track should be current") { remote.state?.track?.fromCatalog == false }
+
+        // A Music that cannot be asked is sent nothing, and with no track there is none to add.
+        val third = assertNotNull(remote.state?.track?.artwork)
+        helper.change { musicAnswers = false }
+        assertEquals(Errors.MUSIC_TIMEOUT, refused(third, before[2].item).code)
+        helper.change { musicAnswers = true }
+        helper.change { quitMusic(); musicRunning = true }
+        remote.await("Music should have no track") { remote.state != null && remote.state?.track == null }
+        val none = refused(third, before[2].item)
+        assertEquals(Errors.WRONG_TRACK, none.code)
+        assertEquals("Music has no track to add. Nothing was changed.", none.message)
+    }
+
+    @Test
+    fun aTrackFromOutsideTheLibraryGoesIntoTheLibraryFirstAndTheReplySaysSo() {
+        val helper = helper()
+        helper.libraryTakes = 300
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        fun listed(item: ItemReference) = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(item, 0, 100))).reply.playlist).page
+        fun add(ref: String, playlist: Entry) = remote.ask(Request.AddToPlaylist(ref, playlist.item))
+        val (evening, sunday) = playlists()
+
+        // A track of Apple Music that the library has by its words is added as the library's own, and the reply is `ok` alone.
+        assertEquals("Take Five" to true, remote.state?.track?.let { it.title to it.fromCatalog })
+        assertFalse(assertIs<Outcome.Done>(add(assertNotNull(remote.state?.track?.artwork), sunday)).reply.addedToLibrary)
+
+        // An album the library has nothing of.
+        remote.play(remote.search("blue train", kind = SearchKind.Albums).single().item)
+        remote.await("the album's first track should be playing") { remote.state?.track?.title == "Blue Train" }
+        val outside = assertNotNull(remote.state?.track?.artwork)
+
+        // Music puts the track in the library, and the reply comes when the playlist has it and says so. What plays goes on.
+        val began = System.nanoTime()
+        assertTrue(assertIs<Outcome.Done>(add(outside, sunday)).reply.addedToLibrary)
+        assertTrue((System.nanoTime() - began) / 1_000_000 >= 250, "The reply waits for Music to have the track in the library.")
+        assertEquals("Blue Train" to Player.Playing, remote.state?.track?.title to remote.state?.music?.player)
+        assertEquals(listOf("Take Five", "Blue Train"), listed(sunday.item).lines.takeLast(2).map { it.title })
+
+        // Asked again it is there already. For another playlist the track is the library's own by now, and the reply is `ok` alone.
+        assertEquals(Errors.NOT_ADDED, assertIs<Outcome.Refused>(add(outside, sunday)).error.code)
+        assertFalse(assertIs<Outcome.Done>(add(outside, evening)).reply.addedToLibrary)
+
+        // A Music that is late with it: the helper answers when its own wait has gone, in its words.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        remote.await("the next track should be current") { remote.state?.track?.title == "Moment's Notice" }
+        val next = assertNotNull(remote.state?.track?.artwork)
+        helper.libraryWithin = 200
+        helper.libraryTakes = 500
+        val late = assertIs<Outcome.Refused>(add(next, sunday)).error
+        assertEquals(Errors.NOT_ADDED, late.code)
+        assertEquals(
+            "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. Asking again adds it once Music has it.",
+            late.message,
+        )
+        assertEquals("Blue Train", listed(sunday.item).lines.last().title)
+        // Asking again adds it once Music has it, and nothing more goes into the library.
+        Thread.sleep(500)
+        assertFalse(assertIs<Outcome.Done>(add(next, sunday)).reply.addedToLibrary)
+        assertEquals("Moment's Notice", listed(sunday.item).lines.last().title)
+    }
+
+    @Test
+    fun aHelperBuiltBeforeAddToPlaylistNamesNoPlaylistThatTakesATrackAndDoesNotKnowTheRequest() {
+        val helper = helper()
+        helper.knowsAdding = false
+        val remote = connected(helper)
+        val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        assertEquals(7, playlists.size)
+        assertTrue(playlists.none { it.takesTracks }, "The app offers none, and so sends nothing.")
+
+        val error = assertIs<Outcome.Refused>(remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), playlists[1].item))).error
+        assertEquals(Errors.BAD_REQUEST, error.code)
+        assertEquals("The helper does not know the request \"addToPlaylist\".", error.message)
+        assertTrue(error.unknownRequest)
+        assertEquals("The helper on the Mac does not have Add to playlist. Nothing was changed.", Says.notAdded(error))
+        assertEquals(7, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)[1].trackCount)
+    }
+
+    @Test
+    fun theHelperSaysWhatIsReleasedAndWhyItCannot() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun releases(fresh: Boolean = false) = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Updates(fresh))).reply.releases)
+
+        // As it begins: the helper that answers is the newest released, and no app is released.
+        val none = releases()
+        assertEquals(StandInHelper.VERSION, none.helper?.version)
+        assertEquals(StandInHelper.VERSION, none.newestHelper?.version)
+        assertFalse(none.helperNewer)
+        assertNull(none.newestApp)
+        assertEquals(Releases.Standing.NoneReleased, none.app("0.1.0", "a18c304"))
+        val looked = assertNotNull(none.lookedAt)
+
+        // What was found answers every asking, and a handset that asks to look now has it looked at again.
+        helper.updates = StandInHelper.Updates.Both
+        Thread.sleep(5)
+        val both = releases()
+        assertEquals(looked, both.lookedAt)
+        assertTrue(both.helperNewer)
+        assertEquals(StandInHelper.NEWER_VERSION, both.newestHelper?.version)
+        assertEquals("Dec 24, 2026", Releases.day(both.newestHelper?.published))
+        assertEquals(Releases.Release("0.2.0", 12, "1234abc", StandInHelper.PUBLISHED), both.newestApp)
+        assertEquals(Releases.Standing.Newer, both.app("0.1.0", "a18c304"))
+        assertNotEquals(looked, releases(fresh = true).lookedAt)
+
+        // Turned off at the Mac, and a place that cannot be asked, are said in the helper's words and are no fault of the handset's.
+        helper.updates = StandInHelper.Updates.Off
+        val off = assertIs<Outcome.Refused>(remote.ask(Request.Updates())).error
+        assertEquals(Errors.UPDATES_OFF, off.code)
+        assertEquals("The check for updates is turned off at the Mac.", Says.noReleases(off))
+        helper.updates = StandInHelper.Updates.Limited
+        val limited = assertIs<Outcome.Refused>(remote.ask(Request.Updates(fresh = true))).error
+        assertEquals(Errors.UPDATES_UNAVAILABLE, limited.code)
+        assertEquals("The releases were asked for too often from this network. They can be looked for again within the hour.", limited.message)
+        helper.updates = StandInHelper.Updates.Down
+        assertEquals("The place the releases are published did not answer.", assertIs<Outcome.Refused>(remote.ask(Request.Updates())).error.message)
+
+        // A helper built before the check does not know the request, and Settings then says nothing of releases.
+        helper.knowsUpdates = false
+        val older = assertIs<Outcome.Refused>(remote.ask(Request.Updates())).error
+        assertTrue(older.unknownRequest)
+        assertNull(Says.noReleases(older))
     }
 
     @Test

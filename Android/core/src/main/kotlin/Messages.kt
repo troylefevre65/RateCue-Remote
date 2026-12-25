@@ -160,6 +160,29 @@ sealed class Request {
      * `favorite` in its state, so the app shows no star and does not send this.
      */
     data class Favorite(val ref: String, val on: Boolean) : Request()
+
+    /**
+     * Adds the track that plays to one of the listener's playlists. It is the second request that
+     * changes the listener's library, after [Favorite], and the owner asked for it on Dec 24,
+     * 2026. `ref` is the `artwork` the state gave with the track, handed back unchanged, as for
+     * the star: the helper adds nothing when Music has gone on to another. `playlist` is the
+     * reference of a line of `playlists` that has [Entry.takesTracks], handed back unchanged.
+     *
+     * The answer says that Music added it, and no event follows. A track the playlist has already
+     * is not added again: the helper answers [Errors.NOT_ADDED], in words. A helper built before
+     * the request names no playlist that takes a track, so the app offers none and does not send
+     * this.
+     */
+    data class AddToPlaylist(val ref: String, val playlist: ItemReference) : Request()
+
+    /**
+     * Asks whether a newer helper is released, and which app is the newest. The helper looks
+     * where the project is published and keeps what it found for a day. With `fresh` it looks
+     * now, but not within five minutes of its last look. It tells and installs nothing, and
+     * neither does the app. A helper built before the evening of Dec 24, 2026 does not know the
+     * request, and Settings then says nothing of releases.
+     */
+    data class Updates(val fresh: Boolean = false) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -248,6 +271,15 @@ sealed class Request {
                 put("ref", request.ref)
                 put("on", request.on)
             }
+            is AddToPlaylist -> {
+                put("type", "addToPlaylist")
+                put("ref", request.ref)
+                put("playlist", request.playlist.fields)
+            }
+            is Updates -> {
+                put("type", "updates")
+                if (request.fresh) put("fresh", true)
+            }
             is Artwork -> {
                 put("type", "artwork")
                 put("ref", request.ref)
@@ -318,6 +350,9 @@ object Errors {
     const val SEARCH_LIMITED = "searchLimited"
     const val NOT_STREAMABLE = "notStreamable"
     const val WRONG_TRACK = "wrongTrack"
+
+    /** For `addToPlaylist`: Music has not added the track. The playlist has it already, is gone, or is one Music fills, or Music would not. The words say which. */
+    const val NOT_ADDED = "notAdded"
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
     const val VOLUME_LOCKED = "volumeLocked"
@@ -328,6 +363,12 @@ object Errors {
 
     /** For `home`: there is no Home to give, and the words say why. */
     const val HOME_UNAVAILABLE = "homeUnavailable"
+
+    /** For `updates`: the check for updates is turned off at the Mac, and nobody was asked anything. */
+    const val UPDATES_OFF = "updatesOff"
+
+    /** For `updates`: the releases could not be looked at, and the words say why. */
+    const val UPDATES_UNAVAILABLE = "updatesUnavailable"
 }
 
 enum class PlayStage { Opening, Starting, Skipping, Playing, Failed }
@@ -406,6 +447,15 @@ sealed class Incoming {
 
         /** Apple Music's Home in its sections, in the reply to `home`. */
         val home: HomeListing? get() = fields.part("home")?.let(HomeListing::read)
+
+        /** Which helper and which app are released, in the reply to `updates`. */
+        val releases: Releases? get() = fields.part("updates")?.let(Releases::read)
+
+        /**
+         * True in the reply to `addToPlaylist` when Music put the track in the library as well: a
+         * track of Apple Music that was not there, which Music adds to no playlist from outside.
+         */
+        val addedToLibrary: Boolean get() = fields.flag("addedToLibrary") == true
     }
 
     data class State(val state: RemoteState) : Incoming()

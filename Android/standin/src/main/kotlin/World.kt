@@ -332,10 +332,67 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     /** Whether the track that plays is a favorite. Null with no track. */
     val favorite: Boolean? get() = song?.let { starOf(it) in starred }
 
-    /** Marks the track that plays as a favorite, or takes the mark off. */
-    fun mark(on: Boolean) {
-        val playing = song ?: return
+    /** Marks a track as a favorite, or takes the mark off: the one that plays, unless another is given. */
+    fun mark(on: Boolean, of: Song? = song) {
+        val playing = of ?: return
         if (on) starred.add(starOf(playing)) else starred.remove(starOf(playing))
+        // Music puts a starred track in the library by itself, and leaves it there when the star goes.
+        if (on) takenIn.add(starOf(playing))
+    }
+
+    /**
+     * The tracks of Apple Music that Music has put in the library since the stand-in began, each
+     * by its title, its artist and its album: one that was starred, and one that was asked into
+     * the library so that a playlist could have it.
+     */
+    private val takenIn = HashSet<String>()
+
+    /**
+     * Whether the library has a track, by its title, its artist and its album. Music adds no
+     * track to a playlist from outside the library: on Dec 24, 2026 it refused one with an error.
+     */
+    fun inLibrary(song: Song): Boolean =
+        !song.fromCatalog || starOf(song) in takenIn ||
+            Shelf.library.any { it.title == song.title && it.artist == song.artist && it.album == song.album }
+
+    /** Puts a track of Apple Music in the library, as Music does when it is asked to. */
+    fun takeIn(song: Song) {
+        takenIn.add(starOf(song))
+    }
+
+    /**
+     * The tracks that were added to the listener's playlists, by the playlist's identifier, after
+     * the tracks each began with. `addToPlaylist` adds the track that plays, as a person at the
+     * Mac can. It is the second thing a handset changes in this library.
+     */
+    private val added = HashMap<String, MutableList<Shelf.Owned>>()
+
+    /** False when Music will not add a track to a playlist, and gives an error for it. */
+    var addsTracks = true
+
+    private fun asItIsNow(playlist: Shelf.Playlist): Shelf.Playlist =
+        added[playlist.persistentId]?.let { Shelf.Playlist(playlist.persistentId, playlist.title, playlist.tracks + it, playlist.takesTracks) } ?: playlist
+
+    /** The listener's playlists as Music has them now, each with what was added to it. */
+    fun playlists(): List<Shelf.Playlist> = Shelf.playlists.map(::asItIsNow)
+
+    /** One of them. Null for a playlist Music does not have. */
+    fun playlist(persistentId: String): Shelf.Playlist? = Shelf.playlist(persistentId)?.let(::asItIsNow)
+
+    /** Whether the playlist has a track, the one that plays unless another is given. It is told by its title, its artist and its album. */
+    fun has(playlist: Shelf.Playlist, of: Song? = song): Boolean {
+        val playing = of ?: return false
+        return playlist.tracks.any { it.title == playing.title && it.artist == playing.artist && it.album == playing.album }
+    }
+
+    /** Adds a track to the end of the playlist, the one that plays unless another is given, and gives how many tracks the playlist then has. */
+    fun add(to: Shelf.Playlist, of: Song? = song): Int {
+        val playing = of ?: return to.tracks.size
+        val into = added.getOrPut(to.persistentId) { mutableListOf() }
+        // An identifier of the library's kind, 16 hexadecimal digits, that no track of the shelf has.
+        val id = "ADDED" + (added.values.sumOf { it.size } + 1).toString(16).uppercase().padStart(11, '0')
+        into.add(Shelf.Owned(id, playing.title, playing.artist, playing.album, playing.duration, playing.rateHz, playing.bitDepth))
+        return to.tracks.size + 1
     }
 
     /**

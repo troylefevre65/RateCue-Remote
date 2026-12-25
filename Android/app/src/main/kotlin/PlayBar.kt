@@ -93,7 +93,7 @@ class PlayBar(private val activity: Activity, private val bar: View, toNowPlayin
         val refused = controller.said.takeIf { progress == null }
         if (refused != null) {
             said = refused
-            color = R.attr.remoteWarning
+            if (!controller.saidDone) color = R.attr.remoteWarning
         }
         // What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
         words.maxLines = if (progress != null || refused != null) 4 else 1
