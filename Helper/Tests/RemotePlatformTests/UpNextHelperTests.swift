@@ -310,10 +310,12 @@ final class LoopbackProgram: @unchecked Sendable {
         return true
     }
 
-    /// A pairing at a Mac whose keyboard nobody has touched. Whoever runs the tests may be typing.
+    /// A pairing at a Mac whose keyboard nobody has touched and whose Music shows no alert. Whoever
+    /// runs the tests may be typing.
     private func made(keep: @escaping (MusicRemoteKey) throws -> Void = { _ in }) throws -> MusicRemotePairing {
         let pairing = try MusicRemotePairing(keep: keep)
         pairing.secondsSincePress = { 3_600 }
+        pairing.musicShowsAnAlert = { false }
         return pairing
     }
 
@@ -390,36 +392,55 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(outcome.all.isEmpty)
     }
 
+    /// What there is at the Mac, which a test changes while the pairing looks at it.
+    private final class AtTheMac<Value: Sendable>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Value
+
+        init(_ value: Value) { self.value = value }
+
+        var now: Value {
+            get { lock.lock(); defer { lock.unlock() }; return value }
+            set { lock.lock(); value = newValue; lock.unlock() }
+        }
+    }
+
     /// A key or a mouse button that is held down at the Mac may be held down in Music.
     @Test func oneThatIsToGoWaitsForTheKeyboardAndTheMouseAndNotForEver() throws {
-        final class Hand: @unchecked Sendable {
-            private let lock = NSLock()
-            private var since = 0.0
-            var pressed: Double {
-                get { lock.lock(); defer { lock.unlock() }; return since }
-                set { lock.lock(); since = newValue; lock.unlock() }
-            }
-        }
-        let hand = Hand()
+        let sincePress = AtTheMac(0.0)
         let pairing = try made()
         pairing.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 60)
-        pairing.secondsSincePress = { hand.pressed }
+        pairing.secondsSincePress = { sincePress.now }
         let port = try pairing.open(as: nil, ended: { _ in })
         pairing.close()
         Thread.sleep(forTimeInterval: 0.6)
         #expect(isThere(port))
-        hand.pressed = 1
+        sincePress.now = 1
         #expect(goes(port))
 
         // Somebody who goes on writing does not hold it up for good.
-        hand.pressed = 0
+        sincePress.now = 0
         let other = try made()
         other.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 0.5)
-        other.secondsSincePress = { hand.pressed }
+        other.secondsSincePress = { sincePress.now }
         let place = try other.open(as: nil, ended: { _ in })
         other.close()
         #expect(isThere(place))
         #expect(goes(place))
+    }
+
+    /// A Music that stands in an alert of its own crashes when a remote goes, however long it stands.
+    @Test func oneThatIsToGoWaitsForAsLongAsMusicShowsAnAlert() throws {
+        let alert = AtTheMac(true)
+        let pairing = try made()
+        pairing.leaving = .init(afterAQuestion: 0, afterAPress: 0.1, within: 0)
+        pairing.musicShowsAnAlert = { alert.now }
+        let port = try pairing.open(as: nil, ended: { _ in })
+        pairing.close()
+        Thread.sleep(forTimeInterval: 0.6)
+        #expect(isThere(port))
+        alert.now = false
+        #expect(goes(port))
     }
 
     @Test func oneThatWasTakenBackListensNoMoreAndTellsNobody() throws {

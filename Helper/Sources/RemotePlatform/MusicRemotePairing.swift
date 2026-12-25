@@ -18,10 +18,11 @@ import RemoteCore
 /// loopback alone, so that no other device sees it or can take its place.
 ///
 /// The announcement does not go while somebody is at work in Music. Music 1.7.3 crashes when a remote
-/// goes while a key or a mouse button is held down there: it takes the remote off its list twice. It
-/// sends the digits off while the key of the fourth is still down, and throws away the key it was
-/// given when the remote is gone before it has looked at it. Both were seen at the development Mac on
-/// Dec 25, 2026, with an announcement that went as soon as Music had the key.
+/// goes while a key or a mouse button is held down there, or while an alert of its own stands: it
+/// takes the remote off its list twice. It sends the digits off while the key of the fourth is still
+/// down, and throws away the key it was given when the remote is gone before it has looked at it.
+/// The key held down was met at the development Mac on Dec 25, 2026, with an announcement that went
+/// as soon as Music had the key. The rest is from Music's crash report and its program file.
 public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public enum Failure: Error, Equatable {
         /// The helper could not listen for Music, or could not announce itself.
@@ -50,7 +51,8 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         var afterAQuestion = 5.0
         /// So long after a key or a mouse button last went down at this Mac, in any program.
         var afterAPress = 2.0
-        /// And no later than this for the presses: somebody may be writing for an hour.
+        /// And no later than this for the presses: somebody may be writing for an hour. An alert has
+        /// no such limit, since nothing gets better in Music while it stands.
         var within = 60.0
     }
 
@@ -62,6 +64,7 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
             .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     }
+    var musicShowsAnAlert: () -> Bool = { MusicAlert.isShownByMusic }
     /// What is told when it is over. Nil once it was told, and once it was taken back.
     private var ended: ((Bool) -> Void)?
 
@@ -147,12 +150,12 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         }
     }
 
-    /// Takes the announcement back as soon as nobody is at work in Music. On the queue.
+    /// Takes the announcement back as soon as Music can bear it. On the queue.
     private func leave(within latest: Double) {
         let now = Clocks.continuous()
         let asked = askedAt.map { $0 + leaving.afterAQuestion - now } ?? 0
         let pressed = min(leaving.afterAPress - secondsSincePress(), latest - now)
-        let wait = max(asked, pressed)
+        let wait = max(asked, pressed, musicShowsAnAlert() ? leaving.afterAPress : 0)
         guard wait <= 0 else {
             // Held until then, since whoever closed it has no more use for it.
             return queue.asyncAfter(deadline: .now() + wait) { self.leave(within: latest) }
