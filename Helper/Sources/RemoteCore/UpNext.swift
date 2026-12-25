@@ -83,7 +83,8 @@ public protocol MusicPairing: AnyObject {
     /// Music was given the key it knows the helper by from then on, and with false when it came to
     /// nothing.
     func open(ended: @escaping (Bool) -> Void) throws
-    /// Takes it back. `ended` is not called after it, and to take it back again does nothing.
+    /// Takes it back, as soon as Music can bear that. `ended` is not called after it, and to take it
+    /// back again does nothing.
     func close()
 }
 
