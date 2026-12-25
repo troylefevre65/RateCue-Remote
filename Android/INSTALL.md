@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.1.1, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for version 0.1.2, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.1.1 (build 2)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.1.2 (build 3)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -100,4 +100,5 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **The same file on the emulator of Android 17, at 12:58,** installed afresh from the PC: paired by a link, connected, Settings and the start page as on Android 6.
 - **Released, at 12:59:** App 0.1.1 (build 2), as `app-0.1.1-44807e8`, with the code of that file.
 - **On a phone, at 13:01:** the released file was put on a phone with Android 7.0 from the PC over USB. The phone had a copy that was built on the PC, which was removed first, as [If Android refuses](#if-android-refuses) has it. The app opened with "This remote is not paired" and **Pair with the helper**, and a minute later it was paired with the helper on the Mac and connected, with the version and the commit of the release in its Settings.
+- **0.1.2 over the released 0.1.1, at 13:53 that afternoon,** on the emulator of Android 6. The released 0.1.1 was paired with the stand-in by a pairing link. Then a file of 0.1.2, built on the PC from commit `3a8a509` and signed with the release key, was installed over it from the PC. The app opened connected, with the pairing it had, the stand-in was told that 0.1.2 (3) had come in the place of 0.1.1 (2), and the launcher had the app's new icon, which is what 0.1.2 brings. The same file was installed afresh on the emulator of Android 17 a minute later, paired by a link and connected.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of this app on a phone that has it. An update installed on a phone over a released app.
