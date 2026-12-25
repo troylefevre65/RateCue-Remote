@@ -287,6 +287,24 @@
     "ref": "track-4102",
     "on": false
   },
+  "addToPlaylist": {
+    "type": "addToPlaylist",
+    "id": 42,
+    "ref": "track-4102",
+    "playlist": {
+      "source": "playlist",
+      "playlistId": "00000000000000AB"
+    }
+  },
+  "updates": {
+    "type": "updates",
+    "id": 43
+  },
+  "updatesFresh": {
+    "type": "updates",
+    "id": 44,
+    "fresh": true
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

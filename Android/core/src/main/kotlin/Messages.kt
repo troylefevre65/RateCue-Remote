@@ -174,6 +174,15 @@ sealed class Request {
      * this.
      */
     data class AddToPlaylist(val ref: String, val playlist: ItemReference) : Request()
+
+    /**
+     * Asks whether a newer helper is released, and which app is the newest. The helper looks
+     * where the project is published and keeps what it found for a day. With `fresh` it looks
+     * now, but not within five minutes of its last look. It tells and installs nothing, and
+     * neither does the app. A helper built before the evening of Dec 24, 2026 does not know the
+     * request, and Settings then says nothing of releases.
+     */
+    data class Updates(val fresh: Boolean = false) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -267,6 +276,10 @@ sealed class Request {
                 put("ref", request.ref)
                 put("playlist", request.playlist.fields)
             }
+            is Updates -> {
+                put("type", "updates")
+                if (request.fresh) put("fresh", true)
+            }
             is Artwork -> {
                 put("type", "artwork")
                 put("ref", request.ref)
@@ -350,6 +363,12 @@ object Errors {
 
     /** For `home`: there is no Home to give, and the words say why. */
     const val HOME_UNAVAILABLE = "homeUnavailable"
+
+    /** For `updates`: the check for updates is turned off at the Mac, and nobody was asked anything. */
+    const val UPDATES_OFF = "updatesOff"
+
+    /** For `updates`: the releases could not be looked at, and the words say why. */
+    const val UPDATES_UNAVAILABLE = "updatesUnavailable"
 }
 
 enum class PlayStage { Opening, Starting, Skipping, Playing, Failed }
@@ -428,6 +447,15 @@ sealed class Incoming {
 
         /** Apple Music's Home in its sections, in the reply to `home`. */
         val home: HomeListing? get() = fields.part("home")?.let(HomeListing::read)
+
+        /** Which helper and which app are released, in the reply to `updates`. */
+        val releases: Releases? get() = fields.part("updates")?.let(Releases::read)
+
+        /**
+         * True in the reply to `addToPlaylist` when Music put the track in the library as well: a
+         * track of Apple Music that was not there, which Music adds to no playlist from outside.
+         */
+        val addedToLibrary: Boolean get() = fields.flag("addedToLibrary") == true
     }
 
     data class State(val state: RemoteState) : Incoming()

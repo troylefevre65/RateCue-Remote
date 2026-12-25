@@ -157,7 +157,14 @@ class Session(
             return null
         }
         // Home is asked of Apple by the helper, which waits longer for Apple than it waits for Music.
-        val within = if (request is Request.Home) HOME_WITHIN else ANSWER_WITHIN
+        val within = when (request) {
+            is Request.Home -> HOME_WITHIN
+            // The releases are asked of the place they are published at, which the helper also waits longer for.
+            is Request.Updates -> UPDATES_WITHIN
+            // A track from outside the library goes into the library first, and the helper waits for Music to have it there.
+            is Request.AddToPlaylist -> ADD_WITHIN
+            else -> ANSWER_WITHIN
+        }
         val timeout = timer.after(within) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
         waiting[id] = Waiting(done, timeout)
         return id
@@ -310,6 +317,20 @@ class Session(
          * a Home that came a moment later.
          */
         const val HOME_WITHIN = 23_000L
+
+        /**
+         * The same for `updates`. The helper gives the place the releases are published at
+         * fifteen seconds, and its answer that the place did not answer is the one to show.
+         */
+        const val UPDATES_WITHIN = 18_000L
+
+        /**
+         * The same for `addToPlaylist`. A track of Apple Music that is not in the library is put
+         * there first, and the helper waits twelve seconds for Music to have it before it answers
+         * that it was not there: some fourteen seconds in all, by the helper's developer. That
+         * answer is the one to show.
+         */
+        const val ADD_WITHIN = 17_000L
 
         /**
          * How long to wait before each new try, in milliseconds. The last is repeated, so that a

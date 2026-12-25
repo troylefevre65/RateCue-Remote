@@ -50,6 +50,8 @@ Commands, one a line:
   star slow|quick   whether Music takes four and a half seconds to make a mark a handset asked
                     for, after the helper has answered, as it did for a track of the catalog
   adding refused|taken  whether Music will add a track to a playlist when a handset asks
+  adding late       Music takes fourteen seconds to have a track from outside the library in
+                    it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   pictures on|off   whether Music has a picture for the track
@@ -59,14 +61,17 @@ Commands, one a line:
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
                     at it and finds no artists, as one that finds artists and names no covers, as one
                     that names them and has no star, as one with the star and without Add to
-                    playlist, or as one with everything. The last five say which commit they were
-                    built from
+                    playlist, as one with that and without the check for updates, or as one with
+                    everything. The last six say which commit they were built from
+  updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
+                    helper and no app, a newer helper, a released app, or both. Or why it finds
+                    nothing: turned off at the Mac, the place not answering, or asked too often
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
@@ -203,10 +208,24 @@ private class Console(
                     "quick" -> helper.starTakes = 0L
                     else -> return say("star takes on, off, unsaid, said, slow or quick.")
                 }
+                "updates" -> helper.updates = when (argument) {
+                    "none" -> StandInHelper.Updates.None
+                    "helper" -> StandInHelper.Updates.Helper
+                    "app" -> StandInHelper.Updates.App
+                    "both" -> StandInHelper.Updates.Both
+                    "off" -> StandInHelper.Updates.Off
+                    "down" -> StandInHelper.Updates.Down
+                    "limited" -> StandInHelper.Updates.Limited
+                    else -> return say("updates takes none, helper, app, both, off, down or limited.")
+                }
                 "adding" -> when (argument) {
                     "refused" -> helper.change { addsTracks = false }
-                    "taken" -> helper.change { addsTracks = true }
-                    else -> return say("adding takes refused or taken.")
+                    "taken" -> {
+                        helper.libraryTakes = StandInHelper.LIBRARY_TAKES
+                        helper.change { addsTracks = true }
+                    }
+                    "late" -> helper.libraryTakes = StandInHelper.LIBRARY_LATE
+                    else -> return say("adding takes refused, late or taken.")
                 }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
@@ -251,6 +270,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -264,6 +284,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -277,6 +298,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -290,6 +312,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Unknown
                         helper.commit = null
                     }
@@ -303,6 +326,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = null
                     }
@@ -316,6 +340,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -329,6 +354,7 @@ private class Console(
                         helper.knowsCovers = false
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -342,6 +368,7 @@ private class Console(
                         helper.knowsCovers = true
                         helper.knowsStar = false
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -355,6 +382,7 @@ private class Console(
                         helper.knowsCovers = true
                         helper.knowsStar = true
                         helper.knowsAdding = false
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
@@ -368,10 +396,25 @@ private class Console(
                         helper.knowsCovers = true
                         helper.knowsStar = true
                         helper.knowsAdding = true
+                        helper.knowsUpdates = false
                         helper.home = StandInHelper.Home.Given
                         helper.commit = StandInHelper.COMMIT
                     }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star or adds.")
+                    // The helper since later that evening: it says which helper and which app are released.
+                    "updates" -> {
+                        helper.knowsTheLists = true
+                        helper.knowsShuffle = true
+                        helper.knowsPlayNext = true
+                        helper.knowsRepeat = true
+                        helper.knowsArtists = true
+                        helper.knowsCovers = true
+                        helper.knowsStar = true
+                        helper.knowsAdding = true
+                        helper.knowsUpdates = true
+                        helper.home = StandInHelper.Home.Given
+                        helper.commit = StandInHelper.COMMIT
+                    }
+                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds or updates.")
                 }
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")

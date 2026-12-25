@@ -182,6 +182,43 @@ class StandInHelper(
     var knowsAdding = true
 
     /**
+     * False to answer as a helper built before the check for updates, later on the evening of
+     * Dec 24, 2026: `updates` is then a request it does not know.
+     */
+    @Volatile
+    var knowsUpdates = true
+
+    /** What the check for updates finds, or why it finds nothing. */
+    enum class Updates {
+        /** The helper that answers is the newest released, and no app is released. */
+        None,
+
+        /** A helper with a later version is released, and no app. */
+        Helper,
+
+        /** An app is released, later than any the app's builds say they are, and no newer helper. */
+        App,
+
+        /** Both. */
+        Both,
+
+        /** The check is turned off at the Mac. Nothing is looked at. */
+        Off,
+
+        /** The place the releases are published at does not answer. */
+        Down,
+
+        /** That place was asked too often, and says when to ask again. */
+        Limited,
+    }
+
+    @Volatile
+    var updates = Updates.None
+
+    /** When the releases were last looked at. What was found then answers until a handset asks to look now. */
+    private var lookedAt: java.time.Instant? = null
+
+    /**
      * How long Music takes to make a mark after the helper has answered `favorite`, in
      * milliseconds. Nothing for a track of the library. For a track of the catalog that is not in
      * the library, Music first adds the track: on Dec 24, 2026 the state said the mark four and a
@@ -189,6 +226,18 @@ class StandInHelper(
      */
     @Volatile
     var starTakes = 0L
+
+    /**
+     * How long Music takes to have a track of Apple Music in the library after it was asked to
+     * put it there, in milliseconds. `addToPlaylist` waits for it, since Music adds no track to a
+     * playlist from outside the library, and gives up after [LIBRARY_WITHIN].
+     */
+    @Volatile
+    var libraryTakes = LIBRARY_TAKES
+
+    /** How long the helper waits for Music to have the track in the library. A test sets it shorter. */
+    @Volatile
+    var libraryWithin = LIBRARY_WITHIN
 
     /**
      * The most requests one connection may send in two seconds, as the helper has it. A test that
@@ -824,11 +873,98 @@ class StandInHelper(
                     world.has(playlist) -> fail(client, id, "notAdded", "The track is in that playlist already. Nothing was added.")
                     !world.addsTracks -> fail(client, id, "notAdded", "Music did not add the track to the playlist. It gave its error -1728.")
                     else -> {
-                        val has = world.add(playlist)
-                        // What was read of the playlist is let go, so that the next `playlist` for it has the track. No event follows.
-                        readPlaylists.remove(playlist.persistentId)
-                        log("A handset added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now.")
-                        reply(client, id)
+                        val song = world.song
+                        fun add(toLibrary: Boolean) {
+                            val has = world.add(playlist, song)
+                            // What was read of the playlist is let go, so that the next `playlist` for it has the track. No event follows.
+                            readPlaylists.remove(playlist.persistentId)
+                            log(
+                                "A handset added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now." +
+                                    if (toLibrary) " Music put the track in the library first." else "",
+                            )
+                            reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
+                        }
+                        val takes = libraryTakes
+                        val within = libraryWithin
+                        when {
+                            song == null || world.inLibrary(song) -> add(toLibrary = false)
+                            // Music adds no track to a playlist from outside the library. The helper asks the track into the
+                            // library, waits for Music to have it there, and answers when the playlist has it. What plays goes on.
+                            takes <= within -> {
+                                log("A handset asked for a track from outside the library. Music was asked to put it in the library first.")
+                                later(takes) {
+                                    world.takeIn(song)
+                                    add(toLibrary = true)
+                                }
+                            }
+                            else -> {
+                                log("A handset asked for a track from outside the library. Music was asked to put it in the library first, and takes its time.")
+                                later(takes) { world.takeIn(song) }
+                                later(within) {
+                                    fail(
+                                        client, id, "notAdded",
+                                        "Music was asked to put the track in the library, and it was not there after 12 seconds. " +
+                                            "Nothing was added to the playlist. Asking again adds it once Music has it.",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "updates" -> {
+                if (!knowsUpdates) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                val given = fields["fresh"]
+                val fresh = (given as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                if (given != null && fresh == null) {
+                    fail(client, id, "badRequest", "updates takes fresh, true or false.")
+                    return
+                }
+                when (val found = updates) {
+                    Updates.Off -> fail(client, id, "updatesOff", "The check for updates is turned off at the Mac.")
+                    Updates.Down -> later(lag) { fail(client, id, "updatesUnavailable", "The place the releases are published did not answer.") }
+                    Updates.Limited -> fail(
+                        client, id, "updatesUnavailable",
+                        "The releases were asked for too often from this network. They can be looked for again within the hour.",
+                    ) { put("retryAfter", 1200) }
+                    else -> {
+                        // What was found answers every asking, until a handset asks to look now. The time is written to the millisecond, as the helper writes it.
+                        val looked = lookedAt?.takeUnless { fresh == true }
+                            ?: java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).also {
+                                lookedAt = it
+                                log("Looked at the releases, for a handset.")
+                            }
+                        val newer = found == Updates.Helper || found == Updates.Both
+                        val app = found == Updates.App || found == Updates.Both
+                        reply(client, id) {
+                            put("updates", buildJsonObject {
+                                put("lookedAt", looked.toString())
+                                put("helper", buildJsonObject {
+                                    put("version", VERSION)
+                                    commit?.let { put("commit", it) }
+                                    put("newer", newer)
+                                    put("newest", buildJsonObject {
+                                        put("version", if (newer) NEWER_VERSION else VERSION)
+                                        if (newer) put("build", 220)
+                                        (if (newer) "bbbbbbb" else commit)?.let { put("commit", it) }
+                                        put("published", PUBLISHED)
+                                    })
+                                })
+                                put("app", buildJsonObject {
+                                    if (app) {
+                                        put("newest", buildJsonObject {
+                                            put("version", "0.2.0")
+                                            put("build", 12)
+                                            put("commit", "1234abc")
+                                            put("published", PUBLISHED)
+                                        })
+                                    }
+                                })
+                            })
+                        }
                     }
                 }
             }
@@ -1606,6 +1742,19 @@ class StandInHelper(
 
         /** How long a slow Music takes to make a mark, in milliseconds: what was seen on Dec 24, 2026. */
         const val STAR_TAKES = 4_500L
+
+        /** How long Music takes to have a track in the library, in milliseconds: between four and six seconds on Dec 24, 2026. */
+        const val LIBRARY_TAKES = 5_000L
+
+        /** The same for a Music that is late with it: longer than the helper waits. */
+        const val LIBRARY_LATE = 14_000L
+
+        /** How long the helper waits for Music to have the track in the library before it answers that it was not there. */
+        const val LIBRARY_WITHIN = 12_000L
+
+        /** The version of the newer helper that the check for updates finds, where it finds one, and when every made-up release was published. */
+        const val NEWER_VERSION = "0.3.4"
+        const val PUBLISHED = "2026-12-24T17:00:05.000Z"
         const val MOST_CLIENTS = 8
         const val MOST_STRANGERS = 4
         const val HELLO_WITHIN = 5_000L

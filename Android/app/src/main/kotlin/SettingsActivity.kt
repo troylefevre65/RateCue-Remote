@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -15,6 +16,10 @@ import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Wire
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Settings: the helper this remote is paired with, the state of each piece, and the few things
@@ -28,6 +33,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
     private lateinit var rows: LinearLayout
     private lateinit var pair: Button
     private lateinit var forget: Button
+    private lateinit var updatesNow: Button
     private var shown: List<Pair<String?, String>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +44,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
         rows = findViewById(R.id.rows)
         pair = findViewById(R.id.pair)
         forget = findViewById(R.id.forget)
+        updatesNow = findViewById(R.id.updates_now)
+        // The helper looks at the releases again, where it has not just done so. Nothing is fetched or installed.
+        updatesNow.setOnClickListener { controller.wantReleases(fresh = true) }
 
         val options = controller.options
         val keepOn = findViewById<Switch>(R.id.keep_screen_on)
@@ -71,11 +80,14 @@ class SettingsActivity : Activity(), Controller.Watcher {
         super.onStart()
         controller.watch(this)
         controller.shown()
+        // What is released is asked for as this screen comes, and is said on no other.
+        controller.settingsShown(true)
         changed()
     }
 
     override fun onStop() {
         super.onStop()
+        controller.settingsShown(false)
         controller.unwatch(this)
         controller.hidden()
     }
@@ -157,6 +169,31 @@ class SettingsActivity : Activity(), Controller.Watcher {
         )
         line(R.string.row_protocol, Wire.VERSION.toString())
 
+        // What is released, as the helper found it. A release that is out is no fault, and each line here is a plain one.
+        // A helper built before the check has no such lines, and no row that looks now.
+        val asksReleases = paired != null && connection is Link.Connected && !controller.releasesUnknown
+        if (asksReleases) {
+            val releases = controller.releases
+            val told = ArrayList<Pair<String?, String>>()
+            if (releases != null) {
+                told.add(getString(R.string.row_update_helper) to Says.helperRelease(releases))
+                // A build whose files were changed since its commit is not that commit's build, and is held against none.
+                told.add(getString(R.string.row_update_app) to Says.appRelease(releases, BuildConfig.VERSION_NAME, if (BuildConfig.COMMIT_CHANGED) "" else BuildConfig.COMMIT))
+                lookedAt(releases.lookedAt)?.let { told.add(getString(R.string.row_update_looked) to it) }
+            }
+            // Why there is nothing to say, in the helper's words, or that the helper is being asked.
+            (controller.releasesSaid ?: Says.ASKING.takeIf { controller.releasesAsking && releases == null })?.let {
+                told.add(getString(R.string.row_update_check) to it)
+            }
+            if (told.isNotEmpty()) {
+                heading(R.string.settings_updates)
+                lines.addAll(told)
+            }
+        }
+        updatesNow.visibility = if (asksReleases) View.VISIBLE else View.GONE
+        updatesNow.isEnabled = !controller.releasesAsking
+        updatesNow.alpha = if (controller.releasesAsking) 0.5f else 1f
+
         if (lines == shown) return
         shown = lines
         rows.removeAllViews()
@@ -204,5 +241,23 @@ class SettingsActivity : Activity(), Controller.Watcher {
             row.addView(what)
             card.addView(row)
         }
+    }
+
+    /** When the helper last looked at the releases, in this phone's own time and words. Null for a time that cannot be read. */
+    private fun lookedAt(time: String?): String? {
+        val written = time ?: return null
+        // The helper writes the time in UTC, with or without parts of a second.
+        for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")) {
+            val reader = SimpleDateFormat(pattern, Locale.US)
+            reader.timeZone = TimeZone.getTimeZone("UTC")
+            reader.isLenient = false
+            val at = try {
+                reader.parse(written)
+            } catch (_: ParseException) {
+                null
+            } ?: continue
+            return DateUtils.formatDateTime(this, at.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+        }
+        return null
     }
 }

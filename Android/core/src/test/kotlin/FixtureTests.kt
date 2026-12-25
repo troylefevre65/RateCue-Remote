@@ -76,6 +76,9 @@ class FixtureTests {
             "artworkOfALine" to Request.Artwork("cover-193085545", CoverWatch.LINE).text(39),
             "favoriteOn" to Request.Favorite("track-4102", true).text(40),
             "favoriteOff" to Request.Favorite("track-4102", false).text(41),
+            "addToPlaylist" to Request.AddToPlaylist("track-4102", reference("source" to "playlist", "playlistId" to "00000000000000AB")).text(42),
+            "updates" to Request.Updates().text(43),
+            "updatesFresh" to Request.Updates(fresh = true).text(44),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -97,12 +100,14 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "album", "artist", "artwork", "hello", "home", "homeWithWhatIsNotPlayed", "libraryAlbumsOfAnArtist",
-                "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
-                "playlistWithTracksPassedOver", "playlists",
-                "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedPairing", "refusedSearchLimited",
-                "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol", "refusedVolumeLocked",
+                "accepted", "addedToAPlaylistAndTheLibrary", "album", "artist", "artwork", "hello", "home", "homeWithWhatIsNotPlayed",
+                "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
+                "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
+                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedNotAdded", "refusedPairing",
+                "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
+                "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs", "state",
+                "updates", "updatesWithANewerHelperAndAnApp",
             ),
             replies.keys,
         )
@@ -170,6 +175,7 @@ class FixtureTests {
         checkTheLibrarysLists(replies)
         checkArtistsAndTheLibrarySearched(replies, timeOut)
         checkHome(replies)
+        checkAddingAndTheReleases(replies)
 
         // The tracks Music goes past are marked, each with its reason, and the one with no file is refused in the helper's words.
         val passed = assertNotNull(reply("playlistWithTracksPassedOver", replies).playlist).page
@@ -184,6 +190,8 @@ class FixtureTests {
         assertEquals(noFile.message, Says.notNext(noFile))
 
         // A reply to something else has none of these.
+        assertNull(accepted.releases)
+        assertFalse(accepted.addedToLibrary)
         assertNull(accepted.home)
         assertNull(accepted.results)
         assertNull(accepted.playlists)
@@ -206,6 +214,57 @@ class FixtureTests {
         assertEquals(Errors.UNSUPPORTED_PROTOCOL, unsupported.code)
         assertEquals(listOf(0), unsupported.protocols)
         assertEquals(Errors.VOLUME_LOCKED, reply("refusedVolumeLocked", replies).error?.code)
+    }
+
+    /** What the helper has since the evening of Dec 24, 2026: Add to playlist, and the check for updates. */
+    private fun checkAddingAndTheReleases(replies: Map<String, JsonObject>) {
+        // The playlist the listener fills by hand takes a track, and the one Music fills by a rule does not say so.
+        val playlists = assertNotNull(reply("playlistsThatTakeATrack", replies).playlists)
+        assertEquals(listOf("Evening" to true, "Recently Played" to false), playlists.map { it.title to it.takesTracks })
+        assertEquals(listOf(12, 25), playlists.map { it.trackCount })
+        // The list from before that day says of no playlist that it takes a track.
+        assertEquals(listOf(false), assertNotNull(reply("playlists", replies).playlists).map { it.takesTracks })
+
+        // A track of Apple Music that was not in the library is in it now as well, and the app says so.
+        val added = reply("addedToAPlaylistAndTheLibrary", replies)
+        assertTrue(added.ok)
+        assertTrue(added.addedToLibrary)
+        assertEquals("Added to \"Evening\", and to the library.", Says.added(playlists[0], added.addedToLibrary))
+        assertEquals("Added to \"Evening\".", Says.added(playlists[0], reply("accepted", replies).addedToLibrary))
+
+        val already = assertNotNull(reply("refusedNotAdded", replies).error)
+        assertEquals(Errors.NOT_ADDED, already.code)
+        assertEquals("The track is in that playlist already. Nothing was added.", Says.notAdded(already))
+        val late = assertNotNull(reply("refusedAddedToNoTrack", replies).error)
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track. Nothing was added.", Says.notAdded(late))
+
+        // The helper that answers is the newest released, and no app is released.
+        val newest = Releases.Release("0.3.4", 220, "bbbbbbb", "2026-12-20T16:42:05.120Z")
+        val same = assertNotNull(reply("updates", replies).releases)
+        assertEquals(Releases("2026-12-21T16:42:05.120Z", Releases.Release("0.3.4", 220, "bbbbbbb"), newest, helperNewer = false, newestApp = null), same)
+        assertEquals("The helper on the Mac is 0.3.4 (build 220), built from bbbbbbb. No newer one is released.", Says.helperRelease(same))
+        assertEquals("No app is released.", Says.appRelease(same, "0.1.0", "a18c304"))
+
+        // A newer helper is released, and an app.
+        val newer = assertNotNull(reply("updatesWithANewerHelperAndAnApp", replies).releases)
+        assertEquals(
+            Releases(
+                "2026-12-21T16:42:05.120Z", Releases.Release("0.3.3", 210, "34e1f07"), newest, helperNewer = true,
+                newestApp = Releases.Release("0.2.0", 12, "1234abc", "2026-12-21T15:42:05.120Z"),
+            ),
+            newer,
+        )
+        assertEquals(Releases.Standing.Newer, newer.app("0.1.0", "a18c304"))
+        assertEquals(Releases.Standing.Same, newer.app("0.2.0", "1234abc"))
+
+        val off = assertNotNull(reply("refusedUpdatesOff", replies).error)
+        assertEquals(Errors.UPDATES_OFF, off.code)
+        assertEquals("The check for updates is turned off at the Mac.", Says.noReleases(off))
+        val limited = assertNotNull(reply("refusedUpdatesUnavailable", replies).error)
+        assertEquals(Errors.UPDATES_UNAVAILABLE, limited.code)
+        assertEquals(1200, limited.retryAfter)
+        assertEquals("The releases were asked for too often from this network. They can be looked for again within the hour.", Says.noReleases(limited))
     }
 
     /** What the helper has since Dec 24, 2026: artists found in Apple Music, an artist's albums, and the library searched for albums and artists. */

@@ -33,6 +33,7 @@ import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
 import org.ratecue.remote.core.PlaylistListing
+import org.ratecue.remote.core.Releases
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
@@ -441,6 +442,7 @@ class Controller(private val context: Context) : Session.Listener {
         pairing = made
         covers.of(made.certificate.hex)
         forgetTheChosen()
+        forgetTheReleases()
         whereabouts = Whereabouts(made.certificate, made.host, made.port)
         // What was found at another helper is not this one's to play.
         putAwayTheLibrary()
@@ -456,6 +458,7 @@ class Controller(private val context: Context) : Session.Listener {
         pairing = null
         covers.of(null)
         forgetTheChosen()
+        forgetTheReleases()
         whereabouts = null
         address = null
         putAwayTheLibrary()
@@ -582,7 +585,7 @@ class Controller(private val context: Context) : Session.Listener {
             addAsked = false
             note {
                 val came = when (outcome) {
-                    is Outcome.Done -> "added"
+                    is Outcome.Done -> if (outcome.reply.addedToLibrary) "added, and to the library" else "added"
                     is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
                     is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
                 }
@@ -590,7 +593,7 @@ class Controller(private val context: Context) : Session.Listener {
             }
             when (outcome) {
                 is Outcome.Done -> {
-                    say(Says.added(playlist), done = true)
+                    say(Says.added(playlist, outcome.reply.addedToLibrary), done = true)
                     // The playlist has a track more, and its line says so once the helper has read it again.
                     wantPlaylists()
                 }
@@ -601,6 +604,74 @@ class Controller(private val context: Context) : Session.Listener {
             tell()
         }
         tell()
+    }
+
+    // MARK: The check for updates
+
+    /** What the helper last said of the releases. Null until it has, and from a helper that has no such check. */
+    var releases: Releases? = null
+        private set
+
+    /** Why there is nothing of releases to say, in the helper's words: the check is turned off at the Mac, or the releases could not be looked at. */
+    var releasesSaid: String? = null
+        private set
+
+    var releasesAsking = false
+        private set
+
+    /** True when the helper answered that it does not know the request. Settings then says nothing of releases. */
+    var releasesUnknown = false
+        private set
+
+    /** True while Settings is on show, the one screen that says anything of releases. */
+    private var settingsOnShow = false
+
+    /** Settings has come on show, or has gone. The helper is asked what is released as it comes, and at no other time. */
+    fun settingsShown(on: Boolean) {
+        settingsOnShow = on
+        if (on) wantReleases()
+    }
+
+    /**
+     * Asks the helper which helper and which app are released. The owner asked for the check on
+     * Dec 24, 2026. With `fresh` the helper looks now, for the person who taps the row for it.
+     * The app asks nobody but the helper, and nothing is fetched or installed.
+     */
+    fun wantReleases(fresh: Boolean = false) {
+        if (releasesAsking || link !is Link.Connected) return
+        releasesAsking = true
+        note { "updates: asking the helper" + if (fresh) ", to look now" else "" }
+        session.request(Request.Updates(fresh)) { outcome ->
+            releasesAsking = false
+            when (outcome) {
+                is Outcome.Done -> {
+                    val read = outcome.reply.releases
+                    releases = read
+                    releasesSaid = if (read == null) Says.NO_RELEASES_SAID else null
+                    releasesUnknown = false
+                    note {
+                        val app = read?.newestApp?.let { "the newest app is ${it.version}" } ?: "no app is released"
+                        "updates: " + (read?.let { "a newer helper is ${if (it.helperNewer) "released" else "not released"}, and $app" } ?: "the answer had nothing of releases")
+                    }
+                }
+                is Outcome.Refused -> {
+                    releasesUnknown = outcome.error.unknownRequest
+                    releasesSaid = Says.noReleases(outcome.error)
+                    // What was found before stays when the releases could not be looked at again. Turned off, nothing is said of them.
+                    if (outcome.error.code != Errors.UPDATES_UNAVAILABLE) releases = null
+                    note { "updates: refused, ${outcome.error.code}, \"${outcome.error.message}\"" }
+                }
+                is Outcome.Lost -> if (outcome.connected) releasesSaid = Says.unanswered(true)
+            }
+            tell()
+        }
+        tell()
+    }
+
+    private fun forgetTheReleases() {
+        releases = null
+        releasesSaid = null
+        releasesUnknown = false
     }
 
     /** Where the playing track is now, worked out from when the helper read it. */
@@ -1349,6 +1420,9 @@ class Controller(private val context: Context) : Session.Listener {
                 searchSays(null)
             }
             artistsUnknown = false
+            // And may have the check for updates, which the last had not.
+            releasesUnknown = false
+            if (settingsOnShow) wantReleases()
             homes.connected()
             resume()
         } else {

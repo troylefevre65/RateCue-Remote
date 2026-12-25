@@ -266,8 +266,12 @@ object Says {
      */
     const val NO_PLAYLIST_TAKES = "The helper on the Mac names no playlist that takes a track."
 
-    /** What is said when Music has added the track. The playlist is named as its line names it. */
-    fun added(playlist: Entry): String = "Added to \"${named(playlist)}\"."
+    /**
+     * What is said when Music has added the track. The playlist is named as its line names it. A
+     * track of Apple Music that was not in the library is in it now as well, and that is said.
+     */
+    fun added(playlist: Entry, toLibrary: Boolean = false): String =
+        "Added to \"${named(playlist)}\"" + if (toLibrary) ", and to the library." else "."
 
     /**
      * What is said when the helper refuses to add: its own words, which say that the playlist has
@@ -279,6 +283,55 @@ object Says {
 
     /** A request to add that got no answer may have been taken. The app does not know which. */
     const val ADD_UNANSWERED = "The helper did not answer. The playlist itself says whether the track was added."
+
+    // MARK: The check for updates
+
+    /** A build in words: its version, then its build's number and its commit where they are said. */
+    private fun build(release: Releases.Release): String =
+        release.version + release.build?.let { " (build $it)" }.orEmpty() + release.commit?.let { ", built from $it" }.orEmpty()
+
+    /** A released build in words: the same, and the day it was published where that is said. */
+    fun released(release: Releases.Release): String = build(release) + Releases.day(release.published)?.let { ", of $it" }.orEmpty()
+
+    /**
+     * What Settings says of the helper's releases, by the helper's own comparing. A newer one is
+     * said plainly and is no fault: nothing is wrong with the helper that runs.
+     */
+    fun helperRelease(releases: Releases): String {
+        val running = releases.helper?.let(::build)
+        val newest = releases.newestHelper
+        return when {
+            newest == null -> "No helper is released." + running?.let { " The one on the Mac is $it." }.orEmpty()
+            releases.helperNewer -> "A newer helper is released: ${released(newest)}." + running?.let { " The one on the Mac is $it." }.orEmpty()
+            else -> running?.let { "The helper on the Mac is $it. No newer one is released." } ?: "No newer helper is released."
+        }
+    }
+
+    /**
+     * What Settings says of the app's releases: the newest one held against this app's own
+     * version and commit. `commit` is empty for a build that does not know its commit.
+     */
+    fun appRelease(releases: Releases, version: String, commit: String): String {
+        val newest = releases.newestApp
+        return when (releases.app(version, commit)) {
+            Releases.Standing.NoneReleased -> "No app is released."
+            Releases.Standing.Newer -> "A newer app is released: ${released(newest!!)}. This one is $version."
+            Releases.Standing.Same -> "This app is the newest released: ${released(newest!!)}."
+            Releases.Standing.OtherCommit -> "The newest released app is ${released(newest!!)}. This one has the same version and was built from $commit."
+            Releases.Standing.Earlier -> "The newest released app is ${released(newest!!)}. This one is $version, which is later."
+            Releases.Standing.NotCompared -> "The newest released app is ${released(newest!!)}. This one is $version."
+        }
+    }
+
+    /**
+     * Why Settings has nothing of releases to say, in the helper's words: the check is turned off
+     * at the Mac, or the releases could not be looked at. Null for a helper that does not know
+     * the request, of which Settings says nothing.
+     */
+    fun noReleases(error: RemoteError): String? = if (error.unknownRequest) null else error.message
+
+    /** An answer to `updates` that had nothing of releases in it. */
+    const val NO_RELEASES_SAID = "The helper's answer said nothing of releases."
 
     // MARK: Apple Music's Home
 

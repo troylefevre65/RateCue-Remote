@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 
 /**
  * Add to playlist: which playlists take a track, what the request is, and what the app says of
- * the answer. The answers here are the helper's own examples, written out, since the helper's
- * half is not in `main` yet and its examples are read from the files once it is.
+ * the answer. The answers here are written out. The helper's own examples are read from the files
+ * in `FixtureTests`.
  */
 class AddTests {
     private fun fields(text: String) = Json.parseToJsonElement(text) as JsonObject
@@ -72,6 +72,26 @@ class AddTests {
     @Test
     fun whatWasAddedIsSaidWithThePlaylistsName() {
         val item = ItemReference(fields("""{"source":"playlist","playlistId":"00000000000000AB"}"""))
-        assertEquals("Added to \"Evening\".", Says.added(Entry(EntryKind.Playlist, "Evening", "", trackCount = 12, takesTracks = true, item = item)))
+        val evening = Entry(EntryKind.Playlist, "Evening", "", trackCount = 12, takesTracks = true, item = item)
+        assertEquals("Added to \"Evening\".", Says.added(evening))
+
+        // A track of Apple Music that was not in the library is in it now as well.
+        val both = reply("""{"id":42,"ok":true,"addedToLibrary":true}""")
+        assertTrue(both.addedToLibrary)
+        assertEquals("Added to \"Evening\", and to the library.", Says.added(evening, both.addedToLibrary))
+        // A reply without the field means that the library was not added to, and a word is no flag.
+        assertFalse(reply("""{"id":42,"ok":true}""").addedToLibrary)
+        assertFalse(reply("""{"id":42,"ok":true,"addedToLibrary":"true"}""").addedToLibrary)
+
+        // When the track was not in the library in time, the helper's words say what was and was not done.
+        val notInTime = assertNotNull(
+            reply(
+                """{"error":"notAdded","id":42,"ok":false,"message":"Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. Asking again adds it once Music has it."}""",
+            ).error,
+        )
+        assertEquals(
+            "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. Asking again adds it once Music has it.",
+            Says.notAdded(notInTime),
+        )
     }
 }
