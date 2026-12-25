@@ -12,7 +12,6 @@
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/screen"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true"
@@ -20,13 +19,16 @@
 
     <include layout="@layout/now_playing_top" />
 
-    <FrameLayout
+    <!-- On a tablet it is a column in the middle, so that the position is not drawn across all of it. -->
+    <org.ratecue.remote.Column
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_gravity="center_horizontal"
         android:layout_marginStart="24dp"
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="8dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:maxWidth="@dimen/column">
 
         <!-- Paired: what plays, the format, the controls. -->
         <LinearLayout
@@ -72,5 +74,5 @@
         </LinearLayout>
 
         <include layout="@layout/now_playing_unpaired" />
-    </FrameLayout>
+    </org.ratecue.remote.Column>
 </LinearLayout>

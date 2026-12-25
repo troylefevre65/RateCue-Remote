@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  A large tablet's window that is higher than it is wide: the line with the state of the
+  connection, the library under it on a panel of its own, and Now Playing at the foot, where the
+  keyboard comes over it and not over what is searched for. Now Playing's height is given by
+  Arrangement.kt in the core module and set by the code.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <include layout="@layout/tablet_top" />
+
+    <org.ratecue.remote.Side
+        android:id="@+id/tablet_library"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_panel" />
+
+    <org.ratecue.remote.Side
+        android:id="@+id/tablet_playing"
+        android:layout_width="match_parent"
+        android:layout_height="360dp" />
+</LinearLayout>

@@ -4,11 +4,14 @@ package org.ratecue.remote
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.WindowManager
+import org.ratecue.remote.core.Arrangement
 import org.ratecue.remote.core.Timer
 
 /** The app. It holds the one [Controller], which every screen shows and none owns. */
@@ -56,15 +59,37 @@ class Options(context: Context) {
         set(value) = kept.edit().putBoolean("light", value).apply()
 }
 
+/** The theme of the look that was chosen. */
+val Activity.look: Int get() = if (controller.options.light) R.style.Theme_Remote_Light else R.style.Theme_Remote_Dark
+
 /** Gives a screen the look that was chosen, and keeps it on when that was chosen. Called before the screen's views are made. */
 fun Activity.dress() {
     val options = controller.options
-    setTheme(if (options.light) R.style.Theme_Remote_Light else R.style.Theme_Remote_Dark)
+    setTheme(look)
     if (options.keepScreenOn) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     } else {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+}
+
+/** True where the app's window is a tablet's, which the library and Now Playing share. */
+val Activity.onTablet: Boolean get() = Arrangement.isTablet(resources.configuration.smallestScreenWidthDp)
+
+/**
+ * A context for views that have this room and not the whole window. Their layouts and their sizes
+ * are then those of a screen as large as the room, upright or on its side.
+ */
+fun Activity.roomed(room: Arrangement.Room): Context = ContextThemeWrapper(this, look).apply {
+    applyOverrideConfiguration(
+        Configuration().apply {
+            // A new configuration has the usual size of text. With none the listener's own is kept.
+            fontScale = 0f
+            screenWidthDp = room.wide
+            screenHeightDp = room.high
+            orientation = if (room.sideways) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        },
+    )
 }
 
 /**
@@ -80,6 +105,10 @@ fun Activity.slide(toTheRight: Boolean) {
         overridePendingTransition(R.anim.in_from_left, R.anim.out_to_right)
     }
 }
+
+/** Has the change of screen that was just asked for made at once, with nothing moving. */
+@Suppress("DEPRECATION") // As above.
+fun Activity.still() = overridePendingTransition(0, 0)
 
 /** One of the look's colors, such as `R.attr.remoteConfirmed`. */
 fun Context.color(attribute: Int): Int {

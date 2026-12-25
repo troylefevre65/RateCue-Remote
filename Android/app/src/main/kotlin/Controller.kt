@@ -401,9 +401,15 @@ class Controller(private val context: Context) : Session.Listener {
      */
     val atHome: Boolean get() = place == Place.AppleMusic && sought.isBlank()
 
-    /** The album the listener last opened. */
+    /** The album whose screen is open. Null while none is. */
     var album: Opened? = null
         private set
+
+    /**
+     * True while the lists and the album that are open are shown in a tablet's window. The screens
+     * a phone had them in, which go when the phone is opened out into a tablet, then leave them open.
+     */
+    var sided = false
 
     /**
      * What the helper says of the listener's last choice, while it happens and for a moment after.
@@ -858,6 +864,14 @@ class Controller(private val context: Context) : Session.Listener {
         val opened = Opened(entry)
         album = opened
         list(opened)
+    }
+
+    /** An album's screen was put away. Its tracks are not asked for again. */
+    fun close(opened: Opened) {
+        if (album !== opened) return
+        albumAgain?.cancel()
+        albumAgain = null
+        album = null
     }
 
     /**

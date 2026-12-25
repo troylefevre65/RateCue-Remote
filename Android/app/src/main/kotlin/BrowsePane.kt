@@ -2,8 +2,6 @@
 package org.ratecue.remote
 
 import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.AbsListView
 import android.widget.Button
@@ -37,35 +35,41 @@ import org.ratecue.remote.core.Says
  *
  * The albums of an artist of Apple Music are shown here too. A tap on one opens it as an album
  * found by a search opens.
+ *
+ * With `beside` it is on the library's side of a tablet's window, with Now Playing beside it.
  */
-class BrowseActivity : Activity(), Controller.Watcher {
-    private lateinit var link: TextView
-    private lateinit var refresh: View
-    private lateinit var title: TextView
-    private lateinit var by: TextView
-    private lateinit var count: TextView
-    private lateinit var buttons: View
-    private lateinit var play: Button
-    private lateinit var shuffle: Button
-    private lateinit var note: TextView
-    private lateinit var lists: RadioGroup
-    private lateinit var choices: List<Pair<View, LibraryList>>
-    private lateinit var status: TextView
-    private lateinit var list: ListView
-    private lateinit var strip: LetterStrip
-    private lateinit var bar: PlayBar
-    private lateinit var adapter: EntryAdapter
-    private lateinit var ways: SongChoices
-
-    private var light = false
-    private var depth = 0
-
-    /** Which run of lines the list last showed, and how many had been put before its first. By them the screen keeps the listener's place. */
-    private var seenRun = 0
-    private var seenBefore = 0
+class BrowsePane(activity: Activity, root: View, private val moves: Moves, private val depth: Int, private val beside: Boolean = false) : Pane(activity, root) {
+    private val link: TextView = findViewById(R.id.link)
+    private val refresh: View = findViewById(R.id.refresh)
+    private val title: TextView = findViewById(R.id.part_title)
+    private val by: TextView = findViewById(R.id.part_by)
+    private val count: TextView = findViewById(R.id.part_count)
+    private val buttons: View = findViewById(R.id.playlist_buttons)
+    private val play: Button = findViewById(R.id.play_playlist)
+    private val shuffle: Button = findViewById(R.id.shuffle_playlist)
+    private val note: TextView = findViewById(R.id.part_note)
+    private val lists: RadioGroup = findViewById(R.id.lists)
+    private val choices: List<Pair<View, LibraryList>> = listOf(
+        findViewById<View>(R.id.list_artists) to LibraryList.Artists,
+        findViewById<View>(R.id.list_albums) to LibraryList.Albums,
+        findViewById<View>(R.id.list_songs) to LibraryList.Songs,
+    )
+    private val status: TextView = findViewById(R.id.status)
+    private val list: ListView = findViewById(R.id.list)
+    private val strip: LetterStrip = findViewById(R.id.letters)
+    private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
+    private val ways = SongChoices(activity)
+    private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
 
     /** The list this screen shows. It is the same one for as long as the screen lasts. */
-    private var part: Controller.Part? = null
+    private val part: Controller.Part? = controller.part(depth)
+
+    /**
+     * Which run of lines the list last showed, and how many had been put before its first. By them the screen keeps the
+     * listener's place. One made again for a turned phone has the lines it had, and keeps the place Android gives back to it.
+     */
+    private var seenRun = part?.run ?: 0
+    private var seenBefore = part?.before ?: 0
 
     /** True while the screen itself sets a view to what the controller has. It is then not the listener choosing. */
     private var setting = false
@@ -73,38 +77,15 @@ class BrowseActivity : Activity(), Controller.Watcher {
     /** True once a line was opened, until this screen is in front again. A second tap in that moment opens nothing. */
     private var opening = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        dress()
-        light = controller.options.light
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.browse)
-        depth = intent.getIntExtra(DEPTH, 0)
-        part = controller.part(depth)
-        // A screen made again for a turned phone has the lines it had, and keeps the place Android gives back to it.
-        seenRun = part?.run ?: 0
-        seenBefore = part?.before ?: 0
+    override val name: Int get() = R.string.browse_title
 
-        link = findViewById(R.id.link)
-        refresh = findViewById(R.id.refresh)
-        title = findViewById(R.id.part_title)
-        by = findViewById(R.id.part_by)
-        count = findViewById(R.id.part_count)
-        buttons = findViewById(R.id.playlist_buttons)
-        play = findViewById(R.id.play_playlist)
-        shuffle = findViewById(R.id.shuffle_playlist)
-        note = findViewById(R.id.part_note)
-        lists = findViewById(R.id.lists)
-        choices = listOf(
-            findViewById<View>(R.id.list_artists) to LibraryList.Artists,
-            findViewById<View>(R.id.list_albums) to LibraryList.Albums,
-            findViewById<View>(R.id.list_songs) to LibraryList.Songs,
-        )
-        status = findViewById(R.id.status)
-        list = findViewById(R.id.list)
-        strip = findViewById(R.id.letters)
-        ways = SongChoices(this)
-        adapter = EntryAdapter(this, controller.covers) { ways.offer(it) }
+    // Put away, or never there: the app was started afresh behind this screen.
+    override val stands: Boolean get() = part != null && controller.part(depth) === part
+
+    init {
         list.adapter = adapter
+        // The line keeps its room, which is what holds the two marks at its ends apart.
+        if (beside) link.visibility = View.INVISIBLE
         note.text = Says.PLAYS_ALONE
         // A letter whose lines have come is gone to under the finger. Any other is asked for when the finger is lifted, and not at every letter it passes.
         strip.onLetter = { at, lifted ->
@@ -112,13 +93,8 @@ class BrowseActivity : Activity(), Controller.Watcher {
             val letter = shown?.letters?.getOrNull(at)
             if (shown != null && letter != null) controller.to(shown, letter, ask = lifted)?.let { list.setSelection(it) }
         }
-        bar = PlayBar(this, findViewById(R.id.bar)) {
-            // Now Playing comes over the list, which is still here when the listener comes back from it.
-            startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
-            slide(toTheRight = true)
-        }
 
-        findViewById<View>(R.id.back).setOnClickListener { finish() }
+        findViewById<View>(R.id.back).setOnClickListener { moves.back() }
         refresh.setOnClickListener { part?.let(controller::afresh) }
         play.setOnClickListener { part?.let { controller.playWhole(it) } }
         shuffle.setOnClickListener { part?.let { controller.playWhole(it, shuffled = true) } }
@@ -152,42 +128,21 @@ class BrowseActivity : Activity(), Controller.Watcher {
         })
     }
 
-    override fun onStart() {
-        super.onStart()
-        dress()
-        controller.watch(this)
-        controller.shown()
+    override fun shown() {
         part?.let(controller::partShown)
-        if (light != controller.options.light) {
-            recreate()
-            return
-        }
-        changed()
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun front() {
         opening = false
     }
 
-    override fun onStop() {
-        super.onStop()
-        controller.unwatch(this)
+    override fun hidden() {
         part?.let(controller::partHidden)
-        controller.hidden()
         ways.close()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        // Put away for good, and not to be made again for a turned phone: its list is no longer wanted.
-        if (isFinishing) part?.let(controller::close)
-    }
-
-    /** What a list was opened from is to its left. */
-    override fun finish() {
-        super.finish()
-        slide(toTheRight = false)
+    override fun closed() {
+        part?.let(controller::close)
     }
 
     /** Opens an artist, an album, a genre or a composer as the screen after this one. */
@@ -198,23 +153,21 @@ class BrowseActivity : Activity(), Controller.Watcher {
             if (entry.kind != EntryKind.Album) return
             opening = true
             controller.open(entry)
-            startActivity(Intent(this, AlbumActivity::class.java))
-            slide(toTheRight = true)
+            moves.toAlbum()
             return
         }
         val next = controller.browse(entry, after = depth) ?: return
         opening = true
-        startActivity(Intent(this, BrowseActivity::class.java).putExtra(DEPTH, next))
-        slide(toTheRight = true)
+        moves.toPart(next)
     }
 
     override fun changed() {
         val controller = controller
         val paired = controller.pairing
         val part = part
-        if (paired == null || controller.link == Link.Removed || part == null || controller.part(depth) !== part) {
-            // No helper, or no list: it was put away, or the app was started afresh behind this screen. There is nothing to show.
-            finish()
+        if (paired == null || controller.link == Link.Removed || part == null || !stands) {
+            // No helper, or no list. There is nothing to show.
+            moves.back()
             return
         }
         link.say(Says.link(controller.link, paired.helper))
@@ -225,7 +178,7 @@ class BrowseActivity : Activity(), Controller.Watcher {
         val album = of?.kind == EntryKind.Album
         title.say(
             when {
-                of == null -> getString(ListsAdapter.name(part.list))
+                of == null -> context.getString(ListsAdapter.name(part.list))
                 // A playlist's name as the helper gave it with the tracks, which is its name now.
                 part.playlist -> part.listing?.title?.takeIf { it.isNotBlank() } ?: Says.named(of)
                 else -> Says.named(of)
@@ -301,14 +254,11 @@ class BrowseActivity : Activity(), Controller.Watcher {
         if (text?.toString() != words) text = words
     }
 
-    companion object {
-        /** The extra that says which of the lists' screens this is: 0 for the one opened from the library screen. */
-        const val DEPTH = "depth"
-
+    private companion object {
         /** How many lines before the end of what has come the screen says the listener is near it. */
-        private const val AHEAD = 30
+        const val AHEAD = 30
 
         /** The fewest lines a list has for letters to be shown at its edge. */
-        private const val LETTERS_FROM = 20
+        const val LETTERS_FROM = 20
     }
 }

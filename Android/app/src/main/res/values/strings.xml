@@ -51,7 +51,7 @@
     <string name="not_paired_title">This remote is not paired</string>
     <string name="not_paired_text">RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin.</string>
     <string name="unreadable_title">The pairing can no longer be read</string>
-    <string name="unreadable_text">This phone\'s key store no longer gives the key that kept this remote\'s token. Pair it again.</string>
+    <string name="unreadable_text">This device\'s key store no longer gives the key that kept this remote\'s token. Pair it again.</string>
     <string name="pair">Pair with the helper</string>
     <string name="pair_again">Pair again</string>
     <string name="removed_title">This remote was removed</string>
@@ -134,7 +134,7 @@
     <string name="pair_no_certificate">The helper showed no certificate, so there is nothing to compare. Nothing was kept.</string>
     <string name="pair_unreachable">The helper cannot be reached.</string>
     <string name="pair_helper_entry">%1$s, at %2$s</string>
-    <string name="pair_not_kept">The pairing was made, but this phone could not keep it. Remove this remote at the Mac and pair again.</string>
+    <string name="pair_not_kept">The pairing was made, but this device could not keep it. Remove this remote at the Mac and pair again.</string>
 
     <!-- Settings -->
     <string name="settings_helper">The helper</string>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- With the phone on its side an album's cover is at the narrow side, over its buttons. -->
+<resources>
+    <dimen name="album_cover">64dp</dimen>
+</resources>

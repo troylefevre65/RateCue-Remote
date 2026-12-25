@@ -19,13 +19,20 @@ class Arrangement private constructor(val kind: Kind, val library: Room, val pla
 
     /** The room one of the two has. */
     data class Room(val wide: Int, val high: Int) {
-        /** True for a room that is laid out as a phone on its side is. */
-        val sideways: Boolean get() = wide > high
+        /**
+         * True for a room that is laid out as a phone on its side is: the picture beside the words,
+         * and what is chosen by beside the list. That is for a room with little height. One with
+         * enough has the one over the other, however wide it is.
+         */
+        val sideways: Boolean get() = wide > high && high < LOW
     }
 
     companion object {
         /** The shorter side of the smallest screen that is a tablet's: a 7-inch one's. */
         const val TABLET = 600
+
+        /** A room lower than this has little height. */
+        private const val LOW = 560
 
         /** The line over the two, with the state of the connection and the way to Settings. It is taken from the room of the one under it. */
         const val TOP = 48

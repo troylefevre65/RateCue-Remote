@@ -2,8 +2,6 @@
 package org.ratecue.remote
 
 import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
@@ -21,62 +19,45 @@ import org.ratecue.remote.core.Wire
  * The mark at the end of a track's line, or a press held on the line, offers to play that track
  * next instead: by itself, after the track that plays.
  *
- * The album and its tracks are the [Controller]'s. This screen shows the one it last opened.
+ * The album and its tracks are the [Controller]'s. This screen shows the one that was open as it
+ * was made.
+ *
+ * With `beside` it is on the library's side of a tablet's window, with Now Playing beside it.
  */
-class AlbumActivity : Activity(), Controller.Watcher {
-    private lateinit var link: TextView
-    private lateinit var cover: ImageView
-    private lateinit var title: TextView
-    private lateinit var artist: TextView
-    private lateinit var play: Button
-    private lateinit var more: Button
-    private lateinit var status: TextView
-    private lateinit var list: ListView
-    private lateinit var bar: PlayBar
-    private lateinit var adapter: EntryAdapter
-    private lateinit var ways: SongChoices
+class AlbumPane(activity: Activity, root: View, private val moves: Moves, private val beside: Boolean = false) : Pane(activity, root) {
+    private val link: TextView = findViewById(R.id.link)
 
-    private var light = false
+    /** The cover is cut to the round corners of its place. */
+    private val cover: ImageView = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
+    private val title: TextView = findViewById(R.id.album_title)
+    private val artist: TextView = findViewById(R.id.album_artist)
+    private val play: Button = findViewById(R.id.play_album)
+    private val more: Button = findViewById(R.id.more)
+    private val status: TextView = findViewById(R.id.status)
+    private val list: ListView = findViewById(R.id.list)
+    private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
+    private val ways = SongChoices(activity)
+    private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
+    private val opened: Controller.Opened? = controller.album
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        dress()
-        light = controller.options.light
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.album)
+    override val name: Int get() = R.string.album_title
 
-        link = findViewById(R.id.link)
-        // The cover is cut to the round corners of its place.
-        cover = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
-        title = findViewById(R.id.album_title)
-        artist = findViewById(R.id.album_artist)
-        play = findViewById(R.id.play_album)
-        more = findViewById(R.id.more)
-        status = findViewById(R.id.status)
-        list = findViewById(R.id.list)
-        ways = SongChoices(this)
-        adapter = EntryAdapter(this, controller.covers) { ways.offer(it) }
+    // Put away, or never there: the app was started afresh behind this screen.
+    override val stands: Boolean get() = opened != null && controller.album === opened
+
+    init {
         list.adapter = adapter
-        bar = PlayBar(this, findViewById(R.id.bar)) {
-            // Now Playing comes over the album, which is still here when the listener comes back from it.
-            startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
-            slide(toTheRight = true)
-        }
+        // The line keeps its room, as in the library's lists.
+        if (beside) link.visibility = View.INVISIBLE
 
-        findViewById<View>(R.id.back).setOnClickListener { finish() }
-        play.setOnClickListener { controller.album?.listing?.let(controller::play) }
+        findViewById<View>(R.id.back).setOnClickListener { moves.back() }
+        play.setOnClickListener { opened?.listing?.let(controller::play) }
         more.setOnClickListener {
             // An album names its artist and gives no reference for one. The artist is searched for by name, and opens on its albums.
-            val by = controller.album?.let { it.listing?.artist ?: it.entry.artist }.orEmpty()
+            val by = opened?.let { it.listing?.artist ?: it.entry.artist }.orEmpty()
             if (by.isNotBlank()) {
-                val under = controller.part(0) != null
                 controller.albumsBy(by)
-                if (under) {
-                    // The album was opened from an artist's albums. The library screen is under that screen, and comes in front with the search.
-                    startActivity(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                    slide(toTheRight = false)
-                } else {
-                    finish()
-                }
+                moves.toSearch()
             }
         }
         list.setOnItemClickListener { _, _, position, _ -> adapter.getItem(position)?.let(controller::play) }
@@ -86,40 +67,24 @@ class AlbumActivity : Activity(), Controller.Watcher {
         status.setOnClickListener { controller.listAgain() }
     }
 
-    override fun onStart() {
-        super.onStart()
-        dress()
-        controller.watch(this)
-        controller.shown()
-        controller.albumShown()
-        if (light != controller.options.light) {
-            recreate()
-            return
-        }
-        changed()
-    }
+    override fun shown() = controller.albumShown()
 
-    override fun onStop() {
-        super.onStop()
-        controller.unwatch(this)
+    override fun hidden() {
         controller.choosingHidden()
-        controller.hidden()
         ways.close()
     }
 
-    /** The results an album was opened from are to its left. */
-    override fun finish() {
-        super.finish()
-        slide(toTheRight = false)
+    override fun closed() {
+        opened?.let(controller::close)
     }
 
     override fun changed() {
         val controller = controller
         val paired = controller.pairing
-        val opened = controller.album
-        if (paired == null || controller.link == Link.Removed || opened == null) {
-            // No helper, or no album: the app was started afresh behind this screen. There is nothing to show.
-            finish()
+        val opened = opened
+        if (paired == null || controller.link == Link.Removed || opened == null || !stands) {
+            // No helper, or no album. There is nothing to show.
+            moves.back()
             return
         }
         link.text = Says.link(controller.link, paired.helper)

@@ -19,4 +19,4 @@
     android:paddingStart="14dp"
     android:paddingEnd="14dp"
     android:textColor="?attr/remoteText"
-    android:textSize="14sp" />
+    android:textSize="@dimen/badge" />

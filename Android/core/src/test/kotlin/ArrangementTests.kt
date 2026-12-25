@@ -24,11 +24,16 @@ class ArrangementTests {
             assertEquals(520, shared.library.wide)
             assertEquals(760, shared.playing.wide)
             assertFalse(shared.library.sideways)
+            // Its Now Playing is nearly square, and has the height for the picture over the words.
+            assertFalse(shared.playing.sideways)
         }
         // One of 9 inches that is four by three, and one of 7 inches.
         assertEquals(Kind.SideBySide, Arrangement.of(1024, 696).kind)
         assertEquals(Kind.SideBySide, Arrangement.of(960, 528).kind)
         assertEquals(403, Arrangement.of(960, 528).library.wide)
+        // The smaller one has too little height for that, and has the picture beside the words.
+        assertFalse(Arrangement.of(1024, 696).playing.sideways)
+        assertTrue(Arrangement.of(960, 528).playing.sideways)
         // A phone that folds, opened out and on its side.
         assertEquals(Kind.SideBySide, Arrangement.of(841, 701).kind)
     }
@@ -42,6 +47,7 @@ class ArrangementTests {
             assertEquals(wide, shared.playing.wide)
             // The picture is beside the words there, as with a phone on its side, and the library has the larger part.
             assertTrue(shared.playing.sideways)
+            assertFalse(shared.library.sideways)
             assertTrue(shared.library.high > shared.playing.high, "$wide by $high")
         }
     }

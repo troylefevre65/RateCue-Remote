@@ -14,7 +14,7 @@
         android:gravity="center_horizontal"
         android:maxLines="2"
         android:textColor="?attr/remoteText"
-        android:textSize="22sp"
+        android:textSize="@dimen/track_title"
         android:textStyle="bold" />
 
     <TextView
@@ -26,7 +26,7 @@
         android:gravity="center_horizontal"
         android:maxLines="2"
         android:textColor="?attr/remoteAccent"
-        android:textSize="17sp" />
+        android:textSize="@dimen/track_byline" />
 
     <include
         layout="@layout/now_playing_modes"

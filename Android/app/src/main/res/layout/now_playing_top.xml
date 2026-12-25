@@ -6,8 +6,11 @@
      that padding is replaced by the room they take. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The line is in the middle, between the way to the library and the way to Settings. -->
+    <!-- The line is in the middle, between the way to the library and the way to Settings. A
+         tablet's window has a line of its own over the library and Now Playing, and this one is
+         then gone. -->
     <LinearLayout
+        android:id="@+id/top"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"

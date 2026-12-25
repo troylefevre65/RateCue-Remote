@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A room on a tablet with little height, laid out as a phone on its side is. -->
+<resources>
+    <dimen name="album_cover">72dp</dimen>
+</resources>
