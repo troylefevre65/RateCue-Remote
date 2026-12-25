@@ -2,9 +2,16 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-The handset app is being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper. The phone has paired with the real helper on the Hi-Fi Mac, the owner has started Music playing from it, and it has shown the track and its format as RateCue reports it. The week of listening that ends its milestone has not begun. Its library, where Apple Music and the library on the Mac are searched and an album, a track or a playlist is chosen, is written and has run on emulators against the stand-in. On the phone a search, the playlists and the library by artist, album, genre and composer have been read from the real helper, and the owner has chosen a song of Apple Music there, which played. A playlist's tracks have been read there too, with a playlist begun from the phone. Play next for a song and Shuffle for a playlist are in the app and in the helper since Dec 22. On Dec 24 the owner put a track next from the phone and chose a playlist shuffled there, and Music's own log has both: one item put into its queue, and the shuffled playlist going on to another track by itself. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It was installed on the Hi-Fi Mac on Dec 22. Since Dec 23 that Mac builds nothing: a helper signed with the owner's Developer ID and notarized by Apple is published from the development Mac as a release of this repository, and installed with [one command](INSTALL.md#3-install-it).
-
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
+
+## Getting it
+
+It has two halves, and each is a file from this project's releases:
+
+1. **The helper, on the Mac that plays the music.** [Three commands in Terminal](INSTALL.md#the-short-way) install it, on a Mac with Apple silicon and macOS 15 or later.
+2. **The app, on an Android phone or tablet** with Android 6.0 or later, on the same home network. [Its page](Android/INSTALL.md) has how the file is put on the phone.
+
+Both are development previews, made for one listener's Hi-Fi and tried there. [What you need](INSTALL.md#what-you-need) says what may be different on another Mac.
 
 ## Why
 
@@ -35,7 +42,7 @@ Two Macs are involved. The **Hi-Fi Mac** is the Mac mini with the DAC, where the
 ## Where things go
 
 ```
-RateCueRemote/
+RateCue-Remote/
   README.md            this page
   SPECIFICATION.md     what the product must do, and what it must never do
   PROTOCOL.md          the contract between the helper and a handset
@@ -82,6 +89,8 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
 
 ## Status
+
+The handset app is released since Dec 25, 2026, as 0.1.0, and is still being built: [pairing, Now Playing, the transport and the format](Android/README.md) run on the phone and on emulators against a stand-in for the helper. The phone has paired with the real helper on the Hi-Fi Mac, the owner has started Music playing from it, and it has shown the track and its format as RateCue reports it. The week of listening that ends its milestone has not begun. Its library, where Apple Music and the library on the Mac are searched and an album, a track or a playlist is chosen, is written and has run on emulators against the stand-in. On the phone a search, the playlists and the library by artist, album, genre and composer have been read from the real helper, and the owner has chosen a song of Apple Music there, which played. A playlist's tracks have been read there too, with a playlist begun from the phone. Play next for a song and Shuffle for a playlist are in the app and in the helper since Dec 22. On Dec 24 the owner put a track next from the phone and chose a playlist shuffled there, and Music's own log has both: one item put into its queue, and the shuffled playlist going on to another track by itself. This repository holds the organization of the project, its specifications and its plan, as written on Dec 21, 2026, and the Mac's side of it: the helper, and `remotectl`, a command-line remote that speaks to it. The helper listens on the home network, encrypted, and a remote pairs with it. It was installed on the Hi-Fi Mac on Dec 22. Since Dec 23 that Mac builds nothing: a helper signed with the owner's Developer ID and notarized by Apple is published from the development Mac as a release of this repository, and installed with [one command](INSTALL.md#3-install-it).
 
 Milestones M1 and M2 were run on Dec 21, 2026, on a MacBook Air with no DAC, and so was [M3](PLAN.md#m3-the-network) as far as one Mac can take it: Bonjour, the certificate and pairing work there. [The M1 record](Trials/M1/README.md) says what Music did, and [the plan](PLAN.md#development-plan) what each milestone found. [M4](PLAN.md#m4-the-hi-fi) was started on the Hi-Fi Mac the same day: chosen tracks were played through the DAC with RateCue changing the device, 20 of 20 at best, and [the M4 record](Trials/M4/README.md) says what the logs showed and what is left for the owner to listen to. [M5](PLAN.md#m5-the-android-app-transport-and-format), the Android app, was begun the same day on a Windows PC. On Dec 22 the helper was installed on the Hi-Fi Mac by [the installation guide](INSTALL.md), macOS asked its three questions there, and the phone paired. [M6](PLAN.md#m6-the-android-app-search-and-play), the app's library, was begun that day at the owner's asking, before M5 has ended. On the phone its lists have been read from the real helper. M3 still wants `remotectl` on the development Mac paired with it.
 
