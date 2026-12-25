@@ -89,7 +89,30 @@ What is searched for and what was found are kept while the app runs, so they are
 
 Apple's Remote also has Up Next, which is not here, and Play Next for a track, of which the app has its half and the helper its own. [The plan](../PLAN.md#play-next) says why, what the app sends, and how the helper has Music do it.
 
+### On a tablet
+
+The owner asked for the app on a tablet on Dec 25, 2026, and has none to try it on. **So all that is said here was seen on emulated tablets,** and [the record](#what-was-seen-working-and-what-was-not) says which. It is the same app: one file, one signing key and one pairing. A phone has the screens it had.
+
+A tablet has room for the library and Now Playing together, and shows both. That is for a window whose shorter side is 600 dp or more, as a 7-inch tablet's is, and a phone's that is opened out into one.
+
+| The window | What it shows |
+| --- | --- |
+| Wide, from 840 by 480 dp: a tablet on its side | The library at the left, Now Playing at the right |
+| Tall, from 720 by 900 dp: a large tablet held upright | The library above, Now Playing below, so that the keyboard comes up over Now Playing and not over what is searched for |
+| Smaller than those: a 7-inch tablet held upright, or two apps that share the screen | One at a time, as on a phone, with the same way from one to the other |
+
+- **What a phone opens as a screen opens in the library's place:** an album, an artist, a list, a playlist. The way back is the same, and Now Playing stays where it is. Back goes back by one of these at a time, and leaves the app when there is none.
+- **The state of the connection is on one line over the two,** with the way to Settings at its end.
+- **What is becoming of a choice is said at the foot of the library,** beside the choice, and is gone when it has ended. The bar with the playing track is not there: Now Playing is.
+- **What is open stays open** when the tablet is turned, when the window is made smaller or larger, and when a phone is opened out: the album, the list and how far it was moved, the search.
+- **A second tap that was meant for the line before does nothing.** One list takes another's place at once, and for as long as Android waits for a second tap the new one takes none, since it would play something.
+- **Settings and pairing are a column in the middle.**
+
+`Arrangement`, in `core`, says how a window is shared, by its size alone. In the app a `Pane` is a screen apart from its window. A phone has one of them to a window, and `TabletPane` has two in one.
+
 ### The track's picture
+
+**It is asked for as large as it is drawn,** since the afternoon of Dec 25, 2026: the longer side of its place on the screen, rounded up to a hundred, and 1200 pixels at most. Until then the app asked for 600. The helper in `main` gives 1200 since that afternoon. One released before gives 600 and no error, and the app draws what comes.
 
 The helper names the picture in the state, and the app asks for it by that name. Against the real helper that was not enough: Music gave the picture of an earlier track under a new track's name. So `PictureWatch`, in `core`, holds a rule:
 
@@ -147,7 +170,8 @@ Android/
              this computer.
   link/      The connection: a WebSocket over TLS that accepts the paired helper's certificate only.
   standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
-  app/       The app: six screens on the platform's own views.
+  app/       The app: six screens on the platform's own views, and a tablet's window that has the library
+             and Now Playing in one.
   checks/    A script that tries the app on a device with nobody at it. Not part of the app.
 ```
 
@@ -186,6 +210,8 @@ On Dec 25, 2026 the first was run on the PC at `2a1e890`. The file it made is si
 **The first released app is `app-0.1.0-e4e8d7a`,** "App 0.1.0 (build 1)", published at 09:41 on Dec 25, 2026 by that script, from `main` at `e4e8d7a`, with 264 tests passing and lint finding nothing. The script downloaded what GitHub has and it is the file that was made. Its code is that of the file tried on the emulators, built at `2a1e890`: the commits between them change the script and the pages alone. The released file itself was installed on an emulator at 12:54 that afternoon, for the trial of an update, and on no phone.
 
 **The second is `app-0.1.1-44807e8`,** "App 0.1.1 (build 2)", published at 12:59 that day by the same script, from `main` at `44807e8`, with 290 tests passing and lint finding nothing. What GitHub has is the file that was made. Since the first it has the start page, the playlists that are asked for seldom, the stations of helpers 0.3.5 and 0.3.6, and "This remote" first in Settings. Its code is that of the file built at `1754d9d`, which was installed over the released 0.1.0 on the emulator of Android 6 and kept its pairing, and afresh on the emulator of Android 17: the commit between them is that trial's record. **It is the first released app on a phone:** at 13:01 it was put on the owner's phone over USB, in the place of the builds made on the PC. Those are signed with another key, so the last of them was removed first, and its pairing went with it. At 13:02 the phone's Settings said that the app was connected, to helper 0.3.6, and began with "This remote", "0.1.1 (2)" and the commit of the release. A released app writes nothing to the phone's log, so what it does there is read from its screen and from the helper's log.
+
+**The third is `app-0.1.2-3c60d53`,** "App 0.1.2 (build 3)", published at 13:56 that day by the same script, from `main` at `3c60d53`, with 290 tests passing and lint finding nothing. What GitHub has is the file that was made. It brings the new mark, the waveform and its cue, and nothing else: the owner had asked for the mark, and then for its release. Its code is that of the file built at `3a8a509`, which was installed over the released 0.1.1 on the emulator of Android 6 and kept its pairing, and afresh on the emulator of Android 17. **It is the first update of a released app on a phone:** at 13:57 it was installed on the owner's phone over USB, over the released 0.1.1, with the phone asleep and nothing tapped. Android has the app there as 0.1.2 (3), first installed at 13:01 and updated at 13:57, and the installed file has the checksum of the released one. **The app opened there with the pairing it had:** at 13:59:25 the helper at the Hi-Fi Mac was told of 0.1.2 (3), with nothing paired anew, and at 14:19:45 the phone came back to helper 0.3.7 in the same way, by the word of that Mac's session on pull requests 22 and 23. Not seen there: the icon itself.
 
 The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the HTC One A9 came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
 
@@ -456,7 +482,7 @@ The marks for shuffle and repeat, the bar's marks, the ground's colour, the swee
 - **The ground took a colour from each picture,** in both looks, and the system's bar with it.
 - **The three lists along the foot** each opened its list. With the phone on its side Now Playing had the two marks under the track's names, and the bar had the mark for play or pause alone.
 - **The app's mark,** four bars that step down to a dot, was on the emulator's launcher.
-- **The mark that took its place on Dec 25, 2026,** the waveform and its cue, was in the launcher's list of apps on the emulator of Android 6 at 13:28: round, with the waveform in one blue, as that Android draws it. On the emulator of Android 17 it was there at 13:30 under that launcher's rounded square, and in Settings' page for the app, with the waveform lighter at its top. In each the mark keeps clear of the icon's edge. **Not seen:** the icon on Android 7, which the owner's phone has and which draws the round icon with the lighter top, and the icon in one colour that Android 13 and later make for a themed home screen.
+- **The mark that took its place on Dec 25, 2026,** the waveform and its cue, was in the launcher's list of apps on the emulator of Android 6 at 13:28: round, with the waveform in one blue, as that Android draws it. On the emulator of Android 17 it was there at 13:30 under that launcher's rounded square, and in Settings' page for the app, with the waveform lighter at its top. In each the mark keeps clear of the icon's edge. **Not seen:** the icon on Android 7, which the owner's phone has and which draws the round icon with the lighter top, and the icon in one colour that Android 13 and later make for a themed home screen. The owner's phone has the released 0.1.2 since 13:57 that day. It was installed with the phone asleep, so the icon was not looked at. The phone's own log has no fault about the app's drawings in the minute after the install.
 - **[The script](#tried-by-a-script) passed, 13 checks of 13,** with this build.
 
 Artists, the library searched in groups, and the letters, on the emulator of Android 6 against the stand-in, on Dec 24, 2026:
@@ -611,7 +637,23 @@ On the emulator of Android 6 against the stand-in, on Dec 25, 2026, from 10:45 t
 - **The script's fourteen checks passed,** between 11:11 and 11:15, with no station kept. Before its search the Apple Music list showed Home, which now has three stations among its eight lines.
 - **Not seen:** the phone, and a real helper. On the emulator, the note with a station kept, and the page on its side with a station: the tests over a real connection have the first. A real station, and what the bar names when one plays. Whether asking for the playlists seldom spares the Hi-Fi Mac's Music: that is to be read in the helper's log.
 
-290 tests pass: 225 of the protocol, the session, the words and the rules for a search, a choice, a station, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the start page and when it asks for the playlists, the playlists kept on the phone, the picture, the picture kept on the phone, the colour taken from it, the covers of a list, the covers of what was chosen, the star's wait for the state, Add to playlist and what is released, 60 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. There were 264 until Dec 25, 2026, with 201 of the first kind. Those read every example reply of the helper's, the eight of Add to playlist and of the check for updates among them, and write every example request, which since that evening has `addToPlaylist`, `updates` and `updatesFresh`. Since helper 0.3.5 was merged on Dec 25, 2026 they read its two examples of Home with stations kept and its event for a station that is on already, and write `playStation`. The helper's own check, which needs a Mac, was run on the app's branch at `72bdf95` by the session on the Hi-Fi Mac, from 18:33 to 18:37 that evening. It ended with 0, with 340 tests, and the helper's test read each of the 47 example requests. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
+On emulated tablets against the stand-in, on Dec 25, 2026, from 14:43 to 15:15: one of 10 inches with Android 17, 1280 by 800 dp, and one of 7 inches with Android 6, 600 by 960 dp:
+
+- **On the larger, on its side:** not paired, paired by a link, and a track playing. A search with its covers, an album, an artist found by "More by this artist", the library's lists down to an album's songs, and a playlist, each with Now Playing in view. A song played, and one put next from the mark at its line's end. The star and Add to playlist by a tap on the picture, which was asked for at 800 pixels.
+- **Upright:** the library over Now Playing. With an album open, and with a list of 36 artists moved down, the tablet was turned both ways, and what was open and its place stayed.
+- **With the keyboard up** three results were in sight.
+- **In half of the screen** it was one at a time, and what was open was there again at the full size.
+- **Back** went back by one list at a time, then left the app. On Android 17 an app is told of Back in another way than before, and that was seen too.
+- **On the smaller:** one at a time upright, both together on its side. A tablet turned upright in the middle of a search showed the search.
+- **The first build had two faults that the smaller one showed.** A library that had not been on show yet came back from a turn with its tabs unlit, because the blank views' own state was put back over the right one. And turned upright it showed Now Playing whatever had been in use. Now only a list's place is kept over a turn, and the side that was touched last is the one shown.
+- **A phone opened out into a tablet,** imitated on the larger by another size and density of its screen: an album open on the phone was at the left of Now Playing afterwards.
+- **A double tap on "Songs"** opened the list and played nothing.
+- **The light look, the pairing removed at the Mac with an album open, the connection lost, and the app's process ended by Android behind another app** each did what they do on a phone. Without a pairing the library is put away.
+- **No crash** in any of it.
+- **The phone's screens run on the same new code.** On the emulator of Android 6 the script's fourteen checks passed at 14:51 with the first build, and again at 15:11 with that of commit `7172996`.
+- **Not seen:** any real tablet or folding phone, a tablet with the real helper, a picture of more than 600 pixels from it, two apps side by side as a person sets them, and TalkBack. On a tablet with a mouse or a keyboard of its own nothing was tried.
+
+296 tests pass, since that afternoon with 231 of the first kind: how a window is shared, and the size a picture is asked for in. Before that it was 290: 225 of the protocol, the session, the words and the rules for a search, a choice, a station, a track to play next, a playlist shuffled, a list in pages and by its letters, Home, the start page and when it asks for the playlists, the playlists kept on the phone, the picture, the picture kept on the phone, the colour taken from it, the covers of a list, the covers of what was chosen, the star's wait for the state, Add to playlist and what is released, 60 over a real encrypted connection, 5 that read a drawn QR code from a camera frame. There were 264 until Dec 25, 2026, with 201 of the first kind. Those read every example reply of the helper's, the eight of Add to playlist and of the check for updates among them, and write every example request, which since that evening has `addToPlaylist`, `updates` and `updatesFresh`. Since helper 0.3.5 was merged on Dec 25, 2026 they read its two examples of Home with stations kept and its event for a station that is on already, and write `playStation`. The helper's own check, which needs a Mac, was run on the app's branch at `72bdf95` by the session on the Hi-Fi Mac, from 18:33 to 18:37 that evening. It ended with 0, with 340 tests, and the helper's test read each of the 47 example requests. Two of the five draw the code at slants: one at every slant of the trial, and one at slants that ZXing alone is shown not to read.
 
 Not tried yet. Since 13:01 on Dec 25, 2026 the phone has the released App 0.1.1 in the place of every build named below, and a released app writes no log. What is seen there from then on is read on its screen or in the helper's log.
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- On a tablet there is more height than they need, and they are level with the picture's middle. -->
+    <style name="WordsBeside">
+        <item name="android:gravity">center_vertical</item>
+    </style>
+</resources>

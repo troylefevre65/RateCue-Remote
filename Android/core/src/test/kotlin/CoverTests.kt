@@ -140,6 +140,22 @@ class CoverTests {
     }
 
     @Test
+    fun aPictureIsAskedForInTheSizeItIsDrawnUpToTheNextHundred() {
+        assertEquals(800, Wire.artworkSize(764))
+        assertEquals(800, Wire.artworkSize(800))
+        assertEquals(900, Wire.artworkSize(801))
+        // A small one is asked for as a list's line asks for its own, and none is larger than the helper gives.
+        assertEquals(CoverWatch.LINE, Wire.artworkSize(0))
+        assertEquals(CoverWatch.LINE, Wire.artworkSize(90))
+        assertEquals(1200, Wire.artworkSize(1600))
+        for (drawn in 0..3000) {
+            val asked = Wire.artworkSize(drawn)
+            assertTrue(asked in CoverWatch.LINE..Wire.LARGEST_ARTWORK && asked % 100 == 0, "$drawn")
+            assertTrue(asked >= minOf(drawn, Wire.LARGEST_ARTWORK), "$drawn")
+        }
+    }
+
+    @Test
     fun anAskingWithNoAnswerIsMadeAgainWhenTheCoverIsWantedAgain() {
         watch.want(cover(1))
         watch.answered(asked[0], Came.LOST)

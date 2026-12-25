@@ -4,7 +4,7 @@
   The product's mark, as the file of the same name in drawable has it and says it. Android 7 and
   later draw a run of color, so here the waveform goes from one blue at its foot to a lighter one
   at its top, as the waveform of RateCue's mark does. The shapes are the same, and both files
-  change together.
+  change together, and with them the helper's icon, which Packaging/draw-icon.swift draws.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"

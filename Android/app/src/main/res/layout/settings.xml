@@ -6,144 +6,152 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
-    <LinearLayout
+    <!-- On a tablet the list is a column in the middle. -->
+    <org.ratecue.remote.Column
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="20dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="32dp">
-
-        <TextView
-            style="@style/Remote.Title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings" />
-
-        <TextView
-            android:id="@+id/link"
-            style="@style/Remote.Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:accessibilityLiveRegion="polite"
-            android:textColor="?attr/remoteTextDim" />
-
-        <!-- The state of each piece: filled in, and kept up to date, by SettingsActivity. -->
-        <LinearLayout
-            android:id="@+id/rows"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-
-        <!-- Under the last of those groups, which says what is released: the helper looks again. Shown for a helper that has the check. -->
-        <Button
-            android:id="@+id/updates_now"
-            style="@style/Remote.Button"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/updates_now"
-            android:visibility="gone" />
-
-        <TextView
-            style="@style/Remote.Heading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:text="@string/settings_options" />
+        android:layout_gravity="center_horizontal"
+        android:maxWidth="@dimen/column">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_card"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="12dp">
+            android:paddingStart="20dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="32dp">
 
-            <Switch
-                android:id="@+id/keep_screen_on"
+            <TextView
+                style="@style/Remote.Title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="56dp"
-                android:text="@string/keep_screen_on"
-                android:textColor="?attr/remoteText"
-                android:textSize="17sp" />
-        </LinearLayout>
+                android:text="@string/settings" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="16dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="16dp"
-            android:text="@string/keep_screen_on_note"
-            android:textColor="?attr/remoteTextDim"
-            android:textSize="13sp" />
+            <TextView
+                android:id="@+id/link"
+                style="@style/Remote.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?attr/remoteTextDim" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="2dp">
+            <!-- The state of each piece: filled in, and kept up to date, by SettingsActivity. -->
+            <LinearLayout
+                android:id="@+id/rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- Under the last of those groups, which says what is released: the helper looks again. Shown for a helper that has the check. -->
+            <Button
+                android:id="@+id/updates_now"
+                style="@style/Remote.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/updates_now"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Remote.Heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/settings_options" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="12dp">
+
+                <Switch
+                    android:id="@+id/keep_screen_on"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
+                    android:text="@string/keep_screen_on"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="17sp" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:labelFor="@+id/look"
-                android:text="@string/look"
+                android:paddingStart="16dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="16dp"
+                android:text="@string/keep_screen_on_note"
                 android:textColor="?attr/remoteTextDim"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
-            <RadioGroup
-                android:id="@+id/look"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="2dp">
 
-                <RadioButton
-                    android:id="@+id/look_dark"
-                    android:layout_width="0dp"
+                <TextView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="52dp"
-                    android:text="@string/look_dark"
-                    android:textColor="?attr/remoteText"
-                    android:textSize="17sp" />
+                    android:labelFor="@+id/look"
+                    android:text="@string/look"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="14sp" />
 
-                <RadioButton
-                    android:id="@+id/look_light"
-                    android:layout_width="0dp"
+                <RadioGroup
+                    android:id="@+id/look"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="52dp"
-                    android:text="@string/look_light"
-                    android:textColor="?attr/remoteText"
-                    android:textSize="17sp" />
-            </RadioGroup>
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/look_dark"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="52dp"
+                        android:text="@string/look_dark"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="17sp" />
+
+                    <RadioButton
+                        android:id="@+id/look_light"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="52dp"
+                        android:text="@string/look_light"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="17sp" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/pair"
+                style="@style/Remote.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/pair" />
+
+            <Button
+                android:id="@+id/forget"
+                style="@style/Remote.Button.Grave"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/forget" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/pair"
-            style="@style/Remote.Button"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/pair" />
-
-        <Button
-            android:id="@+id/forget"
-            style="@style/Remote.Button.Grave"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/forget" />
-    </LinearLayout>
+    </org.ratecue.remote.Column>
 </ScrollView>

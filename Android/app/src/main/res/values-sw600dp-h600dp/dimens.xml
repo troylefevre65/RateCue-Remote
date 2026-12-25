@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Now Playing on a tablet, in a room with the height for the picture over the words. The
+  transport's places to tap are 360dp with their gaps. The narrowest such room leaves them 430dp.
+-->
+<resources>
+    <dimen name="track_title">28sp</dimen>
+    <dimen name="track_byline">20sp</dimen>
+    <dimen name="transport_side">96dp</dimen>
+    <dimen name="transport_side_padding">24dp</dimen>
+    <dimen name="transport_play">112dp</dimen>
+    <dimen name="transport_play_padding">23dp</dimen>
+    <dimen name="transport_gap">28dp</dimen>
+</resources>
