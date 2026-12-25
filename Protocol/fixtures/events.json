@@ -24,7 +24,7 @@
       "album" : "Kind of Blue",
       "title" : "So What"
     },
-    "reason" : "playFailed",
+    "reason" : "musicWentOn",
     "request" : 7,
     "stage" : "failed",
     "type" : "play"

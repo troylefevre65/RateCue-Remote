@@ -322,7 +322,8 @@ import Testing
         let service = MusicService(music: music, pacing: music)
         #expect(try service.play(.station(id: Self.id), album: nil, country: "us").error == nil)
         let again = try #require(try service.play(.station(id: Self.id), album: nil, country: "us").error)
-        #expect(again.code == .playFailed)
+        // It has a code of its own: nothing need be wrong, and a handset says it plainly.
+        #expect(again.code == .musicWentOn)
         #expect(again.message == "Music goes on with what it was playing. It does that when the station chosen is on already.")
         let sent = music.sent.count
         do {

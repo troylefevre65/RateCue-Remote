@@ -351,7 +351,9 @@ public final class HelperRuntime: RemoteBackend {
         case let .addToPlaylist(databaseID, playlistID):
             // Not a new choice: what plays goes on, and this waits its turn as the star does.
             onMusic(id, reply, command: "add to a playlist") {
-                let tookItIn = try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
+                let tookItIn = try self.logged(addingTrack: databaseID) {
+                    try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
+                }
                 // What was read of the playlist is no longer what Music has, nor what was read of
                 // the library when the track went into that first.
                 self.keep {
@@ -1127,6 +1129,25 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
+    /// Adds a track to a playlist by `add`, and writes to the log how that went: the track by its
+    /// number, how long it took, and whether Music put it in the library first. The Mac's other
+    /// commands wait meanwhile, and the log shows how long. It names no title and no playlist.
+    private func logged(addingTrack databaseID: Int, _ add: () throws -> Bool) throws -> Bool {
+        let began = Clocks.continuous()
+        func took() -> String { String(format: "%.1f s", Clocks.continuous() - began) }
+        do {
+            let tookItIn = try add()
+            log("track-\(databaseID) was \(tookItIn ? "put in the library and " : "")added to a playlist, in \(took()).")
+            return tookItIn
+        } catch let error as RemoteError {
+            // The words of `notAdded` are the helper's own. Another refusal may have Music's, which
+            // can name what they are about, so it is written by its code.
+            let why = error.code == .notAdded ? error.message : "\(error.code.rawValue)."
+            log("track-\(databaseID) was not added to a playlist, after \(took()): \(why)")
+            throw error
+        }
+    }
+
     // MARK: The library, kept
 
     private func kept<Value>(_ read: (HelperRuntime) -> Value) -> Value {
@@ -1486,10 +1507,11 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     /// The address of the cover of a playing track of the catalog, asked of Apple's search service
-    /// by the track's title, artist and album. What is found is remembered, and so is a track for
-    /// which nothing was found, which is then not asked for again. Nil when there is none, when the
-    /// service did not answer, and when too many searches were made a moment ago: Music's own
-    /// picture is then given, as before. It counts among the searches the helper is allowed in a
+    /// by the track's title, artist and album, and where none of the songs is the track, by the
+    /// artist and the album. What is found is remembered, and so is a track for which nothing was
+    /// found, which is then not asked for again. Nil when there is none, when the service did not
+    /// answer, and when too many searches were made a moment ago: Music's own picture is then
+    /// given, as before. Each question counts among the searches the helper is allowed in a
     /// minute. On the search queue.
     private func coverAddressByItsWords(for track: TrackInfo) -> String? {
         // A request that waited its turn behind another for the same track finds its answer here.
@@ -1498,22 +1520,32 @@ public final class HelperRuntime: RemoteBackend {
         let name = "track-\(track.databaseID)"
         do {
             try admit(ProcessInfo.processInfo.systemUptime)
-            let found = try parts.catalog.songs(matching: text, limit: 25)
-            coverLock.lock()
-            defer { coverLock.unlock() }
-            guard let song = PlayingTrackSearch.match(track, among: found), let address = song.artworkURL,
-                  CoverAddress.sized(address, side: 600) != nil else {
-                notFoundByTheirWords.append(KnownCovers.key(title: track.title, album: track.album))
-                if notFoundByTheirWords.count > Self.notFoundKept { notFoundByTheirWords.removeFirst() }
-                // The words are not written: the log holds no title and no search text.
-                log("No cover was found for \(name) by its words: Apple's search service gave \(found.count) songs and none is the track. Music's own picture is given for it.")
-                return nil
+            let songs = try parts.catalog.songs(matching: text, limit: 25)
+            // Each finding is written once for a track, since what was found is kept. These are the
+            // pictures whose way the log has: a helper started again while a track waited is told
+            // by them. The words are not written: the log holds no title and no search text.
+            if let song = PlayingTrackSearch.match(track, among: songs), let address = song.artworkURL,
+               keepCover(of: track, albumID: song.albumID, address: address) {
+                log("The cover of \(name) was found by its words, at Apple's search service.")
+                return address
             }
-            knownCovers.remember(title: track.title, album: track.album, albumID: song.albumID, address: address)
-            // Written once for a track, since what was found is kept. It is the one picture whose
-            // way the log has: a helper started again while a track waited is told by it.
-            log("The cover of \(name) was found by its words, at Apple's search service.")
-            return address
+            var given = "\(songs.count) songs and none is the track"
+            if let text = PlayingTrackSearch.albumText(for: track) {
+                try admit(ProcessInfo.processInfo.systemUptime)
+                let albums = try parts.catalog.albums(matching: text, limit: 25)
+                given = "\(songs.count) songs and \(albums.count) albums, and none is the track or its album"
+                if let album = PlayingTrackSearch.album(of: track, among: albums), let address = album.artworkURL,
+                   keepCover(of: track, albumID: album.albumID, address: address) {
+                    log("The cover of \(name) was found by its album's words, at Apple's search service.")
+                    return address
+                }
+            }
+            coverLock.lock()
+            notFoundByTheirWords.append(KnownCovers.key(title: track.title, album: track.album))
+            if notFoundByTheirWords.count > Self.notFoundKept { notFoundByTheirWords.removeFirst() }
+            coverLock.unlock()
+            log("No cover was found for \(name) by its words: Apple's search service gave \(given). Music's own picture is given for it.")
+            return nil
         } catch {
             let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not answer"
             // Once for each reason in a row: a handset asks for a picture again while it has none.
@@ -1523,6 +1555,16 @@ public final class HelperRuntime: RemoteBackend {
             }
             return nil
         }
+    }
+
+    /// Remembers the cover found for a track. False for an address that is not of a cover of
+    /// Apple's, of which nothing is remembered. From any queue.
+    private func keepCover(of track: TrackInfo, albumID: Int, address: String) -> Bool {
+        guard CoverAddress.sized(address, side: 600) != nil else { return false }
+        coverLock.lock()
+        knownCovers.remember(title: track.title, album: track.album, albumID: albumID, address: address)
+        coverLock.unlock()
+        return true
     }
 
     /// The cover at `address` as a JPEG of `side` pixels, from what was fetched before or from

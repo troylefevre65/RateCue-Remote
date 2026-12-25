@@ -281,7 +281,7 @@ public struct MusicService {
         case .emptyPlaylist: return RemoteError(.playFailed, "That playlist has no tracks to play.")
         case .musicShowsAnAlert: return RemoteError(.playFailed, MusicFitness.alertWords + " Nothing more was sent to Music.")
         case .musicWentOnAsItWas:
-            return RemoteError(.playFailed, "Music goes on with what it was playing. It does that when the station chosen is on already.")
+            return RemoteError(.musicWentOn, "Music goes on with what it was playing. It does that when the station chosen is on already.")
         }
     }
 

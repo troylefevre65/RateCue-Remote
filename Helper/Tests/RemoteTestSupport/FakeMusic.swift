@@ -34,11 +34,14 @@ public final class FakeMusic: MusicControlling, Pacing {
         /// The lasting identifier of each track, for the tracks of a playlist. Empty for an album
         /// of the catalog, whose tracks have none here.
         public let ids: [String]
+        /// The artist of its tracks, where a test needs one. Empty where it does not.
+        public let artist: String
 
-        public init(title: String, tracks: [String], ids: [String] = []) {
+        public init(title: String, tracks: [String], ids: [String] = [], artist: String = "") {
             self.title = title
             self.tracks = tracks
             self.ids = ids
+            self.artist = artist
         }
 
         func id(at index: Int) -> String { ids.indices.contains(index) ? ids[index] : "" }
@@ -200,7 +203,7 @@ public final class FakeMusic: MusicControlling, Pacing {
         let albumNumber = (Array(albums.values) + stations.values).map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
         let databaseID = (albumNumber + 1) * 1_000 + current.index
         return NowPlaying(state: state, position: position, track: TrackInfo(
-            title: current.album.tracks[current.index], artist: "", album: current.album.title, duration: began?.length,
+            title: current.album.tracks[current.index], artist: current.album.artist, album: current.album.title, duration: began?.length,
             databaseID: databaseID, persistentID: current.persistentID,
             fromCatalog: current.catalog, fromTheCloud: tracksFromTheCloud.contains(current.persistentID),
             favorite: saysFavorites ? favorites.contains(databaseID) : nil

@@ -489,6 +489,7 @@ func code(_ body: () throws -> Void) -> String? {
         let rig = try Rig()
         defer { rig.stop() }
         rig.musicQueue.sync { rig.music.playsFromOutsideTheLibrary = true }
+        let log = additionsLog(rig)
         let client = try rig.client()
         defer { client.close() }
         let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
@@ -503,11 +504,27 @@ func code(_ body: () throws -> Void) -> String? {
         // Tapped again, the library is asked nothing and the playlist takes no second copy.
         #expect(code { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) } == "notAdded")
         #expect(rig.sent.filter { $0.hasPrefix("library ") }.count == 1)
+        // The log has both by the track's number, with how long each took.
+        #expect(log() == [
+            "\(ref) was put in the library and added to a playlist, in N s.",
+            "\(ref) was not added to a playlist, after N s: The track is in that playlist already. Nothing was added."
+        ])
+    }
+
+    /// What the helper's log has of additions to a playlist, with each time written as N.
+    private func additionsLog(_ rig: Rig) -> () -> [String] {
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        return {
+            rig.serverQueue.sync { log }.filter { $0.contains("added to a playlist") }
+                .map { $0.replacing(#/\d+\.\d s/#, with: "N s") }
+        }
     }
 
     @Test func aHandsetAddsThePlayingTrackToAPlaylistAndThePlaylistReadAgainHasIt() throws {
         let rig = try Rig()
         defer { rig.stop() }
+        let log = additionsLog(rig)
         let client = try rig.client()
         defer { client.close() }
         let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
@@ -533,6 +550,12 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(code { try client.request(["type": "addToPlaylist", "ref": "track-1", "playlist": evening]) } == "wrongTrack")
         #expect(code { try client.request(["type": "addToPlaylist", "ref": ref]) } == "badRequest")
         #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
+        // The log says of each how it went, and names neither the track nor the playlist.
+        #expect(log() == [
+            "\(ref) was added to a playlist, in N s.",
+            "\(ref) was not added to a playlist, after N s: The track is in that playlist already. Nothing was added.",
+            "track-1 was not added to a playlist, after N s: wrongTrack."
+        ])
         // What plays went on through all of it.
         #expect((try client.request(["type": "state"])["state"] as? [String: Any]).flatMap { $0["track"] as? [String: Any] }?["title"] as? String == "Take Five")
     }
@@ -768,6 +791,52 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(lines.count == 1)
         #expect(lines.first?.contains(ref) == true)
         #expect(lines.allSatisfy { !$0.contains("Somewhere") && !$0.contains("No Catalog") })
+    }
+
+    /// A title can stand in the catalog in other words than Music has it in, and then no song is
+    /// the track. The cover wanted is its album's, and the album is there by its own name.
+    @Test func aTrackTheSearchServiceHasUnderAnotherTitleGetsTheCoverOfItsAlbum() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        rig.music.begin(
+            FakeMusic.Album(title: "Time Out", tracks: ["Take Five (feat. Somebody)"], artist: "The Dave Brubeck Quartet"), at: 60, length: 324
+        )
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // The songs were asked for, and then the album. Music was asked for no picture.
+        #expect(rig.catalog.questions == 2)
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(askedAt(rig).isEmpty)
+        // What was found is kept, for the track and for the album in a list.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 64])))
+        #expect(rig.catalog.questions == 2)
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("words, at Apple's") || $0.contains("No cover was found") }
+        #expect(lines == ["The cover of \(ref) was found by its album's words, at Apple's search service."])
+    }
+
+    @Test func aTrackWhoseAlbumTheSearchServiceDoesNotHaveEitherIsAskedForTwiceAndNoMore() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        rig.music.begin(FakeMusic.Album(title: "Somewhere Else", tracks: ["A Track of No Catalog"], artist: "Nobody"), at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 2)
+        #expect(covers.asked.isEmpty)
+        #expect(askedAt(rig).count == 2)
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("No cover was found") }
+        #expect(lines == ["No cover was found for \(ref) by its words: Apple's search service gave 0 songs and 1 albums, and none is the track or its album. Music's own picture is given for it."])
     }
 
     @Test func aSearchServiceThatDoesNotAnswerLeavesMusicsPictureAndIsAskedAgainTheNextTime() throws {
@@ -1217,7 +1286,7 @@ func code(_ body: () throws -> Void) -> String? {
         // Tapped again while it is on, Music goes on with it, and the handset is told so in words.
         let again = try play(item, on: client)
         #expect(again.map { $0["stage"] as? String } == ["starting", "failed"])
-        #expect(again.last?["reason"] as? String == "playFailed")
+        #expect(again.last?["reason"] as? String == "musicWentOn")
         #expect((again.last?["message"] as? String)?.contains("on already") == true)
         #expect(rig.sent == ["open \(link)", "open \(link)"])
 
