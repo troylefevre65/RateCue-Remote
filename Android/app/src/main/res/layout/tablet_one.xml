@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  A tablet's window with too little room for the library and Now Playing together: a small tablet
+  held upright, or one of two apps that share the screen. One of the two is on show at a time, and
+  each is as it is on a phone.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <org.ratecue.remote.Side
+        android:id="@+id/tablet_playing"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <org.ratecue.remote.Side
+        android:id="@+id/tablet_library"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+</FrameLayout>

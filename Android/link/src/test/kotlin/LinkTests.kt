@@ -34,6 +34,7 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
 import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
@@ -459,6 +460,12 @@ class LinkTests {
         assertEquals(listOf(0xFF, 0xD8), bytes.take(2).map { it.toInt() and 0xFF })
         val large = java.util.Base64.getDecoder().decode(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, 600))).reply.artworkData))
         assertTrue(large.size > bytes.size)
+        // It comes at the size it is asked for, up to the largest there is, and in one message however large it is.
+        for ((asked, came) in listOf(CoverWatch.LINE to CoverWatch.LINE, 800 to 800, Wire.LARGEST_ARTWORK to 1200, 3000 to 1200)) {
+            val picture = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artwork(named, asked))).reply.artworkData)
+            val image = javax.imageio.ImageIO.read(java.util.Base64.getDecoder().decode(picture).inputStream())
+            assertEquals(came to came, image.width to image.height, "$asked")
+        }
 
         // The album the search service gave no cover for names none.
         assertNull(remote.search("getz", kind = SearchKind.Albums).single().artwork)

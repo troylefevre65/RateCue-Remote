@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A tablet is held further away than a phone, so what is read and what is tapped is larger. -->
+<resources>
+    <dimen name="column">560dp</dimen>
+    <dimen name="link">15sp</dimen>
+    <dimen name="track_title">24sp</dimen>
+    <dimen name="track_byline">18sp</dimen>
+    <dimen name="track_times">14sp</dimen>
+    <dimen name="badge">15sp</dimen>
+    <dimen name="row_height">68dp</dimen>
+    <dimen name="row_cover">52dp</dimen>
+    <dimen name="row_title">18sp</dimen>
+    <dimen name="row_under">15sp</dimen>
+    <dimen name="part_title">24sp</dimen>
+    <dimen name="part_byline">18sp</dimen>
+    <dimen name="album_cover">112dp</dimen>
+</resources>

@@ -12,6 +12,7 @@
         <item name="android:textColorSecondary">@color/dark_text_dim</item>
         <item name="remoteBackground">@color/dark_background</item>
         <item name="remoteSurface">@color/dark_surface</item>
+        <item name="remotePanel">@color/dark_panel</item>
         <item name="remoteText">@color/dark_text</item>
         <item name="remoteTextDim">@color/dark_text_dim</item>
         <item name="remoteAccent">@color/dark_accent</item>
@@ -36,6 +37,7 @@
         <item name="android:textColorSecondary">@color/light_text_dim</item>
         <item name="remoteBackground">@color/light_background</item>
         <item name="remoteSurface">@color/light_surface</item>
+        <item name="remotePanel">@color/light_panel</item>
         <item name="remoteText">@color/light_text</item>
         <item name="remoteTextDim">@color/light_text_dim</item>
         <item name="remoteAccent">@color/light_accent</item>

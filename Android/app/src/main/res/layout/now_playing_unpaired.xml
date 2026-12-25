@@ -8,33 +8,40 @@
     android:fillViewport="true"
     android:visibility="gone">
 
-    <LinearLayout
+    <org.ratecue.remote.Column
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:layout_gravity="center_horizontal"
+        android:maxWidth="@dimen/column">
 
-        <TextView
-            android:id="@+id/unpaired_title"
-            style="@style/Remote.Title"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/not_paired_title" />
+            android:layout_gravity="center_vertical"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/unpaired_text"
-            style="@style/Remote.Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/not_paired_text" />
+            <TextView
+                android:id="@+id/unpaired_title"
+                style="@style/Remote.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/not_paired_title" />
 
-        <Button
-            android:id="@+id/pair"
-            style="@style/Remote.Button.Main"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:text="@string/pair" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/unpaired_text"
+                style="@style/Remote.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/not_paired_text" />
+
+            <Button
+                android:id="@+id/pair"
+                style="@style/Remote.Button.Main"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="@string/pair" />
+        </LinearLayout>
+    </org.ratecue.remote.Column>
 </ScrollView>

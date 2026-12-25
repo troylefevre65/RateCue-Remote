@@ -4,6 +4,8 @@
     <!-- The colors of a look. Each look, dark or light, gives every one. -->
     <attr name="remoteBackground" format="color" />
     <attr name="remoteSurface" format="color" />
+    <!-- The panel the library is on in a tablet's window: the background's color, with the ground behind it coming through. -->
+    <attr name="remotePanel" format="color" />
     <attr name="remoteText" format="color" />
     <attr name="remoteTextDim" format="color" />
     <attr name="remoteAccent" format="color" />

@@ -4,6 +4,7 @@
     <!-- Dark: for a dark room, and the default. -->
     <color name="dark_background">#07090C</color>
     <color name="dark_surface">#171B21</color>
+    <color name="dark_panel">#A607090C</color>
     <color name="dark_text">#F2F4F7</color>
     <color name="dark_text_dim">#A3ACB8</color>
     <color name="dark_accent">#6CB8FF</color>
@@ -14,6 +15,7 @@
 
     <color name="light_background">#F6F7F9</color>
     <color name="light_surface">#FFFFFF</color>
+    <color name="light_panel">#A6F6F7F9</color>
     <color name="light_text">#14181D</color>
     <color name="light_text_dim">#525C68</color>
     <color name="light_accent">#0B5CBF</color>

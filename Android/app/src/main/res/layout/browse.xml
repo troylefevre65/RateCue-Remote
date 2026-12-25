@@ -70,7 +70,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="?attr/remoteText"
-            android:textSize="22sp"
+            android:textSize="@dimen/part_title"
             android:textStyle="bold" />
 
         <!-- Whose an album is, and of what year. -->
@@ -82,7 +82,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/remoteAccent"
-            android:textSize="17sp" />
+            android:textSize="@dimen/part_byline" />
 
         <!-- How many lines the list has, once the helper has said. -->
         <TextView

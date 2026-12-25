@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.content.Context
+import android.content.res.Resources
+import android.os.Bundle
+import android.view.View
+
+/**
+ * The moves from one screen to another. On a phone each screen has the window to itself, and a move
+ * opens or closes one. On a tablet the library and Now Playing share the window, and most moves are
+ * made on the library's side of it.
+ */
+interface Moves {
+    /** To Now Playing, from the bar at the foot of the library, of a list or of an album. */
+    fun toNowPlaying()
+
+    /** To the library, which is to the left of Now Playing. */
+    fun toLibrary()
+
+    /** To the album that was just opened. */
+    fun toAlbum()
+
+    /** To the one of the library's lists that was just opened, which is at this depth. */
+    fun toPart(depth: Int)
+
+    /** To the library itself, which was just given something to search for. What is open over it is put away. */
+    fun toSearch()
+
+    /** Back to what the screen was opened from. */
+    fun back()
+}
+
+/**
+ * One of the app's screens, apart from the window it is in: what it draws and what it does. On a
+ * phone a [PaneActivity] has one of them, and the whole window for it. On a tablet a [TabletPane]
+ * has two in one window.
+ *
+ * A pane holds nothing that is not of the screen itself. What it shows is the [Controller]'s.
+ */
+abstract class Pane(protected val activity: Activity, val root: View) {
+    /** The context the pane's views were made in. On a tablet it has the room the pane was given, and not the window's. */
+    protected val context: Context = root.context
+    protected val controller: Controller = activity.controller
+    protected val resources: Resources get() = context.resources
+
+    /** What the pane is called where the screen is read out. */
+    open val name: Int = R.string.app_name
+
+    /** False once what the pane shows is no longer there to show. It is then put away. */
+    open val stands: Boolean get() = true
+
+    /** True while the pane has a step of its own to go back by, before the app is left. */
+    open val steps: Boolean get() = false
+
+    /** Goes back by one step of its own. False when there is none. */
+    open fun stepBack(): Boolean = false
+
+    /** The pane has come on show. */
+    open fun shown() = Unit
+
+    /** The pane is in front, and can be tapped. */
+    open fun front() = Unit
+
+    /** The pane has gone from sight. */
+    open fun hidden() = Unit
+
+    /** The pane was put away for good, and is not to be made again for a turned screen. */
+    open fun closed() = Unit
+
+    /** Something the pane shows has changed. */
+    abstract fun changed()
+
+    /** Keeps what is the pane's own, for when it is made again. What its views keep of themselves is not among it. */
+    open fun save(state: Bundle) = Unit
+
+    protected fun <T : View> findViewById(id: Int): T = root.findViewById(id)
+
+    protected fun color(attribute: Int): Int = context.color(attribute)
+}

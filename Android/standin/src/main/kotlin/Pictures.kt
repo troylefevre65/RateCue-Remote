@@ -5,6 +5,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import org.ratecue.remote.core.Wire
 import java.awt.Color
 import java.awt.Font
 import java.awt.RenderingHints
@@ -27,7 +28,7 @@ object Pictures {
      * artwork, which the stand-in does not have.
      */
     fun cover(index: Int, title: String, album: String, size: Int): ByteArray {
-        val side = size.coerceIn(16, 600)
+        val side = size.coerceIn(16, Wire.LARGEST_ARTWORK)
         val image = BufferedImage(side, side, BufferedImage.TYPE_INT_RGB)
         val pen = image.createGraphics()
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -54,7 +55,7 @@ object Pictures {
      * album, the first letters of its title, and the words. It is not the album's artwork.
      */
     fun albumCover(albumId: Int, title: String, artist: String, size: Int): ByteArray {
-        val side = size.coerceIn(16, 600)
+        val side = size.coerceIn(16, Wire.LARGEST_ARTWORK)
         val image = BufferedImage(side, side, BufferedImage.TYPE_INT_RGB)
         val pen = image.createGraphics()
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
