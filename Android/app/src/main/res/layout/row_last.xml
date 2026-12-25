@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The words at the end of the start page: why Apple Music's Home is not on it. They are small and
+  plain, for nothing on the page waits for them. Where the helper can be asked again, the row is
+  one to tap, and it is tall enough for a finger.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/last"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:paddingStart="20dp"
+    android:paddingTop="18dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="22dp"
+    android:textColor="?attr/remoteTextDim"
+    android:textSize="13sp" />

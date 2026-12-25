@@ -23,6 +23,15 @@ package org.ratecue.remote.core
  * its tracks nor is missing on waking in a later one. And a track left with no picture on show is
  * asked about again now and then while it stays, in case Music comes to have one.
  *
+ * A picture is asked for less since Dec 25, 2026. That morning the helper's question to Music for
+ * a library track's picture, a second after a handset's hello, left Music answering nobody for a
+ * minute, and two taps on Play went unsent. The handset had asked for a picture it already had:
+ * until then every new connection began the askings again. So a track whose picture has come
+ * twice the same is settled, and a new connection asks nothing about it. And the app keeps the
+ * last settled picture on the phone, so that a track still current when the app is started again
+ * has its picture with nothing asked either. A track that is new to the app is asked about as
+ * before.
+ *
  * It holds no picture. It says when to ask, and whether what came is to be shown.
  */
 class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
@@ -47,8 +56,17 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
         RETURNS,
     }
 
-    /** The track last asked about: the askings made of it, and its picture's mark once one was shown. */
-    private class Known(val of: Of, var asked: Int = 0, var mark: Int? = null)
+    /**
+     * The track last asked about: the askings made of it, its picture's mark once one was shown,
+     * and how many answers have brought that picture.
+     */
+    private class Known(val of: Of, var asked: Int = 0, var mark: Int? = null, var times: Int = 0) {
+        /** True once the picture has come twice the same: it is the track's, and Music has caught up. */
+        val settled: Boolean get() = mark != null && times >= SETTLED_AT
+    }
+
+    /** A settled picture that the app kept from before it was started: its track by name and words, and its mark. */
+    private class Kept(val ref: String, val words: Int, val mark: Int)
 
     /** The last picture shown for any track: the album it was shown for, and its mark. */
     private class Last(val album: String, val artist: String, val mark: Int) {
@@ -65,6 +83,7 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
     private var shown: Int? = null
     private var known: Known? = null
     private var before: Last? = null
+    private var kept: Kept? = null
     private var again: Timer.Pending? = null
 
     /**
@@ -79,7 +98,7 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
         turn += 1
         shown = null
         if (of == null) return Then.GOES
-        val same = known?.takeIf { it.of == of } ?: Known(of).also { known = it }
+        val same = known?.takeIf { it.of == of } ?: (restored(of) ?: Known(of)).also { known = it }
         // Its own picture, when one was shown for it. Failing that, its album's.
         shown = same.mark ?: before?.takeIf { it.isOfTheAlbumOf(of) }?.mark
         val then = if (shown == null) Then.GOES else Then.RETURNS
@@ -96,8 +115,42 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
         if (asking.turn != turn) return false
         val same = known ?: return false
         val show = takes(same, mark)
+        // The picture on show, given again, is counted: twice the same and the track is settled.
+        // One shown for the album's sake becomes the track's own at its first coming.
+        if (!show && mark != null && mark == shown) {
+            if (same.mark == mark) same.times += 1 else same.times = 1
+            same.mark = mark
+        }
         next(same)
         return show
+    }
+
+    /**
+     * The mark of this track's picture once it is settled, and null until then. The app keeps a
+     * settled picture on the phone.
+     */
+    fun settled(of: Of): Int? = known?.takeIf { it.of == of && it.settled }?.mark
+
+    /**
+     * The app has a settled picture from before it was started: of the track with this name and
+     * these [words], with this mark. It is that track's until any other picture is shown. Taken
+     * only before any track was seen, which is when the app starts.
+     */
+    fun keep(ref: String, words: Int, mark: Int) {
+        if (known == null && before == null) kept = Kept(ref, words, mark)
+    }
+
+    /** What was kept is another helper's, or nobody's. */
+    fun forgetKept() {
+        kept = null
+    }
+
+    /** The kept picture's track, as if it had been asked about and settled. Null for any other track. */
+    private fun restored(of: Of): Known? {
+        val old = kept?.takeIf { it.ref == of.ref && it.words == words(of) } ?: return null
+        kept = null
+        before = Last(of.album, of.artist, old.mark)
+        return Known(of, asked = USED_UP, mark = old.mark, times = SETTLED_AT)
     }
 
     /** True when the picture with this mark is to be shown for the track, and it is then the one on show. */
@@ -108,16 +161,21 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
         if (old != null && old.mark == mark && old.album != same.of.album) return false
         shown = mark
         same.mark = mark
+        same.times = 1
         before = Last(same.of.album, same.of.artist, mark)
+        // The picture the app kept is no longer the one last shown.
+        kept = null
         return true
     }
 
     /**
      * There is a new connection. What was asked on the last one does not count against it: the
-     * track is asked about from the start, with its picture on show meanwhile.
+     * track is asked about from the start, with its picture on show meanwhile. A settled track
+     * is not asked about at all: it has its picture, and the question goes to Music.
      */
     fun anew() {
-        known?.asked = 0
+        val same = known ?: return
+        same.asked = if (same.settled) USED_UP else 0
     }
 
     /**
@@ -160,5 +218,14 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
 
         /** The most askings of one track on one connection: after four minutes without a picture it is left without. */
         const val MOST = 15
+
+        /** How many answers with the same picture settle a track. */
+        const val SETTLED_AT = 2
+
+        /** The count of askings at which a track with a picture on show is asked about no more. */
+        private val USED_UP = AGAIN.size + 1
+
+        /** A track's words as one number, by which a kept picture knows its track again. The name is left out. */
+        fun words(of: Of): Int = of.copy(ref = "").hashCode()
     }
 }

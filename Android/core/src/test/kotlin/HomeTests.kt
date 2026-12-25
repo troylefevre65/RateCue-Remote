@@ -314,6 +314,86 @@ class HomeTests {
     }
 
     @Test
+    fun whyThereIsNoHomeIsHadWithoutTheWordsForSearching() {
+        assertNull(watch.why)
+        watch.wanted()
+        // While the first asking is on its way there is nothing to say.
+        assertNull(watch.why)
+        val words = "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac."
+        assertTrue(watch.answered(sent[0], refused(Errors.HOME_NOT_ALLOWED, " $words ")))
+        assertEquals(words, watch.why)
+        // Asked again as Home comes in front, the words stay in sight.
+        watch.wanted()
+        assertEquals(words, watch.why)
+        assertTrue(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, "Apple Music did not answer.")))
+        assertEquals("Apple Music did not answer.", watch.why)
+        // Asked at a tap, they go while the answer is on its way.
+        watch.again()
+        assertNull(watch.why)
+        // A Home with nothing in it that the helper plays.
+        assertTrue(watch.answered(sent[2], done("""{"id":4,"ok":true,"home":{"sections":[]}}""")))
+        assertEquals(Says.HOME_EMPTY, watch.why)
+        // A Home to show has nothing to say.
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.answered(sent[3], done()))
+        assertNull(watch.why)
+        // A fault is said as one, and is not this.
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.answered(sent[4], Outcome.Lost(connected = true)))
+        assertTrue(watch.failed)
+        assertNull(watch.why)
+        // A refusal with no words has none here either.
+        watch.wanted()
+        assertTrue(watch.answered(sent[5], refused(Errors.HOME_NOT_ALLOWED, "")))
+        assertNull(watch.why)
+        // A helper built before Home.
+        watch.wanted()
+        assertTrue(watch.answered(sent[6], refused(Errors.BAD_REQUEST, "The helper does not know the request \"home\".")))
+        assertEquals(Says.HOME_OLDER_HELPER, watch.why)
+        watch.forget()
+        assertNull(watch.why)
+    }
+
+    @Test
+    fun aHelperWithoutApplesHomeGivesItsOwnSectionAndSaysInANoteWhyTheRestIsMissing() {
+        val words = "Apple does not know this helper yet, so Apple Music's own picks are not here."
+        val text = """{"id":4,"ok":true,"home":{"note":" $words ","sections":[{"title":"Stations","items":[
+            {"kind":"station","title":"Brubeck and Others","item":{"source":"somethingLater","id":"ra.1"}}]}]}}"""
+        watch.wanted()
+        assertTrue(watch.answered(sent[0], done(text)))
+        val home = assertNotNull(watch.listing)
+        assertEquals(words, home.note)
+        assertEquals(listOf("Stations"), home.sections.map { it.title })
+        // The section is on show, and nothing is said where the search is. The note is why the rest is missing.
+        assertNull(watch.said)
+        assertFalse(watch.failed)
+        assertEquals(words, watch.why)
+        // Asked again when it has been kept its minute, with the note left in sight meanwhile.
+        watch.wanted()
+        assertEquals(1, sent.size)
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertEquals(2, sent.size)
+        assertEquals(words, watch.why)
+        // The day Apple gives its part, the note is gone with nothing done at the phone.
+        assertTrue(watch.answered(sent[1], done()))
+        assertNull(assertNotNull(watch.listing).note)
+        assertNull(watch.why)
+
+        // A note with no sections: the words for searching, and then the helper's.
+        timer.pass(HomeWatch.KEPT_FOR)
+        watch.wanted()
+        assertTrue(watch.answered(sent[2], done("""{"id":5,"ok":true,"home":{"sections":[],"note":"$words"}}""")))
+        assertEquals("Search Apple Music for songs or albums. $words", watch.said)
+        assertEquals(words, watch.why)
+        // A note that is not words is no note.
+        assertNull(assertNotNull(reply("""{"id":6,"ok":true,"home":{"sections":[],"note":7}}""").home).note)
+        assertNull(assertNotNull(reply("""{"id":6,"ok":true,"home":{"sections":[],"note":"  "}}""").home).note)
+    }
+
+    @Test
     fun aBadRequestThatIsNotAnUnknownRequestIsARefusalAndNotAnOlderHelper() {
         watch.wanted()
         assertTrue(watch.answered(sent[0], refused(Errors.BAD_REQUEST, "home takes no fields.")))

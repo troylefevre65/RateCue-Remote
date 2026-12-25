@@ -84,6 +84,9 @@ class StandInHelper(
 
         /** An artist, an album, a genre or a composer of the library. It is listed, and not played. */
         class PartOfTheLibrary(val scope: Index.Scope) : Chosen()
+
+        /** The station the stand-in keeps as the listener's own. */
+        object Station : Chosen()
     }
 
     /** One play sequence under way: who asked for it, and in which request. */
@@ -285,6 +288,15 @@ class StandInHelper(
 
         /** Apple Music has nothing for Home that the helper plays. */
         Empty,
+
+        /**
+         * Apple does not know the helper, and the listener's own stations are kept at the Mac. Home
+         * is given with a section of the helper's own, whose station has a reference, and a note
+         * beside the sections says why Apple's part is missing. The Hi-Fi Mac's session said on
+         * Dec 25, 2026 that the helper is being written so. The title, the station and the note's
+         * words here are the stand-in's own.
+         */
+        Stations,
     }
 
     @Volatile
@@ -707,6 +719,31 @@ class StandInHelper(
                     // In the helper's code and words since the release of the evening of Dec 23, 2026. The ones before it answered homeUnavailable.
                     later(lag) { fail(client, id, "homeNotAllowed", "Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.") }
                 Home.NoAnswer -> later(lag) { fail(client, id, "homeUnavailable", "Apple Music did not answer.") }
+                Home.Stations -> {
+                    log("Home was asked for: the helper's own section, and a note of why Apple's part is missing.")
+                    later(lag) {
+                        reply(client, id) {
+                            put("home", buildJsonObject {
+                                put("sections", buildJsonArray {
+                                    add(buildJsonObject {
+                                        put("title", "Stations")
+                                        put("items", buildJsonArray {
+                                            add(buildJsonObject {
+                                                put("kind", "station")
+                                                put("title", STATION_TITLE)
+                                                put("item", buildJsonObject {
+                                                    put("source", "station")
+                                                    put("stationId", STATION_ID)
+                                                })
+                                            })
+                                        })
+                                    })
+                                })
+                                put("note", "Apple does not know this helper yet, so Apple Music's own picks are not here. That is mended at Apple's developer site, and nothing is wrong at the Mac.")
+                            })
+                        }
+                    }
+                }
                 Home.Given, Home.Named, Home.Empty -> {
                     val sections = when (home) {
                         Home.Empty -> emptyList()
@@ -1324,6 +1361,8 @@ class StandInHelper(
                 Chosen.PlaylistTrack(playlistId, trackId, index)
             }
             "librarySet" -> Index.Scope.read(fields)?.let { Chosen.PartOfTheLibrary(it) }
+            // Only the station that Home gave: a handset hands a reference back, and builds none.
+            "station" -> Chosen.Station.takeIf { fields.text("stationId") == STATION_ID }
             else -> null
         }
     }
@@ -1477,6 +1516,13 @@ class StandInHelper(
             }
             // Refused before it was accepted, when the request was read.
             is Chosen.PartOfTheLibrary -> end(running, World.Refusal("badRequest", "An artist, an album, a genre or a composer of the library is listed and not played."))
+            // A station plays what Apple Music picks. Here it is an album of the catalog from its
+            // top, by the stages of an album's sequence. How the helper itself starts a station is
+            // its own, and is acted out here once the protocol has it.
+            is Chosen.Station -> {
+                log("The station was chosen.")
+                play(running, Chosen.OfTheCatalog(Shelf.timeOut.albumId, null))
+            }
         }
     }
 
@@ -1733,6 +1779,10 @@ class StandInHelper(
 
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
+
+        /** The station the stand-in keeps as the listener's own: a made-up title and a made-up identifier. */
+        const val STATION_TITLE = "The Stand-in's Station"
+        const val STATION_ID = "ra.stand-in"
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"

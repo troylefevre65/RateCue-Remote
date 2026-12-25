@@ -5,6 +5,7 @@ import org.ratecue.remote.core.PictureWatch.Then
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PictureTests {
@@ -302,7 +303,148 @@ class PictureTests {
     }
 
     @Test
-    fun onANewConnectionTheSameTrackShowsItsPictureAndIsAskedAboutFromTheStart() {
+    fun aTrackWhosePictureCameTwiceTheSameIsSettledAndANewConnectionAsksNothingAboutIt() {
+        watch.track(takeFive)
+        answer(timeOut)
+        // Once is not settled: Music has been seen to give another picture a moment later.
+        assertNull(watch.settled(takeFive))
+        timer.pass(PictureWatch.AGAIN[0])
+        assertFalse(answer(timeOut))
+        assertEquals(timeOut, watch.settled(takeFive))
+        assertNull(watch.settled(blueRondo))
+        // The connection goes and comes back, with the same track, as when the phone has slept.
+        assertEquals(Then.GOES, watch.track(null))
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        timer.pass(600_000)
+        assertEquals(listOf(takeFive to 0, takeFive to 1), askings())
+        // And again, however often.
+        watch.track(null)
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        timer.pass(600_000)
+        assertEquals(2, asked.size)
+        assertEquals(timeOut, watch.settled(takeFive))
+    }
+
+    @Test
+    fun onItsFirstConnectionASettledTrackIsStillAskedAboutAThirdTime() {
+        watch.track(takeFive)
+        answer(timeOut)
+        timer.pass(PictureWatch.AGAIN[0])
+        answer(timeOut)
+        timer.pass(PictureWatch.AGAIN[1])
+        assertEquals(takeFive to 2, askings().last())
+        // Music has caught up by then: the picture that comes replaces the first, and is not settled until it has come again.
+        assertTrue(answer(runWithThePack))
+        assertNull(watch.settled(takeFive))
+        watch.track(null)
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        assertEquals(takeFive to 0, askings().last())
+        assertFalse(answer(runWithThePack))
+        assertEquals(runWithThePack, watch.settled(takeFive))
+    }
+
+    @Test
+    fun theNextTrackOfAnAlbumIsSettledByItsOwnAnswersAndThenAskedAboutNoMore() {
+        watch.track(takeFive)
+        answer(timeOut)
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        // The album's picture is on show for it. That is not yet the helper's word for the track.
+        assertNull(watch.settled(blueRondo))
+        assertFalse(answer(timeOut))
+        assertNull(watch.settled(blueRondo))
+        timer.pass(PictureWatch.AGAIN[0])
+        assertFalse(answer(timeOut))
+        assertEquals(timeOut, watch.settled(blueRondo))
+        watch.track(null)
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        timer.pass(600_000)
+        assertEquals(listOf(takeFive to 0, blueRondo to 0, blueRondo to 1), askings())
+    }
+
+    @Test
+    fun aTrackWithNoPictureIsNeverSettled() {
+        watch.track(silver)
+        repeat(4) {
+            assertFalse(answer(null))
+            timer.pass(PictureWatch.LATER)
+        }
+        assertNull(watch.settled(silver))
+    }
+
+    @Test
+    fun aPictureKeptFromBeforeTheAppWasStartedIsItsTracksWithNothingAsked() {
+        watch.keep(takeFive.ref, PictureWatch.words(takeFive), timeOut)
+        watch.anew()
+        // The state comes without a track at first, and then with the track that was playing.
+        assertEquals(Then.STAYS, watch.track(null))
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        timer.pass(600_000)
+        assertTrue(asked.isEmpty())
+        assertEquals(timeOut, watch.settled(takeFive))
+        // Nor on a later connection.
+        watch.track(null)
+        watch.anew()
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        timer.pass(600_000)
+        assertTrue(asked.isEmpty())
+        // The next track of the album has the picture at once, and is asked about as any new track is.
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        assertEquals(listOf(blueRondo to 0), askings())
+    }
+
+    @Test
+    fun aPictureKeptFromBeforeIsNotShownForAnotherTrack() {
+        watch.keep(takeFive.ref, PictureWatch.words(takeFive), timeOut)
+        // Another track of the same album was not the one it was kept for. It is asked about from the start.
+        assertEquals(Then.GOES, watch.track(blueRondo))
+        assertEquals(blueRondo to 0, askings().last())
+        // Nor is a track with the same name for its picture and other words.
+        assertEquals(Then.GOES, watch.track(silver.copy(ref = takeFive.ref)))
+        // Nor one with the same words under another name.
+        assertEquals(Then.GOES, watch.track(takeFive.copy(ref = "track-9")))
+        assertEquals(3, asked.size)
+    }
+
+    @Test
+    fun theKeptPicturesTrackComingAfterATrackWithNoPictureStillHasIt() {
+        watch.keep(takeFive.ref, PictureWatch.words(takeFive), timeOut)
+        watch.track(silver)
+        assertFalse(answer(null))
+        // Nothing was shown meanwhile, so the picture the app has is still the kept one.
+        assertEquals(Then.RETURNS, watch.track(takeFive))
+        timer.pass(600_000)
+        assertEquals(listOf(silver to 0), askings())
+    }
+
+    @Test
+    fun onceAnotherPictureIsShownTheKeptOneIsNobodys() {
+        watch.keep(takeFive.ref, PictureWatch.words(takeFive), timeOut)
+        watch.track(silver)
+        assertTrue(answer(runWithThePack))
+        // The app has one picture in hand, and it is now Run With the Pack's.
+        assertEquals(Then.GOES, watch.track(takeFive))
+        assertEquals(takeFive to 0, askings().last())
+        assertTrue(answer(timeOut))
+    }
+
+    @Test
+    fun aPictureIsKeptOnlyBeforeAnyTrackWasSeenAndIsForgottenWithItsHelper() {
+        watch.keep(takeFive.ref, PictureWatch.words(takeFive), timeOut)
+        watch.forgetKept()
+        assertEquals(Then.GOES, watch.track(takeFive))
+        assertEquals(takeFive to 0, askings().last())
+        // With a track seen, the app is no longer starting: what it has in hand is that track's.
+        watch.keep(silver.ref, PictureWatch.words(silver), runWithThePack)
+        assertEquals(Then.GOES, watch.track(silver))
+        assertEquals(silver to 0, askings().last())
+    }
+
+    @Test
+    fun onANewConnectionATrackWhosePictureCameOnceShowsItAndIsAskedAboutFromTheStart() {
         watch.track(takeFive)
         answer(timeOut)
         timer.pass(PictureWatch.AGAIN[0])

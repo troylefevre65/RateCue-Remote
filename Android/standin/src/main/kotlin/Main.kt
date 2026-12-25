@@ -75,10 +75,12 @@ Commands, one a line:
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
-  home given|all|off|refused|unregistered|down|empty  how Apple Music's Home is answered by a
-                    helper that has it: the lines it plays, those and the ones it does not play,
-                    Home not turned on at the Mac, macOS not letting the helper use Apple Music,
-                    Apple not knowing the helper, Apple Music not answering, or nothing in it
+  home given|all|off|refused|unregistered|down|empty|stations  how Apple Music's Home is answered
+                    by a helper that has it: the lines it plays, those and the ones it does not
+                    play, Home not turned on at the Mac, macOS not letting the helper use Apple
+                    Music, Apple not knowing the helper, Apple Music not answering, nothing in it,
+                    or a section of the helper's own with a station and a note of why Apple's
+                    part is missing
   ratecue quit|open
   report verified|confirmed|reported|estimated
   loghelper on|off  RateCue's log helper
@@ -429,7 +431,8 @@ private class Console(
                     "unregistered" -> StandInHelper.Home.NotKnownToApple
                     "down" -> StandInHelper.Home.NoAnswer
                     "empty" -> StandInHelper.Home.Empty
-                    else -> return say("home takes given, all, off, refused, unregistered, down or empty.")
+                    "stations" -> StandInHelper.Home.Stations
+                    else -> return say("home takes given, all, off, refused, unregistered, down, empty or stations.")
                 }
                 "ratecue" -> when (argument) {
                     "quit" -> helper.change { rateCueRunning = false }

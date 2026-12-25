@@ -43,6 +43,8 @@ The app opens on "This remote is not paired".
 
 The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
 
+**"Apple does not know this helper yet"** is what the app says where Apple Music is searched, while nothing is searched for: under the search field in App 0.1.0, and at the end of the list there in later ones. It is so with every Mac for now, and nothing is wrong at the Mac or at the phone. The words are about Apple Music's Home, which Apple does not give this helper yet. A search needs none of it: type what to look for, and tap a song to play it.
+
 [The helper's page](../INSTALL.md#5-pair-a-remote) has the Mac's side of the pairing, and what to allow on the Mac when the first remote connects.
 
 ## Updating
