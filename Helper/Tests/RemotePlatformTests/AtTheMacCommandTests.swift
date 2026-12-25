@@ -380,9 +380,11 @@ import RemoteTestSupport
         #expect(!rig.homeSwitch.isOn)
         #expect(apple.timesThePersonWasAsked == 0)
 
-        // Given while the command looks for it, it is found.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { rig.musicQueue.sync { rig.music.windowAllowed = true } }
-        let found = try home.run(["setup", "--no-open", "--no-home", "--wait", "8", "--json"])
+        // Given while the command looks for it, it is found. It is given on Music's own queue. The
+        // threads the global queue has can all be held while the other tests run, and the access then
+        // came after the command had given up. The command ends as soon as it finds the access.
+        rig.musicQueue.asyncAfter(deadline: .now() + 1) { rig.music.windowAllowed = true }
+        let found = try home.run(["setup", "--no-open", "--no-home", "--wait", "30", "--json"])
         #expect(found.status == 0)
         #expect((found.lines.first?["setup"] as? [String: Any])?["window"] as? Bool == true)
     }
