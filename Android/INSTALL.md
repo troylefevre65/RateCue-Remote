@@ -36,7 +36,13 @@ A phone with Google's Play Store may also offer to scan the app first, or say th
 
 The app opens on "This remote is not paired".
 
-1. On the Mac, in Terminal, run `ratecue-remote-helper pair`. It shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
+1. On the Mac, open the pairing. Where RateCue's menu there has a **RateCue Remote** row, it is in that row: **Pair a Handset…**. Otherwise run this in Terminal, in full, since the helper is not a command the Mac knows by a short name:
+
+   ```sh
+   "$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
+   ```
+
+   Either shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
 2. In the app, tap **Pair with the helper**.
 3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
 4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number. When it is the number the Mac shows, tap **It is the same**.
@@ -63,7 +69,7 @@ To update, download the newer file and install it as above. Android then asks wh
 
 On the phone: Settings, Apps, RateCue Remote, **Uninstall**. That takes the app and its pairing off the phone.
 
-The Mac still lists the remote. `helper handsets` there shows it with its identifier, and `helper forget` with that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
+The Mac still lists the remote. Where RateCue's menu there has a **RateCue Remote** row, it lists the paired remotes, and **Remove Handset** removes one. In Terminal the same command as for pairing, with `handsets` in the place of `pair`, shows each with its identifier, and with `forget` and that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
 
 ## What the app is allowed
 
