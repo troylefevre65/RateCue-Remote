@@ -206,7 +206,8 @@ final class Rig {
         homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
         covers: (any CoverFetching)? = nil,
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
-        updatesNotAskedAgainFor: Double? = nil
+        updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil,
+        musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil
     ) throws {
         self.stations = Stations(stations)
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
@@ -252,6 +253,10 @@ final class Rig {
         parts.home = home
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
+        parts.upNext = upNext
+        parts.musicPairing = musicPairing
+        if let musicPairingOpenFor { parts.musicPairingOpenFor = musicPairingOpenFor }
+        if let musicLetsInWithin { parts.musicLetsInWithin = musicLetsInWithin }
         // The switch the person at the Mac turns, kept here in memory where the helper keeps a file.
         let homeSwitch = self.homeSwitch
         homeSwitch.set(homeOn)

@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import AppKit
+import Foundation
+import RemoteCore
+
+/// The key by which Music knows the helper for one of its remotes. The helper makes it when it is
+/// paired with Music at the Mac, and whoever has it can control that Music over the network. So it
+/// is in a file beside the helper's other keys, which only this account can read.
+public struct MusicRemoteKey: Codable, Equatable, Sendable {
+    /// 16 hexadecimal digits.
+    public let pairingGuid: String
+
+    public init?(pairingGuid: String) {
+        guard Self.isOne(pairingGuid) else { return nil }
+        self.pairingGuid = pairingGuid.uppercased()
+    }
+
+    static func isOne(_ text: String) -> Bool {
+        text.count == 16 && text.contains { $0 != "0" }
+            && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("A"..."F").contains($0) || ("a"..."f").contains($0) }
+    }
+
+    public static var url: URL { HelperFile.folder.appendingPathComponent("music-remote.json") }
+
+    /// The key that is kept. Nil when there is none, or a file that holds no such key.
+    public static func read(from url: URL = MusicRemoteKey.url) -> MusicRemoteKey? {
+        guard let data = try? Data(contentsOf: url), let kept = try? JSONDecoder().decode(MusicRemoteKey.self, from: data) else { return nil }
+        return MusicRemoteKey(pairingGuid: kept.pairingGuid)
+    }
+
+    public func write(to url: URL = MusicRemoteKey.url) throws {
+        try HelperFile.writePrivately(try JSONEncoder().encode(self), to: url)
+    }
+}
+
+/// Music's own Remote service, asked for one thing: what Music has lined up.
+///
+/// It is the service Apple's Remote app controls Music by. Apple has not published it, and what is
+/// known of it in public goes by the name DACP. Music's scripting has no queue, and the list in
+/// Music's window has to stand open to be read, so this is where the helper has the queue from.
+///
+/// Nothing is sent that changes anything. The helper asks what the service is, says which of
+/// Music's remotes it is, and asks for the list. It asks on the loopback of its own Mac, so no
+/// request of it is on the network.
+///
+/// Used from one queue.
+public final class MusicsRemoteService: UpNextReading {
+    /// How it reaches Music. The tests hand it a Music of their own.
+    public struct Ways {
+        /// Music's process, and nil when Music is not open.
+        public var process: () -> pid_t?
+        /// The key Music knows the helper by, read each time it is needed.
+        public var key: () -> MusicRemoteKey?
+        public var ports: (pid_t) -> [UInt16]
+        public var get: (_ port: UInt16, _ path: String) throws -> Loopback.Answer
+
+        public init(
+            process: @escaping () -> pid_t?, key: @escaping () -> MusicRemoteKey? = { MusicRemoteKey.read() },
+            ports: @escaping (pid_t) -> [UInt16] = Loopback.portsListenedOn(by:),
+            get: @escaping (UInt16, String) throws -> Loopback.Answer = MusicsRemoteService.ask
+        ) {
+            self.process = process
+            self.key = key
+            self.ports = ports
+            self.get = get
+        }
+    }
+
+    private let ways: Ways
+    /// Where Music's service was last found, and in which run of Music.
+    private var place: (process: pid_t, port: UInt16)?
+    /// The session Music opened for the helper, and with which key.
+    private var session: (number: Int64, key: MusicRemoteKey)?
+
+    public init(ways: Ways) { self.ways = ways }
+
+    /// One question to Music's service. The header is the one every remote sends with its questions.
+    public static func ask(port: UInt16, path: String) throws -> Loopback.Answer {
+        try Loopback.get(port: port, path: path, headers: ["Viewer-Only-Client": "1"], within: 3)
+    }
+
+    public func upNext() throws -> UpNext {
+        guard let process = ways.process() else {
+            place = nil
+            session = nil
+            throw UpNextFailure.musicNotOpen
+        }
+        guard let key = ways.key() else {
+            session = nil
+            throw UpNextFailure.notPaired
+        }
+        if place?.process != process {
+            place = nil
+            session = nil
+        }
+        // A session ends when it has not been used for a while, and with Music. Music says so only
+        // when it is asked something in it, so that is asked again in a new one, once.
+        for _ in 0..<2 {
+            let port = try port(of: process)
+            let number = try session(at: port, with: key)
+            let answer = try asked(port, "/ctrl-int/1/playqueue-contents?span=\(UpNext.most)&session-id=\(number)")
+            switch answer.status {
+            case 200:
+                guard let list = UpNext(playQueueContents: answer.body) else {
+                    throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
+                }
+                return list
+            case 403, 503:
+                session = nil
+            default:
+                throw UpNextFailure.noAnswer("Music answered \(answer.status) when asked for its queue")
+            }
+        }
+        throw UpNextFailure.noAnswer("Music opened a session and did not answer in it")
+    }
+
+    /// The port Music's service is at. The system chooses it each time Music is opened.
+    private func port(of process: pid_t) throws -> UInt16 {
+        if let place { return place.port }
+        for port in ways.ports(process) {
+            guard let answer = try? ways.get(port, "/server-info"), answer.status == 200,
+                  DMAP.items(in: answer.body)?.first?.code == "msrv" else { continue }
+            place = (process, port)
+            return port
+        }
+        throw UpNextFailure.noAnswer("Music's Remote service was not found at any port Music listens on")
+    }
+
+    private func session(at port: UInt16, with key: MusicRemoteKey) throws -> Int64 {
+        if let session, session.key == key { return session.number }
+        session = nil
+        let answer = try asked(port, "/login?pairing-guid=0x\(key.pairingGuid)")
+        // Music refuses a remote it does not know, and says no more than that.
+        guard answer.status == 200 else { throw UpNextFailure.notPaired }
+        guard let number = DMAP.items(in: answer.body)?["mlog"]?.items?["mlid"]?.number else {
+            throw UpNextFailure.noAnswer("Music opened no session that could be read")
+        }
+        session = (number, key)
+        return number
+    }
+
+    private func asked(_ port: UInt16, _ path: String) throws -> Loopback.Answer {
+        do {
+            return try ways.get(port, path)
+        } catch {
+            // Whatever was at the port may be gone. The next asking looks for it afresh.
+            place = nil
+            session = nil
+            throw UpNextFailure.noAnswer("Music's Remote service did not answer")
+        }
+    }
+}

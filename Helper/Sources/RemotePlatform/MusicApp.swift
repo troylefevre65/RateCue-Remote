@@ -38,6 +38,13 @@ public final class MusicApp: MusicControlling {
         return running
     }
 
+    /// Music's process, for what asks Music by another way than its scripting. `follower` is that
+    /// asker's own, which it uses from one queue.
+    public static func process(_ follower: inout MusicProcessFollower) -> pid_t? {
+        let lookup = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).first?.processIdentifier
+        return follower.isRunning(lookup: lookup, isMusic: isMusic) ? follower.processID : nil
+    }
+
     /// True while `pid` is a live process running Music's executable. This asks the kernel, and not
     /// the list of running applications.
     static func isMusic(_ pid: Int32) -> Bool {

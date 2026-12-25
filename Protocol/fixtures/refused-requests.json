@@ -284,6 +284,11 @@
       "libraryId": "D1713CFD2CF13A31"
     }
   },
+  "musicPairingWithAnOpenThatIsNoFlag": {
+    "type": "musicPairing",
+    "id": 47,
+    "open": 1
+  },
   "updatesWithAFreshThatIsNoFlag": {
     "type": "updates",
     "id": 43,

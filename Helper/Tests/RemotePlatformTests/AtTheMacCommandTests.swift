@@ -330,7 +330,7 @@ import RemoteTestSupport
     @Test func setupBringsUpWhatMacOSIsAskedForAndSaysThatNothingIsLeft() throws {
         let apple = FakeHome(leave: .notAsked)
         apple.set(answers: .allowed, after: 0.3)
-        let rig = try Rig(home: apple, homeOn: false)
+        let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
         defer { rig.stop() }
         let home = Home()
         try home.stand(rig)
@@ -343,6 +343,7 @@ import RemoteTestSupport
         let setup = try #require(done.lines.first?["setup"] as? [String: Any])
         #expect(setup["music"] as? String == "allowed")
         #expect(setup["window"] as? Bool == true)
+        #expect(setup["upNext"] as? Bool == true)
         #expect(setup["ready"] as? Bool == true)
         let said = try #require(setup["home"] as? [String: Any])
         #expect(said["on"] as? Bool == true)
@@ -370,9 +371,10 @@ import RemoteTestSupport
         try home.stand(rig)
 
         // The access to Music's window has not been given, and Home is left alone.
-        let left = try home.run(["setup", "--no-open", "--no-home", "--wait", "1", "--json"])
+        let left = try home.run(["setup", "--no-open", "--no-home", "--no-up-next", "--wait", "1", "--json"])
         #expect(left.status == 2)
         let setup = try #require(left.lines.first?["setup"] as? [String: Any])
+        #expect(setup["upNext"] == nil)
         #expect(setup["music"] as? String == "allowed")
         #expect(setup["window"] as? Bool == false)
         #expect(setup["home"] == nil)
@@ -384,9 +386,86 @@ import RemoteTestSupport
         // threads the global queue has can all be held while the other tests run, and the access then
         // came after the command had given up. The command ends as soon as it finds the access.
         rig.musicQueue.asyncAfter(deadline: .now() + 1) { rig.music.windowAllowed = true }
-        let found = try home.run(["setup", "--no-open", "--no-home", "--wait", "30", "--json"])
+        let found = try home.run(["setup", "--no-open", "--no-home", "--no-up-next", "--wait", "30", "--json"])
         #expect(found.status == 0)
         #expect((found.lines.first?["setup"] as? [String: Any])?["window"] as? Bool == true)
+    }
+
+    /// A Music that does not know the helper yet, and somebody at the Mac who types the passcode a
+    /// moment after it is shown.
+    private func musicThatIsTold(_ reader: FakeUpNext) -> () throws -> any MusicPairing {
+        {
+            let pairing = FakeMusicPairing()
+            // On a thread of its own: the global queue's can all be held while the other tests run.
+            Thread.detachNewThread {
+                Thread.sleep(forTimeInterval: 0.7)
+                reader.set(.success(UpNext(lines: [UpNext.Line(title: "Take Five"), UpNext.Line(title: "So What")])))
+                pairing.end(true)
+            }
+            return pairing
+        }
+    }
+
+    @Test func upNextSaysWhetherMusicTellsItAndMakesTheHelperOneOfMusicsRemotes() throws {
+        let reader = FakeUpNext(.failure(.notPaired))
+        let rig = try Rig(upNext: reader, musicPairing: musicThatIsTold(reader))
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+
+        let refused = try home.run(["up-next", "--json"])
+        #expect(refused.status == 2)
+        let why = try #require(refused.lines.first?["upNext"] as? [String: Any])
+        #expect(why["available"] as? Bool == false)
+        #expect((why["says"] as? String)?.contains("does not know the helper as a remote yet") == true)
+
+        // The passcode is printed first, so that a program has it to show while the command waits.
+        let paired = try home.run(["up-next", "--pair", "--no-open", "--json"])
+        #expect(paired.status == 0)
+        #expect(paired.lines.count == 2)
+        #expect((paired.lines.first?["musicPairing"] as? [String: Any])?["passcode"] as? String == "4821")
+        #expect(paired.lines.last?["upNext"] as? NSDictionary == ["available": true, "tracks": 2] as NSDictionary)
+
+        // Known to Music by now, it is not paired again.
+        let again = try home.run(["up-next", "--pair", "--no-open", "--json"])
+        #expect(again.status == 0)
+        #expect(again.lines.count == 1)
+        #expect(try home.run(["up-next", "--forget", "--json"]).status == 1)
+    }
+
+    @Test func aPasscodeNobodyTypesIsWaitedForAsLongAsWasSaid() throws {
+        let pairing = FakeMusicPairing()
+        let rig = try Rig(upNext: FakeUpNext(.failure(.notPaired)), musicPairing: { pairing })
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let left = try home.run(["up-next", "--pair", "--no-open", "--wait", "1", "--json"])
+        #expect(left.status == 2)
+        #expect((left.lines.last?["upNext"] as? [String: Any])?["available"] as? Bool == false)
+        // The command leaves nothing open behind it.
+        #expect(pairing.timesClosed == 1)
+    }
+
+    @Test func theSetupMakesTheHelperOneOfMusicsRemotesWhereItIsNoneYet() throws {
+        let reader = FakeUpNext(.failure(.notPaired))
+        let rig = try Rig(upNext: reader, musicPairing: musicThatIsTold(reader))
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let done = try home.run(["setup", "--no-open", "--no-home", "--wait", "20", "--json"])
+        #expect(done.status == 0)
+        #expect(done.lines.count == 2)
+        #expect((done.lines.first?["musicPairing"] as? [String: Any])?["name"] as? String == "RateCue Remote")
+        let setup = try #require(done.lines.last?["setup"] as? [String: Any])
+        #expect(setup["upNext"] as? Bool == true)
+        #expect(setup["ready"] as? Bool == true)
+
+        // A Music that does not say, for a reason nobody at the Mac can mend with a passcode.
+        reader.set(.failure(.noAnswer("Music answered 404 when asked for its queue")))
+        let left = try home.run(["setup", "--no-open", "--no-home", "--wait", "20", "--json"])
+        #expect(left.status == 2)
+        #expect(left.lines.count == 1)
+        #expect((left.lines.last?["setup"] as? [String: Any])?["upNext"] as? Bool == false)
     }
 
     @Test func withNoHelperRunningSetupSaysSoAfterWaitingForOne() throws {
@@ -403,7 +482,7 @@ import RemoteTestSupport
         let apple = FakeHome()
         apple.set(unknown: .developerNotKnown)
         apple.set(gives: .failure(.developerNotKnown))
-        let rig = try Rig(home: apple)
+        let rig = try Rig(home: apple, upNext: FakeUpNext())
         defer { rig.stop() }
         let home = Home()
         try home.stand(rig)

@@ -23,13 +23,22 @@ enum HelperMain {
           forget <id>         Remove a handset. Its token stops working at once.
           status              Say whether the helper is running, how it is reached, and which
                               commit it was built from.
-          setup [--no-home] [--no-open] [--wait <seconds>]
+          setup [--no-home] [--no-up-next] [--no-open] [--wait <seconds>]
                               After an install: bring up what macOS has to be asked for, and say what
                               is left. It has the helper look at Music, so that macOS asks about that.
                               It opens System Settings where the access to Music's window is given,
-                              which Play Next takes, and looks for it to come. And it turns Apple
-                              Music's Home on, unless --no-home is given. It waits five minutes for
-                              each answer, or as long as --wait says. With --no-open it opens nothing.
+                              which Play Next takes, and looks for it to come. It adds the helper to
+                              Music's remotes, which Up Next takes, unless --no-up-next is given.
+                              And it turns Apple Music's Home on, unless --no-home is given. It
+                              waits five minutes for each answer, or as long as --wait says. With
+                              --no-open it opens nothing.
+          up-next [--pair [--no-open] [--wait <seconds>]]
+                              Say whether Music tells the helper what it plays next. Music tells it
+                              to the remotes it knows, as it does Apple's Remote app, and has to be
+                              told of each once. With --pair the helper is made one of them: Music
+                              lists it below Devices in its sidebar, and somebody types the passcode
+                              there that is printed here and shown on the screen. With --no-open it
+                              is printed only, and Music is not brought to the front.
           home [--allow | --off | --check]
                               Say whether Apple Music's Home is turned on for the remotes. With
                               --allow, turn it on: macOS may then ask on this Mac's screen, and the
@@ -53,9 +62,9 @@ enum HelperMain {
                               off here.
           --version           Print the version.
 
-        `pair`, `handsets`, `forget`, `status`, `setup`, `home` and `updates` talk to the running helper
-        from this Mac. `stations` reads and writes a file of the helper's, which it needs no running
-        helper for.
+        `pair`, `handsets`, `forget`, `status`, `setup`, `up-next`, `home` and `updates` talk to the
+        running helper from this Mac. `stations` reads and writes a file of the helper's, which it needs
+        no running helper for.
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
@@ -79,7 +88,7 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status", "home", "stations", "setup", "updates"].contains(command ?? "") {
+        if ["pair", "handsets", "forget", "status", "home", "stations", "setup", "up-next", "updates"].contains(command ?? "") {
             json = flag("--json", in: &arguments)
         }
         do {
@@ -103,6 +112,7 @@ enum HelperMain {
             case "home": try home(&arguments)
             case "stations": try stations(&arguments)
             case "setup": try setup(&arguments)
+            case "up-next": try upNext(&arguments)
             case "updates": try updates(&arguments)
             default: print(usage)
             }
@@ -168,6 +178,12 @@ enum HelperMain {
         parts.stations = { StationsFile.read().kept.stations }
         parts.homeIsOn = { HomeSwitchFile.read() }
         parts.keepHomeOn = { try HomeSwitchFile.write($0) }
+        // What Music has lined up, which the owner asked for on Dec 25, 2026. Music's scripting has no
+        // queue, so Music's own Remote service is asked for it, on this Mac's loopback. Until the
+        // helper is paired with Music there is no key for that, and nothing is asked.
+        var musics = MusicProcessFollower()
+        parts.upNext = MusicsRemoteService(ways: .init(process: { MusicApp.process(&musics) }))
+        parts.musicPairing = { try MusicRemotePairing() }
         // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
         // list of releases when a remote or this Mac asks, and never by a clock.
         parts.releases = GitHubReleases()
@@ -480,6 +496,80 @@ enum HelperMain {
         }
     }
 
+    // MARK: What Music plays next
+
+    /// `up-next`: whether Music tells the helper what it plays next. With `--pair` the helper is
+    /// made one of Music's remotes first, where it is none yet. It ends the program with 2 when
+    /// Music does not tell it.
+    static func upNext(_ arguments: inout [String]) throws {
+        let pairs = flag("--pair", in: &arguments)
+        let opens = !flag("--no-open", in: &arguments)
+        let wait = value(of: "--wait", in: &arguments).flatMap(Double.init).map { max(0, $0) } ?? 300
+        guard arguments.isEmpty else { throw Problem("up-next takes --pair, and with it --no-open and --wait <seconds>.") }
+        let client = try local()
+        defer { client.close() }
+        var told = whatIsNext(client)
+        if pairs, told.notPaired, try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
+        if json {
+            print(AtTheMac.upNext(tracks: told.tracks, says: told.says))
+        } else if let tracks = told.tracks {
+            print("Music tells the helper what it plays next: \(tracks == 0 ? "nothing now" : tracks == 1 ? "one track" : "\(tracks) tracks").")
+        } else {
+            print(told.says ?? "")
+            if told.notPaired { print("To add it: ratecue-remote-helper up-next --pair") }
+        }
+        if told.tracks == nil {
+            client.close()
+            exit(2)
+        }
+    }
+
+    /// Asks the running helper, as a remote does, what Music plays next, and counts it.
+    private static func whatIsNext(_ client: RemoteClient) -> (tracks: Int?, says: String?, notPaired: Bool) {
+        do {
+            let list = try client.request(["type": "upNext"], timeout: 15)["upNext"] as? [String: Any]
+            return ((list?["tracks"] as? [Any])?.count ?? 0, nil, false)
+        } catch let RemoteClient.Failure.refused(code, message, _) {
+            return (nil, message, code == ErrorCode.musicNotPaired.rawValue)
+        } catch {
+            return (nil, "The helper did not answer about what Music plays next.", false)
+        }
+    }
+
+    /// Has the helper make itself known to Music, shows its passcode, and waits for the person at
+    /// the Mac to type it there. False when nobody did.
+    private static func pairWithMusic(_ client: RemoteClient, opens: Bool, wait: Double) throws -> Bool {
+        func pairing(_ fields: [String: Any] = [:]) throws -> [String: Any] {
+            try client.request(fields.merging(["type": "musicPairing"]) { $1 })["musicPairing"] as? [String: Any] ?? [:]
+        }
+        var standing = try pairing(["open": true])
+        let (name, passcode) = (standing["name"] as? String ?? "", standing["passcode"] as? String ?? "")
+        let what = "In Music, select \(name) below Devices in the sidebar, and type the passcode \(passcode)."
+        if json {
+            print(AtTheMac.musicPairing(standing))
+        } else {
+            print("Music tells what it plays next to the remotes it knows, and has to be told of this one once.")
+            print(what)
+        }
+        // Whoever is at the Mac need not have this command in front of them, so Music comes to the
+        // front and the passcode is shown over it.
+        var note: ScreenNote?
+        if opens {
+            open(["-a", "Music"])
+            note = ScreenNote(title: "Let RateCue Remote see what Music plays next", text: what + " This is done once.")
+        }
+        defer { note?.close() }
+        let until = Date().addingTimeInterval(wait)
+        while standing["open"] as? Bool == true, Date() < until {
+            Thread.sleep(forTimeInterval: 0.5)
+            standing = try pairing()
+        }
+        if standing["open"] as? Bool == true { standing = try pairing(["open": false]) }
+        let added = standing["added"] as? Bool == true
+        if !json { print(added ? "Music has taken the helper for one of its remotes." : "The passcode was not typed in Music, and nothing was changed.") }
+        return added
+    }
+
     // MARK: Setting up
 
     /// Runs a program of the system and waits for it. Used to open System Settings and Music.
@@ -499,6 +589,7 @@ enum HelperMain {
     static func setup(_ arguments: inout [String]) throws {
         let opens = !flag("--no-open", in: &arguments)
         let wantsHome = !flag("--no-home", in: &arguments)
+        let wantsUpNext = !flag("--no-up-next", in: &arguments)
         let wait = value(of: "--wait", in: &arguments).flatMap(Double.init).map { max(0, $0) } ?? 300
         func say(_ line: String) { if !json { print(line) } }
 
@@ -577,6 +668,19 @@ enum HelperMain {
         }
         say(window ? "macOS lets the helper use Music's window. Play Next is ready." : "The helper does not have the access to Music's window yet. Everything but Play Next works without it.")
 
+        // What Music plays next. It tells that to the remotes it knows, and the helper is made one of
+        // them here, unless it was said not to be.
+        var upNext: Bool?
+        if wantsUpNext, music == "allowed" {
+            var told = whatIsNext(client)
+            if told.notPaired {
+                say("")
+                if try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
+            }
+            upNext = told.tracks != nil
+            say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")
+        }
+
         // Apple Music's Home. Turned on here unless it was said not to be.
         var home: (on: Bool, leave: String, apple: Bool?, says: String?)?
         if wantsHome {
@@ -637,9 +741,9 @@ enum HelperMain {
             say("No remote is paired. Not looked at: whether a remote on the network reaches this helper, which the first pairing shows.")
         }
 
-        let ready = music == "allowed" && window && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
+        let ready = music == "allowed" && window && upNext != false && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
-            print(AtTheMac.setup(music: music, window: window, home: home, handsets: handsets, ready: ready))
+            print(AtTheMac.setup(music: music, window: window, upNext: upNext, home: home, handsets: handsets, ready: ready))
         } else {
             say("")
             say(ready ? "Music, Music's window\(home == nil ? "" : " and Home") are in order. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"

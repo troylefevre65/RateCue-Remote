@@ -71,6 +71,16 @@ public final class HelperRuntime: RemoteBackend {
         public var pictureKeptFor = 8.0
         /// The stations kept at the Mac for the remotes, read each time a handset asks for Home.
         public var stations: () -> [KeptStation] = { [] }
+        /// What reads Music's list of what comes next. Nil for a helper with no way to it, which says
+        /// so when asked.
+        public var upNext: (any UpNextReading)?
+        /// Makes a pairing with Music, by which the helper becomes one of its remotes. Nil for a
+        /// helper with no way to it, which says so when asked.
+        public var musicPairing: (() throws -> any MusicPairing)?
+        /// How long such a pairing waits for somebody to type its passcode at the Mac.
+        public var musicPairingOpenFor = 300.0
+        /// How long Music has, once it was given the helper's key, to let the helper in by it.
+        public var musicLetsInWithin = 20.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -135,6 +145,9 @@ public final class HelperRuntime: RemoteBackend {
     private let homeQueue = DispatchQueue(label: "org.ratecue.remote.home")
     /// The releases are asked for here, one request at a time, and wait for nothing else.
     private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
+    /// Music is asked here for what it has lined up, one request at a time. It is not asked through
+    /// its scripting, so this waits for nothing on the Music queue, and nothing there waits for it.
+    private let upNextQueue = DispatchQueue(label: "org.ratecue.remote.upnext")
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
@@ -220,6 +233,15 @@ public final class HelperRuntime: RemoteBackend {
     private var keptUpdates: (value: UpdatesAnswer, at: Double)?
     private var updatesFailed: (error: RemoteError, until: Double)?
     private var lastUpdatesLogged = ""
+    // Owned by the queue Music is asked for its list on.
+    /// The last thing the log has about Music's list.
+    private var lastUpNextLogged = ""
+    /// The pairing with Music that is open, and until when.
+    private var openMusicPairing: (pairing: any MusicPairing, until: Double)?
+    /// How many were opened. Each is known by its number.
+    private var musicPairings = 0
+    /// True when the one last opened ended with the helper among Music's remotes.
+    private var musicTookTheHelper = false
 
     /// True while macOS is asking the person at the Mac whether the helper may use Apple Music.
     private let leaveLock = NSLock()
@@ -498,6 +520,10 @@ public final class HelperRuntime: RemoteBackend {
             homeQueue.async { reply(self.homeCheck(id: id)) }
         case let .updates(fresh):
             updatesQueue.async { reply(self.updates(fresh: fresh, id: id)) }
+        case .upNext:
+            upNextQueue.async { reply(self.upNext(id: id)) }
+        case let .musicPairing(open):
+            upNextQueue.async { reply(self.musicPairing(open: open, id: id)) }
         case let .updatesSwitch(on):
             // The server hands this on only from this Mac's own client.
             updatesSwitch(on: on, id: id, reply)
@@ -505,6 +531,128 @@ public final class HelperRuntime: RemoteBackend {
             // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
             reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
         }
+    }
+
+    // MARK: Up Next
+
+    /// Answers `upNext`: what Music has lined up after the track that plays. On the queue Music is
+    /// asked for it on.
+    ///
+    /// Music is asked each time, so that a track put next a moment ago is in the answer when Music
+    /// has it. It answers in milliseconds, and its scripting is not asked anything.
+    private func upNext(id: Int) -> String {
+        let failure: UpNextFailure
+        do {
+            guard let reader = parts.upNext else { throw UpNextFailure.notInThisHelper }
+            let list = try reader.upNext()
+            noteUpNext("Music says what it plays next.")
+            return Messages.reply(id: id, ["upNext": withCovers(list).json])
+        } catch let known as UpNextFailure {
+            failure = known
+        } catch {
+            failure = .noAnswer("an error of the kind \(type(of: error))")
+        }
+        let why = switch failure {
+        case .notInThisHelper: "this helper was started with no way to it"
+        case .musicNotOpen: "Music is not open"
+        case .notPaired: "Music does not know the helper as one of its remotes"
+        case let .noAnswer(word): word
+        }
+        noteUpNext("What Music plays next was not to be had: \(why).")
+        return Messages.failure(id: id, RemoteError(failure))
+    }
+
+    /// Writes a line about Music's list to the log, unless it is the line last written. It never
+    /// has what is in the list. On the queue Music is asked for it on.
+    private func noteUpNext(_ line: String) {
+        guard line != lastUpNextLogged else { return }
+        lastUpNextLogged = line
+        log(line)
+    }
+
+    /// Answers `musicPairing`: how the pairing with Music stands, after it was begun or ended where
+    /// `open` says so. On the queue Music is asked for its list on.
+    ///
+    /// A remote may begin it as well as this Mac. It gives nobody anything by itself: Music takes the
+    /// helper when somebody at the Mac types the passcode there, and the helper alone has the key.
+    private func musicPairing(open: Bool?, id: Int) -> String {
+        if open == true, openMusicPairing == nil {
+            guard let make = parts.musicPairing else { return Messages.failure(id: id, RemoteError(UpNextFailure.notInThisHelper)) }
+            do {
+                let pairing = try make()
+                musicPairings += 1
+                musicTookTheHelper = false
+                let mine = musicPairings
+                try pairing.open { [weak self] given in
+                    self?.upNextQueue.async {
+                        guard let self else { return }
+                        if given {
+                            self.musicHasTheKey(mine, until: Clocks.continuous() + self.parts.musicLetsInWithin)
+                        } else {
+                            self.musicPairingEnded(mine, added: false)
+                        }
+                    }
+                }
+                openMusicPairing = (pairing, Clocks.continuous() + parts.musicPairingOpenFor)
+                upNextQueue.asyncAfter(deadline: .now() + parts.musicPairingOpenFor) { [weak self] in self?.musicPairingEnded(mine, added: false) }
+                log("A pairing with Music was opened, for \(Int(parts.musicPairingOpenFor)) seconds.")
+            } catch {
+                log("A pairing with Music could not be opened: \(error)")
+                return Messages.failure(id: id, RemoteError(.upNextUnavailable, "The helper could not make itself known to Music."))
+            }
+        }
+        if open == false { musicPairingEnded(musicPairings, added: false) }
+        var fields: [String: Any] = ["open": openMusicPairing != nil, "added": musicTookTheHelper]
+        if let (pairing, until) = openMusicPairing {
+            fields["passcode"] = pairing.passcode
+            fields["name"] = pairing.name
+            fields["seconds"] = max(0, Int((until - Clocks.continuous()).rounded(.up)))
+        }
+        return Messages.reply(id: id, ["musicPairing": fields])
+    }
+
+    /// Somebody typed the right passcode, and Music was given the helper's key. The pairing is over
+    /// once Music lets the helper in by it. That is tried here, so that whoever reads that the helper
+    /// was added can ask for the list at once, and so that it is not said of a Music that did not
+    /// keep the key. On the queue Music is asked for its list on.
+    private func musicHasTheKey(_ number: Int, until: Double) {
+        guard number == musicPairings, let (pairing, _) = openMusicPairing else { return }
+        // Music has nothing more to ask, and need not list the helper as one to add.
+        pairing.close()
+        do {
+            _ = try parts.upNext?.upNext()
+        } catch UpNextFailure.notPaired {
+            guard Clocks.continuous() < until else { return musicPairingEnded(number, added: false) }
+            upNextQueue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.musicHasTheKey(number, until: until) }
+            return
+        } catch {
+            // Music let the helper in, or was closed meanwhile. Asked for the list, the helper says what is wrong.
+        }
+        musicPairingEnded(number, added: true)
+    }
+
+    /// The pairing of this number is over, when it is the one that is open. On the queue Music is
+    /// asked for its list on.
+    private func musicPairingEnded(_ number: Int, added: Bool) {
+        guard number == musicPairings, let (pairing, _) = openMusicPairing else { return }
+        openMusicPairing = nil
+        musicTookTheHelper = added
+        pairing.close()
+        log(added ? "Music took the helper for one of its remotes." : "The pairing with Music ended, and Music does not have the helper from it.")
+    }
+
+    /// The list with the name of each cover the helper knows: that of a track of an album it looked
+    /// up, to list it, to play it or to put a track of it next. For any other line it names none,
+    /// and asks nobody for one.
+    private func withCovers(_ list: UpNext) -> UpNext {
+        guard parts.covers != nil else { return list }
+        var list = list
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        for index in list.lines.indices where !list.lines[index].album.isEmpty {
+            list.lines[index].artwork = knownCovers.albumID(title: list.lines[index].title, album: list.lines[index].album).map(CoverName.name(albumID:))
+        }
+        return list
     }
 
     // MARK: The check for updates

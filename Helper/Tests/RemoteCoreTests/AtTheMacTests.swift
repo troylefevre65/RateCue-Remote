@@ -117,8 +117,23 @@ import Testing
             music: "notRunning", window: false, home: nil, handsets: (paired: 0, connected: 0), ready: false
         ))["setup"] as? [String: Any])
         #expect(left["home"] == nil)
+        #expect(left["upNext"] == nil)
         #expect(left["music"] as? String == "notRunning")
         #expect(left["window"] as? Bool == false)
         #expect(left["ready"] as? Bool == false)
+    }
+
+    @Test func whatMusicPlaysNextIsCountedHereAndNotNamed() throws {
+        let known = try #require(try read(AtTheMac.upNext(tracks: 12))["upNext"] as? NSDictionary)
+        #expect(known == ["available": true, "tracks": 12] as NSDictionary)
+        let refused = try #require(try read(AtTheMac.upNext(tracks: nil, says: "Music did not say what plays next."))["upNext"] as? NSDictionary)
+        #expect(refused == ["available": false, "says": "Music did not say what plays next."] as NSDictionary)
+        // The pairing with Music has what somebody at the Mac needs, and nothing else of the reply.
+        let pairing = try read(AtTheMac.musicPairing(["open": true, "added": false, "passcode": "4821", "name": "RateCue Remote", "seconds": 300]))
+        #expect(pairing["musicPairing"] as? NSDictionary == ["passcode": "4821", "name": "RateCue Remote", "seconds": 300] as NSDictionary)
+        let setup = try #require(try read(AtTheMac.setup(
+            music: "allowed", window: true, upNext: false, home: nil, handsets: (paired: 0, connected: 0), ready: false
+        ))["setup"] as? [String: Any])
+        #expect(setup["upNext"] as? Bool == false)
     }
 }
