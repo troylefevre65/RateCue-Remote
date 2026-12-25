@@ -18,6 +18,12 @@ fun git(vararg words: String): String = runCatching {
 val commit = git("rev-parse", "--short=7", "HEAD")
 val changedSince = commit.isNotEmpty() && git("status", "--porcelain", "--", ".").isNotEmpty()
 
+// The key a released app is signed with is kept outside the repository. Where it is and its words
+// come from Gradle's properties, and the file for them is the one in the user's own Gradle folder.
+// Without them a release build is made unsigned, as every one was before Dec 25, 2026.
+fun releaseKey(name: String): String? = providers.gradleProperty("ratecueRemote.release.$name").orNull
+val releaseStore = releaseKey("storeFile")
+
 android {
     namespace = "org.ratecue.remote"
     // OkHttp's Android library asks for 37 to compile against. What the app does on a phone is
@@ -36,6 +42,31 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         buildConfigField("boolean", "COMMIT_CHANGED", changedSince.toString())
+    }
+
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = releaseKey("storePassword")
+                keyAlias = releaseKey("keyAlias")
+                keyPassword = releaseKey("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Nothing is shrunk and nothing renamed: the app is small, and what a phone runs is
+            // what the source says.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    // The app carries no list of its libraries in a form that only Google reads. NOTICE has them.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {
