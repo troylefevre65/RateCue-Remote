@@ -6,9 +6,11 @@
      that padding is replaced by the room they take. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The line is in the middle, between the way to the library and the way to Settings. A
-         tablet's window has a line of its own over the library and Now Playing, and this one is
-         then gone. -->
+    <!-- The line is in the middle, between the way to the library and the way to Settings, and
+         what comes after the playing track is under it. The two together are the place to tap for
+         Up Next, and have the height of the marks beside them, so that the picture gives up
+         nothing for it. A tablet's window has a line of its own over the library and Now Playing,
+         and this one is then gone. -->
     <LinearLayout
         android:id="@+id/top"
         android:layout_width="match_parent"
@@ -29,15 +31,37 @@
             android:scaleType="fitCenter"
             android:src="@drawable/ic_chevron_left" />
 
-        <TextView
-            android:id="@+id/link"
+        <LinearLayout
+            android:id="@+id/middle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:accessibilityLiveRegion="polite"
-            android:gravity="center_horizontal"
-            android:textColor="?attr/remoteTextDim"
-            android:textSize="14sp" />
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/link"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center_horizontal"
+                android:textColor="?attr/remoteTextDim"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/up_next_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawablePadding="4dp"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:textColor="?attr/remoteText"
+                android:textSize="15sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/settings"

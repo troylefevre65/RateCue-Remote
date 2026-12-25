@@ -155,11 +155,11 @@ class NowPlayingActivity : PaneActivity() {
     override val closes: Boolean get() = true
 
     override fun pane(saved: Bundle?): Pane {
-        if (over) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved)
+        if (over) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved, stepsChanged = ::stepsChanged)
         // A window that was a tablet's stays one when it is made as small as a phone's, so that what is open in it stays open.
         val shared = onTablet || saved?.getBoolean(SHARED) == true
         controller.sided = shared
-        if (!shared) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved)
+        if (!shared) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved, stepsChanged = ::stepsChanged)
         return TabletPane(this, windowRoom.let { Arrangement.of(it.wide, it.high) }, ::stepsChanged, saved)
     }
 

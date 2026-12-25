@@ -28,6 +28,8 @@
         android:textColor="?attr/remoteAccent"
         android:textSize="@dimen/track_byline" />
 
+    <include layout="@layout/now_playing_up_next_under" />
+
     <include layout="@layout/now_playing_format_details" />
 
     <LinearLayout

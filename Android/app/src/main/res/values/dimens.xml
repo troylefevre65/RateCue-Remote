@@ -33,6 +33,13 @@
     <dimen name="row_title">17sp</dimen>
     <dimen name="row_under">14sp</dimen>
 
+    <!-- A track of Up Next, which is not to be tapped, and the least height the opened list is given. -->
+    <dimen name="up_next_row">50dp</dimen>
+    <dimen name="up_next_cover">38dp</dimen>
+    <dimen name="up_next_title">16sp</dimen>
+    <dimen name="up_next_under">13sp</dimen>
+    <dimen name="up_next_least">224dp</dimen>
+
     <!-- The names over a list or an album, and the album's cover. -->
     <dimen name="part_title">22sp</dimen>
     <dimen name="part_byline">17sp</dimen>

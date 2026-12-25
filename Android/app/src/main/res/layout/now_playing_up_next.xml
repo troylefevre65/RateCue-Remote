@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Up Next: what comes after the playing track, in the picture's place while it is open. The list
+  moves under the finger by itself. Where the screen is so low that what is around it moves as
+  well, the list keeps the height of a few lines.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/up_next"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_panel"
+    android:minHeight="@dimen/up_next_least"
+    android:visibility="gone">
+
+    <ListView
+        android:id="@+id/up_next_list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:nestedScrollingEnabled="true"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:scrollbarStyle="insideOverlay" />
+
+    <!-- That nothing comes, or why it is not known. -->
+    <TextView
+        android:id="@+id/up_next_instead"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="center"
+        android:padding="20dp"
+        android:textColor="?attr/remoteTextDim"
+        android:textSize="16sp"
+        android:visibility="gone" />
+</FrameLayout>

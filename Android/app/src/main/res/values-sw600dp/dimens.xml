@@ -12,6 +12,10 @@
     <dimen name="row_cover">52dp</dimen>
     <dimen name="row_title">18sp</dimen>
     <dimen name="row_under">15sp</dimen>
+    <dimen name="up_next_row">58dp</dimen>
+    <dimen name="up_next_cover">46dp</dimen>
+    <dimen name="up_next_title">18sp</dimen>
+    <dimen name="up_next_under">15sp</dimen>
     <dimen name="part_title">24sp</dimen>
     <dimen name="part_byline">18sp</dimen>
     <dimen name="album_cover">112dp</dimen>
