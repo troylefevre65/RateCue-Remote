@@ -3,12 +3,12 @@
 <!--
   Up Next: what comes after the playing track, in the picture's place while it is open. The list
   moves under the finger by itself. Where the screen is so low that what is around it moves as
-  well, the list keeps the height of a few lines.
+  well, the panel keeps the height of a few lines: UpNextFrame sees to that.
 
   In its place, when there is no line to show, are the words for that. While Music does not know
   the helper there is a button under them, and then the digits that somebody types in Music.
 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<org.ratecue.remote.UpNextFrame xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/up_next"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -78,4 +78,4 @@
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
-</FrameLayout>
+</org.ratecue.remote.UpNextFrame>
