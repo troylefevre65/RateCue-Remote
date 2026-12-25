@@ -66,8 +66,8 @@ RateCue-Remote/
     Tests/             tests from recorded replies; no test needs Music unless it says so
   Android/             one Android Studio project, in Kotlin: the app, a stand-in for the helper,
                        and checks/, a script that tries the app from the PC
-  Packaging/           the helper's launch agent and its scripts: build, install and uninstall,
-                       notarize and publish a release, and install a published one
+  Packaging/           the helper's launch agent and its scripts: draw its icon, build, install and
+                       uninstall, notarize and publish a release, and install a published one
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 

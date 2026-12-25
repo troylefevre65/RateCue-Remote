@@ -10,6 +10,8 @@
 	<string>RateCue Remote Helper</string>
 	<key>CFBundleExecutable</key>
 	<string>ratecue-remote-helper</string>
+	<key>CFBundleIconFile</key>
+	<string>Helper</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
