@@ -59,9 +59,21 @@ final class FakeCatalog: CatalogSearching {
         lock.unlock()
     }
 
+    private var failing = false
+    /// True for a search service that does not answer a search for songs.
+    var fails: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return failing }
+        set { lock.lock(); failing = newValue; lock.unlock() }
+    }
+
+    /// The songs whose title has the text in it, and those whose title is in the text, as when a
+    /// track is asked for by its title, its artist and its album in one.
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack] {
         count()
-        return Array(Self.album.tracks.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(limit))
+        if fails { throw SearchService.Failure.noAnswer("the stand-in is set not to answer") }
+        return Array(Self.album.tracks.filter {
+            $0.title.localizedCaseInsensitiveContains(text) || text.localizedCaseInsensitiveContains($0.title)
+        }.prefix(limit))
     }
 
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary] {
@@ -599,6 +611,88 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
     }
 
+    /// On Dec 24, 2026 a track put next at 3:05 PM played at 3:09 PM with another album's cover:
+    /// the helper had been replaced at 3:07 PM, knew nothing of the track, and asked Music.
+    @Test func aCatalogTrackTheHelperNeverLookedUpHasItsCoverFoundByItsWords() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(pictureAfter: 5, covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        // Music plays a track of the catalog that this helper was never asked for: one put next
+        // before the helper started, or chosen at the Mac.
+        rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 1, length: 328)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(rig.catalog.questions == 0)
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // The search service was asked once, the cover came from Apple's image host, and Music was
+        // not asked for a picture, nor waited on for the track to be five seconds in.
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(askedAt(rig).isEmpty)
+        // A handset asks three times for a track's picture. The search is not made again.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked.count == 1)
+        // And the album's cover is now known by the album's number, for a list.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        // The log has that it was found so, once, by the track's number and with none of its words.
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("by its words") }
+        #expect(lines == ["The cover of \(ref) was found by its words, at Apple's search service."])
+    }
+
+    @Test func aCatalogTrackTheSearchServiceDoesNotHaveKeepsMusicsPictureAndIsLookedForOnce() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        let log = { rig.serverQueue.sync { written } }
+        // An album the stand-in for the search service has no track of.
+        rig.music.begin(FakeMusic.Album(title: "Somewhere Else", tracks: ["A Track of No Catalog"]), at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(covers.asked.isEmpty)
+        #expect(askedAt(rig).count == 1)
+        // Asked again, the service is not, and Music's picture is given again.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 1)
+        #expect(askedAt(rig).count == 2)
+        // The log says so once, by the track's number, and has none of its words.
+        let lines = log().filter { $0.contains("by its words") }
+        #expect(lines.count == 1)
+        #expect(lines.first?.contains(ref) == true)
+        #expect(lines.allSatisfy { !$0.contains("Somewhere") && !$0.contains("No Catalog") })
+    }
+
+    @Test func aSearchServiceThatDoesNotAnswerLeavesMusicsPictureAndIsAskedAgainTheNextTime() throws {
+        let covers = FakeCovers()
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        rig.catalog.fails = true
+        rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 60, length: 328)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(covers.asked.isEmpty)
+        #expect(askedAt(rig).count == 1)
+        // The service answers again, and the next asking has the cover from Apple.
+        rig.catalog.fails = false
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(askedAt(rig).count == 1)
+    }
+
     @Test func aTrackOfTheLibraryStillHasItsPictureFromMusic() throws {
         let covers = FakeCovers()
         let rig = try Rig(covers: covers)
@@ -609,6 +703,8 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try client.request(["type": "artwork", "ref": try pictureRef(on: client), "size": 64])))
         #expect(askedAt(rig).count == 1)
         #expect(covers.asked.isEmpty)
+        // And it is not asked for at Apple's search service by its words: it is the listener's own.
+        #expect(rig.catalog.questions == 0)
     }
 
     @Test func thePictureOfATrackWellUnderWayIsAskedForAtOnce() throws {
