@@ -46,6 +46,9 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     /// How long Music may take to say it is playing, when it was started in a way that leaves the
     /// playlist lined up. After it the track is played by itself.
     public var onwardStartTimeout = 4.0
+    /// How long Music may take to begin a station after it was handed the link, before a Music that
+    /// stands silent is handed it once more. On Dec 25, 2026 it was playing after 0.9 seconds.
+    public var stationRetryAfter = 5.0
 
     public init() {}
 }
@@ -71,6 +74,9 @@ public enum PlayFailure: String, Codable, Equatable, Sendable {
     /// Music put up an alert of its own while the sequence was under way. It plays nothing while
     /// the alert stands, and nothing more was sent once it was seen.
     case musicShowsAnAlert
+    /// Music was handed a station's link and goes on with the track it was playing. It does so when
+    /// that station is on already, and Music's scripting does not say which station is on.
+    case musicWentOnAsItWas
 }
 
 /// What a play sequence does with Music's shuffle.
@@ -134,7 +140,8 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     public var leftOn: TrackInfo?
     public var albumMatch: TitleMatch?
     public var titleMatch: TitleMatch?
-    /// True when Music started another album at the first try and the link was handed over again.
+    /// True when Music started another album at the first try, or no station, and the link was
+    /// handed over again.
     public var linkRetried = false
     /// How far that other album was seen to have played when it was stopped, in seconds. Nil when
     /// no other album started. Above 0 means some of it was heard.
@@ -276,6 +283,7 @@ public struct PlaySequence {
             case .catalog: preconditionFailure("A catalog item is played with run(_:).")
             case .librarySet: preconditionFailure("A part of the library is listed, and not played.")
             case .catalogArtist: preconditionFailure("An artist of the catalog is listed, and not played.")
+            case .station: preconditionFailure("A station is played with runStation(_:).")
             }
             if case .playlistTrack = reference {} else { outcome.playCommands = 1 }
             let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
@@ -305,6 +313,96 @@ public struct PlaySequence {
         outcome.readsUnanswered = unanswered.count
         report(outcome.failure.map(PlayStage.failed) ?? .playing)
         return outcome
+    }
+
+    /// Plays a station of Apple Music's: the link, and a wait for a track to be heard.
+    ///
+    /// Music starts a station by its link alone. On Dec 25, 2026 the Hi-Fi Mac's Music was playing
+    /// one 0.9 seconds after it was handed the link, with nothing else sent. The stop and the play
+    /// that an album takes do harm here: sent after a station's link the same morning, they ended
+    /// what was on, and six plays then started nothing. So neither follows the link.
+    ///
+    /// A Music that was playing and goes on with its track is left with it: that is what Music does
+    /// with the link of the station that is on. A Music that stood silent, and does after
+    /// `stationRetryAfter`, is stopped, where it stood paused on a track, and handed the link once
+    /// more: the station may be the one it was paused on. What Music does then was not tried, nor
+    /// what it does with a station's link while it is stopped. Nothing can start but the station,
+    /// since no play is sent.
+    ///
+    /// Music's shuffle is left alone, since a station has no order to keep. A repeat of one track is
+    /// ended first, as for every choice.
+    public func runStation(
+        _ link: MusicLink, music: any MusicControlling, pacing: any Pacing, endsRepeatOfOne: Bool = false,
+        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+    ) throws -> PlayOutcome {
+        var outcome = PlayOutcome()
+        unanswered.count = 0
+        let begun = pacing.now()
+        let deadline = begun + settings.longest
+        do {
+            try startStation(
+                link, music: music, pacing: pacing, endsRepeatOfOne: endsRepeatOfOne, outcome: &outcome,
+                isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report
+            )
+        } catch is AlertShown {
+            outcome.failure = .musicShowsAnAlert
+        } catch is Replaced {
+            outcome.failure = isCancelled() ? .replaced : .tookTooLong
+        }
+        outcome.secondsTotal = pacing.now() - begun
+        outcome.readsUnanswered = unanswered.count
+        report(outcome.failure.map(PlayStage.failed) ?? .playing)
+        return outcome
+    }
+
+    private func startStation(
+        _ link: MusicLink, music: any MusicControlling, pacing: any Pacing, endsRepeatOfOne: Bool,
+        outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
+    ) throws {
+        let was = try music.nowPlaying()
+        // The track that plays before the link. A Music that is silent has none: whatever plays
+        // after the link is then the link's doing.
+        let before = was.state == .playing ? was.track : nil
+        let begins: (NowPlaying) -> TrackInfo? = { now in
+            guard now.state == .playing, let position = now.position, position > 0, let track = now.track else { return nil }
+            // A station may begin with the very track that played, and that track is then nearer its start.
+            if let before, before.isTheSame(as: track), position >= was.position ?? 0 { return nil }
+            return track
+        }
+        if endsRepeatOfOne { try music.setRepeat(.off) }
+        if isCancelled() { throw Replaced() }
+        try notIntoAnAlert(music)
+        report(.starting)
+        let linkAt = pacing.now()
+        try music.openLocation(link)
+        var heard = try waitFor(music: music, pacing: pacing, timeout: settings.stationRetryAfter, isCancelled: isCancelled, where: begins)
+        if heard == nil {
+            // Music may ask about the tracks it has lined up, before it lets a station begin.
+            try notIntoAnAlert(music)
+            let now = try music.nowPlaying()
+            if now.state != .playing {
+                if now.track != nil { try music.stop() }
+                outcome.linkRetried = true
+                try music.openLocation(link)
+            }
+            heard = try waitFor(music: music, pacing: pacing, timeout: settings.startTimeout, isCancelled: isCancelled, where: begins)
+        }
+        if let heard {
+            outcome.played = true
+            outcome.leftOn = heard
+            outcome.titlesPassed = [heard.title]
+            outcome.secondsToSound = pacing.now() - linkAt
+            return
+        }
+        try notIntoAnAlert(music)
+        let now = try? music.nowPlaying()
+        outcome.leftOn = now?.track
+        guard now?.state == .playing else {
+            outcome.failure = .musicDidNotStart
+            return
+        }
+        let goesOn = if let before, let track = now?.track { before.isTheSame(as: track) } else { false }
+        outcome.failure = goesOn ? .musicWentOnAsItWas : .noSound
     }
 
     /// Starts a playlist at one of its tracks, after Music has been stopped.

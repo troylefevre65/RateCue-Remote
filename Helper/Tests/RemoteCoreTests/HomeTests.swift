@@ -64,12 +64,18 @@ import Testing
     @Test func aHelperThatGivesOnlyWhatPlaysLeavesTheRestOut() {
         let listing = HomeBuilder.listing(from: FixtureTests.picked, onlyWhatPlays: true)
         #expect(listing.sections.map(\.title) == ["Picked for You", "More Like Kind of Blue"])
-        #expect(listing.sections.map { $0.lines.map(\.title) } == [["Kind of Blue"], ["Blue Train"]])
-        #expect(listing.lines == 2)
-        #expect(listing.offered == 2)
-        // A section with nothing the helper plays is not a title over nothing.
+        #expect(listing.sections.map { $0.lines.map(\.title) } == [["Kind of Blue", "Brubeck and Others"], ["Blue Train"]])
+        #expect(listing.lines == 3)
+        #expect(listing.offered == 3)
+        // A station is played from its line, by the reference that comes with it.
+        #expect(ItemReference(json: listing.sections[0].lines[1].json["item"]) == .station(id: "ra.978194965"))
+        // A section with nothing the helper plays is not a title over nothing. Nor is a station
+        // played whose name is not one that goes into a link.
         let none = HomeBuilder.listing(from: [
-            HomeRecommendation(title: "Stations for You", picks: [HomePick(kind: .station, id: "ra.1", title: "Brubeck and Others")])
+            HomeRecommendation(title: "Playlists for You", picks: [
+                HomePick(kind: .playlist, id: "pl.0123456789abcdef", title: "Late Night Standards"),
+                HomePick(kind: .station, id: "ra.1/../2", title: "Brubeck and Others")
+            ])
         ], onlyWhatPlays: true)
         #expect(none.sections.isEmpty)
     }
@@ -78,18 +84,18 @@ import Testing
         let listing = HomeBuilder.listing(from: FixtureTests.picked, onlyWhatPlays: false)
         let first = listing.sections[0].lines
         #expect(first.map(\.kind) == [.album, .playlist, .station])
-        #expect(first.map { $0.item != nil } == [true, false, false])
+        #expect(first.map { $0.item != nil } == [true, false, true])
         #expect(first[1].artist == "The Stand-in's Editors")
         // A station has nobody's name, and the line says nothing where there is nothing to say.
         #expect(first[2].json["artist"] == nil)
-        #expect(first[2].json["item"] == nil)
+        #expect(first[1].json["item"] == nil)
         #expect(first[2].json["trackCount"] == nil)
         // An album of the listener's library is named, and not offered: no search gives it.
         let second = listing.sections[1].lines
         #expect(second.map(\.title) == ["Blue Train", "Somethin' Else"])
         #expect(second.map { $0.item != nil } == [true, false])
         #expect(listing.lines == 5)
-        #expect(listing.offered == 2)
+        #expect(listing.offered == 3)
         #expect(listing.sections[1].reason == "Because you played Kind of Blue")
         #expect(listing.sections[0].json["reason"] == nil)
     }
@@ -134,7 +140,7 @@ import Testing
         #expect(items.map { $0["kind"] as? String } == ["album", "playlist", "station"])
         #expect(Set(items[0].keys) == ["kind", "title", "artist", "trackCount", "item"])
         #expect(Set(items[1].keys) == ["kind", "title", "artist"])
-        #expect(Set(items[2].keys) == ["kind", "title"])
+        #expect(Set(items[2].keys) == ["kind", "title", "item"])
     }
 
     @Test func eachFailureHasItsCodeAndWordsForTheScreen() {

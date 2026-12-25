@@ -259,6 +259,74 @@ import RemoteTestSupport
         #expect(apple.timesAppleWasAsked == 0)
     }
 
+    @Test func stationsAreKeptRenamedAndTakenOffWithNoHelperRunning() throws {
+        let home = Home()
+        func list(_ result: (status: Int32, lines: [[String: Any]])) -> [String] {
+            (result.lines.first?["stations"] as? [[String: Any]] ?? []).map { "\($0["number"] ?? "") \($0["title"] ?? "") \($0["id"] ?? "")" }
+        }
+        let none = try home.run(["stations", "--json"])
+        #expect(none.status == 0)
+        #expect(none.lines.count == 1)
+        #expect(none.lines.first?["interface"] as? Int == AtTheMac.interface)
+        #expect(list(none).isEmpty)
+        // To look at the list writes nothing.
+        #expect(!FileManager.default.fileExists(atPath: home.kept.path))
+
+        let first = try home.run(["stations", "--add", "https://music.apple.com/us/station/night-shift/ra.978194965", "--json"])
+        #expect(first.status == 0)
+        #expect(list(first) == ["1 My Station ra.978194965"])
+        let named = try home.run(["stations", "--add", "ra.2", "--name", "Second one", "--json"])
+        #expect(list(named) == ["1 My Station ra.978194965", "2 Second one ra.2"])
+        let renamed = try home.run(["stations", "--json", "--name", "Night Shift", "--add", "ra.978194965"])
+        #expect(list(renamed) == ["1 Night Shift ra.978194965", "2 Second one ra.2"])
+        // The file is this account's alone, as the helper's other files are.
+        let file = home.kept.appendingPathComponent("stations.json")
+        #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
+        #expect(StationsFile.read(from: file).kept.stations.map(\.title) == ["Night Shift", "Second one"])
+
+        // What is no station of Apple Music's, a number with nothing at it, and two things at once.
+        for arguments in [
+            ["--add", "https://music.apple.com/us/album/time-out/193085545"], ["--add", "https://example.com/station/ra.1"], ["--remove", "3"],
+            ["--remove", "first"], ["--remove", "1", "--add", "ra.3"], ["--name", "Nothing to name"], ["ra.3"], ["--add"]
+        ] {
+            let refused = try home.run(["stations", "--json"] + arguments)
+            #expect(refused.status == 1, "\(arguments)")
+            #expect(refused.lines.first?["error"] is String, "\(arguments)")
+        }
+        #expect(list(try home.run(["stations", "--json"])) == ["1 Night Shift ra.978194965", "2 Second one ra.2"])
+        #expect(list(try home.run(["stations", "--remove", "1", "--json"])) == ["1 Second one ra.2"])
+    }
+
+    @Test func aListOfStationsThatCannotBeReadIsSaidAndNotWrittenOver() throws {
+        let home = Home()
+        let file = home.kept.appendingPathComponent("stations.json")
+        try HelperFile.writePrivately(Data("not a list".utf8), to: file)
+        #expect(StationsFile.read(from: file).kept.stations.isEmpty)
+        #expect(StationsFile.read(from: file).problem != nil)
+        #expect(StationsFile.read(from: home.kept.appendingPathComponent("none.json")).problem == nil)
+        for arguments in [["stations", "--json"], ["stations", "--add", "ra.1", "--json"]] {
+            let refused = try home.run(arguments)
+            #expect(refused.status == 1)
+            #expect((refused.lines.first?["error"] as? String)?.contains("could not be read") == true)
+        }
+        #expect(try Data(contentsOf: file) == Data("not a list".utf8))
+    }
+
+    @Test func aStationKeptIsNotTakenForApplesHomeByTheSetup() throws {
+        let apple = FakeHome()
+        // Apple's answer about the helper is good, and Home itself is refused.
+        apple.set(gives: .failure(.accountRefused))
+        let rig = try Rig(stations: [try #require(KeptStation(id: "ra.978194965", title: "Night Shift"))], home: apple)
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let setup = try home.run(["setup", "--no-open", "--wait", "3", "--json"])
+        #expect(setup.status == 2)
+        let said = try #require((setup.lines.first?["setup"] as? [String: Any])?["home"] as? [String: Any])
+        #expect(said["apple"] as? Bool == false)
+        #expect(said["says"] as? String == HomeFailure.accountRefused.note)
+    }
+
     @Test func setupBringsUpWhatMacOSIsAskedForAndSaysThatNothingIsLeft() throws {
         let apple = FakeHome(leave: .notAsked)
         apple.set(answers: .allowed, after: 0.3)

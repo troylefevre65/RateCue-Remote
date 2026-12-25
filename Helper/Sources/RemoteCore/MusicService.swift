@@ -182,9 +182,10 @@ public struct MusicService {
 
     /// Plays what a reference stands for. `album` is the catalog album, looked up beforehand, for a
     /// catalog reference. `shuffle` is what the choice says of Music's shuffle, nil to leave it as
-    /// Music has it. With `endsRepeatOfOne`, a Music that repeats one track is set to repeat
-    /// nothing before it plays what was chosen. A repeat of everything is left as it is. The
-    /// outcome is returned with the error that describes it when it did not play.
+    /// Music has it. A station leaves it so whatever is said. With `endsRepeatOfOne`, a Music that
+    /// repeats one track is set to repeat nothing before it plays what was chosen. A repeat of
+    /// everything is left as it is. The outcome is returned with the error that describes it when
+    /// it did not play.
     public func play(
         _ reference: ItemReference, album: CatalogAlbum?, country: String, shuffle: Bool? = nil, endsRepeatOfOne: Bool = true,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
@@ -215,6 +216,13 @@ public struct MusicService {
                 throw RemoteError(.badRequest, "An artist, an album, a genre or a composer of the library is listed and not played.")
             case .catalogArtist:
                 throw RemoteError(.badRequest, "An artist of Apple Music is listed and not played.")
+            case let .station(id):
+                guard let link = MusicLink.station(id, country: country) else {
+                    throw RemoteError(.badRequest, "No link could be made for that station.")
+                }
+                outcome = try sequence.runStation(
+                    link, music: music, pacing: pacing, endsRepeatOfOne: endsRepeat, isCancelled: isCancelled, report: report
+                )
             }
             return (outcome, Self.error(for: outcome))
         }
@@ -252,7 +260,7 @@ public struct MusicService {
                 } catch MusicError.failed(number: Self.noSuchObject, _) {
                     throw RemoteError(.playFailed, "Music no longer has what was chosen.")
                 }
-            case .catalog, .playlist, .librarySet, .catalogArtist:
+            case .catalog, .playlist, .librarySet, .catalogArtist, .station:
                 throw RemoteError(.badRequest, "playNext needs one track: a song from a result, or a track of an album or of a playlist.")
             }
         }
@@ -272,6 +280,8 @@ public struct MusicService {
         case .tookTooLong: return RemoteError(.playFailed, "Music took too long, and the helper stopped waiting." + left)
         case .emptyPlaylist: return RemoteError(.playFailed, "That playlist has no tracks to play.")
         case .musicShowsAnAlert: return RemoteError(.playFailed, MusicFitness.alertWords + " Nothing more was sent to Music.")
+        case .musicWentOnAsItWas:
+            return RemoteError(.playFailed, "Music goes on with what it was playing. It does that when the station chosen is on already.")
         }
     }
 

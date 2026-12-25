@@ -124,9 +124,11 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         #expect(given.map { $0["title"] as? String } == ["Picked for You", "More Like Kind of Blue"])
         #expect(given[0]["reason"] == nil)
         #expect(given[1]["reason"] as? String == "Because you played Kind of Blue")
-        // The helper plays albums of the catalog, and those are the lines it gives unless set otherwise.
+        // The helper plays albums of the catalog and stations, and those are the lines it gives
+        // unless set otherwise.
         let first = try #require(given[0]["items"] as? [[String: Any]])
-        #expect(first.map { $0["title"] as? String } == ["Kind of Blue"])
+        #expect(first.map { $0["title"] as? String } == ["Kind of Blue", "Brubeck and Others"])
+        #expect(ItemReference(json: first[1]["item"]) == .station(id: "ra.978194965"))
         #expect(first[0]["kind"] as? String == "album")
         #expect(first[0]["artist"] as? String == "Miles Davis")
         #expect(first[0]["trackCount"] as? Int == 5)
@@ -143,7 +145,7 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         #expect(rig.sent.isEmpty)
         // The log has counts, once, and none of what Apple Music picked.
         let lines = written().filter { $0.contains("Home") }
-        #expect(lines == ["Apple Music gave Home: 2 sections, 2 lines, 2 of them to choose."])
+        #expect(lines == ["Apple Music gave Home: 2 sections, 3 lines, 3 of them to choose."])
         #expect(!written().joined().contains("Kind of Blue"))
     }
 
@@ -168,7 +170,7 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         defer { client.close() }
         let first = try #require(try sections(try client.request(["type": "home"]))[0]["items"] as? [[String: Any]])
         #expect(first.map { $0["kind"] as? String } == ["album", "playlist", "station"])
-        #expect(first.map { $0["item"] != nil } == [true, false, false])
+        #expect(first.map { $0["item"] != nil } == [true, false, true])
     }
 
     /// Asks how Home stands, from this Mac, until `done` says the answer will do or five seconds are over.
@@ -397,7 +399,7 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
 
     @Test func aHomeWithNothingTheHelperPlaysIsGivenAsEmpty() throws {
         let home = FakeHome()
-        home.set(gives: .success([HomeRecommendation(title: "Stations for You", picks: [HomePick(kind: .station, id: "ra.1", title: "Brubeck and Others")])]))
+        home.set(gives: .success([HomeRecommendation(title: "Playlists for You", picks: [HomePick(kind: .playlist, id: "pl.1", title: "Late Night Standards")])]))
         let rig = try Rig(home: home)
         defer { rig.stop() }
         let client = try rig.client()
@@ -415,6 +417,93 @@ final class FakeHome: HomeProviding, @unchecked Sendable {
         #expect(home.code == "homeUnavailable")
         #expect(home.message == "This helper was started with no way to Apple Music's Home.")
         #expect(refusal { try client.request(["type": "homeLeave", "allow": true]) }?.code == "homeUnavailable")
+    }
+
+    // MARK: The stations kept at the Mac
+
+    private static func kept() throws -> [KeptStation] {
+        [
+            try #require(KeptStation(id: "ra.u-0123456789abcdef0123456789abcdef", title: "Somebody’s Station")),
+            try #require(KeptStation(id: "ra.978194965", title: "Night Shift"))
+        ]
+    }
+
+    @Test func theStationsKeptAtTheMacComeFirstAndApplesPartAfterThem() throws {
+        let home = FakeHome()
+        let rig = try Rig(stations: try Self.kept(), home: home)
+        defer { rig.stop() }
+        let written = log(rig)
+        let client = try rig.client()
+        defer { client.close() }
+        let reply = try client.request(["type": "home"])
+        let given = try sections(reply)
+        #expect(given.map { $0["title"] as? String } == ["Your stations", "Picked for You", "More Like Kind of Blue"])
+        #expect(given.map { $0["kept"] as? Bool } == [true, nil, nil])
+        #expect((reply["home"] as? [String: Any])?["note"] == nil)
+        let own = try #require(given[0]["items"] as? [[String: Any]])
+        #expect(own.map { $0["title"] as? String } == ["Somebody’s Station", "Night Shift"])
+        #expect(own.map { $0["kind"] as? String } == ["station", "station"])
+        #expect(own.map { ItemReference(json: $0["item"]) } == [.station(id: "ra.u-0123456789abcdef0123456789abcdef"), .station(id: "ra.978194965")])
+
+        // The list is read at each asking, so that a change is seen with no restart, and Apple is
+        // not asked again for it.
+        rig.stations.kept = []
+        #expect(try sections(try client.request(["type": "home"])).map { $0["title"] as? String } == ["Picked for You", "More Like Kind of Blue"])
+        #expect(home.timesAppleWasAsked == 1)
+        // The log has Apple's part in counts, and nothing of what is kept.
+        #expect(written().filter { $0.contains("Home") } == ["Apple Music gave Home: 2 sections, 3 lines, 3 of them to choose."])
+        #expect(!written().joined().contains("Station"))
+        #expect(!written().joined().contains("ra."))
+    }
+
+    /// As the Hi-Fi Mac stands on Dec 25, 2026: Home is on, and Apple does not know the helper.
+    @Test func whileAppleGivesNoHomeTheStationsAreGivenWithWhyInANote() throws {
+        let home = FakeHome()
+        home.set(gives: .failure(.developerNotKnown))
+        let rig = try Rig(stations: try Self.kept(), home: home)
+        defer { rig.stop() }
+        let written = log(rig)
+        let client = try rig.client()
+        defer { client.close() }
+        for _ in 0..<2 {
+            let reply = try client.request(["type": "home"])
+            #expect(try sections(reply).map { $0["title"] as? String } == ["Your stations"])
+            #expect((reply["home"] as? [String: Any])?["note"] as? String == HomeFailure.developerNotKnown.note)
+        }
+        // Apple is not asked again that soon, and the log says once how it stands, in a count.
+        #expect(home.timesAppleWasAsked == 1)
+        #expect(written().filter { $0.contains("Home") } == [
+            "Home was given with what is kept at the Mac alone, 2 stations: Apple does not know the helper, and gave it nothing to say which developer asks."
+        ])
+        #expect(!written().joined().contains("Night Shift"))
+        #expect(!written().joined().contains("ra."))
+
+        // Once nothing is kept, the refusal is the answer again, and the log says that.
+        rig.stations.kept = []
+        #expect(refusal { try client.request(["type": "home"]) }?.code == "homeNotAllowed")
+        #expect(written().last { $0.contains("Home") }?.hasPrefix("No Home was given: ") == true)
+    }
+
+    @Test func theStationsTakeNothingOfAppleAndNeitherItsLeaveNorTheSwitch() throws {
+        // Home turned off at the Mac: Apple is asked nothing, and what is kept there is shown.
+        let home = FakeHome()
+        let rig = try Rig(stations: try Self.kept(), home: home, homeOn: false)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let reply = try client.request(["type": "home"])
+        #expect(try sections(reply).count == 1)
+        #expect(((reply["home"] as? [String: Any])?["note"] as? String)?.contains("off at the Mac") == true)
+        #expect(home.timesAppleWasAsked == 0)
+
+        // And a helper with no way to Apple Music at all.
+        let bare = try Rig(stations: try Self.kept())
+        defer { bare.stop() }
+        let other = try bare.client()
+        defer { other.close() }
+        #expect(try sections(try other.request(["type": "home"])).count == 1)
+        // Music was asked nothing for it, and nothing was sent to it.
+        #expect(rig.sent.isEmpty && bare.sent.isEmpty)
     }
 
     @Test func homeDoesNotWaitForMusic() throws {
