@@ -18,7 +18,7 @@
     <string name="artwork">Picture of the playing track</string>
     <string name="artwork_none">No picture came for this track</string>
     <!-- What a tap on the picture does, said after what the picture is. -->
-    <string name="artwork_tap_for_more">%1$s. A tap shows the star in place of the controls.</string>
+    <string name="artwork_tap_for_more">%1$s. A tap shows the star and Add to playlist in place of the controls.</string>
     <string name="artwork_tap_for_controls">%1$s. A tap brings the controls back.</string>
     <!-- The star, which a tap on the picture puts in the controls' place. "Favorite" is Music's own word for the mark. -->
     <string name="star_off">Not a favorite. A tap marks the track as one in Music.</string>
@@ -27,6 +27,11 @@
     <string name="star_words_on">Favorite</string>
     <string name="star_words_asked">Asking Music…</string>
     <string name="star_words_none">The helper on the Mac did not say whether this track is a favorite.</string>
+    <!-- Add to playlist, beside the star: the track that plays goes into one of the listener's own playlists. -->
+    <string name="add_to_playlist">Add this track to a playlist</string>
+    <string name="add_words">Add to a playlist</string>
+    <string name="add_words_asked">Asking Music…</string>
+    <string name="add_title">Add \"%1$s\" to a playlist</string>
     <!-- Music's shuffle and its repeat, as their marks on Now Playing are spoken: how each stands, and what a tap asks for. -->
     <string name="shuffle_off">Shuffle is off. A tap turns it on.</string>
     <string name="shuffle_on">Shuffle is on. A tap turns it off.</string>

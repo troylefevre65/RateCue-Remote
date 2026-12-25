@@ -59,7 +59,8 @@ object Shelf {
         val passedOver: String? = null,
     )
 
-    class Playlist(val persistentId: String, val title: String, val tracks: List<Owned>)
+    /** `takesTracks` is false for a playlist Music fills by a rule of its own, which nobody adds a track to. */
+    class Playlist(val persistentId: String, val title: String, val tracks: List<Owned>, val takesTracks: Boolean = true)
 
     /** Builds an album whose tracks are numbered in order and share a format. */
     private fun album(
@@ -212,7 +213,8 @@ object Shelf {
      * The fourth has no tracks: Music does not start playing one of those. The fifth has one track
      * twice, so that a place in it is not the same as a track. The last has two tracks that Music
      * goes past, at its second and third places, so that played from its top it goes from its
-     * first place to its fourth.
+     * first place to its fourth. After it comes one that Music fills by a rule, the one playlist
+     * here that takes no track.
      */
     val playlists = listOf(
         Playlist("00000000000000AB", "Evening", ownedKindOfBlue + ownedTimeOut),
@@ -222,6 +224,7 @@ object Shelf {
         Playlist("00000000000000AE", "Not Yet Filled", emptyList()),
         Playlist("00000000000000AF", "Twice Over", listOf(ownedTape[0], ownedCompilation[0], ownedTape[0], ownedNameless)),
         Playlist("00000000000000B0", "Along the Quay", ownedCompilation + ownedTape),
+        Playlist("00000000000000B1", "Played This Week", ownedTimeOut, takesTracks = false),
     )
 
     /**

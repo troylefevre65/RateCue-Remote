@@ -160,6 +160,20 @@ sealed class Request {
      * `favorite` in its state, so the app shows no star and does not send this.
      */
     data class Favorite(val ref: String, val on: Boolean) : Request()
+
+    /**
+     * Adds the track that plays to one of the listener's playlists. It is the second request that
+     * changes the listener's library, after [Favorite], and the owner asked for it on Dec 24,
+     * 2026. `ref` is the `artwork` the state gave with the track, handed back unchanged, as for
+     * the star: the helper adds nothing when Music has gone on to another. `playlist` is the
+     * reference of a line of `playlists` that has [Entry.takesTracks], handed back unchanged.
+     *
+     * The answer says that Music added it, and no event follows. A track the playlist has already
+     * is not added again: the helper answers [Errors.NOT_ADDED], in words. A helper built before
+     * the request names no playlist that takes a track, so the app offers none and does not send
+     * this.
+     */
+    data class AddToPlaylist(val ref: String, val playlist: ItemReference) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -248,6 +262,11 @@ sealed class Request {
                 put("ref", request.ref)
                 put("on", request.on)
             }
+            is AddToPlaylist -> {
+                put("type", "addToPlaylist")
+                put("ref", request.ref)
+                put("playlist", request.playlist.fields)
+            }
             is Artwork -> {
                 put("type", "artwork")
                 put("ref", request.ref)
@@ -318,6 +337,9 @@ object Errors {
     const val SEARCH_LIMITED = "searchLimited"
     const val NOT_STREAMABLE = "notStreamable"
     const val WRONG_TRACK = "wrongTrack"
+
+    /** For `addToPlaylist`: Music has not added the track. The playlist has it already, is gone, or is one Music fills, or Music would not. The words say which. */
+    const val NOT_ADDED = "notAdded"
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
     const val VOLUME_LOCKED = "volumeLocked"

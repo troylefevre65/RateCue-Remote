@@ -63,6 +63,12 @@ data class Entry(
      * album's tracks have the album's. It is handed back unchanged.
      */
     val artwork: String? = null,
+    /**
+     * True for a playlist the listener fills by hand, which a track can be added to. A playlist
+     * Music fills by a rule of its own does not have it, and neither has any line from a helper
+     * built before the evening of Dec 24, 2026: the app offers only the playlists that have it.
+     */
+    val takesTracks: Boolean = false,
     val item: ItemReference,
 ) {
     /**
@@ -110,6 +116,7 @@ data class Entry(
                 streamable = fields.flag("streamable") ?: true,
                 passedOver = PassedOver.of(fields.text("passedOver")),
                 artwork = coverName(fields),
+                takesTracks = kind == EntryKind.Playlist && fields.flag("takesTracks") == true,
                 item = ItemReference(item),
             )
         }

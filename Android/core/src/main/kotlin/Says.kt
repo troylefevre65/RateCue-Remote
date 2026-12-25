@@ -257,6 +257,29 @@ object Says {
 
     const val NO_PLAYLISTS = "The library has no playlists of the listener's own."
 
+    // MARK: Adding the track that plays to a playlist
+
+    /**
+     * In the place of the mark for Add to playlist, when the helper's list has no playlist that
+     * takes a track. That is a library whose playlists Music fills by rules of its own, or a
+     * helper built before it said which playlists take one. The app cannot tell the two apart.
+     */
+    const val NO_PLAYLIST_TAKES = "The helper on the Mac names no playlist that takes a track."
+
+    /** What is said when Music has added the track. The playlist is named as its line names it. */
+    fun added(playlist: Entry): String = "Added to \"${named(playlist)}\"."
+
+    /**
+     * What is said when the helper refuses to add: its own words, which say that the playlist has
+     * the track already or why Music did not add it. A helper that does not know the request is
+     * one that was replaced by an older build after it had listed its playlists.
+     */
+    fun notAdded(error: RemoteError): String =
+        if (error.unknownRequest) "The helper on the Mac does not have Add to playlist. Nothing was changed." else error.message
+
+    /** A request to add that got no answer may have been taken. The app does not know which. */
+    const val ADD_UNANSWERED = "The helper did not answer. The playlist itself says whether the track was added."
+
     // MARK: Apple Music's Home
 
     /** Said after the words for searching, where a helper built before Home is asked for it. The list is then for searching, as it was. */

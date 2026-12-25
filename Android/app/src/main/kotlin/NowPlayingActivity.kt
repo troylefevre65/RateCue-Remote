@@ -13,6 +13,7 @@ import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -20,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import org.ratecue.remote.core.Backdrop
+import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.MusicRepeat
@@ -47,6 +49,11 @@ import org.ratecue.remote.core.TransportAction
  * the track is a favorite in Music, as the helper last read it. A tap on it asks the helper to
  * mark the track or to take the mark off, which is the one thing the app changes in the
  * listener's library. The star is filled when the helper's state says that Music's mark is.
+ *
+ * Beside the star is Add to playlist, which the owner asked for the same day. A tap on it lists
+ * the listener's playlists that take a track, as the helper names them, and a tap on one asks the
+ * helper to add the track that plays to it. That is the second thing the app changes in the
+ * listener's library. The list is of the track it was opened for, and goes when that track does.
  *
  * It is the screen the app starts on, with the library to its left. It also comes over an album
  * or one of the library's lists when the bar at their foot is tapped, and its way back then leads
@@ -78,6 +85,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
     private lateinit var accessories: View
     private lateinit var star: ImageButton
     private lateinit var starWords: TextView
+    private lateinit var add: ImageButton
+    private lateinit var addWords: TextView
     private lateinit var format: TextView
     private lateinit var formatDetails: View
     private lateinit var formatCertainty: TextView
@@ -102,6 +111,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
 
     /** Which of the two the foot of the screen has now: the accessory functions, or the transport. */
     private var accessoriesShown = false
+
+    /** The playlists on offer for the track that plays, and the name of that track's picture. One list is offered at a time. */
+    private var adding: AlertDialog? = null
+    private var addingFor: String? = null
 
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
@@ -152,6 +165,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         accessories = findViewById(R.id.accessories)
         star = findViewById(R.id.star)
         starWords = findViewById(R.id.star_words)
+        add = findViewById(R.id.add)
+        addWords = findViewById(R.id.add_words)
         findViewById<View>(R.id.screen).background = ground
         paint(color(R.attr.remoteBackground))
 
@@ -188,8 +203,11 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         accessoriesAsked = savedInstanceState?.getBoolean(ACCESSORIES) == true
         artwork.setOnClickListener {
             accessoriesAsked = !accessoriesAsked
+            // The playlists a track can be added to are asked for as the functions come, and not at every state.
+            if (accessoriesAsked) controller.accessoriesShown()
             changed()
         }
+        add.setOnClickListener { offerPlaylists() }
         // The star is asked for as what it is not now. One the helper has not said is not shown, and so is not tapped.
         star.setOnClickListener { controller.state?.track?.favorite?.let { controller.favorite(!it) } }
         play.setOnClickListener {
@@ -246,6 +264,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         // The transport is what the screen has when it is come back to: after another screen, and
         // after the phone has slept. A phone that is turned keeps what it had.
         if (!isChangingConfigurations) accessoriesAsked = false
+        // A playlist chosen behind another screen, or on a phone that sleeps, would be chosen unseen.
+        closeAdding()
         controller.unwatch(this)
         controller.hidden()
     }
@@ -263,6 +283,8 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
         val state = controller.state
 
         said.text = controller.said
+        // That a track was added is no warning, and is not written as one.
+        said.setTextColor(color(if (controller.saidDone) R.attr.remoteText else R.attr.remoteWarning))
         said.visibility = if (controller.said == null) View.GONE else View.VISIBLE
 
         // What was chosen in the library, and what the helper says is becoming of it.
@@ -414,6 +436,10 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
      * The star is as the helper last said Music has it, and not as it was tapped. While the
      * helper is asked it cannot be tapped again. A track the helper says nothing of has no star,
      * and words in its place: Music did not say, or the helper was built before the star.
+     *
+     * Add to playlist is open when the helper has named a playlist that takes a track. With none
+     * it has no mark either, and words in its place: why the helper listed no playlists, or that
+     * none of them takes a track.
      */
     private fun accessories(state: RemoteState?, canAct: Boolean) {
         val track = state?.track
@@ -448,6 +474,69 @@ class NowPlayingActivity : Activity(), Controller.Watcher {
             },
         )
         starWords.setTextColor(color(if (favorite == true && !asked) R.attr.remoteAccent else R.attr.remoteTextDim))
+
+        val ref = track?.artwork
+        val takers = controller.takers
+        val addAsked = controller.addAsked
+        // The mark is there while the helper is still asked for its playlists, closed, and goes when it has none that takes a track.
+        val none = takers?.isEmpty() == true || takers == null && !controller.playlistsAsking && controller.playlistsSaid != null
+        add.visibility = if (none) View.GONE else View.VISIBLE
+        // The helper is told which track by the name of its picture, as for the star.
+        val canAdd = canAct && !addAsked && ref != null && !takers.isNullOrEmpty()
+        add.isEnabled = canAdd
+        add.alpha = if (canAdd) 1f else 0.35f
+        addWords.text = when {
+            addAsked -> getString(R.string.add_words_asked)
+            takers == null -> controller.playlistsSaid ?: getString(R.string.add_words)
+            takers.isEmpty() -> Says.NO_PLAYLIST_TAKES
+            else -> getString(R.string.add_words)
+        }
+        // The list on offer is of one track. When Music has gone on to another, or to none, it goes.
+        if (adding != null && (addingFor != ref || !shown)) closeAdding()
+    }
+
+    /**
+     * Offers the playlists that take a track, for the track that plays now. The helper is told
+     * which track by the name its picture had when the list was opened, so a choice made after
+     * Music has gone on adds nothing, should the list still be there.
+     */
+    private fun offerPlaylists() {
+        val track = controller.state?.track ?: return
+        val ref = track.artwork ?: return
+        val takers = controller.takers?.takeIf { it.isNotEmpty() } ?: return
+        closeAdding()
+        val builder = AlertDialog.Builder(this)
+        // Each playlist by its name, and under it how many tracks it has.
+        val rows = object : ArrayAdapter<Entry>(builder.context, android.R.layout.simple_list_item_2, android.R.id.text1, takers) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent)
+                val line = takers[position]
+                row.findViewById<TextView>(android.R.id.text1).text = Says.named(line)
+                row.findViewById<TextView>(android.R.id.text2).text = line.trackCount?.let(Says::tracks).orEmpty()
+                return row
+            }
+        }
+        val dialog = builder
+            .setTitle(getString(R.string.add_title, track.title))
+            .setAdapter(rows) { _, at -> controller.addToPlaylist(ref, takers[at]) }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnDismissListener {
+            if (adding === dialog) {
+                adding = null
+                addingFor = null
+            }
+        }
+        adding = dialog
+        addingFor = ref
+        dialog.show()
+    }
+
+    /** Puts away the playlists on offer. */
+    private fun closeAdding() {
+        adding?.dismiss()
+        adding = null
+        addingFor = null
     }
 
     private fun mode(mark: ImageButton, said: Boolean, on: Boolean, canAct: Boolean) {
