@@ -1679,10 +1679,20 @@ class Controller(private val context: Context) : Session.Listener {
         return if (own == null || own == of.ref) of.ref else "$own, by its line's ${of.ref}"
     }
 
-    /** Asks the helper for a picture. [PictureWatch] says when to, and whether what comes is shown. */
+    /** The longer side of the largest room a track's picture has had on the screen, in pixels. None until Now Playing has shown a track. */
+    private var pictureRoom = 0
+
+    /** Now Playing was laid out with a track, and with room for a picture this large. */
+    fun pictureHasRoom(side: Int) {
+        // A picture that has given way to a notice for a while is not asked for in a smaller size.
+        if (side > pictureRoom) pictureRoom = side
+    }
+
+    /** Asks the helper for a picture, as large as the screen draws it. [PictureWatch] says when to, and whether what comes is shown. */
     private fun askForPicture(asking: PictureWatch.Asking) {
         val of = asking.of
-        val size = minOf(Wire.LARGEST_ARTWORK, context.resources.displayMetrics.widthPixels)
+        val screen = context.resources.displayMetrics
+        val size = Wire.artworkSize(if (pictureRoom > 0) pictureRoom else minOf(screen.widthPixels, screen.heightPixels))
         session.request(Request.Artwork(of.ref, size)) { outcome ->
             val bytes = try {
                 (outcome as? Outcome.Done)?.reply?.artworkData?.let { Base64.decode(it, Base64.DEFAULT) }
@@ -1698,7 +1708,7 @@ class Controller(private val context: Context) : Session.Listener {
                     is Outcome.Refused -> "refused, \"${outcome.error.message}\""
                     is Outcome.Lost -> "no answer"
                 }
-                "picture: ${named(of)}, asking ${asking.attempt + 1}: $came. ${if (show) "Shown." else "Not shown."}"
+                "picture: ${named(of)}, asking ${asking.attempt + 1} at $size: $came. ${if (show) "Shown." else "Not shown."}"
             }
             if (show) {
                 artwork = picture

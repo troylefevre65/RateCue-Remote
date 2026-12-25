@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- The track's words beside its picture. A phone on its side has little height, and they begin at the top. -->
+    <style name="WordsBeside">
+        <item name="android:gravity">top</item>
+    </style>
+</resources>

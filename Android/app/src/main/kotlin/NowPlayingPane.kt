@@ -161,6 +161,11 @@ class NowPlayingPane(
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
         (artwork as? ArtworkView)?.onSwept = ::swept
+        // The picture is asked for as large as it is drawn. Its frame has the room for it, also before it
+        // comes. With no track the words under it are gone, and the frame has more than a picture gets.
+        (artwork.parent as View).addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            if (title.visibility == View.VISIBLE) controller.pictureHasRoom(minOf(right - left, bottom - top))
+        }
         // A tap on the picture changes what the foot of the screen offers, and another changes it back.
         accessoriesAsked = saved?.getBoolean(ACCESSORIES) == true
         artwork.setOnClickListener {

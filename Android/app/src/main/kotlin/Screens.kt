@@ -160,8 +160,7 @@ class NowPlayingActivity : PaneActivity() {
         val shared = onTablet || saved?.getBoolean(SHARED) == true
         controller.sided = shared
         if (!shared) return NowPlayingPane(this, views(R.layout.now_playing), this, saved = saved)
-        val window = resources.configuration
-        return TabletPane(this, Arrangement.of(window.screenWidthDp, window.screenHeightDp), ::stepsChanged, saved)
+        return TabletPane(this, windowRoom.let { Arrangement.of(it.wide, it.high) }, ::stepsChanged, saved)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

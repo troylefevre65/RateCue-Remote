@@ -6,10 +6,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
-import android.util.SparseArray
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ListView
 import android.widget.TextView
 import org.ratecue.remote.core.Arrangement
 import org.ratecue.remote.core.Arrangement.Kind
@@ -46,10 +46,14 @@ class TabletPane(
     /** The library, and after it what was opened from it, each from the one before. The last is the one on show. */
     private val trail = ArrayList<Pane>()
 
-    /** What the views of a pane kept of themselves before the window was made again. It is given back once the pane has its lines. */
-    private val kept = HashMap<Pane, SparseArray<Parcelable>>()
+    /** How far a pane's list was moved before the window was made again. It is given back once the pane has its lines. All else the panes show is the controller's. */
+    private val kept = HashMap<Pane, Parcelable>()
 
-    /** With one at a time: true while the library's side is the one on show. */
+    /**
+     * With one at a time: true while the library's side is the one on show. With both on show it is
+     * true when that side was touched last, so that a tablet turned to where there is room for one
+     * shows the one that was in use.
+     */
     private var ahead = false
 
     /** With one at a time: true while Now Playing came over a list or an album, to which its way back leads. */
@@ -71,8 +75,12 @@ class TabletPane(
             Kind.OneOverTheOther -> playingSide.layoutParams.height = (arrangement.playing.high * density).toInt()
             Kind.OneAtATime -> Unit
         }
-        // The library is on a panel with round corners, and what is moved under them is cut off by them.
-        if (beside) librarySide.clipToOutline = true
+        if (beside) {
+            // The library is on a panel with round corners, and what is moved under them is cut off by them.
+            librarySide.clipToOutline = true
+            librarySide.onTouched = { ahead = true }
+            playingSide.onTouched = { ahead = false }
+        }
         val now = views(R.layout.now_playing, playingSide, arrangement.playing)
         // Side by side, the ground takes the picture's color behind the library too.
         playing = NowPlayingPane(activity, now, this, beside, behind = if (beside) root else now, saved = saved?.getBundle(PLAYING))
@@ -197,11 +205,13 @@ class TabletPane(
         if (libraryUp) update(trail.last())
     }
 
-    /** Has a pane show what there is now. The first time its views are given back what they kept, such as how far a list was moved. */
+    /** Has a pane show what there is now. The first time its list is put where it was before the window was made again. */
     private fun update(pane: Pane) {
         pane.changed()
-        kept.remove(pane)?.let(pane.root::restoreHierarchyState)
+        kept.remove(pane)?.let { pane.list?.onRestoreInstanceState(it) }
     }
+
+    private val Pane.list: ListView? get() = root.findViewById(R.id.list)
 
     // MARK: The moves
 
@@ -235,7 +245,11 @@ class TabletPane(
 
     override fun toPart(depth: Int) = push(list(depth))
 
-    override fun toSearch() = cut(1)
+    override fun toSearch() {
+        // The library has another list now than the one it kept its place in.
+        kept.remove(trail.first())
+        cut(1)
+    }
 
     override fun back() {
         if (trail.size > 1) cut(trail.size - 1) else toNowPlaying()
@@ -311,14 +325,14 @@ class TabletPane(
     private fun keep(pane: Pane): Bundle {
         val own = Bundle()
         pane.save(own)
-        // A pane that was not on show since the window was last made has not been given back what its views kept.
-        own.putSparseParcelableArray(VIEWS, kept[pane] ?: SparseArray<Parcelable>().also(pane.root::saveHierarchyState))
+        // A pane that was not on show since the window was last made has not been given its place back.
+        own.putParcelable(LIST, kept[pane] ?: pane.list?.onSaveInstanceState())
         return own
     }
 
     @Suppress("DEPRECATION") // Its successor came with Android 13, and this app runs from Android 6.
     private fun giveBack(pane: Pane, own: Bundle?) {
-        own?.getSparseParcelableArray<Parcelable>(VIEWS)?.let { kept[pane] = it }
+        own?.getParcelable<Parcelable>(LIST)?.let { kept[pane] = it }
     }
 
     private companion object {
@@ -326,7 +340,7 @@ class TabletPane(
         const val OVER = "over"
         const val PLAYING = "playing"
         const val TRAIL = "trail"
-        const val VIEWS = "views"
+        const val LIST = "list"
 
         /** How far a screen comes in from the side, in dp, and how long it takes. */
         const val COMES_BY = 48

@@ -61,12 +61,14 @@
                     android:clipToPadding="false"
                     android:fadeScrollbars="false"
                     android:fadingEdgeLength="20dp"
+                    android:fillViewport="true"
                     android:paddingEnd="12dp"
                     android:requiresFadingEdge="vertical"
                     android:scrollbarStyle="outsideOverlay"
                     tools:ignore="NestedWeights,RtlSymmetry">
 
                     <LinearLayout
+                        style="@style/WordsBeside"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical">

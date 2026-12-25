@@ -76,6 +76,9 @@ fun Activity.dress() {
 /** True where the app's window is a tablet's, which the library and Now Playing share. */
 val Activity.onTablet: Boolean get() = Arrangement.isTablet(resources.configuration.smallestScreenWidthDp)
 
+/** The room the app's window has. */
+val Activity.windowRoom: Arrangement.Room get() = resources.configuration.let { Arrangement.Room(it.screenWidthDp, it.screenHeightDp) }
+
 /**
  * A context for views that have this room and not the whole window. Their layouts and their sizes
  * are then those of a screen as large as the room, upright or on its side.

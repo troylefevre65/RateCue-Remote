@@ -35,6 +35,9 @@ class Column(context: Context, attributes: AttributeSet?) : FrameLayout(context,
  * for as long as Android waits for a second tap the side takes none.
  */
 class Side(context: Context, attributes: AttributeSet?) : FrameLayout(context, attributes) {
+    /** Told of each touch that begins on this side. */
+    var onTouched: (() -> Unit)? = null
+
     private var settledAt = 0L
 
     /** Another screen has just come into this side. */
@@ -42,6 +45,11 @@ class Side(context: Context, attributes: AttributeSet?) : FrameLayout(context, a
         settledAt = SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout()
     }
 
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-        event.actionMasked == MotionEvent.ACTION_DOWN && event.eventTime < settledAt || super.onInterceptTouchEvent(event)
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (event.eventTime < settledAt) return true
+            onTouched?.invoke()
+        }
+        return super.onInterceptTouchEvent(event)
+    }
 }

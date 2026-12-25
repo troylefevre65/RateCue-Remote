@@ -7,7 +7,6 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
-import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Wire
@@ -98,7 +97,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         val named = listing?.artwork ?: opened.entry.artwork
         cover.visibility = if (named == null) View.GONE else View.VISIBLE
         val side = cover.layoutParams.width
-        controller.covers.show(cover, named, ((side + 99) / 100 * 100).coerceIn(CoverWatch.LINE, Wire.LARGEST_ARTWORK))
+        controller.covers.show(cover, named, Wire.artworkSize(side))
         artist.text = by
         artist.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
         more.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
