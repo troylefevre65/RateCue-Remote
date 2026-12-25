@@ -18,6 +18,17 @@
     "stage" : "failed",
     "type" : "play"
   },
+  "playFailedStationIsOn" : {
+    "message" : "Music goes on with what it was playing. It does that when the station chosen is on already.",
+    "playingInstead" : {
+      "album" : "Kind of Blue",
+      "title" : "So What"
+    },
+    "reason" : "playFailed",
+    "request" : 7,
+    "stage" : "failed",
+    "type" : "play"
+  },
   "playFailedVolumeZero" : {
     "message" : "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.",
     "reason" : "musicVolumeZero",

@@ -63,11 +63,12 @@ public final class MusicApp: MusicControlling {
         guard hasTrack, let title = reply.atIndex(5)?.stringValue else {
             return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats)
         }
+        let kind = reply.atIndex(11)?.stringValue
         let track = TrackInfo(
             title: title, artist: reply.atIndex(6)?.stringValue ?? "", album: reply.atIndex(7)?.stringValue ?? "",
             duration: reply.atIndex(8).flatMap(Self.number), databaseID: Int(reply.atIndex(9)?.int32Value ?? 0),
-            persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: reply.atIndex(11)?.stringValue == "URL track",
-            favorite: reply.atIndex(13).flatMap(Self.flag)
+            persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: kind == "URL track",
+            fromTheCloud: kind.map { $0 == "shared track" }, favorite: reply.atIndex(13).flatMap(Self.flag)
         )
         return NowPlaying(
             state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle, repeats: repeats
@@ -309,9 +310,9 @@ public final class MusicApp: MusicControlling {
             guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID) else { throw MusicError.unreadableReply }
             try Self.checkHasAFile(try call("playlisttrackthere", [.init(string: playlistID), .init(string: trackID)]))
             return 1
-        // Neither is a choice from the library: an album of the catalog is played by its link, and
-        // a part of the library is listed and not played.
-        case .catalog, .librarySet, .catalogArtist: return 0
+        // None is a choice from the library: an album of the catalog and a station are played by
+        // their links, and a part of the library is listed and not played.
+        case .catalog, .librarySet, .catalogArtist, .station: return 0
         }
     }
 

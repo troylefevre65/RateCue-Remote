@@ -16,8 +16,21 @@ import Foundation
 /// At a track's change with nobody asking, the same morning, Music sent on what it was holding back
 /// for the picture 0.12 seconds after it wrote that it had none. That is one change: macOS keeps
 /// those lines for hours and not for days. So how long Music can need is not measured, and `after`
-/// is a margin and not a finding. Whether Music stops in the same way when asked that far in for a
-/// picture that is slower still to come is not known.
+/// is a margin and not a finding.
+///
+/// For one kind of track that margin was too short: a track of the library that Music streams from
+/// the account's cloud library. With the margin in the helper, Music stopped answering for a minute
+/// twice more, on the evening of Dec 23 and on the morning of Dec 24, each time asked for the
+/// picture of such a track some five seconds after it had begun. They were two of the 24 such
+/// tracks that began with a handset connected from then until Dec 25. None of 78 tracks of the
+/// catalog did it, whose pictures Music was asked for in the same way until the covers of those
+/// came from Apple. So such a track is given `afterFromTheCloud`, which is a margin again.
+///
+/// The fifth time was on Dec 25, for such a track that had stood paused for twelve hours. A handset
+/// had connected a second before, and the two plays its listener then tapped were not sent. So Music
+/// is not asked for the picture of such a track while it does not play. And what counts is how long
+/// the track has played, and not where it stands: one that was moved along, or paused and taken up
+/// again, has a position far from its start and has only just begun for Music.
 ///
 /// Nor is the picture asked for when the track is about to end. The question would reach Music
 /// with the next track begun.
@@ -33,14 +46,21 @@ public enum PictureTiming {
 
     /// How far into a track Music is before the helper asks it for the track's picture, in seconds.
     public static let after = 5.0
+    /// The same for a track that Music streams from the account's cloud library.
+    public static let afterFromTheCloud = 15.0
     /// How close to its end a track is left alone, in seconds.
     public static let beforeTheEnd = 2.0
 
     /// `position` is how far into the track Music says it is, and `duration` how long the track is.
     /// A track with no position has not begun. One with no duration has no end to keep clear of.
-    public static func verdict(position: Double?, duration: Double?, after: Double = PictureTiming.after) -> Verdict {
+    /// `playedFor` is how long the track has played without a break, where that is known, and
+    /// `quietFor` how much longer Music is to be left alone for the listener's sake.
+    public static func verdict(
+        position: Double?, duration: Double?, after: Double = PictureTiming.after, playedFor: Double? = nil, quietFor: Double = 0
+    ) -> Verdict {
         let position = position ?? 0
-        if position < after { return .wait(after - position) }
+        let wait = max(after - min(position, playedFor ?? position), quietFor)
+        if wait > 0 { return .wait(wait) }
         if let duration, duration > 0, duration - position < beforeTheEnd { return .ending }
         return .ask
     }

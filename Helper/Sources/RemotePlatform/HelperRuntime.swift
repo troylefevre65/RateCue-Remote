@@ -52,9 +52,20 @@ public final class HelperRuntime: RemoteBackend {
         /// How far into a track Music is before it is asked for the track's picture, in seconds.
         /// Asked sooner, Music has stopped answering everyone for a minute: `PictureTiming` has it.
         public var pictureAfter = PictureTiming.after
+        /// The same for a track that Music streams from the account's cloud library.
+        public var pictureAfterFromTheCloud = PictureTiming.afterFromTheCloud
+        /// For such a track, how long Music is not asked for the picture after a handset said hello
+        /// or a remote's command was sent. A listener takes up the handset to tap something, and a
+        /// Music that has stopped answering is sent none of it.
+        public var pictureQuietFor = 5.0
+        /// After Music stopped answering when it was asked for a track's picture, how long it is not
+        /// asked for that track's again. A handset with no picture goes on asking for minutes.
+        public var pictureNotAskedAgainFor = 600.0
         /// The longest a request for a picture is kept while its track comes that far. A handset
         /// gives an answer 13 seconds.
         public var pictureKeptFor = 8.0
+        /// The stations kept at the Mac for the remotes, read each time a handset asks for Home.
+        public var stations: () -> [KeptStation] = { [] }
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -73,8 +84,8 @@ public final class HelperRuntime: RemoteBackend {
         /// on the words that say so.
         public var homeNotAskedAgainFor = 15.0
         /// True to give a handset only the lines of Home that the helper plays, which are albums of
-        /// the catalog. False to name Apple Music's playlists and stations as well, with nothing
-        /// to play them. It is the owner's to say: the plan has what Apple's agreement says of it.
+        /// the catalog and stations. False to name Apple Music's playlists as well, with nothing to
+        /// play them. It is the owner's to say: the plan has what Apple's agreement says of it.
         public var homeGivesOnlyWhatPlays = true
         /// Where the project's releases are published, for the check for updates. Nil for a helper
         /// with no way to it, which says so when asked.
@@ -154,6 +165,20 @@ public final class HelperRuntime: RemoteBackend {
     /// When Music was first seen "paused" with nothing loaded, if it still is.
     private var stuckSince: Double?
     static let stuckAfter = 3.0
+    /// The track that plays, and since when it has played without a break, by the continuous clock
+    /// and as far as the helper's looks at Music can tell, with where it was at the last look. Nil
+    /// while nothing plays.
+    private var underWay: (databaseID: Int, since: Double, position: Double)?
+    private var lookedAt: Double?
+    /// How far from where it would be, had it played on, a track is found when it was moved along or
+    /// stood paused since the last look, in seconds. A look takes a part of a second.
+    static let brokenOffBy = 3.0
+    /// The last pictures Music gave of tracks of the library, each under its track and its size. One
+    /// is given where Music is not to be asked, and never in place of asking it.
+    private var musicsPictures: [(key: String, jpeg: Data)] = []
+    static let musicsPicturesKept = 40
+    /// The track whose picture Music last stopped answering over, and when.
+    private var stoppedOver: (databaseID: Int, at: Double)?
 
     // Owned by the search queue.
     private var limiter = SearchLimiter()
@@ -182,7 +207,7 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the home queue.
     private var keptHome: (value: HomeListing, at: Double)?
-    private var homeFailed: (error: RemoteError, at: Double)?
+    private var homeFailed: (failure: HomeFailure, at: Double)?
     /// The last thing the log has about Home, so that a handset asking again does not write it again.
     private var lastHomeLogged = ""
     // Owned by the updates queue.
@@ -205,6 +230,11 @@ public final class HelperRuntime: RemoteBackend {
     private var puttingNext = false
     /// True while a look at Music waits in the Music queue and has not begun. Guarded by the same lock.
     private var lookWaiting = false
+    /// How many commands and choices of the remotes wait in the Music queue. Guarded by the same lock.
+    private var commandsWaiting = 0
+    /// When a client last said hello, or a command or a choice was last sent to Music. Guarded by
+    /// the same lock.
+    private var listenerActedAt = -Double.infinity
 
     /// What was last read of the library and of the playlists asked for, each with when. Read from
     /// the server's queue and written from the Music queue, under the lock.
@@ -240,6 +270,7 @@ public final class HelperRuntime: RemoteBackend {
     // MARK: RemoteBackend, on the server's queue
 
     public func greet(reply: @escaping ([String: Any]) -> Void) {
+        listenerActed()
         // With no client connected the helper does not look at Music, so what it last saw may be
         // hours old. That is told only when it is fresh, or when the Music queue is held by a play
         // sequence and a fresh look would keep the client waiting for the sequence to end.
@@ -561,45 +592,60 @@ public final class HelperRuntime: RemoteBackend {
 
     /// Answers `home`. On the home queue.
     ///
+    /// The stations kept at the Mac come first, and take nothing of Apple. With one kept there is a
+    /// Home whatever Apple says, and why Apple's part of it is missing goes beside it as a note.
+    /// With none kept, a refusal is the answer.
+    private func home(id: Int) -> String {
+        let own = HomeBuilder.own(parts.stations())
+        switch applesHome() {
+        case var .success(listing):
+            if let own { listing.sections.insert(own, at: 0) }
+            return Messages.reply(id: id, ["home": listing.json])
+        case let .failure(failure):
+            guard let own else { return noHome(id, failure) }
+            // How many stations, and neither their names nor Apple Music's names for them.
+            noteHome("Home was given with what is kept at the Mac alone, \(own.lines.count) station\(own.lines.count == 1 ? "" : "s"): \(Self.why(failure)).")
+            return Messages.reply(id: id, ["home": HomeListing(sections: [own], note: failure.note).json])
+        }
+    }
+
+    /// Apple Music's part of Home, or why there is none. On the home queue.
+    ///
     /// Apple is asked only when Home has been turned on at the Mac and macOS lets the helper use
     /// Apple Music, and then no more often than `homeKeptFor`: what it gave answers every handset
     /// until then. Music is not asked, so Home is given with Music closed.
-    private func home(id: Int) -> String {
-        guard let provider = parts.home else { return noHome(id, .notInThisHelper) }
+    private func applesHome() -> Result<HomeListing, HomeFailure> {
+        guard let provider = parts.home else { return .failure(.notInThisHelper) }
         // The helper's own switch comes first, and macOS's leave after it. Both are read at the Mac
         // and send nothing. They are read each time, so that what was allowed a moment ago is
         // found, and what was taken away ends what was kept.
         guard parts.homeIsOn() else {
             keptHome = nil
-            return noHome(id, .turnedOff)
+            return .failure(.turnedOff)
         }
         let leave = provider.leave()
         guard leave == .allowed else {
             keptHome = nil
-            return noHome(id, .leave(leave))
+            return .failure(.leave(leave))
         }
         let now = Clocks.continuous()
-        if let kept = keptHome, now - kept.at <= parts.homeKeptFor {
-            return Messages.reply(id: id, ["home": kept.value.json])
-        }
-        if let failed = homeFailed, now - failed.at <= parts.homeNotAskedAgainFor {
-            return Messages.failure(id: id, failed.error)
-        }
+        if let kept = keptHome, now - kept.at <= parts.homeKeptFor { return .success(kept.value) }
+        if let failed = homeFailed, now - failed.at <= parts.homeNotAskedAgainFor { return .failure(failed.failure) }
+        let failure: HomeFailure
         do {
             let listing = HomeBuilder.listing(from: try provider.recommendations(), onlyWhatPlays: parts.homeGivesOnlyWhatPlays)
             keptHome = (listing, Clocks.continuous())
             homeFailed = nil
             // Counts only. What Apple Music picked for the listener is not written anywhere.
             noteHome("Apple Music gave Home: \(listing.sections.count) sections, \(listing.lines) lines, \(listing.offered) of them to choose.")
-            return Messages.reply(id: id, ["home": listing.json])
-        } catch let failure as HomeFailure {
-            homeFailed = (RemoteError(failure), Clocks.continuous())
-            return noHome(id, failure)
+            return .success(listing)
+        } catch let known as HomeFailure {
+            failure = known
         } catch {
-            let failure = HomeFailure.noAnswer("an error of the kind \(type(of: error))")
-            homeFailed = (RemoteError(failure), Clocks.continuous())
-            return noHome(id, failure)
+            failure = .noAnswer("an error of the kind \(type(of: error))")
         }
+        homeFailed = (failure, Clocks.continuous())
+        return .failure(failure)
     }
 
     /// Answers `homeCheck`: whether Apple knows the helper, asked of Apple now. With Home off, or
@@ -710,6 +756,13 @@ public final class HelperRuntime: RemoteBackend {
     /// track goes on playing, and no longer than `pictureKeptFor` from `since`, when it came.
     /// `lastAt` is how far in the track was when the request was last kept.
     ///
+    /// A track of the library that streams from the account's cloud library is given longer,
+    /// `pictureAfterFromTheCloud`, and Music is asked for nothing of it while it does not play, nor
+    /// for `pictureQuietFor` after a hello or a command. For any track of the library the last
+    /// picture Music gave of it is kept, and is the answer where Music is not to be asked.
+    ///
+    /// A command that waits in the queue has its turn before Music is asked for any picture.
+    ///
     /// The client is told "There is no picture for that." whatever the reason. The helper's log has
     /// the reason, once for each track and reason, since a handset asks again while it has no picture.
     private func picture(
@@ -717,6 +770,7 @@ public final class HelperRuntime: RemoteBackend {
     ) {
         onMusicOrLater(id, reply) {
             let now = try self.music.nowPlaying()
+            self.noteWhatPlays(now)
             guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
                 throw self.noPicture(ref, "Music is on another track, or on none")
             }
@@ -755,19 +809,52 @@ public final class HelperRuntime: RemoteBackend {
             }
             let position = now.position ?? 0
             let whereItIs = String(format: "%.1f seconds in", position)
-            switch PictureTiming.verdict(position: now.position, duration: track.duration, after: self.parts.pictureAfter) {
+            let fromTheCloud = track.fromTheCloud == true
+            // What Music gave of the track before, for where it is not to be asked now.
+            let before = self.musicsPicture(of: track, size: size).map { ["mime": "image/jpeg", "data": $0.base64EncodedString()] }
+            if let stopped = self.stoppedOver, stopped.databaseID == track.databaseID,
+               Clocks.continuous() - stopped.at < self.parts.pictureNotAskedAgainFor {
+                if let before { return before }
+                throw self.noPicture(ref, "Music stopped answering when it was last asked for it")
+            }
+            if fromTheCloud, now.state != .playing {
+                if let before { return before }
+                throw self.noPicture(ref, "its track is \(now.state.rawValue), and is one of the cloud library's, which Music is asked about only while they play")
+            }
+            switch PictureTiming.verdict(
+                position: now.position, duration: track.duration,
+                after: fromTheCloud ? self.parts.pictureAfterFromTheCloud : self.parts.pictureAfter,
+                playedFor: self.underWay.map { Clocks.continuous() - $0.since },
+                quietFor: fromTheCloud ? self.lastActOfTheListener() + self.parts.pictureQuietFor - Clocks.continuous() : 0
+            ) {
+            case .ask where self.doesACommandWait():
+                if let before { return before }
+                guard Clocks.continuous() - since <= self.parts.pictureKeptFor else {
+                    throw self.noPicture(ref, "commands went before it for as long as a request is kept")
+                }
+                self.musicQueue.async { self.picture(ref, size: size, id: id, reply, since: since, lastAt: lastAt, lookedFor: lookedFor) }
+                return nil
             case .ask:
-                switch try self.music.timed("the picture", { try self.parts.artwork(track.databaseID) }) {
+                let answer: PictureTiming.Answer
+                do {
+                    answer = try self.music.timed("the picture", { try self.parts.artwork(track.databaseID) })
+                } catch MusicError.timedOut {
+                    self.stoppedOver = (track.databaseID, Clocks.continuous())
+                    throw MusicError.timedOut
+                }
+                switch answer {
                 case let .picture(data):
                     guard let jpeg = ArtworkScaler.jpeg(from: data, side: size) else {
                         throw self.noPicture(ref, "what Music gave, \(data.count) bytes, could not be read as a picture")
                     }
+                    self.keep(musicsPicture: jpeg, of: track, size: size)
                     return ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]
                 case .none: throw self.noPicture(ref, "Music has none for it")
                 case .otherTrack: throw self.noPicture(ref, "Music went on to another track as it was asked")
                 case let .failed(number): throw self.noPicture(ref, "Music answered with its error \(number)")
                 }
             case let .wait(seconds):
+                if let before { return before }
                 let wait = seconds + Self.pictureSlack
                 // A track that is not moving comes no further in, however long the request is kept.
                 guard now.state == .playing else {
@@ -784,9 +871,58 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 return nil
             case .ending:
+                if let before { return before }
                 throw self.noPicture(ref, "its track is about to end")
             }
         }
+    }
+
+    /// Keeps, from a look at Music, since when the track that plays has played without a break. On
+    /// the Music queue.
+    ///
+    /// A track the look before did not find playing has begun since that look, or was taken up
+    /// again. Its position says no more than how far from its start it is: a track that was moved
+    /// along has a position far in, and so has one that stood paused there. So a track found
+    /// elsewhere than where it would be had it played on counts from now.
+    ///
+    /// Music is not looked at while no client is connected. A track that began meanwhile counts from
+    /// where it began by its position, since nothing else is known of it.
+    private func noteWhatPlays(_ now: NowPlaying) {
+        let at = Clocks.continuous()
+        let before = lookedAt
+        lookedAt = at
+        guard now.state == .playing, let track = now.track else {
+            underWay = nil
+            return
+        }
+        let position = now.position ?? 0
+        var since = max(at - position, before ?? -.infinity)
+        if let going = underWay, going.databaseID == track.databaseID, let before {
+            let wentOn = abs(position - (going.position + at - before)) <= Self.brokenOffBy
+            since = wentOn ? going.since : at
+        }
+        underWay = (track.databaseID, since, position)
+    }
+
+    private static func pictureKey(_ track: TrackInfo, _ size: Int) -> String {
+        "\(track.databaseID)|\(size)|\(track.title)|\(track.album)"
+    }
+
+    /// The last picture Music gave of a track of the library, at this size. On the Music queue.
+    private func musicsPicture(of track: TrackInfo, size: Int) -> Data? {
+        guard !track.fromCatalog else { return nil }
+        let key = Self.pictureKey(track, size)
+        return musicsPictures.first { $0.key == key }?.jpeg
+    }
+
+    /// Keeps a picture Music gave, for a track of the library. For a track of the catalog Music's
+    /// picture can be another track's, and is not kept. On the Music queue.
+    private func keep(musicsPicture jpeg: Data, of track: TrackInfo, size: Int) {
+        guard !track.fromCatalog else { return }
+        let key = Self.pictureKey(track, size)
+        musicsPictures.removeAll { $0.key == key }
+        musicsPictures.append((key, jpeg))
+        if musicsPictures.count > Self.musicsPicturesKept { musicsPictures.removeFirst() }
     }
 
     /// The last picture not given that the log has, by its track and the reason. On the Music queue.
@@ -816,7 +952,10 @@ public final class HelperRuntime: RemoteBackend {
         }
         let onMusic: (CatalogAlbum?) -> Void = { album in
             let asked = Clocks.continuous()
+            self.commandWaits()
             self.musicQueue.async {
+                self.commandHasItsTurn()
+                defer { self.listenerActed() }
                 guard self.currentGeneration() == mine else {
                     failed(RemoteError(.replaced, "Another choice took this one's place."))
                     return
@@ -898,6 +1037,38 @@ public final class HelperRuntime: RemoteBackend {
         generationLock.unlock()
     }
 
+    /// Counts a command or a choice of a remote that is put in the Music queue. From any queue.
+    private func commandWaits() {
+        generationLock.lock()
+        commandsWaiting += 1
+        generationLock.unlock()
+    }
+
+    private func commandHasItsTurn() {
+        generationLock.lock()
+        commandsWaiting -= 1
+        generationLock.unlock()
+    }
+
+    private func doesACommandWait() -> Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return commandsWaiting > 0
+    }
+
+    /// Notes that a client has said hello or that a command of a remote was sent. From any queue.
+    private func listenerActed() {
+        generationLock.lock()
+        listenerActedAt = Clocks.continuous()
+        generationLock.unlock()
+    }
+
+    private func lastActOfTheListener() -> Double {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return listenerActedAt
+    }
+
     /// True while the Music queue is held for seconds on end: by a play sequence, or by a track
     /// being put next. A look at Music then waits, and what was last read answers meanwhile.
     private func isMusicQueueHeld() -> Bool {
@@ -930,7 +1101,10 @@ public final class HelperRuntime: RemoteBackend {
             queueLook()
             return
         }
+        if command != nil { commandWaits() }
         musicQueue.async {
+            if command != nil { self.commandHasItsTurn() }
+            defer { if command != nil { self.listenerActed() } }
             // Asked again when its turn has come: what was before it may have found Music silent,
             // or have kept it waiting too long.
             if let refusal = self.refusal(of: command, asked: asked) {
@@ -1104,7 +1278,9 @@ public final class HelperRuntime: RemoteBackend {
         ticksSincePoll = 0
         let music: Result<NowPlaying, MusicError>
         do {
-            music = .success(try self.music.nowPlaying())
+            let now = try self.music.nowPlaying()
+            noteWhatPlays(now)
+            music = .success(now)
         } catch let error as MusicError {
             music = .failure(error)
         } catch {

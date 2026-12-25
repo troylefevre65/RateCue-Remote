@@ -37,6 +37,13 @@ enum HelperMain {
                               turned on here, and while it is off nothing is asked of Apple for it.
                               With --check, ask Apple now whether it knows the helper, which Home
                               takes, and say what it answers.
+          stations [--add <link> [--name <name>] | --remove <number>]
+                              List the stations of Apple Music kept here for the remotes. A remote
+                              shows them first on its Home, and plays one at a tap. With --add, keep
+                              one by the link Apple Music gives for it, under the name given with
+                              --name, or as "\(KeptStation.unnamed)". With --remove, take one off the list by
+                              its number. Apple is asked nothing for it, and they are shown with
+                              Home turned off as well. Only this command changes the list.
           updates [--now | --off | --on]
                               Say whether a newer helper is released, and which app is the newest.
                               The helper asks GitHub for this project's releases when it is asked,
@@ -47,7 +54,8 @@ enum HelperMain {
           --version           Print the version.
 
         `pair`, `handsets`, `forget`, `status`, `setup`, `home` and `updates` talk to the running helper
-        from this Mac.
+        from this Mac. `stations` reads and writes a file of the helper's, which it needs no running
+        helper for.
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
@@ -71,7 +79,9 @@ enum HelperMain {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let command = arguments.first
         if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status", "home", "setup", "updates"].contains(command ?? "") { json = flag("--json", in: &arguments) }
+        if ["pair", "handsets", "forget", "status", "home", "stations", "setup", "updates"].contains(command ?? "") {
+            json = flag("--json", in: &arguments)
+        }
         do {
             switch command {
             case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
@@ -91,6 +101,7 @@ enum HelperMain {
             case "forget": try forget(arguments)
             case "status": status()
             case "home": try home(&arguments)
+            case "stations": try stations(&arguments)
             case "setup": try setup(&arguments)
             case "updates": try updates(&arguments)
             default: print(usage)
@@ -153,6 +164,8 @@ enum HelperMain {
         // The cover of a track of Apple Music's catalog comes from Apple's image host, which the owner
         // allowed on Dec 24, 2026: Music's own picture for such a track cannot be relied on.
         parts.covers = AppleCoverFetcher()
+        // The stations the person at the Mac has kept for the remotes, which take nothing of Apple.
+        parts.stations = { StationsFile.read().kept.stations }
         parts.homeIsOn = { HomeSwitchFile.read() }
         parts.keepHomeOn = { try HomeSwitchFile.write($0) }
         // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
@@ -386,6 +399,41 @@ enum HelperMain {
         }
     }
 
+    /// `stations`: the stations of Apple Music kept at this Mac for the remotes. With `--add` one is
+    /// kept, by its link, and with `--remove` one is taken off the list. The helper reads the file
+    /// at each asking, so nothing is said to it.
+    static func stations(_ arguments: inout [String]) throws {
+        let name = value(of: "--name", in: &arguments)
+        let link = value(of: "--add", in: &arguments)
+        let number = value(of: "--remove", in: &arguments)
+        guard arguments.isEmpty, link == nil || number == nil, name == nil || link != nil else {
+            throw Problem("stations takes --add with a link, and --name with it, or --remove with a number.")
+        }
+        var (kept, problem) = StationsFile.read()
+        // A file that cannot be read may hold what somebody would miss, so it is not written over.
+        if let problem { throw Problem("\(problem) Move that file away, from \(StationsFile.url.deletingLastPathComponent().path), to begin a new list.") }
+        if let link {
+            guard let id = StationID.read(link), let station = KeptStation(id: id, title: name) else {
+                throw Problem("That is no link to a station of Apple Music. One looks like https://music.apple.com/us/station/a-name/ra.123456789")
+            }
+            guard kept.keep(station) else { throw Problem("\(KeptStations.most) stations are kept already. Take one off the list first.") }
+            try StationsFile.write(kept)
+        } else if let number {
+            guard let place = Int(number), kept.remove(number: place) != nil else { throw Problem("No station is kept at number \(number).") }
+            try StationsFile.write(kept)
+        }
+        if json {
+            print(AtTheMac.stations(kept))
+            return
+        }
+        if kept.stations.isEmpty {
+            print("No station is kept for the remotes. To keep one: ratecue-remote-helper stations --add <link>")
+            return
+        }
+        for (place, station) in kept.stations.enumerated() { print("\(place + 1)  \(station.title)") }
+        print("A remote shows \(kept.stations.count == 1 ? "it" : "them") first on its Home the next time it asks.")
+    }
+
     /// `updates`: whether a newer helper is released and which app is the newest, as the running
     /// helper finds it. With `--off` and `--on` the check is turned off and on first. It ends the
     /// program with 2 when the check is on and the releases could not be looked at.
@@ -553,7 +601,10 @@ enum HelperMain {
                 do {
                     if !known.known { throw RemoteClient.Failure.refused(code: "homeUnavailable", message: known.says ?? "Apple did not answer.", fields: [:]) }
                     let given = try client.request(["type": "home"], timeout: 45)["home"] as? [String: Any]
-                    let sections = given?["sections"] as? [[String: Any]] ?? []
+                    // With a station kept here there is an answer whatever Apple says, and the note
+                    // in it is why Apple's part is missing.
+                    if let note = given?["note"] as? String { throw RemoteClient.Failure.refused(code: "homeUnavailable", message: note, fields: [:]) }
+                    let sections = (given?["sections"] as? [[String: Any]] ?? []).filter { $0["kept"] as? Bool != true }
                     let lines = sections.reduce(0) { $0 + (($1["items"] as? [Any])?.count ?? 0) }
                     home?.apple = true
                     say("Apple gave Home: \(sections.count) sections, \(lines) lines. A remote's Apple Music list shows it.")

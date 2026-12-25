@@ -8,7 +8,7 @@ Since Dec 24, 2026 everything written here is read by anybody: every file, every
 
 - **The git identity is the account's private GitHub address,** `126133953+troylefevre65@users.noreply.github.com`. Set it in the clone before the first commit, and look at `git log -1 --format='%an <%ae>'` before the first push. A commit that carries a personal address cannot be taken back once it is pushed.
 - **Work from a clone made of this repository.** A clone made before that day is of the private repository, and its history holds what this copy left out. Never add this repository as a remote of such a clone, and never push from one to here.
-- **What is never written here,** in a file, a commit, a pull request or a comment: the owner's name, an email address, the name or the team on a signing certificate, a home folder's path, an address or a name of a device on the owner's network, a serial number, a key, a token, and the title of anything in the owner's Music library. A track is named by its place, and a playlist by how many tracks it has.
+- **What is never written here,** in a file, a commit, a pull request or a comment: the owner's name, an email address, the name or the team on a signing certificate, a home folder's path, an address or a name of a device on the owner's network, a serial number, a key, a token, the title of anything in the owner's Music library, and the link, the identifier or the name of the owner's own station. A track is named by its place, and a playlist by how many tracks it has.
 - **What the owner did and when,** such as that somebody is listening, is written only as far as a trial's record needs it.
 
 ## What is not asked of the owner

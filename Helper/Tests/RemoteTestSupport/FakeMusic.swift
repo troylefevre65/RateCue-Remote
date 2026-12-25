@@ -22,8 +22,13 @@ import RemoteCore
 /// On Dec 22, 2026 one track put next in Music played when the track before it had ended, and a
 /// track of another album came after it. Of two put next the later plays first here, as Apple's
 /// guide has Play Next add to the beginning of the queue, and that was not tried in Music.
+///
+/// A station plays by its link alone, 0.9 seconds after it, and the link of the station that is on
+/// changes nothing: both as the Hi-Fi Mac's Music did on Dec 25, 2026. What Music does with a
+/// station's link while it is stopped, or paused on that station, was not tried. Here it starts a
+/// station from a stop, and does nothing with the link of the one it stands paused on.
 public final class FakeMusic: MusicControlling, Pacing {
-    public struct Album {
+    public struct Album: Equatable {
         public let title: String
         public let tracks: [String]
         /// The lasting identifier of each track, for the tracks of a playlist. Empty for an album
@@ -52,6 +57,12 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     // How this Music behaves.
     public var albums: [String: Album] = [:]
+    /// The stations, each by its link, with the tracks it plays.
+    public var stations: [String: Album] = [:]
+    public var stationTakes = 0.9
+    /// True for a Music that puts up an alert at a station's link, as it may about the tracks it has
+    /// lined up. Whether it does was not tried.
+    public var asksBeforeAStation = false
     public var linkTakes = 0.4
     public var startTakes = 0.1
     public var skipTakes = 0.3
@@ -83,6 +94,8 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var tracksWithNoFile: Set<String> = []
     /// Tracks, by their identifier, that are not ticked. A playlist played whole goes past them.
     public var tracksNotTicked: Set<String> = []
+    /// Tracks of the library, by their identifier, that this Music streams from the cloud library.
+    public var tracksFromTheCloud: Set<String> = []
     public var selectionPlays = SelectionPlays.fromTheTrack
     /// The track of a playlist this Music shows selected in its window.
     private var selected: (playlistID: String, trackID: String)?
@@ -117,6 +130,10 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var picture: Data?
     /// How far in the playing track was, in seconds, each time this Music was asked for its picture.
     public private(set) var picturesAskedAt: [Double] = []
+    /// How many commands had been sent, each time this Music was asked for a picture.
+    public private(set) var sentBeforeEachPicture: [Int] = []
+    /// How many of the questions for a picture go unanswered, from the next one on.
+    public var picturesUnanswered = 0
 
     // What it is doing.
     public private(set) var clock = 0.0
@@ -163,11 +180,15 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// Has this Music on track `index` of `album`, `position` seconds in, as when a track has only
     /// just begun. With `moving` the track goes on from there with the real clock and not with this
     /// one's, as a track does while the helper keeps a request waiting for it. `length` is how long
-    /// the track is. Another change of track ends it.
-    public func begin(_ album: Album, track index: Int = 0, at position: Double, length: Double? = nil, moving: Bool = true, state: PlayerState = .playing) {
+    /// the track is. With `libraryID` it is the track of the library that has that identifier, and
+    /// without it one of the catalog. Another change of track ends it.
+    public func begin(
+        _ album: Album, track index: Int = 0, at position: Double, length: Double? = nil, moving: Bool = true, state: PlayerState = .playing,
+        libraryID: String = ""
+    ) {
         shown = album
         self.state = state
-        current = (album, index, clock, "", true)
+        current = (album, index, clock, libraryID, libraryID.isEmpty)
         began = (position, moving && state == .playing ? ProcessInfo.processInfo.systemUptime : nil, length)
     }
 
@@ -176,12 +197,13 @@ public final class FakeMusic: MusicControlling, Pacing {
         guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats) }
         var position = state == .playing ? max(0, clock - current.since - buffering) : 0
         if let began { position = began.at + (began.real.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0) }
-        let albumNumber = albums.values.map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
+        let albumNumber = (Array(albums.values) + stations.values).map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
         let databaseID = (albumNumber + 1) * 1_000 + current.index
         return NowPlaying(state: state, position: position, track: TrackInfo(
             title: current.album.tracks[current.index], artist: "", album: current.album.title, duration: began?.length,
             databaseID: databaseID, persistentID: current.persistentID,
-            fromCatalog: current.catalog, favorite: saysFavorites ? favorites.contains(databaseID) : nil
+            fromCatalog: current.catalog, fromTheCloud: tracksFromTheCloud.contains(current.persistentID),
+            favorite: saysFavorites ? favorites.contains(databaseID) : nil
         ), volume: volume, shuffle: shuffle, repeats: repeats)
     }
 
@@ -192,6 +214,11 @@ public final class FakeMusic: MusicControlling, Pacing {
         let now = playing()
         guard let track = now.track, track.databaseID == databaseID else { return .otherTrack }
         picturesAskedAt.append(now.position ?? 0)
+        sentBeforeEachPicture.append(sent.count)
+        if picturesUnanswered > 0 {
+            picturesUnanswered -= 1
+            throw MusicError.timedOut
+        }
         return picture.map { .picture($0) } ?? .none
     }
 
@@ -231,6 +258,16 @@ public final class FakeMusic: MusicControlling, Pacing {
         try note("open \(link.text)")
         if linksNotActedOn > 0 {
             linksNotActedOn -= 1
+            return
+        }
+        if let station = stations[link.text] {
+            guard current?.album != station else { return }
+            if asksBeforeAStation { showsAnAlert = true }
+            pending.append((clock + stationTakes, {
+                guard !self.showsAnAlert, !self.stuck, self.volume > 0 else { return }
+                self.state = .playing
+                self.current = (station, 0, self.clock, "", true)
+            }))
             return
         }
         guard let album = albums[link.text] else { return }
@@ -484,7 +521,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             }
             if tracksWithNoFile.contains(trackID) { throw MusicError.trackHasNoFile }
             return 1
-        case .catalog, .librarySet, .catalogArtist: return 0
+        case .catalog, .librarySet, .catalogArtist, .station: return 0
         }
     }
 

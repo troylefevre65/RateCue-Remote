@@ -60,6 +60,30 @@
       "id": "ra.978194965"
     }
   },
+  "playAStationWithALinkForItsName": {
+    "type": "play",
+    "id": 7,
+    "item": {
+      "source": "station",
+      "stationId": "https://music.apple.com/us/station/ra.978194965"
+    }
+  },
+  "playShuffledOfAStation": {
+    "type": "playShuffled",
+    "id": 7,
+    "item": {
+      "source": "station",
+      "stationId": "ra.978194965"
+    }
+  },
+  "playNextOfAStation": {
+    "type": "playNext",
+    "id": 1,
+    "item": {
+      "source": "station",
+      "stationId": "ra.978194965"
+    }
+  },
   "playWithABuiltReference": {
     "type": "play",
     "id": 7,

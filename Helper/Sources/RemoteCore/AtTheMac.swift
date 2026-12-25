@@ -99,6 +99,15 @@ public enum AtTheMac {
         return line(["updates": fields])
     }
 
+    /// `stations --json`: the stations kept at the Mac for the remotes, in the order the remotes
+    /// show them. `number` is what `stations --remove` takes, and `id` Apple Music's name for the
+    /// station. The name of a listener's own station stands for that listener.
+    public static func stations(_ kept: KeptStations) -> String {
+        line(["stations": kept.stations.enumerated().map { place, station in
+            ["number": place + 1, "title": station.title, "id": station.id] as [String: Any]
+        }])
+    }
+
     /// A command that failed, in the words a person would have been given.
     public static func problem(_ text: String) -> String { line(["error": text]) }
 

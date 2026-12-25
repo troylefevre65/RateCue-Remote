@@ -33,7 +33,7 @@ What may be different on your Mac:
 - **Playing what a search finds takes an Apple Music subscription,** in Music on that Mac. The search and the covers take no account.
 - **The helper searches the United States store,** and what it hands Music is of that store. With an account of another country, an album may be missing or not play. That has not been tried, and the installer cannot name another store yet.
 - **Play Next needs Music in English,** because the helper finds it in Music's own menu by that name. In another language the remote says that it was not found there. The rest does not go by Music's menus, and has not been tried in another language.
-- **Apple Music's Home comes on no Mac yet.** Apple does not know the helper, and the remote says so. A search needs none of it. [Apple Music, for Home](#apple-music-for-home) has more.
+- **Apple Music's Home comes on no Mac yet.** Apple does not know the helper, and the remote says so. A search needs none of it, and neither do [the stations you keep](#stations-for-the-remotes) on the Mac for the remotes. [Apple Music, for Home](#apple-music-for-home) has more.
 
 ## 1. Get it and check it
 
@@ -143,6 +143,24 @@ helper home --off      # turn it off again
 
 Done on the Hi-Fi Mac on Dec 23, 2026, with the helper as its developer released it: `home --allow` brought macOS's question to the screen, it was answered there, and the command said that Home is on and that macOS lets the helper use Apple Music. Apple's token service then refused the helper, with its identifier registered at Apple minutes before, and the helper went on refusing without asking Apple again until it was restarted. That was mended the same evening: a helper that was refused now asks Apple afresh, and needs no restart. [The plan](PLAN.md#apple-musics-home) has both. The place in System Settings and what a real Home holds have not been seen.
 
+### Stations, for the remotes
+
+A remote's Apple Music list begins with the stations of Apple Music that are kept on this Mac, and a tap plays one: a place to begin a listening session from, with nothing searched for. It takes helper 0.3.5 or a later one.
+
+```sh
+helper stations                                                 # the list, each with its number
+helper stations --add 'https://music.apple.com/us/station/…/ra.…' --name 'My Station'
+helper stations --remove 1                                      # take one off the list
+```
+
+- **The link** is the one Apple Music has for the station. What it ends with, from `ra.` on, does by itself.
+- **The name** is what the remotes show. Without `--name` it is "My Station".
+- **Only this command changes the list,** which holds 20 at most. A remote has the change the next time it asks, and the helper is not restarted for it.
+- **Apple is asked nothing for it,** so the stations are there with Home turned off as well. Music plays the station, and asks Apple for it as it does for one chosen in its own window.
+- **The link of your own station stands for you.** The helper keeps it in `stations.json`, in [its folder](#what-it-opens-and-what-it-keeps), gives it to the remotes you paired, and writes it to no log.
+
+That Music starts a station by its link was tried on the Hi-Fi Mac on Dec 25, 2026, while Music played. With Music paused, stopped or closed it was not: [the plan](PLAN.md#a-station-to-begin-with-and-the-pictures-that-stop-music) has it.
+
 ## 5. Pair a remote
 
 On the Mac that plays the music:
@@ -178,8 +196,8 @@ A removed remote's key stops working at once.
 ## What it opens, and what it keeps
 
 - **One port, 47826,** on the home network, encrypted. Start the helper with `--port` to use another. It answers only this Mac and private addresses, and nothing until a remote has paired.
-- **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
-- **In `~/Library/Logs/RateCueRemote`:** `helper.log` says when remotes connect, pair and are removed, and what went wrong. No key and no search text. The helper keeps it under a megabyte, with the megabyte before it in `helper.previous.log`. `launch.log` has whatever was printed before the helper could write its own log, which is normally nothing.
+- **In `~/Library/Application Support/RateCueRemote`,** readable by this account alone: its certificate and key, the list of paired remotes with a hash of each one's key, [the stations kept for them](#stations-for-the-remotes), and while it runs its port. The key is in a file and not in the keychain, because a keychain asks the person at the Mac before a changed program may use it, and this Mac has nobody at it.
+- **In `~/Library/Logs/RateCueRemote`:** `helper.log` says when remotes connect, pair and are removed, and what went wrong. No key, no search text, and no station's link or name. The helper keeps it under a megabyte, with the megabyte before it in `helper.previous.log`. `launch.log` has whatever was printed before the helper could write its own log, which is normally nothing.
 - **It sends search text to Apple's search service.** It sends the same service the title, artist and album of a playing track of Apple Music whose cover it does not know, to find the cover, and never a track of your own library. Once [turned on here](#apple-music-for-home), it also asks Apple Music for the listener's Home, in the name of the account Music is signed in to. And it fetches covers from Apple's image host, `mzstatic.com`, with no account and no identifier: for a playing track of Apple Music's catalog, and for the catalog's songs and albums in a list a remote shows. It makes no other connection out, but for the check for updates below. Whether Home is turned on is kept in `home.json`, in the folder above.
 - **It changes two things in your Music library.** A remote's star marks the track that plays as a favourite, or takes the mark off, as the star in Music does. And a remote can add the track that plays to one of your own playlists. Both are your account's, so your other devices come to show them. A track of Apple Music that is not in your library is put in your library as it goes into the playlist, because Music adds no other track to a playlist for a program that asks it, and the remote is told that it was. Music does the same when you add such a track to a playlist at the Mac, unless you have turned that off in Music's settings, which the helper does not read. Nothing else in the library is added, removed or edited by the helper. Both were tried against Music on Dec 24, 2026, at one Mac: the star once each way, and a playlist with a track of the library and with one that was not in it.
 - **It asks GitHub which releases there are,** to say whether a newer helper or app is out. It asks when a remote's Settings asks or when you run `helper updates`, once a day at most unless told to look now, with no account and no identifier. It downloads nothing and installs nothing. To turn it off: `helper updates --off`, which is kept in `updates.json`, in the folder above.
@@ -228,7 +246,8 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says Music is not answering, straight after the install:** macOS's question about Music may be waiting on the Mac's screen. The look at Music that was waiting when it is answered still runs out its ten seconds. The next one finds Music.
 - **The remote says Music is not answering, at other times:** `helper.log` has a line for each question Music left unanswered, such as `Music gave no answer in 10.0 seconds: what is playing.`, and one for each command the helper did not send meanwhile. Music has stopped answering for about a minute and come back by itself. Of what is tapped in that minute, the first command at most reaches Music, when it comes back.
 - **The remote shows another album's cover for a track:** with a helper before 0.3.1, a track of Apple Music that was put next has the cover of the track that played when it was put next. Music's own scripting gives that picture, and gives it again whenever the track plays. From 0.3.1 the helper has the cover of such a track from Apple's image host. With a helper before 0.3.4, a track put next before the helper was started again, as by an update, still had Music's picture, and so had a track started at the Mac itself. From 0.3.4 the helper asks Apple's search service for such a track by its title, artist and album.
-- **The remote shows no picture for a track:** `helper.log` says why, in a line such as `No picture was given for track-3629: Music has none for it.` The picture of a track that has just begun comes about five seconds in: Music is not asked sooner, since asking it then has stopped it answering for a minute.
+- **The remote shows no picture for a track:** `helper.log` says why, in a line such as `No picture was given for track-3629: Music has none for it.` The picture of a track that has just begun comes about five seconds in, and about 15 seconds in for a track of your library that Music streams from the cloud: Music is not asked sooner, since asking it then has stopped it answering for a minute. A track Music stopped answering over is not asked about for ten minutes.
+- **The remote says Music goes on with what it was playing, after a station was chosen:** that station is on already. Music does not say which station it plays, so the helper waited 15 seconds for a change.
 - **A track of a playlist plays, and Music stops after it:** that is how Music takes its command for a track of a playlist. The playlist's first track plays the playlist on, and so does the playlist chosen whole. [The protocol](PROTOCOL.md#what-plays-from-these-lists) has what plays from each list.
 - **A playlist goes past some of its tracks:** Music does not play a track whose tick is off in the library, or one it has no file for. `remotectl direct playlist <id> --count`, on this Mac, says how many there are and at which places, with no title, and plays nothing.
 - **The remote says Music has no file for that track:** Music holds the track as a file and the file is gone. Nothing was sent to Music, and what was playing goes on.
@@ -241,6 +260,6 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **The remote says macOS has not yet said whether the helper may use Apple Music:** macOS's question is likely on the Mac's screen. Answer it there.
 - **The remote says macOS has not let the helper use Apple Music:** it was refused at the Mac. System Settings, Privacy & Security, Media & Apple Music, and turn on RateCue Remote Helper.
 - **The remote says Apple does not know this helper yet:** it says so in plain words after its words for searching, and a search needs none of it. Apple's token service has not given the helper what says which developer asks. For a helper its developer released, the developer registers its identifier at Apple's developer site with MusicKit turned on, and the helper then gets Home by itself: it asks Apple afresh each time a remote asks, and is not restarted for it. `helper home --check` asks Apple now and says what it answers, and `helper.log` has MusicKit's own words for a refusal. A helper built and signed on this Mac is told the same for good: Home takes the helper as its developer released it.
-- **The remote says Apple Music did not answer, or gave no Home:** `helper.log` has why, in a line that begins `No Home was given:`. The helper asks Apple again after 15 seconds, at the next time a remote asks.
+- **The remote says Apple Music did not answer, or gave no Home:** `helper.log` has why, in a line that begins `No Home was given:`, or `Home was given with what is kept at the Mac alone` where stations are kept here. The helper asks Apple again after 15 seconds, at the next time a remote asks.
 - **The remote cannot find the helper:** System Settings, Privacy & Security, Local Network, and turn on RateCue Remote Helper. Or pair with the link, which holds the address.
 - **Nothing plays and the remote says Music is not responding:** in Music itself, play any track of your library, then stop it. See [the M1 record](Trials/M1/README.md#a-state-music-does-not-come-out-of).

@@ -86,7 +86,7 @@ The helper has to notice this state and say so, and must not be the cause of it.
 
 - **An artist's page:** nothing played, and Music stayed well. Once, with a link built from the search service's own artist number.
 - **A catalog playlist:** nothing played, and Music stayed well. Once, with a playlist identifier I recalled and did not check, so this may say nothing.
-- **A radio station:** nothing played, and Music was left in the state above. Once, with an identifier I recalled and did not check.
+- **A radio station:** nothing played, and Music was left in the state above. Once, with an identifier I recalled and did not check. On Dec 25, 2026, on the Hi-Fi Mac, the link of a real station [played it by itself](../../PLAN.md#a-station-to-begin-with-and-the-pictures-that-stop-music), and a stop and a play sent after such a link started nothing.
 
 ### The library
 
@@ -133,7 +133,7 @@ RateCue does write `Holding current playback through transient Music observation
 - Whether anything is heard that the position does not show. No one listened for it.
 - A track the search service says cannot be streamed, and an album whose order in Music differs from the service's.
 - Music's window closed, hidden or on another desktop.
-- The other three Apple Music playlists in the library, and verified links to a playlist and a station.
+- The other three Apple Music playlists in the library, and verified links to a playlist and a station. A station's was tried on Dec 25, 2026.
 - Another store's country, and a title that differs in form between the service and Music. All 37 matched to the letter.
 - The same run on another day, on another network.
 
@@ -143,4 +143,4 @@ RateCue does write `Holding current playback through transient Music observation
 - **The mute decision falls away.** There is nothing to hide and `mute` cannot be used.
 - **Play is sent until Music starts.**
 - **The helper needs two checks it did not have:** Music's volume at 0, where Music will not start, and the state Music does not come out of.
-- **Stations and Apple Music playlists are left out** until what happened here is understood.
+- **Stations and Apple Music playlists are left out** until what happened here is understood. Stations are in since Dec 25, 2026.

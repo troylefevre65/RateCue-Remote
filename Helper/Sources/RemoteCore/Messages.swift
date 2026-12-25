@@ -73,6 +73,8 @@ public enum ItemReference: Equatable, Sendable {
     case librarySet(LibraryScope)
     /// An artist of Apple Music's catalog. Its albums are listed, and it is not played.
     case catalogArtist(artistID: Int)
+    /// A station of Apple Music's, by Apple Music's name for it. It is played, and has nothing to list.
+    case station(id: String)
 
     public var json: [String: Any] {
         switch self {
@@ -89,6 +91,7 @@ public enum ItemReference: Equatable, Sendable {
             fields["source"] = "librarySet"
             return fields
         case let .catalogArtist(artistID): return ["source": "catalogArtist", "artistId": artistID]
+        case let .station(id): return ["source": "station", "stationId": id]
         }
     }
 
@@ -97,7 +100,7 @@ public enum ItemReference: Equatable, Sendable {
         switch self {
         case let .catalog(_, trackID): trackID != nil
         case .library, .playlistTrack: true
-        case .playlist, .librarySet, .catalogArtist: false
+        case .playlist, .librarySet, .catalogArtist, .station: false
         }
     }
 
@@ -126,6 +129,9 @@ public enum ItemReference: Equatable, Sendable {
         case "catalogArtist":
             guard let artistID = Messages.integer(fields["artistId"]), artistID > 0 else { return nil }
             self = .catalogArtist(artistID: artistID)
+        case "station":
+            guard let id = fields["stationId"] as? String, StationID.isOne(id) else { return nil }
+            self = .station(id: id)
         default: return nil
         }
     }

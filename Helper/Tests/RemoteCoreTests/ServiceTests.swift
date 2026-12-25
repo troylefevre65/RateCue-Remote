@@ -1040,7 +1040,7 @@ import Testing
     }
 
     @Test func eachWayASequenceEndsHasWordsForTheScreen() {
-        for failure in [PlayFailure.musicDidNotStart, .wrongAlbum, .skipNotActedOn, .wrongTrack, .noSound, .replaced] {
+        for failure in [PlayFailure.musicDidNotStart, .wrongAlbum, .skipNotActedOn, .wrongTrack, .noSound, .replaced, .musicWentOnAsItWas] {
             var outcome = PlayOutcome()
             outcome.failure = failure
             outcome.leftOn = TrackInfo(title: "So What", artist: "", album: "Kind of Blue", databaseID: 1)

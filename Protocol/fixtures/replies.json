@@ -137,6 +137,14 @@
               "kind" : "album",
               "title" : "Kind of Blue",
               "trackCount" : 5
+            },
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.978194965"
+              },
+              "kind" : "station",
+              "title" : "Brubeck and Others"
             }
           ],
           "title" : "Picked for You"
@@ -156,6 +164,106 @@
           ],
           "reason" : "Because you played Kind of Blue",
           "title" : "More Like Kind of Blue"
+        }
+      ]
+    },
+    "id" : 34,
+    "ok" : true
+  },
+  "homeWithKeptStations" : {
+    "home" : {
+      "sections" : [
+        {
+          "items" : [
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.u-0123456789abcdef0123456789abcdef"
+              },
+              "kind" : "station",
+              "title" : "Somebody's Station"
+            },
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.978194965"
+              },
+              "kind" : "station",
+              "title" : "Brubeck and Others"
+            }
+          ],
+          "kept" : true,
+          "title" : "Your stations"
+        },
+        {
+          "items" : [
+            {
+              "artist" : "Miles Davis",
+              "item" : {
+                "albumId" : 268443092,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Kind of Blue",
+              "trackCount" : 5
+            },
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.978194965"
+              },
+              "kind" : "station",
+              "title" : "Brubeck and Others"
+            }
+          ],
+          "title" : "Picked for You"
+        },
+        {
+          "items" : [
+            {
+              "artist" : "John Coltrane",
+              "item" : {
+                "albumId" : 724349101,
+                "source" : "catalog"
+              },
+              "kind" : "album",
+              "title" : "Blue Train",
+              "trackCount" : 5
+            }
+          ],
+          "reason" : "Because you played Kind of Blue",
+          "title" : "More Like Kind of Blue"
+        }
+      ]
+    },
+    "id" : 34,
+    "ok" : true
+  },
+  "homeWithKeptStationsAlone" : {
+    "home" : {
+      "note" : "Apple Music's own picks are not here yet: Apple does not know this helper. Nothing is wrong at the Mac.",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.u-0123456789abcdef0123456789abcdef"
+              },
+              "kind" : "station",
+              "title" : "Somebody's Station"
+            },
+            {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.978194965"
+              },
+              "kind" : "station",
+              "title" : "Brubeck and Others"
+            }
+          ],
+          "kept" : true,
+          "title" : "Your stations"
         }
       ]
     },
@@ -183,6 +291,10 @@
               "title" : "Late Night Standards"
             },
             {
+              "item" : {
+                "source" : "station",
+                "stationId" : "ra.978194965"
+              },
               "kind" : "station",
               "title" : "Brubeck and Others"
             }
