@@ -105,4 +105,50 @@ import Testing
         let timeless = TrackInfo(title: "So What", artist: "Miles Davis", album: "Kind of Blue", databaseID: 1)
         #expect(PlayingTrackSearch.match(timeless, among: found)?.trackID == 2)
     }
+
+    // MARK: The playing track's album, where none of the songs is the track
+
+    static func album(_ title: String, _ artist: String, _ id: Int, cover: String? = CoversTests.cover) -> CatalogAlbumSummary {
+        CatalogAlbumSummary(albumID: id, title: title, artist: artist, artworkURL: cover)
+    }
+
+    @Test func theAlbumOfAPlayingTrackIsAskedForByItsArtistAndItsName() {
+        let track = TrackInfo(title: "Freddie Freeloader (feat. John Coltrane)", artist: " Miles Davis ", album: "Kind of Blue", databaseID: 1)
+        #expect(PlayingTrackSearch.albumText(for: track) == "Miles Davis Kind of Blue")
+        // With no artist nothing would tell the album from another of the same name.
+        #expect(PlayingTrackSearch.albumText(for: TrackInfo(title: "So What", artist: " ", album: "Kind of Blue", databaseID: 1)) == nil)
+        #expect(PlayingTrackSearch.albumText(for: TrackInfo(title: "So What", artist: "Miles Davis", album: "", databaseID: 1)) == nil)
+        let long = TrackInfo(title: "a", artist: String(repeating: "b", count: 300), album: "c", databaseID: 1)
+        #expect(PlayingTrackSearch.albumText(for: long)?.count == 200)
+    }
+
+    @Test func theAlbumOfAPlayingTrackHasItsNameAndItsArtist() {
+        let track = TrackInfo(title: "Freddie Freeloader (feat. John Coltrane)", artist: "Miles Davis", album: "Kind of Blue", databaseID: 1)
+        let found = [
+            Self.album("Kind of Blue (Legacy Edition)", "Miles Davis", 1),
+            Self.album("Kind of Blue", "A Tribute Band", 2),
+            // One with no cover named is of no use.
+            Self.album("Kind of Blue", "Miles Davis", 3, cover: nil),
+            Self.album("KIND  OF BLUE", "miles davis", 4),
+            Self.album("Kind of Blue", "Miles Davis", 5)
+        ]
+        #expect(PlayingTrackSearch.album(of: track, among: found)?.albumID == 4)
+        // An album of the same name by somebody else is another album, with another cover.
+        #expect(PlayingTrackSearch.album(of: track, among: Array(found.prefix(3))) == nil)
+        #expect(PlayingTrackSearch.album(of: track, among: []) == nil)
+        #expect(PlayingTrackSearch.album(of: TrackInfo(title: "So What", artist: "", album: "Kind of Blue", databaseID: 1), among: found) == nil)
+    }
+
+    @Test func aTrackByTwoIsLookedForOnTheAlbumOfOneOfThem() {
+        func track(_ artist: String) -> TrackInfo { TrackInfo(title: "So What", artist: artist, album: "Kind of Blue", databaseID: 1) }
+        let found = [Self.album("Kind of Blue", "Miles Davis", 1), Self.album("Kind of Blue", "Miles Davis & John Coltrane", 2)]
+        #expect(PlayingTrackSearch.album(of: track("John Coltrane, Miles Davis & Bill Evans"), among: found)?.albumID == 1)
+        // The album by just those artists goes before the album of one of them.
+        #expect(PlayingTrackSearch.album(of: track("Miles Davis & John Coltrane"), among: found)?.albumID == 2)
+        // A name that is only a part of another word is no artist of the track. Further on it may be.
+        let air = [Self.album("Kind of Blue", "Air", 3)]
+        #expect(PlayingTrackSearch.album(of: track("Fairport Convention"), among: air) == nil)
+        #expect(PlayingTrackSearch.album(of: track("Fairport Convention & Air"), among: air)?.albumID == 3)
+        #expect(PlayingTrackSearch.album(of: track("Miles Davis"), among: [Self.album("Kind of Blue", "", 4)]) == nil)
+    }
 }

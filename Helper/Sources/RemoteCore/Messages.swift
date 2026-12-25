@@ -14,6 +14,9 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicNotRunning, musicRefused, musicTimeout, musicVolumeZero, musicNotResponding
     case searchUnavailable, searchLimited, notStreamable
     case wrongTrack, playFailed, replaced, volumeLocked
+    /// For a station: Music was handed its link and goes on with the track it was playing. It does so
+    /// when that station is on already, so nothing need be wrong, and a handset says it plainly.
+    case musicWentOn
     /// For `addToPlaylist`: Music has not added the track to the playlist.
     case notAdded
     case tooManyHandsets
