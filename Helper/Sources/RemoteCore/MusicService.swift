@@ -86,7 +86,13 @@ public struct MusicService {
     /// handset has nobody to ask whether it is wanted twice.
     ///
     /// A Music that shows an alert is sent nothing, as for the star.
-    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws {
+    ///
+    /// A track of Apple Music that plays from outside the library is first asked into the library,
+    /// and added to the playlist when it is there. Music's scripting adds no other track to a
+    /// playlist, and Music itself puts such a track in the library when it is added to a playlist
+    /// at the Mac, unless its own setting says otherwise. True is the answer when that was done.
+    @discardableResult
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> Bool {
         try remote {
             try MusicFitness.checkForAnAlert(music)
             let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added.")
@@ -94,18 +100,53 @@ public struct MusicService {
                 throw RemoteError(.wrongTrack, "Music has no track to add. Nothing was changed.")
             }
             guard track.databaseID == databaseID else { throw moved }
-            switch try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID) {
-            case .added: return
-            case .otherTrack: throw moved
+            var answer = try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID)
+            var askedIntoTheLibrary = false
+            if answer == .notInLibrary {
+                switch try music.addToLibrary(trackWithDatabaseID: databaseID) {
+                case .asked: break
+                case .otherTrack: throw moved
+                case let .refused(number):
+                    throw RemoteError(.notAdded, "Music did not take the track into the library, and it adds to a playlist only what is there. It gave its error \(number).")
+                }
+                askedIntoTheLibrary = true
+                // Music has the track in the library some seconds after it is asked.
+                let began = pacing.now()
+                pacing.sleep(Self.libraryFirstLook)
+                while true {
+                    answer = try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID)
+                    guard answer == .notInLibrary, pacing.now() - began < Self.libraryWait else { break }
+                    pacing.sleep(Self.libraryLookEvery)
+                }
+            }
+            // What is said when the track was asked into the library and is in no playlist for it.
+            let butTheLibrary = askedIntoTheLibrary ? " Music was asked to put the track in the library, and that was not undone." : ""
+            switch answer {
+            case .added: return askedIntoTheLibrary
+            case .otherTrack:
+                throw RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added\(askedIntoTheLibrary ? " to the playlist" : "").\(butTheLibrary)")
             case .alreadyThere: throw RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.")
-            case .noSuchPlaylist: throw RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added.")
+            case .noSuchPlaylist: throw RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added.\(butTheLibrary)")
             case .takesNoTracks:
                 throw RemoteError(.notAdded, "Music fills that playlist by a rule of its own, and it takes no track. Nothing was added.")
             case let .refused(number):
-                throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).")
+                throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).\(butTheLibrary)")
+            case .notInLibrary:
+                throw RemoteError(
+                    .notAdded,
+                    "Music was asked to put the track in the library, and it was not there after \(Int(Self.libraryWait)) seconds. Nothing was added to the playlist. Asking again adds it once Music has it."
+                )
             }
         }
     }
+
+    /// How long after the asking the library is first looked at for a track asked into it, how
+    /// often after that, and for how long. Music had one there about four seconds after the asking
+    /// one time on Dec 24, 2026, and between five and six another. The Mac's other commands wait
+    /// while this does, so it is not waited for longer.
+    public static let libraryFirstLook = 1.0
+    public static let libraryLookEvery = 0.5
+    public static let libraryWait = 12.0
 
     public func setShuffle(_ on: Bool) throws {
         try remote { try music.setShuffle(on) }

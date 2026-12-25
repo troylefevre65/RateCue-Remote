@@ -441,6 +441,26 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(try track()["title"] as? String == "Take Five")
     }
 
+    @Test func aTrackFromOutsideTheLibraryIsAddedAndTheReplySaysItWentIntoTheLibrary() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.playsFromOutsideTheLibrary = true }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        // Music adds it to no playlist from outside the library. The helper asks it in, and says so.
+        #expect(try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])["addedToLibrary"] as? Bool == true)
+        #expect(rig.sent.filter { $0.hasPrefix("library ") }.count == 1)
+        let playlist = try #require(try client.request(["type": "playlist", "playlist": evening])["playlist"] as? [String: Any])
+        #expect((playlist["tracks"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String } == ["So What", "Blue in Green", "Take Five"])
+        // Tapped again, the library is asked nothing and the playlist takes no second copy.
+        #expect(code { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) } == "notAdded")
+        #expect(rig.sent.filter { $0.hasPrefix("library ") }.count == 1)
+    }
+
     @Test func aHandsetAddsThePlayingTrackToAPlaylistAndThePlaylistReadAgainHasIt() throws {
         let rig = try Rig()
         defer { rig.stop() }
@@ -458,7 +478,9 @@ func code(_ body: () throws -> Void) -> String? {
         _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
         let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
         let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
-        try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])
+        // A track that was in the library went into the playlist and nowhere else, and the reply
+        // says nothing of the library.
+        #expect(try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening])["addedToLibrary"] == nil)
         // The playlist was read a moment ago and is kept for a minute. What is kept is let go.
         #expect(try titles() == ["So What", "Blue in Green", "Take Five"])
         // Tapped again, it is not added again, and the words say why.

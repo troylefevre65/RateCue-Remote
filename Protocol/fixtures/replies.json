@@ -3,6 +3,11 @@
     "id" : 3,
     "ok" : true
   },
+  "addedToAPlaylistAndTheLibrary" : {
+    "addedToLibrary" : true,
+    "id" : 42,
+    "ok" : true
+  },
   "album" : {
     "album" : {
       "artist" : "The Dave Brubeck Quartet",

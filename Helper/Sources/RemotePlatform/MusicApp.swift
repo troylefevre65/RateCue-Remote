@@ -105,6 +105,18 @@ public final class MusicApp: MusicControlling {
         case "already": return .alreadyThere
         case "gone": return .noSuchPlaylist
         case "rule": return .takesNoTracks
+        case "outside": return .notInLibrary
+        default:
+            guard said.hasPrefix("refused "), let number = Int(said.dropFirst("refused ".count)) else { throw MusicError.unreadableReply }
+            return .refused(number)
+        }
+    }
+
+    public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
+        let said = try call("addtolibrary", [.init(int32: Int32(truncatingIfNeeded: databaseID))]).stringValue ?? ""
+        switch said {
+        case "done": return .asked
+        case "other": return .otherTrack
         default:
             guard said.hasPrefix("refused "), let number = Int(said.dropFirst("refused ".count)) else { throw MusicError.unreadableReply }
             return .refused(number)
@@ -544,6 +556,13 @@ public final class MusicApp: MusicControlling {
                         return "gone"
                     end try
                     if (class of p is not user playlist) or (special kind of p is not none) or (smart of p) then return "rule"
+                    -- A track of Apple Music that plays from outside the library is added to no
+                    -- playlist by Music's scripting: error -10006, on Dec 24, 2026. The track of the
+                    -- library with its title, artist and album is, and that one is added.
+                    if (class of t) is URL track then
+                        set t to my librarytwin(t)
+                        if t is missing value then return "outside"
+                    end if
                     set theTrackID to persistent ID of t
                     try
                         if (count of (tracks of p whose persistent ID is theTrackID)) > 0 then return "already"
@@ -560,6 +579,44 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end addtoplaylist
+
+        -- The track of the library that has the title, the artist and the album of the given one,
+        -- or missing value when the library has none.
+        on librarytwin(t)
+            tell application "Music"
+                set theName to name of t
+                set theArtist to artist of t
+                set theAlbum to album of t
+                if theName is "" then return missing value
+                try
+                    set found to (tracks of library playlist 1 whose name is theName and artist is theArtist and album is theAlbum)
+                    if (count of found) is 0 then return missing value
+                    return item 1 of found
+                on error number theNumber
+                    if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                    return missing value
+                end try
+            end tell
+        end librarytwin
+
+        -- Asks the playing track into the library. Music answers at once, and has the track there
+        -- some seconds later, as another track than the one that goes on playing.
+        on addtolibrary(theID)
+            ensure()
+            tell application "Music"
+                with timeout of 15 seconds
+                    set t to current track
+                    if (database ID of t) is not theID then return "other"
+                    try
+                        duplicate t to (first source whose kind is library)
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return "refused " & theNumber
+                    end try
+                    return "done"
+                end timeout
+            end tell
+        end addtolibrary
 
         on setrepeat(theMode)
             ensure()

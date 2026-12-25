@@ -137,6 +137,20 @@ public enum PlaylistAddition: Equatable, Sendable {
     case takesNoTracks
     /// Music would not add it, with its own error number.
     case refused(Int)
+    /// The track is one of Apple Music's that plays from outside the library, and the library has
+    /// no track with its title, artist and album. Music's scripting adds no such track to a
+    /// playlist: it gave its error -10006 on Dec 24, 2026. Nothing was added.
+    case notInLibrary
+}
+
+/// What became of a track of Apple Music that was to be taken into the library.
+public enum LibraryAddition: Equatable, Sendable {
+    /// Music took the asking. The track is in the library some seconds later: four to six, on Dec 24, 2026.
+    case asked
+    /// Music had gone on to another track than the one named. Nothing was asked.
+    case otherTrack
+    /// Music would not take it, with its own error number.
+    case refused(Int)
 }
 
 /// What went wrong between this program and Music.
@@ -219,6 +233,10 @@ public protocol MusicControlling {
     /// with this database identifier, and says what became of it. It is the second thing the
     /// helper changes in the listener's library, which the owner asked for on Dec 24, 2026.
     func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition
+    /// Asks Music's current track into the library, when it is still the track with this database
+    /// identifier. It is asked only for a track that is to go into a playlist, and that Music adds
+    /// to none while it is outside the library.
+    func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition
     /// True when macOS lets this program use Music's window, which `playNext` takes. Nothing is
     /// asked of Music or of anybody.
     var windowAllowed: Bool { get }
