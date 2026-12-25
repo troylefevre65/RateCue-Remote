@@ -587,7 +587,7 @@ public final class HelperRuntime: RemoteBackend {
                     self?.upNextQueue.async {
                         guard let self else { return }
                         if given {
-                            self.musicHasTheKey(mine, until: Clocks.continuous() + self.parts.musicLetsInWithin)
+                            self.tryTheKey(mine, until: Clocks.continuous() + self.parts.musicLetsInWithin)
                         } else {
                             self.musicPairingEnded(mine, added: false)
                         }
@@ -614,21 +614,23 @@ public final class HelperRuntime: RemoteBackend {
     /// Somebody typed the right passcode, and Music was given the helper's key. The pairing is over
     /// once Music lets the helper in by it. That is tried here, so that whoever reads that the helper
     /// was added can ask for the list at once, and so that it is not said of a Music that did not
-    /// keep the key. On the queue Music is asked for its list on.
-    private func musicHasTheKey(_ number: Int, until: Double) {
-        guard number == musicPairings, let (pairing, _) = openMusicPairing else { return }
-        // Music has nothing more to ask, and need not list the helper as one to add.
-        pairing.close()
+    /// keep the key. Until then the pairing stays as it is: Music drops the key of a remote that is
+    /// gone before it has looked at it. On the queue Music is asked for its list on.
+    private func tryTheKey(_ number: Int, until: Double) {
+        guard number == musicPairings, openMusicPairing != nil else { return }
         do {
             _ = try parts.upNext?.upNext()
-        } catch UpNextFailure.notPaired {
-            guard Clocks.continuous() < until else { return musicPairingEnded(number, added: false) }
-            upNextQueue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.musicHasTheKey(number, until: until) }
-            return
+            musicPairingEnded(number, added: true)
         } catch {
-            // Music let the helper in, or was closed meanwhile. Asked for the list, the helper says what is wrong.
+            guard Clocks.continuous() >= until else {
+                upNextQueue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.tryTheKey(number, until: until) }
+                return
+            }
+            // A Music that lets the helper in and gives no list has the key all the same. Asked for
+            // the list, the helper says what is wrong.
+            let failure = error as? UpNextFailure
+            musicPairingEnded(number, added: failure != .notPaired && failure != .musicNotOpen)
         }
-        musicPairingEnded(number, added: true)
     }
 
     /// The pairing of this number is over, when it is the one that is open. On the queue Music is

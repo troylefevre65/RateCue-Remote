@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import CoreGraphics
 import CryptoKit
 import dnssd
 import Foundation
@@ -15,6 +16,12 @@ import RemoteCore
 ///
 /// All of it stays on the Mac: the helper announces itself to this Mac alone, and answers on the
 /// loopback alone, so that no other device sees it or can take its place.
+///
+/// The announcement does not go while somebody is at work in Music. Music 1.7.3 crashes when a remote
+/// goes while a key or a mouse button is held down there: it takes the remote off its list twice. It
+/// sends the digits off while the key of the fourth is still down, and throws away the key it was
+/// given when the remote is gone before it has looked at it. Both were seen at the development Mac on
+/// Dec 25, 2026, with an announcement that went as soon as Music had the key.
 public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public enum Failure: Error, Equatable {
         /// The helper could not listen for Music, or could not announce itself.
@@ -35,6 +42,26 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     private var listener: NWListener?
     private var announced: (service: DNSServiceRef, word: Word)?
     private var wrongTries = 0
+    /// When Music last asked for the key, with whatever digits. Nil until it has.
+    private var askedAt: Double?
+    /// When the announcement goes, once it is to go. In seconds.
+    struct Leaving {
+        /// So long after Music last asked for the key.
+        var afterAQuestion = 5.0
+        /// So long after a key or a mouse button last went down at this Mac, in any program.
+        var afterAPress = 2.0
+        /// And no later than this for the presses: somebody may be writing for an hour.
+        var within = 60.0
+    }
+
+    var leaving = Leaving()
+    /// Seconds since a key or a mouse button last went down at this Mac, and none while a button is
+    /// held. macOS gives it to every program, with no permission asked.
+    var secondsSincePress: () -> Double = {
+        if [CGMouseButton.left, .right, .center].contains(where: { CGEventSource.buttonState(.combinedSessionState, button: $0) }) { return 0 }
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+            .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+    }
     /// What is told when it is over. Nil once it was told, and once it was taken back.
     private var ended: ((Bool) -> Void)?
 
@@ -116,11 +143,24 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public func close() {
         queue.sync {
             ended = nil
-            if let announced { DNSServiceRefDeallocate(announced.service) }
-            announced = nil
-            listener?.cancel()
-            listener = nil
+            leave(within: Clocks.continuous() + leaving.within)
         }
+    }
+
+    /// Takes the announcement back as soon as nobody is at work in Music. On the queue.
+    private func leave(within latest: Double) {
+        let now = Clocks.continuous()
+        let asked = askedAt.map { $0 + leaving.afterAQuestion - now } ?? 0
+        let pressed = min(leaving.afterAPress - secondsSincePress(), latest - now)
+        let wait = max(asked, pressed)
+        guard wait <= 0 else {
+            // Held until then, since whoever closed it has no more use for it.
+            return queue.asyncAfter(deadline: .now() + wait) { self.leave(within: latest) }
+        }
+        if let announced { DNSServiceRefDeallocate(announced.service) }
+        announced = nil
+        listener?.cancel()
+        listener = nil
     }
 
     /// Says how it ended, once. On the queue.
@@ -183,12 +223,14 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
             }
             let words = String(decoding: request, as: UTF8.self).split(separator: "\r\n").first?.split(separator: " ") ?? []
             let path = words.count >= 2 && words[0] == "GET" ? String(words[1]) : ""
+            let asksForTheKey = path.hasPrefix("/pair")
+            if asksForTheKey { self.askedAt = Clocks.continuous() }
             // What it comes to: true for Music to be given the key, and nil while it goes on.
             var added: Bool?
             if self.ended != nil {
                 if self.isRight(path) {
                     added = (try? self.keep(self.key)) != nil
-                } else if path.hasPrefix("/pair") {
+                } else if asksForTheKey {
                     self.wrongTries += 1
                     if self.wrongTries >= Self.mostTries { added = false }
                 }

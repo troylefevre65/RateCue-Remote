@@ -297,6 +297,26 @@ final class LoopbackProgram: @unchecked Sendable {
 
     private func another(than digits: String) -> String { digits == "0000" ? "0001" : "0000" }
 
+    /// Something else than Music's question, which does not hold it.
+    private func isThere(_ port: UInt16) -> Bool { (try? Loopback.get(port: port, path: "/")) != nil }
+
+    /// True once it listens no more, for which it has ten seconds.
+    private func goes(_ port: UInt16) -> Bool {
+        let until = ProcessInfo.processInfo.systemUptime + 10
+        while isThere(port) {
+            guard ProcessInfo.processInfo.systemUptime < until else { return false }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        return true
+    }
+
+    /// A pairing at a Mac whose keyboard nobody has touched. Whoever runs the tests may be typing.
+    private func made(keep: @escaping (MusicRemoteKey) throws -> Void = { _ in }) throws -> MusicRemotePairing {
+        let pairing = try MusicRemotePairing(keep: keep)
+        pairing.secondsSincePress = { 3_600 }
+        return pairing
+    }
+
     @Test func theMarkIsMadeAsMusicMakesIt() {
         // The example known in public: this sign, and 1234 typed.
         #expect(MusicRemotePairing.mark(sign: "0000000000000001", digits: "1234") == "690E6FF61E0D7C747654A42AED17047D")
@@ -305,7 +325,7 @@ final class LoopbackProgram: @unchecked Sendable {
     @Test func theRightPasscodeGivesMusicTheKeyThatWasKeptAndAWrongOneDoesNot() throws {
         var kept: [MusicRemoteKey] = []
         let outcome = Outcome()
-        let pairing = try MusicRemotePairing(keep: { kept.append($0) })
+        let pairing = try made(keep: { kept.append($0) })
         #expect(pairing.passcode.count == 4 && Int(pairing.passcode) != nil)
         let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
@@ -329,7 +349,7 @@ final class LoopbackProgram: @unchecked Sendable {
     @Test func fiveWrongPasscodesEndIt() throws {
         var kept = 0
         let outcome = Outcome()
-        let pairing = try MusicRemotePairing(keep: { _ in kept += 1 })
+        let pairing = try made(keep: { _ in kept += 1 })
         let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         for _ in 0..<MusicRemotePairing.mostTries { #expect(try ask(pairing, at: port, digits: another(than: pairing.passcode)).status == 404) }
@@ -342,16 +362,69 @@ final class LoopbackProgram: @unchecked Sendable {
 
     @Test func aKeyThatCannotBeKeptIsNotGivenToMusic() throws {
         let outcome = Outcome()
-        let pairing = try MusicRemotePairing(keep: { _ in throw NotKept() })
+        let pairing = try made(keep: { _ in throw NotKept() })
         let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         #expect(try ask(pairing, at: port, digits: pairing.passcode).status == 404)
         #expect(outcome.end() == false)
     }
 
+    /// Music crashes when a remote goes while the key of the fourth digit is still down, and that is
+    /// when it asks. So one that Music has just asked stays a while longer, and gives nothing any more.
+    @Test func oneThatMusicHasJustAskedStaysForAWhileAfterItWasTakenBack() throws {
+        let outcome = Outcome()
+        var pairing: MusicRemotePairing? = try made()
+        pairing?.leaving.afterAQuestion = 1.5
+        let passcode = try #require(pairing?.passcode), sign = try #require(pairing?.sign)
+        let port = try #require(try pairing?.open(as: nil, ended: outcome.took))
+        func ask(_ digits: String) throws -> Loopback.Answer {
+            try Loopback.get(port: port, path: "/pair?pairingcode=\(MusicRemotePairing.mark(sign: sign, digits: digits))&servicename=0123456789ABCDEF")
+        }
+        #expect(try ask(another(than: passcode)).status == 404)
+        // Nobody else keeps it, as in the helper.
+        pairing?.close()
+        pairing = nil
+        #expect(try ask(passcode).status == 404)
+        #expect(goes(port))
+        #expect(throws: Loopback.Failure.self) { try ask(passcode) }
+        #expect(outcome.all.isEmpty)
+    }
+
+    /// A key or a mouse button that is held down at the Mac may be held down in Music.
+    @Test func oneThatIsToGoWaitsForTheKeyboardAndTheMouseAndNotForEver() throws {
+        final class Hand: @unchecked Sendable {
+            private let lock = NSLock()
+            private var since = 0.0
+            var pressed: Double {
+                get { lock.lock(); defer { lock.unlock() }; return since }
+                set { lock.lock(); since = newValue; lock.unlock() }
+            }
+        }
+        let hand = Hand()
+        let pairing = try made()
+        pairing.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 60)
+        pairing.secondsSincePress = { hand.pressed }
+        let port = try pairing.open(as: nil, ended: { _ in })
+        pairing.close()
+        Thread.sleep(forTimeInterval: 0.6)
+        #expect(isThere(port))
+        hand.pressed = 1
+        #expect(goes(port))
+
+        // Somebody who goes on writing does not hold it up for good.
+        hand.pressed = 0
+        let other = try made()
+        other.leaving = .init(afterAQuestion: 0, afterAPress: 0.2, within: 0.5)
+        other.secondsSincePress = { hand.pressed }
+        let place = try other.open(as: nil, ended: { _ in })
+        other.close()
+        #expect(isThere(place))
+        #expect(goes(place))
+    }
+
     @Test func oneThatWasTakenBackListensNoMoreAndTellsNobody() throws {
         let outcome = Outcome()
-        let pairing = try MusicRemotePairing(keep: { _ in })
+        let pairing = try made()
         let port = try pairing.open(as: nil, ended: outcome.took)
         pairing.close()
         #expect(outcome.end(within: 0.2) == nil)
@@ -385,7 +458,7 @@ final class LoopbackProgram: @unchecked Sendable {
         DNSServiceSetDispatchQueue(looking, queue)
         defer { queue.sync { DNSServiceRefDeallocate(looking) } }
 
-        let pairing = try MusicRemotePairing(keep: { _ in })
+        let pairing = try made()
         try pairing.open(as: kind, ended: { _ in })
         defer { pairing.close() }
         #expect(found.came.wait(timeout: .now() + 5) == .success)
@@ -668,8 +741,8 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
         #expect(meanwhile["added"] as? Bool == false)
         #expect(meanwhile["passcode"] as? String == "4821")
         #expect(made.count == 1)
-        // Music lists it no more, since it has been given the key.
-        #expect(made[0].timesClosed == 1)
+        // It is there for as long as Music has not let the helper in: Music drops the key of a remote that goes.
+        #expect(made[0].timesClosed == 0)
 
         reader.set(.success(UpNext(lines: [UpNext.Line(title: "Take Five")])))
         var after = try standing()
@@ -678,23 +751,28 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
             after = try standing()
         }
         #expect(after as NSDictionary == ["open": false, "added": true] as NSDictionary)
+        #expect(made[0].timesClosed == 1)
         #expect(titles(try list(client)) == ["Take Five"])
     }
 
-    @Test func aMusicThatDoesNotLetTheHelperInDidNotAddIt() throws {
-        let pairing = FakeMusicPairing()
-        let rig = try Rig(upNext: FakeUpNext(.failure(.notPaired)), musicPairing: { pairing }, musicLetsInWithin: 0.3)
-        defer { rig.stop() }
-        let client = try rig.client()
-        defer { client.close() }
-        _ = try client.request(["type": "musicPairing", "open": true])
-        pairing.end(true)
-        var after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
-        for _ in 0..<500 where after?["open"] as? Bool == true {
-            Thread.sleep(forTimeInterval: 0.02)
-            after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
+    /// A Music that is gone after it had the key, as one that crashed over it, has not added the
+    /// helper either. One that lets it in and has no list to give has.
+    @Test func theHelperIsNotAddedToAMusicThatDoesNotLetItInOrIsGone() throws {
+        for (failure, added) in [(UpNextFailure.notPaired, false), (.musicNotOpen, false), (.noAnswer("Music answered 404 when asked for its queue"), true)] {
+            let pairing = FakeMusicPairing()
+            let rig = try Rig(upNext: FakeUpNext(.failure(failure)), musicPairing: { pairing }, musicLetsInWithin: 0.3)
+            defer { rig.stop() }
+            let client = try rig.client()
+            defer { client.close() }
+            _ = try client.request(["type": "musicPairing", "open": true])
+            pairing.end(true)
+            var after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
+            for _ in 0..<500 where after?["open"] as? Bool == true {
+                Thread.sleep(forTimeInterval: 0.02)
+                after = try client.request(["type": "musicPairing"])["musicPairing"] as? [String: Any]
+            }
+            #expect(after as NSDictionary? == ["open": false, "added": added] as NSDictionary, "\(failure)")
         }
-        #expect(after as NSDictionary? == ["open": false, "added": false] as NSDictionary)
     }
 
     @Test func aPairingNobodyAnswersEndsByItselfAndOneThatCannotBeOpenedIsSaid() throws {
