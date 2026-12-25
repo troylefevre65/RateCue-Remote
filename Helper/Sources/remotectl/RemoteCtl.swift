@@ -63,10 +63,12 @@ enum RemoteCtl {
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
                                              Put a track of a playlist after the one that plays.
-          artwork <file.jpg> [--size <n>]    Save the current track's picture.
+          artwork <file.jpg> [--size <n>]    Save the current track's picture, <n> pixels across at
+                                             most: \(Wire.usualPicture) unless given, and up to \(Wire.pictureSizes.upperBound).
           cover <album id> <file.jpg> [--size <n>]
                                              Save the cover a list shows for an album of Apple Music,
-                                             which the helper has from Apple. Music is not asked.
+                                             which the helper has from Apple. Music is not asked. It
+                                             is 300 pixels across unless given, and up to \(Wire.pictureSizes.upperBound).
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
 
@@ -229,7 +231,7 @@ enum RemoteCtl {
             if shuffled, request["type"] as? String != "playShuffled" { throw Problem("--shuffle is for a playlist from its top.") }
             afterReply = followPlay
         case "artwork":
-            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 600
+            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? Wire.usualPicture
             guard let path = arguments.first else { throw Problem("artwork needs a file to write.") }
             request = ["type": "artwork", "ref": "", "size": size]
             afterReply = { _, _ in }

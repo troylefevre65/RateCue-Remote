@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import CoreGraphics
 import Foundation
+import ImageIO
 import Network
 import RemoteCore
 import RemotePlatform
@@ -8,9 +10,12 @@ import Testing
 
 /// Apple's image host, answered with one small picture and keeping what it was asked for.
 final class FakeCovers: CoverFetching, @unchecked Sendable {
+    private let picture: Data
     private let lock = NSLock()
     private var kept: [String] = []
     private var failing = false
+
+    init(picture: Data = Rig.png) { self.picture = picture }
 
     /// Each asking, as the size and the address.
     var asked: [String] {
@@ -31,7 +36,7 @@ final class FakeCovers: CoverFetching, @unchecked Sendable {
         let failing = self.failing
         lock.unlock()
         if failing { throw CoverAddress.Failure.status(503) }
-        return Rig.png
+        return picture
     }
 }
 
@@ -194,7 +199,7 @@ final class Rig {
     init(
         handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
-        pictureAfter: Double = 0, pictureKeptFor: Double? = nil,
+        pictureAfter: Double = 0, pictureKeptFor: Double? = nil, pictureGoodFor: Double? = nil,
         pictureAfterFromTheCloud: Double? = nil, pictureQuietFor: Double = 0, pictureNotAskedAgainFor: Double? = nil,
         stations: [KeptStation] = [],
         home: (any HomeProviding)? = nil, homeOn: Bool = true, homeKeptFor: Double? = nil,
@@ -231,6 +236,7 @@ final class Rig {
         // a track must be, as the helper does for Music itself.
         parts.pictureAfter = pictureAfter
         if let pictureKeptFor { parts.pictureKeptFor = pictureKeptFor }
+        if let pictureGoodFor { parts.pictureGoodFor = pictureGoodFor }
         if let pictureAfterFromTheCloud { parts.pictureAfterFromTheCloud = pictureAfterFromTheCloud }
         // Nor does it want to be left alone after a hello, unless a test says for how long.
         parts.pictureQuietFor = pictureQuietFor
@@ -860,6 +866,117 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(askedAt(rig).count == 1)
     }
 
+    /// A picture of so many pixels each way.
+    private func picture(_ side: Int) throws -> Data {
+        let context = try #require(CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side / 2))
+        let data = NSMutableData()
+        let png = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(png, try #require(context.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(png))
+        return data as Data
+    }
+
+    /// How many pixels across the picture in a reply is.
+    private func across(_ reply: [String: Any]) -> Int? {
+        guard let data = Data(base64Encoded: reply["data"] as? String ?? ""), let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyPixelWidth] as? Int
+    }
+
+    /// A phone and a tablet that are connected at once each want the playing track's picture, in a
+    /// size of their own. Asking Music for one is what has stopped it answering.
+    @Test func musicIsAskedOnceForThePictureThatTwoHandsetsWantInTwoSizes() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.music.picture = try picture(1_500)
+        let album = try #require(rig.music.albums.values.first)
+        rig.music.begin(album, at: 60, length: 300, libraryID: "00000000000000A1")
+        let phone = try rig.client()
+        defer { phone.close() }
+        let tablet = try rig.client()
+        defer { tablet.close() }
+        let ref = try pictureRef(on: phone)
+        #expect(across(try phone.request(["type": "artwork", "ref": ref, "size": 600])) == 600)
+        #expect(across(try tablet.request(["type": "artwork", "ref": ref, "size": 840])) == 840)
+        // One that asks for more than the helper gives has the most it gives, and none is made
+        // larger than Music has it.
+        #expect(across(try tablet.request(["type": "artwork", "ref": ref, "size": 2_560])) == 1_200)
+        #expect(askedAt(rig).count == 1)
+
+        // Another track's picture is another picture.
+        rig.musicQueue.sync {
+            rig.music.picture = try? picture(400)
+            rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000C3")
+        }
+        try phone.request(["type": "transport", "action": "seek", "position": 60])
+        let next = try pictureRef(on: phone, unlike: ref)
+        #expect(across(try tablet.request(["type": "artwork", "ref": next, "size": 1_200])) == 400)
+        #expect(across(try phone.request(["type": "artwork", "ref": next, "size": 300])) == 300)
+        #expect(askedAt(rig).count == 2)
+    }
+
+    /// Both ask the moment the state names the track, and both requests are kept until it is far
+    /// enough in.
+    @Test func twoHandsetsThatWaitForOnePictureHaveMusicAskedOnce() throws {
+        let rig = try Rig(pictureAfter: 0.8)
+        defer { rig.stop() }
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 0, length: 300, libraryID: "00000000000000A1")
+        let handsets = try [rig.client(), rig.client()]
+        defer { handsets.forEach { $0.close() } }
+        let ref = try pictureRef(on: handsets[0])
+        let given = DispatchSemaphore(value: 0)
+        let pictures = [Answered(), Answered()]
+        for (at, handset) in handsets.enumerated() {
+            Thread.detachNewThread {
+                pictures[at].set(try? handset.request(["type": "artwork", "ref": ref, "size": 64 * (at + 1)]))
+                given.signal()
+            }
+        }
+        for _ in handsets { #expect(given.wait(timeout: .now() + 5) == .success) }
+        #expect(pictures.allSatisfy { isJPEG($0.value ?? [:]) })
+        #expect(askedAt(rig).count == 1)
+        #expect(askedAt(rig).first ?? 0 >= 0.8)
+    }
+
+    @Test func thePictureMusicGaveIsAskedForAgainWhenItIsNoLongerGood() throws {
+        // A listener who changes a picture in Music sees the new one after that long.
+        let rig = try Rig(pictureGoodFor: 1)
+        defer { rig.stop() }
+        rig.music.picture = try picture(100)
+        rig.music.begin(try #require(rig.music.albums.values.first), at: 60, length: 300, libraryID: "00000000000000A1")
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        #expect(across(try client.request(["type": "artwork", "ref": ref, "size": 300])) == 100)
+        let changed = try picture(200)
+        rig.musicQueue.sync { rig.music.picture = changed }
+        #expect(across(try client.request(["type": "artwork", "ref": ref, "size": 300])) == 100)
+        #expect(askedAt(rig).count == 1)
+        Thread.sleep(forTimeInterval: 1.1)
+        #expect(across(try client.request(["type": "artwork", "ref": ref, "size": 300])) == 200)
+        #expect(askedAt(rig).count == 2)
+    }
+
+    @Test func aCoverFetchedForATabletDoesForAPhoneAsWell() throws {
+        let covers = FakeCovers(picture: try picture(1_200))
+        let rig = try Rig(covers: covers)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // The phone's comes first. It is too small for the tablet, whose cover is fetched.
+        #expect(across(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 600])) == 600)
+        #expect(across(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 1_200])) == 1_200)
+        #expect(covers.asked == ["600|\(FakeCatalog.cover)", "1200|\(FakeCatalog.cover)"])
+        // That one does for the phone, and for a line of a list.
+        #expect(across(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 600])) == 600)
+        #expect(across(try client.request(["type": "artwork", "ref": "cover-193085545", "size": 200])) == 200)
+        #expect(covers.asked.count == 2)
+    }
+
     @Test func aTrackOfTheLibraryStillHasItsPictureFromMusic() throws {
         let covers = FakeCovers()
         let rig = try Rig(covers: covers)
@@ -1006,10 +1123,11 @@ func code(_ body: () throws -> Void) -> String? {
     private static let cloudID = "D1713CFD2CF13A31"
 
     private func cloudRig(
-        after: Double = 0.8, keptFor: Double? = nil, quietFor: Double = 0, notAgainFor: Double? = nil
+        after: Double = 0.8, keptFor: Double? = nil, goodFor: Double? = nil, quietFor: Double = 0, notAgainFor: Double? = nil
     ) throws -> (rig: Rig, album: FakeMusic.Album) {
         let rig = try Rig(
-            pictureAfter: 0, pictureKeptFor: keptFor, pictureAfterFromTheCloud: after, pictureQuietFor: quietFor, pictureNotAskedAgainFor: notAgainFor
+            pictureAfter: 0, pictureKeptFor: keptFor, pictureGoodFor: goodFor, pictureAfterFromTheCloud: after, pictureQuietFor: quietFor,
+            pictureNotAskedAgainFor: notAgainFor
         )
         rig.music.tracksFromTheCloud = [Self.cloudID]
         return (rig, try #require(rig.music.albums.values.first))
@@ -1114,7 +1232,8 @@ func code(_ body: () throws -> Void) -> String? {
     }
 
     @Test func theLastPictureMusicGaveIsGivenWhereMusicIsNotToBeAsked() throws {
-        let (rig, album) = try cloudRig(after: 0.5)
+        // It is no longer taken for the track's without asking, and Music is not to be asked now.
+        let (rig, album) = try cloudRig(after: 0.5, goodFor: 0)
         defer { rig.stop() }
         rig.music.begin(album, at: 60, length: 300, libraryID: Self.cloudID)
         let client = try rig.client()
@@ -1132,9 +1251,9 @@ func code(_ body: () throws -> Void) -> String? {
         // And about to end.
         rig.musicQueue.sync { rig.music.begin(album, at: 299, length: 300, moving: false, libraryID: Self.cloudID) }
         #expect(try artwork(ref, on: client)["data"] as? String == given)
+        // In another size as well.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 32])))
         #expect(askedAt(rig).count == 1)
-        // Another size was not given before.
-        #expect(code { _ = try client.request(["type": "artwork", "ref": ref, "size": 32]) } == "badRequest")
     }
 
     /// A handset without a picture goes on asking for minutes, and a Music that stopped answering
@@ -1191,18 +1310,24 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try artwork(ref, on: client)))
         #expect(Date().timeIntervalSince(began) >= 0.8)
 
-        // The quiet is over. A command begins it again.
+        // The quiet is over. A command begins it again, for another such track: this one's picture
+        // is known, and Music is not asked for it.
+        rig.musicQueue.sync {
+            rig.music.tracksFromTheCloud.insert("00000000000000C3")
+            rig.music.begin(album, track: 2, at: 60, length: 300, libraryID: "00000000000000C3")
+        }
+        try client.request(["type": "transport", "action": "seek", "position": 60])
+        let another = try pictureRef(on: client, unlike: ref)
         let commanded = Date()
         try client.request(["type": "transport", "action": "seek", "position": 60])
-        // This size has not been given yet, so what was given before is no answer to it.
-        #expect(Data(base64Encoded: try client.request(["type": "artwork", "ref": ref, "size": 32])["data"] as? String ?? "") != nil)
+        #expect(isJPEG(try artwork(another, on: client)))
         #expect(Date().timeIntervalSince(commanded) >= 0.8)
         #expect(askedAt(rig).count == 2)
 
         // A track that is not the cloud library's is asked about at once.
         rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
         try client.request(["type": "transport", "action": "seek", "position": 60])
-        let next = try pictureRef(on: client, unlike: ref)
+        let next = try pictureRef(on: client, unlike: another)
         try client.request(["type": "transport", "action": "seek", "position": 60])
         let asked = Date()
         #expect(isJPEG(try artwork(next, on: client)))

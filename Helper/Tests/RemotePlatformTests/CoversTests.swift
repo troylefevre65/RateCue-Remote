@@ -12,6 +12,10 @@ import Testing
         #expect(CoverAddress.sized(Self.cover, side: 600)?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/600x600bb.jpg")
         #expect(CoverAddress.sized(Self.cover, side: 64)?.absoluteString.hasSuffix("/300x300bb.jpg") == true)
         #expect(CoverAddress.sized(Self.cover, side: 301)?.absoluteString.hasSuffix("/600x600bb.jpg") == true)
+        // A tablet's, since Dec 25, 2026.
+        #expect(CoverAddress.sized(Self.cover, side: 840)?.absoluteString.hasSuffix("/1200x1200bb.jpg") == true)
+        #expect(CoverAddress.sized(Self.cover, side: 1_200)?.absoluteString.hasSuffix("/1200x1200bb.jpg") == true)
+        #expect(CoverAddress.sized(Self.cover, side: 5_000)?.absoluteString.hasSuffix("/1200x1200bb.jpg") == true)
     }
 
     @Test func nothingButACoverOnApplesImageHostIsFetched() {
