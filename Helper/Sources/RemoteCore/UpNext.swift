@@ -4,7 +4,8 @@ import Foundation
 /// What Music has lined up after the track that plays, the next one first. It is Music's own list,
 /// and the helper adds nothing to it: a track that was put next is in it when Music has it there.
 public struct UpNext: Equatable, Sendable {
-    /// One track that is lined up. Its title is always there, and the rest where Music gives it.
+    /// One track that is lined up. Its title is always there, though empty when Music gives none,
+    /// and the rest where Music gives it.
     public struct Line: Equatable, Sendable {
         public var title: String
         public var artist: String
@@ -128,11 +129,12 @@ extension UpNext {
         let parts = (listing["ceQS"]?.items ?? []).compactMap { $0.code == "mlit" ? Part($0) : nil }
         var placed: [(place: Int64, line: Line)] = []
         for track in listing where track.code == "mlit" {
-            guard let fields = track.items, let place = fields["ceQI"]?.number, place > 0, let title = fields["ceQn"]?.text, !title.isEmpty else { continue }
+            // One that Music gives no title is kept, since it has its place in the order.
+            guard let fields = track.items, let place = fields["ceQI"]?.number, place > 0 else { continue }
             let kind = parts.first { $0.holds(place) }?.kind
             let duration = fields["astm"]?.number.flatMap { $0 > 0 ? Double($0) / 1_000 : nil }
             placed.append((place, Line(
-                title: title, artist: fields["ceQr"]?.text ?? "", album: fields["ceQa"]?.text ?? "", duration: duration,
+                title: fields["ceQn"]?.text ?? "", artist: fields["ceQr"]?.text ?? "", album: fields["ceQa"]?.text ?? "", duration: duration,
                 putNext: kind == Part.next, autoplay: kind == Part.auto
             )))
         }

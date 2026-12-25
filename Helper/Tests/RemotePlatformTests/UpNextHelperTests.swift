@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Darwin
+import dnssd
 import Foundation
 import RemoteCore
 import RemoteTestSupport
@@ -306,7 +307,7 @@ final class LoopbackProgram: @unchecked Sendable {
         let outcome = Outcome()
         let pairing = try MusicRemotePairing(keep: { kept.append($0) })
         #expect(pairing.passcode.count == 4 && Int(pairing.passcode) != nil)
-        let port = try pairing.open(announces: false, ended: outcome.took)
+        let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         #expect(try ask(pairing, at: port, digits: another(than: pairing.passcode)).status == 404)
         #expect(try Loopback.get(port: port, path: "/something-else").status == 404)
@@ -329,7 +330,7 @@ final class LoopbackProgram: @unchecked Sendable {
         var kept = 0
         let outcome = Outcome()
         let pairing = try MusicRemotePairing(keep: { _ in kept += 1 })
-        let port = try pairing.open(announces: false, ended: outcome.took)
+        let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         for _ in 0..<MusicRemotePairing.mostTries { #expect(try ask(pairing, at: port, digits: another(than: pairing.passcode)).status == 404) }
         #expect(outcome.end() == false)
@@ -342,7 +343,7 @@ final class LoopbackProgram: @unchecked Sendable {
     @Test func aKeyThatCannotBeKeptIsNotGivenToMusic() throws {
         let outcome = Outcome()
         let pairing = try MusicRemotePairing(keep: { _ in throw NotKept() })
-        let port = try pairing.open(announces: false, ended: outcome.took)
+        let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         #expect(try ask(pairing, at: port, digits: pairing.passcode).status == 404)
         #expect(outcome.end() == false)
@@ -351,11 +352,48 @@ final class LoopbackProgram: @unchecked Sendable {
     @Test func oneThatWasTakenBackListensNoMoreAndTellsNobody() throws {
         let outcome = Outcome()
         let pairing = try MusicRemotePairing(keep: { _ in })
-        let port = try pairing.open(announces: false, ended: outcome.took)
+        let port = try pairing.open(as: nil, ended: outcome.took)
         pairing.close()
         #expect(outcome.end(within: 0.2) == nil)
         #expect(throws: Loopback.Failure.self) { try ask(pairing, at: port, digits: pairing.passcode) }
         #expect(outcome.all.isEmpty)
+    }
+
+    /// The announcement itself, as a kind that Music does not look for. macOS may ask whether whatever
+    /// runs the tests may find devices on the network, so it is run by hand:
+    /// `RATECUE_REMOTE_TRY_BONJOUR=1 swift test --filter theAnnouncementIsFoundOnThisMacAlone`
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RATECUE_REMOTE_TRY_BONJOUR"] == "1"))
+    func theAnnouncementIsFoundOnThisMacAlone() throws {
+        final class Found {
+            let came = DispatchSemaphore(value: 0)
+            var names: [String] = []
+            var interfaces: Set<UInt32> = []
+        }
+        let kind = "_rcr-test._tcp"
+        let found = Found()
+        let queue = DispatchQueue(label: "test.browse")
+        var browser: DNSServiceRef?
+        let error = DNSServiceBrowse(&browser, 0, 0, kind, nil, { _, _, interface, error, name, _, _, context in
+            guard error == kDNSServiceErr_NoError, let name, let context else { return }
+            let found = Unmanaged<Found>.fromOpaque(context).takeUnretainedValue()
+            found.names.append(String(cString: name))
+            found.interfaces.insert(interface)
+            found.came.signal()
+        }, Unmanaged.passUnretained(found).toOpaque())
+        try #require(error == kDNSServiceErr_NoError)
+        let looking = try #require(browser)
+        DNSServiceSetDispatchQueue(looking, queue)
+        defer { queue.sync { DNSServiceRefDeallocate(looking) } }
+
+        let pairing = try MusicRemotePairing(keep: { _ in })
+        try pairing.open(as: kind, ended: { _ in })
+        defer { pairing.close() }
+        #expect(found.came.wait(timeout: .now() + 5) == .success)
+        Thread.sleep(forTimeInterval: 1)
+        queue.sync {
+            #expect(found.names == [String((pairing.sign + pairing.sign + pairing.sign).prefix(40))])
+            #expect(found.interfaces == [kDNSServiceInterfaceIndexLocalOnly])
+        }
     }
 
     @Test func theAnnouncementHasTheNameAndTheSignAndNotThePasscode() throws {

@@ -183,6 +183,22 @@ import Testing
                 newestHelper: ReleasedBuild(version: "0.3.4", build: 220, commit: "bbbbbbb", published: at.addingTimeInterval(-86_400)),
                 newestApp: ReleasedBuild(version: "0.2.0", build: 12, commit: "1234abc", published: at.addingTimeInterval(-3_600))
             ).json])),
+            // What Music plays next: a track somebody put next, one of the album that was chosen, and
+            // one Music picked itself. The second has no cover the helper knows.
+            "upNext": fields(Messages.reply(id: 45, ["upNext": UpNext(lines: [
+                UpNext.Line(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324.5, artwork: CoverName.name(albumID: 193085545), putNext: true),
+                UpNext.Line(title: "So What", artist: "Miles Davis", album: "Kind of Blue", duration: 562),
+                UpNext.Line(title: "Moanin'", artist: "Art Blakey", autoplay: true)
+            ], more: true).json])),
+            "upNextWithNothing": fields(Messages.reply(id: 45, ["upNext": UpNext(lines: []).json])),
+            "refusedUpNextUnavailable": fields(Messages.failure(id: 45, RemoteError(UpNextFailure.noAnswer("Music answered 404 when asked for its queue")))),
+            "refusedMusicNotPaired": fields(Messages.failure(id: 45, RemoteError(UpNextFailure.notPaired))),
+            // The helper made one of Music's remotes: while it waits for somebody to type the
+            // passcode at the Mac, and once somebody has.
+            "musicPairing": fields(Messages.reply(id: 47, ["musicPairing": [
+                "open": true, "added": false, "passcode": "4821", "name": "RateCue Remote", "seconds": 300
+            ] as [String: Any]])),
+            "musicPairingAdded": fields(Messages.reply(id: 46, ["musicPairing": ["open": false, "added": true]])),
             "refusedUpdatesOff": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.turnedOff))),
             "refusedUpdatesUnavailable": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.limited(retryAfter: 1_200)))),
             "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))

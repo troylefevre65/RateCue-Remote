@@ -69,10 +69,10 @@ import Testing
     @Test func nothingLinedUpIsAnEmptyListAndAnotherAnswerIsNone() throws {
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(parts: [("curr", 0, 1)], tracks: [(0, "Take Five", "", "")]))) == UpNext(lines: []))
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(parts: [], tracks: []))) == UpNext(lines: []))
-        // A track with no title and one with no place are left out, and the rest is given.
+        // A track with no title has its place in the order, and is given with none.
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
             parts: [("main", 1, 2)], tracks: [(1, "", "Somebody", ""), (2, "Take Five", "", "")]
-        ))).lines == [UpNext.Line(title: "Take Five", duration: 324.5)])
+        ))).lines == [UpNext.Line(title: "", artist: "Somebody", duration: 324.5), UpNext.Line(title: "Take Five", duration: 324.5)])
         #expect(UpNext(playQueueContents: Data()) == nil)
         #expect(UpNext(playQueueContents: DMAP.item("mlog", DMAP.item("mstt", Int32(200)))) == nil)
         #expect(UpNext(playQueueContents: Data("Not Found".utf8)) == nil)

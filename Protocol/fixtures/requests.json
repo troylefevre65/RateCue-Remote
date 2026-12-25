@@ -313,6 +313,24 @@
     "id": 44,
     "fresh": true
   },
+  "upNext": {
+    "type": "upNext",
+    "id": 45
+  },
+  "musicPairing": {
+    "type": "musicPairing",
+    "id": 46
+  },
+  "musicPairingOpen": {
+    "type": "musicPairing",
+    "id": 47,
+    "open": true
+  },
+  "musicPairingClose": {
+    "type": "musicPairing",
+    "id": 48,
+    "open": false
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

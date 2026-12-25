@@ -33,10 +33,19 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     private let keep: (MusicRemoteKey) throws -> Void
     private let queue = DispatchQueue(label: "org.ratecue.remote.music-pairing")
     private var listener: NWListener?
-    private var announced: DNSServiceRef?
+    private var announced: (service: DNSServiceRef, word: Word)?
     private var wrongTries = 0
     /// What is told when it is over. Nil once it was told, and once it was taken back.
     private var ended: ((Bool) -> Void)?
+
+    /// What macOS says of the announcement, which comes after it was taken.
+    private final class Word {
+        let came = DispatchSemaphore(value: 0)
+        var error = DNSServiceErrorType(kDNSServiceErr_NoError)
+    }
+
+    /// The kind of service a remote announces itself as, by which Music finds it.
+    static let kind = "_touch-remote._tcp"
 
     /// `keep` puts the key where the helper finds it. Music is given no key that could not be kept.
     public init(name: String = "RateCue Remote", keep: @escaping (MusicRemoteKey) throws -> Void = { try $0.write() }) throws {
@@ -68,12 +77,12 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         DMAP.item("cmpa", DMAP.item("cmpg", UInt64(key.pairingGuid, radix: 16) ?? 0) + DMAP.item("cmnm", name) + DMAP.item("cmty", "iPod"))
     }
 
-    public func open(ended: @escaping (Bool) -> Void) throws { try open(announces: true, ended: ended) }
+    public func open(ended: @escaping (Bool) -> Void) throws { try open(as: Self.kind, ended: ended) }
 
-    /// Listens for Music and announces the helper. `announces` false is for the tests, which have a
-    /// Music of their own and leave the one on this Mac alone. The port is what was listened on.
+    /// Listens for Music and announces the helper as `kind`. The tests announce nothing, or a kind
+    /// Music does not look for, and leave the Music on this Mac alone. The port is what was listened on.
     @discardableResult
-    func open(announces: Bool, ended: @escaping (Bool) -> Void) throws -> UInt16 {
+    func open(as kind: String?, ended: @escaping (Bool) -> Void) throws -> UInt16 {
         queue.sync { self.ended = ended }
         let parameters = NWParameters.tcp
         // Both of the loopback's addresses reach it, since Music takes either, and no other does.
@@ -93,9 +102,9 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
             throw Failure.notOpened("no port could be listened on")
         }
         self.listener = listener
-        if announces {
+        if let kind {
             do {
-                try announce(port: port)
+                try announce(as: kind, port: port)
             } catch {
                 close()
                 throw error
@@ -107,7 +116,7 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public func close() {
         queue.sync {
             ended = nil
-            if let announced { DNSServiceRefDeallocate(announced) }
+            if let announced { DNSServiceRefDeallocate(announced.service) }
             announced = nil
             listener?.cancel()
             listener = nil
@@ -131,18 +140,30 @@ public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
         return record
     }
 
-    private func announce(port: UInt16) throws {
+    private func announce(as kind: String, port: UInt16) throws {
         let record = Self.record(sign: sign, name: name)
+        let word = Word()
         var service: DNSServiceRef?
         let error = record.withUnsafeBytes {
             DNSServiceRegister(
-                &service, 0, kDNSServiceInterfaceIndexLocalOnly, String((sign + sign + sign).prefix(40)), "_touch-remote._tcp", nil,
-                "localhost.", port.bigEndian, UInt16(record.count), $0.baseAddress, nil, nil
+                &service, 0, kDNSServiceInterfaceIndexLocalOnly, String((sign + sign + sign).prefix(40)), kind, nil,
+                "localhost.", port.bigEndian, UInt16(record.count), $0.baseAddress,
+                { _, _, error, _, _, _, context in
+                    guard let context else { return }
+                    let word = Unmanaged<Word>.fromOpaque(context).takeUnretainedValue()
+                    word.error = error
+                    word.came.signal()
+                }, Unmanaged.passUnretained(word).toOpaque()
             )
         }
         guard error == kDNSServiceErr_NoError, let service else { throw Failure.notOpened("macOS did not take the announcement (\(error))") }
+        // Kept until the announcement is taken back, since macOS may have more to say of it.
+        queue.sync { announced = (service, word) }
         DNSServiceSetDispatchQueue(service, queue)
-        announced = service
+        // macOS refuses one that is not allowed only after it took it. That is said in milliseconds.
+        _ = word.came.wait(timeout: .now() + 3)
+        let refused = queue.sync { word.error }
+        guard refused == kDNSServiceErr_NoError else { throw Failure.notOpened("macOS refused the announcement (\(refused))") }
     }
 
     // MARK: Music's question, on the queue
