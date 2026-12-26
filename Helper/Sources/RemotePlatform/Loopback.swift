@@ -19,8 +19,9 @@ public enum Loopback {
         case unreadable
     }
 
-    /// The most that is read of an answer.
-    static let mostBytes = 4 * 1_024 * 1_024
+    /// The most that is read of an answer. A picture of 1200 by 1200 pixels comes from Music as a
+    /// PNG, which can have nearly 6 MB.
+    static let mostBytes = 8 * 1_024 * 1_024
 
     /// Asks the program that listens on `port` of this Mac for `path`, and waits `within` seconds at
     /// most for all of the answer.

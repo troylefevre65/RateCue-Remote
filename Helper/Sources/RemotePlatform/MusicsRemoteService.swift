@@ -33,18 +33,20 @@ public struct MusicRemoteKey: Codable, Equatable, Sendable {
     }
 }
 
-/// Music's own Remote service, asked for one thing: what Music has lined up.
+/// Music's own Remote service, asked for two things: what Music has lined up, and the picture of
+/// the track that plays.
 ///
 /// It is the service Apple's Remote app controls Music by. Apple has not published it, and what is
 /// known of it in public goes by the name DACP. Music's scripting has no queue, and the list in
 /// Music's window has to stand open to be read, so this is where the helper has the queue from.
+/// Music's scripting has a picture, which can be another track's: `PlayingPictureReading` has that.
 ///
 /// Nothing is sent that changes anything. The helper asks what the service is, says which of
-/// Music's remotes it is, and asks for the list. It asks on the loopback of its own Mac, so no
-/// request of it is on the network.
+/// Music's remotes it is, and asks for the list, or for what plays and its picture. It asks on the
+/// loopback of its own Mac, so no request of it is on the network.
 ///
 /// Used from one queue.
-public final class MusicsRemoteService: UpNextReading {
+public final class MusicsRemoteService: UpNextReading, PlayingPictureReading {
     /// How it reaches Music. The tests hand it a Music of their own.
     public struct Ways {
         /// Music's process, and nil when Music is not open.
@@ -80,6 +82,42 @@ public final class MusicsRemoteService: UpNextReading {
     }
 
     public func upNext() throws -> UpNext {
+        let answer = try answered { "/ctrl-int/1/playqueue-contents?span=\(UpNext.most)&session-id=\($0)" }
+        guard answer.status == 200 else { throw UpNextFailure.noAnswer("Music answered \(answer.status) when asked for its queue") }
+        guard let list = UpNext(playQueueContents: answer.body) else {
+            throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
+        }
+        return list
+    }
+
+    /// The answer with the picture does not say whose it is. So the service is asked what it plays
+    /// before and after, and the picture is given when it was `track` both times.
+    public func playingPicture(of track: TrackInfo) throws -> PictureTiming.Answer {
+        guard try plays(track) else { return .otherTrack }
+        let side = Wire.pictureSizes.upperBound
+        let answer = try answered { "/ctrl-int/1/nowplayingartwork?mw=\(side)&mh=\(side)&session-id=\($0)" }
+        guard try plays(track) else { return .otherTrack }
+        switch answer.status {
+        case 200 where !answer.body.isEmpty: return .picture(answer.body)
+        case 200, 204, 404: return .none
+        default: return .failed(answer.status)
+        }
+    }
+
+    /// Whether the service says that it plays `track`. In its answer, `cmst`, the title is `cann`
+    /// and the album `canl`, and there is neither when nothing plays. Asked with the number 0 it
+    /// answers at once, and with the number of its last answer it would wait for a change.
+    private func plays(_ track: TrackInfo) throws -> Bool {
+        let answer = try answered { "/ctrl-int/1/playstatusupdate?revision-number=0&session-id=\($0)" }
+        guard answer.status == 200 else { throw UpNextFailure.noAnswer("Music answered \(answer.status) when asked what it plays") }
+        guard let now = DMAP.items(in: answer.body)?["cmst"]?.items else {
+            throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
+        }
+        return track.goes(by: now["cann"]?.text ?? "", on: now["canl"]?.text ?? "")
+    }
+
+    /// The answer to what `path` makes of the number of the helper's session.
+    private func answered(_ path: (Int64) -> String) throws -> Loopback.Answer {
         guard let process = ways.process() else {
             place = nil
             session = nil
@@ -98,18 +136,9 @@ public final class MusicsRemoteService: UpNextReading {
         for _ in 0..<2 {
             let port = try port(of: process)
             let number = try session(at: port, with: key)
-            let answer = try asked(port, "/ctrl-int/1/playqueue-contents?span=\(UpNext.most)&session-id=\(number)")
-            switch answer.status {
-            case 200:
-                guard let list = UpNext(playQueueContents: answer.body) else {
-                    throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
-                }
-                return list
-            case 403, 503:
-                session = nil
-            default:
-                throw UpNextFailure.noAnswer("Music answered \(answer.status) when asked for its queue")
-            }
+            let answer = try asked(port, path(number))
+            guard answer.status == 403 || answer.status == 503 else { return answer }
+            session = nil
         }
         throw UpNextFailure.noAnswer("Music opened a session and did not answer in it")
     }

@@ -70,6 +70,18 @@ public enum PlayingTrackSearch {
             ?? same.first { stands(Titles.normalized($0.artist), in: artist) }
     }
 
+    /// The artist of the track among those the service found for the artist's name, whose own list
+    /// of albums has the album where no search gives it. The service leaves out of its searches
+    /// some albums that it has. On Dec 25, 2026 it gave eleven songs for a track with its artist and
+    /// its album, and none was it, and no album at all for the artist and the album, and the album
+    /// was in the artist's list, with its cover. An artist of just that name is taken first, and
+    /// then one who is named among the track's, as for an album.
+    public static func artist(of track: TrackInfo, among found: [CatalogArtistSummary]) -> CatalogArtistSummary? {
+        let artist = Titles.normalized(track.artist)
+        guard !artist.isEmpty else { return nil }
+        return found.first { Titles.normalized($0.name) == artist } ?? found.first { stands(Titles.normalized($0.name), in: artist) }
+    }
+
     /// Whether `name` stands in `line` by itself: with no letter and no digit right before it or
     /// after it, so that a band called "Air" is not found in "Fairport Convention".
     private static func stands(_ name: String, in line: String) -> Bool {

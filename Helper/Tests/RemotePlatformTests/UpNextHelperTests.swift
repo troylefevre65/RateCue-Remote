@@ -221,6 +221,67 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(ends.failure() == .noAnswer("Music's Remote service was not found at any port Music listens on"))
     }
 
+    /// The track the stand-in plays, as Music's scripting has it, unless other words are given.
+    private func playing(_ title: String = "Blue Rondo À la Turk", on album: String = "Time Out") -> TrackInfo {
+        TrackInfo(title: title, artist: "The Dave Brubeck Quartet", album: album, duration: 404, databaseID: 1_000)
+    }
+
+    @Test func thePictureIsGivenForTheTrackMusicNamesBeforeItAndAfterIt() throws {
+        let ends = Ends()
+        ends.music.set { $0.picture = Rig.png }
+        #expect(try ends.service.playingPicture(of: playing()) == .picture(Rig.png))
+        #expect(ends.music.paths == [
+            "/server-info", "/login?pairing-guid=0x00000000DECAFBAD", "/ctrl-int/1/playstatusupdate?revision-number=0&session-id=1000",
+            "/ctrl-int/1/nowplayingartwork?mw=1200&mh=1200&session-id=1000", "/ctrl-int/1/playstatusupdate?revision-number=0&session-id=1000"
+        ])
+        // The words are held to each other as everywhere, and an album that one side does not have is
+        // no other album.
+        #expect(try ends.service.playingPicture(of: playing("blue rondo a la turk", on: "TIME OUT")) == .picture(Rig.png))
+        #expect(try ends.service.playingPicture(of: playing(on: "")) == .picture(Rig.png))
+        // For another track Music is not asked for a picture: by its title, by its album, or with none.
+        let asked = { ends.music.paths.filter { $0.contains("nowplayingartwork") }.count }
+        let before = asked()
+        #expect(try ends.service.playingPicture(of: playing("Take Five")) == .otherTrack)
+        #expect(try ends.service.playingPicture(of: playing(on: "Time Further Out")) == .otherTrack)
+        #expect(try ends.service.playingPicture(of: playing("")) == .otherTrack)
+        ends.music.set { $0.tracks = [] }
+        #expect(try ends.service.playingPicture(of: playing()) == .otherTrack)
+        #expect(asked() == before)
+    }
+
+    @Test func aPictureIsNotGivenWhereMusicWentOnAsItWasAsked() throws {
+        let ends = Ends()
+        ends.music.set {
+            $0.picture = Rig.png
+            $0.goesOnTo = (0, "Strange Meadow Lark", "The Dave Brubeck Quartet", "Time Out")
+        }
+        #expect(try ends.service.playingPicture(of: playing()) == .otherTrack)
+        #expect(try ends.service.playingPicture(of: playing("Strange Meadow Lark")) == .picture(Rig.png))
+    }
+
+    @Test func aTrackWithNoPictureAndAServiceThatDoesNotSayAreToldApart() throws {
+        let ends = Ends()
+        #expect(try ends.service.playingPicture(of: playing()) == .none)
+        ends.music.set { $0.picture = Data() }
+        #expect(try ends.service.playingPicture(of: playing()) == .none)
+        // A session that ended is opened again, as for the list, and by the same way in.
+        ends.music.set { $0.picture = Rig.png }
+        ends.music.endSessions()
+        #expect(try ends.service.playingPicture(of: playing()) == .picture(Rig.png))
+        #expect(throws: UpNextFailure.noAnswer("Music answered 500 when asked what it plays")) {
+            ends.music.set { $0.playsAnswersWith = (500, Data()) }
+            _ = try ends.service.playingPicture(of: playing())
+        }
+        #expect(throws: UpNextFailure.noAnswer("Music's answer of 14 bytes could not be read")) {
+            ends.music.set { $0.playsAnswersWith = (200, Data("something else".utf8)) }
+            _ = try ends.service.playingPicture(of: playing())
+        }
+        ends.key = nil
+        #expect(throws: UpNextFailure.notPaired) { try ends.service.playingPicture(of: playing()) }
+        ends.process = nil
+        #expect(throws: UpNextFailure.musicNotOpen) { try ends.service.playingPicture(of: playing()) }
+    }
+
     @Test func theKeyIsSixteenDigitsAndIsKeptWhereOnlyThisAccountReadsIt() throws {
         #expect(MusicRemoteKey(pairingGuid: "00000000decafbad")?.pairingGuid == "00000000DECAFBAD")
         for text in ["", "0000000000000000", "0x000000DECAFBAD", "00000000DECAFBA", "00000000DECAFBAD0", "00000000DECAFBAG"] {
@@ -259,6 +320,10 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(try service.upNext().lines == [
             UpNext.Line(title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324.5)
         ])
+        // A picture as large as a PNG of 1200 by 1200 pixels can be comes whole.
+        let large = Data(repeating: 0x5A, count: 5_800_000)
+        music.set { $0.picture = large }
+        #expect(try service.playingPicture(of: playing()) == .picture(large))
     }
 }
 
