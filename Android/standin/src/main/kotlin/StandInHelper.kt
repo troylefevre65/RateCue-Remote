@@ -428,6 +428,10 @@ class StandInHelper(
     @Volatile
     var mostRequests = MOST_REQUESTS
 
+    /** The most connections at once, as the helper has it since 0.3.11. It had eight before. A test sets it lower. */
+    @Volatile
+    var mostConnections = MOST_CONNECTIONS
+
     /**
      * The commit this helper says it was built from, in its answer to `hello`. Null to answer as a
      * helper whose build does not say: one made before the evening of Dec 23, 2026, as the one on
@@ -654,8 +658,9 @@ class StandInHelper(
 
     private fun accept(socket: WebSocket) {
         val strangers = clients.values.count { it.handset == null }
-        if (clients.size >= MOST_CLIENTS || strangers >= MOST_STRANGERS) {
-            socket.cancel()
+        if (clients.size >= mostConnections || strangers >= MOST_STRANGERS) {
+            log("A connection was turned away for want of room: ${clients.size} are open, and $strangers of them have not said hello.")
+            socket.close(1000, null)
             return
         }
         val client = Client(socket)
@@ -2241,8 +2246,12 @@ class StandInHelper(
         /** The version of the newer helper that the check for updates finds, where it finds one, and when every made-up release was published. */
         const val NEWER_VERSION = "0.3.4"
         const val PUBLISHED = "2026-12-24T17:00:05.000Z"
-        const val MOST_CLIENTS = 8
-        const val MOST_STRANGERS = 4
+
+        /** One for each handset that can be paired, and four besides. */
+        const val MOST_CONNECTIONS = MOST_HANDSETS + 4
+
+        /** The most connections at once that have not said hello. */
+        const val MOST_STRANGERS = 8
         const val HELLO_WITHIN = 5_000L
 
         /** The helper's own limit on what it asks Apple's search service: 20 searches in 60 seconds. */

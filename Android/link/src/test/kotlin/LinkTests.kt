@@ -228,6 +228,24 @@ class LinkTests {
     }
 
     @Test
+    fun aRemoteTheHelperHasNoRoomForGoesOnTryingUntilThereIsSome() {
+        val helper = helper()
+        val first = connected(helper, "First remote")
+        val second = Remote(endpoint(helper))
+        val token = token(helper, "Second remote")
+        helper.mostConnections = 1
+
+        // The helper closes the connection and says nothing, so the remote cannot know why. It does not take it for its removal.
+        second.start(token)
+        second.await("the second remote should have been turned away twice") { (second.link as? Link.Looking)?.let { it.failures >= 2 } == true }
+        assertIs<Link.Connected>(first.link)
+
+        helper.mostConnections = StandInHelper.MOST_CONNECTIONS
+        second.awaitConnected()
+        assertIs<Link.Connected>(first.link)
+    }
+
+    @Test
     fun aHelperWhoseBuildDoesNotSayItsCommitIsConnectedToAllTheSame() {
         val helper = helper()
         helper.commit = null
