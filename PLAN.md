@@ -1034,14 +1034,15 @@ Not done:
 - **A track by itself is not begun again.** The setting is made what was asked once the track is heard, so that the state does not say "shuffled" when nobody asked for it.
 - **An album of Apple Music plays in its order whatever the setting is,** by the same log. So the helper need not turn shuffle off to reach one of its tracks, and it is left doing so. A helper set to leave Music's shuffle alone would turn it on again while the album plays, where Music may let that go by. That is to be mended first if the owner ever wants it set so.
 - **The stand-in for Music has all of this** where a test asks for it.
-- **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails. **Not seen:** the change itself with the real Music, which waits for a helper that has it and for a time when nobody is listening.
+- **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails.
+- **Heard at the Hi-Fi Mac on Dec 26 at 1:11 PM,** by a build of `main`, when the owner said that Music was free. The setting was on and the station played. The playlist was begun twice, was heard 4.3 seconds after the choice, and played from its first track in its order.
 
 **A tap on the mark for shuffle showed nothing while a station played.** The Hi-Fi Mac's session wrote it down the same night: Music leaves its shuffle off then, whatever it is sent, and gives no error. The helper answered the request as done, the state stayed as it was, and to a listener that is a fault of the app. The state does not say that a station plays, so no app could have told.
 
 - **The helper asks Music how the setting stands after it has sent it,** at once and for a second at most, because Music gives the one before for a moment. Where Music let it go by, the request is refused in words: "Music leaves its shuffle off while this plays." So it is for repeat.
 - **No app changes for it.** Both show the words of a refusal as they are, App 0.2.2 among them. Seen in a simulator of an iPhone with a Music made up to let both go by: the words stood over the controls, and the marks stayed as they were.
 - **Neither is sent into an alert of Music's any more,** which the plays and the other commands were not already.
-- **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Not seen:** the words with the real Music, and whether Music lets a repeat go by as well while a station plays.
+- **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Seen with the real Music on Dec 26:** it lets a repeat go by as well while a station plays, "one" and "all" alike, and it takes a shuffle while an album of Apple Music plays. **Not seen:** the words there.
 - **On Android, the same night:** the words stand whole over the picture on emulated phones with Android 6 and 17. A second tap on a mark is not sent before the first is answered, since each tap that Music lets go by keeps the helper busy for a second. The stand-in's Music lets a shuffle go by with a station or an album of Apple Music on, and the stand-in refuses it in the helper's words, or answers as the helpers up to 0.3.11 do. [The app's record](Android/TRIALS.md#dec-26-2026) has the rest.
 
 #### The app tried by a script
@@ -1625,7 +1626,18 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **For a remote nothing changes:** no request, field or code. `skipping` comes less often.
 
-**Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
+**Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails.
+
+**Heard at the Hi-Fi Mac on Dec 26, from 1:11 PM,** by a build of `main` and the real Music, when the owner said that Music was free. Music was told once each time, and went.
+
+| Chosen | It was heard after | What came after it |
+| --- | --- | --- |
+| The 7th place of a playlist, behind a station | 4.7 s | The 8th place after one skip, with 9 to 13 lined up |
+| The 5th track of an album of 7 | 4.4 s | 6 and 7 |
+| The 31st track of an album of 32 | 4.2 s | 32 |
+| The 5th of the 7 again, with another track put next before | 4.0 s | 6 and 7. The track put next was gone from the list |
+
+**Not seen:** a Music that has to be told twice, or that goes to another track.
 
 **In the Android app** nothing changed for it. The PC's stand-in for the helper does the same since that night, and [the app's record](Android/TRIALS.md#dec-26-2026) has what the app said of each stage.
 
