@@ -274,7 +274,7 @@ Without `--announce` the app's list of helpers found stays empty.
 
 ## With the real helper
 
-On the Mac, `ratecue-remote-helper pair`, as [INSTALL.md](../INSTALL.md#5-pair-a-remote) has it. In the app, **Pair with the helper**, then either:
+On the Mac, **RateCue Remote** in RateCue's menu and then **Pair a Handset…**, or the helper's own `pair` in Terminal, as [INSTALL.md](../INSTALL.md#5-pair-a-remote) has it. In the app, **Pair with the helper**, then either:
 
 - **Scan the QR code.** The link in it holds the address, the certificate and a secret, and nothing more is asked.
 - **Type the code.** The app lists the helpers Bonjour shows, or takes an address by hand. The only one on the list is chosen already, and of several the person chooses one. Until the evening of Dec 25, 2026 the first that was found stayed chosen when another came, and a code shown at that other Mac would have gone to the first. The helper then shows itself by a certificate the app has no way to know yet, so the app shows the check number of that certificate and keeps nothing until the person says it is the number the Mac shows.

@@ -45,7 +45,7 @@ The app opens on "This remote is not paired".
    ```
 
    Either shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
-2. In the app, tap **Pair with the helper**.
+2. In the app, tap **Pair with the helper**. In App 0.2.3 and the ones before it that screen says to run `ratecue-remote-helper pair`, which Terminal does not know. Step 1 is how it goes.
 3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
 4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number. When it is the number the Mac shows, tap **It is the same**.
 
