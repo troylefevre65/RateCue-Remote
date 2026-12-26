@@ -62,6 +62,11 @@ public enum StartPage {
 /// the app had last, which `KeptPlaylists` keeps on the device, and asks only when it has none or they
 /// are ten minutes old. Then it asks some seconds after the hello and after a command of the listener's,
 /// and not while a choice is under way. The list of playlists itself asks each time it comes in front.
+///
+/// Since helper 0.3.11 the list is read a column at a time, and Music takes 0.27 seconds over the same
+/// twelve. The wait stays, as in the app for Android: Music still counts each playlist's tracks by itself,
+/// so that two hundred would take 3.4 seconds. And with the playlists that are kept, only the first
+/// opening after a pairing has none to show meanwhile.
 public enum StartAsking {
     /// How long the playlists on the start page answer before the helper is asked again. In milliseconds,
     /// as every time here.
