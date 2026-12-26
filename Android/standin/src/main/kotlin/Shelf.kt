@@ -120,10 +120,15 @@ object Shelf {
     val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew)
 
     /**
-     * How many tracks an album's line counts. "Blue Train" has two more than the stand-in gives of it,
-     * as an album of more than 200 has more than Apple's search service gives.
+     * How many tracks an album's line counts. That of "Blue Train" counts two more than the album has
+     * songs, as a line does that counts music videos too. That of "Bitches Brew" counts more than the
+     * 200 that Apple's search service gives of an album at most, and the album comes short of them.
      */
-    fun counted(album: Album): Int = album.tracks.size + if (album === blueTrain) 2 else 0
+    fun counted(album: Album): Int = album.tracks.size + when {
+        album === blueTrain -> 2
+        album === bitchesBrew -> 200
+        else -> 0
+    }
 
     /** The album the stand-in says the search service gave no cover for: its lines name none. */
     val noCoverNamed = setOf(getzGilberto.albumId)

@@ -2,6 +2,7 @@
 package org.ratecue.remote.core
 
 import kotlinx.serialization.json.Json
+import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +18,8 @@ import kotlin.test.assertTrue
  */
 class UpdateTests {
     private fun reply(text: String) = assertIs<Incoming.Reply>(Messages.read(text))
+
+    private val utc: TimeZone = TimeZone.getTimeZone("UTC")
 
     private val newerHelperAndAnApp = """{"id":43,"ok":true,"updates":{
         "app":{"newest":{"build":12,"commit":"1234abc","published":"2026-12-21T15:42:05.120Z","version":"0.2.0"}},
@@ -107,17 +110,17 @@ class UpdateTests {
         val newer = assertNotNull(reply(newerHelperAndAnApp).releases)
         assertEquals(
             "A newer helper is released: 0.3.4 (build 220), built from bbbbbbb, of Dec 20, 2026. The one on the Mac is 0.3.3 (build 210), built from 34e1f07.",
-            Says.helperRelease(newer),
+            Says.helperRelease(newer, utc),
         )
-        assertEquals("A newer app is released: 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026. This one is 0.1.0.", Says.appRelease(newer, "0.1.0", "a18c304"))
-        assertEquals("This app is the newest released: 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026.", Says.appRelease(newer, "0.2.0", "1234abc"))
+        assertEquals("A newer app is released: 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026. This one is 0.1.0.", Says.appRelease(newer, "0.1.0", "a18c304", utc))
+        assertEquals("This app is the newest released: 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026.", Says.appRelease(newer, "0.2.0", "1234abc", utc))
         assertEquals(
             "The newest released app is 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026. This one has the same version and was built from a18c304.",
-            Says.appRelease(newer, "0.2.0", "a18c304"),
+            Says.appRelease(newer, "0.2.0", "a18c304", utc),
         )
         assertEquals(
             "The newest released app is 0.2.0 (build 12), built from 1234abc, of Dec 21, 2026. This one is 0.3.0, which is later.",
-            Says.appRelease(newer, "0.3.0", "a18c304"),
+            Says.appRelease(newer, "0.3.0", "a18c304", utc),
         )
 
         val none = assertNotNull(reply(nothingNewer).releases)
@@ -127,9 +130,14 @@ class UpdateTests {
     }
 
     @Test
-    fun theDayOfATimeIsSaidAsItWasWritten() {
-        assertEquals("Dec 25, 2026", Releases.day("2026-12-25T17:00:05.000Z"))
-        assertEquals("Jan 1, 2027", Releases.day("2027-01-01"))
+    fun theDayOfATimeIsTheOneWhereTheReaderIs() {
+        assertEquals("Dec 25, 2026", Releases.day("2026-12-25T17:00:05.000Z", utc))
+        // What came out in New York on one evening came out in Tokyo on the next morning.
+        assertEquals("Dec 25, 2026", Releases.day("2026-12-26T01:46:08.000Z", TimeZone.getTimeZone("America/New_York")))
+        assertEquals("Dec 26, 2026", Releases.day("2026-12-26T01:46:08.000Z", TimeZone.getTimeZone("Asia/Tokyo")))
+        assertEquals("Dec 31, 2026", Releases.day("2027-01-01T04:59:59Z", TimeZone.getTimeZone("America/New_York")))
+        // A day written alone is said as it is, wherever that is.
+        for (zone in listOf("Pacific/Honolulu", "UTC", "Pacific/Auckland")) assertEquals("Jan 1, 2027", Releases.day("2027-01-01", TimeZone.getTimeZone(zone)), zone)
         assertNull(Releases.day("2026-13-25T17:00:05.000Z"))
         assertNull(Releases.day("yesterday"))
         assertNull(Releases.day(null))
