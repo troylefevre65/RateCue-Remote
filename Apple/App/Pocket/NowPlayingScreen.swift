@@ -68,7 +68,7 @@ struct NowPlayingScreen: View {
     /// The way to the library, the state of the connection, and the way to Settings.
     private var top: some View {
         HStack(spacing: 8) {
-            Button(action: toLibrary) { Label("Library", systemImage: "chevron.backward").labelStyle(.titleAndIcon).frame(minHeight: 44) }
+            Button(action: toLibrary) { Label("Library", systemImage: "chevron.backward").labelStyle(.titleAndIcon).frame(minHeight: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("Library: search, artists, albums and playlists")
                 // With no helper there is nothing to choose from.
                 .opacity(controller.hasHelper ? 1 : 0).disabled(!controller.hasHelper)
@@ -202,7 +202,7 @@ struct NowPlayingScreen: View {
                 Image(systemName: listed ? "chevron.down" : "chevron.up").font(.caption2).foregroundColor(Look.dim)
             }
             .font(.footnote)
-            .frame(maxWidth: .infinity, minHeight: 40)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
         .lineStyle()
@@ -268,6 +268,8 @@ struct PositionBar: View {
                         Capsule().fill(Look.text).frame(width: room.size.width * part, height: held == nil ? 4 : 8)
                     }
                     .frame(height: 28)
+                    // A finger has more room than the bar takes.
+                    .padding(.vertical, 8)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 4)
                         .updating($held) { drag, held, _ in held = place(drag, room.size.width) }
@@ -278,6 +280,7 @@ struct PositionBar: View {
                             if let taken, let place = place(drag, room.size.width) { controller.seek(to: place, in: taken.track) }
                             taken = nil
                         })
+                    .padding(.vertical, -8)
                     .animation(.easeOut(duration: 0.15), value: held == nil)
                 }
                 .frame(height: 28)

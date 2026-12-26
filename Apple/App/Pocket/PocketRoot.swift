@@ -242,6 +242,7 @@ struct PlayBar: View {
                         }
                         Spacer(minLength: 0)
                     }
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .lineStyle()

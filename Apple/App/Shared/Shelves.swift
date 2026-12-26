@@ -48,6 +48,7 @@ private struct StartLine: View {
         case let .last(words, asks):
             Button { controller.again() } label: {
                 Text(words).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    .wideOfTheFinger()
             }
             .lineStyle()
             .disabled(!asks)
@@ -69,6 +70,7 @@ struct LibraryShelf: View {
                     NavigationLink { ListScreen(list: list, controller: controller) } label: {
                         Label { Text(Says.called(list)).foregroundColor(Look.text) } icon: { Image(systemName: mark(list)).foregroundColor(Look.accent).frame(width: Measure.mark) }
                             .padding(.vertical, 6)
+                            .lineRoom()
                     }
                 }
                 .lines()

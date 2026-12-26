@@ -178,6 +178,7 @@ struct ListScreen: View {
                         Text(" ").font(.subheadline)
                     }
                 }
+                .lineRoom()
                 .accessibilityLabel("This line has not come yet")
             }
         }

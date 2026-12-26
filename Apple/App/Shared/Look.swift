@@ -54,7 +54,7 @@ struct Reason: View {
 
     var body: some View {
         if let again {
-            Button(action: again) { text }.buttonStyle(.plain).accessibilityHint("Asks again.")
+            Button(action: again) { text.wideOfTheFinger() }.buttonStyle(.plain).accessibilityHint("Asks again.")
         } else {
             text
         }
@@ -148,6 +148,8 @@ enum Measure {
     static let namesEveryList = false
     static let side = HorizontalAlignment.center
     static let words = TextAlignment.center
+    /// The room about a row of a list, which has this much above and below.
+    static func row(_ high: CGFloat) -> EdgeInsets { EdgeInsets(top: high, leading: margin, bottom: high, trailing: margin) }
     #endif
 }
 
@@ -158,6 +160,16 @@ extension View {
         self
         #else
         padding(14).contentShape(Rectangle()).padding(-14)
+        #endif
+    }
+
+    /// The room a line of a list takes. All of it is the place to tap, and the list adds none of its own, so that no tap falls
+    /// between two lines.
+    @ViewBuilder func lineRoom() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        padding(.vertical, 8).frame(minHeight: 56).contentShape(Rectangle())
         #endif
     }
 }
@@ -206,16 +218,16 @@ extension View {
         #if os(tvOS)
         listRowBackground(Color.clear)
         #else
-        listRowBackground(Color.clear).listRowSeparator(.hidden)
+        listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(Measure.row(8))
         #endif
     }
 
-    /// The lines of a list, on the list's ground.
+    /// The lines of a list, on the list's ground. Each has its room from `lineRoom`.
     func lines() -> some View {
         #if os(tvOS)
         self
         #else
-        listRowBackground(Color.clear).listRowSeparatorTint(Look.dim.opacity(0.22))
+        listRowBackground(Color.clear).listRowSeparatorTint(Look.dim.opacity(0.22)).listRowInsets(Measure.row(0))
         #endif
     }
 

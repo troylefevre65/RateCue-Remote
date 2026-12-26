@@ -30,6 +30,7 @@ struct EntryLine: View {
         }
         // One that is not to be tapped is dimmed, and so is one that Music goes past in a list.
         .opacity(entry.playable && Says.goesPast(entry) == nil ? 1 : 0.5)
+        .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.beside(entry)))
@@ -79,15 +80,18 @@ struct SongRow: View {
             .disabled(!entry.playable)
             .contextMenu { ways }
         #else
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button(action: play) { line }.lineStyle().disabled(!entry.playable)
             if entry.canPlayNext {
+                // As high as the line, and a little into the edge, where a thumb comes from.
                 Menu { ways } label: {
-                    Image(systemName: "ellipsis").foregroundColor(Look.dim).frame(width: 36, height: 44).contentShape(Rectangle())
+                    Image(systemName: "ellipsis").foregroundColor(Look.dim).frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
+                .padding(.trailing, -8)
                 .accessibilityLabel("Ways to play \(Says.named(entry))")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .contextMenu { ways }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if entry.canPlayNext { Button(action: playNext) { Label("Play next", systemImage: "text.insert") }.tint(Look.accent) }
@@ -171,6 +175,7 @@ struct HomeRow: View {
             Text(count).font(.subheadline).foregroundColor(Look.dim).fixedSize()
         }
         .opacity(line.offered ? 1 : 0.5)
+        .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Spoken.parts(line.title, Says.under(line), count, line.offered ? nil : Says.homeNotPlayed))

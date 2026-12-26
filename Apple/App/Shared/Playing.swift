@@ -85,7 +85,7 @@ struct FormatPill: View {
             .lineLimit(1).minimumScaleFactor(0.4)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(color.opacity(0.14)))
-            .frame(minHeight: 40)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
     }
 
@@ -325,6 +325,7 @@ struct Accessories: View {
                 Spacer(minLength: 8)
                 Text(Says.beside(playlist)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize()
             }
+            .lineRoom()
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
@@ -389,7 +390,7 @@ struct SaidLines: View {
                 #if os(tvOS)
                 words("\(progress.title): \(progress.words)", color)
                 #else
-                Button { controller.putAway() } label: { words("\(progress.title): \(progress.words)", color) }.lineStyle()
+                Button { controller.putAway() } label: { words("\(progress.title): \(progress.words)", color).wideOfTheFinger() }.lineStyle()
                 #endif
             }
         }
