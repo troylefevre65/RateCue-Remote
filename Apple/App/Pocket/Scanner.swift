@@ -101,6 +101,13 @@ struct ScannerView: UIViewControllerRepresentable {
                 output.metadataObjectTypes = [.qr]
                 // Beside another app an iPad gives no camera, but for some of them where this is asked for.
                 if #available(iOS 16, *), session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
+                // The session has chosen the picture by now, and what it takes in across decides the zoom.
+                let picture = camera.activeFormat
+                let zoom = Scanning.zoom(sharpFrom: camera.minimumFocusDistance, across: Double(picture.videoFieldOfView), most: picture.videoMaxZoomFactor)
+                if zoom > 1, (try? camera.lockForConfiguration()) != nil {
+                    camera.videoZoomFactor = zoom
+                    camera.unlockForConfiguration()
+                }
             }
             queue.async { [session] in session.startRunning() }
             // Only now is there something to be turned the way the device is held.

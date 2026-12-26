@@ -57,6 +57,8 @@ A screen draws what the controller has and decides nothing. So most of the app i
 
 **The connection** is Network.framework's WebSocket, over TLS 1.2 or later. It takes the certificate the pairing gave, by its SHA-256, and no other, and it sees that certificate anew at every connection. The helper is found by Bonjour, and an address that is not on a home network is not tried, whoever names it. The system asks the person once whether the app may use the home network, and [may refuse a look before that is answered](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy): the app then looks anew as soon as it is in hand again.
 
+**The camera** draws the QR code larger where its lens is sharp only from further off. The main camera of a large new iPhone is, from some 20 to 24 cm on, and there the code on a MacBook's display is small. `Scanning` works the zoom out from the lens, in the way of [Apple's sample](https://developer.apple.com/documentation/avfoundation/avcambarcode-detecting-barcodes-and-faces): about 2 for a lens that is sharp from 24 cm on, and none for one that is from 12 cm on.
+
 ## Build and test
 
 With Xcode 27.3, from the top of the repository:
@@ -92,7 +94,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the early morning of Dec 26, 2026.
 
-- **The tests pass,** 643 of them, in a debug build and in a release build.
+- **The tests pass,** 647 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
@@ -119,4 +121,5 @@ As of the early morning of Dec 26, 2026.
 - **A phone that folds,** the iPhone Duo: what is open stays open when it is opened out and closed. That was seen for pairing, Now Playing, the start page, the playlists, a playlist's tracks, Up Next, the star and Settings. Opened out and held sideways it has the library and Now Playing side by side.
 - **With the released helpers 0.3.10 and 0.3.11 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
-- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.
+- **Pictures made to look as such a camera sees RateCue's code** were read by two of Apple's readers at the Hi-Fi Mac, forty codes at each distance. On a MacBook's display they read 27 and 40 of them from 24 cm without a zoom, and 5 and 31 from 30 cm. With a zoom of 2 they read all of them from both. The figures for the lens were estimated.
+- **Not seen:** any of it on a device, and so not the camera and what its zoom does, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.
