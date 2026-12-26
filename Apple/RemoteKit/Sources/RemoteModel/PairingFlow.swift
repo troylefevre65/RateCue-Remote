@@ -217,8 +217,10 @@ public final class PairingFlow: ObservableObject {
 
     // MARK: Words
 
+    /// The way through RateCue's menu. Terminal knows the helper by no short name, and INSTALL.md has the whole command for a Mac
+    /// without RateCue.
     public static let step =
-        "On the Mac, run \"ratecue-remote-helper pair\". It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote."
+        "On the Mac, choose RateCue Remote in RateCue's menu, then \u{201C}Pair a Handset\u{2026}\u{201D}. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote."
     public static let confirmLink = "Pair only if you have just started this pairing at your own Mac."
     public static let compare = "The Mac shows a six-digit check number. If it is the number below, what answered is your Mac."
     static let noCamera = "The camera cannot be used. Type the code instead."
