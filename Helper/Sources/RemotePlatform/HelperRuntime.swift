@@ -74,6 +74,11 @@ public final class HelperRuntime: RemoteBackend {
         /// What reads Music's list of what comes next. Nil for a helper with no way to it, which says
         /// so when asked.
         public var upNext: (any UpNextReading)?
+        /// What reads the playing track's picture from Music's own Remote service, for a track of the
+        /// catalog whose cover Apple's search service does not give. Nil for a helper with no way to
+        /// it: such a track then has no picture. It may be the same object as `upNext`, since both
+        /// are asked on one queue.
+        public var playingPicture: (any PlayingPictureReading)?
         /// Makes what pairs the helper with Music, by which it becomes one of Music's remotes. Asked
         /// for it once, and what it made is opened each time. Nil for a helper with no way to it,
         /// which says so when asked.
@@ -146,8 +151,9 @@ public final class HelperRuntime: RemoteBackend {
     private let homeQueue = DispatchQueue(label: "org.ratecue.remote.home")
     /// The releases are asked for here, one request at a time, and wait for nothing else.
     private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
-    /// Music is asked here for what it has lined up, one request at a time. It is not asked through
-    /// its scripting, so this waits for nothing on the Music queue, and nothing there waits for it.
+    /// Music's own Remote service is asked here, one request at a time: for what Music has lined up,
+    /// and for the playing track's picture. Music is not asked through its scripting, so this waits
+    /// for nothing on the Music queue, and nothing there waits for it.
     private let upNextQueue = DispatchQueue(label: "org.ratecue.remote.upnext")
 
     // Owned by the server's queue.
@@ -560,14 +566,18 @@ public final class HelperRuntime: RemoteBackend {
         } catch {
             failure = .noAnswer("an error of the kind \(type(of: error))")
         }
-        let why = switch failure {
+        noteUpNext("What Music plays next was not to be had: \(Self.why(failure)).")
+        return Messages.failure(id: id, RemoteError(failure))
+    }
+
+    /// Why Music's own Remote service gave nothing, for the helper's log.
+    private static func why(_ failure: UpNextFailure) -> String {
+        switch failure {
         case .notInThisHelper: "this helper was started with no way to it"
         case .musicNotOpen: "Music is not open"
         case .notPaired: "Music does not know the helper as one of its remotes"
         case let .noAnswer(word): word
         }
-        noteUpNext("What Music plays next was not to be had: \(why).")
-        return Messages.failure(id: id, RemoteError(failure))
     }
 
     /// Writes a line about Music's list to the log, unless it is the line last written. It never
@@ -942,6 +952,10 @@ public final class HelperRuntime: RemoteBackend {
     ///
     /// A command that waits in the queue has its turn before Music is asked for any picture.
     ///
+    /// For a track of the catalog Music's scripting is not asked, since what it gives can be the
+    /// picture of the track before. Such a track has its cover from Apple, and where that is not to
+    /// be had, the picture Music's own Remote service gives, or none.
+    ///
     /// The client is told "There is no picture for that." whatever the reason. The helper's log has
     /// the reason, once for each track and reason, since a handset asks again while it has no picture.
     private func picture(
@@ -973,7 +987,7 @@ public final class HelperRuntime: RemoteBackend {
             }
             // A track of the catalog that this helper never looked up: it was put next before the
             // helper was started again, or it was chosen at the Mac. Apple's search service is
-            // asked for it by its words, once, and Music only when that finds no cover.
+            // asked for it by its words, once, and Music's Remote service when that finds no cover.
             if !lookedFor, self.isToBeLookedFor(track) {
                 self.searchQueue.async {
                     if let address = self.coverAddressByItsWords(for: track) {
@@ -1015,6 +1029,9 @@ public final class HelperRuntime: RemoteBackend {
                     throw self.noPicture(ref, "commands went before it for as long as a request is kept")
                 }
                 self.musicQueue.async { self.picture(ref, size: size, id: id, reply, since: since, lastAt: lastAt, lookedFor: lookedFor) }
+                return nil
+            case .ask where track.fromCatalog && self.parts.covers != nil:
+                self.upNextQueue.async { self.pictureFromMusicsRemoteService(of: track, ref, size: size, id: id, reply) }
                 return nil
             case .ask:
                 let answer: PictureTiming.Answer
@@ -1059,6 +1076,34 @@ public final class HelperRuntime: RemoteBackend {
                 if let before { return before }
                 throw self.noPicture(ref, "its track is about to end")
             }
+        }
+    }
+
+    /// Answers a request for the picture of `track`, which plays, with the one Music's own Remote
+    /// service gives. Nothing of it is kept: a handset asks a second and a third time in the track's
+    /// first seconds, and a picture that was wrong the first time is mended by that. On the queue
+    /// that service is asked on.
+    private func pictureFromMusicsRemoteService(of track: TrackInfo, _ ref: String, size: Int, id: Int, _ reply: @escaping (String) -> Void) {
+        let why: String
+        do {
+            guard let reader = parts.playingPicture else { throw UpNextFailure.notInThisHelper }
+            switch try reader.playingPicture(of: track) {
+            case let .picture(data):
+                if let jpeg = ArtworkScaler.jpeg(from: data, side: size) {
+                    reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                    return
+                }
+                why = "what came, \(data.count) bytes, could not be read as a picture"
+            case .none: why = "it has none"
+            case .otherTrack: why = "it was on another track as it was asked"
+            case let .failed(status): why = "it answered \(status)"
+            }
+        } catch {
+            why = Self.why(error as? UpNextFailure ?? .noAnswer("an error of the kind \(type(of: error))"))
+        }
+        musicQueue.async {
+            let reason = "Apple's search service gave no cover for it, and Music's Remote service no picture: \(why)"
+            reply(Messages.failure(id: id, self.noPicture(ref, reason)))
         }
     }
 
@@ -1687,11 +1732,12 @@ public final class HelperRuntime: RemoteBackend {
 
     /// The address of the cover of a playing track of the catalog, asked of Apple's search service
     /// by the track's title, artist and album, and where none of the songs is the track, by the
-    /// artist and the album. What is found is remembered, and so is a track for which nothing was
+    /// artist and the album. Where that gives no such album either, it is looked for in the list of
+    /// the artist's albums. What is found is remembered, and so is a track for which nothing was
     /// found, which is then not asked for again. Nil when there is none, when the service did not
-    /// answer, and when too many searches were made a moment ago: Music's own picture is then
-    /// given, as before. Each question counts among the searches the helper is allowed in a
-    /// minute. On the search queue.
+    /// answer, and when too many searches were made a moment ago: Music's own Remote service is then
+    /// asked for the picture. Each question counts among the searches the helper is allowed in a
+    /// minute, and there are four at most. On the search queue.
     private func coverAddressByItsWords(for track: TrackInfo) -> String? {
         // A request that waited its turn behind another for the same track finds its answer here.
         if let known = coverAddress(for: track) { return known }
@@ -1712,27 +1758,47 @@ public final class HelperRuntime: RemoteBackend {
             if let text = PlayingTrackSearch.albumText(for: track) {
                 try admit(ProcessInfo.processInfo.systemUptime)
                 let albums = try parts.catalog.albums(matching: text, limit: 25)
-                given = "\(songs.count) songs and \(albums.count) albums, and none is the track or its album"
                 if let album = PlayingTrackSearch.album(of: track, among: albums), let address = album.artworkURL,
                    keepCover(of: track, albumID: album.albumID, address: address) {
                     log("The cover of \(name) was found by its album's words, at Apple's search service.")
                     return address
                 }
+                let itsArtists = try albumsOfItsArtist(track)
+                if let album = PlayingTrackSearch.album(of: track, among: itsArtists), let address = album.artworkURL,
+                   keepCover(of: track, albumID: album.albumID, address: address) {
+                    log("The cover of \(name) was found among its artist's albums, at Apple's search service.")
+                    return address
+                }
+                given = "\(songs.count) songs, \(albums.count) albums and \(itsArtists.count) albums of its artist, and none is the track or its album"
             }
             coverLock.lock()
             notFoundByTheirWords.append(KnownCovers.key(title: track.title, album: track.album))
             if notFoundByTheirWords.count > Self.notFoundKept { notFoundByTheirWords.removeFirst() }
             coverLock.unlock()
-            log("No cover was found for \(name) by its words: Apple's search service gave \(given). Music's own picture is given for it.")
+            log("No cover was found for \(name) by its words: Apple's search service gave \(given). Music's Remote service is asked for its picture.")
             return nil
         } catch {
             let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not answer"
             // Once for each reason in a row: a handset asks for a picture again while it has none.
             if why != lastNotLookedFor {
                 lastNotLookedFor = why
-                log("The cover of \(name) was not looked for by its words: \(why). Music's own picture is given for it.")
+                log("The cover of \(name) was not looked for by its words: \(why). Music's Remote service is asked for its picture.")
             }
             return nil
+        }
+    }
+
+    /// The albums Apple's search service lists for the artist of a playing track, 200 at most. None
+    /// when it has no artist of that name. On the search queue.
+    private func albumsOfItsArtist(_ track: TrackInfo) throws -> [CatalogAlbumSummary] {
+        try admit(ProcessInfo.processInfo.systemUptime)
+        let found = try parts.catalog.artists(matching: String(track.artist.prefix(PlayingTrackSearch.longestText)), limit: 25)
+        guard let artist = PlayingTrackSearch.artist(of: track, among: found) else { return [] }
+        switch albums(ofArtist: artist.artistID) {
+        case let .success(list): return list.albums
+        // The search gave an artist the service has no list for.
+        case let .failure(error) where error.code == .badRequest: return []
+        case let .failure(error): throw error
         }
     }
 

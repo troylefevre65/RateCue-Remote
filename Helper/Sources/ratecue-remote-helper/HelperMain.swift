@@ -184,7 +184,12 @@ enum HelperMain {
         // queue, so Music's own Remote service is asked for it, on this Mac's loopback. Until the
         // helper is paired with Music there is no key for that, and nothing is asked.
         var musics = MusicProcessFollower()
-        parts.upNext = MusicsRemoteService(ways: .init(process: { MusicApp.process(&musics) }))
+        let musicsRemoteService = MusicsRemoteService(ways: .init(process: { MusicApp.process(&musics) }))
+        parts.upNext = musicsRemoteService
+        // The same service has the picture of the track that plays. It is asked where Apple's search
+        // service has no cover for a track of the catalog, for which Music's scripting can give the
+        // picture of the track before.
+        parts.playingPicture = musicsRemoteService
         parts.musicPairing = { try MusicRemotePairing() }
         // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
         // list of releases when a remote or this Mac asks, and never by a clock.
