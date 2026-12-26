@@ -152,7 +152,7 @@ final class LoopbackProgram: @unchecked Sendable {
     @Test func theServiceIsFoundOnceAndOneSessionServesEveryAsking() throws {
         let ends = Ends()
         ends.music.set {
-            $0.parts = [("curr", 0, 1), ("next", 1, 1)]
+            $0.parts = [("curr", 0, 1), ("manu", 1, 1)]
             $0.tracks.append((1, "So What", "Miles Davis", "Kind of Blue"))
         }
         #expect(try ends.service.upNext().lines.map(\.title) == ["So What"])

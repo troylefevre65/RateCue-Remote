@@ -139,7 +139,7 @@ extension UpNext {
             let duration = fields["astm"]?.number.flatMap { $0 > 0 ? Double($0) / 1_000 : nil }
             placed.append((place, Line(
                 title: fields["ceQn"]?.text ?? "", artist: fields["ceQr"]?.text ?? "", album: fields["ceQa"]?.text ?? "", duration: duration,
-                putNext: kind == Part.next, autoplay: kind == Part.auto
+                putNext: kind == Part.byHand, autoplay: kind == Part.pickedByMusic
             )))
         }
         placed.sort { $0.place < $1.place }
@@ -148,9 +148,13 @@ extension UpNext {
     }
 
     /// One part of Music's queue: a run of places, and what put the tracks there.
+    ///
+    /// Music 1.7.3 has six names for them in its program file: `hist` and `hiss` for what was played,
+    /// `curr` for what plays, `manu` for what somebody put there by itself, `main` for what follows in
+    /// what was chosen, and `auto` for what Music picks. They play in this order.
     private struct Part {
-        static let next = "next"
-        static let auto = "auto"
+        static let byHand = "manu"
+        static let pickedByMusic = "auto"
 
         let kind: String
         let first: Int64
