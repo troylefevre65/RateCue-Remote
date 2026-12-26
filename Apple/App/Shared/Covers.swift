@@ -23,12 +23,13 @@ struct CoverView: View {
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: side / 12, style: .continuous))
         .accessibilityHidden(true)
-        .onAppear(perform: show)
-        .onChange(of: name) { _ in show() }
+        .onAppear { show(name) }
+        // What is written here is run as it was before the change, and still has the name from then. The new one is handed in.
+        .onChange(of: name) { show($0) }
         .onDisappear { controller.covers.leave(slot) }
     }
 
-    private func show() {
+    private func show(_ name: String?) {
         // A list's line has one size on every device, so that its covers are asked for once. A larger place asks for
         // what it draws.
         let drawn = Int(side * scale)
