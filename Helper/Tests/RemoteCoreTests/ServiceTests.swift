@@ -1063,6 +1063,20 @@ import Testing
         #expect(limiter.admit(at: 60.1) == 1)
     }
 
+    @Test func aSearchThatCanBeDoneWithoutLeavesRoomForTheOthers() {
+        var limiter = SearchLimiter()
+        for second in 0..<12 { #expect(limiter.admit(at: Double(second), leaving: 8) == nil) }
+        // Twelve have gone out. One more of that kind waits for the first to be a minute old, and
+        // the eight that were left go out.
+        #expect(limiter.admit(at: 12, leaving: 8) == 48)
+        for second in 12..<20 { #expect(limiter.admit(at: Double(second)) == nil) }
+        #expect(limiter.admit(at: 20) == 40)
+        // With all twenty gone it waits until eleven are left, which is when the ninth is that old.
+        #expect(limiter.admit(at: 20, leaving: 8) == 48)
+        #expect(limiter.admit(at: 67.9, leaving: 8) == 1)
+        #expect(limiter.admit(at: 68, leaving: 8) == nil)
+    }
+
     @Test func anAnswerIsKeptForFiveMinutes() {
         var answers = RecentAnswers<[Int]>(capacity: 2, lifetime: 300)
         answers.keep([1], for: "a", at: 0)
