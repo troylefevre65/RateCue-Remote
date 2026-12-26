@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -13,6 +14,7 @@ import android.text.style.RelativeSizeSpan
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -218,6 +220,7 @@ class PairActivity : Activity(), Controller.Watcher {
         asked = question
     }
 
+
     /** The pairing link in `text`, when it is one and names an address on the home network. Says why when it is not. */
     private fun usable(text: String): PairingLink? {
         val link = PairingLink.parse(text)
@@ -236,6 +239,7 @@ class PairActivity : Activity(), Controller.Watcher {
         super.onStart()
         controller.watch(this)
         controller.shown()
+        controller.helpersListed(true)
         changed()
         if (looking && scanner == null) scan()
     }
@@ -249,6 +253,7 @@ class PairActivity : Activity(), Controller.Watcher {
             show(choose)
         }
         controller.unwatch(this)
+        controller.helpersListed(false)
         controller.hidden()
     }
 
@@ -387,6 +392,8 @@ class PairActivity : Activity(), Controller.Watcher {
             keep(Vault.Pairing(result.helper, certificate, to.host, to.port, result.token, made.called, result.handset))
             return
         }
+        // The helper has taken the code, so it pairs nobody any more, whatever comes of this.
+        code.text = null
         // By a typed code the connection took whatever certificate it was shown.
         if (shown == null) {
             goBack(getString(R.string.pair_no_certificate))
@@ -422,8 +429,14 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun show(panel: View, name: CharSequence = getText(R.string.pair_title)) {
         asked = null
         if (panel.visibility == View.VISIBLE) return
+        // The fields are on the first alone, and a keyboard that stayed would lie over the answers to a question.
+        if (panel !== choose) hideKeyboard()
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE
         page.becomes(name)
+    }
+
+    private fun hideKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(page.windowToken, 0)
     }
 
     /** Back to the two ways to pair, with why. A screen reader has that as the name of the page, and not from its own line as well. */

@@ -57,6 +57,7 @@ import org.ratecue.remote.core.UpNextLine
 import org.ratecue.remote.core.UpNextListing
 import org.ratecue.remote.core.UpNextPart
 import org.ratecue.remote.core.UpNextWatch
+import org.ratecue.remote.core.WayOut
 import org.ratecue.remote.core.Whereabouts
 import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
@@ -182,8 +183,9 @@ class Controller(private val context: Context) : Session.Listener {
     val timer = MainTimer()
     val options = Options(context)
     private val vault = Vault(context)
-    private val finder = Finder(context, ::helpersChanged)
+    private val finder = Finder.of(context, timer, ::helpersChanged)
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val wayOut = WayOut(timer)
 
     /** The helper this handset is paired with. Null when it is paired with none. */
     var pairing: Vault.Pairing? = vault.read()
@@ -193,7 +195,7 @@ class Controller(private val context: Context) : Session.Listener {
     val pairingUnreadable: Boolean get() = vault.unreadable
 
     private var whereabouts: Whereabouts? = pairing?.let { Whereabouts(it.certificate, it.host, it.port) }
-    private val line = HelperLine(::endpoint, timer::post)
+    private val line = HelperLine(::endpoint, timer::post, ::unreachable)
     /** The covers of a list's lines, which the helper names and gives by name. The screens that show lists put them in. */
     val covers = Covers(context, timer, { link is Link.Connected }, ::askForCover).also { it.of(pairing?.certificate?.hex) }
 
@@ -223,7 +225,7 @@ class Controller(private val context: Context) : Session.Listener {
         private set
 
     /** The helpers Bonjour shows on this network now. */
-    val helpers: Collection<Sighting> get() = finder.seen.values
+    val helpers: Collection<Sighting> get() = finder.seen
 
     private val watchers = ArrayList<Watcher>()
     private var onShow = 0
@@ -524,9 +526,29 @@ class Controller(private val context: Context) : Session.Listener {
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             // The Wi-Fi is back: look for the helper now, and not when the next try comes due.
-            timer.post { session.tryNow() }
+            timer.post {
+                wayOut.anew()
+                finder.networkCame()
+                session.tryNow()
+            }
         }
     }
+
+    /** True while the screen that lists the helpers is on show. */
+    private var listing = false
+
+    /** That screen has come on show, or has gone. While it is there helpers are looked for with a connection too. */
+    fun helpersListed(on: Boolean) {
+        listing = on
+        mindTheFinder()
+    }
+
+    private fun mindTheFinder() {
+        if (running) finder.wanted(listing || link !is Link.Connected)
+    }
+
+    /** What to say of a connection that failed where the reason is this device's own network. */
+    private fun unreachable(stayed: Boolean): String? = wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true)
 
     fun watch(watcher: Watcher) {
         watchers.add(watcher)
@@ -1690,7 +1712,7 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** A connection of its own for a pairing, which never shares the session's. */
-    fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post)
+    fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post, ::unreachable)
 
     private fun ask(request: Request, answered: (taken: Boolean) -> Unit = {}) {
         commandAt = timer.tick()
@@ -1718,7 +1740,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     private fun endpoint(): Endpoint? {
         val paired = pairing ?: return null
-        val place = whereabouts?.next(finder.seen.values)
+        val place = whereabouts?.next(finder.seen)
         if (whereabouts?.worthLookingAnew == true) {
             // In its turn, and not from within the try: what is found has the session try at once.
             timer.post {
@@ -1739,7 +1761,9 @@ class Controller(private val context: Context) : Session.Listener {
     override fun linkChanged(link: Link) {
         this.link = link
         note { "link: ${link::class.simpleName}" }
+        mindTheFinder()
         if (link is Link.Connected) {
+            wayOut.anew()
             note {
                 val from = BuildConfig.COMMIT.ifEmpty { "a commit not known" } + if (BuildConfig.COMMIT_CHANGED) ", with changes since" else ""
                 "link: this app is ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), built from $from"

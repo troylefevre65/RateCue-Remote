@@ -33,11 +33,14 @@ data class Endpoint(val host: String, val port: Int, val certificate: Fingerprin
  *
  * `endpoint` is asked at every new connection, so that a helper whose address has changed is found
  * where it is now. `onSession` runs its argument on the session's thread: the connection's own
- * threads never call the session.
+ * threads never call the session. `unreachable` is told there of every connection that failed: true
+ * where the system had no way to send anything, so that nothing left this device. What it gives is
+ * said in place of "The helper cannot be reached."
  */
 class HelperLine(
     private val endpoint: () -> Endpoint?,
     private val onSession: (() -> Unit) -> Unit,
+    private val unreachable: (stayed: Boolean) -> String? = { null },
 ) : Line {
     private var shared: OkHttpClient? = null
     private var client: OkHttpClient? = null
@@ -87,7 +90,11 @@ class HelperLine(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val why = words(t, response)
-                onSession { events.closed(why) }
+                val stayed = response == null && staysHere(t)
+                onSession {
+                    val better = unreachable(stayed)
+                    events.closed(if (why == CANNOT_BE_REACHED && better != null) better else why)
+                }
             }
         })
     }
@@ -153,14 +160,17 @@ class HelperLine(
         /** Why a connection failed, in words for the screen. */
         internal fun words(failure: Throwable, response: Response?): String {
             if (response != null) return REFUSED_THE_CONNECTION
-            var cause: Throwable? = failure
-            var depth = 0
-            while (cause != null && depth < 8) {
-                if (cause.message == HelperTrust.NOT_THE_HELPER) return NOT_THE_PAIRED_HELPER
-                cause = cause.cause
-                depth += 1
-            }
+            if (causes(failure).any { it.message == HelperTrust.NOT_THE_HELPER }) return NOT_THE_PAIRED_HELPER
             return if (failure is SSLException) NOT_SECURE else CANNOT_BE_REACHED
         }
+
+        /**
+         * True where the system had no way to send anything to that address, so that nothing left
+         * this device. The system's own words are all there is to know it by: ENETUNREACH.
+         */
+        internal fun staysHere(failure: Throwable): Boolean =
+            causes(failure).any { it.message?.contains("Network is unreachable", ignoreCase = true) == true }
+
+        private fun causes(failure: Throwable): Sequence<Throwable> = generateSequence(failure) { it.cause }.take(8)
     }
 }

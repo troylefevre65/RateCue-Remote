@@ -136,10 +136,12 @@
     <string name="pair_confirm_link_title">Pair with this helper?</string>
     <string name="pair_confirm_link">A pairing link was opened. It names the helper at %1$s, port %2$d. Pair only if you have just started this pairing at your own Mac.</string>
     <string name="pair_check_title">Compare the check number</string>
-    <string name="pair_check_text">The Mac shows a six-digit check number. If it is the number below, what answered is your Mac.</string>
+    <!-- RateCue up to 0.10.1 has the used code there too, larger than the check number, and both have six digits. The code itself is
+         not in this question: whoever found it in both places could take it for the number that is the same. -->
+    <string name="pair_check_text">The Mac shows a six-digit check number, which is not the code you typed. If it is the number below, what answered is your Mac.</string>
     <string name="pair_check_same">It is the same</string>
     <string name="pair_check_differs">It is different</string>
-    <string name="pair_check_failed">The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a remote you did not mean to pair, remove it there.</string>
+    <string name="pair_check_failed">The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a new remote, remove it there. The code is used up: to try again, start a new pairing at the Mac.</string>
     <string name="pair_code_needed">The code has six digits.</string>
     <string name="pair_pick_helper">Choose a helper, or give its address.</string>
     <string name="pair_address_needed">Give an address on the home network, in numbers, and its port.</string>

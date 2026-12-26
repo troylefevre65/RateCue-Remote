@@ -3,8 +3,7 @@ package org.ratecue.remote.core
 
 /**
  * A helper that Bonjour found on the network. `id` is what it advertises as its `id`, the first 16
- * hexadecimal digits of its certificate's SHA-256. It is null when the phone's Android does not
- * pass the advertisement's text on, as some old versions do not.
+ * hexadecimal digits of its certificate's SHA-256. It is null where that did not come with the rest.
  */
 data class Sighting(val name: String, val host: String, val port: Int, val id: String?)
 
@@ -16,10 +15,9 @@ data class Sighting(val name: String, val host: String, val port: Int, val id: S
  * Nothing here decides whether what answers is the helper. The connection does, by the whole
  * certificate. A wrong place costs one failed try and no more.
  *
- * Bonjour tells of a helper once, and its address is asked for then. A Mac that has another address
- * since goes on being seen, at the old one, for as long as the app is on show, and on a tablet left
- * on its stand that is for days. So [worthLookingAnew] says when enough tries in a row have reached
- * nobody that the network is worth asking again.
+ * A Mac that has another address may go on being seen at the old one, for as long as the app is on
+ * show, and on a tablet left on its stand that is for days. So [worthLookingAnew] says when enough
+ * tries in a row have reached nobody that the network is worth asking again.
  */
 class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: Int) {
     data class Place(val host: String, val port: Int)
