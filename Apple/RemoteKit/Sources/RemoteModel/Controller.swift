@@ -16,12 +16,14 @@ public struct Surroundings {
     public var caches: URL
     /// The app's version and build, which the helper is told at hello: `0.1.0 (1)`.
     public var app: String
+    /// The screen's shorter side in pixels. The first picture is asked for in this size, before Now Playing has been laid out.
+    public var screen: Int
     /// The time of day in milliseconds, for what is kept from one start of the app to the next.
     public var today: () -> Int
 
     public init(
         clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, store: any PairingStore, caches: URL,
-        app: String, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
+        app: String, screen: Int, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
     ) {
         self.clock = clock
         self.line = line
@@ -29,15 +31,17 @@ public struct Surroundings {
         self.store = store
         self.caches = caches
         self.app = app
+        self.screen = screen
         self.today = today
     }
 
     /// The device itself.
-    public static func device(app: String) -> Surroundings {
+    public static func device(app: String, screen: Int) -> Surroundings {
         let clock = MainClock()
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("RateCueRemote")
         return Surroundings(
-            clock: clock, line: { HelperLine(clock: clock, endpoint: $0) }, finder: Finder(clock: clock), store: Vault(), caches: caches, app: app
+            clock: clock, line: { HelperLine(clock: clock, endpoint: $0) }, finder: Finder(clock: clock), store: Vault(), caches: caches, app: app,
+            screen: screen
         )
     }
 }

@@ -43,7 +43,7 @@ struct PairScreen: View {
         .onDisappear { flow.cancel() }
         .onChange(of: flow.stage) { if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } } }
         // A pairing left half made is not finished behind the listener's back.
-        .onChange(of: phase) { if $0 == .background { flow.cancel() } }
+        .onChange(of: phase) { if $0 == .background { flow.hidden() } }
     }
 
     private var choosing: some View {

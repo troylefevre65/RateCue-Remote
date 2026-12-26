@@ -146,7 +146,8 @@ public final class Covers {
     }
 
     private func want(_ of: CoverWatch.Of) {
-        guard waiting[of] != nil, connected() else { return }
+        // A place may have gone without a word, and then waits for nothing.
+        guard waiting[of]?.contains(where: { $0.slot?.of == of }) == true, connected() else { return }
         _ = watch.want(of)
     }
 

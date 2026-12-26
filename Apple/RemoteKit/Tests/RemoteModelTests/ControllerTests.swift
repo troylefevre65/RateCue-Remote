@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import CoreGraphics
 import Foundation
-import ImageIO
-import RemoteTestSupport
 import Testing
-import UniformTypeIdentifiers
 @testable import RemoteModel
 @testable import RemoteRules
 
@@ -35,6 +31,19 @@ final class HandDevice {
         func forget() { pairing = nil }
     }
 
+    /// A connection that a test speaks for, and that says which certificate it was shown, as the device's own does.
+    private final class Showing: Line, CertificateShowing {
+        let line = HandLine()
+        private let shows: () -> Fingerprint?
+        var shown: Fingerprint? { shows() }
+
+        init(_ shows: @escaping () -> Fingerprint?) { self.shows = shows }
+
+        func open(_ heard: @escaping (LineEvent) -> Void) { line.open(heard) }
+        func send(_ text: String) -> Bool { line.send(text) }
+        func close() { line.close() }
+    }
+
     let clock = HandClock()
     let finding = Finding()
     let store = Store()
@@ -42,6 +51,8 @@ final class HandDevice {
     private(set) var lines: [HandLine] = []
     /// Where each asks to go.
     private(set) var endpoints: [() -> Endpoint?] = []
+    /// The certificate that every connection is shown.
+    var shows: Fingerprint? = HandDevice.certificate
     var today = 1_800_000_000_000
     let caches = FileManager.default.temporaryDirectory.appendingPathComponent("remotekit-tests-\(UUID().uuidString)")
 
@@ -58,47 +69,155 @@ final class HandDevice {
         Surroundings(
             clock: clock,
             line: { [unowned self] endpoint in
-                let line = HandLine()
-                lines.append(line)
+                let line = Showing { [unowned self] in shows }
+                lines.append(line.line)
                 endpoints.append(endpoint)
                 return line
             },
-            finder: finding, store: store, caches: caches, app: "0.1.0 (1)", today: { [unowned self] in today }
+            finder: finding, store: store, caches: caches, app: "0.1.0 (1)", screen: 600, today: { [unowned self] in today }
         )
     }
 }
 
 @MainActor @Suite struct ControllerTests {
-    private let device = HandDevice()
-    private let controller: Controller
-    private let replies: [String: JSONObject]
+    private let remote = HandRemote()
+    private var controller: Controller { remote.controller }
+    private var line: HandLine { remote.line }
+    private var device: HandDevice { remote.device }
 
-    init() throws {
-        controller = Controller(device.surroundings)
-        replies = try Fixtures.read("replies.json")
-    }
-
-    private var line: HandLine { device.lines[0] }
-
-    /// Plays the helper's part up to a good hello.
-    private func connect() throws {
-        controller.shown()
-        line.hear(.opened)
-        let hello = try #require(replies["hello"])
-        line.hear(hello.merging(["id": .whole(line.lastID)]) { $1 })
-    }
+    /// Where the session goes when it next opens its connection.
+    private func goes() -> Endpoint? { device.endpoints[0]() }
 
     @Test func itConnectsWhileItIsOnShowAndLetsGoWhenItIsNot() throws {
         #expect(controller.link == .idle)
         #expect(!device.finding.looking)
-        try connect()
+        remote.connect()
         #expect(controller.link.isConnected)
         #expect(device.finding.looking)
-        #expect(controller.state != nil)
+        #expect(controller.state?.track?.title == "First Song")
         controller.hidden()
         #expect(controller.link == .idle)
         #expect(controller.state == nil, "An old state is never shown as the present one.")
         #expect(!device.finding.looking)
         #expect(line.closed > 0)
+        remote.pass(60_000)
+        #expect(line.opened == 1, "Out of sight it does not look for the helper.")
+        remote.connect()
+        #expect(line.opened == 2)
+        #expect(controller.state != nil)
+    }
+
+    @Test func itSaysHelloWithTheTokenAndTheAppsVersion() {
+        controller.shown()
+        #expect(controller.link == .looking(failures: 0, why: nil))
+        line.hear(.opened)
+        #expect(line.last["type"] == "hello")
+        #expect(line.last["token"] == "the token")
+        #expect(line.last["app"] == "0.1.0 (1)")
+    }
+
+    @Test func comingOnShowTwiceConnectsOnce() {
+        remote.connect()
+        controller.shown()
+        #expect(line.opened == 1)
+        #expect(controller.link.isConnected)
+    }
+
+    @Test func withNoPairingItShowsTheHelpersAndConnectsToNone() {
+        let remote = HandRemote(HandDevice(paired: false))
+        remote.controller.shown()
+        #expect(remote.device.finding.looking)
+        remote.device.finding.show(Sighting(name: "A Mac", host: "192.168.1.20", port: 47_826, id: nil))
+        #expect(remote.told > 0)
+        #expect(remote.controller.helpers.map(\.name) == ["A Mac"])
+        #expect(remote.controller.link == .idle)
+        #expect(remote.line.opened == 0)
+    }
+
+    /// The system may start the app before the device was first unlocked.
+    @Test func aPairingThatCouldNotBeReadAtTheStartIsReadWhenTheAppComesOnShow() {
+        let remote = HandRemote(HandDevice(paired: false))
+        #expect(remote.controller.pairing == nil)
+        remote.device.store.pairing = HandDevice.pairing
+        remote.connect()
+        #expect(remote.controller.pairing == HandDevice.pairing)
+        #expect(remote.controller.link.isConnected)
+    }
+
+    @Test func aLostConnectionTakesTheStateOffTheScreenAndIsMadeAgain() {
+        remote.connect()
+        let before = remote.told
+        line.hear(.closed("The helper cannot be reached."))
+        #expect(remote.told > before)
+        #expect(controller.link == .looking(failures: 1, why: "The helper cannot be reached."))
+        #expect(controller.state == nil)
+        #expect(controller.position == nil)
+        remote.pass(499)
+        #expect(line.opened == 1)
+        remote.pass(1)
+        #expect(line.opened == 2)
+        remote.greet(.second)
+        #expect(controller.link.isConnected)
+        #expect(controller.state?.track?.title == "Second Song")
+    }
+
+    @Test func aHelperThatAppearsIsTriedAtOnce() {
+        remote.connect()
+        remote.lose()
+        device.finding.show(Sighting(name: "A Mac", host: "192.168.1.30", port: 47_826, id: HandDevice.certificate.id))
+        #expect(line.opened == 2, "Nobody waits for the next try once the helper is there.")
+    }
+
+    @Test func whereNobodyIsReachedTheHelperIsLookedForAnewAtEveryEighthTry() {
+        let remote = HandRemote()
+        remote.controller.shown()
+        // The connection asks where to go at each try.
+        let asks = remote.device.endpoints[0]
+        for _ in 1...7 { _ = asks() }
+        remote.pass(0)
+        #expect(remote.device.finding.looksAnew == 0)
+        _ = asks()
+        #expect(remote.device.finding.looksAnew == 0, "Not from within the try.")
+        remote.pass(0)
+        #expect(remote.device.finding.looksAnew == 1)
+    }
+
+    @Test func theAddressThatAnsweredIsKeptForTheNextTime() {
+        controller.shown()
+        device.finding.show(Sighting(name: "A Mac", host: "192.168.1.30", port: 47_900, id: HandDevice.certificate.id))
+        #expect(goes() == Endpoint(host: "192.168.1.30", port: 47_900, certificate: HandDevice.certificate))
+        #expect(controller.address == "192.168.1.30:47900")
+        #expect(device.store.pairing?.host == "192.168.1.20", "Until it has answered, it is only a place to try.")
+        remote.greet()
+        #expect(controller.pairing?.host == "192.168.1.30")
+        #expect(controller.pairing?.port == 47_900)
+        #expect(device.store.pairing == controller.pairing)
+    }
+
+    @Test func anotherHelpersAddressIsNotTried() {
+        controller.shown()
+        device.finding.show(Sighting(name: "Another Mac", host: "192.168.1.30", port: 47_826, id: "0123456789abcdef"))
+        #expect(goes()?.host == "192.168.1.20")
+        #expect(goes()?.host == "192.168.1.20")
+    }
+
+    @Test func aRemoteThatWasRemovedAtTheMacDoesNotTryAgain() {
+        remote.connect()
+        line.hear(["type": "bye", "reason": "removed"])
+        #expect(controller.link == .removed)
+        #expect(controller.state == nil)
+        remote.pass(60_000)
+        #expect(line.opened == 1)
+        #expect(controller.pairing != nil, "Settings still says which helper it was.")
+    }
+
+    @Test func thePlaceInTheTrackGoesOnWhileMusicPlays() throws {
+        controller.shown()
+        line.hear(.opened)
+        let hello = try #require(try Fixtures.read("replies.json")["hello"])
+        line.hear(hello.merging(["id": .whole(line.lastID)]) { $1 })
+        #expect(controller.position == 12.5)
+        remote.pass(2_000)
+        #expect(controller.position == 14.5)
     }
 }

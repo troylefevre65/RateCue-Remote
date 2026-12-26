@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Testing
+@testable import RemoteModel
+@testable import RemoteRules
+
+/// What the listener has the helper do with the track that plays, and what the screen says of it: the transport, the star,
+/// Add to playlist, and the check for updates.
+@MainActor @Suite struct SayingTests {
+    private let remote = HandRemote()
+    private var controller: Controller { remote.controller }
+
+    private let first = Entry.read(Listed.playlist("The First Playlist", "A1", takes: true))
+
+    // MARK: The transport
+
+    @Test func eachControlAsksForWhatItSays() throws {
+        remote.connect()
+        controller.transport(.playpause)
+        controller.seek(to: 61.5)
+        #expect(remote.asked("transport").map { $0["action"] } == ["playpause", "seek"])
+        #expect(remote.asked("transport").last?["position"] == 61.5)
+        controller.fullVolume()
+        #expect(remote.asked("musicVolume").map { $0["percent"] } == [100])
+        controller.shuffle(true)
+        #expect(remote.asked("shuffle").map { $0["on"] } == [true])
+        controller.repeats(.one)
+        #expect(remote.asked("repeat").map { $0["mode"] } == ["one"])
+        #expect(controller.said == nil)
+    }
+
+    @Test func aPlaceThatIsNoNumberIsNotAskedFor() {
+        remote.connect()
+        controller.seek(to: .nan)
+        controller.seek(to: .infinity)
+        controller.seek(to: -1)
+        #expect(remote.asked("transport").isEmpty)
+        controller.seek(to: 0)
+        #expect(remote.asked("transport").count == 1)
+    }
+
+    @Test func aRefusalIsSaidForSevenSeconds() {
+        remote.connect()
+        controller.transport(.next)
+        remote.refuse("transport", Errors.musicRefused, "Music did not take the command.")
+        #expect(controller.said == "Music did not take the command.")
+        #expect(!controller.saidDone)
+        remote.pass(6_999)
+        #expect(controller.said != nil)
+        let before = remote.told
+        remote.pass(1)
+        #expect(controller.said == nil)
+        #expect(remote.told > before, "The screen is told that the words go.")
+    }
+
+    @Test func aSecondRefusalHasItsOwnSevenSeconds() {
+        remote.connect()
+        controller.transport(.next)
+        remote.refuse("transport", Errors.musicRefused, "The first words.")
+        remote.pass(5_000)
+        controller.fullVolume()
+        remote.refuse("musicVolume", Errors.volumeLocked, "The second words.")
+        remote.pass(6_999)
+        #expect(controller.said == "The second words.")
+        remote.pass(1)
+        #expect(controller.said == nil)
+    }
+
+    @Test func whatTheHelperDoesIsNotSaid() {
+        remote.connect()
+        controller.transport(.pause)
+        remote.answer("transport")
+        #expect(controller.said == nil)
+    }
+
+    @Test func aCommandWithNoAnswerIsSaidToHaveNone() {
+        remote.connect()
+        controller.transport(.play)
+        remote.pass(13_000)
+        #expect(controller.said == "The helper did not answer.")
+    }
+
+    /// The line that says so is on the screen already.
+    @Test func withNoConnectionNothingIsSaidOfACommand() {
+        controller.transport(.play)
+        #expect(controller.said == nil)
+        remote.connect()
+        controller.transport(.play)
+        remote.lose()
+        #expect(controller.said == nil)
+    }
+
+    // MARK: The star
+
+    @Test func theStarStaysClosedUntilTheStateHasTheMark() {
+        remote.connect()
+        #expect(!controller.starAsked)
+        controller.favorite(true)
+        #expect(controller.starAsked)
+        controller.favorite(true)
+        #expect(remote.asked("favorite").map { [$0["ref"], $0["on"]] } == [["track-1", true]], "A second tap makes no second edit.")
+        remote.answer("favorite")
+        #expect(controller.starAsked, "The answer comes before Music has made the mark.")
+        controller.favorite(true)
+        #expect(remote.asked("favorite").isEmpty)
+        remote.tell(Playing(favorite: true))
+        #expect(!controller.starAsked)
+        controller.favorite(false)
+        #expect(remote.asked("favorite").map { $0["on"] } == [false])
+    }
+
+    @Test func aMarkThatDoesNotComeOpensTheStarAfterTenSeconds() {
+        remote.connect()
+        controller.favorite(true)
+        remote.answer("favorite")
+        remote.pass(9_999)
+        #expect(controller.starAsked)
+        let before = remote.told
+        remote.pass(1)
+        #expect(!controller.starAsked)
+        #expect(remote.told > before)
+    }
+
+    @Test func anotherTrackHasItsStarOpen() {
+        remote.connect()
+        controller.favorite(true)
+        remote.answer("favorite")
+        remote.tell(.second)
+        #expect(!controller.starAsked)
+    }
+
+    @Test func aStarThatIsRefusedSaysWhyAndIsOpenAgain() {
+        remote.connect()
+        controller.favorite(true)
+        remote.refuse("favorite", Errors.wrongTrack, "Music has gone on to another track.")
+        #expect(controller.said == "Music has gone on to another track.")
+        #expect(!controller.starAsked)
+    }
+
+    @Test func aHelperWithoutTheStarIsSaidInPlainWords() {
+        remote.connect()
+        controller.favorite(true)
+        remote.doesNotKnow("favorite")
+        #expect(controller.said == "The helper on the Mac does not have the star. Nothing was changed.")
+    }
+
+    @Test func aStarWithNoAnswerSaysThatTheMarkIsAsItWasRead() {
+        remote.connect()
+        controller.favorite(true)
+        remote.pass(13_000)
+        #expect(controller.said == "The helper did not answer. The star is as the helper last read it.")
+        #expect(!controller.starAsked)
+    }
+
+    @Test func aTrackThatNamesNoPictureHasNoStarToTap() {
+        remote.connect(Playing(picture: nil))
+        controller.favorite(true)
+        #expect(remote.asked("favorite").isEmpty)
+        #expect(!controller.starAsked)
+    }
+
+    @Test func aStarIsNotWaitedForOnceTheConnectionIsLost() {
+        remote.connect()
+        controller.favorite(true)
+        remote.answer("favorite")
+        remote.reconnect()
+        #expect(!controller.starAsked)
+        #expect(controller.said == nil)
+    }
+
+    // MARK: Add to playlist
+
+    @Test func thePlaylistsOfferedAreThoseThatTakeATrack() {
+        remote.connect()
+        #expect(controller.takers == nil)
+        controller.accessoriesShown()
+        let playlists = [Listed.playlist("The First Playlist", takes: true), Listed.playlist("Filled by Rules", "A2")]
+        remote.answer("playlists", ["playlists": .list(playlists.map(JSON.object))])
+        #expect(controller.takers?.map(\.title) == ["The First Playlist"])
+        #expect(controller.playlists?.count == 2)
+    }
+
+    @Test func anAddedTrackIsSaidToBeAddedAndThePlaylistsAreReadAgain() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        #expect(controller.addAsked)
+        controller.add("track-1", to: first)
+        #expect(remote.asked("addToPlaylist").count == 1, "No other is chosen until the first is answered.")
+        #expect(remote.asked("addToPlaylist").first?["ref"] == "track-1")
+        #expect(remote.asked("addToPlaylist").first?["playlist"] == ["source": "playlist", "playlistId": "A1"])
+        #expect(remote.asked("playlists").isEmpty)
+        remote.answer("addToPlaylist")
+        #expect(!controller.addAsked)
+        #expect(controller.said == "Added to \"The First Playlist\".")
+        #expect(controller.saidDone, "What was done is not written as a warning is.")
+        #expect(remote.asked("playlists").count == 1)
+        remote.pass(7_000)
+        #expect(controller.said == nil)
+    }
+
+    @Test func aTrackThatWentIntoTheLibraryAsWellIsSaidToHave() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.answer("addToPlaylist", ["addedToLibrary": true])
+        #expect(controller.said == "Added to \"The First Playlist\", and to the library.")
+    }
+
+    @Test func aTrackThatWasNotAddedIsAWarning() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.answer("addToPlaylist")
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", Errors.notAdded, "The track is in that playlist already. Nothing was added.")
+        #expect(controller.said == "The track is in that playlist already. Nothing was added.")
+        #expect(!controller.saidDone)
+        #expect(!controller.addAsked)
+    }
+
+    @Test func aHelperWithoutAddToPlaylistIsSaidInPlainWords() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.doesNotKnow("addToPlaylist")
+        #expect(controller.said == "The helper on the Mac does not have Add to playlist. Nothing was changed.")
+    }
+
+    /// The helper waits some fourteen seconds for a track that goes into the library first.
+    @Test func anAddIsWaitedForLongerThanTheRest() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.pass(16_999)
+        #expect(controller.addAsked)
+        #expect(controller.said == nil)
+        remote.pass(1)
+        #expect(controller.said == "The helper did not answer. The playlist itself says whether the track was added.")
+        #expect(!controller.addAsked)
+        controller.add("track-1", to: first)
+        remote.lose()
+        #expect(!controller.addAsked)
+    }
+
+    // MARK: The check for updates
+
+    @Test func settingsAsksWhatIsReleasedAsItComesOnShow() throws {
+        remote.connect()
+        #expect(remote.asked("updates").isEmpty)
+        controller.settings(shown: true)
+        #expect(controller.releasesAsking)
+        controller.wantReleases(fresh: true)
+        #expect(remote.asked("updates").count == 1, "One is asked at a time.")
+        #expect(remote.asked("updates").first?["fresh"] == nil)
+        remote.answer("updates", try #require(try Fixtures.read("replies.json")["updatesWithANewerHelperAndAnApp"]))
+        #expect(!controller.releasesAsking)
+        #expect(controller.releases?.helperNewer == true)
+        #expect(controller.releases?.newestHelper?.version == "0.3.4")
+        #expect(controller.releasesSaid == nil)
+        controller.wantReleases(fresh: true)
+        #expect(remote.asked("updates").first?["fresh"] == true)
+    }
+
+    @Test func aHelperWithNoSuchCheckIsSaidNothingOf() {
+        remote.connect()
+        controller.settings(shown: true)
+        remote.doesNotKnow("updates")
+        #expect(controller.releasesUnknown)
+        #expect(controller.releasesSaid == nil)
+        #expect(controller.releases == nil)
+        // The helper behind the next connection may have it.
+        remote.reconnect()
+        #expect(!controller.releasesUnknown)
+        #expect(remote.asked("updates").count == 1)
+    }
+
+    @Test func settingsThatHasGoneAsksNothingOnTheNextConnection() {
+        remote.connect()
+        controller.settings(shown: true)
+        remote.answer("updates", ["updates": [:]])
+        controller.settings(shown: false)
+        remote.reconnect()
+        #expect(remote.asked("updates").isEmpty)
+    }
+
+    @Test func whatWasFoundStaysWhenTheReleasesCannotBeLookedAtAgain() {
+        remote.connect()
+        controller.settings(shown: true)
+        remote.answer("updates", ["updates": ["helper": ["version": "0.3.3", "newer": true, "newest": ["version": "0.3.4"]]]])
+        controller.wantReleases(fresh: true)
+        remote.refuse("updates", Errors.updatesUnavailable, "The releases were asked for too often.", retryAfter: 1_200)
+        #expect(controller.releases?.helperNewer == true)
+        #expect(controller.releasesSaid == "The releases were asked for too often.")
+        controller.wantReleases()
+        remote.refuse("updates", Errors.updatesOff, "The check for updates is turned off at the Mac.")
+        #expect(controller.releases == nil, "Turned off, nothing is said of a release.")
+        #expect(controller.releasesSaid == "The check for updates is turned off at the Mac.")
+        #expect(!controller.releasesUnknown)
+    }
+
+    @Test func aCheckThatComesToNothingSaysSo() {
+        remote.connect()
+        controller.settings(shown: true)
+        remote.answer("updates")
+        #expect(controller.releasesSaid == "The helper's answer said nothing of releases.")
+        controller.wantReleases()
+        remote.pass(17_999)
+        #expect(controller.releasesAsking)
+        remote.pass(1)
+        #expect(!controller.releasesAsking)
+        #expect(controller.releasesSaid == "The helper did not answer.")
+    }
+
+    @Test func withNoConnectionThereIsNobodyToAskOfReleases() {
+        controller.settings(shown: true)
+        #expect(!controller.releasesAsking)
+        #expect(controller.releasesSaid == nil)
+        remote.connect()
+        #expect(remote.asked("updates").count == 1)
+    }
+}

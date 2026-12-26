@@ -30,13 +30,16 @@ public final class PairingFlow: ObservableObject {
     @Published public var name: String
 
     private let controller: Controller
+    /// What the device calls itself, for a person who gives no name.
+    private let device: String
     private var attempt: PairingAttempt?
     private var line: (any Line)?
     private var made: Pairing?
 
     public init(_ controller: Controller, name: String) {
         self.controller = controller
-        self.name = controller.pairing?.handsetName.nonBlank ?? String(name.prefix(Request.longestName))
+        device = String(name.prefix(Request.longestName))
+        self.name = controller.pairing?.handsetName.nonBlank ?? device
     }
 
     /// The helpers of the home network that Bonjour shows.
@@ -65,10 +68,11 @@ public final class PairingFlow: ObservableObject {
         return true
     }
 
-    /// The app was opened by a pairing link that another app read.
+    /// The app was opened by a pairing link that another app read. One that cannot be used says so, and changes nothing else.
     public func opened(_ text: String) {
+        guard let link = usable(text) else { return }
         abandon()
-        stage = usable(text).map(Stage.asking) ?? .choosing
+        stage = .asking(link)
     }
 
     public func pairWithLink() { if case let .asking(link) = stage { pair(with: link) } }
@@ -141,7 +145,7 @@ public final class PairingFlow: ObservableObject {
         abandon()
         said = nil
         stage = .working
-        let called = name.nonBlank ?? "Remote"
+        let called = name.nonBlank ?? device.nonBlank ?? "Remote"
         let line = controller.pairingLine(to: endpoint)
         self.line = line
         attempt = controller.pair(over: line, proof, name: called) { [weak self] result in
@@ -186,11 +190,15 @@ public final class PairingFlow: ObservableObject {
         stage = .choosing
     }
 
-    /// The person went back, or the app went from sight: a pairing left half made is not finished behind their back.
+    /// The person went back: a pairing left half made is not finished.
     public func cancel() {
         abandon()
         if stage != .done { stage = .choosing }
     }
+
+    /// The app went from sight: a pairing on its way is not finished behind the person's back. One whose number is still to be
+    /// compared waits, for the Mac may be a walk away, and so does the camera's place.
+    public func hidden() { if attempt != nil { cancel() } }
 
     private func abandon() {
         attempt?.cancel()

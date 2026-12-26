@@ -31,6 +31,7 @@ struct TrackPicture: View {
             .animation(.easeInOut(duration: 0.3), value: controller.artwork)
             .onAppear { tell(side) }
             .onChange(of: side) { tell($0) }
+            .onChange(of: controller.state?.track != nil) { _ in tell(side) }
         }
         .accessibilityElement()
         .accessibilityLabel(controller.artwork == nil ? "No picture came for this track" : "Picture of the playing track")

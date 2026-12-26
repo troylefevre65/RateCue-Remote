@@ -353,7 +353,8 @@ extension Controller {
     public func again(_ album: OpenAlbum) { if album.listing == nil { list(album) } }
 
     private func list(_ album: OpenAlbum) {
-        guard !album.asking else { return }
+        // One that was put away behind its screen is asked nothing more: the helper may be another by now.
+        guard !album.asking, albums.contains(where: { $0 === album }) else { return }
         album.asking = true
         album.said = nil
         album.failed = false

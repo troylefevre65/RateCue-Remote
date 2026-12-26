@@ -86,7 +86,7 @@ extension Controller {
     /// what comes is shown.
     func askForPicture(_ asking: PictureWatch.Asking) {
         let of = asking.of
-        session.request(.artwork(ref: of.ref, size: Wire.artworkSize(drawn: pictureRoom > 0 ? pictureRoom : 600))) { [weak self] outcome in
+        session.request(.artwork(ref: of.ref, size: Wire.artworkSize(drawn: pictureRoom > 0 ? pictureRoom : surroundings.screen))) { [weak self] outcome in
             guard let self else { return }
             guard case let .done(reply) = outcome, let sent = reply.artworkData else { return answered(asking, nil) }
             keeper.then { [weak self] in
