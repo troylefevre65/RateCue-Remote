@@ -11,11 +11,14 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.tls.HeldCertificate
+import org.ratecue.remote.core.Wire
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue Remote helper.
@@ -31,6 +34,9 @@ Options:
   --network         listen on every interface, so that a phone on the same Wi-Fi can connect.
                     Without it only this computer can, and a phone on USB after
                     "adb reverse tcp:47826 tcp:47826".
+  --announce        as --network, and tell the network of it by Bonjour, as the helper does of
+                    itself, so that an app lists it among the helpers found. The system's own
+                    dns-sd does the telling: a Mac has it, and so has Windows with Apple's Bonjour.
   --home DIR        where the certificate and the list of handsets are kept. Default build/standin-home.
   --name NAME       the name the app is told at pairing. Default "Stand-in Mac".
   --commands FILE   also follow this file, and do each line added to it as a command.
@@ -105,6 +111,7 @@ Commands, one a line:
 fun main(arguments: Array<String>) {
     var port = StandInHelper.DEFAULT_PORT
     var everyInterface = false
+    var announced = false
     var home = File("build/standin-home")
     var name = "Stand-in Mac"
     var commands: File? = null
@@ -115,6 +122,10 @@ fun main(arguments: Array<String>) {
         when (arguments[at]) {
             "--port" -> port = value().toIntOrNull()?.takeIf { it in 1..65_535 } ?: fail("--port needs a number from 1 to 65535.")
             "--network" -> everyInterface = true
+            "--announce" -> {
+                everyInterface = true
+                announced = true
+            }
             "--home" -> home = File(value())
             "--name" -> name = value()
             "--commands" -> commands = File(value())
@@ -145,6 +156,7 @@ fun main(arguments: Array<String>) {
         println("Listening on 127.0.0.1, port ${helper.port}: this computer only. A phone on USB reaches it after: adb reverse tcp:${helper.port} tcp:${helper.port}")
     }
     println("Certificate: ${helper.fingerprint.hex}")
+    val announcement = if (announced) announce(helper, name) else null
     println("Type help for the commands.")
 
     val console = Console(helper, home, everyInterface, window)
@@ -163,8 +175,37 @@ fun main(arguments: Array<String>) {
         }
     }
     done.await()
+    announcement?.destroy()
     helper.stop()
     println("Stopped.")
+}
+
+/**
+ * Tells the network of the stand-in by Bonjour, as the helper tells of itself: by its name, its
+ * port, the highest version of the protocol it speaks, and the start of its certificate's mark.
+ * The system's own `dns-sd` does it for as long as it runs, so it is ended with the stand-in.
+ * Null, with why, when that could not be done. The stand-in runs all the same.
+ */
+private fun announce(helper: StandInHelper, name: String): Process? {
+    val command = listOf(
+        "dns-sd", "-R", name, Wire.SERVICE_TYPE, "local", helper.port.toString(),
+        "v=${Wire.VERSION}", "id=${helper.fingerprint.id}",
+    )
+    val telling = try {
+        ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+    } catch (_: IOException) {
+        println("Not announced: this computer has no dns-sd. A Mac has it, and Windows with Apple's Bonjour.")
+        return null
+    }
+    // Ended from outside, the stand-in does not leave a helper on the network that is not there.
+    Runtime.getRuntime().addShutdownHook(Thread { telling.destroy() })
+    // With no Bonjour behind it, dns-sd ends at once.
+    if (telling.waitFor(1, TimeUnit.SECONDS)) {
+        println("Not announced: dns-sd ended at once, with ${telling.exitValue()}. Is Bonjour running?")
+        return null
+    }
+    println("Announced by Bonjour as \"$name\", with the id ${helper.fingerprint.id}.")
+    return telling
 }
 
 private fun fail(why: String): Nothing {
