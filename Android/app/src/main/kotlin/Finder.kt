@@ -26,6 +26,9 @@ class Finder(context: Context, private val changed: () -> Unit) {
     private val waiting = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
 
+    /** From Android 14 on each helper is followed, and its new address comes by itself. Null on an older one. */
+    private val follower = if (Build.VERSION.SDK_INT >= 34) nsd?.let { Follower(it, main, known = ::keep, gone = ::lost, refused = ::ask) } else null
+
     /** True from [start] to [stop]. */
     private var running = false
 
@@ -48,9 +51,10 @@ class Finder(context: Context, private val changed: () -> Unit) {
     }
 
     /**
-     * Looks from the beginning. Android tells of a helper once, and its address is asked for then,
-     * so one whose address has changed is seen at the old one until it is asked for again. What was
-     * seen stays while the new look finds it again, so that nobody's list of helpers empties.
+     * Looks from the beginning. Before Android 14 a helper is told of once, and its address is asked
+     * for then, so one whose address has changed is seen at the old one until it is asked for again.
+     * What was seen stays while the new look finds it again, so that nobody's list of helpers
+     * empties.
      */
     fun again() {
         if (!running) return
@@ -78,16 +82,17 @@ class Finder(context: Context, private val changed: () -> Unit) {
                 main.post {
                     if (discovery !== this) return@post
                     before.remove(service.serviceName)
-                    waiting.addLast(service)
-                    resolveNext()
+                    if (follower != null) follower.follow(service) else ask(service)
                 }
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {
                 main.post {
                     if (discovery !== this) return@post
-                    before.remove(service.serviceName)
-                    if (seen.remove(service.serviceName) != null) changed()
+                    val name = service.serviceName ?: return@post
+                    before.remove(name)
+                    follower?.leave(name)
+                    lost(name)
                 }
             }
         }
@@ -117,11 +122,18 @@ class Finder(context: Context, private val changed: () -> Unit) {
         discovery = null
         waiting.clear()
         resolving = false
+        follower?.end()
         try {
             nsd?.stopServiceDiscovery(listener)
         } catch (_: Exception) {
             // It had not started, or had stopped already.
         }
+    }
+
+    /** Asks for the address of a helper that was found, once. */
+    private fun ask(found: NsdServiceInfo) {
+        waiting.addLast(found)
+        resolveNext()
     }
 
     /** Android resolves one service at a time, so they are taken in turn. */
@@ -162,6 +174,10 @@ class Finder(context: Context, private val changed: () -> Unit) {
         } catch (_: Exception) {
             resolving = false
         }
+    }
+
+    private fun lost(name: String) {
+        if (seen.remove(name) != null) changed()
     }
 
     @Suppress("DEPRECATION")

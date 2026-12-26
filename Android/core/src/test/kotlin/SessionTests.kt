@@ -473,9 +473,45 @@ class SessionTests {
         val opens = line.opens
         session.tryNow()
         assertEquals(opens + 1, line.opens)
-        // And it does nothing while a try is already under way.
+        // And it begins no other while a try is already under way.
         session.tryNow()
         assertEquals(opens + 1, line.opens)
+    }
+
+    @Test
+    fun whatChangesDuringATryIsTriedAsSoonAsThatOneHasFailed() {
+        connect()
+        repeat(5) {
+            line.events!!.closed(null)
+            timer.pass(5_000)
+        }
+        // Bonjour shows the helper at another address while a try is under way at the old one.
+        val opens = line.opens
+        session.tryNow()
+        assertEquals(opens, line.opens)
+        line.events!!.closed("No route to host")
+        timer.pass(1)
+        assertEquals(opens + 1, line.opens)
+        // Once for what has changed. After that the delay is what it was.
+        line.events!!.closed("No route to host")
+        timer.pass(4_999)
+        assertEquals(opens + 1, line.opens)
+        timer.pass(1)
+        assertEquals(opens + 2, line.opens)
+    }
+
+    @Test
+    fun whatChangedDuringATryThatGotThroughHastensNothingLater() {
+        session.start("token")
+        session.tryNow()
+        line.events!!.opened()
+        line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+        assertIs<Link.Connected>(session.link)
+        line.events!!.closed(null)
+        timer.pass(499)
+        assertEquals(1, line.opens)
+        timer.pass(1)
+        assertEquals(2, line.opens)
     }
 
     @Test

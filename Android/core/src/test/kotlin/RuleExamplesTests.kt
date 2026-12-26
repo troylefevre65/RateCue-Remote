@@ -264,6 +264,14 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun aPositionThatWasLetGo() = holds(
+        "seek-watch", emptyMap(),
+        "holds" to { given ->
+            JsonPrimitive(SeekWatch.holds(given.number("to")!!, given.whole("since")!!.toLong(), given.whole("answered")?.toLong(), given.number("position")))
+        },
+    )
+
+    @Test
     fun whereAnAddressIs() = holds(
         "home-network", emptyMap(),
         "scope" to { given -> words(HomeNetwork.scope(given.text("address")!!)?.name?.replaceFirstChar(Char::lowercase)) },

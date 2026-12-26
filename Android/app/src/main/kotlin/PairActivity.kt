@@ -23,6 +23,7 @@ import org.ratecue.remote.core.PairingLink
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Sighting
+import org.ratecue.remote.core.Whereabouts
 import org.ratecue.remote.link.Endpoint
 import org.ratecue.remote.link.HelperLine
 
@@ -69,6 +70,8 @@ class PairActivity : Activity(), Controller.Watcher {
     private var attempt: PairingAttempt? = null
     private var line: HelperLine? = null
     private var shownHelpers: List<Sighting> = emptyList()
+
+    /** The helper the person tapped, by its name. Null until one is. */
     private var chosen: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,7 +112,6 @@ class PairActivity : Activity(), Controller.Watcher {
         findViewById<View>(R.id.by_hand_toggle).setOnClickListener {
             byHand.visibility = if (byHand.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
-        helpers.setOnCheckedChangeListener { group, id -> chosen = (group.findViewById<View>(id)?.tag as? Sighting)?.name ?: chosen }
 
         show(choose)
         looking = savedInstanceState?.getBoolean(LOOKING) == true
@@ -182,16 +184,16 @@ class PairActivity : Activity(), Controller.Watcher {
         shownHelpers = found
         helpers.removeAllViews()
         helpersLabel.setText(if (found.isEmpty()) R.string.pair_looking else R.string.pair_helper_label)
-        if (found.size == 1 && chosen == null) chosen = found[0].name
+        val picked = Whereabouts.picked(found, chosen)
         for (helper in found) {
             val button = RadioButton(this)
             button.id = View.generateViewId()
             button.text = getString(R.string.pair_helper_entry, helper.name, helper.host)
-            button.tag = helper
             button.textSize = 18f
             button.minHeight = (56 * resources.displayMetrics.density).toInt()
+            button.setOnClickListener { chosen = helper.name }
             helpers.addView(button)
-            if (helper.name == chosen) helpers.check(button.id)
+            if (helper == picked) helpers.check(button.id)
         }
     }
 
@@ -263,7 +265,7 @@ class PairActivity : Activity(), Controller.Watcher {
             pair(Endpoint(host, number, null), Proof.Code(digits), found = null)
             return
         }
-        val helper = shownHelpers.firstOrNull { it.name == chosen }
+        val helper = Whereabouts.picked(shownHelpers, chosen)
         if (helper == null) {
             say(getString(R.string.pair_pick_helper))
             return

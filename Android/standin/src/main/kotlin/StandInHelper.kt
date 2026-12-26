@@ -441,7 +441,7 @@ class StandInHelper(
             }
         }
         server.start(InetAddress.getByName(if (everyInterface) "0.0.0.0" else "127.0.0.1"), port)
-        thread.scheduleWithFixedDelay({ guarded { if (clients.values.any { it.handset != null }) announce() } }, 500, 500, TimeUnit.MILLISECONDS)
+        thread.scheduleWithFixedDelay({ guarded { if (old == 0 && clients.values.any { it.handset != null }) announce() } }, 500, 500, TimeUnit.MILLISECONDS)
         return server.port
     }
 
@@ -715,7 +715,7 @@ class StandInHelper(
                 // that it sent nothing: when a track ends by itself, for one.
                 log("A handset asked for $action${position?.let { " to $it s" }.orEmpty()}${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
-                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+                announceLater()
             }
             "musicVolume" -> {
                 val percent = fields.whole("percent")
@@ -726,7 +726,7 @@ class StandInHelper(
                 val refusal = world.setVolume(percent)
                 log("A handset asked for Music's volume at $percent${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
-                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+                announceLater()
             }
             "artwork" -> {
                 val size = fields.whole("size")
@@ -892,7 +892,7 @@ class StandInHelper(
                 world.shuffle = on
                 log("Music's shuffle was turned ${if (on) "on" else "off"}.")
                 reply(client, id)
-                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+                announceLater()
             }
             "repeat" -> {
                 if (!knowsRepeat) {
@@ -914,7 +914,7 @@ class StandInHelper(
                 world.repeat = mode
                 log("Music's repeat was set to $mode.")
                 reply(client, id)
-                thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+                announceLater()
             }
             "favorite" -> {
                 if (!knowsStar) {
@@ -1164,7 +1164,7 @@ class StandInHelper(
         notListed = if (listLags > 0) song to clock() + listLags else null
         reply(client, id)
         // The track after this one is another now, and so is what RateCue says of the next.
-        thread.schedule({ guarded { announce() } }, lag, TimeUnit.MILLISECONDS)
+        announceLater()
     }
 
     /**
@@ -1926,6 +1926,18 @@ class StandInHelper(
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
     private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar)
+
+    /** The commands after which Music still reports its old state. A look that comes by itself says nothing meanwhile. */
+    private var old = 0
+
+    /** Sends the changed state once [lag] has gone by. */
+    private fun announceLater() {
+        old += 1
+        later(lag) {
+            old -= 1
+            announce()
+        }
+    }
 
     /** Sends the state to every handset when a listener would see a difference. */
     private fun announce() {
