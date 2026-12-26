@@ -107,6 +107,34 @@ import Testing
         #expect((state["track"] as? [String: Any])?["title"] as? String == "So What")
     }
 
+    /// A handset takes a state's stamp for the helper's time as it arrives, and works the position out
+    /// from there. While another is connected, the last state told is the one of the last change, which
+    /// can be minutes old. Under the stamp of then, the track would be where it was then.
+    @Test func aClientThatJoinsAnotherIsToldWhereTheTrackIsNowAndNotWhereItWasAtTheLastChange() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"]), at: 60, length: 545) }
+        let began = Date()
+        let watching = try rig.client()
+        defer { watching.close() }
+        Thread.sleep(forTimeInterval: 1.2)
+
+        let newcomer = rig.connection()
+        defer { newcomer.close() }
+        for ask in [{ try newcomer.hello(token: Rig.token) }, { try newcomer.request(["type": "state"]) }] {
+            let asked = Date().timeIntervalSince(began)
+            let state = try #require(try ask()["state"] as? [String: Any])
+            let answered = Date().timeIntervalSince(began)
+            let track = try #require(state["track"] as? [String: Any])
+            let stamps = ISO8601DateFormatter()
+            stamps.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let at = try #require((state["at"] as? String).flatMap(stamps.date))
+            let readAt = try #require((track["positionAt"] as? String).flatMap(stamps.date))
+            let position = try #require(track["position"] as? Double) + at.timeIntervalSince(readAt)
+            #expect(position > 60 + asked - 0.1 && position < 60 + answered + 0.1)
+        }
+    }
+
     @Test func aClientIsAnsweredWhileMusicDoesNotAnswer() throws {
         let rig = try Rig(helloWithin: 0.4)
         defer { rig.stop() }

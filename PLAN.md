@@ -1611,6 +1611,12 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **`remotectl direct playlists`** is new, and says how long Music took over them.
 - **Not seen:** many playlists, or folders of them. By what a question takes, 200 playlists would now take 3.4 seconds and took some 20 before.
 
+**A remote that joined another had the track where it was at the last change.** Seen the same evening at the development Mac, in simulators and with a made-up Music: a phone opened while a tablet and a television were connected showed 0:11 of a track that was more than five minutes in.
+
+- **Why:** a state is told when it changes. While a remote is connected the helper looks at Music each second, and keeps the last state it told. One that joined was handed that state under the stamp of its change, took the stamp for the helper's time now, and counted on from there until something changed. With one remote at a time it seldom shows, since the helper then looks at Music afresh for the hello. With a television that stays connected for hours it would show each time a phone is opened.
+- **The state that is handed over has the time of the handing over now.** [The protocol](PROTOCOL.md#6-events) has what `at` stands for. It goes for the app for Android as well, and neither app needs a change for it.
+- **Checked:** the helper's 467 tests, one of them new, which fails without the change. And in the same simulators, with the change in the helper: the phone, the tablet and the television at 1:06, 1:06 and 1:05 in the same moment, which is where the track was. **Not seen:** the same with the real Music.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.
