@@ -30,6 +30,7 @@ import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Timer
 import org.ratecue.remote.core.TransportAction
+import kotlin.math.roundToInt
 
 /**
  * Now Playing: what Music plays, the transport controls, and the format as RateCue reports it.
@@ -108,6 +109,12 @@ class NowPlayingPane(
 
     private val light = controller.options.light
     private var dragging = false
+
+    /** While the position is being moved by steps: what asks for it when no further one comes. */
+    private var stepping: Timer.Pending? = null
+
+    /** The track the position was taken hold of in, by the name of its picture. */
+    private var movedIn: String? = null
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
     private var artworkDrawnBack = false
@@ -199,18 +206,43 @@ class NowPlayingPane(
                 if (!fromUser) return
                 val duration = controller.state?.track?.duration ?: return
                 times(duration * progress / POSITION_STEPS, duration)
+                if (!dragging) stepped()
             }
 
             override fun onStartTrackingTouch(bar: SeekBar) {
+                stepping?.cancel()
+                stepping = null
                 dragging = true
+                movedIn = controller.state?.track?.artwork
             }
 
             override fun onStopTrackingTouch(bar: SeekBar) {
                 dragging = false
-                val duration = controller.state?.track?.duration ?: return
-                controller.seek(duration * bar.progress / POSITION_STEPS)
+                letGo()
             }
         })
+    }
+
+    /**
+     * A key or a screen reader moved the position by a step, a twentieth of the track, with no
+     * finger to let it go. It is asked for once no further step has come for a moment, so that a
+     * key held down asks once.
+     */
+    private fun stepped() {
+        if (stepping == null) movedIn = controller.state?.track?.artwork
+        stepping?.cancel()
+        stepping = controller.timer.after(STEPPED) {
+            stepping = null
+            letGo()
+        }
+    }
+
+    /** Asks for the position where the bar was left, unless Music has gone on to another track since it was taken hold of. */
+    private fun letGo() {
+        val track = controller.state?.track
+        val duration = track?.duration
+        if (duration != null && track.artwork == movedIn) controller.seek(duration * position.progress / POSITION_STEPS)
+        tick()
     }
 
     override fun save(state: Bundle) {
@@ -706,9 +738,9 @@ class NowPlayingPane(
         val track = state?.track ?: return
         val now = controller.position()
         val duration = track.duration
-        if (!dragging) {
+        if (!dragging && stepping == null) {
             times(now, duration)
-            position.progress = if (now != null && duration != null && duration > 0) (now / duration * POSITION_STEPS).toInt().coerceIn(0, POSITION_STEPS) else 0
+            position.progress = if (now != null && duration != null && duration > 0) (now / duration * POSITION_STEPS).roundToInt().coerceIn(0, POSITION_STEPS) else 0
         }
         if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
     }
@@ -728,6 +760,9 @@ class NowPlayingPane(
         const val SWAP_TAKES = 160L
         const val POSITION_STEPS = 1_000
         const val TICK_EVERY = 500L
+
+        /** How long after the last step of a key or a screen reader the position is asked for, in milliseconds. */
+        const val STEPPED = 500L
 
         /** The size of the picture while its track does not play, against its size while it does. */
         const val DRAWN_BACK = 0.86f

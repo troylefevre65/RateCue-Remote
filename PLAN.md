@@ -325,7 +325,7 @@ Not done, and why the milestone is open:
 
 - **The real helper in use.** The phone has paired with it and shown a track playing with its format. The owner tapped play there and the Mac played. Pause, next, back and a new position watched from the phone to the Mac, the notices, and the helper stopped and found again have met the stand-in only.
 - **The typed code with the real helper.** The phone paired with it by the QR code, as the owner said afterwards. The typed code and its check number have met the stand-in only, on emulators.
-- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair. Since the evening of Dec 25, 2026 the app looks for it anew after every eighth try in vain, which a Mac whose address changes while the app is open needs. No Mac has had another address since.
+- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair. Since the evening of Dec 25, 2026 the app looks for it anew after every eighth try in vain, which a Mac whose address changes while the app is open needs, and on Android 14 and later it is told of a new address by Android. Both were seen that evening on emulators, with a made-up helper that was given another address. No Mac has had another address since.
 - **The week of listening.**
 
 **For the protocol, from writing its second client:**

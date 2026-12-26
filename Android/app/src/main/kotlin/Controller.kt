@@ -44,6 +44,7 @@ import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.SearchWatch
+import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
 import org.ratecue.remote.core.StarWatch
@@ -586,9 +587,20 @@ class Controller(private val context: Context) : Session.Listener {
 
     fun transport(action: TransportAction) = ask(Request.Transport(action))
 
+    /** The position from the finger that let it go until the state has it. */
+    private val seeks = SeekWatch()
+    private var seekWaiting: Timer.Pending? = null
+
     /** A place that is no number, which is what a track with no length would give, is not asked for. */
     fun seek(position: Double) {
-        if (position.isFinite() && position >= 0) ask(Request.Seek(position))
+        if (!position.isFinite() || position < 0) return
+        val turn = seeks.letGo(position, state?.track?.artwork, timer.tick())
+        seekWaiting?.cancel()
+        ask(Request.Seek(position)) { taken ->
+            seeks.answered(turn, taken, timer.tick())
+            // The state has the bar drawn anew. For one that never comes this does, also with nothing playing.
+            if (taken) seekWaiting = timer.after(SeekWatch.WAITS) { tell() } else tell()
+        }
     }
 
     /** Sets Music's own volume to 100%, the one volume the app sets. */
@@ -798,8 +810,11 @@ class Controller(private val context: Context) : Session.Listener {
         releasesUnknown = false
     }
 
-    /** Where the playing track is now, worked out from when the helper read it. */
-    fun position(): Double? = state?.positionAt(timer.tick(), session.clock)
+    /** Where the playing track is now, worked out from when the helper read it, or where the position was just let go. */
+    fun position(): Double? {
+        val now = timer.tick()
+        return seeks.shown(state?.positionAt(now, session.clock), state?.track?.artwork, now)
+    }
 
     // MARK: Choosing what to play
 
@@ -1656,9 +1671,10 @@ class Controller(private val context: Context) : Session.Listener {
     /** A connection of its own for a pairing, which never shares the session's. */
     fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post)
 
-    private fun ask(request: Request) {
+    private fun ask(request: Request, answered: (taken: Boolean) -> Unit = {}) {
         commandAt = timer.tick()
         session.request(request) { outcome ->
+            answered(outcome is Outcome.Done)
             when (outcome) {
                 is Outcome.Done -> Unit
                 is Outcome.Refused -> say(outcome.error.message)
@@ -1694,7 +1710,7 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     private fun helpersChanged() {
-        // A helper has appeared or gone. If the session is waiting to try again, it need not wait.
+        // A helper has appeared or gone, or has another address. If the session is waiting to try again, it need not wait.
         session.tryNow()
         tell()
     }

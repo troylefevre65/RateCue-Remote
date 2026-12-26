@@ -146,6 +146,18 @@ class PlaceTests {
     }
 
     @Test
+    fun theFirstHelperFoundIsNotTakenForAChoiceOnceThereIsAnother() {
+        val upstairs = Sighting("Mac upstairs", "192.168.1.20", 47_826, "aaaaaaaaaaaaaaaa")
+        val downstairs = Sighting("Mac downstairs", "192.168.1.30", 47_826, "bbbbbbbbbbbbbbbb")
+        assertNull(Whereabouts.picked(emptyList(), null))
+        assertEquals(upstairs, Whereabouts.picked(listOf(upstairs), null), "The only one there is needs no choosing.")
+        assertNull(Whereabouts.picked(listOf(downstairs, upstairs), null))
+        assertEquals(downstairs, Whereabouts.picked(listOf(downstairs, upstairs), "Mac downstairs"))
+        // The one that was chosen is gone, and the code is not that of the one that is left.
+        assertNull(Whereabouts.picked(listOf(upstairs), "Mac downstairs"))
+    }
+
+    @Test
     fun anAddressOutsideTheHomeNetworkIsNeverTried() {
         val abroad = Whereabouts(helper, "203.0.113.9", 47_826)
         assertEquals(emptyList(), abroad.places(emptyList()))
