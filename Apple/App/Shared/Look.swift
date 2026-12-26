@@ -134,6 +134,8 @@ enum Measure {
     static let cover: CGFloat = 92
     static let margin: CGFloat = 48
     static let mark: CGFloat? = 56
+    /// The room that the system's mark for "this opens" takes at the end of a line.
+    static let opens: CGFloat = 78
     /// True where no bar over a list has its name.
     static let namesEveryList = true
     /// Where what the helper answered begins: at the left on the TV, as all that is beside the picture there, and in the
@@ -146,6 +148,7 @@ enum Measure {
     static let cover: CGFloat = 48
     static let margin: CGFloat = 16
     static let mark: CGFloat? = nil
+    static let opens: CGFloat = 22
     static let namesEveryList = false
     static let side = HorizontalAlignment.center
     static let words = TextAlignment.center

@@ -17,19 +17,22 @@ struct EntryLine: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
+        // One that is not to be tapped stands back, and so does one that Music goes past in a list.
+        let back = !entry.playable || Says.goesPast(entry) != nil
         HStack(spacing: 12) {
-            if covers { CoverView(name: entry.artwork) }
-            if let number { Text(number).font(.callout.monospacedDigit()).foregroundColor(Look.dim).frame(minWidth: discs ? 38 : 26, alignment: .trailing) }
+            if covers { CoverView(name: entry.artwork).standsBack(back) }
+            if let number {
+                Text(number).font(.callout.monospacedDigit()).foregroundColor(Look.dim)
+                    .frame(minWidth: discs ? 38 : 26, alignment: .trailing).standsBack(back)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(Says.named(entry)).foregroundColor(playing ? Look.accent : Look.text).lineLimit(2)
+                Text(Says.named(entry)).foregroundColor(playing ? Look.accent : Look.text).lineLimit(2).standsBack(back)
                 if !under.isEmpty { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(1) }
             }
             Spacer(minLength: 8)
             if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent) }
-            Text(Says.beside(entry)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize()
+            Text(Says.beside(entry)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize().standsBack(back)
         }
-        // One that is not to be tapped is dimmed, and so is one that Music goes past in a list.
-        .opacity(entry.playable && Says.goesPast(entry) == nil ? 1 : 0.5)
         .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -45,6 +48,17 @@ struct EntryLine: View {
     }
 
     private var playing: Bool { entry.isPlaying(controller.state?.track) }
+}
+
+extension View {
+    /// A part of a line that is not to be tapped, or that Music goes past. It is plainly fainter than in another
+    /// line and is still read: a title stands out from the ground by 4.5 to 1 in both looks. The words under the
+    /// title never stand back. They say why, or what the line is, and are what is to be read there.
+    func standsBack(_ back: Bool) -> some View { opacity(back ? 0.6 : 1) }
+
+    /// A line that is not to be tapped. It is a button that is off, so that VoiceOver says as much. The system dims
+    /// all of such a button, and of a link, with the words that say why. In this style it is left as it is drawn.
+    func still() -> some View { Button {} label: { self }.buttonStyle(LineStyle()).disabled(true) }
 }
 
 /// What VoiceOver reads for a line that has several parts: one after another, as sentences.
@@ -71,9 +85,7 @@ struct SongRow: View {
 
     var body: some View {
         #if os(tvOS)
-        Button(action: play) { line }
-            .disabled(!entry.playable)
-            .contextMenu { ways }
+        if entry.playable { Button(action: play) { line }.contextMenu { ways } } else { line.still() }
         #else
         HStack(spacing: 0) {
             Button(action: play) { line }.lineStyle().disabled(!entry.playable)
@@ -130,7 +142,14 @@ struct EntryRow: View {
         switch entry.kind {
         case .song: SongRow(entry: entry, covers: covers)
         case .album where catalog: NavigationLink { AlbumScreen(entry: entry, controller: controller) } label: { line }
-        default: NavigationLink { ListScreen(entry: entry, catalog: catalog, controller: controller) } label: { line }.disabled(!entry.playable)
+        default:
+            if entry.playable {
+                NavigationLink { ListScreen(entry: entry, catalog: catalog, controller: controller) } label: { line }
+            } else {
+                // A playlist with no tracks. It leads nowhere and has no mark for that at its end, where the number
+                // stays in one column with the others.
+                line.padding(.trailing, Measure.opens).still()
+            }
         }
     }
 
@@ -145,6 +164,8 @@ struct HomeRow: View {
     var body: some View {
         if let album = line.album {
             NavigationLink { AlbumScreen(entry: album, controller: controller) } label: { face }
+        } else if !line.offered {
+            face.still()
         } else {
             Button {
                 #if os(iOS)
@@ -153,7 +174,6 @@ struct HomeRow: View {
                 controller.play(line)
             } label: { face }
                 .lineStyle()
-                .disabled(!line.offered)
         }
     }
 
@@ -161,15 +181,14 @@ struct HomeRow: View {
         let count = line.trackCount.map(Says.tracks) ?? ""
         return HStack(spacing: 12) {
             Image(systemName: line.kind == .station ? "dot.radiowaves.left.and.right" : line.kind == .playlist ? "music.note.list" : "square.stack")
-                .foregroundColor(Look.accent).frame(width: 28)
+                .foregroundColor(Look.accent).frame(width: 28).standsBack(!line.offered)
             VStack(alignment: .leading, spacing: 2) {
-                Text(line.title).foregroundColor(Look.text).lineLimit(2)
+                Text(line.title).foregroundColor(Look.text).lineLimit(2).standsBack(!line.offered)
                 Text(Says.under(line)).font(.subheadline).foregroundColor(Look.dim).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Text(count).font(.subheadline).foregroundColor(Look.dim).fixedSize()
+            Text(count).font(.subheadline).foregroundColor(Look.dim).fixedSize().standsBack(!line.offered)
         }
-        .opacity(line.offered ? 1 : 0.5)
         .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
