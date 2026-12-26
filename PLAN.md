@@ -1563,7 +1563,7 @@ The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits
 
 #### The helper for iPhone, iPad and Apple TV
 
-The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
+The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side, and [M8](#m8-the-apps-for-iphone-ipad-and-apple-tv) has the apps.
 
 **The released helper 0.3.10 was met as such an app meets it,** that evening at the Hi-Fi Mac, by a small program on that Mac, with macOS 27.3.1. It asked questions and sent Music nothing. No iPhone, iPad or Apple TV was tried.
 
@@ -1678,9 +1678,28 @@ The owner said on Dec 24, 2026 to make the repository public, and to number the 
 - **Another country's store.** The helper takes `run --country`, and an installed helper is started without it.
 - **Play Next where Music is not in English.**
 
+### M8. The apps for iPhone, iPad and Apple TV
+
+The remote on Apple's own devices, to do what the Android app does on a phone and on a tablet.
+
+Ends when the owner has had an evening of listening with it on a device, and a page says how it gets onto one.
+
+Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later](#later), after the Android app is in use. The development Mac's session writes it, the Android app is the measure, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands. [Apple/README.md](Apple/README.md) says what the app is, how it is built, and what was seen of it. The helper needed little: [its side](#the-helper-for-iphone-ipad-and-apple-tv) is under M6.
+
+**It was tried at the Hi-Fi Mac before it was on any device,** against the released helper 0.3.10, the real Music and the listener's own library. All of the app but its screens is the package `RemoteKit`, which runs on a Mac as well. So a program with no screen did there what the screens do: it paired as a remote of its own, asked for what each screen asks for, and was removed again. It sends Music no command, so it can be run while somebody listens.
+
+- **Every screen was gone through,** the start page, each of the library's lists to its end and one line of each opened, the playlists and their tracks, each kind of search, an album, an artist, Up Next, Settings, and the app left, opened again and started anew. At each of four states of the code that evening nothing was amiss, the last at 9:17 PM. The helper refused nothing. The one thing left out is the picture of the playing track, which [Music is not asked for lightly](#a-station-to-begin-with-and-the-pictures-that-stop-music).
+- **How long it takes there:** connected and with the state after some 20 ms. A page of a list some 10 ms, once the helper has read the library, which takes it 0.6 to 0.9 seconds. A search of Apple Music 0.2 to 0.3 seconds. The 12 playlists stood on the start page after some 4.5 seconds the first time, since the app asks for them five seconds after its hello, so as not to be in the way of a tap. From then on they are there at once, since the app keeps them.
+- **Now Playing was followed over eight changes of track,** one of them from 44.1 kHz to 96. What comes next was named right each time. The new track was on show 0.2 to 1.0 seconds after it began, with its format.
+- **A playlist of 134 tracks was gone through by leaps,** to its end, its middle and its top: no line stood in a wrong place.
+- **An album of more than 200 tracks comes short,** with its first 200. Apple's search service gives no more and does not say so. An app says it after the last track.
+- **An ordinary album can count more than comes, with nothing missing.** Of 298 albums, 34 came with fewer songs than their line counts. Held against the albums' own pages at Apple Music, every song was there. The line counts music videos, which the helper leaves out, and things that are on no page. So the apps say that an album comes short only where it counts more than 200, or where nothing came. The helper reaches a chosen track by the number of songs before it, and that number was right for all 659 songs of the 34.
+
+**Not seen:** any of it on a device.
+
 ### Later
 
-An iOS app. An album of the library played in order. Changing the queue: a track taken out of it or moved in it, and Play later. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership.
+An album of the library played in order. Changing the queue: a track taken out of it or moved in it, and Play later. AirPlay outputs. The format of a search result before it plays, which would need Apple's own catalog service and a developer membership. An iOS app stood first here until Dec 25, when the owner asked for it: [M8](#m8-the-apps-for-iphone-ipad-and-apple-tv) has it.
 
 The owner asked for the library's browsing and for the queue on Dec 22. [What each would take](#where-this-app-stands-beside-apples-remote) is under M6, and decisions 12 and 13 have what is assumed until then. The library's lists are in the helper and in the app since the same day. [Play Next](#play-next), asked for that day too, is the queue by another name. Both halves of it were written that day, the helper's after two trials at the Hi-Fi Mac. [Shuffle for a playlist](#shuffle-for-a-playlist), asked for that day as well, is within Music's scripting. Both halves of that were written the same day too. On Dec 24 a track was put next from the phone and a shuffled playlist went on by itself, by [Music's own log](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone). [Apple Music's Home](#apple-musics-home), asked for that day as well, has both halves since Dec 23, and waits for Apple to know the helper.
 
@@ -1700,7 +1719,7 @@ The sessions that wrote this plan run on the development Mac and cannot reach th
 
 - **Tests from records.** Music's replies and the search service's answers are saved as they came and replayed. The play sequence, the search results, the protocol and the reading of RateCue's status are tested this way, with no Music and no network. These run in the check script and in CI.
 - **Contract tests.** The helper and the app both read the example messages in `Protocol/fixtures/`.
-- **Examples of the apps' rules,** since Dec 25, 2026. The app for Android and the apps for iPhone, iPad and Apple TV have the same rules, the one in Kotlin and the others in Swift. `Protocol/rules/` says what goes into a rule and what has to come out. The Android app's tests read it since that evening, and the other apps' tests are to read it too, so that a rule changed on one side alone fails a test.
+- **Examples of the apps' rules,** since Dec 25, 2026. The app for Android and the apps for iPhone, iPad and Apple TV have the same rules, the one in Kotlin and the others in Swift. `Protocol/rules/` says what goes into a rule and what has to come out. The tests of both read it since that evening, so a rule changed on one side alone fails a test.
 - **Live tests.** They need Music and make sound, so they run only when asked for, and each says what it leaves behind. Every live test counts the tracks, streams and playlists in the library before and after.
 - **Listening tests.** On the Hi-Fi Mac, by the owner. The record is what was heard.
 
@@ -1759,7 +1778,7 @@ The first three and the fifth were made on Dec 21, 2026. Each of the others has 
 | 6 | Pairing | A QR code read by the phone's camera, with a typed code as the fallback |
 | 7 | A chosen track when the first track is heard before the skips | **Settled by M1:** nothing to decide. No skipped track was heard, and `mute` cannot be used. |
 | 8 | The store's country for searches | United States |
-| 9 | iOS | Later, after the Android app is in use |
+| 9 | iOS, and since Dec 25 iPadOS and tvOS | **Decided on Dec 25: now,** by the owner's asking that evening, for iPhone, iPad and Apple TV. Until then it was to come after the Android app is in use. [M8](#m8-the-apps-for-iphone-ipad-and-apple-tv) has it. **Open:** how the app gets onto a device. |
 | 10 | A chosen track that Music has paused itself on, at position 0 | **Changed on Dec 23:** the helper sends play to a Music that stands paused or stopped on the chosen track, and again every 1.5 seconds until the 10 seconds for the sound are up. The Hi-Fi Mac's Music had been left paused on a chosen track twice of two that evening. A track brought to sound that way has not been seen. |
 | 11 | The device stopping for 0.7 s as a track begins | Nothing is done about it. M4's listening says whether it is heard. |
 | 12 | The library by artist and by album, as Apple's Remote has it. The owner asked for it on Dec 22 | **Decided on Dec 22, for the lists:** the helper lists the library by artist, album, genre and composer, and a playlist's tracks, [since that day](#for-m6-from-the-helper-the-librarys-lists), and the app [shows them](#the-librarys-lists-in-the-app). An album of the library played in its order is not offered: its tracks are listed, and each plays by itself. Whether Music goes on through the album with no playlist made for it is still for a trial at a Mac. |
@@ -1785,6 +1804,7 @@ The rest can wait for the milestone that needs them.
 - **For RateCue's menu:** RateCue has the **RateCue Remote** row since its release 0.9.3, of Dec 23, and the helper on the Hi-Fi Mac answers its commands. What is left is to be seen there: the row itself, and a pairing opened from it.
 - **For M6:** more choices made from the phone against the helper on the Hi-Fi Mac, which play there and so are the owner's to make: an album, a track of it, a playlist, a track of a playlist and a song of the library. The owner chose a song of Apple Music on Dec 22. An evening of the owner's listening. A look on the Mac at [why Music closed](#for-the-helper-from-the-lists-on-the-phone) while the phone read the lists. A session at a Mac to try the routes to [Play Next](#play-next). The owner's word on decisions 12 to 16.
 - **For Play next:** the owner's word on [the route the helper's half takes](#play-next), which changes the specification. Then, on the Hi-Fi Mac, where the helper with Play Next is installed since Dec 22: the permission for Music's window given to the helper, and a track put next from the phone with something playing. The helper there carries the Developer ID's signature since Dec 23 at 18:07, and the owner gave that helper the permission at about 19:04, at the setup's asking: the helper says it has the access. **A track was put next from the phone on Dec 24,** and Music's log has it in its queue. What is left: which kind of track it was, the three kinds each known as such, what is heard at the change, and a second track put next. Of the choices named for M6, the owner has begun a playlist from the phone and tapped a second found track. A playlist begun at one of its tracks played that track and stopped, on Dec 23, and the helper plays a playlist on from its first track since Dec 24.
+- **For M8:** a way for the app to get onto a device, which the development Mac's session settles with the owner. Then a pairing with the helper on the Hi-Fi Mac, which takes somebody at that Mac once, and an evening with it.
 - **For Up Next:** nothing more. Music knows the helper at both Macs since Dec 25, by a passcode the owner typed: at the Hi-Fi Mac at 4:55 PM, and at the development Mac at 5:14 PM.
 - **For Shuffle:** the owner's word on the helper turning Music's shuffle off before every play that was not asked for shuffled, which [the helper's half](#shuffle-for-a-playlist) does. A session at the Hi-Fi Mac to try what Music does with a playlist played while its shuffle is on. The helper with the request is installed there since Dec 22. Then a playlist shuffled from the phone, which has the build with the button since Dec 22. **Done on Dec 24:** the owner chose a playlist shuffled from the phone, and Music went on to another track by itself when the first ended. Whether each track then plays once is what is left to see.
 - **For the helper's changes of Dec 24:** the release built from `main`, published from the development Mac at the owner's word and installed on the Hi-Fi Mac. Then that Mac's trials that play, with a Music the owner is not listening to: a playlist chosen at its first track left to go on, `remotectl direct choose-playlist <playlist id> <track id> <place> --shown --next` for a track further down, a track with no file refused, and a track not ticked chosen by itself.
