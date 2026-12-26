@@ -29,6 +29,9 @@ public struct MusicService {
     public var settings = PlaySettings()
     /// True when the listener has turned the volume slider on. Otherwise only 100 is accepted.
     public var volumeSliderAllowed = false
+    /// What has Music go straight to a chosen track. Nil for a helper with no way to it: a track of
+    /// an album is then skipped to, and a track further down a playlist played by itself.
+    public var straight: (any LinedUpPlaying)?
 
     public init(music: any MusicControlling, pacing: any Pacing) {
         self.music = music
@@ -236,14 +239,18 @@ public struct MusicService {
                 let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
                 var plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: trackID != nil)
                 plan.endsRepeatOfOne = endsRepeat
-                outcome = try sequence.run(request, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
+                outcome = try sequence.run(
+                    request, music: music, pacing: pacing, shuffle: plan, straight: straight, isCancelled: isCancelled, report: report
+                )
             case .library, .playlist, .playlistTrack:
                 // Music plays a track of the library, or of a playlist, itself: nothing is skipped to.
                 var plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: false)
                 plan.endsRepeatOfOne = endsRepeat
                 plan.asked = shuffle
                 do {
-                    outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
+                    outcome = try sequence.runLibrary(
+                        reference, music: music, pacing: pacing, shuffle: plan, straight: straight, isCancelled: isCancelled, report: report
+                    )
                 } catch MusicError.failed(number: Self.noSuchObject, _) {
                     throw RemoteError(.playFailed, "Music no longer has what was chosen.")
                 }

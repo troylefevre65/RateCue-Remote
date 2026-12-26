@@ -34,17 +34,17 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     public var longestPerSkip = 2.0
     /// How long Music may take to change track after a skip, before the skip is sent once more.
     public var skipTimeout = 3.0
+    /// From how many tracks before the chosen one of an album Music is told to go straight to it.
+    /// With one before it, that is one command either way.
+    public var straightFrom = 2
+    /// How long Music may take to be on the track it was told to go straight to, before it is told
+    /// once more. On Dec 25, 2026 it took the Hi-Fi Mac's Music 0.3 to 0.6 seconds.
+    public var straightTimeout = 1.5
     /// How long the chosen track's position may stay at 0 once Music says it is playing.
     public var soundTimeout = 10.0
     public var poll = 0.1
-    /// True to start a track further down a playlist by having Music show it, selected, and then
-    /// sending the play that names nothing, so that the playlist goes on after it. Off until that
-    /// has been tried against Music: the plan has it. A playlist's first track needs none of it.
-    public var showsATrackToPlayOn = false
-    /// The wait between having Music show a track and telling it to play.
-    public var showSettle = 0.5
-    /// How long Music may take to say it is playing, when it was started in a way that leaves the
-    /// playlist lined up. After it the track is played by itself.
+    /// How long Music may take to say it is playing, when a playlist is begun for one of its tracks.
+    /// After it the track is played by itself.
     public var onwardStartTimeout = 4.0
     /// For how long after a playlist has begun Music's word that it is not shuffled is looked at
     /// again, where the sound of its first track is not waited for. On Dec 25, 2026 Music's window
@@ -135,6 +135,16 @@ public struct ShufflePlan: Equatable, Sendable {
     }
 }
 
+/// What came of telling Music to go straight to a track further on in what it has lined up.
+public enum Straight: String, Codable, Equatable, Sendable {
+    /// Music went to the chosen track.
+    case reached
+    /// Music's Remote service did not take it, or Music stayed on the track that played.
+    case stayed
+    /// Music went to another track than the chosen one.
+    case elsewhere
+}
+
 public enum PlayStage: Equatable, Sendable {
     case opening
     case starting
@@ -169,9 +179,13 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     /// lined up after the track, and false when the track was played by itself, after which Music
     /// stops. Nil for anything else that was chosen.
     public var playsOn: Bool?
-    /// True when a way that leaves the playlist lined up had Music begin another track than the
-    /// chosen one. That track was stopped at once, and the chosen one played by itself.
+    /// True when Music was on another track than the chosen one, in a way that was to leave the
+    /// playlist lined up. That track was stopped at once, and the chosen one played by itself.
     public var otherTrackBegun = false
+    /// What came of telling Music to go straight to the chosen track. Nil when it was not told to.
+    public var straight: Straight?
+    /// How many times it was told to.
+    public var straightSent = 0
     /// True when a playlist had begun with another shuffle than the one asked for, so that the
     /// shuffle was set then and the playlist begun once more.
     public var begunAgainForShuffle = false
@@ -200,6 +214,10 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
 /// dictionary: a link, stop, play, and one skip at a time. Each step waits for Music and checks what
 /// it reports. A sequence ends within its timeouts and never loops.
 ///
+/// Where it is handed a way to have Music go straight to a track further on, that takes the place
+/// of the skips, and lets a playlist go on from any of its tracks. What Music then plays is checked
+/// as after a skip, and where it is not the chosen track the sequence does as it does without.
+///
 /// It sends Music nothing else. In particular it never touches Music's volume or its `mute`
 /// property: in Music 1.7.3, setting `mute` puts the volume at 0 and clearing it does not bring the
 /// volume back (seen Dec 21, 2026).
@@ -218,7 +236,7 @@ public struct PlaySequence {
     /// running or may not be controlled: a Music in that state is sent nothing.
     public func run(
         _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing, shuffle: ShufflePlan = .none,
-        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+        straight: (any LinedUpPlaying)? = nil, isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
         unanswered.count = 0
@@ -228,7 +246,7 @@ public struct PlaySequence {
         var thrown: (any Error)?
         do {
             try perform(
-                request, shuffle: shuffle, shuffleSent: &shuffleSent, music: music, pacing: pacing, outcome: &outcome,
+                request, shuffle: shuffle, shuffleSent: &shuffleSent, straight: straight, music: music, pacing: pacing, outcome: &outcome,
                 isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report
             )
         } catch is AlertShown {
@@ -268,7 +286,7 @@ public struct PlaySequence {
     /// Music has begun, since Music does not always say how it stands: `playWhole` has that.
     public func runLibrary(
         _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing, shuffle: ShufflePlan = .none,
-        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+        straight: (any LinedUpPlaying)? = nil, isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
         unanswered.count = 0
@@ -278,8 +296,9 @@ public struct PlaySequence {
         let isCancelled = { asked() || pacing.now() >= deadline }
         do {
             guard try music.tracksToPlay(for: reference) > 0 else { throw NothingToPlay() }
+            let way = try wayThroughThePlaylist(to: reference, shuffled: shuffle.musicPicksTheFirst, music: music, straight: straight)
             if shuffle.endsRepeatOfOne { try music.setRepeat(.off) }
-            if let before = shuffle.before { try music.setShuffle(before) }
+            if let setting = shuffle.before { try music.setShuffle(setting) }
             report(.starting)
             try music.stop()
             let playCommandAt = pacing.now()
@@ -300,7 +319,7 @@ public struct PlaySequence {
                 ) != nil
             case let .playlistTrack(playlistID, trackID, index):
                 try startPlaylistTrack(
-                    playlistID: playlistID, trackID: trackID, index: index, shuffle: shuffle,
+                    playlistID: playlistID, trackID: trackID, index: index, way: way, shuffle: shuffle, straight: straight,
                     music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
                 )
                 chosen = trackID
@@ -454,8 +473,10 @@ public struct PlaySequence {
     /// An "on" is news, and is believed at once. An "off" is also what Music said behind the station,
     /// and it may go on saying so for a moment after it is playing: whether it does was not seen. So
     /// an "off" holds when the track is heard, or when the track has been on for `settle` seconds.
+    /// Where it is known which track the playlist begins with in its order, `first`, an "off" with
+    /// that track on holds at once.
     private func playWhole(
-        _ playlistID: String, shuffle asked: Bool?, startWithin timeout: Double, offHoldsAfter settle: Double,
+        _ playlistID: String, first: String? = nil, shuffle asked: Bool?, startWithin timeout: Double, offHoldsAfter settle: Double,
         music: any MusicControlling, pacing: any Pacing, outcome: inout PlayOutcome, isCancelled: () -> Bool
     ) throws -> TrackInfo? {
         var shuffleNow: Bool?
@@ -470,7 +491,7 @@ public struct PlaySequence {
                 shuffleNow = now.shuffle
                 let playingFor = pacing.now() - (since ?? pacing.now())
                 since = pacing.now() - playingFor
-                let holds = shuffleNow != false || (now.position ?? 0) > 0 || playingFor >= settle
+                let holds = shuffleNow != false || (now.position ?? 0) > 0 || playingFor >= settle || begun?.persistentID == first
                 return asked == nil || holds ? begun : nil
             })
             return begun
@@ -485,56 +506,56 @@ public struct PlaySequence {
         return try begin()
     }
 
+    /// For a track of a playlist that the playlist is to go on from: how Music comes to it. Nil for
+    /// any other choice, and where the track is to be played by itself: while Music is to shuffle,
+    /// when it begins a playlist where it likes; for a track Music goes past; and for one further
+    /// down while there is no way straight to it.
+    ///
+    /// Asked before Music is stopped, so that what plays goes on meanwhile.
+    private func wayThroughThePlaylist(
+        to reference: ItemReference, shuffled: Bool, music: any MusicControlling, straight: (any LinedUpPlaying)?
+    ) throws -> PlaylistContents.Way? {
+        guard case let .playlistTrack(playlistID, trackID, index) = reference, !shuffled else { return nil }
+        // Music begins with the track in the first place, or goes past it. What it begins with says which.
+        if index == 1 { return PlaylistContents.Way(first: trackID, before: 0) }
+        guard let straight, straight.canPlayFurtherOn() else { return nil }
+        return try music.playlistTracks(persistentID: playlistID).way(to: trackID, at: index)
+    }
+
     /// Starts a playlist at one of its tracks, after Music has been stopped.
     ///
     /// Music's command for it, `play track N of` the playlist, plays that one track: on Dec 23, 2026
     /// the Hi-Fi Mac's Music had nothing lined up after such a track, a `next` had nothing to go to,
     /// and the owner's playlist of 129 tracks, chosen at its first place, played that track and
-    /// stopped. A playlist played whole has the rest lined up. So the track is started, where that
-    /// can be done, in a way that leaves the playlist lined up after it:
+    /// stopped. A playlist played whole has the rest lined up. So where the `way` to the chosen track
+    /// is known, the playlist is played whole, and Music is told to go straight to that track. On
+    /// Dec 25 it did, from the first track of a playlist to its seventh place: the track was heard 1.6
+    /// seconds after the telling, with the rest of the playlist behind it.
     ///
-    /// - **The first place:** the playlist is played whole, which begins with that track.
-    /// - **A place further down,** with `showsATrackToPlayOn`: Music is made to show the track,
-    ///   selected, and is sent the play that names nothing. Not tried against Music yet.
+    /// Music is told as soon as the playlist's first track is on, so that this one is not heard, and a
+    /// RateCue on the Mac does not set the device for it.
     ///
-    /// Either way the track Music begins is checked. When it is another one, as when the first
-    /// place holds a track Music passes over, it is stopped at once, before its position has
-    /// moved, and the chosen track is played by Music's command for it, alone. So is a track
-    /// further down while the second way is off, and any track while Music's shuffle is on, when
-    /// Music begins a playlist where it likes.
+    /// The track Music comes to is checked. When it is another one, as when the first place holds a
+    /// track Music passes over, it is stopped at once, before its position has moved, and the
+    /// chosen track is played by Music's command for it, alone.
     private func startPlaylistTrack(
-        playlistID: String, trackID: String, index: Int, shuffle: ShufflePlan, music: any MusicControlling, pacing: any Pacing,
-        outcome: inout PlayOutcome, isCancelled: () -> Bool
+        playlistID: String, trackID: String, index: Int, way: PlaylistContents.Way?, shuffle: ShufflePlan, straight: (any LinedUpPlaying)?,
+        music: any MusicControlling, pacing: any Pacing, outcome: inout PlayOutcome, isCancelled: () -> Bool
     ) throws {
-        let shuffled = shuffle.musicPicksTheFirst
-        var tried = false
-        var begun: TrackInfo?
-        if !shuffled, index == 1 {
-            tried = true
-            begun = try playWhole(
-                playlistID, shuffle: shuffle.asked, startWithin: settings.onwardStartTimeout, offHoldsAfter: settings.shuffleSettle,
-                music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
+        if let way {
+            let begun = try playWhole(
+                playlistID, first: way.first, shuffle: shuffle.asked, startWithin: settings.onwardStartTimeout,
+                offHoldsAfter: settings.shuffleSettle, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
             )
-        } else if !shuffled, settings.showsATrackToPlayOn {
-            tried = true
-            try music.showPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
-            pacing.sleep(settings.showSettle)
-            // Sent again until Music starts, as for an album: it does nothing once a track plays.
-            let startBy = pacing.now() + settings.onwardStartTimeout
-            while begun == nil {
-                if isCancelled() { throw Replaced() }
-                try notIntoAnAlert(music)
-                try music.play()
-                outcome.playCommands += 1
-                let left = startBy - pacing.now()
-                begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
-                    now.state == .playing ? now.track : nil
-                })
-                if pacing.now() >= startBy { break }
+            var reached = begun
+            // The places are counted from the track the playlist begins with in its order.
+            if way.before > 0, let begun, begun.persistentID == way.first, let straight {
+                reached = try goStraight(
+                    by: way.before, from: begun, with: straight, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled,
+                    isTheChosen: { $0.persistentID == trackID }
+                )
             }
-        }
-        if tried {
-            if begun?.persistentID == trackID {
+            if reached?.persistentID == trackID {
                 outcome.playsOn = true
                 return
             }
@@ -548,6 +569,55 @@ public struct PlaySequence {
         try music.playPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
         outcome.playCommands += 1
         outcome.playsOn = false
+    }
+
+    /// Tells Music to go straight to the track `places` after `before`, which plays, and answers
+    /// with the track it goes to. Nil when it says that it does not take it, and when it stays where
+    /// it is.
+    ///
+    /// A Music that stays is told once more, as a skip is sent once more. Each time it was tried, the
+    /// track that played had been heard for half a second or longer. Here it is not heard yet, and
+    /// whether Music goes on from it then was not seen. By the second time it is heard as a rule.
+    ///
+    /// Music counts from the track that plays, so one that acted on both would end up twice as far.
+    /// That is another track than the chosen one, and is not left to play.
+    private func goStraight(
+        by places: Int, from before: TrackInfo, with straight: any LinedUpPlaying, music: any MusicControlling, pacing: any Pacing,
+        outcome: inout PlayOutcome, isCancelled: () -> Bool, isTheChosen: (TrackInfo) -> Bool
+    ) throws -> TrackInfo? {
+        // How far the track being left is seen to have played before Music leaves it.
+        var heard = 0.0
+        for _ in 1...2 {
+            if isCancelled() { throw Replaced() }
+            try notIntoAnAlert(music)
+            let taken: Bool
+            do {
+                taken = try straight.play(furtherOnBy: places)
+            } catch UpNextFailure.noAnswer {
+                // It did not say, and may have taken it all the same.
+                taken = true
+            } catch is UpNextFailure {
+                // There is no way to Music, and it was told nothing.
+                return nil
+            }
+            outcome.straightSent += 1
+            outcome.straight = .stayed
+            guard taken else { return nil }
+            let reached = try waitFor(music: music, pacing: pacing, timeout: settings.straightTimeout, isCancelled: isCancelled, where: { now in
+                guard let track = now.track else { return nil }
+                guard track.databaseID != before.databaseID else {
+                    heard = max(heard, now.position ?? 0)
+                    return nil
+                }
+                return track
+            })
+            if let reached {
+                outcome.skippedTrackPositions.append(heard)
+                outcome.straight = isTheChosen(reached) ? .reached : .elsewhere
+                return reached
+            }
+        }
+        return nil
     }
 
     private struct Replaced: Error {}
@@ -579,7 +649,7 @@ public struct PlaySequence {
 
     private func perform(
         _ request: PlayRequest, shuffle: ShufflePlan, shuffleSent: inout (before: Bool, after: Bool),
-        music: any MusicControlling, pacing: any Pacing,
+        straight: (any LinedUpPlaying)?, music: any MusicControlling, pacing: any Pacing,
         outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
     ) throws {
         if isCancelled() { throw Replaced() }
@@ -588,65 +658,38 @@ public struct PlaySequence {
             try music.setShuffle(before)
             shuffleSent.before = true
         }
-        // The album, from its first track, or from the track a shuffled Music picks.
-        var playCommandAt = 0.0
-        var started: TrackInfo?
-        for (attempt, settle) in [settings.linkSettle, settings.linkSettleOnRetry].enumerated() {
-            if isCancelled() { throw Replaced() }
-            report(.opening)
-            try music.openLocation(request.link)
-            pacing.sleep(settle)
-            if isCancelled() { throw Replaced() }
-            try notIntoAnAlert(music)
-            // Play does nothing while a track is playing, so Music is stopped first.
-            try music.stop()
-            report(.starting)
-            playCommandAt = pacing.now()
-            // Until Music has loaded the album's page, play does nothing, and how long the page takes
-            // varies. So play is sent again until Music starts. It does nothing once a track is playing.
-            var begun: TrackInfo?
-            var positionAtStart: Double?
-            while begun == nil {
-                try notIntoAnAlert(music)
-                try music.play()
-                outcome.playCommands += 1
-                let left = playCommandAt + settings.startTimeout - pacing.now()
-                begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
-                    guard now.state == .playing else { return nil }
-                    positionAtStart = now.position
-                    return now.track
-                })
-                if pacing.now() >= playCommandAt + settings.startTimeout { break }
+        guard var (current, playCommandAt) = try beginAlbum(
+            request, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled, report: report
+        ) else { return }
+
+        // The chosen track, straight.
+        if request.skips >= settings.straightFrom, let straight {
+            let reached = try goStraight(
+                by: request.skips, from: current, with: straight, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled,
+                isTheChosen: { track in
+                    Titles.compare(track.title, request.title ?? track.title) != .different
+                        && Titles.compare(track.album, request.album) != .different
+                }
+            )
+            if let reached {
+                outcome.leftOn = reached
+                outcome.titlesPassed.append(reached.title)
+                if outcome.straight == .reached {
+                    current = reached
+                } else {
+                    // Music counted otherwise than the album does. That track is stopped at once, and
+                    // the album begun once more, to be skipped through as without this way.
+                    try music.stop()
+                    guard let again = try beginAlbum(
+                        request, music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled, report: report
+                    ) else { return }
+                    (current, playCommandAt) = again
+                }
             }
-            guard let track = begun else {
-                outcome.failure = .musicDidNotStart
-                outcome.leftOn = (try? music.nowPlaying())?.track
-                return
-            }
-            outcome.secondsToPlayingState = pacing.now() - playCommandAt
-            outcome.albumMatch = Titles.compare(track.album, request.album)
-            started = track
-            if outcome.albumMatch != .different { break }
-            // Music started the album its page still showed: the link had not taken. One more try,
-            // with a longer wait. That album is stopped first, at once: Music says "playing" before
-            // its position moves, and a stop sent then found the position still at 0. Left to play
-            // through the wait, it played for 3.7 seconds, twice in 20 on the Hi-Fi Mac on Dec 21, 2026.
-            if attempt == 0 {
-                outcome.linkRetried = true
-                outcome.otherAlbumPosition = positionAtStart ?? 0
-                try music.stop()
-            }
-        }
-        guard var current = started else { return }
-        outcome.leftOn = current
-        outcome.titlesPassed = [current.title]
-        guard outcome.albumMatch != .different else {
-            outcome.failure = .wrongAlbum
-            return
         }
 
         // The chosen track, one skip at a time.
-        if request.skips > 0 {
+        if request.skips > 0, outcome.straight != .reached {
             for skip in 1...request.skips {
                 report(.skipping(track: skip + 1, of: request.skips + 1))
                 var next: TrackInfo?
@@ -731,6 +774,71 @@ public struct PlaySequence {
             shuffleSent.after = true
             _ = try? music.setShuffle(after)
         }
+    }
+
+    /// Starts the album from its first track, or from the track a shuffled Music picks, and answers
+    /// with that track and when play was sent for it. Nil when Music did not start, or started
+    /// another album twice: the outcome then says which.
+    private func beginAlbum(
+        _ request: PlayRequest, music: any MusicControlling, pacing: any Pacing, outcome: inout PlayOutcome,
+        isCancelled: () -> Bool, report: (PlayStage) -> Void
+    ) throws -> (track: TrackInfo, playedAt: Double)? {
+        var playCommandAt = 0.0
+        var started: TrackInfo?
+        for (attempt, settle) in [settings.linkSettle, settings.linkSettleOnRetry].enumerated() {
+            if isCancelled() { throw Replaced() }
+            report(.opening)
+            try music.openLocation(request.link)
+            pacing.sleep(settle)
+            if isCancelled() { throw Replaced() }
+            try notIntoAnAlert(music)
+            // Play does nothing while a track is playing, so Music is stopped first.
+            try music.stop()
+            report(.starting)
+            playCommandAt = pacing.now()
+            // Until Music has loaded the album's page, play does nothing, and how long the page takes
+            // varies. So play is sent again until Music starts. It does nothing once a track is playing.
+            var begun: TrackInfo?
+            var positionAtStart: Double?
+            while begun == nil {
+                try notIntoAnAlert(music)
+                try music.play()
+                outcome.playCommands += 1
+                let left = playCommandAt + settings.startTimeout - pacing.now()
+                begun = try waitFor(music: music, pacing: pacing, timeout: min(settings.playResend, max(left, 0)), isCancelled: isCancelled, where: { now in
+                    guard now.state == .playing else { return nil }
+                    positionAtStart = now.position
+                    return now.track
+                })
+                if pacing.now() >= playCommandAt + settings.startTimeout { break }
+            }
+            guard let track = begun else {
+                outcome.failure = .musicDidNotStart
+                outcome.leftOn = (try? music.nowPlaying())?.track
+                return nil
+            }
+            outcome.secondsToPlayingState = pacing.now() - playCommandAt
+            outcome.albumMatch = Titles.compare(track.album, request.album)
+            started = track
+            if outcome.albumMatch != .different { break }
+            // Music started the album its page still showed: the link had not taken. One more try,
+            // with a longer wait. That album is stopped first, at once: Music says "playing" before
+            // its position moves, and a stop sent then found the position still at 0. Left to play
+            // through the wait, it played for 3.7 seconds, twice in 20 on the Hi-Fi Mac on Dec 21, 2026.
+            if attempt == 0 {
+                outcome.linkRetried = true
+                outcome.otherAlbumPosition = positionAtStart ?? 0
+                try music.stop()
+            }
+        }
+        guard let started else { return nil }
+        outcome.leftOn = started
+        outcome.titlesPassed.append(started.title)
+        guard outcome.albumMatch != .different else {
+            outcome.failure = .wrongAlbum
+            return nil
+        }
+        return (started, playCommandAt)
     }
 
     /// Asks Music what is playing until `accept` returns a track or the time is up.

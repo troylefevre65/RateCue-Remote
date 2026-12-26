@@ -105,13 +105,11 @@ enum RemoteCtl {
           direct look track <id> | direct look playlist <id> [<track id>]
                                              Ask Music what the helper asks before it stops Music
                                              for a choice: how many tracks there are to play.
-          direct choose-playlist <id> [<track id> <place>] [--shown] [--next]
+          direct choose-playlist <id> [<track id> <place>] [--next]
                                              Play a playlist, or play it from one of its tracks, as
-                                             the helper does. --shown starts a track further down by
-                                             having Music show it and then play, which is to be
-                                             tried. --next sends one skip two seconds after the
-                                             track is heard and says whether Music went on to
-                                             another track. It names no track.
+                                             the helper does. --next sends one skip two seconds
+                                             after the track is heard and says whether Music went
+                                             on to another track. It names no track.
           trial prepare <queries.json> <plan.json>
           trial run <plan.json> <record.json> [--listen <seconds>] [--settle <seconds>] [--items <n,n,…>]
                                              The trials of M1 and M4: play every item of a plan for a

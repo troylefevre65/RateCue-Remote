@@ -190,6 +190,8 @@ enum HelperMain {
         // service has no cover for a track of the catalog, for which Music's scripting can give the
         // picture of the track before.
         parts.playingPicture = musicsRemoteService
+        // And it goes straight to a track further on, which the scripting only skips to one by one.
+        parts.straight = musicsRemoteService
         parts.musicPairing = { try MusicRemotePairing() }
         // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
         // list of releases when a remote or this Mac asks, and never by a clock.

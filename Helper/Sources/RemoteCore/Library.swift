@@ -149,6 +149,27 @@ public struct PlaylistContents: Equatable, Sendable {
         self.tracks = tracks
     }
 
+    /// How Music comes to one of the playlist's tracks when it plays the playlist whole.
+    public struct Way: Equatable, Sendable {
+        /// The track it begins with, by its lasting identifier.
+        public let first: String
+        /// How many tracks it plays before it comes to the one meant.
+        public let before: Int
+    }
+
+    /// How Music comes to the track `trackID` when it plays the playlist whole. Nil when Music goes
+    /// past that track, or the playlist does not have it.
+    ///
+    /// It is the track at `index`, counted from 1, when that is still the one chosen, and otherwise
+    /// the first that is: as Music's command for a track of a playlist is given it.
+    public func way(to trackID: String, at index: Int) -> Way? {
+        let isStillThere = tracks.indices.contains(index - 1) && tracks[index - 1].persistentID == trackID
+        let place = isStillThere ? index - 1 : tracks.firstIndex { $0.persistentID == trackID }
+        guard let place, tracks[place].passedOver == nil else { return nil }
+        let played = tracks[...place].filter { $0.passedOver == nil }
+        return played.first.map { Way(first: $0.persistentID, before: played.count - 1) }
+    }
+
     /// The playlist as a reply gives it: `limit` of its tracks from the one after `offset`. Each
     /// track's reference says its place in the playlist, counted from 1, so that the playlist can
     /// be played from it.

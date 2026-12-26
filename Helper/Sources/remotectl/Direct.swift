@@ -108,10 +108,17 @@ enum Direct {
         let trackID = arguments.dropFirst().first.flatMap(Int.init)
         let album = try SearchService(country: country).album(albumID)
         let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
-        let outcome = try PlaySequence(settings: settings).run(request, music: MusicApp(), pacing: RealPacing(), report: { stage in
+        let outcome = try PlaySequence(settings: settings).run(request, music: MusicApp(), pacing: RealPacing(), straight: straight(), report: { stage in
             print("  \(describe(stage))")
         })
         print(summary(of: outcome))
+    }
+
+    /// What has Music go straight to a track, as the helper has it. It is let in by the helper's own
+    /// key, and Music has one session for a key: the helper opens itself another when it needs one.
+    private static func straight() -> any LinedUpPlaying {
+        var follower = MusicProcessFollower()
+        return MusicsRemoteService(ways: .init(process: { MusicApp.process(&follower) }))
     }
 
     /// Plays a playlist, or plays it from one of its tracks, as the helper does for a handset, and
@@ -119,8 +126,6 @@ enum Direct {
     /// it then sends Music one skip and says what Music did, which is how a trial sees whether the
     /// playlist goes on. It prints no title: a track is named by its place in what Music did.
     static func choosePlaylist(_ arguments: inout [String], country: String) throws {
-        var settings = PlaySettings()
-        settings.showsATrackToPlayOn = RemoteCtl.flag("--shown", in: &arguments)
         let thenNext = RemoteCtl.flag("--next", in: &arguments)
         let reference: ItemReference
         switch arguments.count {
@@ -133,7 +138,7 @@ enum Direct {
         let music = MusicApp()
         let pacing = RealPacing()
         var service = MusicService(music: music, pacing: pacing)
-        service.settings = settings
+        service.straight = straight()
         // As the helper plays what was not asked for shuffled: with Music's shuffle off.
         let result = try service.play(reference, album: nil, country: country, shuffle: false, report: { stage in
             print("  \(describe(stage))")
@@ -144,11 +149,11 @@ enum Direct {
             + "; \(sound); play sent \(outcome.playCommands) time\(outcome.playCommands == 1 ? "" : "s")"
             + String(format: "; %.2f s in all", outcome.secondsTotal))
         switch outcome.playsOn {
-        case true?: print(settings.showsATrackToPlayOn && arguments.count == 3 && arguments[2] != "1"
-            ? "Started by having Music show the track and play: the track Music began is the one chosen."
+        case true?: print(outcome.straight == .reached
+            ? "Started as the whole playlist, and sent straight to the track chosen."
             : "Started as the whole playlist, which begins with the track chosen.")
         case false?: print(outcome.otherTrackBegun
-            ? "Music began another track than the one chosen. That was stopped, and the track chosen was played by itself."
+            ? "Music was on another track than the one chosen. That was stopped, and the track chosen was played by itself."
             : "The track was played by itself, with Music's command for a track of a playlist.")
         case nil: break
         }

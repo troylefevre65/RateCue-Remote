@@ -603,63 +603,231 @@ import Testing
         #expect(try titleAfterASkip(music) == "So What")
     }
 
-    @Test func aTrackFurtherDownIsShownAndPlayedOnWhenThatIsTurnedOn() throws {
+    /// The playlist's second track, and what Music is sent for it where there is a way straight to it.
+    static let secondOfThree = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+    static let begunForTheSecond = [
+        "look for playlist 00000000000000AB track D1713CFD2CF13A31", "playlist tracks 00000000000000AB", "stop",
+        "play playlist 00000000000000AB"
+    ]
+    static let secondByItself = "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
+
+    @Test func aPlaylistGoesOnFromATrackFurtherDown() throws {
         let music = musicWithThreeInThePlaylist()
         var service = MusicService(music: music, pacing: music)
-        service.settings.showsATrackToPlayOn = true
-        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
-        let result = try service.play(second, album: nil, country: "us")
+        service.straight = music
+        var stages: [PlayStage] = []
+        let result = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false, report: { stages.append($0) })
         #expect(result.error == nil)
         #expect(result.outcome.played)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
-        #expect(music.sent == [
-            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
-            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play"
-        ])
+        // The list is read before the stop, so that what plays goes on meanwhile.
+        #expect(music.sent == Self.begunForTheSecond + ["further on by 1"])
+        #expect(result.outcome.straight == .reached)
         #expect(result.outcome.playsOn == true)
+        #expect(!result.outcome.otherTrackBegun)
+        // The playlist's first track was left before it was heard, and as soon as it was on: it is the
+        // one the playlist begins with, so Music's word on its shuffle needs no second look.
+        #expect(result.outcome.heardOnTheWay == 0)
+        #expect(result.outcome.secondsTotal < 2)
+        #expect(stages == [.starting, .playing])
         #expect(try titleAfterASkip(music) == "Flamenco Sketches")
     }
 
-    @Test func aMusicThatPlaysTheTopOfWhatItShowsIsStoppedAndTheTrackPlayedByItself() throws {
+    @Test func theTracksMusicPassesOverAreNotCounted() throws {
+        // On Dec 25, 2026 the seventh place of a playlist whose second and fourth are not ticked was
+        // the fourth track after its first.
         let music = musicWithThreeInThePlaylist()
-        music.selectionPlays = .fromTheTop
+        music.playlistContents["00000000000000AB"]?.insert(
+            LibraryEntry(persistentID: "00000000000000A7", title: "All Blues", artist: "Miles Davis", album: "Kind of Blue", passedOver: .noFile), at: 1
+        )
+        music.tracksWithNoFile = ["00000000000000A7"]
         var service = MusicService(music: music, pacing: music)
-        service.settings.showsATrackToPlayOn = true
+        service.straight = music
+        let fourth = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A5", index: 4)
+        let result = try service.play(fourth, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "Flamenco Sketches")
+        #expect(music.sent.last == "further on by 2")
+
+        // One with none but such tracks before it is the one the playlist begins with.
+        music.playlistContents["00000000000000AB"]?.removeFirst()
         let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
-        let result = try service.play(second, album: nil, country: "us")
-        #expect(result.error == nil)
+        let first = try service.play(second, album: nil, country: "us", shuffle: false)
+        #expect(first.outcome.leftOn?.title == "Blue in Green")
+        #expect(first.outcome.playsOn == true)
+        #expect(first.outcome.straight == nil)
+        #expect(music.sent.last == "play playlist 00000000000000AB")
+
+    }
+
+    @Test func aTrackThatIsPassedOverItselfIsPlayedByItself() throws {
+        // The playlist never comes to it, so the playlist is not begun for it.
+        let music = musicWithThreeInThePlaylist()
+        music.playlistContents["00000000000000AB"]?.insert(
+            LibraryEntry(persistentID: "00000000000000A7", title: "All Blues", artist: "Miles Davis", album: "Kind of Blue", passedOver: .unticked), at: 1
+        )
+        music.tracksNotTicked = ["00000000000000A7"]
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let unticked = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A7", index: 2)
+        let result = try service.play(unticked, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "All Blues")
+        #expect(result.outcome.playsOn == false)
+        #expect(!result.outcome.otherTrackBegun)
+        #expect(music.sent.suffix(2) == ["stop", "play playlist 00000000000000AB from 00000000000000A7 at 2"])
+    }
+
+    @Test func aTrackFurtherDownIsPlayedByItselfWhereThereIsNoWayStraightToIt() throws {
+        // A helper that Music has not let in among its remotes, and nothing is asked in vain.
+        let music = musicWithThreeInThePlaylist()
+        music.furtherOn = .doesNotKnowTheHelper
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let result = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
         #expect(result.outcome.played)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
-        #expect(music.sent == [
-            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
-            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play", "stop",
-            "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2"
-        ])
-        #expect(result.outcome.otherTrackBegun)
+        #expect(result.outcome.playsOn == false)
+        #expect(!result.outcome.otherTrackBegun)
+        #expect(music.sent == ["look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop", Self.secondByItself])
+    }
+
+    @Test func aTrackMusicDoesNotGoToIsPlayedByItself() throws {
+        // Music stays on the playlist's first track, which is stopped once it was told twice.
+        let stays = musicWithThreeInThePlaylist()
+        stays.goesFurtherOn = false
+        var service = MusicService(music: stays, pacing: stays)
+        service.straight = stays
+        let stayed = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
+        #expect(stayed.error == nil)
+        #expect(stayed.outcome.leftOn?.title == "Blue in Green")
+        #expect(stayed.outcome.straight == .stayed)
+        #expect(stayed.outcome.otherTrackBegun)
+        #expect(stayed.outcome.playsOn == false)
+        #expect(stays.sent == Self.begunForTheSecond + ["further on by 1", "further on by 1", "stop", Self.secondByItself])
+
+        // One that says it does not take it is not waited for.
+        let refuses = musicWithThreeInThePlaylist()
+        refuses.furtherOn = .refusesIt
+        service = MusicService(music: refuses, pacing: refuses)
+        service.straight = refuses
+        let refused = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
+        #expect(refused.outcome.leftOn?.title == "Blue in Green")
+        #expect(refuses.sent == Self.begunForTheSecond + ["further on by 1", "stop", Self.secondByItself])
+        #expect(refused.outcome.secondsTotal < stayed.outcome.secondsTotal - 2)
+
+        // And one that goes to another track is stopped there, before that one is heard.
+        let elsewhere = musicWithThreeInThePlaylist()
+        elsewhere.goesTooFarBy = 1
+        service = MusicService(music: elsewhere, pacing: elsewhere)
+        service.straight = elsewhere
+        let went = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
+        #expect(went.error == nil)
+        #expect(went.outcome.leftOn?.title == "Blue in Green")
+        #expect(went.outcome.straight == .elsewhere)
+        #expect(elsewhere.sent == Self.begunForTheSecond + ["further on by 1", "stop", Self.secondByItself])
+    }
+
+    @Test func aPlaylistThatDoesNotBeginHasTheTrackPlayedByItself() throws {
+        let music = musicWithThreeInThePlaylist()
+        // By the list Music gives, it plays the first and the second. It passes over both, and the third.
+        music.tracksNotTicked = ["00000000000000A1", "D1713CFD2CF13A31", "00000000000000A5"]
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let result = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
+        #expect(result.error == nil)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        // Nothing had begun, so there is nothing to go on from and nothing to stop.
+        #expect(music.sent == Self.begunForTheSecond + [Self.secondByItself])
+        #expect(!result.outcome.otherTrackBegun)
         #expect(result.outcome.playsOn == false)
     }
 
-    @Test func aMusicThatPlaysNothingOfWhatItShowsHasTheTrackPlayedByItself() throws {
+    @Test func aTrackChosenToBeShuffledIsStillPlayedByItself() throws {
         let music = musicWithThreeInThePlaylist()
-        music.selectionPlays = .nothing
         var service = MusicService(music: music, pacing: music)
-        service.settings.showsATrackToPlayOn = true
-        let second = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
-        let result = try service.play(second, album: nil, country: "us")
-        #expect(result.error == nil)
-        #expect(result.outcome.played)
+        service.straight = music
+        let result = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: true)
         #expect(result.outcome.leftOn?.title == "Blue in Green")
-        // Play was sent until the time for it was up, with no stop after: nothing had begun.
-        #expect(music.sent.prefix(4) == [
-            "look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop",
-            "show playlist 00000000000000AB track D1713CFD2CF13A31 at 2", "play"
-        ])
-        #expect(music.sent.last == "play playlist 00000000000000AB from D1713CFD2CF13A31 at 2")
-        #expect(music.sent.filter { $0 == "stop" }.count == 1)
-        #expect(!result.outcome.otherTrackBegun)
         #expect(result.outcome.playsOn == false)
-        // Within the four seconds for the start and the ten for the sound.
-        #expect(result.outcome.secondsTotal < 15)
+        #expect(music.sent == ["look for playlist 00000000000000AB track D1713CFD2CF13A31", "shuffle on", "stop", Self.secondByItself])
+    }
+
+    @Test func aTrackFurtherDownBehindAStationIsReachedInThePlaylistsOrder() throws {
+        // Music's shuffle is on behind the station. So the playlist begins shuffled, is begun again in
+        // its order, and Music is told to go on from the track that then plays.
+        let music = musicBehindAStation(shuffled: true)
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let third = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A5", index: 3)
+        let result = try service.play(third, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "Flamenco Sketches")
+        #expect(result.outcome.playsOn == true)
+        #expect(result.outcome.begunAgainForShuffle)
+        #expect(music.sent.dropFirst(2) == [
+            "stop", "play playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB", "further on by 2"
+        ])
+    }
+
+    @Test func aMusicOnAnotherTrackThanThePlaylistsFirstIsNotSentFurtherOn() throws {
+        // Counted from there the place would be another track's. Music says that its shuffle is on a
+        // third of a second later, and the playlist is begun again.
+        let second = Self.secondOfThree
+        let late = musicBehindAStation(shuffled: true)
+        late.saysItsShuffleAfter = 0.35
+        var service = MusicService(music: late, pacing: late)
+        service.straight = late
+        let result = try service.play(second, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "Blue in Green")
+        #expect(result.outcome.playsOn == true)
+        #expect(late.sent == Self.begunForTheSecond + ["shuffle off", "stop", "play playlist 00000000000000AB", "further on by 1"])
+
+        // Said later than half a second, the chosen track is played by itself.
+        let later = musicBehindAStation(shuffled: true)
+        later.saysItsShuffleAfter = 0.9
+        service = MusicService(music: later, pacing: later)
+        service.straight = later
+        let alone = try service.play(second, album: nil, country: "us", shuffle: false)
+        #expect(alone.outcome.leftOn?.title == "Blue in Green")
+        #expect(alone.outcome.playsOn == false)
+        #expect(alone.outcome.straight == nil)
+        #expect(later.sent == Self.begunForTheSecond + ["stop", Self.secondByItself, "shuffle off"])
+    }
+
+    @Test func aTrackOfAnAlbumIsGoneStraightToAsWell() throws {
+        let music = music()
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let result = try service.play(.catalog(albumID: 193085545, trackID: 3), album: Self.album, country: "us", shuffle: false)
+        #expect(result.error == nil)
+        #expect(result.outcome.leftOn?.title == "Take Five")
+        #expect(result.outcome.straight == .reached)
+        #expect(result.outcome.playsOn == nil)
+        #expect(music.sent.last == "further on by 2")
+    }
+
+    @Test func aTrackIsFoundWhereItNowIsInThePlaylist() {
+        func entry(_ id: String, _ passedOver: PassedOver? = nil) -> LibraryEntry {
+            LibraryEntry(persistentID: id, title: id, artist: "", album: "", passedOver: passedOver)
+        }
+        let list = PlaylistContents(persistentID: "00000000000000AB", title: "", tracks: [
+            entry("A1"), entry("A2", .unticked), entry("A3"), entry("A1"), entry("A4", .noFile), entry("A5")
+        ])
+        #expect(list.way(to: "A1", at: 1)?.before == 0)
+        #expect(list.way(to: "A3", at: 3)?.before == 1)
+        // The same track stands in it twice, and the place says which is meant.
+        #expect(list.way(to: "A1", at: 4)?.before == 2)
+        #expect(list.way(to: "A5", at: 6)?.before == 3)
+        // It moved since it was listed, or the place is none: the first one there is.
+        #expect(list.way(to: "A5", at: 2)?.before == 3)
+        #expect(list.way(to: "A1", at: 9)?.before == 0)
+        #expect(list.way(to: "A5", at: 0)?.before == 3)
+        #expect(["A1", "A3", "A5"].map { list.way(to: $0, at: 1)?.first } == ["A1", "A1", "A1"])
+        // Gone from it, or passed over by Music.
+        #expect(list.way(to: "FF", at: 1) == nil)
+        #expect(list.way(to: "A2", at: 2) == nil)
+        #expect(list.way(to: "A4", at: 5) == nil)
+        // What Music begins with is the first it does not go past.
+        let after = PlaylistContents(persistentID: "00000000000000AB", title: "", tracks: [entry("A2", .unticked), entry("A3"), entry("A5")])
+        #expect(after.way(to: "A5", at: 3) == .init(first: "A3", before: 1))
     }
 
     @Test func aChoiceThatIsNotATrackOfAPlaylistSaysNothingOfPlayingOn() throws {
