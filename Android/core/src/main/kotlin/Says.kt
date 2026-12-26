@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import java.util.TimeZone
+
 /**
  * What the app says in words about the state it is in. The specification asks that it always say:
  * looking for the helper, connected, the helper cannot be reached, Music is not running, RateCue
@@ -289,12 +291,21 @@ object Says {
     const val NO_ALBUMS_BY = "Apple Music lists no albums for this artist."
 
     /**
-     * Said after the last track of an album of Apple Music, where fewer tracks came than the line it
-     * was opened from counts. Apple's search service gives 200 of an album at most and says nothing
-     * of the rest. Null where all of them came, and where nothing says how many there are.
+     * Said after the last track of an album of Apple Music that came short: the line it was opened
+     * from counts more than Apple's search service gives of an album, or nothing came at all. The
+     * service says nothing of the rest.
+     *
+     * Null where a shorter album came with fewer tracks than its line counts. A line counts music
+     * videos and booklets too: of 298 such albums that were looked up on Dec 25, 2026, 34 came so,
+     * and no song was missing from any. Null also where all of them came, and where nothing says how
+     * many there are.
      */
     fun cameShort(came: Int, counted: Int?): String? =
-        if (counted == null || came >= counted) null else "Apple Music lists ${if (came == 0) "none" else "$came"} of this album's ${tracks(counted)}."
+        if (counted == null || came >= counted || (came > 0 && counted <= MOST_OF_AN_ALBUM)) null
+        else "Apple Music lists ${if (came == 0) "none" else "$came"} of this album's ${tracks(counted)}."
+
+    /** The most tracks Apple's search service gives of an album. */
+    private const val MOST_OF_AN_ALBUM = 200
 
     /** Why an artist's albums did not come, in the helper's words, or in the app's for a helper that has no such request. */
     fun unlistedArtist(error: RemoteError): String = if (error.unknownRequest) ARTIST_OLDER_HELPER else refused(error, ASKING_AGAIN)
@@ -394,19 +405,20 @@ object Says {
     private fun build(release: Releases.Release): String =
         release.version + release.build?.let { " (build $it)" }.orEmpty() + release.commit?.let { ", built from $it" }.orEmpty()
 
-    /** A released build in words: the same, and the day it was published where that is said. */
-    fun released(release: Releases.Release): String = build(release) + Releases.day(release.published)?.let { ", of $it" }.orEmpty()
+    /** A released build in words: the same, and the day it was published where that is said. It is the day in `zone`, which is where the reader is. */
+    fun released(release: Releases.Release, zone: TimeZone = TimeZone.getDefault()): String =
+        build(release) + Releases.day(release.published, zone)?.let { ", of $it" }.orEmpty()
 
     /**
      * What Settings says of the helper's releases, by the helper's own comparing. A newer one is
      * said plainly and is no fault: nothing is wrong with the helper that runs.
      */
-    fun helperRelease(releases: Releases): String {
+    fun helperRelease(releases: Releases, zone: TimeZone = TimeZone.getDefault()): String {
         val running = releases.helper?.let(::build)
         val newest = releases.newestHelper
         return when {
             newest == null -> "No helper is released." + running?.let { " The one on the Mac is $it." }.orEmpty()
-            releases.helperNewer -> "A newer helper is released: ${released(newest)}." + running?.let { " The one on the Mac is $it." }.orEmpty()
+            releases.helperNewer -> "A newer helper is released: ${released(newest, zone)}." + running?.let { " The one on the Mac is $it." }.orEmpty()
             else -> running?.let { "The helper on the Mac is $it. No newer one is released." } ?: "No newer helper is released."
         }
     }
@@ -415,15 +427,15 @@ object Says {
      * What Settings says of the app's releases: the newest one held against this app's own
      * version and commit. `commit` is empty for a build that does not know its commit.
      */
-    fun appRelease(releases: Releases, version: String, commit: String): String {
-        val newest = releases.newestApp
+    fun appRelease(releases: Releases, version: String, commit: String, zone: TimeZone = TimeZone.getDefault()): String {
+        val newest = releases.newestApp?.let { released(it, zone) }
         return when (releases.app(version, commit)) {
             Releases.Standing.NoneReleased -> "No app is released."
-            Releases.Standing.Newer -> "A newer app is released: ${released(newest!!)}. This one is $version."
-            Releases.Standing.Same -> "This app is the newest released: ${released(newest!!)}."
-            Releases.Standing.OtherCommit -> "The newest released app is ${released(newest!!)}. This one has the same version and was built from $commit."
-            Releases.Standing.Earlier -> "The newest released app is ${released(newest!!)}. This one is $version, which is later."
-            Releases.Standing.NotCompared -> "The newest released app is ${released(newest!!)}. This one is $version."
+            Releases.Standing.Newer -> "A newer app is released: $newest. This one is $version."
+            Releases.Standing.Same -> "This app is the newest released: $newest."
+            Releases.Standing.OtherCommit -> "The newest released app is $newest. This one has the same version and was built from $commit."
+            Releases.Standing.Earlier -> "The newest released app is $newest. This one is $version, which is later."
+            Releases.Standing.NotCompared -> "The newest released app is $newest. This one is $version."
         }
     }
 

@@ -381,7 +381,7 @@ class LinkTests {
         assertTrue(takeFive.streamable)
 
         val albums = remote.search("miles davis", kind = SearchKind.Albums)
-        assertEquals(listOf("Kind of Blue" to 5, "Bitches Brew" to 6), albums.map { it.title to it.trackCount })
+        assertEquals(listOf("Kind of Blue" to 5, "Bitches Brew" to 206), albums.map { it.title to it.trackCount })
         assertTrue(albums.all { it.kind == EntryKind.Album && it.artist == "Miles Davis" })
 
         assertEquals(listOf("Desafinado"), remote.search("JOAO desafinado").map { it.title }, "Case and accents are nothing to a search.")
@@ -1865,7 +1865,7 @@ class LinkTests {
         assertEquals(looked, both.lookedAt)
         assertTrue(both.helperNewer)
         assertEquals(StandInHelper.NEWER_VERSION, both.newestHelper?.version)
-        assertEquals("Dec 24, 2026", Releases.day(both.newestHelper?.published))
+        assertEquals("Dec 24, 2026", Releases.day(both.newestHelper?.published, java.util.TimeZone.getTimeZone("UTC")))
         assertEquals(Releases.Release("0.2.0", 12, "1234abc", StandInHelper.PUBLISHED), both.newestApp)
         assertEquals(Releases.Standing.Newer, both.app("0.1.0", "a18c304"))
         assertNotEquals(looked, releases(fresh = true).lookedAt)
@@ -2104,8 +2104,13 @@ class LinkTests {
         val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(blueTrain.item))).reply.album)
         assertEquals("John Coltrane", listing.artist)
         assertEquals(5, listing.tracks.size)
-        // Its line counts two more than came, as it does for an album Apple's search service gives only the first 200 tracks of.
-        assertEquals("Apple Music lists 5 of this album's 7 tracks.", Says.cameShort(listing.tracks.size, blueTrain.trackCount))
+        // Its line counts two more than came, as a line does that counts music videos too. Nothing is missing, and nothing is said.
+        assertEquals(7, blueTrain.trackCount)
+        assertNull(Says.cameShort(listing.tracks.size, blueTrain.trackCount))
+        // The next one's counts more than Apple's search service gives of an album, and that is said.
+        val long = assertNotNull(home.sections[2].lines[1].album)
+        val first = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(long.item))).reply.album)
+        assertEquals("Apple Music lists 6 of this album's 206 tracks.", Says.cameShort(first.tracks.size, long.trackCount))
         // And it is played from its top, or from one of its tracks.
         assertEquals(PlayStage.Playing, remote.play(listing.item).last().stage)
         remote.await("Blue Train should be playing") { remote.state?.track?.title == "Blue Train" && remote.state?.music?.player == Player.Playing }

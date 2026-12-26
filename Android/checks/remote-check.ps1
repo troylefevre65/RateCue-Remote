@@ -4,7 +4,7 @@
 # work: the connection, a search of Apple Music, a song it found, chosen, an artist it found,
 # opened on its albums, the playlists, a playlist shuffled, a track that ends going on to another,
 # a playlist played in its own order, a track put next and looked for in Up Next, the transport, and
-# Up Next on Now Playing.
+# Up Next on Now Playing. And of every screen it comes by: whether a finger can hit what is there.
 #
 #   remote-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   remote-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -24,8 +24,8 @@ param(
     # own words, which can name what was chosen, so this is outside the repository unless it is given.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-remote-check"),
     # Which checks to run, by their short names: connects, search, search-play, artists, playlists,
-    # playlist, shuffle, goes-on, in-order, play-next, transport, up-next. All of them when none is
-    # given. connects, search, artists and up-next play nothing.
+    # playlist, shuffle, goes-on, in-order, play-next, transport, up-next, controls. All of them when
+    # none is given. connects, search, artists, up-next and controls play nothing.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
@@ -124,10 +124,14 @@ function Wait-Log([string]$since, [string]$pattern, [double]$seconds) {
 
 $script:mine = -1
 
+# An older Android says it once. A newer one says it for each group of screens, and in other letters.
 function Get-Touch {
-    $line = (Sh "dumpsys power | grep mLastUserActivityTime=") -join ""
-    if ($line -match "mLastUserActivityTime=(\d+) \((\d+) ms ago\)") { [pscustomobject]@{ At = [long]$Matches[1]; Ago = [long]$Matches[2] } }
-    else { throw "The device did not say when it was last touched." }
+    $last = $null
+    foreach ($line in @(Sh "dumpsys power | grep -i lastUserActivityTime=")) {
+        if ($line -match "(?i)lastUserActivityTime=(\d+) \((\d+) ms ago\)" -and (-not $last -or [long]$Matches[1] -gt $last.At)) { $last = [pscustomobject]@{ At = [long]$Matches[1]; Ago = [long]$Matches[2] } }
+    }
+    if (-not $last) { throw "The device did not say when it was last touched." }
+    $last
 }
 
 function Set-Mine { Start-Sleep -Milliseconds 300; $script:mine = (Get-Touch).At }
@@ -149,14 +153,15 @@ function Test-Finger {
 }
 
 function Get-Front {
-    $front = (Sh "dumpsys window windows | grep mCurrentFocus") -join ""
+    # An older Android says it among the windows, and a newer one among the displays.
+    $front = (Sh "(dumpsys window windows; dumpsys window displays) | grep mCurrentFocus") -join ""
     if ($front -match "$([regex]::Escape($app))/$([regex]::Escape($app))\.(\w+)") { $Matches[1] }
 }
 
 function Test-Open {
     $power = (Sh "dumpsys power | grep mWakefulness=") -join ""
-    $guard = (Sh "dumpsys window policy | grep isStatusBarKeyguard") -join ""
-    ($power -match "mWakefulness=Awake") -and ($guard -notmatch "isStatusBarKeyguard=true")
+    $guard = (Sh "dumpsys window policy | grep -E 'isStatusBarKeyguard=|^ *showing='") -join " "
+    ($power -match "mWakefulness=Awake") -and ($guard -notmatch "(isStatusBarKeyguard|\bshowing)=true")
 }
 
 # Stops the run rather than send a tap while somebody else has the device, or to the wrong screen.
@@ -190,7 +195,7 @@ function Wake {
 function Get-Xml([int]$tries = 3) {
     for ($i = 0; $i -lt $tries; $i++) {
         $raw = (Sh "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null") -join ""
-        if ($raw -match "<hierarchy") { return [xml]$raw }
+        if ($raw -match "<hierarchy") { $xml = [xml]$raw; Measure-Controls $xml; return $xml }
         Start-Sleep -Milliseconds 600
     }
     $null
@@ -200,6 +205,35 @@ function Get-Box($node) {
     if ($node -and $node.bounds -match "\[(\d+),(\d+)\]\[(\d+),(\d+)\]") {
         $l = [int]$Matches[1]; $t = [int]$Matches[2]; $r = [int]$Matches[3]; $b = [int]$Matches[4]
         [pscustomobject]@{ L = $l; T = $t; R = $r; B = $b; X = [int](($l + $r) / 2); Y = [int](($t + $b) / 2) }
+    }
+}
+
+# Android asks for 48dp either way of whatever is tapped, and a screen reader needs words to say of
+# it. Every screen the run reads is measured here as it comes by. What is kept is the name the app's
+# code has for a control, and never what stands on it.
+$script:density = $null
+$script:controls = New-Object System.Collections.Generic.HashSet[string]
+$script:tooSmall = New-Object System.Collections.Generic.HashSet[string]
+$script:wordless = New-Object System.Collections.Generic.HashSet[string]
+
+function Measure-Controls($xml) {
+    if ($null -eq $script:density) { $script:density = if (((Sh "wm density") -join " ") -match "(\d+)\D*$") { [int]$Matches[1] / 160 } else { 0 } }
+    if ($script:density -le 0) { return }
+    # Android calls a list itself something to tap. What a finger taps there is a line of it.
+    $tapped = "(@clickable='true' or contains(@class, 'SeekBar')) and not(contains(@class, 'ListView'))"
+    foreach ($node in $xml.SelectNodes("//node[@package='$app' and @enabled='true' and $tapped]")) {
+        $box = Get-Box $node
+        if (-not $box) { continue }
+        $list = $node.SelectSingleNode("ancestor::node[contains(@class, 'ListView') or contains(@class, 'ScrollView')][1]")
+        $id = if ($node.'resource-id') { ([string]$node.'resource-id') -replace "^.*/", "" } elseif ($list) { "a line of a list" } else { ([string]$node.class) -replace "^.*\.", "" }
+        $null = $script:controls.Add($id)
+        if (-not $node.SelectSingleNode("descendant-or-self::node[@text!='' or @content-desc!='']")) { $null = $script:wordless.Add($id) }
+        # What the edge of its list cuts is not small, only partly in sight.
+        $room = if ($list) { Get-Box $list }
+        if ($room -and ($box.T -le $room.T -or $box.B -ge $room.B)) { continue }
+        $wide = ($box.R - $box.L) / $script:density
+        $high = ($box.B - $box.T) / $script:density
+        if ($wide -lt 47.5 -or $high -lt 47.5) { $null = $script:tooSmall.Add(("{0} is {1:0} by {2:0} dp" -f $id, $wide, $high)) }
     }
 }
 
@@ -214,7 +248,7 @@ function Send-Tap($box, [string]$front, [double]$wait = 2) {
 }
 
 function Get-Stack {
-    @(Sh "dumpsys activity activities | grep 'Hist #' | grep $app" | ForEach-Object { if ($_ -match "$app/\.(\w+)") { $Matches[1] } })
+    @(Sh "dumpsys activity activities | grep -E 'Hist +#' | grep $app" | ForEach-Object { if ($_ -match "$app/\.(\w+)") { $Matches[1] } })
 }
 
 function Send-Back([double]$wait = 1.5) {
@@ -856,6 +890,16 @@ try {
                 else { Add-Result "up-next" "PASS" "$what$(if ($rows.Count -gt 0) { ", the first as the line names it" }). Back put it away, and the app stayed open" }
             }
         }
+    }
+
+    # 12. What a finger has to hit, by the screens the run has read. It reads none of its own.
+    if (Wanted "controls") {
+        $amiss = @()
+        if ($script:tooSmall.Count -gt 0) { $amiss += "less than 48 dp: $(@($script:tooSmall | Sort-Object) -join ', ')" }
+        if ($script:wordless.Count -gt 0) { $amiss += "no words for a screen reader: $(@($script:wordless | Sort-Object) -join ', ')" }
+        if ($script:controls.Count -eq 0) { Add-Result "controls" "SKIP" "no screen was read, or the device does not say how fine it is" }
+        elseif ($amiss.Count -gt 0) { Add-Result "controls" "FAIL" ($amiss -join "; ") }
+        else { Add-Result "controls" "PASS" "each of the $($script:controls.Count) kinds of control on the run's screens is at least 48 dp either way and has words" }
     }
 } catch {
     $state.stopped = $_.Exception.Message
