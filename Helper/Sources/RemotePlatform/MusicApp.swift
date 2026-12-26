@@ -27,6 +27,9 @@ public final class MusicApp: MusicControlling {
     /// How many times AppleScript's own look said Music was not running while its process was alive.
     public private(set) var scriptLooksThatMissedMusic = 0
 
+    /// Given a line for the helper's log, with no title in it.
+    public var log: (String) -> Void = { _ in }
+
     public init() {}
 
     /// True while Music is running. The list of running applications has left Music out for one look
@@ -138,6 +141,9 @@ public final class MusicApp: MusicControlling {
     /// True once macOS has been asked, in this run, to list the program under Accessibility.
     private var askedForTheWindow = false
 
+    /// The row that was found last in Music's window for a track to play next, and that track.
+    private var lastFound: MusicWindow.Found?
+
     public func playNext(_ item: NextItem) throws {
         guard MusicWindow.isAllowed else {
             // macOS is asked once in each run to put the program in its list, where it can be allowed.
@@ -148,23 +154,31 @@ public final class MusicApp: MusicControlling {
             throw MusicError.windowNotAllowed
         }
         guard isRunning, let pid = follower.processID else { throw MusicError.notRunning }
-        let window = MusicWindow(processIdentifier: pid)
+        var window = MusicWindow(processIdentifier: pid)
+        window.log = log
         try window.checkAccess()
-        // Music shows the track, selected, and says what it is called.
-        let title: String
+        let before = window.selections()
+        // Music shows the track, selected. For one of its own it says what it is called and how long it is.
+        let row: TrackRow
         switch item {
         case let .catalog(link, chosen):
             try openLocation(link)
-            title = chosen
+            row = chosen
         case let .library(persistentID):
             guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
-            title = try call("revealtrack", [.init(string: persistentID)]).stringValue ?? ""
+            row = Self.row(try call("revealtrack", [.init(string: persistentID)]))
         case let .playlistTrack(playlistID, trackID):
             guard LibraryEntry.isPersistentID(playlistID), LibraryEntry.isPersistentID(trackID) else { throw MusicError.unreadableReply }
-            title = try call("revealplaylisttrack", [.init(string: playlistID), .init(string: trackID)]).stringValue ?? ""
+            row = Self.row(try call("revealplaylisttrack", [.init(string: playlistID), .init(string: trackID)]))
         }
-        guard !title.isEmpty else { throw MusicError.window("The track has no title to find it by in Music's window.") }
-        try window.choosePlayNext(forRowTitled: title, activate: { try self.call("activatemusic") })
+        guard !row.title.isEmpty else { throw MusicError.window("The track has no title to find it by in Music's window.") }
+        let wanted = MusicWindow.Wanted(item: item, track: row, before: before, last: lastFound)
+        try window.choosePlayNext(for: wanted, found: { self.lastFound = $0 }, activate: { try self.call("activatemusic") })
+    }
+
+    /// The answer of the two handlers that have Music show a track: its name, and its length.
+    private static func row(_ reply: NSAppleEventDescriptor) -> TrackRow {
+        TrackRow(title: reply.atIndex(1)?.stringValue ?? "", duration: reply.atIndex(2).flatMap(number))
     }
 
     public func userPlaylists() throws -> [LibraryEntry] {
@@ -632,7 +646,7 @@ public final class MusicApp: MusicControlling {
                 with timeout of 10 seconds
                     set t to (first track of library playlist 1 whose persistent ID is theID)
                     reveal t
-                    return name of t
+                    return {name of t, duration of t}
                 end timeout
             end tell
         end revealtrack
@@ -644,7 +658,7 @@ public final class MusicApp: MusicControlling {
                     set p to (first user playlist whose persistent ID is thePlaylistID)
                     set t to (first track of p whose persistent ID is theTrackID)
                     reveal t
-                    return name of t
+                    return {name of t, duration of t}
                 end timeout
             end tell
         end revealplaylisttrack

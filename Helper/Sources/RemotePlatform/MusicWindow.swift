@@ -77,6 +77,9 @@ struct MusicWindow {
     }
 
     var settings = Settings()
+    /// Given a line for the helper's log when the track's row did not come up. It has none of the
+    /// words in Music's window.
+    var log: (String) -> Void = { _ in }
     /// Seconds since a key was last pressed at this Mac, in any program. macOS gives it to every
     /// program, with no permission asked.
     var secondsSinceKey: () -> Double = {
@@ -113,19 +116,26 @@ struct MusicWindow {
         }
     }
 
-    /// Chooses Play Next for the row Music has selected, once that row is the track titled `title`.
-    /// `activate` tells Music to come to the front, which is done through its scripting.
-    func choosePlayNext(forRowTitled title: String, activate: () throws -> Void) throws {
+    /// Chooses Play Next for the row Music has selected, once that row is the track's. `found` is
+    /// given the row as soon as there is one, whatever becomes of the choice after that. `activate`
+    /// tells Music to come to the front, which is done through its scripting.
+    func choosePlayNext(for wanted: Wanted, found foundRow: (Found) -> Void, activate: () throws -> Void) throws {
         try checkAccess()
 
         // The row. Music takes a moment to bring up what it was told to show.
-        var found = selectedRow(titled: title)
+        var selected = selections()
+        var found = selected.first(where: wanted.isShown)
         let rowDeadline = Self.now() + settings.rowWithin
         while found == nil, Self.now() < rowDeadline {
             Thread.sleep(forTimeInterval: settings.poll)
-            found = selectedRow(titled: title)
+            selected = selections()
+            found = selected.first(where: wanted.isShown)
         }
-        guard let found else { throw MusicError.window("The track did not come up in Music's window.") }
+        guard let found else {
+            log("The track to play next did not come up in Music's window: \(wanted.track.account(of: selected.map(wanted.asRow))).")
+            throw MusicError.window("The track did not come up in Music's window.")
+        }
+        foundRow(Found(selection: found, item: wanted.item, track: wanted.track))
         // A menu the person at the Mac has open is theirs, and is left alone.
         guard openMenu(near: found) == nil else { throw MusicError.window("A menu is open in Music's window, and was left alone.") }
 
@@ -144,7 +154,7 @@ struct MusicWindow {
         defer { bringBack(wasInFront) }
         guard isInFront else { throw MusicError.window("Music did not come to the front, so its menu was not opened.") }
         // The window may have changed while Music came forward.
-        guard let row = selectedRow(titled: title), CFEqual(row.row, found.row) else {
+        guard let row = selections().first(where: wanted.isShown), CFEqual(row.row, found.row) else {
             throw MusicError.window("The track did not stay selected in Music's window.")
         }
 
@@ -175,7 +185,40 @@ struct MusicWindow {
 
     // MARK: Reading the window
 
-    private typealias Row = (row: AXUIElement, list: AXUIElement)
+    /// The one row that is selected in a list, with what it holds in words.
+    struct Selection {
+        fileprivate let row: AXUIElement
+        fileprivate let list: AXUIElement
+        fileprivate let texts: [String]
+    }
+
+    /// A row that was found to be a track's, and the track it was found for.
+    struct Found {
+        fileprivate let selection: Selection
+        fileprivate let item: NextItem
+        fileprivate let track: TrackRow
+    }
+
+    /// The track whose row is looked for, with what the window had before Music was told to show it.
+    struct Wanted {
+        let item: NextItem
+        let track: TrackRow
+        /// What was selected then.
+        let before: [Selection]
+        /// The row that was found last, for whichever track.
+        let last: Found?
+
+        fileprivate func isShown(by selection: Selection) -> Bool { track.isShown(by: asRow(selection)) }
+
+        /// The row as the track is compared with it.
+        fileprivate func asRow(_ selection: Selection) -> SelectedRow {
+            var found: FoundRow?
+            if let last, CFEqual(last.selection.row, selection.row) {
+                found = FoundRow(track: last.track, texts: last.selection.texts, isAskedForAgain: last.item.isTheSameTrack(as: item))
+            }
+            return SelectedRow(texts: selection.texts, before: before.first { CFEqual($0.row, selection.row) }?.texts, found: found)
+        }
+    }
 
     private static func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
@@ -188,18 +231,18 @@ struct MusicWindow {
     private func role(_ element: AXUIElement) -> String { value(element, kAXRoleAttribute) as? String ?? "" }
     private func text(_ element: AXUIElement, _ name: String) -> String { value(element, name) as? String ?? "" }
 
-    /// The list of tracks in Music's window that has exactly one row selected, when that row holds
-    /// the title. Only the selected row of a list is read, and not the list's other rows.
-    private func selectedRow(titled title: String) -> Row? {
-        var found: Row?
+    /// The selected row of each list in Music's window that has exactly one. Only that row of a list
+    /// is read, and not the list's other rows.
+    func selections() -> [Selection] {
+        var found: [Selection] = []
         var seen = 0
         func walk(_ element: AXUIElement, _ depth: Int) {
-            guard found == nil, seen < 4_000, depth < 30 else { return }
+            guard seen < 4_000, depth < 30 else { return }
             seen += 1
             let kind = role(element)
             if kind == kAXTableRole || kind == kAXOutlineRole {
                 let rows = value(element, kAXSelectedRowsAttribute) as? [AXUIElement] ?? []
-                if rows.count == 1, holds(rows[0], title) { found = (rows[0], element) }
+                if rows.count == 1 { found.append(Selection(row: rows[0], list: element, texts: texts(of: rows[0]))) }
                 return
             }
             for child in children(element) { walk(child, depth + 1) }
@@ -208,24 +251,26 @@ struct MusicWindow {
         return found
     }
 
-    /// True when one of the row's texts is the title, with case, accents and spacing set aside.
-    private func holds(_ row: AXUIElement, _ title: String) -> Bool {
+    /// What a row holds in words: the names in it, its times, and what its buttons are called.
+    private func texts(of row: AXUIElement) -> [String] {
+        var texts: [String] = []
         var seen = 0
-        func walk(_ element: AXUIElement, _ depth: Int) -> Bool {
-            guard seen < 60, depth < 5 else { return false }
+        func walk(_ element: AXUIElement, _ depth: Int) {
+            guard seen < 60, depth < 5 else { return }
             seen += 1
             for name in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
                 let said = text(element, name)
-                if !said.isEmpty, Titles.compare(said, title) != .different { return true }
+                if !said.isEmpty { texts.append(said) }
             }
-            return children(element).contains { walk($0, depth + 1) }
+            for child in children(element) { walk(child, depth + 1) }
         }
-        return walk(row, 0)
+        walk(row, 0)
+        return texts
     }
 
     /// The menu that is open for the row, if one is. A menu that a list opens is held by the list,
     /// or is where the keyboard is, and otherwise is looked for anywhere but in the menu bar.
-    private func openMenu(near row: Row) -> AXUIElement? {
+    private func openMenu(near row: Selection) -> AXUIElement? {
         func isMenu(_ element: AXUIElement) -> Bool { role(element) == kAXMenuRole }
         for holder in [row.list, row.row] {
             if let menu = children(holder).first(where: isMenu) { return menu }
@@ -257,7 +302,7 @@ struct MusicWindow {
 
     /// Closes a menu this program opened: by cancelling it, and with the Escape key, sent to Music
     /// alone, when it is open still.
-    private func close(_ menu: AXUIElement, near row: Row) {
+    private func close(_ menu: AXUIElement, near row: Selection) {
         _ = AXUIElementPerformAction(menu, kAXCancelAction as CFString)
         Thread.sleep(forTimeInterval: 0.3)
         guard openMenu(near: row) != nil else { return }
