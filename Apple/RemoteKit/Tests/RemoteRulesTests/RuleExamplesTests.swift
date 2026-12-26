@@ -298,6 +298,10 @@ import Testing
         ])
     }
 
+    @Test func whichLineOfAListPlays() throws {
+        try holds("playing-line", ["isPlaying": { .flag(try entry($0).isPlaying(try state($0).track)) }])
+    }
+
     @Test func whereAnAddressIs() throws {
         try holds("home-network", ["scope": { words(HomeNetwork.scope(try text($0, "address")).map { "\($0)" }) }])
     }

@@ -89,6 +89,15 @@ public struct Entry: Hashable, Sendable {
     /// sends it to Music like any other when it is chosen by itself.
     public var playable: Bool { streamable && passedOver != .noFile && !(kind == .playlist && trackCount == 0) }
 
+    /// True for the line that is the track Music has, by its title, its artist and its album as the
+    /// helper gave them. The artist counts because a single has its song's name, and a search shows
+    /// several singles of one name. It is a mark on a list and no more: where the two spell a name
+    /// differently, the line is not marked.
+    public func isPlaying(_ track: RemoteState.Track?) -> Bool {
+        guard kind == .song, !title.isEmpty, let track else { return false }
+        return title == track.title && artist == track.artist && album ?? "" == track.album
+    }
+
     /// True for a line a tap opens: everything but a song, which a tap plays.
     public var opens: Bool { kind != .song }
 

@@ -44,12 +44,7 @@ struct EntryLine: View {
         return entry.artist == albumBy ? "" : entry.artist
     }
 
-    /// True for the track Music has, by its title and its album as the helper gave both. It is a mark on a list and no
-    /// more: where the two spell a name differently, the line is not marked.
-    private var playing: Bool {
-        guard entry.kind == .song, let track = controller.state?.track, !entry.title.isEmpty else { return false }
-        return track.title == entry.title && track.album == entry.album ?? ""
-    }
+    private var playing: Bool { entry.isPlaying(controller.state?.track) }
 }
 
 /// What VoiceOver reads for a line that has several parts: one after another, as sentences.
