@@ -40,6 +40,24 @@ class SeekTests {
         assertEquals(12.0, watch.shown(12.0, "track-1", 700))
     }
 
+    /**
+     * What Music did at the Hi-Fi Mac on Dec 25, 2026: at the end of a track it begins the next one,
+     * and after the last one there is none. The states come within about a second.
+     */
+    @Test
+    fun atTheFarEndTheTrackThatComesIsShownFromItsBeginning() {
+        watch.answered(watch.letGo(324.0, "track-1", 0), taken = true, now = 60)
+        assertEquals(324.0, watch.shown(13.0, "track-1", 500))
+        assertEquals(0.1, watch.shown(0.1, "track-2", 860))
+        // After the last one a state has that track at its very end first, and the next has no track.
+        watch.answered(watch.letGo(260.0, "track-7", 10_000), taken = true, now = 10_060)
+        assertEquals(260.0, watch.shown(260.0, "track-7", 10_900))
+        assertNull(watch.shown(null, null, 11_000))
+        // The same without the state between them.
+        watch.answered(watch.letGo(260.0, "track-7", 20_000), taken = true, now = 20_060)
+        assertNull(watch.shown(null, null, 20_900))
+    }
+
     @Test
     fun aMusicThatWentSomewhereElseIsShownThereAfterTwoSeconds() {
         val turn = watch.letGo(180.0, "track-1", 0)
