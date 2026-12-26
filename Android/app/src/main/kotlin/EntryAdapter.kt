@@ -143,7 +143,7 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         covers?.show(row.picture, entry.artwork.takeIf { pictured })
 
         val why = Says.unplayable(entry)
-        // A track Music goes past in a list says so where its artist would be, and is dimmed with what is not to be tapped.
+        // A track Music goes past in a list says so where its artist would be, and stands back with what is not to be tapped.
         val past = Says.goesPast(entry)
         val under = when {
             why != null -> why
@@ -163,7 +163,13 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         row.more.contentDescription = if (offers) context.getString(R.string.row_more, title) else null
         row.more.setOnClickListener(if (offers) View.OnClickListener { more?.invoke(entry) } else null)
         view.setPaddingRelative(view.paddingStart, view.paddingTop, if (offers) 0 else row.end, view.paddingBottom)
-        view.alpha = if (why == null && past == null) 1f else 0.5f
+        // The words under the title do not stand back with it: they say why, and are what is to be read there.
+        val stands = if (why == null && past == null) 1f else STANDS_BACK
+        row.number.alpha = stands
+        row.picture.alpha = stands
+        row.title.alpha = stands
+        row.beside.alpha = stands
+        row.opens.alpha = stands
 
         // Read out as one thing, and as the playing track where it is that.
         val spoken = listOf(row.number.text, title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
