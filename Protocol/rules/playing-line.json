@@ -1,0 +1,14 @@
+{
+  "rule": "isPlaying",
+  "about": "Whether a line of a list is the track that plays. Such a line is marked, and read out as the one that plays. It is a mark and no more: where a list and Music spell a name differently, the line is not marked. `entry` and `state` are written as the helper sends them, with only the parts that matter.",
+  "cases": [
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out"}}}, "gives": true},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Blue Rondo à la Turk", "artist": "The Dave Brubeck Quartet", "album": "Time Out", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out"}}}, "gives": false},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "The Essential Dave Brubeck", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out"}}}, "gives": false, "why": "It is the same song on another album."},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Example", "artist": "Another Band", "album": "Example - Single", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Example", "artist": "The Example Quartet", "album": "Example - Single"}}}, "gives": false, "why": "A single has its song's name, and so has the single of another artist with a song of that name. A search shows several of them one under the other."},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Example", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Example"}}}, "gives": true, "why": "A song of the library can have neither an artist nor an album."},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": ""}}}, "gives": false, "why": "Two songs without a title are not known to be the same."},
+    {"of": "isPlaying", "given": {"entry": {"kind": "album", "title": "Example", "artist": "The Example Quartet", "item": {}}, "state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Example", "artist": "The Example Quartet"}}}, "gives": false, "why": "Only a song is marked."},
+    {"of": "isPlaying", "given": {"entry": {"kind": "song", "title": "Take Five", "item": {}}, "state": {"music": {"running": true, "player": "stopped"}}}, "gives": false, "why": "Nothing plays."}
+  ]
+}

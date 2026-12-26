@@ -277,6 +277,12 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun whichLineIsTheOneThatPlays() = holds(
+        "playing-line", emptyMap(),
+        "isPlaying" to { given -> JsonPrimitive(given.entry().isPlaying(given.state().track)) },
+    )
+
+    @Test
     fun whereAnAddressIs() = holds(
         "home-network", emptyMap(),
         "scope" to { given -> words(HomeNetwork.scope(given.text("address")!!)?.name?.replaceFirstChar(Char::lowercase)) },

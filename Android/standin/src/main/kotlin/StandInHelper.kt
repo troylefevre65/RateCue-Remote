@@ -1206,7 +1206,9 @@ class StandInHelper(
                                     if (one.part == World.Coming.Part.PutNext) put("putNext", true)
                                     if (one.part == World.Coming.Part.Autoplay) put("autoplay", true)
                                     // The helper names a cover only for a track of the catalog that it has looked up.
-                                    if (one.song.fromCatalog) Shelf.catalog.firstOrNull { it.title == one.song.album }?.let(::cover)?.let { put("artwork", it) }
+                                    if (one.song.fromCatalog) {
+                                        Shelf.catalog.firstOrNull { it.title == one.song.album && it.artist == one.song.artist }?.let(::cover)?.let { put("artwork", it) }
+                                    }
                                 },
                             )
                         }

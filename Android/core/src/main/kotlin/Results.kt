@@ -88,6 +88,16 @@ data class Entry(
     /** True for a line that can be asked to play after the track that plays: a song, and one that can be played. */
     val canPlayNext: Boolean get() = kind == EntryKind.Song && playable
 
+    /**
+     * True when this line is the track Music has, by its title, its artist and its album as the
+     * helper gave them. A single has its song's name, and a search shows several singles of one
+     * name one under the other, so the title and the album alone would mark them all. It is a mark
+     * on a list and no more: where the two spell a name differently, the line is not marked.
+     */
+    fun isPlaying(track: RemoteState.Track?): Boolean =
+        kind == EntryKind.Song && title.isNotEmpty() && track != null &&
+            title == track.title && artist == track.artist && album.orEmpty() == track.album
+
     companion object {
         /** Reads one line. Null for a line with no reference, or of a kind this build does not know. */
         fun read(fields: JsonObject): Entry? {

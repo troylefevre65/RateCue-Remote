@@ -14,6 +14,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `backdrop.json` | The colour behind Now Playing |
 | `home-network.json` | Which addresses an app goes to |
 | `seek-watch.json` | What the bar shows after the position was let go, until the helper's state has it |
+| `playing-line.json` | Which line of a list is the track that plays |
 
 ## How a file is read
 
