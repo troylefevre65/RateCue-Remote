@@ -2,6 +2,9 @@
 package org.ratecue.remote.core
 
 import kotlinx.serialization.json.JsonObject
+import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
 
 /**
  * What the helper says of the releases, in the reply to `updates`: which helper answers, which
@@ -110,10 +113,15 @@ data class Releases(
 
         /**
          * The day of a time the helper wrote, in words: `Dec 25, 2026` from
-         * `2026-12-25T17:00:05.000Z`. It is the day in UTC, as it was written. Null for what does
-         * not begin with a day.
+         * `2026-12-26T01:46:08.000Z`, read in New York. The helper writes its times in UTC, by which
+         * what was released in America on one evening is of the next day. What is written as a day
+         * alone is said as it is. Null for what does not begin with a day.
          */
-        fun day(time: String?): String? {
+        fun day(time: String?, zone: TimeZone = TimeZone.getDefault()): String? {
+            Stamp.millis(time)?.let { at ->
+                val there = GregorianCalendar(zone).apply { timeInMillis = at }
+                return "${MONTHS[there.get(Calendar.MONTH)]} ${there.get(Calendar.DAY_OF_MONTH)}, ${there.get(Calendar.YEAR)}"
+            }
             val parts = time?.take(10)?.split('-')?.takeIf { time.length == 10 || time.getOrNull(10) == 'T' } ?: return null
             if (parts.size != 3 || parts[0].length != 4 || parts[1].length != 2 || parts[2].length != 2 || parts.any { part -> !part.all(Char::isDigit) }) return null
             val month = MONTHS.getOrNull(parts[1].toInt() - 1) ?: return null

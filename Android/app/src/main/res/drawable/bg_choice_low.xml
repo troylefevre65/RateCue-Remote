@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- One of a few choices in a row: its fill stands clear of the row's edges, and the whole height of the row is there to touch. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/bg_choice"
+    android:insetTop="4dp"
+    android:insetBottom="4dp" />

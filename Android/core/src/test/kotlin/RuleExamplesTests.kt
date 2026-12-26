@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
+import java.util.TimeZone
 import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +79,9 @@ class RuleExamplesTests {
     private fun JsonObject.repeat(): MusicRepeat? = MusicRepeat.read(text("repeat"))
 
     private fun JsonObject.upNext(): UpNextListing? = part("upNext")?.let(UpNextListing::read)
+
+    /** Where the device of an example is. An example with no day in it does not say. */
+    private fun JsonObject.zone(): TimeZone = TimeZone.getTimeZone(text("zone") ?: "UTC")
 
     private fun JsonObject.list(): LibraryList = LibraryList.of(text("list"))!!
 
@@ -154,8 +158,8 @@ class RuleExamplesTests {
         "cameShort" to { given -> words(Says.cameShort(given.whole("came")!!, given.whole("counted"))) },
         "added" to { given -> words(Says.added(given.entry("playlist"), given.flag("toLibrary")!!)) },
         "underHome" to { given -> words(Says.under(HomeLine.read(given.part("line")!!)!!)) },
-        "released" to { given -> words(Says.released(Releases.Release.read(given.part("release")!!)!!)) },
-        "helperRelease" to { given -> words(Says.helperRelease(Releases.read(given.part("updates")!!))) },
+        "released" to { given -> words(Says.released(Releases.Release.read(given.part("release")!!)!!, given.zone())) },
+        "helperRelease" to { given -> words(Says.helperRelease(Releases.read(given.part("updates")!!), given.zone())) },
     )
 
     private fun row(row: UpNextRow): JsonElement = buildJsonObject {
