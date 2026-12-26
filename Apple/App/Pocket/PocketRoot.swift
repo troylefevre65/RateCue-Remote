@@ -124,7 +124,8 @@ struct RootView: View {
             } else {
                 let high = CGFloat(arrangement.library.high)
                 library = CGRect(x: 12, y: top, width: size.width - 24, height: high)
-                playing = CGRect(x: 0, y: top + high, width: size.width, height: size.height - top - high)
+                // The picture does not touch the panel over it.
+                playing = CGRect(x: 0, y: top + high + 12, width: size.width, height: size.height - top - high - 12)
                 line = CGRect(x: 0, y: 0, width: size.width, height: top)
             }
         }
