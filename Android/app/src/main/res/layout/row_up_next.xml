@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- One track of Up Next. It is shown and is not to be tapped, so it is lower than a line of a list that is. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/up_next_row"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="14dp">
+
+    <ImageView
+        android:id="@+id/row_picture"
+        android:layout_width="@dimen/up_next_cover"
+        android:layout_height="@dimen/up_next_cover"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/bg_cover"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/remoteText"
+            android:textSize="@dimen/up_next_title" />
+
+        <TextView
+            android:id="@+id/row_under"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="@dimen/up_next_under" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/row_beside"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:maxLines="1"
+        android:textColor="?attr/remoteTextDim"
+        android:textSize="@dimen/up_next_under" />
+</LinearLayout>

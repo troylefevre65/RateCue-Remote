@@ -55,6 +55,9 @@ import org.ratecue.remote.core.TransportAction
  * helper to add the track that plays to it. That is the second thing the app changes in the
  * listener's library. The list is of the track it was opened for, and goes when that track does.
  *
+ * What comes after the playing track is named in a line, and a tap on that line puts Up Next in
+ * the picture's place: see [UpNextPanel]. Another tap, or Back, gives the picture its place again.
+ *
  * With `beside` it stands beside the library in a tablet's window, which has a line over the two
  * with the state of the connection and the way to Settings. What is becoming of a choice is then
  * said beside it, where the choice was made. `behind` is the view whose ground takes the
@@ -67,6 +70,7 @@ class NowPlayingPane(
     private val beside: Boolean = false,
     private val behind: View = root,
     saved: Bundle? = null,
+    private val stepsChanged: () -> Unit,
 ) : Pane(activity, root) {
     private val link: TextView = findViewById(R.id.link)
     private val library: View = findViewById(R.id.library)
@@ -120,6 +124,12 @@ class NowPlayingPane(
     /** The playlists on offer for the track that plays, and the name of that track's picture. One list is offered at a time. */
     private var adding: AlertDialog? = null
     private var addingFor: String? = null
+
+    /** The line that names what comes next, and the list it opens. The transport is there while the list is. */
+    private val upNext = UpNextPanel(controller, root, beside, asked = saved != null && isKept(saved.getLong(UP_NEXT, NEVER)), turned = ::upNextTurned)
+
+    /** When this went from sight, by the timer's clock. */
+    private var hiddenAt: Long? = null
 
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
@@ -206,14 +216,43 @@ class NowPlayingPane(
     override fun save(state: Bundle) {
         state.putBoolean(DETAILS, detailsAsked)
         state.putBoolean(ACCESSORIES, accessoriesAsked)
+        // When it was left open. Android may end the app meanwhile and give this to a new one, a turn of the screen later or a day.
+        if (upNext.asked) state.putLong(UP_NEXT, controller.timer.tick())
     }
+
+    // Up Next is a step of its own to go back by.
+    override val steps: Boolean get() = upNext.open
+
+    override fun stepBack(): Boolean {
+        if (!upNext.open) return false
+        upNext.close()
+        return true
+    }
+
+    /** The listener opened Up Next or put it away. With the picture gone there is nothing to tap for the transport, so it comes back. */
+    private fun upNextTurned() {
+        if (upNext.asked) accessoriesAsked = false
+        changed()
+    }
+
+    /**
+     * True while an Up Next that was open when this went from sight, at that time, is still to be
+     * open. From the library it is come back to as it was left. A phone taken up again after a
+     * while shows its picture, unless it was carried to the Mac with the digits that are typed there.
+     */
+    private fun isKept(leftAt: Long): Boolean = leftAt != NEVER && (controller.timer.tick() - leftAt <= UP_NEXT_KEPT || controller.passcodeUnderWay)
 
     override fun shown() {
         // The bar over the window may have had another screen's color since.
         paint(groundShown)
+        hiddenAt?.let { if (!isKept(it)) upNext.forget() }
+        hiddenAt = null
+        controller.upNextShown(this)
     }
 
     override fun hidden() {
+        hiddenAt = controller.timer.tick()
+        controller.upNextHidden(this)
         ticking?.cancel()
         ticking = null
         // The ground is left at the color it was on its way to, and not part of the way there.
@@ -281,6 +320,7 @@ class NowPlayingPane(
             // view is given its picture anew when there is a helper again.
             pictureGiven = Unit
             backdrop(null)
+            upNext(null)
             tick()
             return
         }
@@ -295,8 +335,16 @@ class NowPlayingPane(
         tick()
     }
 
+    /** Shows what comes after the track, and says when that has come to be a step to go back by, or no longer is one. */
+    private fun upNext(state: RemoteState?) {
+        val before = steps
+        upNext.changed(state)
+        if (steps != before) stepsChanged()
+    }
+
     private fun track(state: RemoteState?) {
         val track = state?.track
+        upNext(state)
         val canAct = state != null && state.music.running && state.music.allowed
         for (button in listOf(back, play, next)) {
             button.isEnabled = canAct
@@ -321,7 +369,7 @@ class NowPlayingPane(
         }
         nothing.text = why
         nothing.visibility = if (why == null) View.GONE else View.VISIBLE
-        artwork.visibility = if (why == null) View.VISIBLE else View.INVISIBLE
+        artwork.visibility = if (why == null && !upNext.open) View.VISIBLE else View.INVISIBLE
         // A track the helper has no picture for has a mark that says so, and not an empty place.
         val picture: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
         if (picture != pictureGiven) {
@@ -668,6 +716,13 @@ class NowPlayingPane(
     private companion object {
         const val DETAILS = "details"
         const val ACCESSORIES = "accessories"
+        const val UP_NEXT = "upNext"
+
+        /** How long after Now Playing went from sight Up Next is still open when it is come back to, in milliseconds. */
+        const val UP_NEXT_KEPT = 60_000L
+
+        /** Stands for the time of something that has not been. */
+        const val NEVER = -1L
 
         /** How long the transport or the accessory functions take to come into the other's place. */
         const val SWAP_TAKES = 160L

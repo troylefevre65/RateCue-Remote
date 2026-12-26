@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The track's picture, in the middle of the room it is given, and in its place, when there is
-     no track, the reason. It is a frame of its own because it is put among other views in a row
-     or a column, and takes its share there. -->
+     no track, the reason. Up Next takes the picture's place while it is open. It is a frame of
+     its own because it is put among other views in a row or a column, and takes its share there. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -30,4 +30,6 @@
         android:textColor="?attr/remoteTextDim"
         android:textSize="20sp"
         android:visibility="gone" />
+
+    <include layout="@layout/now_playing_up_next" />
 </FrameLayout>

@@ -32,6 +32,7 @@ import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
+import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
@@ -49,6 +50,10 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartAsking
 import org.ratecue.remote.core.Timer
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.UpNextLine
+import org.ratecue.remote.core.UpNextListing
+import org.ratecue.remote.core.UpNextPart
+import org.ratecue.remote.core.UpNextWatch
 import org.ratecue.remote.core.Whereabouts
 import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
@@ -419,12 +424,40 @@ class Controller(private val context: Context) : Session.Listener {
      */
     val progress: PlayWatch.Progress? get() = nexts.progress ?: plays.progress
 
+    /** What comes after the playing track. Null until the helper has said, and where it has none to give. */
+    val upNext: UpNextListing? get() = queue.listing
+
+    /** Why there is no Up Next to show, in words for the list's place. */
+    val upNextSaid: String? get() = queue.said
+
+    /** True once this helper has answered for Up Next. One built before it never does, and nothing is said of it then. */
+    val upNextKnown: Boolean get() = queue.known
+
+    /**
+     * How it stands with the passcode that has Music say what plays next. Null unless Music does not
+     * know the helper. The answer for the list says so, and so do digits that the helper waits for:
+     * after a connection was lost those are known again at once, and that answer comes seconds later.
+     */
+    val passcode: PasscodeWatch.Shown? get() = passcodes.shown.takeIf { queue.notPaired || passcodes.underWay }
+
+    /** True while the helper waits for somebody to type digits in Music that this handset shows. */
+    val passcodeUnderWay: Boolean get() = passcodes.underWay
+
     private val searches = SearchWatch(timer, ::search)
     private val homes = HomeWatch(timer, ::askForHome)
     private val plays = PlayWatch(timer, ::spoke)
 
     /** A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take a sequence under way out of sight. */
     private val nexts = PlayWatch(timer, ::spoke)
+
+    /** What Music has queued. It is not asked for while a play sequence is under way. */
+    private val queue = UpNextWatch(timer, { plays.progress?.underWay == true }, ::askForUpNext, ::tell)
+
+    /** The digits by which Music comes to know the helper. Once it does, the list is asked for. */
+    private val passcodes = PasscodeWatch(timer, ::askForPasscode, ::tell) { queue.mended() }
+
+    /** True while a play sequence was under way when something was last said of one. */
+    private var sequenceUnderWay = false
 
     /** What the phone's log last had of each of the two, in a build made for trying the app out. */
     private var notedPlay: PlayWatch.Progress? = null
@@ -933,9 +966,97 @@ class Controller(private val context: Context) : Session.Listener {
         val id = session.request(Request.PlayNext(entry.item)) {
             note { "choice: playNext, ${answer(it)}" }
             nexts.answered(choice, it)
+            if (it is Outcome.Done) lookFor(entry, choice)
         }
         if (id != null) note { "choice: playNext sent as request $id" }
         nexts.sent(choice, id)
+    }
+
+    /**
+     * Looks in Up Next for the track the helper has just taken to play next, and has what the look
+     * finds said with the choice. So the listener reads that the track is next, and need not wait
+     * to hear it. A helper without Up Next is not asked, and its own answer stays what is said.
+     */
+    private fun lookFor(entry: Entry, choice: PlayWatch.Choice) {
+        nexts.looking(choice)
+        val looks = queue.putNext(entry.title, entry.artist) { found ->
+            note {
+                "up next: the track put next " + when (found) {
+                    is UpNextWatch.Found.At -> "is number ${found.place}"
+                    UpNextWatch.Found.Missing -> "is not there by its names"
+                    UpNextWatch.Found.NotRead -> "was not looked for in Music's list"
+                }
+            }
+            nexts.looked(choice, found)
+        }
+        if (!looks) nexts.looked(choice, UpNextWatch.Found.NotRead)
+    }
+
+    // MARK: Up Next
+
+    /** Now Playing has come on show, on this screen. What comes after the track is asked for while it is. */
+    fun upNextShown(by: Any) {
+        queue.shown(by)
+        passcodes.seen(by)
+    }
+
+    /** Now Playing on this screen has gone from sight. */
+    fun upNextHidden(by: Any) {
+        queue.hidden(by)
+        passcodes.unseen(by)
+    }
+
+    /** The listener opened the list of what comes. */
+    fun upNextOpened() = queue.opened()
+
+    /** The listener put it away. Digits that were on it can be typed in Music all the same. */
+    fun upNextPutAway() = passcodes.putAway()
+
+    /** The listener asked for the digits. */
+    fun showPasscode() = passcodes.begin()
+
+    /** Asks after the passcode for Music. The digits are written nowhere but on the screen. */
+    private fun askForPasscode(asking: PasscodeWatch.Asking) {
+        val id = session.request(Request.MusicPairing(asking.open)) { outcome ->
+            note {
+                "passcode for Music: " + when (outcome) {
+                    is Outcome.Done -> outcome.reply.passcode?.let { if (it.open) "waited for" else if (it.added) "Music has the helper" else "none is waited for" } ?: "an answer that says nothing of it"
+                    is Outcome.Refused -> "refused, ${outcome.error.code}"
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not asked, no connection"
+                }
+            }
+            passcodes.answered(asking, outcome)
+        }
+        if (id != null && asking.open == true) note { "passcode for Music: asked for, as request $id" }
+    }
+
+    /**
+     * The helper's name for a line's cover. Where the helper gives none, the cover of the line of
+     * Apple Music that the track was chosen from on this handset, if it was.
+     */
+    fun coverOf(line: UpNextLine): String? = line.artwork ?: line.album?.let { chosen.of(line.title, line.artist, it) }
+
+    /** Asks the helper what comes after the track. [UpNextWatch] says when to, and whether the answer still counts. */
+    private fun askForUpNext(asking: UpNextWatch.Asking) {
+        val began = timer.tick()
+        val id = session.request(Request.UpNext) { outcome ->
+            queue.answered(asking, outcome)
+            // How much came, and no title.
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> outcome.reply.upNext?.let { list ->
+                        val put = list.lines.count { it.part == UpNextPart.PutNext }
+                        val picked = list.lines.count { it.part == UpNextPart.Autoplay }
+                        "${list.lines.size} lines${if (list.more) " and more" else ""}, $put put next, $picked of Autoplay's, ${if (list.fromMusic) "from Music" else "the helper's own account"}"
+                    } ?: "an answer with no list in it"
+                    is Outcome.Refused ->
+                        if (outcome.error.unknownRequest) "the helper does not have it" else "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not asked, no connection"
+                }
+                "up next: $came, after ${timer.tick() - began} ms"
+            }
+        }
+        if (id != null) note { "up next: asked for, as request $id" }
     }
 
     // MARK: The library's lists
@@ -1161,6 +1282,10 @@ class Controller(private val context: Context) : Session.Listener {
      * looks later. The name of what was chosen is left out, and the helper's own words are kept.
      */
     private fun spoke() {
+        val underWay = plays.progress?.underWay == true
+        // What Music has queued is another once a sequence has ended, also where the track is the same.
+        if (sequenceUnderWay && !underWay) queue.choiceEnded()
+        sequenceUnderWay = underWay
         if (chatty) {
             val play = plays.progress
             if (play != notedPlay) {
@@ -1510,6 +1635,8 @@ class Controller(private val context: Context) : Session.Listener {
         playlistsSaid = null
         playlistsFailed = false
         homes.forget()
+        queue.forget()
+        passcodes.forget()
         albumAgain?.cancel()
         albumAgain = null
         album = null
@@ -1591,12 +1718,17 @@ class Controller(private val context: Context) : Session.Listener {
             releasesUnknown = false
             if (settingsOnShow) wantReleases()
             homes.connected()
+            queue.connected()
+            passcodes.connected()
             resume()
         } else {
             connectedAt = null
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.
             plays.lost()
             nexts.lost()
+            // What is queued may change unseen meanwhile.
+            queue.lost()
+            passcodes.lost()
             // Nor is the state that was to follow a star.
             starWatch.forget()
             starWaiting?.cancel()
@@ -1636,6 +1768,7 @@ class Controller(private val context: Context) : Session.Listener {
             starWaiting = null
         }
         picture()
+        state?.let(queue::state)
         if (!had && hasMusic(state)) musicIsBack()
         tell()
     }

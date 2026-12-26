@@ -142,6 +142,91 @@ object Says {
     /** Why a track was not taken to play next, in the helper's words, or in the app's for a helper that has no such request. */
     fun notNext(error: RemoteError): String = if (error.unknownRequest) NEXT_OLDER_HELPER else error.message
 
+    /**
+     * What is said of a track that was put next once Music's list was looked at: where it stands
+     * there, or that no line has its names. The names may be written otherwise in Music, so the
+     * second is said as what was seen and not as a failure. Where Music's list was not read,
+     * what the helper's answer told is all there is to say.
+     */
+    fun found(found: UpNextWatch.Found): String = when (found) {
+        is UpNextWatch.Found.At -> if (found.place == 1) NEXT_TAKEN + " It is first in Up Next." else "It is number ${found.place} in Up Next."
+        UpNextWatch.Found.Missing -> "The helper put it next, and Up Next has no track by that name."
+        UpNextWatch.Found.NotRead -> NEXT_TAKEN
+    }
+
+    // MARK: Up Next
+
+    /** What the list is called, on the line of Now Playing that opens it and over the list. */
+    const val UP_NEXT = "Up Next"
+
+    /** What a line of Up Next is called. */
+    fun named(line: UpNextLine): String = line.title.trim().ifEmpty { NO_TITLE }
+
+    /** The line under such a title: whose it is, and its album. */
+    fun under(line: UpNextLine): String = listOfNotNull(line.artist.takeIf { it.isNotBlank() }, line.album).joinToString(" — ")
+
+    /**
+     * What Now Playing says after the words Up Next: the title of the track that comes, that none
+     * does, or that it is not known, for which the opened list has the reason. Dots stand there
+     * until the helper has answered. While Music repeats the one track, that track comes again
+     * whatever is queued, and so it is said. `notPaired` is true while Music does not know the
+     * helper, which the opened list has the passcode for.
+     */
+    fun comes(listing: UpNextListing?, said: String?, repeat: MusicRepeat? = null, notPaired: Boolean = false): String = when {
+        repeat == MusicRepeat.One -> "this track again"
+        listing != null -> listing.lines.firstOrNull()?.let(::named) ?: "nothing"
+        notPaired -> "not set up yet"
+        said != null -> "not known"
+        else -> "…"
+    }
+
+    /** In the list's place while Music does not know the helper. A button under it asks for the digits. */
+    const val MUSIC_DOES_NOT_KNOW = "Music on the Mac says what plays next to the remotes it knows, and this one it does not know yet. That takes a passcode, typed in Music once."
+    const val SHOW_PASSCODE = "Show the passcode"
+    const val SHOW_ANOTHER_PASSCODE = "Show another passcode"
+
+    /** Over the digits: where at the Mac they are typed, and for how long they count. */
+    fun typeIt(name: String?, minutes: Int?): String {
+        val where = "In Music on the Mac, select ${name ?: "the remote"} below Devices in the sidebar, and type this passcode there."
+        val long = when (minutes) {
+            null -> return where
+            1 -> "It counts for a minute more."
+            else -> "It counts for $minutes minutes more."
+        }
+        return "$where $long"
+    }
+
+    /** Said when the helper waits no more, and Music has not taken it. */
+    const val PASSCODE_RAN_OUT = "The passcode was not typed in Music in time, or was wrong five times. Music still does not know this remote."
+
+    /** Said of an answer without the digits it should have, which no helper of this protocol gives. */
+    const val NO_PASSCODE = "The helper did not give a passcode."
+
+    /** Over the list while Music repeats the one track. A track that was put next waits then, too. */
+    const val ONE_REPEATS = "Repeat is on for the one track, so it begins again when it ends. What is here comes at a skip, or once repeat is off."
+
+    /** Over the tracks that were put next, whoever did it: another remote does it too, and so does somebody at the Mac. */
+    const val PUT_NEXT = "Put next"
+
+    /** Over what goes on after those. With nothing put next there is no heading. */
+    const val AFTER_THOSE = "Then"
+
+    /** Over what Music picks by itself. The word is Music's own for it. */
+    const val AUTOPLAY = "Autoplay"
+    const val AUTOPLAY_WHY = "Music picks these by itself, for when the rest has played."
+
+    /** In the list's place when nothing comes after the playing track. */
+    const val NOTHING_UP_NEXT = "Nothing comes after this track."
+
+    /** The same, while Music repeats the one track. */
+    const val NOTHING_BUT_THIS = "Nothing comes after this track. Repeat is on for it, so it begins again when it ends."
+
+    /** After the last line, when there are others the helper did not send. */
+    const val MORE_UP_NEXT = "More comes after these."
+
+    /** Over a list that is not Music's own. */
+    const val HELPERS_ACCOUNT = "This is what the helper had Music line up. A change made at the Mac is not in it."
+
     // MARK: Having a playlist play shuffled
 
     /**

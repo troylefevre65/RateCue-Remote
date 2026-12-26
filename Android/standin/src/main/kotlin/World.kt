@@ -80,6 +80,16 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     /** The tracks put next while [carriesPictures] was set, each with what played then and its place. */
     private val carried = java.util.IdentityHashMap<Song, Pair<Int, Song>>()
 
+    /** The tracks that were put next, each by itself: the same song may be lined up twice. */
+    private val wasPutNext = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Song, Boolean>())
+
+    /**
+     * True when Music goes on by itself after the last of [songs], as its Autoplay has it: with an
+     * album of its own picking. While everything repeats nothing is picked, for there is no last track.
+     */
+    var autoplay = false
+    private val picked = lined(Shelf.catalog[2])
+
     /**
      * True when Music goes on with what it had and not with what it is handed. In the trials on the
      * Hi-Fi Mac a link had twice in twenty not taken when play was sent, and Music started the
@@ -146,13 +156,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             var current = index
             while (current != null && at >= songs[current].duration) {
                 at -= songs[current].duration
-                current = when {
-                    // The one track again, as Music's repeat at One has it.
-                    repeat == "one" -> current
-                    current + 1 < songs.size -> current + 1
-                    repeat == "all" -> 0
-                    else -> null
-                }
+                // The one track again, as Music's repeat at One has it.
+                current = if (repeat == "one") current else after(current)
             }
             if (current == null) {
                 player = Player.Stopped
@@ -168,6 +173,32 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             // For a lossy stream RateCue sets the device's rate and leaves its bit depth alone.
             playing.bitDepth?.let { deviceBitDepth = it }
         }
+    }
+
+    /** The place of the track after the one at `place`, when that ends or is skipped. Null when play ends there. */
+    private fun after(place: Int): Int? {
+        if (place + 1 >= songs.size && autoplay && repeat != "all") songs = songs + picked
+        return when {
+            place + 1 < songs.size -> place + 1
+            repeat == "all" -> 0
+            else -> null
+        }
+    }
+
+    /** One track that comes after the one Music has, and which part of its list it stands in. */
+    class Coming(val song: Song, val part: Part) {
+        enum class Part { PutNext, Follows, Autoplay }
+    }
+
+    /**
+     * What Music has after the track that plays, the next one first: what was put next, the rest
+     * of what it was handed, and what its Autoplay picked. Empty with no track.
+     */
+    fun upNext(): List<Coming> {
+        settle()
+        val current = index ?: return emptyList()
+        val rest = songs.drop(current + 1).map { Coming(it, if (it in wasPutNext) Coming.Part.PutNext else Coming.Part.Follows) }
+        return if (autoplay && repeat != "all") rest + picked.map { Coming(it, Coming.Part.Autoplay) } else rest
     }
 
     /** Why Music cannot be asked anything, in the helper's words. Null when it can. */
@@ -203,6 +234,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
             carried.clear()
+            wasPutNext.clear()
             songs = lined
             beginsAt = from
         }
@@ -216,6 +248,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         settle()
         val current = index ?: return false
         if (carriesPictures) carried[song] = current to songs[current]
+        wasPutNext.add(song)
         songs = songs.subList(0, current + 1) + song + songs.subList(current + 1, songs.size)
         return true
     }
@@ -250,14 +283,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 val current = index ?: return null
                 position = 0.0
                 // A skip goes on to the next track with the repeat at One too, as the owner heard on Dec 22.
-                if (current + 1 < songs.size) {
-                    index = current + 1
-                } else if (repeat == "all") {
-                    index = 0
-                } else {
-                    index = null
-                    player = Player.Stopped
-                }
+                index = after(current)
+                if (index == null) player = Player.Stopped
             }
             "back" -> {
                 val current = index ?: return null

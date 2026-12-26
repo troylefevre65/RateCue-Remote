@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- What comes after the playing track, under that track's names, in a tablet's window that has the
+     library beside Now Playing. A tap opens Up Next. On a phone the line is at the top. The
+     background is seen only under a finger, so it covers nothing that was drawn before it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/up_next_under"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center_horizontal"
+    android:background="?android:attr/selectableItemBackground"
+    android:drawablePadding="4dp"
+    android:ellipsize="end"
+    android:gravity="center_vertical"
+    android:maxLines="1"
+    android:minHeight="48dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:textColor="?attr/remoteText"
+    android:textSize="@dimen/up_next_title"
+    android:visibility="gone"
+    tools:ignore="Overdraw" />

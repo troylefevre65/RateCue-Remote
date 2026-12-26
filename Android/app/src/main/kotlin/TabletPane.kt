@@ -83,7 +83,7 @@ class TabletPane(
         }
         val now = views(R.layout.now_playing, playingSide, arrangement.playing)
         // Side by side, the ground takes the picture's color behind the library too.
-        playing = NowPlayingPane(activity, now, this, beside, behind = if (beside) root else now, saved = saved?.getBundle(PLAYING))
+        playing = NowPlayingPane(activity, now, this, beside, behind = if (beside) root else now, saved = saved?.getBundle(PLAYING), stepsChanged = stepsChanged)
         place(playing, playingSide)
         root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
 
@@ -256,10 +256,15 @@ class TabletPane(
         if (trail.size > 1) cut(trail.size - 1) else toNowPlaying()
     }
 
-    override val steps: Boolean get() = if (beside) trail.size > 1 else ahead || over
+    /** True while the library's side has a step to go back by. */
+    private val librarySteps: Boolean get() = if (beside) trail.size > 1 else ahead || over
+
+    override val steps: Boolean get() = librarySteps || playing.steps
 
     override fun stepBack(): Boolean {
-        if (!steps) return false
+        // Each side has its own way back, and the one in use goes first: the one on show, or of two the one last touched.
+        if (!(ahead && librarySteps) && playing.stepBack()) return true
+        if (!librarySteps) return false
         if (over) toLibrary() else back()
         return true
     }

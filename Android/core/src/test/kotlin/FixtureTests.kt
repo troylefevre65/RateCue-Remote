@@ -83,6 +83,10 @@ class FixtureTests {
             "updatesFresh" to Request.Updates(fresh = true).text(44),
             // A station is played by the reference its line of Home has, which the app hands back as it came.
             "playStation" to Request.Play(reference("source" to "station", "stationId" to "ra.978194965")).text(45),
+            "upNext" to Request.UpNext.text(45),
+            "musicPairing" to Request.MusicPairing().text(46),
+            "musicPairingOpen" to Request.MusicPairing(open = true).text(47),
+            "musicPairingClose" to Request.MusicPairing(open = false).text(48),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -106,13 +110,13 @@ class FixtureTests {
             setOf(
                 "accepted", "addedToAPlaylistAndTheLibrary", "album", "artist", "artwork", "hello", "home",
                 "homeWithKeptStations", "homeWithKeptStationsAlone", "homeWithWhatIsNotPlayed",
-                "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "paired", "playlist",
-                "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
-                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedNotAdded", "refusedPairing",
-                "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
-                "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
+                "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "musicPairing", "musicPairingAdded",
+                "paired", "playlist", "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
+                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedMusicNotPaired", "refusedNotAdded",
+                "refusedPairing", "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
+                "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs", "state",
-                "updates", "updatesWithANewerHelperAndAnApp",
+                "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
             ),
             replies.keys,
         )
@@ -181,6 +185,7 @@ class FixtureTests {
         checkArtistsAndTheLibrarySearched(replies, timeOut)
         checkHome(replies)
         checkAddingAndTheReleases(replies)
+        checkUpNext(replies)
 
         // The tracks Music goes past are marked, each with its reason, and the one with no file is refused in the helper's words.
         val passed = assertNotNull(reply("playlistWithTracksPassedOver", replies).playlist).page
@@ -195,6 +200,8 @@ class FixtureTests {
         assertEquals(noFile.message, Says.notNext(noFile))
 
         // A reply to something else has none of these.
+        assertNull(accepted.upNext)
+        assertNull(accepted.passcode)
         assertNull(accepted.releases)
         assertFalse(accepted.addedToLibrary)
         assertNull(accepted.home)
@@ -270,6 +277,48 @@ class FixtureTests {
         assertEquals(Errors.UPDATES_UNAVAILABLE, limited.code)
         assertEquals(1200, limited.retryAfter)
         assertEquals("The releases were asked for too often from this network. They can be looked for again within the hour.", Says.noReleases(limited))
+    }
+
+    /** What the helper has since Dec 25, 2026: what Music plays next, and the passcode by which Music comes to say it. */
+    private fun checkUpNext(replies: Map<String, JsonObject>) {
+        // A track that was put next, one that follows, and one Music picked. Of the last only the names are known.
+        val listing = assertNotNull(reply("upNext", replies).upNext)
+        assertEquals(
+            UpNextListing(
+                listOf(
+                    UpNextLine("Take Five", "The Dave Brubeck Quartet", "Time Out", 324.5, "cover-193085545", UpNextPart.PutNext),
+                    UpNextLine("So What", "Miles Davis", "Kind of Blue", 562.0),
+                    UpNextLine("Moanin'", "Art Blakey", part = UpNextPart.Autoplay),
+                ),
+                more = true,
+                fromMusic = true,
+            ),
+            listing,
+        )
+        assertEquals(1, listing.place("Take Five", "The Dave Brubeck Quartet"))
+        assertEquals("Take Five", Says.comes(listing, null))
+        assertEquals(
+            listOf("Put next", "Take Five", "Then", "So What", "Autoplay", "Moanin'", Says.MORE_UP_NEXT),
+            UpNextPage.rows(listing).map {
+                when (it) {
+                    is UpNextRow.Line -> it.line.title
+                    is UpNextRow.Title -> it.title
+                    is UpNextRow.Note -> it.words
+                    is UpNextRow.Last -> it.words
+                }
+            },
+        )
+        val nothing = assertNotNull(reply("upNextWithNothing", replies).upNext)
+        assertEquals(UpNextListing(emptyList()), nothing)
+        assertEquals(UpNextInstead("Nothing comes after this track."), UpNextPage.instead(nothing, null))
+
+        val unavailable = assertNotNull(reply("refusedUpNextUnavailable", replies).error)
+        assertEquals(Errors.UP_NEXT_UNAVAILABLE, unavailable.code)
+        assertEquals("Music did not say what plays next.", unavailable.message)
+        assertEquals(Errors.MUSIC_NOT_PAIRED, assertNotNull(reply("refusedMusicNotPaired", replies).error).code)
+
+        assertEquals(Passcode(open = true, digits = "4821", name = "RateCue Remote", seconds = 300), reply("musicPairing", replies).passcode)
+        assertEquals(Passcode(open = false, added = true), reply("musicPairingAdded", replies).passcode)
     }
 
     /** What the helper has since Dec 24, 2026: artists found in Apple Music, an artist's albums, and the library searched for albums and artists. */
