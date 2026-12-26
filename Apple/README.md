@@ -72,7 +72,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the evening of Dec 25, 2026.
 
-- **The tests pass,** 614 of them, and all but the newest two at two Macs.
+- **The tests pass,** 615 of them, and all but the newest three at two Macs.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
 - **Apple's accessibility audit** was run on each of the iPhone's screens, in the dark and in the light look, and on the Apple TV's tabs. Every control has a name and room for a finger. What is read stands out from its ground by 4.4 to 1 at the least, measured on pictures of the screens. The hint in a search field and the headings of a form are the system's own and stand out less.

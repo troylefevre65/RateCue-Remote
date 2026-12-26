@@ -336,10 +336,19 @@ public final class Controller: ObservableObject, SessionListener {
 
     /// Turns Music's own shuffle on or off. What is playing goes on. Nothing on the screen changes until the
     /// helper's state says how the setting stands.
-    public func shuffle(_ on: Bool) { ask(.shuffle(on)) }
+    public func shuffle(_ on: Bool) { askOnce("shuffle", .shuffle(on)) }
 
     /// Sets Music's own repeat, in the same way.
-    public func repeats(_ mode: MusicRepeat) { ask(.repeats(mode)) }
+    public func repeats(_ mode: MusicRepeat) { askOnce("repeat", .repeats(mode)) }
+
+    /// The marks whose last tap has no answer yet. A further tap on one is not sent meanwhile. The helper asks Music for up to a
+    /// second whether it took such a setting, and what is tapped after several of them, such as a pause, would wait for them all.
+    private var marksAsked: Set<String> = []
+
+    private func askOnce(_ mark: String, _ request: Request) {
+        guard marksAsked.insert(mark).inserted else { return }
+        ask(request) { [weak self] _ in self?.marksAsked.remove(mark) }
+    }
 
     // MARK: The position
 

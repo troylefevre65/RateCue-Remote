@@ -28,6 +28,29 @@ import Testing
         #expect(controller.said == nil)
     }
 
+    @Test func aMarkIsNotAskedForAgainBeforeItsAnswer() {
+        remote.connect()
+        for _ in 1...3 { controller.shuffle(true) }
+        #expect(remote.asked("shuffle").count == 1)
+        controller.repeats(.all)
+        #expect(remote.asked("repeat").count == 1, "The other mark waits for nothing.")
+        remote.refuse("shuffle", Errors.playFailed, "Music leaves its shuffle off while this plays.")
+        #expect(controller.said == "Music leaves its shuffle off while this plays.")
+        controller.shuffle(true)
+        #expect(remote.asked("shuffle").count == 1, "It is asked for again.")
+        // An answer that never comes, and a connection that ends, hold no mark for good.
+        remote.pass(30_000)
+        remote.passOver()
+        controller.shuffle(true)
+        #expect(remote.asked("shuffle").count == 1)
+        remote.reconnect()
+        remote.passOver()
+        controller.shuffle(true)
+        controller.repeats(.one)
+        #expect(remote.asked("shuffle").count == 1)
+        #expect(remote.asked("repeat").count == 1)
+    }
+
     @Test func aPlaceThatIsNoNumberIsNotAskedFor() {
         remote.connect()
         controller.seek(to: .nan)
