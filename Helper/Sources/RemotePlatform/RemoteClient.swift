@@ -33,28 +33,29 @@ public final class RemoteClient {
 
     /// When a connection that macOS did not open is opened once more, and how often.
     ///
-    /// macOS can refuse a connection for want of a port to go out from, "Address already in use",
-    /// when many were opened and closed on the Mac just before. That is no helper that is gone, and
-    /// the next try is given another port. On Dec 25, 2026 it failed a run of the helper's check at
-    /// the development Mac, and two at the Hi-Fi Mac, by ten tests and by four, as often as macOS
-    /// had refused. A connection that waits for any other reason, as for a helper that does not
-    /// listen, is ended at once, as it always was: a command at the Mac is to say so without delay.
+    /// macOS chooses the port a connection goes out from, and refuses the connection with "Address
+    /// already in use" when it chose one that is held: by the kernel's log, one that the same
+    /// program had for a connection it opened moments before. That is no helper that is gone, and a
+    /// later try gets through. On Dec 25, 2026 it failed a run of the helper's check at the
+    /// development Mac, and two at the Hi-Fi Mac, by ten tests and by four, as often as macOS had
+    /// refused. The next port can be a held one as well, 6 of 19 at the worst moment there, so it
+    /// is tried more than a few times. A connection that waits for any other reason, as for a
+    /// helper that does not listen, is ended at once, as it always was: a command at the Mac is to
+    /// say so without delay.
     struct Again {
-        /// How often one connection is opened again.
-        var most = 3
+        /// How often one connection is opened again. All of it takes half a second.
+        var most = 10
         /// How long after the refusal, in seconds.
         var after = 0.05
         var when: (NWError) -> Bool = { if case .posix(.EADDRINUSE) = $0 { true } else { false } }
     }
 
     private let connection: NWConnection
-    /// The connection's own queue. What is said to be on the queue is owned by it.
-    let queue = DispatchQueue(label: "org.ratecue.remote.client")
+    private let queue = DispatchQueue(label: "org.ratecue.remote.client")
     private let again: Again
-    /// How often it was opened again. On the queue.
+    /// How often it was opened again. Owned by the queue.
     private var opened = 0
-    /// What opens it again. The tests replace it, since they cannot have macOS refuse. On the queue.
-    var openAgain: (() -> Void)?
+    var timesOpenedAgain: Int { queue.sync { opened } }
     private let condition = NSCondition()
     private var inbox: [[String: Any]] = []
     private var closed = false
@@ -93,7 +94,12 @@ public final class RemoteClient {
         self.init(host: host, port: port, trust: trust, protocols: protocols, origin: origin, again: Again())
     }
 
-    init(host: String, port: UInt16, trust: Trust, protocols: [String], origin: String?, again: Again) {
+    /// `from` is the port to go out from, which macOS chooses otherwise. The tests name one that is
+    /// held, by which macOS refuses the connection as it does by its own choice.
+    init(
+        host: String = "127.0.0.1", port: UInt16, trust: Trust, protocols: [String] = [Wire.subprotocol], origin: String? = nil,
+        again: Again, from: UInt16? = nil
+    ) {
         self.again = again
         var components = URLComponents()
         components.scheme = "wss"
@@ -129,6 +135,9 @@ public final class RemoteClient {
         }, queue)
         let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
         parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
+        if let from = from.flatMap(NWEndpoint.Port.init(rawValue:)) {
+            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: from)
+        }
         connection = NWConnection(to: endpoint, using: parameters)
 
         let debug = ProcessInfo.processInfo.environment["RATECUE_REMOTE_DEBUG"] == "1"
@@ -221,13 +230,10 @@ public final class RemoteClient {
 
     /// The connection waits, which it does when macOS could not open it. It is opened again where
     /// `again` says so, and is closed otherwise. On the queue.
-    func waited(_ error: NWError) {
+    private func waited(_ error: NWError) {
         guard again.when(error), opened < again.most else { return markClosed() }
         opened += 1
-        queue.asyncAfter(deadline: .now() + again.after) { [weak self] in
-            guard let self else { return }
-            if let openAgain = self.openAgain { openAgain() } else { self.connection.restart() }
-        }
+        queue.asyncAfter(deadline: .now() + again.after) { [weak self] in self?.connection.restart() }
     }
 
     private func markClosed() {
