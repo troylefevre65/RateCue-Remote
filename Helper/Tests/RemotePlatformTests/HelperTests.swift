@@ -1938,6 +1938,48 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.sent.count == sentSoFar)
     }
 
+    @Test func aPlaylistChosenBehindAStationIsPlayedAsAskedThoughMusicSaidOtherwise() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let station = FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])
+        // As the Hi-Fi Mac stood on Dec 25, 2026: a station on, and Music's own shuffle on behind it.
+        rig.musicQueue.sync {
+            rig.music.shuffleIsTheLibrarysAlone = true
+            rig.music.shuffle = true
+            rig.music.startPlaying(station)
+        }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        let client = try rig.client()
+        defer { client.close() }
+        let shuffled = { () throws -> Bool? in
+            let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+            return (state["music"] as? [String: Any])?["shuffle"] as? Bool
+        }
+        #expect(try shuffled() == false)
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        let events = try play(evening, on: client)
+        // One start and one playing are said, whatever it took.
+        #expect(events.map { $0["stage"] as? String } == ["starting", "playing"])
+        #expect(rig.sent == [
+            "look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB",
+            "shuffle off", "stop", "play playlist 00000000000000AB"
+        ])
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "So What")
+        #expect(try shuffled() == false)
+
+        // And asked for shuffled behind the station, now that the setting is off.
+        rig.musicQueue.sync { rig.music.startPlaying(station) }
+        _ = try play(evening, shuffled: true, on: client)
+        #expect(rig.musicQueue.sync { try? rig.music.nowPlaying().track?.title } == "Blue in Green")
+        #expect(try shuffled() == true)
+        // The log has each, with how Music's shuffle was, and names nothing that played.
+        #expect(rig.serverQueue.sync { written }.filter { $0.contains("begun twice") } == [
+            "A playlist was begun twice: Music's shuffle was on, and Music said so only once it had begun.",
+            "A playlist was begun twice: Music's shuffle was off, and Music said so only once it had begun."
+        ])
+    }
+
     @Test func aPlaylistWithNoTracksAskedForShuffledChangesNothing() throws {
         let rig = try Rig()
         defer { rig.stop() }

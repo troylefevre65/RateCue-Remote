@@ -46,6 +46,10 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     /// How long Music may take to say it is playing, when it was started in a way that leaves the
     /// playlist lined up. After it the track is played by itself.
     public var onwardStartTimeout = 4.0
+    /// For how long after a playlist has begun Music's word that it is not shuffled is looked at
+    /// again, where the sound of its first track is not waited for. On Dec 25, 2026 Music's window
+    /// had the shuffle of a playlist 0.15 to 0.25 seconds after its player had it.
+    public var shuffleSettle = 0.5
     /// How long Music may take to begin a station after it was handed the link, before a Music that
     /// stands silent is handed it once more. On Dec 25, 2026 it was playing after 0.9 seconds.
     public var stationRetryAfter = 5.0
@@ -100,12 +104,19 @@ public struct ShufflePlan: Equatable, Sendable {
     /// Music's repeat was at One, set by nothing of this project, and each track began again at
     /// its end. Sent where the shuffle is, once there is known to be something to play.
     public var endsRepeatOfOne = false
+    /// What the choice asked of Music's shuffle, for a playlist or a track of the library. It is
+    /// compared with what Music says once it has begun, since what Music said before may not have
+    /// been so: `playWhole` has it. Nil for a choice that asked nothing.
+    public var asked: Bool?
 
-    public init(before: Bool? = nil, after: Bool? = nil, musicPicksTheFirst: Bool = false, endsRepeatOfOne: Bool = false) {
+    public init(
+        before: Bool? = nil, after: Bool? = nil, musicPicksTheFirst: Bool = false, endsRepeatOfOne: Bool = false, asked: Bool? = nil
+    ) {
         self.before = before
         self.after = after
         self.musicPicksTheFirst = musicPicksTheFirst
         self.endsRepeatOfOne = endsRepeatOfOne
+        self.asked = asked
     }
 
     /// Music's shuffle is not touched and not known: the sequence as it was before shuffle.
@@ -161,6 +172,9 @@ public struct PlayOutcome: Codable, Equatable, Sendable {
     /// True when a way that leaves the playlist lined up had Music begin another track than the
     /// chosen one. That track was stopped at once, and the chosen one played by itself.
     public var otherTrackBegun = false
+    /// True when a playlist had begun with another shuffle than the one asked for, so that the
+    /// shuffle was set then and the playlist begun once more.
+    public var begunAgainForShuffle = false
     /// Each track Music made current on the way, the first track of the album first.
     public var titlesPassed: [String] = []
     /// How far each track that was skipped over was last seen to have played before Music left it,
@@ -250,7 +264,8 @@ public struct PlaySequence {
     ///
     /// Music's shuffle is set after that question and before the stop, when the choice asks for
     /// another setting than Music has. Music then starts a shuffled playlist on a track of its own
-    /// choosing, and plays a chosen track first whatever the shuffle.
+    /// choosing, and plays a chosen track first whatever the shuffle. It is compared once more when
+    /// Music has begun, since Music does not always say how it stands: `playWhole` has that.
     public func runLibrary(
         _ reference: ItemReference, music: any MusicControlling, pacing: any Pacing, shuffle: ShufflePlan = .none,
         isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
@@ -269,14 +284,23 @@ public struct PlaySequence {
             try music.stop()
             let playCommandAt = pacing.now()
             var chosen: String?
+            var begins = true
             switch reference {
             case let .library(persistentID):
                 try music.playLibraryTrack(persistentID: persistentID)
                 chosen = persistentID
-            case let .playlist(persistentID): try music.playPlaylist(persistentID: persistentID)
+                outcome.playCommands = 1
+            case let .playlist(persistentID):
+                // An "off" that is as asked is looked at until the track is heard: nothing is lost
+                // by it, since the sound is waited for anyway.
+                begins = try playWhole(
+                    persistentID, shuffle: shuffle.asked, startWithin: settings.startTimeout,
+                    offHoldsAfter: shuffle.asked == true ? settings.shuffleSettle : .infinity, music: music, pacing: pacing,
+                    outcome: &outcome, isCancelled: isCancelled
+                ) != nil
             case let .playlistTrack(playlistID, trackID, index):
                 try startPlaylistTrack(
-                    playlistID: playlistID, trackID: trackID, index: index, shuffled: shuffle.musicPicksTheFirst,
+                    playlistID: playlistID, trackID: trackID, index: index, shuffle: shuffle,
                     music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
                 )
                 chosen = trackID
@@ -285,9 +309,11 @@ public struct PlaySequence {
             case .catalogArtist: preconditionFailure("An artist of the catalog is listed, and not played.")
             case .station: preconditionFailure("A station is played with runStation(_:).")
             }
-            if case .playlistTrack = reference {} else { outcome.playCommands = 1 }
-            let heard = try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
-                now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
+            var shuffleNow: Bool?
+            // A playlist that has not begun by now is not waited for a second time.
+            let heard = !begins ? nil : try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
+                shuffleNow = now.shuffle
+                return now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
             })
             outcome.leftOn = heard ?? (try? music.nowPlaying())?.track
             if let heard {
@@ -297,6 +323,10 @@ public struct PlaySequence {
                     outcome.failure = .wrongTrack
                 } else {
                     outcome.played = true
+                    // A track by itself has no order to begin again for. The setting is made what
+                    // was asked all the same, so that the state does not say Music is shuffled when
+                    // nobody asked for it. The track is heard, and goes on whatever comes of this.
+                    if let asked = shuffle.asked, shuffleNow == !asked { _ = try? music.setShuffle(asked) }
                 }
             } else {
                 outcome.failure = outcome.leftOn == nil ? .musicDidNotStart : .noSound
@@ -405,6 +435,56 @@ public struct PlaySequence {
         outcome.failure = goesOn ? .musicWentOnAsItWas : .noSound
     }
 
+    /// Plays a playlist whole, after Music has been stopped, and answers with the track it begins
+    /// with once Music says it is playing, or nil when it does not say so in time.
+    ///
+    /// Music's shuffle is compared then with what was asked, because what Music said of it before
+    /// may not have been so. It keeps a setting for the library, and says "off" whatever that is
+    /// while a station or an album of Apple Music plays. On Dec 25, 2026 the Hi-Fi Mac's setting was
+    /// on, and a playlist asked for in its own order after a station played shuffled, five times of
+    /// five. Sent an "off" while the station played, or after a stop, Music kept it on.
+    ///
+    /// Once the playlist has begun Music says how the setting stands, and takes another. So where it
+    /// is not as asked it is set then, and the playlist is stopped and begun once more, as a choice
+    /// is. That evening Music had said so 0.4 seconds after it was told to play, before the track was
+    /// heard, and the second time it began with the playlist's first track, the next ones lined up in
+    /// their order. It is done once. Music keeps the setting, so the choice after it begins right at
+    /// once.
+    ///
+    /// An "on" is news, and is believed at once. An "off" is also what Music said behind the station,
+    /// and it may go on saying so for a moment after it is playing: whether it does was not seen. So
+    /// an "off" holds when the track is heard, or when the track has been on for `settle` seconds.
+    private func playWhole(
+        _ playlistID: String, shuffle asked: Bool?, startWithin timeout: Double, offHoldsAfter settle: Double,
+        music: any MusicControlling, pacing: any Pacing, outcome: inout PlayOutcome, isCancelled: () -> Bool
+    ) throws -> TrackInfo? {
+        var shuffleNow: Bool?
+        func begin() throws -> TrackInfo? {
+            try music.playPlaylist(persistentID: playlistID)
+            outcome.playCommands += 1
+            var begun: TrackInfo?
+            var since: Double?
+            _ = try waitFor(music: music, pacing: pacing, timeout: timeout, isCancelled: isCancelled, where: { now in
+                begun = now.state == .playing ? now.track : nil
+                guard begun != nil else { return nil }
+                shuffleNow = now.shuffle
+                let playingFor = pacing.now() - (since ?? pacing.now())
+                since = pacing.now() - playingFor
+                let holds = shuffleNow != false || (now.position ?? 0) > 0 || playingFor >= settle
+                return asked == nil || holds ? begun : nil
+            })
+            return begun
+        }
+        let begun = try begin()
+        guard begun != nil, let asked, shuffleNow == !asked else { return begun }
+        if isCancelled() { throw Replaced() }
+        try notIntoAnAlert(music)
+        try music.setShuffle(asked)
+        try music.stop()
+        outcome.begunAgainForShuffle = true
+        return try begin()
+    }
+
     /// Starts a playlist at one of its tracks, after Music has been stopped.
     ///
     /// Music's command for it, `play track N of` the playlist, plays that one track: on Dec 23, 2026
@@ -423,18 +503,18 @@ public struct PlaySequence {
     /// further down while the second way is off, and any track while Music's shuffle is on, when
     /// Music begins a playlist where it likes.
     private func startPlaylistTrack(
-        playlistID: String, trackID: String, index: Int, shuffled: Bool, music: any MusicControlling, pacing: any Pacing,
+        playlistID: String, trackID: String, index: Int, shuffle: ShufflePlan, music: any MusicControlling, pacing: any Pacing,
         outcome: inout PlayOutcome, isCancelled: () -> Bool
     ) throws {
+        let shuffled = shuffle.musicPicksTheFirst
         var tried = false
         var begun: TrackInfo?
         if !shuffled, index == 1 {
             tried = true
-            try music.playPlaylist(persistentID: playlistID)
-            outcome.playCommands += 1
-            begun = try waitFor(music: music, pacing: pacing, timeout: settings.onwardStartTimeout, isCancelled: isCancelled, where: { now in
-                now.state == .playing ? now.track : nil
-            })
+            begun = try playWhole(
+                playlistID, shuffle: shuffle.asked, startWithin: settings.onwardStartTimeout, offHoldsAfter: settings.shuffleSettle,
+                music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
+            )
         } else if !shuffled, settings.showsATrackToPlayOn {
             tried = true
             try music.showPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
