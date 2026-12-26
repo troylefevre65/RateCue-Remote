@@ -1476,6 +1476,7 @@ So the helper stays on Music's list until Music has let it in with the key. When
 - **A line has the title, the artist, the album and the length,** and no number of Apple Music's for the track or the album. So a track that was put next is found by its title and its artist.
 - **Music has one session for each remote.** A login with the same key ends the one before, which is refused from then on. The helper opens another when that comes.
 - **The list came in 1 to 2 milliseconds,** and a login in 1 to 6.
+- **The helper's own source read the list there at 5:05 PM,** built into a small program, with the key Music had been given: in 22 milliseconds the first time, and in 1 after that. The key is where the helper looks for it, so a helper with Up Next needs no digits at that Mac.
 
 **Seen at the Hi-Fi Mac that afternoon,** by its session, in Music's log: a track of Apple Music that the owner put next from the phone at 2:47 PM was in Music's order 0.6 seconds after Play Next was pressed. It was the next one at once, and it played at 2:50 with its own album's cover. Music there looked up a remote announced to its own Mac alone within a second.
 
