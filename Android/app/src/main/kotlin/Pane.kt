@@ -49,6 +49,12 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     protected val controller: Controller = activity.controller
     protected val resources: Resources get() = context.resources
 
+    /** What the pane asks in a window over the screen. */
+    protected val question = Question(activity)
+
+    /** The ways to play a song that is in one of the pane's lines. */
+    protected val ways = SongChoices(activity, question)
+
     /** What the pane is called where the screen is read out. */
     open val name: Int = R.string.app_name
 
@@ -69,6 +75,14 @@ abstract class Pane(protected val activity: Activity, val root: View) {
 
     /** The pane has gone from sight. */
     open fun hidden() = Unit
+
+    /** What the pane had open over the screen as the device was turned, for the pane that takes its place. */
+    open val turned: Question.Of? get() = question.turned
+
+    /** Asks again what the pane before had open as the device was turned. This one is on show, and has what there is to show. */
+    open fun ask(again: Question.Of) {
+        if (again is Question.Of.Song) ways.offer(again.song)
+    }
 
     /** The pane was put away for good, and is not to be made again for a turned screen. */
     open fun closed() = Unit

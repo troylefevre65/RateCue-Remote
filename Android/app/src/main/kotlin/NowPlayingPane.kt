@@ -129,10 +129,6 @@ class NowPlayingPane(
     /** Which of the two the foot of the screen has now: the accessory functions, or the transport. */
     private var accessoriesShown = false
 
-    /** The playlists on offer for the track that plays, and the name of that track's picture. One list is offered at a time. */
-    private var adding: AlertDialog? = null
-    private var addingFor: String? = null
-
     /** The line that names what comes next, and the list it opens. The transport is there while the list is. */
     private val upNext = UpNextPanel(controller, root, beside, asked = saved != null && isKept(saved.getLong(UP_NEXT, NEVER)), turned = ::upNextTurned)
 
@@ -293,8 +289,16 @@ class NowPlayingPane(
         // The transport is what the screen has when it is come back to: after another screen, and
         // after the phone has slept. A phone that is turned keeps what it had.
         if (!activity.isChangingConfigurations) accessoriesAsked = false
-        // A playlist chosen behind another screen, or on a phone that sleeps, would be chosen unseen.
-        closeAdding()
+        question.hidden()
+    }
+
+    override fun ask(again: Question.Of) {
+        when (again) {
+            // The list is of one track, and Music may have gone on to another while the device was turned.
+            is Question.Of.Playlist -> if (controller.state?.track?.artwork == again.track) offerPlaylists()
+            Question.Of.FullVolume -> offerFullVolume()
+            else -> Unit
+        }
     }
 
     override fun changed() {
@@ -522,7 +526,8 @@ class NowPlayingPane(
             else -> context.getString(R.string.add_words)
         }
         // The list on offer is of one track. When Music has gone on to another, or to none, it goes.
-        if (adding != null && (addingFor != ref || !shown)) closeAdding()
+        val offered = question.open as? Question.Of.Playlist
+        if (offered != null && (offered.track != ref || !shown)) question.close()
     }
 
     /**
@@ -534,7 +539,6 @@ class NowPlayingPane(
         val track = controller.state?.track ?: return
         val ref = track.artwork ?: return
         val takers = controller.takers?.takeIf { it.isNotEmpty() } ?: return
-        closeAdding()
         val builder = AlertDialog.Builder(activity)
         // Each playlist by its name, and under it how many tracks it has.
         val rows = object : ArrayAdapter<Entry>(builder.context, android.R.layout.simple_list_item_2, android.R.id.text1, takers) {
@@ -551,22 +555,18 @@ class NowPlayingPane(
             .setAdapter(rows) { _, at -> controller.addToPlaylist(ref, takers[at]) }
             .setNegativeButton(R.string.cancel, null)
             .create()
-        dialog.setOnDismissListener {
-            if (adding === dialog) {
-                adding = null
-                addingFor = null
-            }
-        }
-        adding = dialog
-        addingFor = ref
-        dialog.show()
+        question.ask(Question.Of.Playlist(ref), dialog)
     }
 
-    /** Puts away the playlists on offer. */
-    private fun closeAdding() {
-        adding?.dismiss()
-        adding = null
-        addingFor = null
+    /** Offers to set Music's volume to 100%, the one volume the app sets, and says first what that does: the system may then play louder. */
+    private fun offerFullVolume() {
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.full_volume_title)
+            .setMessage(Says.BEFORE_FULL_VOLUME)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.set_to_full) { _, _ -> controller.fullVolume() }
+            .create()
+        question.ask(Question.Of.FullVolume, dialog)
     }
 
     private fun mode(mark: ImageButton, said: Boolean, on: Boolean, canAct: Boolean) {
@@ -703,7 +703,6 @@ class NowPlayingPane(
             val said = row.findViewById<TextView>(R.id.notice_text)
             said.text = text
             if (Says.isAboutVolume(notice)) {
-                // The one volume the app sets is 100%, and it asks first: the system may then play louder.
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
                 if (context.largeLetters) {
@@ -712,14 +711,7 @@ class NowPlayingPane(
                     said.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     (action.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.END
                 }
-                action.setOnClickListener {
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.full_volume_title)
-                        .setMessage(Says.BEFORE_FULL_VOLUME)
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton(R.string.set_to_full) { _, _ -> controller.fullVolume() }
-                        .show()
-                }
+                action.setOnClickListener { offerFullVolume() }
             }
             notices.addView(row)
         }

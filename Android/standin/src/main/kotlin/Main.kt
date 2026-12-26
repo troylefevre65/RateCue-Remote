@@ -61,6 +61,8 @@ Commands, one a line:
   adding late       Music takes fourteen seconds to have a track from outside the library in
                     it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
+  music slips N     one look at Music comes to nothing: the state is without its track for N
+                    milliseconds, 250 unless told
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   music strays|arrives  whether Music goes to another track than the one it is told to go straight to
   pictures on|off   whether Music has a picture for the track
@@ -296,12 +298,16 @@ private class Console(
                     "allow" -> helper.change { musicAllowed = true }
                     "silent" -> helper.change { musicAnswers = false }
                     "answer" -> helper.change { musicAnswers = true }
+                    "slips" -> {
+                        val lasts = words.getOrNull(2)?.let { it.toLongOrNull()?.takeIf { long -> long in 50..60_000 } ?: return say("music slips takes a number of milliseconds, 50 to 60000.") }
+                        helper.failOneLook(lasts ?: 250)
+                    }
                     "stuck" -> helper.change { stick() }
                     "keeps" -> helper.change { keepsWhatItHad = true }
                     "takes" -> helper.change { keepsWhatItHad = false }
                     "strays" -> helper.change { strays = true }
                     "arrives" -> helper.change { strays = false }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps, takes, strays or arrives.")
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays or arrives.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }

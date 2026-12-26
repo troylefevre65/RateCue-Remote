@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote
+
+import android.app.Activity
+import android.app.AlertDialog
+import org.ratecue.remote.core.Entry
+
+/**
+ * What a screen asks in a window over itself: how to play a song, which playlist to add a track to,
+ * whether Music's volume is to go to 100%, whether the helper is to be forgotten.
+ *
+ * One is open at a time. It is put away when its screen goes from sight, since what is chosen then
+ * would be chosen unseen. When the device is turned Android makes the screen again, and the new one
+ * asks what the old one had open.
+ */
+class Question(private val activity: Activity) {
+    /** What is asked, so that a screen that is made again can ask the same. */
+    sealed class Of {
+        /** How to play this song. */
+        class Song(val song: Entry) : Of()
+
+        /** Which playlist to add a track to. The track is known by the name of its picture. */
+        class Playlist(val track: String) : Of()
+
+        /** Whether Music's volume is to go to 100%. */
+        data object FullVolume : Of()
+
+        /** Whether the helper is to be forgotten. */
+        data object Forgetting : Of()
+    }
+
+    private var dialog: AlertDialog? = null
+
+    /** What is open now. Null while nothing is. */
+    var open: Of? = null
+        private set
+
+    /** What was open as the device was turned, for the screen that takes this one's place. */
+    var turned: Of? = null
+        private set
+
+    /** Asks this, in place of what is open. */
+    fun ask(of: Of, dialog: AlertDialog) {
+        close()
+        dialog.setOnDismissListener { if (this.dialog === dialog) forget() }
+        this.dialog = dialog
+        open = of
+        dialog.show()
+    }
+
+    /** Puts away what is open. */
+    fun close() {
+        dialog?.dismiss()
+        forget()
+    }
+
+    /** The screen has gone from sight, for good, for another, or to be made again for a turned device. */
+    fun hidden() {
+        turned = open.takeIf { activity.isChangingConfigurations }
+        close()
+    }
+
+    private fun forget() {
+        dialog = null
+        open = null
+    }
+}

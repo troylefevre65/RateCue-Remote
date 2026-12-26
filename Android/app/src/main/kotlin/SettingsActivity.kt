@@ -35,6 +35,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
     private lateinit var forget: Button
     private lateinit var updatesNow: Button
     private var shown: List<Pair<String?, String>>? = null
+    private val question = Question(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -65,16 +66,21 @@ class SettingsActivity : Activity(), Controller.Watcher {
             }
         }
         pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
-        forget.setOnClickListener {
-            val paired = controller.pairing ?: return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle(R.string.forget_title)
-                .setMessage(getString(R.string.forget_text, paired.helper.ifBlank { getString(R.string.settings_helper) }, paired.handsetId))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
-                .show()
-        }
+        forget.setOnClickListener { offerToForget() }
     }
+
+    private fun offerToForget() {
+        val paired = controller.pairing ?: return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.forget_title)
+            .setMessage(getString(R.string.forget_text, paired.helper.ifBlank { getString(R.string.settings_helper) }, paired.handsetId))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
+            .create()
+        question.ask(Question.Of.Forgetting, dialog)
+    }
+
+    override fun onRetainNonConfigurationInstance(): Any? = question.turned
 
     override fun onStart() {
         super.onStart()
@@ -83,10 +89,13 @@ class SettingsActivity : Activity(), Controller.Watcher {
         // What is released is asked for as this screen comes, and is said on no other.
         controller.settingsShown(true)
         changed()
+        // It was open as the device was turned. Android keeps this until the screen is in front, and no longer.
+        if (lastNonConfigurationInstance == Question.Of.Forgetting) offerToForget()
     }
 
     override fun onStop() {
         super.onStop()
+        question.hidden()
         controller.settingsShown(false)
         controller.unwatch(this)
         controller.hidden()

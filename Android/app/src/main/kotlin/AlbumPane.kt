@@ -36,7 +36,6 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val ways = SongChoices(activity)
     private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
     private val opened: Controller.Opened? = controller.album
 
@@ -74,7 +73,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
 
     override fun hidden() {
         controller.choosingHidden()
-        ways.close()
+        question.hidden()
     }
 
     override fun closed() {
