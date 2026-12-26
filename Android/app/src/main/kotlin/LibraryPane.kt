@@ -42,8 +42,8 @@ import org.ratecue.remote.core.StartRow
  * instead: after the track that plays. What the helper then does is said in the bar at the foot,
  * a stage at a time, and the bar leads to Now Playing.
  *
- * The screen holds nothing itself. What is searched for and what was found are the [Controller]'s,
- * so they are still there when the phone is turned, or has slept.
+ * The screen holds nothing itself. What is searched for, what was found and where each list was
+ * left are the [Controller]'s, so they are still there when the phone is turned, or has slept.
  *
  * With `beside` it stands beside Now Playing in a tablet's window. That window says the state of
  * the connection over the two, and the bar is there only while there is something to say of a
@@ -59,13 +59,19 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val ways = SongChoices(activity)
     private val adapter = EntryAdapter(context, controller.covers) { offer(it) }
     private val lists = ListsAdapter(context)
     private val home = HomeAdapter(context)
 
     /** True while the screen itself sets a view to what the controller has. It is then not the listener choosing. */
     private var setting = false
+
+    /**
+     * What is in the list on show: its [Controller.Place] where nothing is searched for, and else
+     * what was searched for. Null while there is nothing in it. The controller keeps where each of
+     * them was left.
+     */
+    private var inList: Any? = null
 
     /** True once a list, a playlist or an album was opened, until this screen is in front again. A second tap in that moment opens nothing. */
     private var opening = false
@@ -153,7 +159,14 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
 
     override fun hidden() {
         controller.choosingHidden()
-        ways.close()
+        question.hidden()
+        keepTheSpot()
+    }
+
+    /** Has the controller keep where the list on show is, for when it is come back to. */
+    private fun keepTheSpot() {
+        val of = inList ?: return
+        list.spot?.let { controller.spots.keep(of, it) }
     }
 
     private fun chosen(entry: Entry) {
@@ -311,12 +324,9 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         // Where a list did not come, a tap on what says so asks for it again.
         status.asksAgain(failed)
-        val wanted = when {
-            listing -> lists
-            start -> home
-            else -> adapter
-        }
-        if (list.adapter !== wanted) list.adapter = wanted
+        val now: Any? = if (listing || start || !searched) place else controller.foundFor
+        val another = now != inList
+        if (another) keepTheSpot()
         val others = controller.foundArtists.orEmpty().size + controller.foundAlbums.orEmpty().size
         if (place == Controller.Place.Library && !listing && others > 0) {
             // What the library has for the words, in three groups. The short ones come first, so that none is under a long list of songs.
@@ -346,6 +356,18 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
                 emptyList()
             },
         )
+        if (another) {
+            inList = now
+            // A list whose size changes as other lines come into it, as when a row over it comes or goes, stays where
+            // the lines before were. Given its lines anew it does not know of those.
+            list.adapter = when {
+                listing -> lists
+                start -> home
+                else -> adapter
+            }
+            // Another list is where it was left, and one that is new begins at its top.
+            if (now != null) list.goTo(controller.spots.of(now))
+        }
         bar.show(controller)
     }
 

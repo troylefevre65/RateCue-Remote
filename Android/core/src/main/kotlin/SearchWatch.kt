@@ -48,7 +48,7 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
     private fun want(query: Query, wait: Long, shortest: Int): Boolean {
         pending?.cancel()
         pending = null
-        val text = query.text.trim().cutTo(LONGEST)
+        val text = words(query.text)
         if (text.length < shortest) {
             forget()
             return false
@@ -97,6 +97,12 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
         if (counts(asking)) sent = null
     }
 
+    /** The listener has gone to another list. A search that waits to be sent is not, and one that was sent still counts. */
+    fun rest() {
+        pending?.cancel()
+        pending = null
+    }
+
     /** Nothing is searched for any more. An answer still on its way is dropped. */
     fun forget() {
         pending?.cancel()
@@ -118,5 +124,8 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
         /** Seconds to wait when the helper says to wait and not how long, and the longest wait it is believed about. */
         const val USUAL_WAIT = 5
         const val LONGEST_WAIT = 60
+
+        /** What the helper is sent of the words in the field: without the space around them, and no longer than it takes. */
+        fun words(text: String): String = text.trim().cutTo(LONGEST)
     }
 }

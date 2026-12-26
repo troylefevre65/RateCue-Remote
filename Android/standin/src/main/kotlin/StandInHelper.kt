@@ -577,6 +577,18 @@ class StandInHelper(
     }
 
     /**
+     * Has one look at Music come to nothing, as one of the helper's now and then does: the state
+     * comes without its track, and with it again after so many milliseconds.
+     */
+    fun failOneLook(lasts: Long) {
+        change { musicAnswers = false }
+        later(lasts) {
+            world.musicAnswers = true
+            announce()
+        }
+    }
+
+    /**
      * Has the made-up library hold 720 tracks more, for lists longer than a page, or only what it
      * began with. With `inAll` the large one has that many tracks, all told.
      */

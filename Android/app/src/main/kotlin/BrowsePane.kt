@@ -58,7 +58,6 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
     private val list: ListView = findViewById(R.id.list)
     private val strip: LetterStrip = findViewById(R.id.letters)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val ways = SongChoices(activity)
     private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
 
     /** The list this screen shows. It is the same one for as long as the screen lasts. */
@@ -138,7 +137,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
 
     override fun hidden() {
         part?.let(controller::partHidden)
-        ways.close()
+        question.hidden()
     }
 
     override fun closed() {

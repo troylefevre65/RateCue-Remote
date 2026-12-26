@@ -27,6 +27,9 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
     protected var pane: Pane? = null
         private set
 
+    /** What the screen had open over it as the device was turned, until it is asked again. */
+    private var toAsk: Question.Of? = null
+
     /** Makes what the screen shows. */
     protected abstract fun pane(saved: Bundle?): Pane
 
@@ -46,8 +49,11 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
         }
         val made = pane(savedInstanceState)
         pane = made
+        toAsk = lastNonConfigurationInstance as? Question.Of
         setContentView(made.root)
     }
+
+    override fun onRetainNonConfigurationInstance(): Any? = pane?.turned ?: toAsk
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -71,7 +77,11 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
 
     override fun onResume() {
         super.onResume()
-        pane?.front()
+        val pane = pane ?: return
+        pane.front()
+        val again = toAsk ?: return
+        toAsk = null
+        pane.ask(again)
     }
 
     override fun onStop() {
