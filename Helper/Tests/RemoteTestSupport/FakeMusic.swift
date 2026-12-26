@@ -18,8 +18,12 @@ import RemoteCore
 ///
 /// A playlist played whole begins with its first track that Music does not pass over and has the
 /// rest lined up, and a track of a playlist played by the command for it is alone, with nothing
-/// after it: both as the Hi-Fi Mac's Music did on Dec 23, 2026. What it does when it is told to play
-/// with a track shown in its window was not tried against Music, and is set by `selectionPlays`.
+/// after it: both as the Hi-Fi Mac's Music did on Dec 23, 2026.
+///
+/// Told through its own Remote service to play a track further on in what it has lined up, it goes
+/// there in one step, and what comes after that track plays after it: as the Hi-Fi Mac's Music did
+/// on Dec 25, 2026, for albums and for a playlist. It counts the tracks it has lined up, and so not
+/// the ones it passes over.
 ///
 /// A track put next plays when the playing one is skipped, and what was lined up goes on after it.
 /// On Dec 22, 2026 one track put next in Music played when the track before it had ended, and a
@@ -30,7 +34,7 @@ import RemoteCore
 /// changes nothing: both as the Hi-Fi Mac's Music did on Dec 25, 2026. What Music does with a
 /// station's link while it is stopped, or paused on that station, was not tried. Here it starts a
 /// station from a stop, and does nothing with the link of the one it stands paused on.
-public final class FakeMusic: MusicControlling, Pacing {
+public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public struct Album: Equatable {
         public let title: String
         public let tracks: [String]
@@ -50,13 +54,15 @@ public final class FakeMusic: MusicControlling, Pacing {
         func id(at index: Int) -> String { ids.indices.contains(index) ? ids[index] : "" }
     }
 
-    /// What this Music does when it is told to play with a track of a playlist shown in its window.
-    public enum SelectionPlays: Sendable {
-        /// It plays the playlist on from that track.
-        case fromTheTrack
-        /// It plays the playlist from its top.
-        case fromTheTop
-        case nothing
+    /// What this Music's Remote service says when it is told to play a track further on.
+    public enum FurtherOn: Sendable {
+        case takesIt
+        /// It says that it does not take it, and nothing happens.
+        case refusesIt
+        /// It does not know the helper, or no longer does.
+        case doesNotKnowTheHelper
+        /// It says nothing, and nobody knows whether it took it.
+        case saysNothing
     }
 
     public struct Refusal: Error {}
@@ -93,6 +99,8 @@ public final class FakeMusic: MusicControlling, Pacing {
     /// The library as it is listed whole, and the tracks of each playlist by the playlist's identifier.
     public var wholeLibrary: [LibraryTrack] = []
     public var playlistContents: [String: [LibraryEntry]] = [:]
+    /// What this Music answers with when it is asked for a playlist's tracks, in place of them.
+    public var playlistTracksFailWith: MusicError?
     /// Tracks of the library, by their identifier, that this Music has and does not start when told
     /// to play them.
     public var tracksThatDoNotStart: Set<String> = []
@@ -102,9 +110,22 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var tracksNotTicked: Set<String> = []
     /// Tracks of the library, by their identifier, that this Music streams from the cloud library.
     public var tracksFromTheCloud: Set<String> = []
-    public var selectionPlays = SelectionPlays.fromTheTrack
-    /// The track of a playlist this Music shows selected in its window.
-    private var selected: (playlistID: String, trackID: String)?
+    public var furtherOn = FurtherOn.takesIt
+    /// How long this Music takes to be on a track it went straight to.
+    public var goingStraightTakes = 0.4
+    /// False for a Music that stays on the track that plays, whatever its Remote service said.
+    public var goesFurtherOn = true
+    /// True for a Music that stays where it is while the track that plays is not heard yet. Whether
+    /// Music does was not tried: each time it was told, the track before had been heard.
+    public var goesFurtherOnOnceHeard = false
+    /// True for a Music that keeps what it is told while the track that plays is not heard yet, and
+    /// goes on once it is. Whether Music does was not tried either.
+    public var goesFurtherOnWhenHeard = false
+    /// For how many seconds this Music stands still, once, after it was told to go on: what it is
+    /// asked then is answered late, and it goes as much later.
+    public var standsStillFor = 0.0
+    /// How many tracks too far it goes, for a Music that counts otherwise than the helper does.
+    public var goesTooFarBy = 0
     /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
     /// of real time, holding the queue it was asked on, and is then given.
     public var libraryHoldsFor = 0.0
@@ -280,6 +301,12 @@ public final class FakeMusic: MusicControlling, Pacing {
             throw MusicError.timedOut
         }
         if eachReadTakes > 0 { Thread.sleep(forTimeInterval: eachReadTakes) }
+        if standsStillFor > 0, sent.last?.hasPrefix("further on") == true {
+            let still = standsStillFor
+            standsStillFor = 0
+            clock += still
+            pending = pending.map { ($0.at + still, $0.change) }
+        }
         if readsUnanswered > 0, state == .playing || !pending.isEmpty {
             readsUnanswered -= 1
             sleep(unansweredTakes)
@@ -307,7 +334,6 @@ public final class FakeMusic: MusicControlling, Pacing {
         }
         guard let album = albums[link.text] else { return }
         // Music leaves the page it showed at once, and has nothing to play until the new one has loaded.
-        selected = nil
         shown = nil
         pending.append((clock + linkTakes, { self.shown = album }))
     }
@@ -334,20 +360,6 @@ public final class FakeMusic: MusicControlling, Pacing {
         }
         guard state != .playing else { return }
         pending.append((clock + startTakes, {
-            if let selected = self.selected {
-                // A track of a playlist is shown, selected. What Music then plays was not tried.
-                let list = self.lineUp(ofPlaylist: selected.playlistID)
-                let place: Int?
-                switch self.selectionPlays {
-                case .fromTheTrack: place = list.ids.firstIndex(of: selected.trackID)
-                case .fromTheTop: place = list.tracks.isEmpty ? nil : 0
-                case .nothing: place = nil
-                }
-                guard let place else { return }
-                self.state = .playing
-                self.current = (list, place, self.clock, list.id(at: place), false)
-                return
-            }
             guard let album = self.shown else { return }
             self.state = .playing
             self.current = (album, self.shuffle && !self.shuffleIsTheLibrarysAlone ? album.tracks.count - 1 : 0, self.clock, "", true)
@@ -510,6 +522,7 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func playlistTracks(persistentID: String) throws -> PlaylistContents {
         try note("playlist tracks \(persistentID)")
+        if let playlistTracksFailWith { throw playlistTracksFailWith }
         guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
         return PlaylistContents(persistentID: persistentID, title: playlist.title, tracks: playlistContents[persistentID] ?? [])
     }
@@ -524,14 +537,6 @@ public final class FakeMusic: MusicControlling, Pacing {
             self.state = .playing
             self.current = (Album(title: item.album, tracks: [item.title]), 0, self.clock, item.persistentID, false)
         }))
-    }
-
-    public func showPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
-        try note("show playlist \(playlistID) track \(trackID) at \(index)")
-        guard playlistContents[playlistID]?.contains(where: { $0.persistentID == trackID }) == true else {
-            throw Self.cannotGet("track 1 of user playlist 1", trackID)
-        }
-        selected = (playlistID, trackID)
     }
 
     public func tracksToPlay(for reference: ItemReference) throws -> Int {
@@ -592,6 +597,31 @@ public final class FakeMusic: MusicControlling, Pacing {
             self.state = .playing
             self.current = (list, place, self.clock, list.id(at: place), false)
         }))
+    }
+
+    // MARK: LinedUpPlaying
+
+    public func canPlayFurtherOn() -> Bool { furtherOn != .doesNotKnowTheHelper }
+
+    public func play(furtherOnBy places: Int) throws -> Bool {
+        try note("further on by \(places)")
+        switch furtherOn {
+        case .refusesIt: return false
+        case .doesNotKnowTheHelper: throw UpNextFailure.notPaired
+        case .takesIt, .saysNothing: break
+        }
+        let heard = (playing().position ?? 0) > 0
+        if goesFurtherOnOnceHeard, !heard { return true }
+        let from = goesFurtherOnWhenHeard && !heard ? (current?.since ?? clock) + buffering : clock
+        pending.append((from + goingStraightTakes, {
+            let further = places + self.goesTooFarBy
+            guard self.goesFurtherOn, let current = self.current, current.album.tracks.indices.contains(current.index + further) else { return }
+            let place = current.index + further
+            self.state = .playing
+            self.current = (current.album, place, self.clock, current.album.id(at: place), current.catalog)
+        }))
+        if furtherOn == .saysNothing { throw UpNextFailure.noAnswer("Music's Remote service did not answer") }
+        return true
     }
 
     /// The commands sent, without the questions about what is playing.

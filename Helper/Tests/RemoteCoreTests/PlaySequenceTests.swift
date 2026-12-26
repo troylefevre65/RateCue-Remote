@@ -18,10 +18,14 @@ import Testing
     }
 
     func run(
-        _ request: PlayRequest, on music: FakeMusic, settings: PlaySettings = PlaySettings(), shuffle: ShufflePlan = .none
+        _ request: PlayRequest, on music: FakeMusic, settings: PlaySettings = PlaySettings(), shuffle: ShufflePlan = .none,
+        straight: Bool = false, isCancelled: () -> Bool = { false }
     ) throws -> (outcome: PlayOutcome, stages: [PlayStage]) {
         var stages: [PlayStage] = []
-        let outcome = try PlaySequence(settings: settings).run(request, music: music, pacing: music, shuffle: shuffle, report: { stages.append($0) })
+        let outcome = try PlaySequence(settings: settings).run(
+            request, music: music, pacing: music, shuffle: shuffle, straight: straight ? music : nil, isCancelled: isCancelled,
+            report: { stages.append($0) }
+        )
         return (outcome, stages)
     }
 
@@ -251,6 +255,230 @@ import Testing
         #expect(outcome.resumes <= 3)
         #expect(music.now() - began < 12)
     }
+
+    // MARK: Straight to a track
+
+    static let takeFive = PlayRequest(link: link, album: "Time Out", title: "Take Five", skips: 2)
+    /// What Music is sent for an album before anything is said of the track.
+    static let begun = ["open \(link.text)", "stop", "play"]
+
+    @Test func aTrackFurtherOnIsReachedInOneStep() throws {
+        let music = music()
+        let (outcome, stages) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.titleMatch == .exact)
+        #expect(outcome.straight == .reached)
+        #expect(outcome.straightSent == 1)
+        #expect(outcome.skipsSent == 0)
+        #expect(outcome.titlesPassed == ["Blue Rondo À la Turk", "Take Five"])
+        #expect(music.sent == Self.begun + ["further on by 2"])
+        // The track the album begins with was left before it was heard, and nothing is said of a skip.
+        #expect(outcome.heardOnTheWay == 0)
+        #expect(stages == [.opening, .starting, .playing])
+        // The album goes on from there.
+        try music.nextTrack()
+        music.sleep(1)
+        #expect(try music.nowPlaying().track?.title == "Three to Get Ready")
+    }
+
+    @Test func aTrackFarDownTakesNoLongerThanOneNearTheTop() throws {
+        let long = FakeMusic.Album(title: "Time Out", tracks: (1...72).map { "Track \($0)" })
+        func seconds(to place: Int) throws -> Double {
+            let music = music()
+            music.albums = [Self.link.text: long]
+            let (outcome, _) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Track \(place)", skips: place - 1), on: music, straight: true)
+            #expect(outcome.played)
+            return outcome.secondsTotal
+        }
+        #expect(try abs(seconds(to: 60) - seconds(to: 3)) < 0.01)
+        #expect(try seconds(to: 60) < 5)
+    }
+
+    @Test func theAlbumsSecondTrackIsSkippedToAndItsFirstNeedsNeither() throws {
+        let music = music()
+        let (second, stages) = try run(PlayRequest(link: Self.link, album: "Time Out", title: "Strange Meadow Lark", skips: 1), on: music, straight: true)
+        #expect(second.played)
+        #expect(music.sent == Self.begun + ["next"])
+        #expect(second.straight == nil)
+        #expect(stages == [.opening, .starting, .skipping(track: 2, of: 2), .playing])
+        let first = self.music()
+        #expect(try run(PlayRequest(link: Self.link, album: "Time Out", title: "Blue Rondo À la Turk"), on: first, straight: true).outcome.played)
+        #expect(first.sent == Self.begun)
+    }
+
+    @Test func aMusicThatStaysIsToldOnceMoreWhenItsTrackIsHeard() throws {
+        let music = music()
+        music.goesFurtherOnOnceHeard = true
+        let (outcome, stages) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.straight == .reached)
+        #expect(outcome.straightSent == 2)
+        #expect(music.sent == Self.begun + ["further on by 2", "further on by 2"])
+        // It was told again once a second of the first track had been heard, and not before.
+        #expect(outcome.heardOnTheWay >= 1)
+        #expect(outcome.heardOnTheWay < 1.5)
+        #expect(stages == [.opening, .starting, .playing])
+    }
+
+    /// An album long enough to go too far in, and its 20th track.
+    static let long = FakeMusic.Album(title: "Time Out", tracks: (1...72).map { "Track \($0)" })
+    static let twentieth = PlayRequest(link: link, album: "Time Out", title: "Track 20", skips: 19)
+
+    /// Has this Music play the 20th track of the long album, and expects that it was told once to go
+    /// there, and that it is still there when all it was told is done.
+    func isToldOnceAndStays(_ music: FakeMusic) throws {
+        music.albums = [Self.link.text: Self.long]
+        let (outcome, stages) = try run(Self.twentieth, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.straight == .reached)
+        #expect(music.sent == Self.begun + ["further on by 19"])
+        #expect(stages == [.opening, .starting, .playing])
+        music.sleep(10)
+        #expect(try music.nowPlaying().track?.title == "Track 20")
+    }
+
+    @Test func aMusicThatIsSlowToGoIsNotToldTwice() throws {
+        // Told a second time after a second and a half, it went to the chosen track, which was heard,
+        // and then as far again.
+        let music = music()
+        music.goingStraightTakes = 1.8
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicThatKeepsItUntilItsTrackIsHeardIsNotToldTwice() throws {
+        let music = music()
+        music.goesFurtherOnWhenHeard = true
+        music.buffering = 2
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicThatStoodStillIsGivenItsTimeAfterThat() throws {
+        let music = music()
+        music.standsStillFor = 3
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicWhoseTrackIsNotHeardIsToldOnceMoreAllTheSame() throws {
+        let music = music()
+        music.goesFurtherOn = false
+        music.buffering = 60
+        let (outcome, _) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.straight == .stayed)
+        #expect(music.sent == Self.begun + ["further on by 2", "further on by 2", "next", "next"])
+        // Four seconds for each telling, and ten for a sound that does not come.
+        #expect(outcome.failure == .noSound)
+        #expect(outcome.secondsTotal < 25)
+    }
+
+    @Test func aMusicThatStaysWhereItIsIsSkippedThroughAsBefore() throws {
+        let music = music()
+        music.goesFurtherOn = false
+        let (outcome, stages) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.straight == .stayed)
+        // Told twice and no more, and then one skip at a time.
+        #expect(music.sent == Self.begun + ["further on by 2", "further on by 2", "next", "next"])
+        #expect(stages == [.opening, .starting, .skipping(track: 2, of: 3), .skipping(track: 3, of: 3), .playing])
+    }
+
+    @Test func aMusicThatDoesNotTakeItIsSkippedThroughAtOnce() throws {
+        let without = try run(Self.takeFive, on: music()).outcome.secondsTotal
+        let refuses = music()
+        refuses.furtherOn = .refusesIt
+        let refused = try run(Self.takeFive, on: refuses, straight: true).outcome
+        #expect(refused.played)
+        #expect(refused.straight == .stayed)
+        #expect(refuses.sent == Self.begun + ["further on by 2", "next", "next"])
+        #expect(abs(refused.secondsTotal - without) < 0.01)
+
+        // One that does not know the helper was told nothing, and nothing came of it.
+        let stranger = music()
+        stranger.furtherOn = .doesNotKnowTheHelper
+        let skipped = try run(Self.takeFive, on: stranger, straight: true).outcome
+        #expect(skipped.played)
+        #expect(skipped.straight == nil)
+        #expect(skipped.straightSent == 0)
+        #expect(abs(skipped.secondsTotal - without) < 0.01)
+    }
+
+    @Test func aMusicThatDoesNotSayWhetherItTookItIsWaitedFor() throws {
+        let music = music()
+        music.furtherOn = .saysNothing
+        let (outcome, _) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.straight == .reached)
+        #expect(music.sent == Self.begun + ["further on by 2"])
+    }
+
+    @Test func anotherTrackThanTheChosenOneIsStoppedAndTheAlbumBegunOnceMore() throws {
+        let music = music()
+        music.goesTooFarBy = 1
+        let (outcome, stages) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.failure == nil)
+        #expect(outcome.leftOn?.title == "Take Five")
+        #expect(outcome.straight == .elsewhere)
+        #expect(outcome.titlesPassed == ["Blue Rondo À la Turk", "Three to Get Ready", "Blue Rondo À la Turk", "Strange Meadow Lark", "Take Five"])
+        // It is told that once, and the second time the album is skipped through.
+        #expect(music.sent == Self.begun + ["further on by 2", "stop"] + Self.begun + ["next", "next"])
+        #expect(stages == [.opening, .starting, .opening, .starting, .skipping(track: 2, of: 3), .skipping(track: 3, of: 3), .playing])
+    }
+
+    @Test func aTrackOfTheRightNameOnAnotherAlbumIsNotTheChosenOne() throws {
+        // What was lined up behind the album's first track was something else.
+        let music = music()
+        var asked = 0
+        let other = FakeMusic.Album(title: "Time Further Out", tracks: ["It's a Raggy Waltz", "Bluette", "Take Five"])
+        let (outcome, _) = try run(Self.takeFive, on: music, straight: true, isCancelled: {
+            if music.sent.last == "further on by 2", asked == 0 {
+                asked += 1
+                music.startPlaying(other)
+                music.sleep(0.4)
+                music.begin(other, track: 2, at: 0)
+            }
+            return false
+        })
+        #expect(outcome.straight == .elsewhere)
+        #expect(outcome.played)
+        #expect(outcome.leftOn?.album == "Time Out")
+    }
+
+    @Test func nothingIsSentStraightForAChoiceThatIsOverOrIntoAnAlert() throws {
+        // The sequence asks whether it is over before each look at Music, and once more before it
+        // tells Music to go on: the second time at one and the same moment.
+        func onceMusicPlays(_ music: FakeMusic, _ then: @escaping () -> Bool) -> () -> Bool {
+            var askedAt = -1.0
+            return {
+                defer { askedAt = music.now() }
+                return music.state == .playing && music.now() == askedAt ? then() : false
+            }
+        }
+        let over = music()
+        #expect(try run(Self.takeFive, on: over, straight: true, isCancelled: onceMusicPlays(over) { true }).outcome.failure == .replaced)
+        #expect(over.sent == Self.begun)
+        let alerted = music()
+        let outcome = try run(Self.takeFive, on: alerted, straight: true, isCancelled: onceMusicPlays(alerted) {
+            alerted.showsAnAlert = true
+            return false
+        }).outcome
+        #expect(outcome.failure == .musicShowsAnAlert)
+        #expect(alerted.sent == Self.begun)
+    }
+
+    @Test func shuffleIsOffOnTheWayStraightToATrackAndPutBackOnceItIsHeard() throws {
+        let music = music()
+        music.shuffle = true
+        let plan = ShufflePlan.make(asked: nil, was: true, skipsToATrack: true)
+        let (outcome, _) = try run(Self.takeFive, on: music, shuffle: plan, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.straight == .reached)
+        #expect(music.sent == ["shuffle off"] + Self.begun + ["further on by 2", "shuffle on"])
+    }
+
+    // MARK: Skips that Music does not act on
 
     @Test func aSkipMusicDoesNotActOnIsSentOnceMore() throws {
         let music = music()
