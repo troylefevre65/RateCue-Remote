@@ -254,7 +254,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **What came of it:** the helper makes its certificate once, at its first start, and kept it without looking at it. With such a one it ended at every start, for as long as the file was there. The released 0.3.9 was started twice with one, in a folder of its own, and ended both times. A helper that started once has a good one for good, so neither of the owner's Macs is touched by it.
 - **Changed: a certificate is read before it is kept,** and another is made when macOS can use nothing of it. Of 2,000 made so, all could be used, and 13 had taken a second key.
 - **Changed: one that an earlier helper left is made anew** at the next start, and the log says so. That is for this fault alone, since no remote can have been paired with a helper that never started. A certificate that cannot be read for another reason is left as it is, because with another one every remote has to be paired again. The changed helper was started with the same folder as 0.3.9 before it, made another, and kept that at its next start.
-- **Checked:** four tests, with a key made up to begin with a zero byte. With each of the three rules taken out in a copy, a test fails.
+- **Checked:** three tests, two of them with a key made up to begin with a zero byte. With each of the three rules taken out in a copy, a test fails.
 
 **Covers for a list's lines are fetched by four workers,** where they had one concurrent queue and four slots. The Hi-Fi Mac's session found it on Dec 25, over a run of the check that failed because two requests for a cover had no answer in 30 seconds.
 
