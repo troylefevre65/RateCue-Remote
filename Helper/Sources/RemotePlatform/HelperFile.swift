@@ -59,7 +59,8 @@ public struct HelperFile: Codable, Equatable {
     }
 
     /// Takes the lock that says a helper is running for this account, and keeps it for as long as the
-    /// process lives. False when another helper holds it.
+    /// process lives. False when another helper holds it. The file it is on is left open for that:
+    /// closed, it would let the lock go.
     ///
     /// The system lets the lock go when its holder dies, however it dies. A process identifier in a
     /// file does not: after a power cut the file would name a number that some other program may
@@ -68,10 +69,7 @@ public struct HelperFile: Codable, Equatable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let descriptor = open(folder.appendingPathComponent("helper.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown) }
-        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
-            heldLock = descriptor
-            return true
-        }
+        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 { return true }
         close(descriptor)
         return false
     }
@@ -87,8 +85,6 @@ public struct HelperFile: Codable, Equatable {
         }
         return true
     }
-
-    nonisolated(unsafe) private static var heldLock: Int32 = -1
 
     /// Removes the file if it is this process's own.
     public static func remove(at url: URL = HelperFile.url) {

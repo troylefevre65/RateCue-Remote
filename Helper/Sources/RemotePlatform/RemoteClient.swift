@@ -31,32 +31,49 @@ public final class RemoteClient {
         case anyToBeCompared
     }
 
-    /// When a connection that macOS did not open is opened once more, and how often.
+    /// When another connection is opened in place of one that macOS did not open, and how often.
     ///
     /// macOS chooses the port a connection goes out from, and refuses the connection with "Address
-    /// already in use" when it chose one that is held: by the kernel's log, one that the same
-    /// program had for a connection it opened moments before. That is no helper that is gone, and a
-    /// later try gets through. On Dec 25, 2026 it failed a run of the helper's check at the
-    /// development Mac, and two at the Hi-Fi Mac, by ten tests and by four, as often as macOS had
-    /// refused. The next port can be a held one as well, 6 of 19 at the worst moment there, so it
-    /// is tried more than a few times. A connection that waits for any other reason, as for a
-    /// helper that does not listen, is ended at once, as it always was: a command at the Mac is to
-    /// say so without delay.
+    /// already in use" when it chose one that is held. By the logs of a run of the helper's tests
+    /// that is a port at which another helper of that run listens. It is no helper that is gone, and
+    /// a connection from another port gets through. On Dec 25, 2026 it failed a run of the helper's
+    /// check at the development Mac, and two at the Hi-Fi Mac, by ten tests and by four, as often as
+    /// macOS had refused.
+    ///
+    /// macOS chooses the same port again for as long as it is refused, for a connection that is
+    /// started once more and for a new one alike. It was left to choose until Dec 26, 2026, when 22
+    /// connections of a run were refused eleven times each at ports that stayed held. So another
+    /// connection goes out from a port this client chooses. That can be a held one as well, so it is
+    /// done more than once.
+    ///
+    /// A connection that waits for any other reason, as for a helper that does not listen, is ended
+    /// at once, as it always was: a command at the Mac is to say so without delay.
     struct Again {
-        /// How often one connection is opened again. All of it takes half a second.
+        /// How often another is opened. All of it takes half a second.
         var most = 10
         /// How long after the refusal, in seconds.
         var after = 0.05
         var when: (NWError) -> Bool = { if case .posix(.EADDRINUSE) = $0 { true } else { false } }
+        /// The port to go out from, the first time and each time after it, from 0. Nil where macOS
+        /// is to choose. After the first time it is any of the ports macOS chooses from itself.
+        var from: (_ time: Int) -> UInt16? = { $0 == 0 ? nil : .random(in: 49_152 ... .max) }
     }
 
-    private let connection: NWConnection
     private let queue = DispatchQueue(label: "org.ratecue.remote.client")
     private let again: Again
-    /// How often it was opened again. Owned by the queue.
+    /// Makes the connection for the first time and for each time after it, and does not start it.
+    private let make: (_ time: Int) -> NWConnection
+    /// How often another was opened. Owned by the queue.
     private var opened = 0
     var timesOpenedAgain: Int { queue.sync { opened } }
+    /// Guards everything from here to `closing`.
     private let condition = NSCondition()
+    private var connection: NWConnection
+    /// True once the handshakes are done.
+    private var isOpen = false
+    /// What was sent before that, in its order. A connection that is not opened takes what it was
+    /// handed with it.
+    private var unsent: [String] = []
     private var inbox: [[String: Any]] = []
     private var closed = false
     /// True once `close` has been called, so that the close is said once.
@@ -94,11 +111,11 @@ public final class RemoteClient {
         self.init(host: host, port: port, trust: trust, protocols: protocols, origin: origin, again: Again())
     }
 
-    /// `from` is the port to go out from, which macOS chooses otherwise. The tests name one that is
-    /// held, by which macOS refuses the connection as it does by its own choice.
+    /// The tests hand it an `again` that names a port that is held, by which macOS refuses the
+    /// connection as it does by its own choice.
     init(
         host: String = "127.0.0.1", port: UInt16, trust: Trust, protocols: [String] = [Wire.subprotocol], origin: String? = nil,
-        again: Again, from: UInt16? = nil
+        again: Again
     ) {
         self.again = again
         var components = URLComponents()
@@ -133,20 +150,29 @@ public final class RemoteClient {
             case .anyToBeCompared: complete(true)
             }
         }, queue)
-        let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
-        parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
-        if let from = from.flatMap(NWEndpoint.Port.init(rawValue:)) {
-            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: from)
+        make = { time in
+            let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
+            parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
+            // The port is named with the address it is a port of, which is known for this Mac alone.
+            if host == "127.0.0.1", let from = again.from(time).flatMap(NWEndpoint.Port.init(rawValue:)) {
+                parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: from)
+            }
+            return NWConnection(to: endpoint, using: parameters)
         }
-        connection = NWConnection(to: endpoint, using: parameters)
+        connection = make(0)
+        begin(connection)
+    }
 
+    private func begin(_ connection: NWConnection) {
         let debug = ProcessInfo.processInfo.environment["RATECUE_REMOTE_DEBUG"] == "1"
-        connection.stateUpdateHandler = { [weak self] state in
+        connection.stateUpdateHandler = { [weak self, weak connection] state in
             if debug { FileHandle.standardError.write(Data("remote client: \(state)\n".utf8)) }
             switch state {
             // Reading starts once the handshakes are done. Asked for earlier, the connection answers
             // at once with nothing, which is not the helper going away.
-            case .ready: self?.receive()
+            case .ready:
+                self?.sendWhatWaited()
+                if let connection { self?.receive(from: connection) }
             case let .waiting(error): self?.waited(error)
             case .failed, .cancelled: self?.markClosed()
             default: break
@@ -188,7 +214,23 @@ public final class RemoteClient {
         next(until: Date().addingTimeInterval(timeout))
     }
 
+    /// Sends `text`, or keeps it until the handshakes are done.
     public func send(_ text: String) {
+        condition.lock()
+        defer { condition.unlock() }
+        guard isOpen else { return unsent.append(text) }
+        Self.send(text, on: connection)
+    }
+
+    private func sendWhatWaited() {
+        condition.lock()
+        defer { condition.unlock() }
+        isOpen = true
+        for text in unsent { Self.send(text, on: connection) }
+        unsent = []
+    }
+
+    private static func send(_ text: String, on connection: NWConnection) {
         let metadata = NWProtocolWebSocket.Metadata(opcode: .text)
         let context = NWConnection.ContentContext(identifier: "text", metadata: [metadata])
         connection.send(content: Data(text.utf8), contentContext: context, isComplete: true, completion: .idempotent)
@@ -208,13 +250,16 @@ public final class RemoteClient {
         condition.lock()
         let already = closing
         closing = true
+        let connection = connection
+        // What still waits for the handshakes goes out before the close, if they are done in time.
+        for text in unsent { Self.send(text, on: connection) }
+        unsent = []
         condition.unlock()
         guard !already else { return }
         let metadata = NWProtocolWebSocket.Metadata(opcode: .close)
         metadata.closeCode = .protocolCode(.normalClosure)
         let context = NWConnection.ContentContext(identifier: "close", metadata: [metadata])
         let handedOver = DispatchSemaphore(value: 0)
-        let connection = connection
         connection.send(content: nil, contentContext: context, isComplete: true, completion: .contentProcessed { _ in
             connection.cancel()
             handedOver.signal()
@@ -228,12 +273,27 @@ public final class RemoteClient {
         return closed
     }
 
-    /// The connection waits, which it does when macOS could not open it. It is opened again where
-    /// `again` says so, and is closed otherwise. On the queue.
+    /// The connection waits, which it does when macOS could not open it. Another is opened in its
+    /// place where `again` says so, and the client is closed otherwise. On the queue.
     private func waited(_ error: NWError) {
         guard again.when(error), opened < again.most else { return markClosed() }
         opened += 1
-        queue.asyncAfter(deadline: .now() + again.after) { [weak self] in self?.connection.restart() }
+        queue.asyncAfter(deadline: .now() + again.after) { [weak self] in self?.openAnother() }
+    }
+
+    /// Opens another connection in place of the one that macOS did not open, unless the client has
+    /// been closed meanwhile. On the queue.
+    private func openAnother() {
+        condition.lock()
+        guard !closing else { return condition.unlock() }
+        let refused = connection
+        let another = make(opened)
+        connection = another
+        condition.unlock()
+        // What becomes of the one that was refused says nothing about the client any more.
+        refused.stateUpdateHandler = nil
+        refused.cancel()
+        begin(another)
     }
 
     private func markClosed() {
@@ -252,8 +312,8 @@ public final class RemoteClient {
         return inbox.isEmpty ? nil : inbox.removeFirst()
     }
 
-    private func receive() {
-        connection.receiveMessage { [weak self] data, context, isComplete, error in
+    private func receive(from connection: NWConnection) {
+        connection.receiveMessage { [weak self, weak connection] data, context, isComplete, error in
             guard let self else { return }
             if error != nil || (data == nil && context == nil && isComplete) {
                 self.markClosed()
@@ -273,7 +333,7 @@ public final class RemoteClient {
                 return
             default: break
             }
-            self.receive()
+            if let connection { self.receive(from: connection) }
         }
     }
 }
