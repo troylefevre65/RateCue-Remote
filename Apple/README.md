@@ -8,7 +8,7 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 ## One app for the three
 
-One Xcode project with one target makes one app, in SwiftUI, from **iOS 15 and tvOS 15** on. Xcode 27 builds for none older, and an old iPhone or iPad that is kept as a remote is what the app is for.
+One Xcode project with one target makes one app, in SwiftUI, from **iOS 15.2 and tvOS 15.2** on. An old iPhone or iPad that is kept as a remote is what the app is for, and Xcode 27 builds for nothing older than 15. In 15.0 and 15.1 a list takes no notice of a bar that lies over its foot, and an alert may come without its words, by [Apple's release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-15_2-release-notes). What runs 15.0 runs 15.2 as well.
 
 | | iPhone | iPad | Apple TV |
 | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ One Xcode project with one target makes one app, in SwiftUI, from **iOS 15 and t
 - **The words and the colors are the Android app's,** so that two remotes of one Mac say and show the same.
 - **On an Apple TV the position in the track is moved by fifteen seconds,** back or on, since there is no finger to draw it with. Clicks that follow one another are gathered, and the place is asked for once.
 - **Let go at its far end, the position's bar goes on to the next track,** as Music does there, and after the last one the music ends. It is the same on Android, and two tests in each app hold it.
+- **It has one window on an iPad.** A second would show the same library and the same Now Playing, and what is done in the one would change the other under a finger.
 - **It is connected only while it is on the screen.** When the app is left the connection ends, and when it is opened again it is made anew.
 - **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
 
@@ -80,7 +81,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 | **The App Store** | All that the app runs on | Apple's review. The app's page there [shows the name](https://developer.apple.com/programs/enroll/) the membership is for | Not looked up |
 
 - **Proposed for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days. The owner is asked for it once, since it is done with the owner's account at Apple.
-- **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15 and tvOS 15 on.
+- **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15.2 and tvOS 15.2 on.
 - **No signed build goes into a release of this repository.** It carries the name on the certificate, and one for known devices carries their identifiers too.
 - **Somebody else** builds it from this source with Xcode and an Apple Account of their own, under a bundle identifier of their own.
 - **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **Not tried:** the signing, and Apple's own check of an archive, which is asked for with the account.
@@ -89,7 +90,15 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the early morning of Dec 26, 2026.
 
-- **The tests pass,** 615 of them, and all but the newest three at two Macs.
+- **The tests pass,** 629 of them.
+- **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
+  - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
+  - One look at Music that gets no answer emptied the screen for a moment and closed the star. Now nothing moves for four seconds, which is more than the helper needs to ask again. After that it says that Music is not answering.
+  - The list of playlists and the question about Music's volume went when the device was turned. Now they stay.
+  - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
+  - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
+  - Where the app may not use the local network, the words for it were cut off. Now they fit, with the largest letters too, and lead to Settings.
+- **What VoiceOver goes through** was written down by a build made for that alone, screen by screen on an iPhone and an iPad mini: every line with its name, from the top to the foot, and nothing of the screen that lies behind. VoiceOver itself does not run in a simulator.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
 - **Apple's accessibility audit** was run on each of the iPhone's screens, in the dark and in the light look, and on the Apple TV's tabs. Every control has a name and room for a finger. What is read stands out from its ground by 4.4 to 1 at the least, measured on pictures of the screens. The hint in a search field and the headings of a form are the system's own and stand out less.
@@ -99,4 +108,4 @@ As of the early morning of Dec 26, 2026.
 - **A phone that folds,** the iPhone Duo: what is open stays open when it is opened out and closed. That was seen for pairing, Now Playing, the start page, the playlists, a playlist's tracks, Up Next, the star and Settings. Opened out and held sideways it has the library and Now Playing side by side.
 - **With the released helper 0.3.10 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
-- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to.
+- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.

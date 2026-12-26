@@ -34,7 +34,7 @@ RateCue Remote is one remote for all three: iTunes Remote's controls, a search o
 | **The helper** | A small program beside Music and RateCue. It controls Music, searches, reads RateCue's status and serves the handsets. | The Hi-Fi Mac, in the account that runs Music | `Helper/` |
 | **`remotectl`** | A command-line client of the helper, for development and tests. It does everything a handset can. | Any Mac on the home network | `Helper/`, in the same Swift package |
 | **The Android app** | The remote itself, a native app for an old phone kept as a dedicated remote. | An Android phone | `Android/` |
-| **The app for iPhone, iPad and Apple TV** | The same remote on Apple's own devices, over the same protocol. [It is being made](Apple/README.md) since Dec 25, 2026, and is not released. | iOS 15 or tvOS 15, or later | `Apple/` |
+| **The app for iPhone, iPad and Apple TV** | The same remote on Apple's own devices, over the same protocol. [It is being made](Apple/README.md) since Dec 25, 2026, and is not released. | iOS 15.2 or tvOS 15.2, or later | `Apple/` |
 | **The protocol** | The contract between the helper and any handset: discovery, pairing, requests and events. | | [PROTOCOL.md](PROTOCOL.md) and `Protocol/fixtures/` |
 | **The rules the apps share** | What an app does with the helper's messages, as examples that both apps' tests read. | | [`Protocol/rules/`](Protocol/rules/README.md) |
 
