@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.content.Context
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.KeyEvent
@@ -44,12 +45,14 @@ import org.ratecue.remote.core.StartRow
  *
  * The screen holds nothing itself. What is searched for, what was found and where each list was
  * left are the [Controller]'s, so they are still there when the phone is turned, or has slept.
+ * Android may end the app while it is out of sight, and the controller with it. The screen has
+ * then kept which list was in front and what was searched for, and that is searched for again.
  *
  * With `beside` it stands beside Now Playing in a tablet's window. That window says the state of
  * the connection over the two, and the bar is there only while there is something to say of a
  * choice.
  */
-class LibraryPane(activity: Activity, root: View, private val moves: Moves, private val beside: Boolean = false) : Pane(activity, root) {
+class LibraryPane(activity: Activity, root: View, private val moves: Moves, private val beside: Boolean = false, saved: Bundle? = null) : Pane(activity, root) {
     private val link: TextView = findViewById(R.id.link)
     private val places: RadioGroup = findViewById(R.id.places)
     private val searchRow: View = findViewById(R.id.search_row)
@@ -81,6 +84,13 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     init {
         list.adapter = adapter
         if (beside) link.visibility = View.GONE
+        saved?.getString(SOUGHT)?.let { sought ->
+            controller.goOnWith(
+                Controller.Place.entries.firstOrNull { it.name == saved.getString(PLACE) } ?: Controller.Place.AppleMusic,
+                SearchKind.entries.firstOrNull { it.name == saved.getString(KIND) } ?: SearchKind.Songs,
+                sought,
+            )
+        }
 
         places.setOnCheckedChangeListener { _, id ->
             if (setting) return@setOnCheckedChangeListener
@@ -161,6 +171,25 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         controller.choosingHidden()
         question.hidden()
         keepTheSpot()
+    }
+
+    override fun save(state: Bundle) {
+        state.putString(PLACE, controller.place.name)
+        state.putString(KIND, controller.kind.name)
+        state.putString(SOUGHT, controller.sought)
+    }
+
+    /**
+     * The listener may have searched for something else since the screen was left, from an album
+     * that lay over it. So what is put back into the views is not taken for a choice, and they are
+     * then set to what the controller has. Of what was put back the place in the words is left.
+     */
+    override fun putBack(views: () -> Unit) {
+        setting = true
+        views()
+        setting = false
+        changed()
+        inList?.let { list.goTo(controller.spots.of(it)) }
     }
 
     /** Has the controller keep where the list on show is, for when it is come back to. */
@@ -307,17 +336,21 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             }
         } else if (searched) {
             entries = controller.found.orEmpty()
-            failed = controller.searchFailed
-            words = controller.searchSaid ?: when {
-                controller.searching -> Says.SEARCHING
+            // Before the app's first connection it could not be sent, and is on its way as soon as there is one.
+            val waits = controller.connecting && controller.searchFailed
+            failed = controller.searchFailed && !waits
+            words = controller.searchSaid.takeUnless { waits } ?: when {
+                controller.searching || waits -> Says.SEARCHING
                 controller.found == null -> Says.toSearch(if (place == Controller.Place.Library) SearchScope.Library else SearchScope.Catalog)
                 else -> null
             }
         } else {
             entries = controller.playlists.orEmpty()
-            failed = controller.playlistsFailed
+            val waits = controller.connecting && controller.playlistsFailed
+            failed = controller.playlistsFailed && !waits
             // The playlists on show stay while they are asked for again.
-            words = controller.playlistsSaid ?: if (controller.playlistsAsking && controller.playlists == null) Says.ASKING else null
+            words = controller.playlistsSaid.takeUnless { waits }
+                ?: if ((controller.playlistsAsking || waits) && controller.playlists == null) Says.ASKING else null
         }
         status.text = words.orEmpty()
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
@@ -374,5 +407,11 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     private fun hideKeyboard() {
         (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(search.windowToken, 0)
         search.clearFocus()
+    }
+
+    private companion object {
+        const val PLACE = "place"
+        const val KIND = "kind"
+        const val SOUGHT = "sought"
     }
 }
