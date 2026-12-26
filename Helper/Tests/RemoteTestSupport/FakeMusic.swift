@@ -99,6 +99,8 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     /// The library as it is listed whole, and the tracks of each playlist by the playlist's identifier.
     public var wholeLibrary: [LibraryTrack] = []
     public var playlistContents: [String: [LibraryEntry]] = [:]
+    /// What this Music answers with when it is asked for a playlist's tracks, in place of them.
+    public var playlistTracksFailWith: MusicError?
     /// Tracks of the library, by their identifier, that this Music has and does not start when told
     /// to play them.
     public var tracksThatDoNotStart: Set<String> = []
@@ -508,6 +510,7 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     public func playlistTracks(persistentID: String) throws -> PlaylistContents {
         try note("playlist tracks \(persistentID)")
+        if let playlistTracksFailWith { throw playlistTracksFailWith }
         guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { throw Self.cannotGet("user playlist 1", persistentID) }
         return PlaylistContents(persistentID: persistentID, title: playlist.title, tracks: playlistContents[persistentID] ?? [])
     }

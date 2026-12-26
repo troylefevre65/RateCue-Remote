@@ -1613,11 +1613,11 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 - **A Music that stays where it is is told once more,** after a second and a half. In every trial the track before had been heard for about half a second or longer when Music was told to go on. The helper tells it as soon as Music says that it plays, which is sooner, and nobody has seen what Music does then. The helper's log says when it took a second time.
 - **What RateCue on the Mac makes of it.** RateCue 0.10.0 sees a skip in Music's log and sets the device for the next track before it plays. This way of going on it does not look for, so it sets the device when the track's decoder starts, as for a track played by itself. In the two albums of the trials nothing had to be set. In the playlist's trial Music was told 1.4 seconds after the start, and RateCue had set the device for the playlist's first track just before. Told sooner, that change should fall away.
 - **Without a way it is as it was:** the scripting's skips for an album, and the track by itself for a playlist. That is so on a Mac whose Music does not know the helper as one of its remotes, which takes [a passcode typed there once](#up-next).
-- **A track of the library** still plays by itself, and so does a track of a playlist that is asked for shuffled.
+- **A track of the library** still plays by itself. So does a track of a playlist that is asked for shuffled, and one at a further place of a playlist that begins with it as well: Music says the same of both places, so nobody could tell whether it had gone on. The PC's session found that one by reading.
 
 **For a remote nothing changes:** no request, field or code. `skipping` comes less often.
 
-**Checked:** the helper's 508 tests, 27 of them new. With each of 40 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
+**Checked:** the helper's 510 tests, 29 of them new. With each of 44 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
 
 #### The helper for iPhone, iPad and Apple TV
 

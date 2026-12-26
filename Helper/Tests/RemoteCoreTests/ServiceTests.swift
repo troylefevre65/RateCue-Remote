@@ -690,6 +690,43 @@ import Testing
         #expect(music.sent == ["look for playlist 00000000000000AB track D1713CFD2CF13A31", "stop", Self.secondByItself])
     }
 
+    @Test func aTrackThatThePlaylistBeginsWithAsWellIsPlayedByItself() throws {
+        // Music says the same of the two places. So it would be told a second time where it had gone
+        // there at once, and end up on another track.
+        let music = musicWithThreeInThePlaylist()
+        let first = try #require(music.playlistContents["00000000000000AB"]?.first)
+        music.playlistContents["00000000000000AB"]?.append(first)
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let fourth = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 4)
+        let result = try service.play(fourth, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "So What")
+        #expect(result.outcome.playsOn == false)
+        #expect(result.outcome.straight == nil)
+        #expect(music.sent.suffix(2) == ["stop", "play playlist 00000000000000AB from 00000000000000A1 at 4"])
+    }
+
+    @Test func aPlaylistThatCannotBeReadHasItsTrackPlayedByItself() throws {
+        for error in [MusicError.unreadableReply, .failed(number: -1719, message: "Invalid index.")] {
+            let music = musicWithThreeInThePlaylist()
+            music.playlistTracksFailWith = error
+            var service = MusicService(music: music, pacing: music)
+            service.straight = music
+            let result = try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false)
+            #expect(result.error == nil)
+            #expect(result.outcome.leftOn?.title == "Blue in Green")
+            #expect(result.outcome.playsOn == false)
+            #expect(music.sent == Self.begunForTheSecond.dropLast() + [Self.secondByItself])
+        }
+        // A Music that does not answer is sent nothing more, and what plays goes on.
+        let silent = musicWithThreeInThePlaylist()
+        silent.playlistTracksFailWith = .timedOut
+        var service = MusicService(music: silent, pacing: silent)
+        service.straight = silent
+        #expect(throws: (any Error).self) { try service.play(Self.secondOfThree, album: nil, country: "us", shuffle: false) }
+        #expect(!silent.sent.contains("stop"))
+    }
+
     @Test func aTrackMusicDoesNotGoToIsPlayedByItself() throws {
         // Music stays on the playlist's first track, which is stopped once it was told twice.
         let stays = musicWithThreeInThePlaylist()
@@ -813,9 +850,13 @@ import Testing
         ])
         #expect(list.way(to: "A1", at: 1)?.before == 0)
         #expect(list.way(to: "A3", at: 3)?.before == 1)
-        // The same track stands in it twice, and the place says which is meant.
-        #expect(list.way(to: "A1", at: 4)?.before == 2)
         #expect(list.way(to: "A5", at: 6)?.before == 3)
+        // It stands in the first place as well, and Music says the same of both.
+        #expect(list.way(to: "A1", at: 4) == nil)
+        // The same track stands in it twice, and the place says which is meant.
+        let twice = PlaylistContents(persistentID: "00000000000000AB", title: "", tracks: [entry("A1"), entry("A3"), entry("A5"), entry("A3")])
+        #expect(twice.way(to: "A3", at: 2)?.before == 1)
+        #expect(twice.way(to: "A3", at: 4)?.before == 3)
         // It moved since it was listed, or the place is none: the first one there is.
         #expect(list.way(to: "A5", at: 2)?.before == 3)
         #expect(list.way(to: "A1", at: 9)?.before == 0)

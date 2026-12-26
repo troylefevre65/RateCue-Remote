@@ -158,7 +158,9 @@ public struct PlaylistContents: Equatable, Sendable {
     }
 
     /// How Music comes to the track `trackID` when it plays the playlist whole. Nil when Music goes
-    /// past that track, or the playlist does not have it.
+    /// past that track, or the playlist does not have it. Nil as well for a further place of the very
+    /// track the playlist begins with: Music says the same of both places, so nobody could tell
+    /// whether it had gone on to the second.
     ///
     /// It is the track at `index`, counted from 1, when that is still the one chosen, and otherwise
     /// the first that is: as Music's command for a track of a playlist is given it.
@@ -167,7 +169,8 @@ public struct PlaylistContents: Equatable, Sendable {
         let place = isStillThere ? index - 1 : tracks.firstIndex { $0.persistentID == trackID }
         guard let place, tracks[place].passedOver == nil else { return nil }
         let played = tracks[...place].filter { $0.passedOver == nil }
-        return played.first.map { Way(first: $0.persistentID, before: played.count - 1) }
+        guard let first = played.first?.persistentID, first != trackID || played.count == 1 else { return nil }
+        return Way(first: first, before: played.count - 1)
     }
 
     /// The playlist as a reply gives it: `limit` of its tracks from the one after `offset`. Each

@@ -508,8 +508,9 @@ public struct PlaySequence {
 
     /// For a track of a playlist that the playlist is to go on from: how Music comes to it. Nil for
     /// any other choice, and where the track is to be played by itself: while Music is to shuffle,
-    /// when it begins a playlist where it likes; for a track Music goes past; and for one further
-    /// down while there is no way straight to it.
+    /// when it begins a playlist where it likes; for a track Music goes past; for one further down
+    /// while there is no way straight to it; and where Music's list of the playlist could not be
+    /// read, as when the playlist changes just then. A Music that does not answer ends the choice.
     ///
     /// Asked before Music is stopped, so that what plays goes on meanwhile.
     private func wayThroughThePlaylist(
@@ -519,7 +520,13 @@ public struct PlaySequence {
         // Music begins with the track in the first place, or goes past it. What it begins with says which.
         if index == 1 { return PlaylistContents.Way(first: trackID, before: 0) }
         guard let straight, straight.canPlayFurtherOn() else { return nil }
-        return try music.playlistTracks(persistentID: playlistID).way(to: trackID, at: index)
+        do {
+            return try music.playlistTracks(persistentID: playlistID).way(to: trackID, at: index)
+        } catch MusicError.unreadableReply {
+            return nil
+        } catch MusicError.failed {
+            return nil
+        }
     }
 
     /// Starts a playlist at one of its tracks, after Music has been stopped.
