@@ -92,7 +92,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## What was seen, and what was not
 
-As of the early morning of Dec 26, 2026.
+As of the early afternoon of Dec 26, 2026.
 
 - **The tests pass,** 647 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
@@ -102,12 +102,14 @@ As of the early morning of Dec 26, 2026.
   - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
   - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
   - Where the app may not use the local network, the words for it were cut off. Now they fit, with the largest letters too, and lead to Settings.
-- **Five faults were found as the two apps were held beside each other,** by the PC's list of what the Android app does and by its reading of this one. They are mended, and gone through on an iPhone and an iPad mini:
+- **Six faults were found as the two apps were held beside each other,** by the PC's list of what the Android app does and by its reading of this one. They are mended, and gone through on an iPhone and an iPad mini:
   - A word was added to a search, and the new results began in the middle, where the list had been left. Now they begin at their top, also where an album lay over the list meanwhile.
   - A tap on a name in the search field marked it as a wrong word and offered others, and the next letter took the place of all of it. Now the letter goes where the tap was.
   - The app began anew when the system had ended it out of sight. Now it goes on, on an Apple TV too. The app's process was ended for it as the system does it. With no helper within reach the list says "Searching…" until the first try has failed, and only then that there is no connection.
   - A search that was on its way was not said to be, after a look at the other list. The answer came all the same. Now "Searching…" stands there until it does. A test holds this one.
   - The app would have begun anew also where the system had only taken its window, to have the memory, and not the listener. Now it goes by whether the app was told that it ends, and by which window it is in. Left, ended or put away in six ways and opened again, an iPhone was right in all of 27 rounds. An iPad mini was in 23 of 29, and in the others it went on with an app that was asleep or already ended as it was put away. A simulator does not take a window for the memory, so that is held by reading alone.
+  - Settings came back further up than it was left, after any time out of sight, since its list was a short one with no connection. Now every line stays and keeps its height, and says that its value is not known. No old value is shown, nor is one among what VoiceOver goes through. That was seen with the Home Screen between, from the list's end, and with a helper that fell silent.
+- **An Apple TV puts the focus on the first line in sight** when the app comes back from the Home Screen, in Settings and in every other list. A list in an app made for this trial alone, in which nothing changes, does the same there, so it is left as it is.
 - **What the app asks stays open when an iPhone is turned:** the volume, which playlist, and forgetting the helper. How to play a song is asked by iOS's own menu, which the system closes then, as it does in any app.
 - **A helper that goes silent and closes nothing,** as when its Mac falls asleep, is said to be out of reach after 8 to 10 seconds, on an iPhone and an Apple TV. When it answers again the app is connected within two seconds, also after 45 seconds of silence.
 - **On a device set to Arabic** the screens are as on any other: laid out from the left, with English words and the same digits, on an iPhone and an Apple TV.
