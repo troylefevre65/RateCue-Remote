@@ -1497,8 +1497,9 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     /// Music is asked once a second while it plays and once every five seconds while it does not.
-    /// A Music that left the last question unanswered is asked again at the next tick, so that
-    /// requests are let through as soon as it answers.
+    /// After a look that failed it is asked again at the next tick: a Music that left the question
+    /// unanswered, so that requests are let through as soon as it answers, and one that answered
+    /// with an error, so that the remotes have their track back.
     private func tick() {
         ticksSincePoll += 1
         guard lastPlayer == .playing || music.leftUnanswered || ticksSincePoll >= 5 else { return }
@@ -1572,7 +1573,14 @@ public final class HelperRuntime: RemoteBackend {
         } catch {
             music = .failure(.unreadableReply)
         }
-        if case let .success(now) = music { lastPlayer = now.state } else { lastPlayer = .stopped }
+        switch music {
+        case let .success(now): lastPlayer = now.state
+        case .failure(.notRunning), .failure(.notAllowed): lastPlayer = .stopped
+        // A look that failed says nothing of what Music does, and the state has no track until one
+        // succeeds. Until Dec 26, 2026 a Music that answered with an error was taken for one that
+        // had stopped, and the next look came at the fifth tick.
+        case .failure: lastPlayer = .playing
+        }
         // Music passes through "paused" with nothing loaded for a moment as it quits. Only a Music
         // that stays there is said to be not responding.
         var confirmed = false

@@ -178,6 +178,45 @@ import Testing
         #expect(lines.contains { $0.hasPrefix("Music answers again, ") })
     }
 
+    @Test func aLookThatMusicAnswersWithAnErrorIsFollowedAtTheNextTick() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"])) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.fails = .failed(number: -609, message: "Connection is invalid.") }
+        #expect(Self.state(client) { $0["track"] == nil && ($0["notices"] as? [String])?.contains("musicNotAnswering") == true })
+        // Three looks more take three seconds. At the pace for a Music that does not play they take
+        // fifteen, so a Mac that is busy has six seconds to spare here.
+        let looks = rig.music.questionsAsked, began = Clocks.continuous()
+        while rig.music.questionsAsked < looks + 3, Clocks.continuous() - began < 9 { Thread.sleep(forTimeInterval: 0.05) }
+        #expect(rig.music.questionsAsked >= looks + 3)
+        // The first look that Music answers has the track again.
+        rig.musicQueue.sync { rig.music.fails = nil }
+        #expect(Self.state(client) { ($0["track"] as? [String: Any])?["title"] as? String == "So What" })
+    }
+
+    @Test(arguments: [MusicError.notRunning, .notAllowed])
+    func aMusicThatIsClosedOrMayNotBeAskedIsLookedAtSeldom(_ why: MusicError) throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"])) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.fails = why }
+        #expect(Self.state(client) { $0["track"] == nil && ($0["notices"] as? [String])?.contains("musicNotAnswering") == false })
+        // The next look is the fifth tick's. A look at every tick would make three or four by now.
+        let looks = rig.music.questionsAsked
+        Thread.sleep(forTimeInterval: 3.5)
+        #expect(rig.music.questionsAsked <= looks + 1)
+    }
+
+    /// True once the client is told of such a state.
+    private static func state(_ client: RemoteClient, _ isIt: ([String: Any]) -> Bool) -> Bool {
+        while let event = client.nextEvent(timeout: 12) { if event["type"] as? String == "state", isIt(event) { return true } }
+        return false
+    }
+
     @Test func clientsThatSayHelloTogetherShareOneLookAtMusic() throws {
         let rig = try Rig(helloWithin: 0.4)
         defer { rig.stop() }
