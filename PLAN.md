@@ -1653,6 +1653,8 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **In the Android app** nothing changed for it. The PC's stand-in for the helper does the same since that night, and [the app's record](Android/TRIALS.md#dec-26-2026) has what the app said of each stage.
 
+**Helper 0.3.12 has this,** and what else came into `main` after 0.3.11: a playlist behind a station [in its own order, and words where Music lets a shuffle or a repeat go by](#shuffle-for-a-playlist), [a track of a classical album](#play-next) found for Play Next, and the next look at Music within a second of one that Music answered with an error. It is build 508, `helper-0.3.12-d960ec5`, released at 2:05 PM on Dec 26 at the owner's word, from `main` at `d960ec5`. All 532 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.11. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** a track of a classical album put next.
+
 #### The helper for iPhone, iPad and Apple TV
 
 The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
