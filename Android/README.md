@@ -41,7 +41,7 @@ Now Playing is arranged after Apple's Remote app for iOS, which this is to be us
 - **What the app asks stays open when the device is turned,** since Dec 26, 2026: how to play a song, which playlist to add a track to, whether Music's volume is to go to 100%, and whether the helper is to be forgotten. Such a question goes when its screen goes behind another or the device sleeps, since an answer would then be given unseen, and the list of playlists goes with its track.
 - **An alert in Music is said as a notice,** in the helper's words: "Music is showing a message on the Mac's screen, and plays nothing until it is answered there." The app has the words since Dec 24, 2026, ahead of the helper that gives the notice, which is in the development Mac's pull request 52. A choice or a tap on the transport that such a helper refuses is said in the helper's words, as every refusal is. A build before this one says of that notice that it does not know it, by its name. No helper has sent the notice to the app, and the stand-in does not.
 
-Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners.
+Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners. Since Dec 26, 2026 Settings comes back where it was left: after another app or a page in the browser, with the other look, and when the device is turned.
 
 Settings says which helper the phone is connected to: its version, and under it the commit the helper was built from, since the evening of Dec 23, 2026. Every build of a version says that version, so the commit is what tells one build from the next. The helper says it at `hello` when its build wrote it down. For one whose build did not, as every helper made before that evening, the line is "Not said by this helper".
 
@@ -49,6 +49,7 @@ Settings says what is released, since the evening of Dec 24, 2026, in a group of
 
 - **"Helper"** says which helper is on the Mac and whether a newer one is released, as the helper itself compares them. For the helper's own example, which is made up, the words are: "A newer helper is released: 0.3.4 (build 220), built from bbbbbbb, of Dec 20, 2026. The one on the Mac is 0.3.3 (build 210), built from 34e1f07." Or that no newer one is.
 - **"App"** holds this app against the newest released one, by its version: a newer one is released, this one is the newest, or this one is later, as a build under way is. Where the versions are the same and the commits are not, it says both commits and calls neither the newer. While no app is released it says "No app is released."
+- **"Open the newer app's page" is under them while a newer app is released,** since Dec 26, 2026. It hands the address of that release's own page to the device's browser, and the page has the file and how it is installed. The app makes the address itself (`Releases.page`), of the project's own with the version and the commit the helper said, and only where these are written as a version and a commit are. For anything else it is the list of the app's releases. So nothing that comes over the network can lead the browser elsewhere, and the app itself still asks nobody but the helper. Where the device has no browser, the address is said in words.
 - **The day of a release is the one where the phone is,** since the evening of Dec 25, 2026. The helper gives the time in UTC, by which what was released in America on one evening was of the next day.
 - **"The Mac last looked"** has the time. The helper keeps what it found for a day, and "Look for updates now" asks it to look afresh, which it does not do within five minutes of its last look.
 - **When there is nothing to say, the helper's words say why:** "The check for updates is turned off at the Mac.", or that the place the releases are published did not answer, or that it was asked too often. What was found before stays on show when the releases could not be looked at again.
@@ -321,7 +322,7 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 
 ### The app as it is released, by its screens
 
-[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes about a minute and a half, and two and a half with `-Turn`.
+[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes about two minutes, and three with `-Turn`.
 
 ```sh
 pwsh checks/screen-check.ps1 -Target emulator           # against the stand-in on this computer
@@ -343,6 +344,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 | `playlists`, `playlist` | The playlists come, and one opens under its name, with the ways to play it whole and shuffled. |
 | `turned` | With `-Turn`: a playlist that is open stays open, with its lines, when the screen is turned and when it is turned back. |
 | `up-next`, `controls` | As above. |
+| `settings` | Settings is moved to its end, and the app is sent out of sight for three seconds. Opened again, it has Settings in front, at its end still. Where all of Settings is in sight at once, there is nothing to move, and it is a skip. |
 | `crashes` | The app is one process from the start of the run to its end, but for the one time that `ended` ends it, and Android has noted neither a fault nor a hang of it. A run that had to stop looks for that too. |
 
 - **It knows a tablet's window,** with the library and Now Playing together or one at a time, and says at the start which it found. A phone and a tablet can both be on USB: they are told apart by their size, and no serial number is written.
@@ -376,7 +378,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11, 14 and 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-444 tests pass: 360 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+446 tests pass: 362 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 

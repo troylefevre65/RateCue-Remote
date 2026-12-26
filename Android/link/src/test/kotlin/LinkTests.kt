@@ -2072,7 +2072,7 @@ class LinkTests {
         assertTrue(both.helperNewer)
         assertEquals(StandInHelper.NEWER_VERSION, both.newestHelper?.version)
         assertEquals("Dec 24, 2026", Releases.day(both.newestHelper?.published, java.util.TimeZone.getTimeZone("UTC")))
-        assertEquals(Releases.Release("0.2.0", 12, "1234abc", StandInHelper.PUBLISHED), both.newestApp)
+        assertEquals(Releases.Release(StandInHelper.LATER_APP, 12, StandInHelper.LATER_APP_COMMIT, StandInHelper.PUBLISHED), both.newestApp)
         assertEquals(Releases.Standing.Newer, both.app("0.1.0", "a18c304"))
         assertNotEquals(looked, releases(fresh = true).lookedAt)
 

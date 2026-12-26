@@ -10,6 +10,7 @@
     android:fitsSystemWindows="true">
 
     <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -51,7 +52,17 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
-                <!-- Under the last of those groups, which says what is released: the helper looks again. Shown for a helper that has the check. -->
+                <!-- Under the last of those groups, which says what is released: the page of a newer app, in the browser. Shown while one is released. -->
+                <Button
+                    android:id="@+id/update_page"
+                    style="@style/Remote.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/update_page"
+                    android:visibility="gone" />
+
+                <!-- And the helper looks again. Shown for a helper that has the check. -->
                 <Button
                     android:id="@+id/updates_now"
                     style="@style/Remote.Button"
