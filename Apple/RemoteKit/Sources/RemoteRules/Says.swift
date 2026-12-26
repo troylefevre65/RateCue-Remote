@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import Foundation
 
 /// What the app says in words about the state it is in. They are the words of the app for Android,
 /// so that two remotes of one Mac say the same.
@@ -370,17 +371,18 @@ public enum Says {
         release.version + (release.build.map { " (build \($0))" } ?? "") + (release.commit.map { ", built from \($0)" } ?? "")
     }
 
-    /// A released build in words: the same, and the day it was published where that is said.
-    public static func released(_ release: Releases.Release) -> String {
-        build(release) + (Releases.day(release.published).map { ", of \($0)" } ?? "")
+    /// A released build in words: the same, and the day it was published where that is said. It is the
+    /// day in `zone`, which is where the reader is.
+    public static func released(_ release: Releases.Release, in zone: TimeZone = .autoupdatingCurrent) -> String {
+        build(release) + (Releases.day(release.published, in: zone).map { ", of \($0)" } ?? "")
     }
 
     /// What Settings says of the helper's releases, by the helper's own comparing. A newer one is said
     /// plainly and is no fault: nothing is wrong with the helper that runs.
-    public static func helperRelease(_ releases: Releases) -> String {
+    public static func helperRelease(_ releases: Releases, in zone: TimeZone = .autoupdatingCurrent) -> String {
         let running = releases.helper.map { " The one on the Mac is \(build($0))." } ?? ""
         guard let newest = releases.newestHelper else { return "No helper is released." + running }
-        if releases.helperNewer { return "A newer helper is released: \(released(newest))." + running }
+        if releases.helperNewer { return "A newer helper is released: \(released(newest, in: zone))." + running }
         return releases.helper.map { "The helper on the Mac is \(build($0)). No newer one is released." } ?? "No newer helper is released."
     }
 

@@ -47,6 +47,8 @@ import Testing
     private func flag(_ given: JSONObject, _ key: String) throws -> Bool { try #require(given.flag(key) as Bool?) }
     private func whole(_ given: JSONObject, _ key: String) throws -> Int { try #require(given.whole(key)) }
     private func text(_ given: JSONObject, _ key: String) throws -> String { try #require(given.text(key)) }
+    /// Where the device of an example is. An example with no day in it does not say.
+    private func zone(_ given: JSONObject) throws -> TimeZone { try #require(TimeZone(identifier: given.text("zone") ?? "UTC")) }
 
     /// A refusal, written as the helper's reply has it.
     private func error(_ given: JSONObject) throws -> RemoteError {
@@ -122,8 +124,8 @@ import Testing
             "player": { words(Says.player(try state($0))) },
             "stage": { words(Says.stage(try event($0), shuffled: try flag($0, "shuffled"))) },
             "unanswered": { words(Says.unanswered(connected: try flag($0, "connected"))) },
-            "released": { words(Says.released(try #require($0.part("release").flatMap(Releases.Release.init)))) },
-            "helperRelease": { words(Says.helperRelease(Releases(try #require($0.part("updates"))))) }
+            "released": { words(Says.released(try #require($0.part("release").flatMap(Releases.Release.init)), in: try zone($0))) },
+            "helperRelease": { words(Says.helperRelease(Releases(try #require($0.part("updates"))), in: try zone($0))) }
         ]
     }
 

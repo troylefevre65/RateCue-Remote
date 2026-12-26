@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import Foundation
 import Testing
 @testable import RemoteRules
 
@@ -220,7 +221,8 @@ import Testing
 
         // A line with no reference is shown and not offered.
         let named = try #require(try Fixtures.reply("homeWithWhatIsNotPlayed", in: replies).home)
-        #expect([named.lines, named.offered] == [5, 3])
+        #expect(named.lines == 5)
+        #expect(named.offered == 3)
         #expect(!named.sections[1].lines[1].offered && named.sections[1].lines[1].album == nil)
 
         // The stations kept at the Mac come first, in a section of the helper's own.
@@ -257,7 +259,7 @@ import Testing
         #expect(try Fixtures.reply("updatesWithANewerHelperAndAnApp", in: replies).releases == Releases(
             lookedAt: "2026-12-21T16:42:05.120Z", helper: .init(version: "0.3.3", build: 210, commit: "34e1f07"), newestHelper: newest, helperNewer: true
         ))
-        #expect(Releases.day(newest.published) == "Dec 20, 2026")
+        #expect(Releases.day(newest.published, in: .gmt) == "Dec 20, 2026")
         #expect(try Fixtures.reply("refusedUpdatesOff", in: replies).error?.code == Errors.updatesOff)
         #expect(try Fixtures.reply("refusedUpdatesUnavailable", in: replies).error?.retryAfter == 1_200)
     }

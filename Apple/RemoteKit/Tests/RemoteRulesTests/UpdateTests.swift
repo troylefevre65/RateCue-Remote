@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import Foundation
 import Testing
 @testable import RemoteRules
 
@@ -59,16 +60,24 @@ import Testing
     }
 
     @Test func settingsSaysWhatIsReleasedInPlainWords() throws {
-        #expect(Says.helperRelease(try releases(newerHelperAndAnApp))
+        #expect(Says.helperRelease(try releases(newerHelperAndAnApp), in: .gmt)
             == "A newer helper is released: 0.3.4 (build 220), built from bbbbbbb, of Dec 20, 2026. The one on the Mac is 0.3.3 (build 210), built from 34e1f07.")
         #expect(Says.helperRelease(try releases(nothingNewer))
             == "The helper on the Mac is 0.3.4 (build 220), built from bbbbbbb. No newer one is released.")
         #expect(Says.helperRelease(Releases(helper: Releases.Release(version: "0.3.3"))) == "No helper is released. The one on the Mac is 0.3.3.")
     }
 
-    @Test func theDayOfATimeIsSaidAsItWasWritten() {
-        #expect(Releases.day("2026-12-25T17:00:05.000Z") == "Dec 25, 2026")
-        #expect(Releases.day("2027-01-01") == "Jan 1, 2027")
+    @Test func theDayOfATimeIsTheOneWhereTheReaderIs() throws {
+        let newYork = try #require(TimeZone(identifier: "America/New_York"))
+        #expect(Releases.day("2026-12-25T17:00:05.000Z", in: .gmt) == "Dec 25, 2026")
+        // What came out in New York on one evening came out in Tokyo on the next morning.
+        #expect(Releases.day("2026-12-26T01:46:08.000Z", in: newYork) == "Dec 25, 2026")
+        #expect(Releases.day("2026-12-26T01:46:08.000Z", in: try #require(TimeZone(identifier: "Asia/Tokyo"))) == "Dec 26, 2026")
+        #expect(Releases.day("2027-01-01T04:59:59Z", in: newYork) == "Dec 31, 2026")
+        // A day written alone is said as it is, wherever that is.
+        for name in ["Pacific/Honolulu", "UTC", "Pacific/Auckland"] {
+            #expect(Releases.day("2027-01-01", in: try #require(TimeZone(identifier: name))) == "Jan 1, 2027", "\(name)")
+        }
         #expect(Releases.day("2026-13-25T17:00:05.000Z") == nil)
         #expect(Releases.day("yesterday") == nil)
         #expect(Releases.day(nil) == nil)
