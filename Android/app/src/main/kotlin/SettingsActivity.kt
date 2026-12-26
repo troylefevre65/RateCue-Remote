@@ -169,7 +169,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
         val unknown = getString(R.string.value_unknown)
         val dash = getString(R.string.value_dash)
 
-        link.text = if (paired == null) getString(R.string.not_paired_title) else Says.link(connection, paired.helper)
+        // Read out when it changes, and not as the screen comes with it.
+        link.say(if (paired == null) getString(R.string.not_paired_title) else Says.link(connection, paired.helper), news = shown != null)
         pair.setText(if (paired == null) R.string.pair else R.string.pair_other)
         forget.visibility = if (paired == null) View.GONE else View.VISIBLE
 

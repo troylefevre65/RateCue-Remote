@@ -43,6 +43,7 @@ import org.ratecue.remote.link.HelperLine
  * the home network is ever connected to.
  */
 class PairActivity : Activity(), Controller.Watcher {
+    private lateinit var page: View
     private lateinit var status: TextView
     private lateinit var choose: View
     private lateinit var scanning: View
@@ -106,7 +107,8 @@ class PairActivity : Activity(), Controller.Watcher {
         super.onCreate(savedInstanceState)
         // A large tablet on its side has the height for the camera's picture under the words, as a phone held upright has.
         val views = if (onTablet) layoutInflater.cloneInContext(roomed(windowRoom)) else layoutInflater
-        setContentView(views.inflate(R.layout.pair, findViewById<ViewGroup>(android.R.id.content), false))
+        page = views.inflate(R.layout.pair, findViewById<ViewGroup>(android.R.id.content), false)
+        setContentView(page)
         status = findViewById(R.id.status)
         choose = findViewById(R.id.choose)
         scanning = findViewById(R.id.scanning)
@@ -132,14 +134,20 @@ class PairActivity : Activity(), Controller.Watcher {
         name.setText(controller.pairing?.handsetName?.takeIf { it.isNotBlank() } ?: Build.MODEL.orEmpty().take(Request.LONGEST_NAME))
 
         findViewById<View>(R.id.scan).setOnClickListener { scan() }
-        findViewById<View>(R.id.stop_scanning).setOnClickListener {
+        val stop = findViewById<View>(R.id.stop_scanning)
+        stop.setOnClickListener {
             looking = false
             stopScanning()
             show(choose)
         }
+        stop.accessibilityDelegate = Begins
+        confirmText.accessibilityDelegate = Begins
         findViewById<View>(R.id.go).setOnClickListener { typed() }
         findViewById<View>(R.id.by_hand_toggle).setOnClickListener {
-            byHand.visibility = if (byHand.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            val there = byHand.visibility == View.VISIBLE
+            byHand.visibility = if (there) View.GONE else View.VISIBLE
+            // The fields come and go over what was tapped, where somebody who has the screen read out has been already.
+            if (there) it.tell(getString(R.string.pair_address_gone)) else address.requestFocus()
         }
 
         show(choose)
@@ -203,13 +211,10 @@ class PairActivity : Activity(), Controller.Watcher {
                 confirmYes.setText(R.string.pair_check_same)
                 confirmNo.setText(R.string.pair_check_differs)
                 confirmYes.setOnClickListener { keep(question.pairing) }
-                confirmNo.setOnClickListener {
-                    say(getString(R.string.pair_check_failed))
-                    show(choose)
-                }
+                confirmNo.setOnClickListener { goBack(getString(R.string.pair_check_failed)) }
             }
         }
-        show(confirm)
+        show(confirm, confirmTitle.text)
         asked = question
     }
 
@@ -285,7 +290,7 @@ class PairActivity : Activity(), Controller.Watcher {
 
     private fun startScanning() {
         say(null)
-        show(scanning)
+        show(scanning, getText(R.string.pair_scan_hint))
         looking = true
         @Suppress("DEPRECATION")
         val turned = windowManager.defaultDisplay.rotation
@@ -303,8 +308,7 @@ class PairActivity : Activity(), Controller.Watcher {
             failed = {
                 looking = false
                 stopScanning()
-                show(choose)
-                say(getString(R.string.pair_no_camera))
+                goBack(getString(R.string.pair_no_camera))
             },
         )
         this.scanner = scanner
@@ -359,7 +363,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun follow(made: Making) {
         making = made
         made.came = { came(made, it) }
-        show(working)
+        show(working, getText(R.string.pair_working))
     }
 
     private fun came(made: Making, result: PairingAttempt.Result) {
@@ -368,15 +372,10 @@ class PairActivity : Activity(), Controller.Watcher {
         made.line.shutDown()
         when (result) {
             is PairingAttempt.Result.Paired -> paired(made, result, shown)
-            is PairingAttempt.Result.Refused -> {
-                // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
-                say(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
-                show(choose)
-            }
-            is PairingAttempt.Result.Failed -> {
-                say(result.why ?: getString(R.string.pair_unreachable))
-                show(choose)
-            }
+            // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
+            is PairingAttempt.Result.Refused ->
+                goBack(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
+            is PairingAttempt.Result.Failed -> goBack(result.why ?: getString(R.string.pair_unreachable))
         }
     }
 
@@ -390,14 +389,12 @@ class PairActivity : Activity(), Controller.Watcher {
         }
         // By a typed code the connection took whatever certificate it was shown.
         if (shown == null) {
-            say(getString(R.string.pair_no_certificate))
-            show(choose)
+            goBack(getString(R.string.pair_no_certificate))
             return
         }
         val found = made.found
         if (found?.id != null && !found.id.equals(shown.id, ignoreCase = true)) {
-            say(getString(R.string.pair_not_the_found))
-            show(choose)
+            goBack(getString(R.string.pair_not_the_found))
             return
         }
         // Only a person comparing the two numbers can say that what answered is their Mac.
@@ -406,8 +403,7 @@ class PairActivity : Activity(), Controller.Watcher {
 
     private fun keep(pairing: Vault.Pairing) {
         if (!controller.keep(pairing)) {
-            say(getString(R.string.pair_not_kept))
-            show(choose)
+            goBack(getString(R.string.pair_not_kept))
             return
         }
         startActivity(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -422,12 +418,22 @@ class PairActivity : Activity(), Controller.Watcher {
         made.line.shutDown()
     }
 
-    private fun show(panel: View) {
+    /** Puts one of the four in the place of the others. Its name is read out where the screen is. */
+    private fun show(panel: View, name: CharSequence = getText(R.string.pair_title)) {
         asked = null
+        if (panel.visibility == View.VISIBLE) return
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE
+        page.becomes(name)
     }
 
-    private fun say(words: String?) {
+    /** Back to the two ways to pair, with why. A screen reader has that as the name of the page, and not from its own line as well. */
+    private fun goBack(why: String) {
+        say(why, readOut = false)
+        show(choose, why)
+    }
+
+    private fun say(words: String?, readOut: Boolean = true) {
+        status.accessibilityLiveRegion = if (readOut) View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE else View.ACCESSIBILITY_LIVE_REGION_NONE
         status.text = words
         status.visibility = if (words == null) View.GONE else View.VISIBLE
     }

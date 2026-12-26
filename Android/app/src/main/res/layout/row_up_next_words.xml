@@ -3,6 +3,7 @@
 <!--
   Words among the tracks of Up Next: the heading over a part and what there is to say of it, a
   note over the whole, or that there is more. Whichever of the two is not needed is not there.
+  With a heading the whole row is one to whoever has the screen read out: UpNextAdapter says so.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -19,7 +20,7 @@
         style="@style/Remote.Heading"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:accessibilityHeading="true"
+        android:accessibilityHeading="false"
         android:paddingTop="0dp"
         android:paddingBottom="0dp"
         android:textSize="13sp"

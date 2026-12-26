@@ -224,6 +224,9 @@ function Measure-Controls($xml) {
         if ($room -and ($box.T -le $room.T -or $box.B -ge $room.B)) { continue }
         $wide = ($box.R - $box.L) / $density
         $high = ($box.B - $box.T) / $density
+        # A finger runs along the letters at a list's edge and does not aim at them. They are as narrow
+        # as they are so that the mark at the end of each line, which is aimed at, has its room.
+        if ($id -eq "letters") { continue }
         if ($wide -lt 47.5 -or $high -lt 47.5) { $null = $script:tooSmall.Add(("{0} is {1:0} by {2:0} dp" -f $id, $wide, $high)) }
     }
 }

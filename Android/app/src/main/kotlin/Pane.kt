@@ -7,7 +7,6 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import kotlin.math.roundToInt
 
@@ -55,8 +54,19 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     /** The ways to play a song that is in one of the pane's lines. */
     protected val ways = SongChoices(activity, question)
 
-    /** What the pane is called where the screen is read out. */
+    /** What the kind of pane is called. */
     open val name: Int = R.string.app_name
+
+    /** What the pane is called where the screen is read out. It is said as the pane comes. */
+    open val called: String get() = context.getString(name)
+
+    /**
+     * False until the pane has shown what there was as it came on show. What changes after that is
+     * news, and is read out in the lines that are made for it. What was there as it came is not:
+     * it would be read in place of the pane's name.
+     */
+    protected var settled = false
+        private set
 
     /** False once what the pane shows is no longer there to show. It is then put away. */
     open val stands: Boolean get() = true
@@ -68,7 +78,9 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     open fun stepBack(): Boolean = false
 
     /** The pane has come on show. */
-    open fun shown() = Unit
+    open fun shown() {
+        settled = false
+    }
 
     /** The pane is in front, and can be tapped. */
     open fun front() = Unit
@@ -89,6 +101,12 @@ abstract class Pane(protected val activity: Activity, val root: View) {
 
     /** Something the pane shows has changed. */
     abstract fun changed()
+
+    /** Has the pane show what there is now, for whoever has it on show. */
+    fun update() {
+        changed()
+        settled = true
+    }
 
     /** Keeps what is the pane's own, for when it is made again. What its views keep of themselves is not among it. */
     open fun save(state: Bundle) = Unit
@@ -118,15 +136,7 @@ abstract class Pane(protected val activity: Activity, val root: View) {
         minHeight = least
         compoundDrawablePadding = (GAP * density).roundToInt()
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (can) R.drawable.ic_refresh else 0, 0)
-        accessibilityDelegate = if (can) AsksAgain else null
-    }
-
-    /** Tells a screen reader what a tap on such a line does. */
-    private object AsksAgain : View.AccessibilityDelegate() {
-        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-            super.onInitializeAccessibilityNodeInfo(host, info)
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, host.context.getString(R.string.ask_again)))
-        }
+        accessibilityDelegate = if (can) Taps(R.string.ask_again) else null
     }
 
     private companion object {

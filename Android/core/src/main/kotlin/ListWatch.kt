@@ -175,6 +175,16 @@ class ListWatch(private val send: (Asking) -> Unit) {
     }
 
     /**
+     * Which of [letters] the line at `position` among those on show is under, by its place among
+     * them. 0 for a line before the first of them, and for a list that has none.
+     */
+    fun letterAt(position: Int): Int {
+        val page = pages.lastOrNull { it.index <= position } ?: return 0
+        val offset = page.offset + position - page.index
+        return letters.indexOfLast { it.offset <= offset }.coerceAtLeast(0)
+    }
+
+    /**
      * The listener chose the letter that begins after `offset` lines. When that line is not on
      * show, the page at it is asked for, and whatever page was on its way is no longer wanted.
      * False when the list has no such line, or when the line is on show already.

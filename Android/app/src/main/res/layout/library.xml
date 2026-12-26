@@ -122,7 +122,7 @@
         android:textColor="?attr/remoteTextDim"
         android:textSize="15sp" />
 
-    <ListView
+    <org.ratecue.remote.Rows
         android:id="@+id/list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
