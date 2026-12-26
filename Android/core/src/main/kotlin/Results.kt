@@ -256,8 +256,9 @@ data class LibraryPage(val list: LibraryList?, val page: ListPage) {
 /**
  * One of the listener's playlists as the reply to `playlist` gives it: its name, the reference
  * that plays it from its top, and a page of its tracks. Each track's own reference says its place
- * in the playlist. What a choice of one plays is the helper's to say: since Dec 24, 2026 the first
- * track plays the playlist on, and a track further down plays by itself.
+ * in the playlist. What a choice of one plays is the helper's to say: the first track plays the
+ * playlist on since Dec 24, 2026, and since Dec 26 so does one further down, where Music knows the
+ * helper as one of its remotes. Otherwise that one plays by itself.
  */
 data class PlaylistListing(val title: String, val item: ItemReference?, val page: ListPage) {
     companion object {

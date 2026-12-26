@@ -80,7 +80,7 @@ class StandInHelper(
         class OfTheLibrary(val persistentId: String) : Chosen()
         class Playlist(val persistentId: String) : Chosen()
 
-        /** One track of a playlist, with its place in the playlist counted from 1. The playlist is played from it. */
+        /** One track of a playlist, with its place in the playlist counted from 1. */
         class PlaylistTrack(val playlistId: String, val trackId: String, val index: Int) : Chosen()
 
         /** An artist, an album, a genre or a composer of the library. It is listed, and not played. */
@@ -237,6 +237,18 @@ class StandInHelper(
     @Volatile
     var saysWhatGoesBy = true
 
+    /**
+     * False to answer as a helper built before Dec 26, 2026, which skips to a track of an album
+     * however far down it is, and plays a track further down a playlist by itself. A later one
+     * has Music go straight to the track, by Music's own service for remotes. That takes a Music
+     * that knows the helper as one of them, as Up Next does.
+     */
+    @Volatile
+    var goesStraight = true
+
+    /** True where this helper has a way to go straight to a track. */
+    private val hasTheWay: Boolean get() = goesStraight && upNext == UpNext.Music
+
     /** How long the helper asks Music for a setting it was sent, in milliseconds. */
     @Volatile
     var settingWait = 1_000L
@@ -290,6 +302,9 @@ class StandInHelper(
 
         /** Says in words that Music let a shuffle or a repeat go by. None was released with it when this was written. */
         GoesBy("goesby"),
+
+        /** Goes straight to a chosen track, and has a playlist go on after it. None was released with it either. */
+        Straight("straight"),
     }
 
     /** Answers from now on as that helper did. */
@@ -309,6 +324,7 @@ class StandInHelper(
         saysMusicWentOn = built >= Built.OnAlready
         knowsUpNext = built >= Built.UpNext
         saysWhatGoesBy = built >= Built.GoesBy
+        goesStraight = built >= Built.Straight
     }
 
     /** Where a helper that has Up Next takes it from. */
@@ -1801,11 +1817,12 @@ class StandInHelper(
                     if (item.trackId != null && !album.tracks[skips].streamable) {
                         return@step end(running, World.Refusal("notStreamable", "Apple Music does not stream \"${album.tracks[skips].title}\"."))
                     }
-                    // Every play keeps its order: a track is reached by skipping in the album's, which a shuffled Music does not keep.
+                    // Every play keeps its order: a track is reached by going on in the album's, which a shuffled Music does not keep.
                     // The helper goes by what Music says, so a shuffle that is on behind a station stays on.
                     if (world.saysItShuffles) world.sendShuffle(false)
                     endRepeatOfOne()
-                    open(running, album, skips, again = false)
+                    // An album's second track is one command away either way, and is skipped to.
+                    open(running, album, skips, again = false, straight = skips >= STRAIGHT_FROM && hasTheWay)
                 }
             }
             // What the library no longer has is handed on as nothing, and is said before Music is touched.
@@ -1878,31 +1895,66 @@ class StandInHelper(
      * `oneTrack` is true when the choice named a track, which is then the one at `from`. A track
      * Music has no file for is not sent to Music: the failure is the only event, and what was
      * playing goes on. Music goes past a track that is not ticked and one it has no file for when
-     * it plays a list, so neither is lined up, but for a track that is not ticked and was chosen
-     * by itself: the helper sends that one like any other, and this Music is taken to play it.
-     * That was not tried at a Mac.
+     * it plays a list, so neither is lined up. One that is not ticked and was chosen is sent like
+     * any other, alone, and this Music is taken to play it. That was not tried at a Mac.
      *
-     * This Music goes on down the playlist from a track that was chosen. The helper's Music, as
-     * the protocol has it since Dec 24, 2026, goes on from the first track alone and plays a track
-     * further down by itself. That is not acted out here.
+     * A playlist chosen at its first track is played whole. One chosen further down is played
+     * whole too where the helper has a way to go straight to the track, and so goes on after it.
+     * Its first track is then on for a moment. With no such way the track plays by itself, and
+     * Music stops after it, which is what Music's command for one track of a playlist does. That
+     * is so as well for a further place of the track the playlist begins with: Music says the
+     * same of both places, so the helper could not tell whether it had gone on.
      */
     private fun direct(running: Run, lined: List<Shelf.Owned>?, from: Int = 0, shuffled: Boolean = false, oneTrack: Boolean = false) = step(running, lag) {
         world.unfit()?.let { return@step end(running, it) }
         if (lined == null) return@step end(running, World.Refusal("playFailed", "Music no longer has what was chosen."))
         if (lined.isEmpty()) return@step end(running, World.Refusal("playFailed", "That playlist has no tracks to play."))
         if (oneTrack && lined[from].passedOver == Shelf.NO_FILE) return@step end(running, World.Refusal("playFailed", NO_FILE_FOR_IT))
-        val heard = lined.indices.filter { lined[it].passedOver == null || (oneTrack && it == from) }
+        val heard = lined.filter { it.passedOver == null }
         // A playlist of nothing but tracks Music goes past: Music is told to play and starts nothing.
-        if (heard.isEmpty()) return@step end(running, World.Refusal("playFailed", "Music did not start playing."))
+        if (heard.isEmpty() && !oneTrack) return@step end(running, World.Refusal("playFailed", "Music did not start playing."))
         world.shuffle = shuffled
         endRepeatOfOne()
         say(running, "starting")
         stationOn = null
-        world.handOver(World.lined(heard.map { lined[it] }), if (oneTrack) heard.indexOf(from) else 0)
+        if (!oneTrack) return@step begin(running, heard) { played(running) }
+
+        val chosen = lined[from]
+        // The places are counted without the tracks that Music goes past.
+        val before = lined.take(from).filter { it.passedOver == null }
+        val goesOn = chosen.passedOver == null && (from == 0 || (hasTheWay && before.firstOrNull()?.persistentId != chosen.persistentId))
+        if (!goesOn) return@step begin(running, listOf(chosen)) { played(running) }
+        begin(running, heard) {
+            if (before.isEmpty()) played(running)
+            else goStraight(running, before.size) { begin(running, listOf(chosen)) { played(running) } }
+        }
+    }
+
+    /** Hands Music tracks of the library, has it play, and goes on with `then` once it does. */
+    private fun begin(running: Run, tracks: List<Shelf.Owned>, then: () -> Unit) {
+        world.handOver(World.lined(tracks))
         world.transport("play", null)
         announce()
         step(running, pace) {
-            if (world.song == null) end(running, World.Refusal("playFailed", "Music did not start playing.")) else played(running)
+            if (world.song == null) end(running, World.Refusal("playFailed", "Music did not start playing.")) else then()
+        }
+    }
+
+    /**
+     * Has Music go straight to the track `places` further on than the one it has just begun, as
+     * the helper does since Dec 26, 2026. When Music came to another track that one is stopped at
+     * once, and `otherwise` is the way that is left. Not acted out: a Music that stays where it
+     * is, which the helper tells once more.
+     */
+    private fun goStraight(running: Run, places: Int, otherwise: () -> Unit) {
+        val reached = world.goOn(places)
+        log("Music was told to go straight to a track $places places on, and ${if (reached) "did" else "went to another"}.")
+        announce()
+        step(running, pace) {
+            if (reached) return@step played(running)
+            world.stop()
+            announce()
+            otherwise()
         }
     }
 
@@ -1920,8 +1972,13 @@ class StandInHelper(
         return if (mixed == tracks && tracks.distinct().size > 1) tracks.drop(1) + tracks.first() else mixed
     }
 
-    /** The album's page, stop, play. When Music starts another album the link is handed over once more, as the helper does. */
-    private fun open(running: Run, album: Shelf.Album, skips: Int, again: Boolean) {
+    /**
+     * The album's page, stop, play. When Music starts another album the link is handed over once
+     * more, as the helper does. The chosen track is then gone to in one step where `straight` is
+     * true, and otherwise skipped to. An album whose track was not come to in that step is begun
+     * again and skipped through, so `opening` and `starting` are said a second time.
+     */
+    private fun open(running: Run, album: Shelf.Album, skips: Int, again: Boolean, straight: Boolean) {
         say(running, "opening")
         step(running, if (again) pace * 3 else pace) {
             stationOn = null
@@ -1933,12 +1990,13 @@ class StandInHelper(
                 val started = world.song
                 when {
                     started == null -> end(running, World.Refusal("playFailed", "Music did not start playing."))
+                    started.album == album.title && straight -> goStraight(running, skips) { open(running, album, skips, again = false, straight = false) }
                     started.album == album.title -> skip(running, skips, done = 0)
                     !again -> {
                         // The album before is stopped at once, and not left to play through the wait.
                         world.stop()
                         announce()
-                        open(running, album, skips, again = true)
+                        open(running, album, skips, again = true, straight = straight)
                     }
                     else -> end(running, World.Refusal("wrongTrack", "Music started another album than the one chosen."), leftOn = started)
                 }
@@ -2152,6 +2210,9 @@ class StandInHelper(
 
         /** The helper's words for a station that was on already. */
         const val STATION_IS_ON = "Music goes on with what it was playing. It does that when the station chosen is on already."
+
+        /** How many tracks of an album come before the chosen one, at the least, where the helper goes straight to it. */
+        const val STRAIGHT_FROM = 2
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"

@@ -675,6 +675,8 @@ class LinkTests {
         assertEquals((1..7).toList(), album.tracks.map { it.trackNumber })
         assertFalse(album.discs)
 
+        // As the helpers up to 0.3.11 reach a track, and a later one where Music does not know it: one skip at a time.
+        helper.goesStraight = false
         val stages = remote.play(album.tracks[3].item)
         assertEquals(
             listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Skipping, PlayStage.Skipping, PlayStage.Skipping, PlayStage.Playing),
@@ -698,6 +700,105 @@ class LinkTests {
         assertTrue(assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(two.item))).reply.album).discs)
         val notAnAlbum = assertIs<Outcome.Refused>(remote.ask(Request.Album(remote.search("blue", SearchScope.Library).first().item)))
         assertEquals(Errors.BAD_REQUEST, notAnAlbum.error.code)
+    }
+
+    /** The tracks of one of the listener's playlists, by its place among them, as the helper lists them. */
+    private fun Remote.tracksOf(place: Int): List<Entry> {
+        val playlists = assertNotNull(assertIs<Outcome.Done>(ask(Request.Playlists)).reply.playlists)
+        return assertNotNull(assertIs<Outcome.Done>(ask(Request.Playlist(playlists[place].item))).reply.playlist).page.lines
+    }
+
+    /** The tracks of an album of the catalog, found by its name. */
+    private fun Remote.tracksOf(album: String): List<Entry> {
+        val found = search(album, kind = SearchKind.Albums).single()
+        return assertNotNull(assertIs<Outcome.Done>(ask(Request.Album(found.item))).reply.album).tracks
+    }
+
+    @Test
+    fun aTrackFarDownIsGoneToInOneStepAndWhatFollowsItIsLinedUp() {
+        val helper = helper()
+        val remote = connected(helper)
+        /** Chooses the track, sees it play, and gives the stages that were told of. */
+        fun chosen(line: Entry): List<PlayStage> {
+            val stages = remote.play(line.item).map { it.stage }
+            remote.await("${line.title} should be playing") { remote.state?.track?.title == line.title && remote.state?.music?.player == Player.Playing }
+            return stages
+        }
+        fun following() = remote.upNext().lines.map { it.title }
+
+        // No skip is told of, however far down the album the track is.
+        val album = remote.tracksOf("time out")
+        for (place in listOf(2, 6)) {
+            assertEquals(listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Playing), chosen(album[place]))
+            assertEquals(album.drop(place + 1).map { it.title }, following())
+        }
+        // The second track is one command away either way, and is skipped to.
+        assertEquals(listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Skipping, PlayStage.Playing), chosen(album[1]))
+
+        // A playlist goes on after the track that was chosen.
+        val evening = remote.tracksOf(0)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), chosen(evening[4]))
+        assertEquals(evening.drop(5).map { it.title }, following())
+        // Its places are counted without the tracks Music goes past: the second and the third of this one.
+        val quay = remote.tracksOf(5)
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), chosen(quay[3]))
+        assertEquals(listOf(quay[4].title), following())
+        // One it goes past plays all the same when it is chosen, and by itself.
+        assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), chosen(quay[1]))
+        assertEquals(emptyList(), following())
+    }
+
+    @Test
+    fun whereMusicDoesNotKnowTheHelperAnAlbumIsSkippedThroughAndAPlaylistsTrackPlaysByItself() {
+        val helper = helper()
+        val remote = connected(helper)
+        val album = remote.tracksOf("time out")
+        val evening = remote.tracksOf(0)
+        fun lined() = helper.change { songs.map { it.title } }
+        fun noWay(told: String) {
+            val stages = remote.play(album[2].item).map { it.stage }
+            assertEquals(listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Skipping, PlayStage.Skipping, PlayStage.Playing), stages, told)
+            assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(evening[2].item).map { it.stage }, told)
+            assertEquals(listOf(evening[2].title), lined(), told)
+            // Its first track plays the playlist on without any of this.
+            assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(evening[0].item).map { it.stage }, told)
+            assertEquals(evening.map { it.title }, lined(), told)
+        }
+
+        // Nobody has typed the passcode in Music yet.
+        helper.upNext = StandInHelper.UpNext.Unpaired
+        noWay("not paired")
+        // A helper built before it could do this, whatever Music knows.
+        helper.upNext = StandInHelper.UpNext.Music
+        helper.answerAs(StandInHelper.Built.GoesBy)
+        noWay("an older helper")
+    }
+
+    @Test
+    fun whenMusicGoesToAnotherTrackTheAlbumIsBegunAgainAndThePlaylistsTrackPlaysByItself() {
+        val helper = helper()
+        val remote = connected(helper)
+        val album = remote.tracksOf("time out")
+        val evening = remote.tracksOf(0)
+        helper.change { strays = true }
+
+        // `opening` and `starting` come a second time, and then the skips.
+        for (place in listOf(2, 6)) {
+            val events = remote.play(album[place].item)
+            assertEquals(
+                listOf(PlayStage.Opening, PlayStage.Starting, PlayStage.Opening, PlayStage.Starting) + List(place) { PlayStage.Skipping } + PlayStage.Playing,
+                events.map { it.stage },
+            )
+            assertEquals((2..place + 1).toList(), events.mapNotNull { it.track })
+            remote.await("the chosen track should be playing") { remote.state?.track?.title == album[place].title }
+        }
+
+        // For a playlist nothing is told of it. The track that was not chosen does not go on.
+        for (place in listOf(1, 11)) {
+            assertEquals(listOf(PlayStage.Starting, PlayStage.Playing), remote.play(evening[place].item).map { it.stage })
+            remote.await("the chosen track should be playing") { remote.state?.track?.title == evening[place].title }
+            assertEquals(listOf(evening[place].title), helper.change { songs.map { it.title } })
+        }
     }
 
     @Test
@@ -1011,14 +1112,16 @@ class LinkTests {
         next()
         remote.await("the playlist should go on from there") { remote.state?.track?.title == "All Blues" }
 
-        // One track twice: a place is not the same as a track.
+        // One track twice: a place is not the same as a track. The playlist begins with this one, so
+        // Music says the same of both places, and the helper plays the second by itself.
         val twice = listed(playlists[4].item).page.lines
         assertEquals(listOf("Evening Rain", "Ferry Song", "Evening Rain", "Rehearsal Take"), twice.map { it.title })
         assertNotEquals(twice[0].item, twice[2].item)
         remote.play(twice[2].item)
         remote.await("the second Evening Rain should be playing") { remote.state?.track?.title == "Evening Rain" }
-        next()
-        remote.await("what follows the second is the last, and not what follows the first") { remote.state?.track?.title == "Rehearsal Take" }
+        assertEquals(emptyList(), remote.upNext().lines)
+        remote.play(twice[0].item)
+        assertEquals(listOf("Ferry Song", "Evening Rain", "Rehearsal Take"), remote.upNext().lines.map { it.title })
 
         // A track no longer at its place is played from the first place it is at.
         fun at(item: ItemReference, vararg changed: kotlin.Pair<String, kotlinx.serialization.json.JsonElement>) =
@@ -1112,7 +1215,9 @@ class LinkTests {
         assertEquals(PlayStage.Playing, remote.play(lines[1].item).last().stage)
         remote.await("the chosen track should be playing") { remote.state?.track?.title == "Night Crossing" }
         next()
-        remote.await("what follows it is the next track Music plays") { remote.state?.track?.title == "Evening Rain" }
+        remote.await("nothing follows a track that Music goes past in its playlist") { remote.state?.music?.player == Player.Stopped }
+        assertEquals(PlayStage.Playing, remote.play(lines[3].item).last().stage)
+        remote.await("the fourth place should be playing") { remote.state?.track?.title == "Evening Rain" }
         assertIs<Outcome.Done>(remote.ask(Request.PlayNext(lines[1].item)))
         next()
         remote.await("the track put next should be playing") { remote.state?.track?.title == "Night Crossing" }
@@ -1262,6 +1367,7 @@ class LinkTests {
         val helper = helper()
         val remote = connected(helper)
         helper.pace = 400
+        helper.goesStraight = false
         val last = remote.search("pick up sticks").single()
         val soWhat = remote.search("so what").single()
 
@@ -2100,7 +2206,7 @@ class LinkTests {
         fun has() = listOf(
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
-            helper.saysWhatGoesBy,
+            helper.saysWhatGoesBy, helper.goesStraight,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
