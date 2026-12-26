@@ -277,6 +277,14 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun whatStaysOnShow() = holds(
+        "state-watch", emptyMap(),
+        "stays" to { given ->
+            JsonPrimitive(StateWatch.stays(given.part("shown")?.let(RemoteState::read), given.part("came")?.let(RemoteState::read), given.whole("since")!!.toLong()))
+        },
+    )
+
+    @Test
     fun whichLineIsTheOneThatPlays() = holds(
         "playing-line", emptyMap(),
         "isPlaying" to { given -> JsonPrimitive(given.entry().isPlaying(given.state().track)) },
