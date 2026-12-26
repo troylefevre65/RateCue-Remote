@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+public enum Player: String, Sendable {
+    case stopped, playing, paused
+    /// Fast forwarding, rewinding, or a state this build does not know.
+    case other
+}
+
+/// Music's repeat, a setting of Music's own that stays as it was last set: nothing again, the one
+/// track again and again, or everything that plays again from its top.
+public enum MusicRepeat: String, Sendable {
+    case off, one, all
+
+    /// The setting a tap on its mark asks for: from nothing to everything, to the one track, and to
+    /// nothing again.
+    public var next: MusicRepeat {
+        switch self {
+        case .off: .all
+        case .all: .one
+        case .one: .off
+        }
+    }
+}
+
+/// What the helper asks a remote to say in words. A notice this build does not know is kept and not
+/// shown.
+public enum Notices {
+    public static let rateCueNotRunning = "ratecueNotRunning"
+    public static let musicVolumeBelowFull = "musicVolumeBelowFull"
+    public static let musicVolumeZero = "musicVolumeZero"
+    /// Music is "paused" with nothing loaded, and does not act on play.
+    public static let musicNotResponding = "musicNotResponding"
+    /// Music did not answer the helper's question, or answered in a way the helper could not use.
+    public static let musicNotAnswering = "musicNotAnswering"
+    /// Music shows an alert of its own on the Mac's screen. It plays nothing while one stands, and the
+    /// helper sends it nothing that plays.
+    public static let musicShowsAlert = "musicShowsAlert"
+    public static let otherRateSwitcher = "otherRateSwitcher"
+    public static let logHelperNotRunning = "logHelperNotRunning"
+}
+
+/// Everything a remote shows, as one value. The helper sends it whole whenever it changes.
+///
+/// The format in it is RateCue's, as the helper read it from RateCue's status. Nothing here works
+/// one out.
+public struct RemoteState: Equatable, Sendable {
+    public struct Music: Equatable, Sendable {
+        public var running: Bool
+        /// False when macOS has refused the helper control of Music.
+        public var allowed: Bool
+        public var player: Player
+        public var volume: Int?
+        /// Music's own shuffle, on or off: a setting that stays as it was last set. Nil when Music was
+        /// not read, and from a helper built before the state said it. Nil is not off.
+        public var shuffle: Bool?
+        /// Music's own repeat. At `one` a track that ends begins again, whatever was chosen. Nil when
+        /// Music was not read, and from a helper whose state does not say it. Nil is not off.
+        public var repeats: MusicRepeat?
+
+        public init(running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, shuffle: Bool? = nil, repeats: MusicRepeat? = nil) {
+            self.running = running
+            self.allowed = allowed
+            self.player = player
+            self.volume = volume
+            self.shuffle = shuffle
+            self.repeats = repeats
+        }
+    }
+
+    public struct Track: Equatable, Sendable {
+        public var title: String
+        public var artist: String
+        public var album: String
+        public var duration: Double?
+        public var position: Double?
+        /// When `position` was read, by the helper's clock.
+        public var positionAtMillis: Int?
+        public var fromCatalog: Bool
+        /// What to ask `artwork` for. It changes when the track does.
+        public var artwork: String?
+        /// Whether the listener has marked the track as a favorite, with Music's star. Nil when Music
+        /// did not say, and from a helper whose state does not have it: there is then no star.
+        public var favorite: Bool?
+
+        public init(
+            title: String, artist: String = "", album: String = "", duration: Double? = nil, position: Double? = nil,
+            positionAtMillis: Int? = nil, fromCatalog: Bool = false, artwork: String? = nil, favorite: Bool? = nil
+        ) {
+            self.title = title
+            self.artist = artist
+            self.album = album
+            self.duration = duration
+            self.position = position
+            self.positionAtMillis = positionAtMillis
+            self.fromCatalog = fromCatalog
+            self.artwork = artwork
+            self.favorite = favorite
+        }
+    }
+
+    public struct Format: Equatable, Sendable {
+        /// False when RateCue is not running or its status is stale. There is then no format.
+        public var available: Bool
+        /// The format in RateCue's form, such as `96 kHz / 24-bit`, with `≈` before an estimate.
+        public var text: String?
+        public var rateHz: Int?
+        public var bitDepth: Int?
+        public var lossy: Bool
+        public var dolbyAtmos: Bool
+        /// RateCue's `certaintyLevel`, such as `decoderConfirmed`.
+        public var level: String?
+        /// True for the levels RateCue shows as confirmed.
+        public var confirmed: Bool
+        /// RateCue's `certainty`, in its own words.
+        public var certainty: String?
+
+        public init(
+            available: Bool, text: String? = nil, rateHz: Int? = nil, bitDepth: Int? = nil, lossy: Bool = false, dolbyAtmos: Bool = false,
+            level: String? = nil, confirmed: Bool = false, certainty: String? = nil
+        ) {
+            self.available = available
+            self.text = text
+            self.rateHz = rateHz
+            self.bitDepth = bitDepth
+            self.lossy = lossy
+            self.dolbyAtmos = dolbyAtmos
+            self.level = level
+            self.confirmed = confirmed
+            self.certainty = certainty
+        }
+
+        public static let none = Format(available: false)
+    }
+
+    public struct Upcoming: Equatable, Sendable {
+        /// RateCue's stage: `prebuffered` or `queued`.
+        public var stage: String
+        /// Nil for a Dolby Atmos item.
+        public var rateHz: Int?
+        public var bitDepth: Int?
+        public var dolbyAtmos: Bool
+
+        public init(stage: String, rateHz: Int? = nil, bitDepth: Int? = nil, dolbyAtmos: Bool = false) {
+            self.stage = stage
+            self.rateHz = rateHz
+            self.bitDepth = bitDepth
+            self.dolbyAtmos = dolbyAtmos
+        }
+    }
+
+    public struct Device: Equatable, Sendable {
+        public var rateHz: Int
+        public var bitDepth: Int?
+        public var switching: Bool
+
+        public init(rateHz: Int, bitDepth: Int? = nil, switching: Bool = false) {
+            self.rateHz = rateHz
+            self.bitDepth = bitDepth
+            self.switching = switching
+        }
+    }
+
+    /// When the helper made this state, by the helper's clock.
+    public var atMillis: Int?
+    public var music: Music
+    /// Nil when Music has no current track.
+    public var track: Track?
+    public var format: Format
+    /// What Music has prepared to play next, when RateCue has it.
+    public var next: Upcoming?
+    /// The device's format, when RateCue has a device chosen.
+    public var device: Device?
+    public var notices: [String]
+
+    public init(
+        atMillis: Int? = nil, music: Music, track: Track? = nil, format: Format = .none, next: Upcoming? = nil, device: Device? = nil,
+        notices: [String] = []
+    ) {
+        self.atMillis = atMillis
+        self.music = music
+        self.track = track
+        self.format = format
+        self.next = next
+        self.device = device
+        self.notices = notices
+    }
+
+    public func says(_ notice: String) -> Bool { notices.contains(notice) }
+}
+
+extension RemoteState {
+    /// Reads the `state` of an event or a reply. Nil when it is not one.
+    init?(_ fields: JSONObject) {
+        guard let music = fields.part("music") else { return nil }
+        self.init(
+            atMillis: Stamp.millis(fields.text("at")),
+            music: Music(
+                running: music.flag("running") ?? false,
+                allowed: music.flag("allowed") ?? true,
+                player: music.text("player").flatMap(Player.init(rawValue:)) ?? .other,
+                volume: music.whole("volume"),
+                shuffle: music.flag("shuffle"),
+                repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:))
+            ),
+            track: fields.part("track").map(Track.init),
+            format: fields.part("format").map(Format.init) ?? .none,
+            next: fields.part("next").flatMap(Upcoming.init),
+            device: fields.part("device").flatMap(Device.init),
+            notices: (fields.list("notices") ?? []).compactMap(\.asText)
+        )
+    }
+}
+
+extension RemoteState.Track {
+    init(_ fields: JSONObject) {
+        self.init(
+            title: fields.text("title") ?? "",
+            artist: fields.text("artist") ?? "",
+            album: fields.text("album") ?? "",
+            duration: fields.number("duration").flatMap { $0 > 0 ? $0 : nil },
+            position: fields.number("position").flatMap { $0 >= 0 ? $0 : nil },
+            positionAtMillis: Stamp.millis(fields.text("positionAt")),
+            fromCatalog: fields.text("from") == "catalog",
+            artwork: fields.text("artwork")?.nonEmpty,
+            favorite: fields.flag("favorite")
+        )
+    }
+}
+
+extension RemoteState.Format {
+    init(_ fields: JSONObject) {
+        guard fields.flag("available") == true else {
+            self = .none
+            return
+        }
+        self.init(
+            available: true,
+            text: fields.text("text")?.nonEmpty,
+            rateHz: fields.whole("rateHz"),
+            bitDepth: fields.whole("bitDepth"),
+            lossy: fields.flag("lossy") ?? false,
+            dolbyAtmos: fields.flag("dolbyAtmos") ?? false,
+            level: fields.text("level"),
+            confirmed: fields.flag("confirmed") ?? false,
+            certainty: fields.text("certainty")?.nonEmpty
+        )
+    }
+}
+
+extension RemoteState.Upcoming {
+    init?(_ fields: JSONObject) {
+        guard let stage = fields.text("stage") else { return nil }
+        self.init(stage: stage, rateHz: fields.whole("rateHz"), bitDepth: fields.whole("bitDepth"), dolbyAtmos: fields.flag("dolbyAtmos") ?? false)
+    }
+}
+
+extension RemoteState.Device {
+    init?(_ fields: JSONObject) {
+        guard let rateHz = fields.whole("rateHz") else { return nil }
+        self.init(rateHz: rateHz, bitDepth: fields.whole("bitDepth"), switching: fields.flag("switching") ?? false)
+    }
+}
