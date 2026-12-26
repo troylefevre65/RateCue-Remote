@@ -4,9 +4,11 @@ package org.ratecue.remote
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import android.view.View
 import android.widget.ImageView
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.Timer
@@ -27,7 +29,8 @@ import java.util.concurrent.Executors
  * cache, which Android may empty, and are put away when the pairing is another.
  *
  * [CoverWatch] says when the helper is asked. A view that waits for a cover has it put in when it
- * comes, if the view still shows that line.
+ * comes, if the view still shows that line. Its place is plain until then. Where there is none to
+ * come it has the mark Now Playing has for that, so that nobody waits for it.
  */
 class Covers(
     private val context: Context,
@@ -104,18 +107,19 @@ class Covers(
     }
 
     /**
-     * Shows a cover in a view, by the helper's name for it, or takes the picture out for a line
-     * that names none. A cover that is not in memory is put in when it comes, if the view still
-     * shows the line it was asked for.
+     * Shows a cover in a view, by the helper's name for it, or the mark for a line that names
+     * none. A cover that is not in memory is put in when it comes, if the view still shows the
+     * line it was asked for.
      */
     fun show(view: ImageView, name: String?, size: Int = CoverWatch.LINE) {
         val of = name?.let { CoverWatch.Of(it, size) }
         val before = view.getTag(R.id.cover_of) as? CoverWatch.Of
-        if (of == before && (of == null || view.drawable != null)) return
+        if (of != null && of == before && view.drawable is BitmapDrawable) return
         if (before != null && before != of) forget(view, before)
         view.setTag(R.id.cover_of, of)
         if (of == null) {
-            view.setImageDrawable(null)
+            // A list with no covers has no place for them on show.
+            if (view.visibility == View.VISIBLE) mark(view) else view.setImageDrawable(null)
             return
         }
         val held = memory.get(of)
@@ -125,7 +129,7 @@ class Covers(
         }
         // The same cover in the size of a line stands in until the larger one comes.
         val lesser = if (size == CoverWatch.LINE) null else memory.get(CoverWatch.Of(of.name, CoverWatch.LINE))
-        if (lesser != null) view.setImageBitmap(lesser) else view.setImageDrawable(null)
+        if (lesser != null) view.setImageBitmap(lesser) else if (of in without) mark(view) else view.setImageDrawable(null)
         val views = waiting.getOrPut(of) { ArrayList() }
         views.removeAll { it.get() == null }
         if (views.none { it.get() === view }) views.add(WeakReference(view))
@@ -171,10 +175,21 @@ class Covers(
         }
     }
 
-    /** The helper has no picture for this name. The views keep their plain square, and it is not asked for again on this connection. */
+    /**
+     * The helper has no picture for this name, and it is not asked for again on this connection.
+     * The views say so, but for one that has a smaller picture. They go on waiting, since [anew]
+     * asks again.
+     */
     private fun none(of: CoverWatch.Of) {
         without.add(of)
-        waiting.remove(of)
+        for (view in waiting[of].orEmpty()) {
+            view.get()?.takeIf { it.getTag(R.id.cover_of) == of && it.drawable == null }?.let(::mark)
+        }
+    }
+
+    /** Puts the mark for no picture in a view that does not have it yet. */
+    private fun mark(view: ImageView) {
+        if (view.drawable == null || view.drawable is BitmapDrawable) view.setImageResource(R.drawable.ic_no_picture)
     }
 
     private fun forget(view: ImageView, of: CoverWatch.Of) {

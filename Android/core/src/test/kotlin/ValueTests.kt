@@ -204,14 +204,14 @@ class ValueTests {
     @Test
     fun whatASearchFoundIsCounted() {
         val catalog = SearchWatch.Query("blue", SearchScope.Catalog, SearchKind.Songs)
-        assertEquals("5 songs", Says.found(catalog, 5, 0, 0))
-        assertEquals("1 album", Says.found(catalog.copy(kind = SearchKind.Albums), 1, 0, 0))
-        assertEquals("50 artists", Says.found(catalog.copy(kind = SearchKind.Artists), 50, 0, 0))
+        assertEquals("5 songs", Says.searchFound(catalog, 5, 0, 0))
+        assertEquals("1 album", Says.searchFound(catalog.copy(kind = SearchKind.Albums), 1, 0, 0))
+        assertEquals("50 artists", Says.searchFound(catalog.copy(kind = SearchKind.Artists), 50, 0, 0))
         // The library is searched for all three at once, and shown in this order. A group with nothing in it is not there.
         val library = SearchWatch.Query("blue", SearchScope.Library, SearchKind.Songs)
-        assertEquals("1 artist, 2 albums, 1,206 songs", Says.found(library, 1_206, 1, 2))
-        assertEquals("1 album, 6 songs", Says.found(library, 6, 0, 1))
-        assertEquals("", Says.found(library, 0, 0, 0))
+        assertEquals("1 artist, 2 albums, 1,206 songs", Says.searchFound(library, 1_206, 1, 2))
+        assertEquals("1 album, 6 songs", Says.searchFound(library, 6, 0, 1))
+        assertEquals("", Says.searchFound(library, 0, 0, 0))
     }
 
     private val der = byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x05)

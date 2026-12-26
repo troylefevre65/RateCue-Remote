@@ -170,6 +170,10 @@ class StandInHelper(
     @Volatile
     var knowsCovers = true
 
+    /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
+    @Volatile
+    var hostGivesCovers = true
+
     /**
      * False to answer as a helper built before the star, later still on Dec 24, 2026: its state
      * does not say whether the track is a favorite, and `favorite` is a request it does not know.
@@ -859,7 +863,7 @@ class StandInHelper(
                 } else if (ref.startsWith(COVER)) {
                     // The cover of a line of a list, by the name the line gave. Music is asked nothing, and nothing need play.
                     val album = ref.removePrefix(COVER).toIntOrNull()?.let(Shelf::album)
-                    if (!knowsCovers || album == null || album.albumId in Shelf.noCoverAtTheHost) {
+                    if (!knowsCovers || !hostGivesCovers || album == null || album.albumId in Shelf.noCoverAtTheHost) {
                         log("A handset asked for the cover $ref, and there is none to give.")
                         fail(client, id, "badRequest", "There is no picture for that.")
                     } else {

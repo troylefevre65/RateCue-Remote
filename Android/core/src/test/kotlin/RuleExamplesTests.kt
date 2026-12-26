@@ -96,6 +96,7 @@ class RuleExamplesTests {
         "device" to { given -> words(FormatWords.device(given.state().device!!)) },
         "spoken" to { given -> words(FormatWords.spoken(given.state().format)) },
         "time" to { given -> words(FormatWords.time(given.number("seconds")!!)) },
+        "timeSaid" to { given -> words(FormatWords.timeSaid(given.number("seconds")!!)) },
     )
 
     private fun link(link: JsonObject): Link = when (link.text("is")) {
@@ -114,6 +115,13 @@ class RuleExamplesTests {
         for (one in Says::class.java.fields.filter { it.type == String::class.java }.sortedBy { it.name }) {
             put(one.name.split('_').mapIndexed { at, part -> if (at == 0) part.lowercase() else part[0] + part.drop(1).lowercase() }.joinToString(""), one.get(null) as String)
         }
+    }
+
+    /** How much came of each kind is written by the kind's name. A search of Apple Music has the one it is for. */
+    private fun searchFound(given: JsonObject): String {
+        val kind = given.text("kind")
+        val query = SearchWatch.Query("words", given.scope(), SearchKind.entries.firstOrNull { it.wire == kind } ?: SearchKind.Songs)
+        return Says.searchFound(query, given.whole(kind ?: "songs")!!, given.whole("artists") ?: 0, given.whole("albums") ?: 0)
     }
 
     @Test
@@ -154,6 +162,8 @@ class RuleExamplesTests {
         "unplayable" to { given -> words(Says.unplayable(given.entry())) },
         "goesPast" to { given -> words(Says.goesPast(given.entry())) },
         "listed" to { given -> words(Says.listed(given.list(), given.whole("count")!!)) },
+        "searchFound" to { given -> words(searchFound(given).ifEmpty { null }) },
+        "position" to { given -> words(Says.position(given.number("at"), given.number("duration")).ifEmpty { null }) },
         "nothingListed" to { given -> words(Says.nothingListed(given.list(), given.flag("narrowed")!!)) },
         "cameShort" to { given -> words(Says.cameShort(given.whole("came")!!, given.whole("counted"))) },
         "added" to { given -> words(Says.added(given.entry("playlist"), given.flag("toLibrary")!!)) },
