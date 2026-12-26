@@ -64,11 +64,12 @@ public enum Proof: Equatable, Sendable {
     /// The six digits a person typed.
     case code(String)
 
+    /// Read by code points: as a character, a digit with a mark on it stands between two digits.
     public static func isSecret(_ text: String) -> Bool {
-        text.count == 32 && text.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
+        text.unicodeScalars.count == 32 && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }
 
-    public static func isCode(_ text: String) -> Bool { text.count == 6 && text.allSatisfy { ("0"..."9").contains($0) } }
+    public static func isCode(_ text: String) -> Bool { text.unicodeScalars.count == 6 && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) } }
 }
 
 /// What a pairing QR code holds: where the helper is, which certificate is its own, and a secret
@@ -95,7 +96,8 @@ public struct PairingLink: Equatable, Sendable {
         }
         var host = fields["host"]?.trimmed ?? ""
         if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
-        guard !host.isEmpty, host.count <= 255, !host.contains(where: { $0.isWhitespace || "/@?#".contains($0) }),
+        guard !host.isEmpty, host.utf16.count <= 255,
+              !host.unicodeScalars.contains(where: { $0.properties.isWhitespace || "/@?#".unicodeScalars.contains($0) }),
               let port = fields["port"].flatMap(Int.init), (1...65_535).contains(port),
               let certificate = fields["cert"].flatMap(Fingerprint.init(parsing:)),
               let secret = fields["secret"], Proof.isSecret(secret) else { return nil }

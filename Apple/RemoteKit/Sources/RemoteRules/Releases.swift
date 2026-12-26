@@ -24,7 +24,7 @@ public struct Releases: Equatable, Sendable {
 
         /// Nil for what names no version.
         init?(_ fields: JSONObject) {
-            guard let version = fields.words("version"), version.count <= Releases.longest,
+            guard let version = fields.words("version"), version.utf16.count <= Releases.longest,
                   !version.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else { return nil }
             self.init(
                 version: version, build: fields.whole("build").flatMap { $0 > 0 ? $0 : nil },
@@ -59,17 +59,18 @@ public struct Releases: Equatable, Sendable {
         )
     }
 
+    /// Counted in UTF-16, as every length here.
     static let longest = 40
 
     /// One word of forty characters at most, as a commit and a time are.
-    static func word(_ text: String?) -> String? { text.flatMap { (1...longest).contains($0.count) && !$0.hasSpaceOrControl ? $0 : nil } }
+    static func word(_ text: String?) -> String? { text.flatMap { (1...longest).contains($0.utf16.count) && !$0.hasSpaceOrControl ? $0 : nil } }
 
     /// The day of a time the helper wrote, in words: `Dec 25, 2026` from `2026-12-25T17:00:05.000Z`.
     /// It is the day in UTC, as it was written. Nil for what does not begin with a day.
     public static func day(_ time: String?) -> String? {
         guard let time, time.count == 10 || time.dropFirst(10).first == "T" else { return nil }
         let parts = time.prefix(10).split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.map(\.count) == [4, 2, 2], parts.allSatisfy({ $0.allSatisfy { ("0"..."9").contains($0) } }),
+        guard parts.map(\.count) == [4, 2, 2], parts.allSatisfy({ $0.unicodeScalars.allSatisfy { ("0"..."9").contains($0) } }),
               let month = Int(parts[1]), (1...12).contains(month), let day = Int(parts[2]), (1...31).contains(day) else { return nil }
         return "\(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]) \(day), \(parts[0])"
     }

@@ -31,7 +31,8 @@ public enum HomeNetwork {
             default: .outside
             }
         }
-        guard text.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) || $0 == ":" }) else { return nil }
+        // By code points: as a character, a digit with a mark on it stands between two digits.
+        guard text.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) || $0 == ":" }) else { return nil }
         let groups = text.split(separator: ":", omittingEmptySubsequences: false)
         guard (3...8).contains(groups.count), groups.allSatisfy({ $0.count <= 4 }) else { return nil }
         if text == "::1" { return .thisDevice }

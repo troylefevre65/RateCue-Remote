@@ -23,10 +23,10 @@ public enum JSON: Hashable, Sendable {
         case let number as NSNumber:
             if CFGetTypeID(number) == CFBooleanGetTypeID() {
                 self = .flag(number.boolValue)
-            } else if let whole = Int(exactly: number.doubleValue), abs(whole) < 1 << 53 {
+            } else if let whole = Int(exactly: number.doubleValue), whole.magnitude < 1 << 53 {
                 self = .whole(whole)
-            } else if !CFNumberIsFloatType(number) {
-                self = .whole(number.intValue)
+            } else if !CFNumberIsFloatType(number), let whole = Int(exactly: number) {
+                self = .whole(whole)
             } else {
                 self = .number(number.doubleValue)
             }
@@ -42,7 +42,8 @@ public enum JSON: Hashable, Sendable {
         case .null: NSNull()
         case let .flag(value): value
         case let .whole(value): value
-        case let .number(value): value
+        // JSON has no word for a number that is not finite, and Foundation ends the program at one.
+        case let .number(value): value.isFinite ? value : NSNull()
         case let .text(value): value
         case let .list(values): values.map(\.plain)
         case let .object(fields): fields.mapValues(\.plain)
@@ -77,7 +78,7 @@ extension JSON {
 
     /// A whole number from JSON. A fraction is not one, and neither is one too large to be meant.
     var asWhole: Int? {
-        guard case let .whole(value) = self, abs(value) <= Int(Int32.max) else { return nil }
+        guard case let .whole(value) = self, value.magnitude <= Int32.max else { return nil }
         return value
     }
 }

@@ -125,7 +125,7 @@ extension Entry {
     /// The name of a cover, where one is given that can be handed back: not empty, and not longer than
     /// a name is.
     static func coverName(_ fields: JSONObject) -> String? {
-        fields.text("artwork").flatMap { !$0.isBlank && $0.count <= 200 ? $0 : nil }
+        fields.text("artwork").flatMap { !$0.isBlank && $0.utf16.count <= 200 ? $0 : nil }
     }
 
     /// Reads a list of lines, leaving out what cannot be read. Nil when there is no list.
