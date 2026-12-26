@@ -325,7 +325,11 @@ object Shelf {
 
     fun albums(text: String, limit: Int): List<Album> = catalog.filter { has(text, it.title, it.artist) }.take(limit)
 
-    /** The tracks among `among` that have every word of `text` in their title, their artist or their album. */
+    /**
+     * The tracks among `among` that have every word of `text` in their title, their artist or their
+     * album: a search of the library by a helper that had Music do it. One built since is answered
+     * for by `Index.songs`.
+     */
     fun owned(text: String, limit: Int, among: List<Owned> = library): List<Owned> =
         among.filter { has(text, it.title, it.artist, it.album) }.take(limit)
 
