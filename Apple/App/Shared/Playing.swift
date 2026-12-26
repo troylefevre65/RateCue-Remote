@@ -239,6 +239,7 @@ struct Accessories: View {
             star.frame(maxWidth: Self.room)
             add.frame(maxWidth: Self.room)
         }
+        .barSize()
         .onAppear { controller.accessoriesShown() }
         .onChange(of: track?.artwork) { if $0 != adding { adding = nil } }
         .sheet(isPresented: Binding { adding != nil } set: { if !$0 { adding = nil } }) {
@@ -330,15 +331,11 @@ struct Accessories: View {
 
         /// An empty playlist takes a track like any other, so it is not dimmed here as it is where playlists are played.
         private func line(_ playlist: Entry) -> some View {
-            HStack(spacing: 12) {
-                Text(Says.named(playlist)).foregroundColor(Look.text).lineLimit(2)
-                Spacer(minLength: 8)
-                Text(Says.beside(playlist)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize()
-            }
-            .lineRoom()
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
+            HStack(spacing: 12) { NamesAndEnd(title: Says.named(playlist), end: Says.beside(playlist)) }
+                .lineRoom()
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
         }
     }
 }

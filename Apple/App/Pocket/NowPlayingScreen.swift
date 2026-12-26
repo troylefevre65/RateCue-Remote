@@ -27,14 +27,23 @@ struct NowPlayingScreen: View {
     /// When this last went from sight.
     @State private var left: Date?
     @State private var id = UUID()
-    /// How high all that is under the picture is.
-    @State private var needs: CGFloat = 0
+    /// How high what is said of the track is, and how high the controls under it are.
+    @State private var saidNeeds: CGFloat = 0
+    @State private var controlsNeed: CGFloat = 0
 
     /// How long after this went from sight Up Next is still open when it is come back to. From the library it is come back to
     /// as it was left. A phone taken up again after a while shows the picture.
     private static let upNextKept = 60.0
     /// The least height a picture is worth showing at.
     private static let least: CGFloat = 132
+
+    /// How close together it all is, and the least height of the names and of the controls.
+    private struct Fit {
+        let gap: CGFloat, names: CGFloat, controls: CGFloat
+        static let ample = Fit(gap: 12, names: 72, controls: 84)
+        static let low = Fit(gap: 8, names: 52, controls: 84)
+        static let sideways = Fit(gap: 4, names: 52, controls: 64)
+    }
 
     private var onShow: Bool { seen && phase != .background }
     private var track: RemoteState.Track? { controller.state?.track }
@@ -84,35 +93,53 @@ struct NowPlayingScreen: View {
     private var content: some View {
         GeometryReader { room in
             if sideways {
+                let side = min(room.size.height, room.size.width * 0.5)
                 HStack(spacing: 24) {
-                    pane.frame(width: min(room.size.height, room.size.width * 0.5))
-                    ScrollView(showsIndicators: false) { below(low: true).padding(.vertical, 8).frame(minHeight: room.size.height) }
+                    pane.frame(width: side)
+                    // As high as the picture where that is enough. So the controls stay where they are when there is more to say.
+                    VStack(spacing: 0) {
+                        if saidNeeds + controlsNeed > room.size.height {
+                            Movable { said(.sideways) }
+                        } else {
+                            said(.sideways)
+                            Spacer(minLength: 0)
+                        }
+                        controls(.sideways)
+                    }
+                    .frame(height: min(room.size.height, max(side, saidNeeds + controlsNeed)))
+                    .frame(maxHeight: .infinity)
                 }
                 .padding(.horizontal, 24)
             } else {
-                upright(room.size.height).onPreferenceChange(High.self) { needs = $0 }.frame(maxWidth: 720).frame(maxWidth: .infinity)
+                upright(room.size.height).frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
         }
     }
 
     /// The picture has what the rest leaves it. Where that is too little, on a small phone with much to say or with large
-    /// letters, all of it can be moved.
-    @ViewBuilder private func upright(_ height: CGFloat) -> some View {
+    /// letters, what is over the controls can be moved. The controls stay where they are, and so does the way to put the list of
+    /// what comes away.
+    private func upright(_ height: CGFloat) -> some View {
+        let fit = height < 620 ? Fit.low : .ample
         let picture = pane.padding(.horizontal, listed ? 0 : 24)
-        let rest = below(low: height < 620).fixedSize(horizontal: false, vertical: true).tellsItsHeight().padding(.horizontal, 24).padding(.bottom, 10)
-        if needs + Self.least + 20 > height {
-            ScrollView(showsIndicators: false) {
+        let said = said(fit).padding(.horizontal, 24)
+        return VStack(spacing: fit.gap) {
+            if saidNeeds + controlsNeed + Self.least + 32 > height {
+                Movable {
+                    VStack(spacing: 10) {
+                        picture.frame(height: listed ? max(Self.least, height * 0.5) : Self.least)
+                        said
+                    }
+                }
+            } else {
                 VStack(spacing: 10) {
-                    picture.frame(height: listed ? max(Self.least, height * 0.5) : Self.least)
-                    rest
+                    picture
+                    said
                 }
             }
-        } else {
-            VStack(spacing: 10) {
-                picture
-                rest
-            }
+            controls(fit).padding(.horizontal, 24)
         }
+        .padding(.bottom, 10)
     }
 
     /// The picture, why there is none, or what comes after the track.
@@ -151,9 +178,9 @@ struct NowPlayingScreen: View {
             }
     }
 
-    /// Everything under the picture, or beside it. The controls keep their place while there is no connection.
-    private func below(low: Bool) -> some View {
-        VStack(spacing: low ? 8 : 12) {
+    /// What is said of the track, under its picture or beside it: the position, the format, the names, and what else there is to say.
+    private func said(_ fit: Fit) -> some View {
+        VStack(spacing: fit.gap) {
             PositionBar().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
             VStack(spacing: 4) {
                 HStack {
@@ -165,15 +192,27 @@ struct NowPlayingScreen: View {
                 }
                 FormatRest(opened: format)
             }
-            names.frame(minHeight: low ? 52 : 72)
+            names.frame(minHeight: fit.names)
             NoticeList()
             SaidLines(choice: !beside)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .tellsItsHeight()
+        .onPreferenceChange(High.self) { saidNeeds = $0 }
+    }
+
+    /// The controls, or the star and Add to playlist, and the way to what comes. They keep their place while there is no connection.
+    private func controls(_ fit: Fit) -> some View {
+        VStack(spacing: fit.gap) {
             Group {
-                if accessories, track != nil { Accessories().transition(.opacity) } else { Transport().transition(.opacity) }
+                if accessories, track != nil { Accessories().transition(.opacity) } else { Transport(high: fit.controls - 12).transition(.opacity) }
             }
-            .frame(minHeight: 84)
+            .frame(minHeight: fit.controls)
             if track != nil, controller.upNextKnown { comes }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .tellsItsHeight()
+        .onPreferenceChange(High.self) { controlsNeed = $0 }
     }
 
     private var names: some View {
@@ -184,6 +223,8 @@ struct NowPlayingScreen: View {
             }
         }
         .multilineTextAlignment(.center)
+        // They are the largest letters here. With the very largest, two names of two lines each would leave the picture nothing.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .combine)
     }
 
@@ -206,7 +247,25 @@ struct NowPlayingScreen: View {
             .contentShape(Rectangle())
         }
         .lineStyle()
+        .barSize()
         .accessibilityLabel("Up Next: \(controller.comes). \(listed ? "A tap puts the list away." : "A tap shows what comes after this track.")")
+    }
+}
+
+/// What is over the controls, where there is no room for all of it. It can be moved, and fades out over them, which says that
+/// there is more.
+private struct Movable<Content: View>: View {
+    @ViewBuilder let content: Content
+    private static var fade: CGFloat { 20 }
+
+    var body: some View {
+        ScrollView(showsIndicators: false) { content.padding(.bottom, Self.fade) }
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                }
+            }
     }
 }
 
@@ -219,6 +278,7 @@ struct SettingsButton: View {
 
 /// Back, play or pause, and next. Play and pause are asked for outright, by what is on show.
 struct Transport: View {
+    let high: CGFloat
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
@@ -238,7 +298,7 @@ struct Transport: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             act()
         } label: {
-            Image(systemName: name).font(.system(size: size)).frame(maxWidth: .infinity, minHeight: 72).contentShape(Rectangle())
+            Image(systemName: name).font(.system(size: size)).frame(maxWidth: .infinity, minHeight: high).contentShape(Rectangle())
         }
         .lineStyle()
         .accessibilityLabel(spoken)
@@ -291,6 +351,7 @@ struct PositionBar: View {
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundColor(Look.dim)
+                .barSize()
             }
         }
         .accessibilityElement()

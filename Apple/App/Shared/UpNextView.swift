@@ -6,6 +6,7 @@ import SwiftUI
 /// mends it. It is shown and not changed: a tap on a line does nothing.
 struct UpNextView: View {
     @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         GeometryReader { room in
@@ -29,7 +30,7 @@ struct UpNextView: View {
             switch row {
             case let .note(words), let .last(words): Text(words).font(.footnote).foregroundColor(Look.dim).padding(.horizontal, 16).padding(.vertical, 8)
             case let .title(title, reason): Heading(title: title, reason: reason).padding(.horizontal, 16).padding(.bottom, 4)
-            case let .line(line): Line(line: line, covers: covers, lengths: width >= 360)
+            case let .line(line): Line(line: line, covers: covers, lengths: width >= 360 && !letters.isAccessibilitySize)
             }
         }
     }
@@ -37,16 +38,17 @@ struct UpNextView: View {
     private struct Line: View {
         let line: UpNextLine
         let covers: Bool
-        /// False in a list too narrow for the lengths beside the names.
+        /// False in a list too narrow for the lengths beside the names, and with very large letters.
         let lengths: Bool
         @EnvironmentObject private var controller: Controller
+        @Environment(\.dynamicTypeSize) private var letters
 
         var body: some View {
             let length = line.duration.map(FormatWords.time) ?? ""
             HStack(spacing: 12) {
                 if covers { CoverView(name: controller.cover(of: line)) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Says.named(line)).foregroundColor(Look.text).lineLimit(1)
+                    Text(Says.named(line)).foregroundColor(Look.text).lineLimit(letters.isAccessibilitySize ? 2 : 1)
                     if !Says.under(line).isEmpty { Text(Says.under(line)).font(.subheadline).foregroundColor(Look.dim).lineLimit(1) }
                 }
                 Spacer(minLength: 8)

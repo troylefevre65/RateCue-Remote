@@ -61,6 +61,7 @@ struct RootView: View {
                         SettingsButton { sheet = .settings }
                     }
                     .padding(.horizontal, 12)
+                    .barSize()
                     .frame(width: line.width, height: line.height)
                     .offset(x: line.minX, y: line.minY)
                 }

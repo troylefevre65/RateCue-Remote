@@ -34,6 +34,7 @@ struct ListScreen: View {
         let list: OpenList
         @EnvironmentObject private var controller: Controller
         @Environment(\.footRoom) private var foot
+        @Environment(\.dynamicTypeSize) private var size
         /// The name at the head of the list is in sight. The bar over the list has it once it is not.
         @State private var headInSight = true
 
@@ -111,13 +112,8 @@ struct ListScreen: View {
                 .pickerStyle(.segmented)
             }
             if list.isPlaylist {
-                HStack(spacing: 12) {
-                    Button { controller.playWhole(list) } label: { Label("Play", systemImage: "play.fill") }
-                        .buttonStyle(RemoteButton(main: true)).accessibilityLabel("Play playlist")
-                    Button { controller.playWhole(list, shuffled: true) } label: { Label("Shuffle", systemImage: "shuffle") }
-                        .buttonStyle(RemoteButton()).accessibilityLabel("Shuffle playlist")
-                }
-                .disabled(!list.playable)
+                // One over the other where the letters are too large for both in a line.
+                Group { if size.isAccessibilitySize { VStack(spacing: 12) { ways } } else { HStack(spacing: 12) { ways } } }.disabled(!list.playable)
             }
             if list.isAlbum { Reason(words: Says.playsAlone) }
             // The lines on show stay while they are asked for again.
@@ -130,6 +126,13 @@ struct ListScreen: View {
                     .focusable()
                     #endif
             }
+        }
+
+        @ViewBuilder private var ways: some View {
+            Button { controller.playWhole(list) } label: { Label("Play", systemImage: "play.fill") }
+                .buttonStyle(RemoteButton(main: true)).accessibilityLabel("Play playlist")
+            Button { controller.playWhole(list, shuffled: true) } label: { Label("Shuffle", systemImage: "shuffle") }
+                .buttonStyle(RemoteButton()).accessibilityLabel("Shuffle playlist")
         }
 
         private var names: some View {
@@ -168,6 +171,7 @@ struct ListScreen: View {
         let entry: Entry?
         let covers: Bool
         let discs: Bool
+        @Environment(\.dynamicTypeSize) private var letters
 
         var body: some View {
             if let entry {
@@ -182,6 +186,7 @@ struct ListScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\u{2026}").foregroundColor(Look.dim)
                         Text(" ").font(.subheadline)
+                        if letters.isAccessibilitySize { Text(" ").font(.subheadline) }
                     }
                 }
                 .lineRoom()

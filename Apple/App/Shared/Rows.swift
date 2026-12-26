@@ -25,13 +25,7 @@ struct EntryLine: View {
                 Text(number).font(.callout.monospacedDigit()).foregroundColor(Look.dim)
                     .frame(minWidth: discs ? 38 : 26, alignment: .trailing).standsBack(back)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Says.named(entry)).foregroundColor(playing ? Look.accent : Look.text).lineLimit(2).standsBack(back)
-                if !under.isEmpty { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(1) }
-            }
-            Spacer(minLength: 8)
-            if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent) }
-            Text(Says.beside(entry)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize().standsBack(back)
+            NamesAndEnd(title: Says.named(entry), under: under, end: Says.beside(entry), back: back, playing: playing)
         }
         .lineRoom()
         .contentShape(Rectangle())
@@ -48,6 +42,31 @@ struct EntryLine: View {
     }
 
     private var playing: Bool { entry.isPlaying(controller.state?.track) }
+}
+
+/// The names in a line of a list, and what stands at its end: a length, or how many tracks there are. With very large letters
+/// the end goes under the names, which then have the width of the line.
+struct NamesAndEnd: View {
+    let title: String
+    var under = ""
+    let end: String
+    /// The line is not to be tapped, or Music goes past it.
+    var back = false
+    var playing = false
+    @Environment(\.dynamicTypeSize) private var letters
+
+    var body: some View {
+        let large = letters.isAccessibilitySize
+        let last = Text(end).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).standsBack(back)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundColor(playing ? Look.accent : Look.text).lineLimit(large ? 4 : 2).standsBack(back)
+            if !under.isEmpty { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(large ? 3 : 1) }
+            if large, !end.isEmpty { last }
+        }
+        Spacer(minLength: 8)
+        if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent) }
+        if !large { last.fixedSize() }
+    }
 }
 
 extension View {
@@ -92,7 +111,7 @@ struct SongRow: View {
             if entry.canPlayNext {
                 // As high as the line, and a little into the edge, where a thumb comes from.
                 Menu { ways } label: {
-                    Image(systemName: "ellipsis").foregroundColor(Look.dim).frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
+                    Image(systemName: "ellipsis").foregroundColor(Look.dim).barSize().frame(width: 44).frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
                 .padding(.trailing, -8)
                 .accessibilityLabel("Ways to play \(Says.named(entry))")
@@ -160,6 +179,7 @@ struct EntryRow: View {
 struct HomeRow: View {
     let line: HomeLine
     @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         if let album = line.album {
@@ -180,14 +200,12 @@ struct HomeRow: View {
     private var face: some View {
         let count = line.trackCount.map(Says.tracks) ?? ""
         return HStack(spacing: 12) {
-            Image(systemName: line.kind == .station ? "dot.radiowaves.left.and.right" : line.kind == .playlist ? "music.note.list" : "square.stack")
-                .foregroundColor(Look.accent).frame(width: 28).standsBack(!line.offered)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(line.title).foregroundColor(Look.text).lineLimit(2).standsBack(!line.offered)
-                Text(Says.under(line)).font(.subheadline).foregroundColor(Look.dim).lineLimit(1)
+            // The words under the title say what it is too. With very large letters they have the mark's room.
+            if !letters.isAccessibilitySize {
+                Image(systemName: line.kind == .station ? "dot.radiowaves.left.and.right" : line.kind == .playlist ? "music.note.list" : "square.stack")
+                    .foregroundColor(Look.accent).frame(width: 28).standsBack(!line.offered)
             }
-            Spacer(minLength: 8)
-            Text(count).font(.subheadline).foregroundColor(Look.dim).fixedSize().standsBack(!line.offered)
+            NamesAndEnd(title: line.title, under: Says.under(line), end: count, back: !line.offered)
         }
         .lineRoom()
         .contentShape(Rectangle())
