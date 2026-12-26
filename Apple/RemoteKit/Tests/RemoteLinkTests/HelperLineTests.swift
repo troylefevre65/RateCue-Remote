@@ -73,6 +73,43 @@ import Testing
         line.close()
     }
 
+    /// A TLS session that is taken up again shows no certificate. The line begins each one from nothing, so that a second try
+    /// with a code says again who answered, and a helper that was once taken unproven is judged like any other.
+    @Test func aCertificateIsSeenAtEveryConnection() async throws {
+        let helper = try MiniHelper(.another) { ["\($0) back"] }
+        defer { helper.stop() }
+        var expected: Fingerprint?
+        let line = HelperLine(clock: MainClock()) { Endpoint(host: "127.0.0.1", port: helper.port, certificate: expected) }
+        for _ in 1...3 {
+            let heard = Heard()
+            line.open { heard.events.append($0) }
+            #expect(await comes { heard.isOpen })
+            #expect(line.shown == TestIdentity.another.fingerprint)
+            // The session's ticket comes with what is read after the handshake.
+            #expect(line.send("hello"))
+            #expect(await comes { heard.events.count == 2 })
+            line.close()
+        }
+        expected = TestIdentity.one.fingerprint
+        for _ in 1...2 {
+            let heard = Heard()
+            line.open { heard.events.append($0) }
+            #expect(await comes { heard.isClosed })
+            #expect(heard.events == [.closed(HelperLine.notThePairedHelper)])
+        }
+    }
+
+    @Test func whatDoesNotNameTheProtocolIsLeft() async throws {
+        let helper = try MiniHelper(.one, names: false)
+        defer { helper.stop() }
+        let line = line(to: helper.port, TestIdentity.one.fingerprint)
+        let heard = Heard()
+        line.open { heard.events.append($0) }
+        #expect(await comes { heard.isClosed })
+        #expect(heard.events == [.closed(HelperLine.anotherProtocol)])
+        #expect(!line.send("hello"))
+    }
+
     @Test func nobodyAtTheAddressIsSaidAtOnce() async throws {
         let helper = try MiniHelper(.one)
         let port = helper.port

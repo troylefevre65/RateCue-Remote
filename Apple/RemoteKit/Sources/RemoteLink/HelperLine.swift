@@ -33,13 +33,19 @@ public struct Endpoint: Equatable, Sendable {
     }
 }
 
+/// A connection that can say which certificate it was shown.
+public protocol CertificateShowing: AnyObject {
+    /// The certificate the last connection was shown and took. Nil until there was one.
+    var shown: Fingerprint? { get }
+}
+
 /// The connection to the helper: a WebSocket that names the protocol as its subprotocol, over TLS that
 /// accepts the helper's certificate and no other. Nothing is sent in the clear, and there is no way to
 /// ask for that.
 ///
 /// `endpoint` is asked at every new connection, so that a helper whose address has changed is found
 /// where it is now. Everything here is on the main queue.
-public final class HelperLine: Line {
+public final class HelperLine: Line, CertificateShowing {
     private let endpoint: () -> Endpoint?
     private let clock: any RunningClock
     private var connection: NWConnection?
@@ -61,7 +67,7 @@ public final class HelperLine: Line {
         self.endpoint = endpoint
     }
 
-    /// The certificate the present connection was shown and took. Nil until there is one.
+    /// It is kept when the connection is closed, since a pairing is over by then, and goes when another is opened.
     public var shown: Fingerprint? { judge.isAnother ? nil : judge.shown }
 
     public func open(_ heard: @escaping (LineEvent) -> Void) {
@@ -91,6 +97,10 @@ public final class HelperLine: Line {
         webSocket.setSubprotocols([Wire.subprotocol])
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        // A session that is taken up again shows no certificate, and there would be nothing to judge. Every connection
+        // begins from nothing, which costs nothing that is felt on a home network.
+        sec_protocol_options_set_tls_resumption_enabled(tls.securityProtocolOptions, false)
+        sec_protocol_options_set_tls_tickets_enabled(tls.securityProtocolOptions, false)
         // The helper's certificate is its own, signed by nobody: it is known by its SHA-256 alone. This
         // has to be set before the options are handed to the connection, which copies them.
         let judge = judge
@@ -116,6 +126,11 @@ public final class HelperLine: Line {
     private func changed(_ state: NWConnection.State, of connection: NWConnection) {
         switch state {
         case .ready:
+            // With no certificate seen, nothing says who answered. And what takes a connection without naming the
+            // protocol speaks another one.
+            guard judge.shown != nil else { return end(Self.notSecure) }
+            let metadata = connection.metadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            guard metadata?.selectedSubprotocol == Wire.subprotocol else { return end(Self.anotherProtocol) }
             due?.cancel()
             due = nil
             receive(on: connection)
@@ -205,6 +220,7 @@ public final class HelperLine: Line {
     public static let notThePairedHelper = "The Mac that answered is not the helper this remote is paired with."
     public static let notSecure = "No encrypted connection to the helper could be made."
     public static let refusedTheConnection = "The helper refused the connection."
+    public static let anotherProtocol = "What answered does not speak this app's protocol."
     /// What the device asks once, and the listener may have refused. Only Settings mends it.
     public static let localNetworkNotAllowed =
         "This device does not let the app use the local network. Allow it in Settings, under Privacy & Security, Local Network."

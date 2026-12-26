@@ -68,12 +68,13 @@ final class MiniHelper: @unchecked Sendable {
     /// How many clients said that they leave.
     var left: Int { lock.withLock { goodbyes } }
 
-    /// `answer` is given each text and says what is sent back.
-    init(_ identity: TestIdentity, takes: Bool = true, answersPings: Bool = true, answer: @escaping @Sendable (String) -> [String] = { _ in [] }) throws {
+    /// `answer` is given each text and says what is sent back. Without `names` it takes a connection and does not say in
+    /// which protocol.
+    init(_ identity: TestIdentity, takes: Bool = true, names: Bool = true, answersPings: Bool = true, answer: @escaping @Sendable (String) -> [String] = { _ in [] }) throws {
         let webSocket = NWProtocolWebSocket.Options()
         webSocket.autoReplyPing = answersPings
         webSocket.setClientRequestHandler(queue) { subprotocols, _ in
-            takes && subprotocols.contains(Wire.subprotocol) ? .init(status: .accept, subprotocol: Wire.subprotocol) : .init(status: .reject, subprotocol: nil)
+            takes && subprotocols.contains(Wire.subprotocol) ? .init(status: .accept, subprotocol: names ? Wire.subprotocol : nil) : .init(status: .reject, subprotocol: nil)
         }
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, try #require(sec_identity_create(identity.identity)))
