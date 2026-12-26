@@ -3,7 +3,8 @@
 # Goes through the app's screens on a phone or a tablet and says of each whether it came with what
 # belongs on it: the connection, Now Playing, the start page, Apple Music searched for songs, for
 # albums and for artists, with an album and an artist opened, the library's lists with one opened,
-# the playlists with one opened, and Up Next.
+# the playlists with one opened, and Up Next. The songs that were found are moved, left and come
+# back to, and have to be where they were left.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -23,15 +24,16 @@ param(
     [string]$Serial = "emulator-5554",
     # Where the results are written, and with -Shots the pictures.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-screen-check"),
-    # Which checks to run, by the names in $checks below. All of them when none is given, but for "turned", which -Turn adds.
+    # Which checks to run, by the names in $checks below. All of them when none is given, but for "asked" and "turned", which -Turn adds.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
     # The word artists are searched for. The same word when none is given, and on an emulator a word
     # that is in a name the stand-in has.
     [ValidatePattern("^[a-z]{0,20}$")][string]$Artist = "",
-    # Turns the screen by a quarter and back while a playlist is open. For that the device's own
-    # setting of how its screen turns is changed for some seconds, and then put back as it was.
+    # Turns the screen by a quarter and back while a playlist is open, and on an emulator also while
+    # the app asks how to play a song. For that the device's own setting of how its screen turns is
+    # changed for some seconds, and then put back as it was.
     [switch]$Turn,
     # Leaves the app as it is found, with no fresh start.
     [switch]$NoRestart,
@@ -41,7 +43,7 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "albums", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "asked", "albums", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
 $state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; typed = $false; turn = $null; stopped = $null; shots = 0 }
@@ -94,6 +96,31 @@ function Wait-List([double]$seconds = 20) {
         Start-Sleep -Milliseconds 400
     }
 }
+
+# Where the list on the screen is: how far its first line in sight begins from the list's top, and that line's name where it can be read.
+function Get-Spot {
+    $views = @(Get-Views)
+    $list = Find-View $views "list"
+    $first = @(Get-Lines $views)[0]
+    if (-not $list -or -not $first) { return }
+    $xml = Read-Screen
+    [pscustomobject]@{ From = $first.Box.T - $list.T; Name = if ($xml) { @(Get-Rows $xml)[0].Title } }
+}
+
+function Test-Spot($one, $other) { $one -and $other -and [Math]::Abs($one.From - $other.From) -le 2 -and (-not $one.Name -or -not $other.Name -or $one.Name -eq $other.Name) }
+
+# A finger drawn up the list on the screen. It moves the list by about half of what is in sight of it, and taps nothing.
+function Move-List {
+    $list = Get-TopBox "list"
+    Assert-Safe "any"
+    $high = $list.B - $list.T
+    Sh "input swipe $($list.X) $([int]($list.T + $high * 0.8)) $($list.X) $([int]($list.T + $high * 0.3)) 600" | Out-Null
+    Set-Mine
+    Start-Sleep -Milliseconds 900
+}
+
+# Whether the app asks something in a window over its screen. Each such question can be left with nothing chosen.
+function Test-Asked { $xml = Get-Xml; [bool]($xml -and $xml.SelectSingleNode("//node[@package='$app' and @resource-id='android:id/button2']")) }
 
 # Opens one of the first lines that open, and gives back the page that came: its list, and whether it is named as the line was.
 function Open-One($list, [string]$page) {
@@ -230,7 +257,8 @@ function Measure-Log([string]$log, [string]$line) {
     @(Sh "logcat -b $log -d -v time" | Where-Object { $_ -match "^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+)" -and $Matches[1] -ge $began -and $_ -match $line -and $_ -match [regex]::Escape($app) }).Count
 }
 
-$turns = $Turn -or $Only -contains "turned"
+$turns = if ($Only.Count -gt 0) { $Only -contains "turned" } else { [bool]$Turn }
+$asks = if ($Only.Count -gt 0) { $Only -contains "asked" } else { $Turn -and -not $real }
 $started = Get-Date
 try {
     Assert-There
@@ -290,10 +318,10 @@ try {
     }
 
     # 4. Apple Music searched, which is what the app is for most of all.
-    if ((Wanted "songs") -or (Wanted "albums") -or (Wanted "artists")) {
+    if ((Wanted "songs") -or (Wanted "left-at") -or $asks -or (Wanted "albums") -or (Wanted "artists")) {
         Open-Place "place_apple_music"
         Send-Tap (Get-TopBox "kind_songs") "any" 0.4
-        if ((Wanted "songs") -or (Wanted "albums")) {
+        if ((Wanted "songs") -or (Wanted "left-at") -or $asks -or (Wanted "albums")) {
             Search-For $Search
             $list = Wait-List 25
             Save-Shot "songs"
@@ -301,6 +329,56 @@ try {
                 $songs = @($list.Lines | Where-Object { -not $_.Opens }).Count
                 if ($songs -gt 0) { Add-Result "songs" "PASS" "a search for `"$Search`" brought $(Get-Count $songs 'song') to the first screen within $($list.Seconds + 1) s" }
                 else { Add-Result "songs" "FAIL" "a search for `"$Search`" brought no song in 25 s$(Get-Said $list)" }
+            }
+            # The songs are moved. They are to be there still after a look at the library, and on a phone after one at Now Playing.
+            if (Wanted "left-at") {
+                $top = Get-Spot
+                Move-List
+                $left = Get-Spot
+                if (-not $top -or -not $left) { Add-Result "left-at" "SKIP" "there are no songs to move" }
+                elseif (Test-Spot $top $left) { Add-Result "left-at" "SKIP" "the songs are all in sight, so there was nothing to move" }
+                else {
+                    $lost = @()
+                    Open-Place "place_library"
+                    Wait-List 25 | Out-Null
+                    Open-Place "place_apple_music"
+                    Wait-List 25 | Out-Null
+                    if (-not (Test-Spot $left (Get-Spot))) { $lost += "a look at the library" }
+                    $after = "a look at the library"
+                    $views = Get-Views
+                    if (-not ((Find-View $views "tablet_library") -and (Find-View $views "tablet_playing"))) {
+                        $after += " and after one at Now Playing"
+                        if ($lost.Count -gt 0) { Move-List; $left = Get-Spot }
+                        Show-NowPlaying
+                        Open-Library
+                        Wait-List 25 | Out-Null
+                        if (-not (Test-Spot $left (Get-Spot))) { $lost += "a look at Now Playing" }
+                    }
+                    if ($lost.Count -gt 0) { Add-Result "left-at" "FAIL" "the songs were moved, and were not where they were left after $($lost -join ', nor after ')" }
+                    else { Add-Result "left-at" "PASS" "the songs were moved, and were where they were left after $after" }
+                }
+            }
+            # What the app asks over its screen is asked still when the device was turned. A tap beside the mark at a song's end would play the song, so this is for an emulator alone.
+            if ($asks) {
+                if ($real) { Add-Result "asked" "SKIP" "it is tried on an emulator only, since a tap beside the mark at a song's end plays the song" }
+                else {
+                    $views = @(Get-Views)
+                    $list = Find-View $views "list"
+                    # The mark of a line that is whole in sight. That of one the list's edge cuts can be under what is over the list.
+                    Send-Tap ($views | Where-Object { $_.Id -eq "row_more" -and $_.Shown -and $_.T -ge $list.T -and $_.B -le $list.B } | Select-Object -First 1) "any" 0.8
+                    $wide = Test-Wide
+                    if (-not (Test-Asked)) { Add-Result "asked" "FAIL" "the mark at a song's end did not bring the ways to play it" }
+                    elseif (-not (Set-Wide (-not $wide))) { Add-Result "asked" "SKIP" "the device did not turn its screen" }
+                    else {
+                        $turned = Test-Asked
+                        $back = (Set-Wide $wide) -and (Test-Asked)
+                        if ($turned -and $back) { Add-Result "asked" "PASS" "how to play a song was asked, and was asked still with the device turned and turned back" }
+                        else { Add-Result "asked" "FAIL" "how to play a song was asked, and not any longer with the device turned$(if ($turned) { ' back' })" }
+                    }
+                    if (Test-Asked) { Sh "input keyevent KEYCODE_BACK" | Out-Null; Start-Sleep -Milliseconds 600 }
+                    Restore-Turn
+                    Start-Sleep -Seconds 1
+                }
             }
             if (Wanted "albums") {
                 Send-Tap (Get-TopBox "kind_albums") "any" 0.4
