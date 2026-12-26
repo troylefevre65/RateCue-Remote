@@ -32,7 +32,8 @@ public enum MusicsQueue {
 /// that names no remote it knows with 503, and the queue without a session with 403. It has one
 /// session for each remote, and a login of the same remote ends the one before. What it plays is
 /// the track at place 0, and its answers to what plays and for the picture are in the form Music
-/// gave them in that day.
+/// gave them in that day. Told to play a line of its list it answers 204 with nothing in it, and is
+/// on that track, as Music did that evening.
 public final class FakeRemoteService: @unchecked Sendable {
     private let lock = NSLock()
     private var opened = 0
@@ -54,6 +55,8 @@ public final class FakeRemoteService: @unchecked Sendable {
         public var goesOnTo: MusicsQueue.Track?
         /// What the question for what plays is answered with in place of it, when set.
         public var playsAnswersWith: (status: Int, body: Data)?
+        /// What it says when it is told to play a line of its list, when it is not to do it.
+        public var refusesToGoOnWith: Int?
     }
 
     public init() {}
@@ -100,6 +103,12 @@ public final class FakeRemoteService: @unchecked Sendable {
         case "/ctrl-int/1/playstatusupdate":
             guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
             return state.playsAnswersWith ?? (200, Self.plays(state.tracks.first { $0.place == 0 }))
+        case "/ctrl-int/1/playqueue-edit":
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
+            guard value("command") == "playnow", let places = Int(value("index")), places > 0 else { return (400, Data()) }
+            if let status = state.refusesToGoOnWith { return (status, Data()) }
+            state.tracks = state.tracks.filter { $0.place >= places }.map { ($0.place - places, $0.title, $0.artist, $0.album) }
+            return (204, Data())
         case "/ctrl-int/1/nowplayingartwork":
             guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
             defer { if let next = state.goesOnTo { state.tracks = [next] } }

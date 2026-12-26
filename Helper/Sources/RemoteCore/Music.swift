@@ -271,10 +271,6 @@ public protocol MusicControlling {
     /// Plays a playlist from one of its tracks: the one at `index`, counted from 1, when that is
     /// still the track `trackID`, and otherwise the first that is.
     func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws
-    /// Has Music show a track of a playlist in its window, selected, in the playlist: Music's
-    /// `reveal`. The track is the one at `index`, counted from 1, when that is still the track
-    /// `trackID`, and otherwise the first that is. Nothing that plays is touched.
-    func showPlaylistTrack(playlistID: String, trackID: String, index: Int) throws
     /// How many tracks Music has to play for a choice from the library: 1 for a track of the library
     /// or of a playlist, and for a playlist as many as it holds, which can be none. It is a question
     /// and changes nothing. Music answers it with its own error, "Can't get", when it no longer has

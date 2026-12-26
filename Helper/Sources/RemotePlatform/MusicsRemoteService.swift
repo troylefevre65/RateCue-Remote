@@ -33,20 +33,22 @@ public struct MusicRemoteKey: Codable, Equatable, Sendable {
     }
 }
 
-/// Music's own Remote service, asked for two things: what Music has lined up, and the picture of
-/// the track that plays.
+/// Music's own Remote service, asked for three things: what Music has lined up, the picture of the
+/// track that plays, and to go straight to a track of what is lined up.
 ///
 /// It is the service Apple's Remote app controls Music by. Apple has not published it, and what is
 /// known of it in public goes by the name DACP. Music's scripting has no queue, and the list in
 /// Music's window has to stand open to be read, so this is where the helper has the queue from.
 /// Music's scripting has a picture, which can be another track's: `PlayingPictureReading` has that.
+/// And it goes on by one track at a time: `LinedUpPlaying` has what this service does instead.
 ///
-/// Nothing is sent that changes anything. The helper asks what the service is, says which of
-/// Music's remotes it is, and asks for the list, or for what plays and its picture. It asks on the
-/// loopback of its own Mac, so no request of it is on the network.
+/// One request changes something, and it is sent for a track somebody chose at a remote. Otherwise
+/// the helper asks what the service is, says which of Music's remotes it is, and asks for the list,
+/// or for what plays and its picture. It asks on the loopback of its own Mac, so no request of it is
+/// on the network.
 ///
 /// Used from one queue.
-public final class MusicsRemoteService: UpNextReading, PlayingPictureReading {
+public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, LinedUpPlaying {
     /// How it reaches Music. The tests hand it a Music of their own.
     public struct Ways {
         /// Music's process, and nil when Music is not open.
@@ -102,6 +104,19 @@ public final class MusicsRemoteService: UpNextReading, PlayingPictureReading {
         case 200, 204, 404: return .none
         default: return .failed(answer.status)
         }
+    }
+
+    /// It is asked what plays, which it answers at once to a remote it knows.
+    public func canPlayFurtherOn() -> Bool {
+        (try? answered { "/ctrl-int/1/playstatusupdate?revision-number=0&session-id=\($0)" })?.status == 200
+    }
+
+    /// The request Apple's Remote sends when a line of Up Next is tapped, with the line's place. On
+    /// Dec 25, 2026 the Hi-Fi Mac's Music answered it 204 within 20 ms, with nothing in the answer,
+    /// and was on the track 0.3 to 0.6 seconds later.
+    public func play(furtherOnBy places: Int) throws -> Bool {
+        let answer = try answered { "/ctrl-int/1/playqueue-edit?command=playnow&index=\(places)&session-id=\($0)" }
+        return (200..<300).contains(answer.status)
     }
 
     /// Whether the service says that it plays `track`. In its answer, `cmst`, the title is `cann`

@@ -72,6 +72,21 @@ public protocol UpNextReading {
     func upNext() throws -> UpNext
 }
 
+/// What has Music go straight to a track further on in what it has lined up.
+///
+/// Music's scripting goes on by one track at a time, and plays a track of a playlist with nothing
+/// after it. Apple's Remote app plays any line of Up Next, and Music goes on from there. So this is
+/// Music's own Remote service again, and the one thing the helper has it do.
+public protocol LinedUpPlaying {
+    /// Whether Music takes that from the helper now. It is a question, and changes nothing.
+    func canPlayFurtherOn() -> Bool
+    /// Has Music play the track that stands `places` after the one that plays, 1 for the next one.
+    /// What comes after that track stays lined up behind it. True when Music says that it takes it,
+    /// and false when it says that it does not. It throws an `UpNextFailure` where there is no way
+    /// to Music, or Music says nothing: `noAnswer`, after which it may have taken it all the same.
+    func play(furtherOnBy places: Int) throws -> Bool
+}
+
 /// What makes the helper one of Music's remotes. Music tells what it plays next to those alone. It
 /// lists the helper, and somebody at the Mac types the helper's passcode there.
 public protocol MusicPairing: AnyObject {
