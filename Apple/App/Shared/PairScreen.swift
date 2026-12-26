@@ -43,8 +43,8 @@ struct PairScreen: View {
         .onDisappear { flow.cancel() }
         .onChange(of: flow.stage) {
             if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } }
-            // A code is good for one try, so the field is empty for the next.
-            if $0 == .working { code = "" }
+            // A code that was taken is used up. One that was not may have a digit mistyped, which is corrected alone.
+            if case .comparing = $0 { code = "" }
         }
         // A pairing left half made is not finished behind the listener's back.
         .onChange(of: phase) { if $0 == .background { flow.hidden() } }
@@ -166,11 +166,14 @@ struct PairScreen: View {
         }
     }
 
+    /// What is asked or said in the middle of the screen. Where it is higher than the screen, on a phone on its side or with large
+    /// letters, it can be moved, and none of it is cut.
     private func message(@ViewBuilder _ content: () -> some View) -> some View {
         #if os(tvOS)
         VStack(spacing: 32, content: content).padding(24).frame(maxWidth: 900)
         #else
-        VStack(spacing: 18, content: content).padding(24).frame(maxWidth: 480)
+        let content = VStack(spacing: 18, content: content).padding(24).frame(maxWidth: 480)
+        return GeometryReader { room in ScrollView { content.frame(maxWidth: .infinity, minHeight: room.size.height) } }
         #endif
     }
 }
