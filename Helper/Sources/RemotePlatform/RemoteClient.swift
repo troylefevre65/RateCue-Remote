@@ -31,8 +31,30 @@ public final class RemoteClient {
         case anyToBeCompared
     }
 
+    /// When a connection that macOS did not open is opened once more, and how often.
+    ///
+    /// macOS can refuse a connection for want of a port to go out from, "Address already in use",
+    /// when many were opened and closed on the Mac just before. That is no helper that is gone, and
+    /// the next try is given another port. On Dec 25, 2026 it failed a run of the helper's check at
+    /// the development Mac, and two at the Hi-Fi Mac, by ten tests and by four, as often as macOS
+    /// had refused. A connection that waits for any other reason, as for a helper that does not
+    /// listen, is ended at once, as it always was: a command at the Mac is to say so without delay.
+    struct Again {
+        /// How often one connection is opened again.
+        var most = 3
+        /// How long after the refusal, in seconds.
+        var after = 0.05
+        var when: (NWError) -> Bool = { if case .posix(.EADDRINUSE) = $0 { true } else { false } }
+    }
+
     private let connection: NWConnection
-    private let queue = DispatchQueue(label: "org.ratecue.remote.client")
+    /// The connection's own queue. What is said to be on the queue is owned by it.
+    let queue = DispatchQueue(label: "org.ratecue.remote.client")
+    private let again: Again
+    /// How often it was opened again. On the queue.
+    private var opened = 0
+    /// What opens it again. The tests replace it, since they cannot have macOS refuse. On the queue.
+    var openAgain: (() -> Void)?
     private let condition = NSCondition()
     private var inbox: [[String: Any]] = []
     private var closed = false
@@ -67,7 +89,12 @@ public final class RemoteClient {
     ///
     /// The address is handed to the system as a `wss://` link: its WebSocket client makes no
     /// handshake for a bare host and port.
-    public init(host: String = "127.0.0.1", port: UInt16, trust: Trust, protocols: [String] = [Wire.subprotocol], origin: String? = nil) {
+    public convenience init(host: String = "127.0.0.1", port: UInt16, trust: Trust, protocols: [String] = [Wire.subprotocol], origin: String? = nil) {
+        self.init(host: host, port: port, trust: trust, protocols: protocols, origin: origin, again: Again())
+    }
+
+    init(host: String, port: UInt16, trust: Trust, protocols: [String], origin: String?, again: Again) {
+        self.again = again
         var components = URLComponents()
         components.scheme = "wss"
         components.host = host
@@ -111,7 +138,8 @@ public final class RemoteClient {
             // Reading starts once the handshakes are done. Asked for earlier, the connection answers
             // at once with nothing, which is not the helper going away.
             case .ready: self?.receive()
-            case .failed, .cancelled, .waiting: self?.markClosed()
+            case let .waiting(error): self?.waited(error)
+            case .failed, .cancelled: self?.markClosed()
             default: break
             }
         }
@@ -189,6 +217,17 @@ public final class RemoteClient {
         condition.lock()
         defer { condition.unlock() }
         return closed
+    }
+
+    /// The connection waits, which it does when macOS could not open it. It is opened again where
+    /// `again` says so, and is closed otherwise. On the queue.
+    func waited(_ error: NWError) {
+        guard again.when(error), opened < again.most else { return markClosed() }
+        opened += 1
+        queue.asyncAfter(deadline: .now() + again.after) { [weak self] in
+            guard let self else { return }
+            if let openAgain = self.openAgain { openAgain() } else { self.connection.restart() }
+        }
     }
 
     private func markClosed() {

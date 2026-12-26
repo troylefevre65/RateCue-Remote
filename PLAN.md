@@ -241,6 +241,12 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Music's volume at 0 and the state it does not come out of, against the real Music.**
 - **Hours, and Music playing.** The longest run was 20 minutes, with Music stopped. While Music plays the helper asks it a question a second, and that has not been run for longer than a few seconds at a time since M1's 45.
 
+**The helper's check, on Dec 25: a connection that macOS refused for want of a port is opened again.** The check failed by chance now and then, and a second run passed: at the development Mac in a run of everything at once that afternoon, and at the Hi-Fi Mac twice that evening, by ten tests and by four. macOS had refused as many connections as tests failed, with "Address already in use": many are opened and closed on one Mac in those seconds, and for a moment macOS has no port for one to go out from. The helper's client took a connection that waits for one that is closed, as it does for a helper that does not listen. The Hi-Fi Mac's session found it in macOS's log and proposed the mend.
+
+- **The client opens such a connection again,** 0.05 seconds later and three times at most, for that reason alone. `remotectl`, the helper's own commands and the tests are that client. A helper that does not listen is said at once, as before.
+- **Checked:** a test tells the client that macOS refused, since no test can have macOS do it, and one sees that a helper that does not listen is said within seconds. With the rule taken out the first fails. By hand, in a copy: a connection that waited for a helper that did not listen yet reached it 0.06 seconds after it began to, when it was opened again, and did not without that.
+- **Not seen:** macOS refusing a connection of the changed client. It does so rarely, so that is seen when a run of the check no longer fails by it.
+
 ### M4. The Hi-Fi
 
 The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.
