@@ -95,12 +95,13 @@ enum RemoteCtl {
                                              Play a catalog album, or one track of it.
           direct pause | stop | next | back | repeat <off|one|all>
                                              Send Music the one command, or set its repeat.
-          direct library <list> [--count] | direct playlist <id> [--count]
-                                             Read the library, or a playlist, from Music as the
-                                             helper does, and say how many tracks Music passes
-                                             over and, for a playlist, at which places. The library
-                                             takes the options `library` takes. With --count only
-                                             the counts are printed, and no title. Nothing is played.
+          direct library <list> [--count] | direct playlists [--count] | direct playlist <id> [--count]
+                                             Read the library, the list of playlists or a playlist
+                                             from Music as the helper does, with the time it took,
+                                             and say how many tracks Music passes over and, for a
+                                             playlist, at which places. The library takes the
+                                             options `library` takes. With --count only the counts
+                                             are printed, and no title. Nothing is played.
           direct look track <id> | direct look playlist <id> [<track id>]
                                              Ask Music what the helper asks before it stops Music
                                              for a choice: how many tracks there are to play.

@@ -25,6 +25,7 @@ enum Direct {
             let counts = try MusicApp().libraryCounts()
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
         case "library": try library(&arguments)
+        case "playlists": try playlists(&arguments)
         case "playlist": try playlist(&arguments)
         case "choose-playlist": try choosePlaylist(&arguments, country: country)
         case "look": try look(arguments)
@@ -190,6 +191,17 @@ enum Direct {
         if !countOnly { for item in found.items { print(RemoteCtl.line(for: item.json)) } }
         print("\(found.items.count) of \(found.total) \(list.rawValue). \(tracks.count) tracks read from Music in \(String(format: "%.2f", took)) s. Revision \(index.revision).")
         print(passedOverLine(tracks.map(\.passedOver)))
+    }
+
+    /// Reads the list of the listener's playlists from Music, as the helper does for a handset.
+    /// Nothing is played. With --count they are counted and not printed.
+    static func playlists(_ arguments: inout [String]) throws {
+        let countOnly = RemoteCtl.flag("--count", in: &arguments)
+        let began = ProcessInfo.processInfo.systemUptime
+        let playlists = try MusicApp().userPlaylists()
+        let took = ProcessInfo.processInfo.systemUptime - began
+        if !countOnly { for playlist in playlists { print(RemoteCtl.line(for: ResultItem(playlist: playlist).json)) } }
+        print("\(playlists.count) playlists, \(playlists.filter(\.takesTracks).count) of them filled by hand, read from Music in \(String(format: "%.2f", took)) s.")
     }
 
     /// Reads one of the listener's playlists from Music and lists its tracks. Nothing is played.

@@ -1597,6 +1597,13 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **A name that begins with a letter such as Ł or Ø stands under L or O.** It was in the right place, and its letter was "#", which so came between two letters down the edge of the list. The development Mac's session found this as it read the change.
 - **Checked:** the helper's 457 tests, six of them new and one gone with the old search. With each of eleven rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
 
+**The list of playlists is read a column at a time as well,** since the same evening. Music took 1.35 seconds over the 12 playlists at the Hi-Fi Mac, asked for each value of each of them, and a tap of the listener's waits behind that. It is why the apps' start page asks for them no sooner than five seconds after the hello. Asked for the names of all in one question, for their kinds in another and so on, Music takes 0.27 seconds, and the list is the same. Of these, 0.2 go to the numbers of tracks, which Music gives for one playlist at a time alone.
+
+- **Playlists that change while they are read are read once more.** Where they go on changing, or Music does not give a column, each is asked by itself as before. Both were tried at that Mac, with copies of the script made to meet it.
+- **The five seconds can go** once a helper with this is released. They are the apps' to change, with their example in `Protocol/rules/start-page.json`.
+- **`remotectl direct playlists`** is new, and says how long Music took over them.
+- **Not seen:** many playlists, or folders of them. By what a question takes, 200 playlists would now take 3.4 seconds and took some 20 before.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.
