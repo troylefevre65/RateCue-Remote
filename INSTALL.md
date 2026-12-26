@@ -70,7 +70,7 @@ It puts the app in `~/Applications` and a launch agent in `~/Library/LaunchAgent
 
 - **Has the helper look at Music,** which is what makes macOS ask whether the helper may control it. It opens Music, behind what is in front, when Music is not open.
 - **Opens System Settings where the access to Music's window is given,** which Play Next takes, lists the steps, and looks for the access to come. macOS puts no question for this one, whatever a program does: [Music's window, for Play Next](#musics-window-for-play-next) has that.
-- **Makes the helper one of Music's remotes,** which Up Next takes. Where Music does not know the helper yet, it brings Music to the front, shows a passcode on the screen, and waits for somebody to type it in Music. This is done once. With `--no-up-next` it is left out: [Music's remotes, for Up Next](#musics-remotes-for-up-next) has it.
+- **Makes the helper one of Music's remotes,** which Up Next takes. Where Music does not know the helper yet, it brings Music to the front, shows a passcode on the screen with what to do, and waits for somebody to type it in Music and to click the OK that Music then shows. This is done once. With `--no-up-next` it is left out: [Music's remotes, for Up Next](#musics-remotes-for-up-next) has it.
 - **Turns Apple Music's Home on,** and waits for macOS's answer if it asks. With `--no-home` Home is left as it is: [Apple Music, for Home](#apple-music-for-home) has what goes to Apple with it.
 - **Asks Apple for Home once,** when Home is on and macOS lets the helper use Apple Music, and says what Apple answered: how many sections came, or why none did. A refusal by Apple is among what is left, though it is not mended at this Mac.
 - **Says how many remotes are paired and connected.** It does not look at whether a remote on the network reaches the helper, and says so: a connected remote is what shows it.
@@ -135,14 +135,21 @@ helper up-next           # does Music tell the helper what it plays next? It cha
 helper up-next --pair    # make the helper one of Music's remotes
 ```
 
-With `--pair`, Music comes to the front and a note on the screen has a passcode of four digits. In Music, select **RateCue Remote** below **Devices** in the sidebar, and type the passcode. The note goes away then, and the command says that Music has taken the helper. It waits five minutes for it, or as long as `--wait` says. With `--no-open` it prints the passcode only.
+With `--pair`, Music comes to the front and a note on the screen has a passcode of four digits, with what to do:
+
+1. In Music, select **RateCue Remote** below **Devices** in the sidebar, and type the passcode. Type nothing after the four digits.
+2. Music then says "Your Remote is now able to control Music." **Click OK there with the mouse.**
+
+**Do not press Return or Enter for that OK.** Music 1.7.3 quits unexpectedly when it is pressed with a key. That is a fault of Music's own, met twice on Dec 25, 2026, and [the plan](PLAN.md#up-next) has what was read of it. Music keeps what it had stored: opened again, it knows the helper, and nothing has to be typed again. The command says so when it finds that Music has quit, and opens it again.
+
+The command says that Music has taken the helper, and the note stays ten seconds longer. It waits five minutes for the passcode, or as long as `--wait` says. With `--no-open` it prints the passcode and the same words, and opens nothing.
 
 - **It is done once.** The key Music knows the helper by from then on is in `music-remote.json`, in [its folder](#what-it-opens-and-what-it-keeps). Keep that file as you would a password: with it a program on your home network could control this Music.
 - **Nothing goes over the network for it.** The helper makes itself known to this Mac alone, and asks Music on the Mac's own loopback.
 - **It reads the list and changes nothing in it.** Taking a track out, or moving one, is done in Music.
 - **To take it back,** Music has **Forget All Remotes** in its Advanced settings, by [Apple's guide](https://support.apple.com/guide/music/set-up-the-itunes-remote-app-mus4cd95db32/mac). It forgets every remote, Apple's Remote app among them.
 
-When this was written it had run against stand-ins for Music alone: [the plan](PLAN.md#up-next) has what was seen since.
+It was run with Music itself on Dec 25, 2026, at two Macs: [the plan](PLAN.md#up-next) has what was seen.
 
 ### Apple Music, for Home
 
@@ -270,6 +277,7 @@ sh Packaging/uninstall.sh --forget-everything   # removes them too
 - **A track of a playlist plays, and Music stops after it:** that is how Music takes its command for a track of a playlist. The playlist's first track plays the playlist on, and so does the playlist chosen whole. [The protocol](PROTOCOL.md#what-plays-from-these-lists) has what plays from each list.
 - **A playlist goes past some of its tracks:** Music does not play a track whose tick is off in the library, or one it has no file for. `remotectl direct playlist <id> --count`, on this Mac, says how many there are and at which places, with no title, and plays nothing.
 - **The remote says Music has no file for that track:** Music holds the track as a file and the file is gone. Nothing was sent to Music, and what was playing goes on.
+- **Music quit just after the passcode for Up Next was typed:** its OK was pressed with Return or Enter, which Music 1.7.3 does not survive. Open Music again. It knows the helper, and nothing has to be typed again: [Music's remotes, for Up Next](#musics-remotes-for-up-next) has it.
 - **The remote says Music is showing a message on the Mac's screen:** Music has put up an alert of its own, and plays nothing until it is answered at the Mac. The helper sends it nothing that plays meanwhile, because Music keeps what it is sent and acts on all of it when the alert closes. Seen once, on Dec 24, 2026: Music was sent three choices behind such an alert and played none, and when the alert was closed nearly two hours later it acted on all of them at once and began to play. What the alert said was not seen, and the helper does not read it. `remotectl direct alert`, on this Mac, says whether the helper sees one, and asks Music nothing.
 - **A choice is taken and nothing plays, with Music open,** through a helper released before that check, which is every one up to `helper-0.2.0-9216039`: look at the Mac's screen for an alert in Music.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
