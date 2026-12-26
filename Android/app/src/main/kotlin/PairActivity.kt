@@ -236,6 +236,7 @@ class PairActivity : Activity(), Controller.Watcher {
         super.onStart()
         controller.watch(this)
         controller.shown()
+        controller.helpersListed(true)
         changed()
         if (looking && scanner == null) scan()
     }
@@ -249,6 +250,7 @@ class PairActivity : Activity(), Controller.Watcher {
             show(choose)
         }
         controller.unwatch(this)
+        controller.helpersListed(false)
         controller.hidden()
     }
 

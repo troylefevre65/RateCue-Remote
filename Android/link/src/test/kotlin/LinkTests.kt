@@ -2806,4 +2806,53 @@ class LinkTests {
         notTheHelper.initCause(java.security.cert.CertificateException(HelperTrust.NOT_THE_HELPER))
         assertEquals(HelperLine.NOT_THE_PAIRED_HELPER, HelperLine.words(notTheHelper, null))
     }
+
+    @Test
+    fun aTryThatNeverLeftTheDeviceIsKnownByTheSystemsWords() {
+        // As an Android whose routes are gone has it, with the library's own words around it.
+        val inside = java.net.ConnectException("failed to connect to /192.168.7.20 (port 47826) after 4000ms: connect failed: ENETUNREACH (Network is unreachable)")
+        val around = java.net.ConnectException("Failed to connect to /192.168.7.20:47826").apply { initCause(inside) }
+        assertTrue(HelperLine.staysHere(around))
+        assertTrue(HelperLine.staysHere(java.net.SocketException("Network is unreachable: connect")))
+        assertFalse(HelperLine.staysHere(java.net.ConnectException("Connection refused")))
+        assertFalse(HelperLine.staysHere(java.net.SocketTimeoutException()))
+        // Here it did leave, and nobody was there to take it.
+        assertFalse(HelperLine.staysHere(java.net.NoRouteToHostException("connect failed: EHOSTUNREACH (No route to host)")))
+    }
+
+    /** One try on a line of its own: what it says when it is closed, and what it was told of who was reached. */
+    private fun tried(to: Endpoint, better: String?): kotlin.Pair<String?, List<Boolean>> {
+        val timer = SerialTimer()
+        val told = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val line = HelperLine({ to }, timer::run, { stayed -> better.also { told.add(stayed) } })
+        try {
+            val closed = ArrayBlockingQueue<String>(1)
+            timer.run {
+                line.open(object : org.ratecue.remote.core.Line.Events {
+                    override fun opened() = fail("Nobody was to be reached.")
+
+                    override fun text(text: String) = Unit
+
+                    override fun closed(why: String?) {
+                        closed.put(why.orEmpty())
+                    }
+                })
+            }
+            return (closed.poll(10, TimeUnit.SECONDS) ?: fail("The try never ended.")) to told
+        } finally {
+            timer.ask { line.shutDown() }
+            timer.shutDown()
+        }
+    }
+
+    @Test
+    fun whatIsKnownOfThisDevicesNetworkIsSaidWhereNobodyIsReachedAndNowhereElse() {
+        val helper = helper()
+        val nobody = java.net.ServerSocket(0).use { Endpoint("127.0.0.1", it.localPort, helper.fingerprint) }
+        assertEquals("Not on Wi-Fi." to listOf(false), tried(nobody, "Not on Wi-Fi."))
+        assertEquals(HelperLine.CANNOT_BE_REACHED to listOf(false), tried(nobody, null))
+        // Where somebody answers the network does what it should, and it is said who that was not.
+        val another = StandInHelper.newIdentity().let { helper(it).fingerprint }
+        assertEquals(HelperLine.NOT_THE_PAIRED_HELPER to listOf(false), tried(endpoint(helper, another), "Not on Wi-Fi."))
+    }
 }

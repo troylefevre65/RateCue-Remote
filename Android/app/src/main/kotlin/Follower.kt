@@ -8,11 +8,10 @@ import android.os.Handler
 
 /**
  * Follows what a helper advertises, on Android 14 and later: Android then tells of its address, and
- * by itself of another one when it has another. An older Android gives the address once, when it is
- * asked for.
+ * by itself of another one when it has another.
  *
- * It is a class of its own so that an older Android, where [Finder] makes none, never comes to what
- * it does not have. Everything here runs on the main thread, and what it tells is told there.
+ * It is a class of its own so that an older Android, where no [NsdFinder] is made, never comes to
+ * what it does not have. Everything here runs on the main thread, and what it tells is told there.
  */
 @SuppressLint("NewApi")
 class Follower(
