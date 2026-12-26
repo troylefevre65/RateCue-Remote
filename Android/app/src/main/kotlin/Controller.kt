@@ -333,6 +333,13 @@ class Controller(private val context: Context) : Session.Listener {
     /** True while a search is on its way, or waits to be sent. */
     val searching: Boolean get() = finding.searching
 
+    /**
+     * True while the app makes its first try for a connection, as it does for a moment after its
+     * start. What could not be asked for meanwhile has not failed yet: [resume] asks for it again
+     * as soon as there is one.
+     */
+    val connecting: Boolean get() = (link as? Link.Looking)?.failures == 0
+
     /** Where the library screen's lists were left. One that is come back to is where it was, also after a look at Now Playing. */
     val spots = Spots()
 
@@ -491,6 +498,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** How many of the screens that choose what to play are on show. Nothing is searched for behind Now Playing. */
     private var choosing = 0
+
+    /** True once the library has been on show since the app's process began. What is in front there is the listener's from then on. */
+    private var begun = false
 
     /**
      * True in a build made for trying the app out. Such a build says in the phone's own log what it
@@ -836,8 +846,23 @@ class Controller(private val context: Context) : Session.Listener {
 
     // MARK: Choosing what to play
 
+    /**
+     * Has the library go on with what it had in front: which list, what Apple Music is searched
+     * for, and the words. Android ends the process of an app that was left for a while, and keeps
+     * what the app's screens gave it to keep. In a process that has gone on, all of that is here
+     * already, and what a screen kept may be older: an album that was opened over the library may
+     * have led to its artist since. Nothing is asked for yet. The screen that comes on show does that.
+     */
+    fun goOnWith(place: Place, kind: SearchKind, sought: String) {
+        if (begun || pairing == null) return
+        this.place = place
+        this.kind = kind
+        this.sought = sought
+    }
+
     /** The library screen has come on show. The playlists may have changed at the Mac, so they are asked for again. */
     fun libraryShown() {
+        begun = true
         choosing += 1
         if (place == Place.Playlists) wantPlaylists() else look(submitted = true)
     }
@@ -1609,7 +1634,7 @@ class Controller(private val context: Context) : Session.Listener {
     private fun resume() {
         if (choosing <= 0) return
         when {
-            place == Place.Playlists -> if (playlists == null) wantPlaylists()
+            place == Place.Playlists -> if (playlists == null || playlistsFailed) wantPlaylists()
             found == null && !searching -> look(submitted = true)
         }
         album?.let { if (it.listing == null) list(it) }

@@ -4,18 +4,20 @@
 # belongs on it: the connection, Now Playing, the start page, Apple Music searched for songs, for
 # albums and for artists, with an album and an artist opened, the library's lists with one opened,
 # the playlists with one opened, and Up Next. The songs that were found are moved, left and come
-# back to, and have to be where they were left.
+# back to, and have to be where they were left. The app is then ended while it is out of sight, as
+# Android does when it wants the room, and has to have the search still when it is opened again.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
 #   screen-check.ps1 -Target tablet       the tablet on USB
 #
 # IT PLAYS NOTHING, AND CHANGES NOTHING at the helper's Mac. In a list it taps only a line that
-# opens, and on Now Playing only the way to the library, the way to Settings and Up Next.
+# opens, in an album only the way to its artist, and on Now Playing only the way to the library,
+# the way to Settings and Up Next.
 #
 # It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
 # other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
-# device of the owner's either runs at the owner's word: it has the device for a minute or two.
+# device of the owner's either runs at the owner's word: it has the device for two minutes or three.
 #
 # No name of a track, an album, an artist or a playlist is written to the results, nor the name of
 # the Mac: a name is compared where it is read and then let go.
@@ -24,16 +26,17 @@ param(
     [string]$Serial = "emulator-5554",
     # Where the results are written, and with -Shots the pictures.
     [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-screen-check"),
-    # Which checks to run, by the names in $checks below. All of them when none is given, but for "asked" and "turned", which -Turn adds.
+    # Which checks to run, by the names in $checks below. All of them when none is given, but for "asked", "more" and "turned", which -Turn adds.
     [string[]]$Only = @(),
     # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
     [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
     # The word artists are searched for. The same word when none is given, and on an emulator a word
     # that is in a name the stand-in has.
     [ValidatePattern("^[a-z]{0,20}$")][string]$Artist = "",
-    # Turns the screen by a quarter and back while a playlist is open, and on an emulator also while
-    # the app asks how to play a song. For that the device's own setting of how its screen turns is
-    # changed for some seconds, and then put back as it was.
+    # Turns the screen by a quarter and back while a playlist is open, while an album is open that
+    # then leads to its artist, and on an emulator also while the app asks how to play a song. For
+    # that the device's own setting of how its screen turns is changed for some seconds, and then
+    # put back as it was.
     [switch]$Turn,
     # Leaves the app as it is found, with no fresh start.
     [switch]$NoRestart,
@@ -43,10 +46,11 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "left-at", "asked", "albums", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
-$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; typed = $false; turn = $null; stopped = $null; shots = 0 }
+# What "sought" has is the word this run left in the search field, and nothing while the field is empty.
+$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0 }
 
 # ---- what this run reads -------------------------------------------------------------------
 
@@ -163,10 +167,10 @@ function Open-Library {
 function Open-Place([string]$id) { Open-Library; Send-Tap (Get-TopBox $id) "any" 0.6 }
 
 function Search-For([string]$word) {
-    if ($state.typed) { Clear-Search }
+    if ($state.sought) { Clear-Search }
     Send-Tap (Get-TopBox "search") "any" 0.6
     Assert-Safe "any"
-    $state.typed = $true
+    $state.sought = $word
     Sh "input text $word" | Out-Null
     # Enter sends the search at once, and the app puts its keyboard away.
     Sh "input keyevent KEYCODE_ENTER" | Out-Null
@@ -178,7 +182,15 @@ function Search-For([string]$word) {
 function Clear-Search {
     $clear = Find-View (Get-Views) "search_clear"
     if ($clear) { Send-Tap $clear "any" 0.6; Hide-Keyboard }
-    $state.typed = $false
+    $state.sought = ""
+}
+
+# The search as the library has it in front: its list, the word in the field, and the kind that is chosen. The last two are nothing where they cannot be read.
+function Read-Search([double]$seconds = 20) {
+    for ($i = 0; $i -lt 8 -and -not (Find-View (Get-Views) "places"); $i++) { Start-Sleep -Milliseconds 400 }
+    $list = Wait-List $seconds
+    $kind = foreach ($one in "kind_songs", "kind_albums", "kind_artists") { $node = Find-Id $list.Xml $one; if ($node -and $node.checked -eq "true") { $one } }
+    [pscustomobject]@{ List = $list; Word = "$(Get-Words $list.Xml 'search')".Trim(); Kind = "$kind" }
 }
 
 function Save-Shot([string]$name) {
@@ -260,7 +272,11 @@ function Read-Page {
 
 # ---- the run -------------------------------------------------------------------------------
 
-function Get-AppProcess { if (((Sh "pidof $app || ps | grep $app") -join " ") -match "(\d+)") { $Matches[1] } }
+# The number of the app's process, or nothing while it has none. An older Android lists all of them for "ps", and a newer one for "ps -A".
+# Android's "pidof" is not asked: that of Android 6 lists every process there is, whatever name it is given.
+function Get-AppProcess {
+    foreach ($line in @(Sh "(ps; ps -A) 2>/dev/null | grep $app")) { if ($line -match "^\S+\s+(\d+)\s.*\s$([regex]::Escape($app))\s*$") { return $Matches[1] } }
+}
 
 # How many of the app's own lines an Android log has since the run began. Android writes down there that an app ended by a fault or hung, for a released app too.
 function Measure-Log([string]$log, [string]$line) {
@@ -269,6 +285,7 @@ function Measure-Log([string]$log, [string]$line) {
 
 $turns = if ($Only.Count -gt 0) { $Only -contains "turned" } else { [bool]$Turn }
 $asks = if ($Only.Count -gt 0) { $Only -contains "asked" } else { $Turn -and -not $real }
+$leads = if ($Only.Count -gt 0) { $Only -contains "more" } else { [bool]$Turn }
 $started = Get-Date
 try {
     Assert-There
@@ -328,10 +345,11 @@ try {
     }
 
     # 4. Apple Music searched, which is what the app is for most of all.
-    if ((Wanted "songs") -or (Wanted "left-at") -or $asks -or (Wanted "albums") -or (Wanted "artists")) {
+    $finds = (Wanted "songs") -or (Wanted "left-at") -or (Wanted "ended") -or $asks -or (Wanted "albums") -or $leads
+    if ($finds -or (Wanted "artists")) {
         Open-Place "place_apple_music"
         Send-Tap (Get-TopBox "kind_songs") "any" 0.4
-        if ((Wanted "songs") -or (Wanted "left-at") -or $asks -or (Wanted "albums")) {
+        if ($finds) {
             Search-For $Search
             $list = Wait-List 25
             Save-Shot "songs"
@@ -368,6 +386,33 @@ try {
                     else { Add-Result "left-at" "PASS" "the songs were moved, and were where they were left after $after" }
                 }
             }
+            # Android ends an app that is out of sight when it wants the room for another. Whoever comes back is to find the search as it was left.
+            if (Wanted "ended") {
+                $same = (Get-AppProcess) -eq $state.process
+                Assert-Safe "any"
+                Sh "input keyevent KEYCODE_HOME" | Out-Null
+                Set-Mine
+                # It can be ended this way only once it is out of sight, which takes it a moment.
+                for ($i = 0; $i -lt 8 -and (Get-AppProcess); $i++) { Start-Sleep -Milliseconds 500; Sh "am kill $app" | Out-Null; Start-Sleep -Milliseconds 300 }
+                $kept = Get-AppProcess
+                Assert-Safe $null
+                Start-App
+                for ($i = 0; $i -lt 10 -and -not (Find-View (Get-Views) "places"); $i++) { Start-Sleep -Milliseconds 400 }
+                if ($kept) { Add-Result "ended" "SKIP" "the device did not end the app while it was out of sight, so there was nothing to come back from" }
+                else {
+                    if ($same) { $state.process = Get-AppProcess }
+                    $state.ended = $true
+                    Open-Library
+                    Wait-Lines
+                    $seen = Read-Search 1
+                    Save-Shot "ended"
+                    # The start page has titles over its lines, and a search has none.
+                    $songs = if (@($seen.List.Views | Where-Object { $_.Id -eq "section_title" -and $_.Shown }).Count -eq 0) { @($seen.List.Lines | Where-Object { -not $_.Opens }).Count } else { 0 }
+                    $read = [bool]$seen.List.Xml
+                    if ($songs -gt 0 -and (-not $read -or ($seen.Word -eq $Search -and $seen.Kind -eq "kind_songs"))) { Add-Result "ended" "PASS" "the app was ended while it was out of sight, and opened again it had $(if ($read) { 'the word, and ' })$(Get-Count $songs 'song') found for it" }
+                    else { Add-Result "ended" "FAIL" "the app was ended while it was out of sight, and opened again it did not have the search for songs any longer$(Get-Said $seen.List)" }
+                }
+            }
             # What the app asks over its screen is asked still when the device was turned. A tap beside the mark at a song's end would play the song, so this is for an emulator alone.
             if ($asks) {
                 if ($real) { Add-Result "asked" "SKIP" "it is tried on an emulator only, since a tap beside the mark at a song's end plays the song" }
@@ -402,11 +447,42 @@ try {
                     Test-Page "albums" "a search for `"$Search`" brought $(Get-Count $albums 'album') to the first screen" $page $(if ($page) { Close-Page } else { $true })
                 }
             }
+            # "More by this artist" leads from an album to its artist, also where the device was turned while the album was open.
+            if ($leads) {
+                Send-Tap (Get-TopBox "kind_albums") "any" 0.4
+                $page = Open-One (Wait-List 25) "album_title"
+                $by = if ($page) { "$(Get-Words $page.List.Xml 'album_artist')".Trim() }
+                $wide = Test-Wide
+                if (-not $page) { Add-Result "more" "FAIL" "a search for `"$Search`" brought no album that opened" }
+                elseif (-not $by) { Add-Result "more" "SKIP" "the album that was opened names no artist that can be read" }
+                elseif (-not (Set-Wide (-not $wide))) { Add-Result "more" "SKIP" "the device did not turn its screen" }
+                else {
+                    $way = Get-Box (Find-Id (Read-Screen) "more")
+                    if (-not $way) { Add-Result "more" "SKIP" "with the device turned, the way to more by the artist is not in sight" }
+                    else {
+                        Send-Tap $way "any" 1
+                        # The field has the artist's name now, which is not kept.
+                        $state.sought = "?"
+                        $page = $null
+                        $seen = Read-Search
+                        Save-Shot "more"
+                        $back = if (Set-Wide $wide) { Read-Search }
+                        # A helper that finds no artists is asked for the albums that have the name.
+                        $led, $stays = $seen, $back | ForEach-Object { [bool]($_ -and $_.Word -eq $by -and $_.Kind -in "kind_artists", "kind_albums") }
+                        if ($led -and $stays) { Add-Result "more" "PASS" "an album was open, the device was turned, and `"More by this artist`" led to the album's artist, who was there still with the device turned back" }
+                        elseif ($led) { Add-Result "more" "FAIL" "`"More by this artist`" led to the album's artist, who was not there any longer with the device turned back" }
+                        else { Add-Result "more" "FAIL" "an album was open, the device was turned, and `"More by this artist`" did not lead to the album's artist$(Get-Said $seen.List)" }
+                    }
+                }
+                Restore-Turn
+                Start-Sleep -Seconds 1
+                if ($page) { Close-Page | Out-Null }
+            }
         }
         if (Wanted "artists") {
             $word = if ($Artist) { $Artist } elseif ($real) { $Search } else { "miles" }
             Send-Tap (Get-TopBox "kind_artists") "any" 0.4
-            if (-not $state.typed -or $word -ne $Search) { Search-For $word }
+            if ($state.sought -ne $word) { Search-For $word }
             $list = Wait-List 25
             Save-Shot "artists"
             $artists = @($list.Lines | Where-Object { $_.Opens }).Count
@@ -527,8 +603,8 @@ try {
             $fell = Measure-Log "crash" "Process: "
             $hung = Measure-Log "events" "am_anr"
             if ($fell -gt 0 -or $hung -gt 0) { Add-Result "crashes" "FAIL" "since the run began the app ended by a fault $fell times and hung $hung times" }
-            elseif ((Get-AppProcess) -ne $state.process) { Add-Result "crashes" "FAIL" "the app is not the process any longer that it was as the run began, and Android says of no fault" }
-            else { Add-Result "crashes" "PASS" "the app ran on from the start to the end, with no fault and no hang" }
+            elseif ((Get-AppProcess) -ne $state.process) { Add-Result "crashes" "FAIL" "the app is another process than it was, which this run did not bring about, and Android says of no fault" }
+            else { Add-Result "crashes" "PASS" "the app ran on from the start to the end$(if ($state.ended) { ', but for the one time that this run ended it' }), with no fault and no hang" }
         }
     } catch { Write-Host "      whether the app ended could not be read: $($_.Exception.Message)" }
     # Left as a listener would want it found: held as before, with Now Playing in front and nothing in the search field.
@@ -536,7 +612,7 @@ try {
     try {
         if ($state.stopped -notmatch "somebody") {
             if (Get-Front) {
-                if ($state.typed) { Clear-Search }
+                if ($state.sought) { Clear-Search }
                 Show-NowPlaying
             }
             if (($SleepAfter -or -not $state.wasAwake) -and -not ($real -and (Test-Finger))) { Sh "input keyevent KEYCODE_SLEEP" | Out-Null }

@@ -60,6 +60,11 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
         pane?.save(outState)
     }
 
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        val views = { super.onRestoreInstanceState(savedInstanceState) }
+        pane?.putBack(views) ?: views()
+    }
+
     override fun onStart() {
         super.onStart()
         val pane = pane ?: return
@@ -217,7 +222,7 @@ class NowPlayingActivity : PaneActivity() {
 
 /** The library on a phone. */
 class LibraryActivity : PaneActivity() {
-    override fun pane(saved: Bundle?): Pane = LibraryPane(this, views(R.layout.library), this)
+    override fun pane(saved: Bundle?): Pane = LibraryPane(this, views(R.layout.library), this, saved = saved)
 
     /** Now Playing is to the right of the library, whichever way the listener goes there. */
     override fun finish() {
