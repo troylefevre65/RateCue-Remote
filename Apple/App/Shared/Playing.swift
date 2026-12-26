@@ -129,13 +129,18 @@ struct SettingMark: View {
     enum Which { case shuffle, repeats }
     let which: Which
     @EnvironmentObject private var controller: Controller
+    #if os(tvOS)
+    private static let press = "A click"
+    #else
+    private static let press = "A tap"
+    #endif
 
     var body: some View {
         Group {
             switch which {
             case .shuffle:
                 if let on = controller.state?.music.shuffle {
-                    mark("shuffle", on: on, spoken: on ? "Shuffle is on. A tap turns it off." : "Shuffle is off. A tap turns it on.") { controller.shuffle(!on) }
+                    mark("shuffle", on: on, spoken: on ? "Shuffle is on. \(Self.press) turns it off." : "Shuffle is off. \(Self.press) turns it on.") { controller.shuffle(!on) }
                 }
             case .repeats:
                 if let mode = controller.state?.music.repeats {
@@ -168,9 +173,9 @@ struct SettingMark: View {
 
     private func spoken(_ mode: MusicRepeat) -> String {
         switch mode {
-        case .off: "Repeat is off. A tap repeats everything."
-        case .all: "Everything repeats. A tap repeats the one track."
-        case .one: "The one track repeats. A tap turns repeat off."
+        case .off: "Repeat is off. \(Self.press) repeats everything."
+        case .all: "Everything repeats. \(Self.press) repeats the one track."
+        case .one: "The one track repeats. \(Self.press) turns repeat off."
         }
     }
 }

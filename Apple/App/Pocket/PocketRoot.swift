@@ -45,7 +45,7 @@ struct RootView: View {
                     .frame(width: places.library.width, height: places.library.height)
                     .offset(x: places.library.minX, y: places.library.minY)
                     .opacity(beside || !playing ? 1 : 0)
-                    .accessibilityHidden(!beside && playing)
+                    .heard(beside || !playing)
                     // VoiceOver goes through the line over the two, the library and Now Playing one after the other, as they are looked at.
                     .accessibilitySortPriority(1)
                 NowPlayingScreen(
@@ -55,7 +55,7 @@ struct RootView: View {
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
                 .opacity(beside || playing ? 1 : 0)
-                .accessibilityHidden(!beside && !playing)
+                .heard(beside || playing)
                 if let line = places.line {
                     HStack {
                         Color.clear.frame(width: 44, height: 44)

@@ -212,6 +212,22 @@ enum Aloud {
         UIAccessibility.post(notification: .announcement, argument: said)
     }
 
+    /// Has it say words that have stood for a moment. A choice is asked for, starts and plays within half a second, and each step
+    /// would be read out to its end before the next. So of steps that come at once only the last is said, and one that takes its time
+    /// is said as before. The words of one thing do not take the place of another's.
+    static func settle(_ words: String?, of thing: Thing) {
+        settling.removeValue(forKey: thing)?.cancel()
+        guard let words, isHeard else { return }
+        let next = DispatchWorkItem {
+            settling[thing] = nil
+            say(words)
+        }
+        settling[thing] = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: next)
+    }
+
+    enum Thing { case choice, link }
+
     /// Has it begin at the top of what has come, and then say what that is. What it was on has gone from under it. The words wait a
     /// moment, since going to the top cuts off what is being said, and they are left out once something else has come.
     static func begin(_ words: String? = nil) {
@@ -225,11 +241,16 @@ enum Aloud {
     }
 
     private static var waiting: DispatchWorkItem?
+    private static var settling: [Thing: DispatchWorkItem] = [:]
 }
 
 extension View {
     /// Has VoiceOver say words that came by themselves. Whoever cannot see them would come upon them by chance.
     func saysAloud(_ words: String?) -> some View { onChange(of: words) { Aloud.say($0) } }
+
+    /// VoiceOver goes past the whole of a screen while another lies over it. Each is a container of its own for that:
+    /// `accessibilityHidden(false)` on what is none brings out again everything that is hidden inside.
+    func heard(_ seen: Bool) -> some View { accessibilityElement(children: .contain).accessibilityHidden(!seen) }
 
     /// What the app says on any of its screens: what the helper would not do or has done, what is becoming of a choice, what a search
     /// found, the track that begins, and the connection where something is amiss with it.
@@ -243,11 +264,11 @@ private struct WhatCame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .saysAloud(controller.said)
-            .saysAloud(controller.progress.map { "\($0.title): \($0.words)" })
+            .onChange(of: controller.progress.map { "\($0.title): \($0.words)" }) { Aloud.settle($0, of: .choice) }
             .saysAloud(controller.finding.said)
             .onChange(of: controller.finding.query) { if $0 != nil { Aloud.say(controller.foundSaid) } }
             .onChange(of: controller.state.map(Says.playing)) { _ in Aloud.say(news.plays(controller.state, chosen: controller.progress?.title)) }
-            .onChange(of: controller.linkSaid) { Aloud.say(news.link(controller.link, $0)) }
+            .onChange(of: controller.linkSaid) { Aloud.settle(news.link(controller.link, $0), of: .link) }
     }
 }
 

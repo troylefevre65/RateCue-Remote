@@ -139,7 +139,7 @@ struct TelevisionPlaying: View {
                 LinkWords().font(.callout).lineLimit(3)
                 names
                 if let state = controller.state { format(state) }
-                TelevisionPosition().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
+                TelevisionPosition().opacity(track == nil ? 0 : 1)
                 controls
                 SaidLines()
             }
@@ -256,10 +256,12 @@ private struct TelevisionPosition: View {
                 .font(.caption.monospacedDigit())
                 .foregroundColor(Look.dim)
             }
-            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
+            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise, and would read
+            // the bar out where it is not shown.
             .accessibilityElement()
             .accessibilityLabel("Position in the track")
             .accessibilityValue(Says.position(controller.position, of: duration))
+            .accessibilityHidden(controller.state?.track == nil)
         }
     }
 }

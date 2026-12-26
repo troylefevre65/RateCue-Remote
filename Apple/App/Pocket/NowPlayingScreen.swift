@@ -190,7 +190,7 @@ struct NowPlayingScreen: View {
     /// What is said of the track, under its picture or beside it: the position, the format, the names, and what else there is to say.
     private func said(_ fit: Fit) -> some View {
         VStack(spacing: fit.gap) {
-            PositionBar().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
+            PositionBar().opacity(track == nil ? 0 : 1)
             VStack(spacing: 4) {
                 HStack {
                     SettingMark(which: .shuffle)
@@ -236,6 +236,7 @@ struct NowPlayingScreen: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityHidden(track == nil)
     }
 
     /// The track that comes after this one. A tap opens the list of what is queued, in the picture's place.
@@ -365,11 +366,13 @@ struct PositionBar: View {
                 .foregroundColor(Look.dim)
                 .barSize()
             }
-            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
+            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise, and would read
+            // the bar out where it is not shown.
             .accessibilityElement()
             .accessibilityLabel("Position in the track")
             .accessibilityValue(Says.position(controller.position, of: duration))
             .accessibilityAdjustableAction { controller.move(by: $0 == .increment ? 15 : -15) }
+            .accessibilityHidden(controller.state?.track == nil)
         }
     }
 
