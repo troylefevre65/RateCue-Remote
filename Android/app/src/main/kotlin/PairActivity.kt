@@ -67,12 +67,36 @@ class PairActivity : Activity(), Controller.Watcher {
      * lifted to a screen is often turned on its side on the way, which makes the screen anew.
      */
     private var looking = false
-    private var attempt: PairingAttempt? = null
-    private var line: HelperLine? = null
     private var shownHelpers: List<Sighting> = emptyList()
 
     /** The helper the person tapped, by its name. Null until one is. */
     private var chosen: String? = null
+
+    /** A pairing that is under way, with what is needed to make something of its result. */
+    private class Making(val line: HelperLine, val to: Endpoint, val proof: Proof, val found: Sighting?, val called: String) {
+        lateinit var attempt: PairingAttempt
+
+        /** Told what became of it: by the screen that is on show, which is another one once the device is turned. */
+        lateinit var came: (PairingAttempt.Result) -> Unit
+    }
+
+    /**
+     * What the person is asked: whether to use a pairing link that another app read, or whether the
+     * check number is the one the Mac shows.
+     */
+    private sealed class Asked {
+        class Link(val link: PairingLink) : Asked()
+
+        class Check(val pairing: Vault.Pairing) : Asked()
+    }
+
+    // The screen is made anew when the device is turned, and either of these goes from the old one to
+    // the new. A device is often turned as it is lowered from the Mac's screen, and by then the helper
+    // may have taken the code and given this remote its token: what was dropped there left the Mac with
+    // a remote in its list that is none. They hold that token or a link's secret, so they are handed
+    // on in memory and are not in what Android saves of a screen.
+    private var making: Making? = null
+    private var asked: Asked? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -114,14 +138,30 @@ class PairActivity : Activity(), Controller.Watcher {
         }
 
         show(choose)
-        looking = savedInstanceState?.getBoolean(LOOKING) == true
-        if (savedInstanceState == null) opened(intent)
+        if (savedInstanceState == null) {
+            opened(intent)
+        } else {
+            looking = savedInstanceState.getBoolean(LOOKING)
+            chosen = savedInstanceState.getString(CHOSEN)
+            if (savedInstanceState.getBoolean(BY_HAND)) byHand.visibility = View.VISIBLE
+            say(savedInstanceState.getString(SAID))
+        }
+        when (val before = lastNonConfigurationInstance) {
+            is Making -> follow(before)
+            is Asked -> ask(before)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(LOOKING, looking)
+        outState.putString(CHOSEN, chosen)
+        outState.putBoolean(BY_HAND, byHand.visibility == View.VISIBLE)
+        outState.putString(SAID, if (status.visibility == View.VISIBLE) status.text.toString() else null)
     }
+
+    /** The device is turned, or the window has another size. It is not called when the app is left. */
+    override fun onRetainNonConfigurationInstance(): Any? = making ?: asked
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -132,15 +172,40 @@ class PairActivity : Activity(), Controller.Watcher {
     /** Opened by a pairing link that another app read. Nothing is sent until the person has said so. */
     private fun opened(intent: Intent?) {
         val text = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data?.toString() ?: return
-        val link = usable(text) ?: return
-        confirmTitle.setText(R.string.pair_confirm_link_title)
-        confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port)
-        confirmNumber.visibility = View.GONE
-        confirmYes.setText(R.string.pair_go)
-        confirmNo.setText(R.string.cancel)
-        confirmYes.setOnClickListener { pair(Endpoint(link.host, link.port, link.certificate), Proof.Secret(link.secret), found = null) }
-        confirmNo.setOnClickListener { show(choose) }
+        ask(Asked.Link(usable(text) ?: return))
+    }
+
+    /** Puts a question in the place of everything else, until it is answered. */
+    private fun ask(question: Asked) {
+        when (question) {
+            is Asked.Link -> {
+                val link = question.link
+                confirmTitle.setText(R.string.pair_confirm_link_title)
+                confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port)
+                confirmNumber.visibility = View.GONE
+                confirmYes.setText(R.string.pair_go)
+                confirmNo.setText(R.string.cancel)
+                confirmYes.setOnClickListener { pair(Endpoint(link.host, link.port, link.certificate), Proof.Secret(link.secret), found = null) }
+                confirmNo.setOnClickListener { show(choose) }
+            }
+            is Asked.Check -> {
+                val number = question.pairing.certificate.checkNumber
+                confirmTitle.setText(R.string.pair_check_title)
+                confirmText.setText(R.string.pair_check_text)
+                confirmNumber.text = number
+                confirmNumber.contentDescription = number.toCharArray().joinToString(" ")
+                confirmNumber.visibility = View.VISIBLE
+                confirmYes.setText(R.string.pair_check_same)
+                confirmNo.setText(R.string.pair_check_differs)
+                confirmYes.setOnClickListener { keep(question.pairing) }
+                confirmNo.setOnClickListener {
+                    say(getString(R.string.pair_check_failed))
+                    show(choose)
+                }
+            }
+        }
         show(confirm)
+        asked = question
     }
 
     /** The pairing link in `text`, when it is one and names an address on the home network. Says why when it is not. */
@@ -168,7 +233,7 @@ class PairActivity : Activity(), Controller.Watcher {
     override fun onStop() {
         super.onStop()
         stopScanning()
-        if (attempt != null) {
+        if (making != null && !isChangingConfigurations) {
             // A pairing left half made is not finished behind the listener's back.
             abandon()
             show(choose)
@@ -278,36 +343,44 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun pair(to: Endpoint, proof: Proof, found: Sighting?) {
         abandon()
         say(null)
-        show(working)
         val called = name.text.toString().trim().ifEmpty { Build.MODEL.orEmpty() }
-        val line = controller.pairingLine(to)
-        this.line = line
-        val attempt = PairingAttempt(line, controller.timer, proof, called) { result ->
-            val shown = line.shown
-            this.attempt = null
-            abandon()
-            when (result) {
-                is PairingAttempt.Result.Paired -> paired(to, proof, found, called, result, shown)
-                is PairingAttempt.Result.Refused -> {
-                    // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
-                    say(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
-                    show(choose)
-                }
-                is PairingAttempt.Result.Failed -> {
-                    say(result.why ?: getString(R.string.pair_unreachable))
-                    show(choose)
-                }
-            }
-        }
-        this.attempt = attempt
-        attempt.start()
+        val made = Making(controller.pairingLine(to), to, proof, found, called)
+        made.attempt = PairingAttempt(made.line, controller.timer, proof, called) { made.came(it) }
+        follow(made)
+        made.attempt.start()
     }
 
-    private fun paired(to: Endpoint, proof: Proof, found: Sighting?, called: String, result: PairingAttempt.Result.Paired, shown: Fingerprint?) {
+    /** Has this screen show a pairing that is under way, and be told what becomes of it. */
+    private fun follow(made: Making) {
+        making = made
+        made.came = { came(made, it) }
+        show(working)
+    }
+
+    private fun came(made: Making, result: PairingAttempt.Result) {
+        val shown = made.line.shown
+        making = null
+        made.line.shutDown()
+        when (result) {
+            is PairingAttempt.Result.Paired -> paired(made, result, shown)
+            is PairingAttempt.Result.Refused -> {
+                // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
+                say(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
+                show(choose)
+            }
+            is PairingAttempt.Result.Failed -> {
+                say(result.why ?: getString(R.string.pair_unreachable))
+                show(choose)
+            }
+        }
+    }
+
+    private fun paired(made: Making, result: PairingAttempt.Result.Paired, shown: Fingerprint?) {
+        val to = made.to
         val certificate = to.certificate
-        if (certificate != null && proof is Proof.Secret) {
+        if (certificate != null && made.proof is Proof.Secret) {
             // The QR code named the certificate and the connection took no other: this is the helper.
-            keep(Vault.Pairing(result.helper, certificate, to.host, to.port, result.token, called, result.handset))
+            keep(Vault.Pairing(result.helper, certificate, to.host, to.port, result.token, made.called, result.handset))
             return
         }
         // By a typed code the connection took whatever certificate it was shown.
@@ -316,25 +389,14 @@ class PairActivity : Activity(), Controller.Watcher {
             show(choose)
             return
         }
+        val found = made.found
         if (found?.id != null && !found.id.equals(shown.id, ignoreCase = true)) {
             say(getString(R.string.pair_not_the_found))
             show(choose)
             return
         }
         // Only a person comparing the two numbers can say that what answered is their Mac.
-        confirmTitle.setText(R.string.pair_check_title)
-        confirmText.setText(R.string.pair_check_text)
-        confirmNumber.text = shown.checkNumber
-        confirmNumber.contentDescription = shown.checkNumber.toCharArray().joinToString(" ")
-        confirmNumber.visibility = View.VISIBLE
-        confirmYes.setText(R.string.pair_check_same)
-        confirmNo.setText(R.string.pair_check_differs)
-        confirmYes.setOnClickListener { keep(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, called, result.handset)) }
-        confirmNo.setOnClickListener {
-            say(getString(R.string.pair_check_failed))
-            show(choose)
-        }
-        show(confirm)
+        ask(Asked.Check(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, made.called, result.handset)))
     }
 
     private fun keep(pairing: Vault.Pairing) {
@@ -349,13 +411,14 @@ class PairActivity : Activity(), Controller.Watcher {
 
     /** Lets go of a pairing's connection, made or not. */
     private fun abandon() {
-        attempt?.cancel()
-        attempt = null
-        line?.shutDown()
-        line = null
+        val made = making ?: return
+        making = null
+        made.attempt.cancel()
+        made.line.shutDown()
     }
 
     private fun show(panel: View) {
+        asked = null
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE
     }
 
@@ -367,5 +430,8 @@ class PairActivity : Activity(), Controller.Watcher {
     private companion object {
         const val CAMERA_ASKED = 1
         const val LOOKING = "looking"
+        const val CHOSEN = "chosen"
+        const val BY_HAND = "byHand"
+        const val SAID = "said"
     }
 }
