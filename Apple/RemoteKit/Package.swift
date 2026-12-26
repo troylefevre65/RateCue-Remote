@@ -6,7 +6,7 @@ import PackageDescription
 // the platforms for the tests, which run there with `swift test` and need no simulator.
 let package = Package(
     name: "RemoteKit",
-    platforms: [.iOS(.v15), .tvOS(.v15), .macOS(.v12)],
+    platforms: [.iOS(.v15), .tvOS(.v15), .macOS(.v15)],
     products: [.library(name: "RemoteKit", targets: ["RemoteRules", "RemoteLink"])],
     targets: [
         // The protocol's messages, the state, and the rules for what is asked, when, and what is
