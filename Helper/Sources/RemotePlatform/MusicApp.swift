@@ -656,8 +656,39 @@ public final class MusicApp: MusicControlling {
             end tell
         end revealplaylisttrack
 
+        -- The listener's playlists, a column at a time as the library's tracks are: the names of all
+        -- of them are one question, and so are their kinds. Music gives no such column of how many
+        -- tracks they hold, so that is asked of each playlist that is listed. Playlists that changed
+        -- while they were read are read once more. Where Music does not give a column, or they go on
+        -- changing, each playlist is asked by itself.
         on userplaylists()
             ensure()
+            tell application "Music"
+                with timeout of 30 seconds
+                    try
+                        repeat 2 times
+                            set theIDs to persistent ID of every user playlist
+                            set theNames to name of every user playlist
+                            set theClasses to class of every user playlist
+                            set theSpecials to special kind of every user playlist
+                            set theSmarts to smart of every user playlist
+                            set out to {}
+                            repeat with i from 1 to count of theIDs
+                                if (item i of theClasses is user playlist) and (item i of theSpecials is none) then
+                                    set end of out to {item i of theIDs, item i of theNames, count of tracks of user playlist i, item i of theSmarts}
+                                end if
+                            end repeat
+                            if (persistent ID of every user playlist) is theIDs then return out
+                        end repeat
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                    end try
+                end timeout
+            end tell
+            return userplaylistsonebyone()
+        end userplaylists
+
+        on userplaylistsonebyone()
             tell application "Music"
                 with timeout of 30 seconds
                     set out to {}
@@ -677,7 +708,7 @@ public final class MusicApp: MusicControlling {
                     return out
                 end timeout
             end tell
-        end userplaylists
+        end userplaylistsonebyone
 
         on playlibrarytrack(theID)
             ensure()
