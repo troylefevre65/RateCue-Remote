@@ -108,6 +108,7 @@ import Testing
         await give("cover-1")
         #expect(asked == ["cover-2", "cover-3", "cover-5"])
         try await lookedFor()
+        withExtendedLifetime(places) {}
     }
 
     @Test func aLineThatHasLeftTheScreenIsNotAskedFor() async throws {
@@ -136,6 +137,7 @@ import Testing
         await give("cover-3")
         #expect(asked == ["cover-6", "cover-4"], "The line with the fifth cover has gone.")
         try await lookedFor()
+        withExtendedLifetime(places) {}
     }
 
     @Test func aPlaceThatWentWithoutAWordIsNotAskedFor() async throws {
