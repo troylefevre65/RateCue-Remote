@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -13,6 +14,7 @@ import android.text.style.RelativeSizeSpan
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -91,8 +93,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private sealed class Asked {
         class Link(val link: PairingLink) : Asked()
 
-        /** `typed` is the code that was typed, which the Mac may still show beside the number to compare. */
-        class Check(val pairing: Vault.Pairing, val typed: String) : Asked()
+        class Check(val pairing: Vault.Pairing) : Asked()
     }
 
     // The screen is made anew when the device is turned, and either of these goes from the old one to
@@ -196,7 +197,6 @@ class PairActivity : Activity(), Controller.Watcher {
                 val link = question.link
                 confirmTitle.setText(R.string.pair_confirm_link_title)
                 confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port)
-                confirmText.contentDescription = null
                 confirmNumber.visibility = View.GONE
                 confirmYes.setText(R.string.pair_go)
                 confirmNo.setText(R.string.cancel)
@@ -206,11 +206,9 @@ class PairActivity : Activity(), Controller.Watcher {
             is Asked.Check -> {
                 val number = question.pairing.certificate.checkNumber
                 confirmTitle.setText(R.string.pair_check_title)
-                // Set apart as the Mac has it, and never broken over two lines.
-                confirmText.text = getString(R.string.pair_check_text, "${question.typed.take(3)}\u00A0${question.typed.drop(3)}")
-                confirmText.contentDescription = getString(R.string.pair_check_text, oneByOne(question.typed))
+                confirmText.setText(R.string.pair_check_text)
                 confirmNumber.text = number
-                confirmNumber.contentDescription = oneByOne(number)
+                confirmNumber.contentDescription = number.toCharArray().joinToString(" ")
                 confirmNumber.visibility = View.VISIBLE
                 confirmYes.setText(R.string.pair_check_same)
                 confirmNo.setText(R.string.pair_check_differs)
@@ -222,8 +220,6 @@ class PairActivity : Activity(), Controller.Watcher {
         asked = question
     }
 
-    /** A number as it is read out digit by digit. */
-    private fun oneByOne(digits: String) = digits.toCharArray().joinToString(" ")
 
     /** The pairing link in `text`, when it is one and names an address on the home network. Says why when it is not. */
     private fun usable(text: String): PairingLink? {
@@ -409,8 +405,7 @@ class PairActivity : Activity(), Controller.Watcher {
             return
         }
         // Only a person comparing the two numbers can say that what answered is their Mac.
-        val typed = (made.proof as? Proof.Code)?.digits.orEmpty()
-        ask(Asked.Check(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, made.called, result.handset), typed))
+        ask(Asked.Check(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, made.called, result.handset)))
     }
 
     private fun keep(pairing: Vault.Pairing) {
@@ -434,8 +429,14 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun show(panel: View, name: CharSequence = getText(R.string.pair_title)) {
         asked = null
         if (panel.visibility == View.VISIBLE) return
+        // The fields are on the first alone, and a keyboard that stayed would lie over the answers to a question.
+        if (panel !== choose) hideKeyboard()
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE
         page.becomes(name)
+    }
+
+    private fun hideKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(page.windowToken, 0)
     }
 
     /** Back to the two ways to pair, with why. A screen reader has that as the name of the page, and not from its own line as well. */
