@@ -1626,7 +1626,9 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **Checked:** the helper's 467 tests, one of them new, which fails without the change. And in the same simulators, with the change in the helper: the phone, the tablet and the television at 1:06, 1:06 and 1:05 in the same moment, which is where the track was.
 - **The fault was seen with the real Music as well,** at the Hi-Fi Mac at 11:00 PM, with the released 0.3.10 and the apps' own connection. A remote that joined another had the track at 0:01 while it was at 2:07. In a second run, at 11:07 PM, the first of the two had it right to a tenth of a second, and the one that joined was 45 seconds behind: so long ago was the last change.
 - **A remote alone can have it too.** In the first run the first of the two had joined nobody and was 95 seconds behind. It had said hello within two seconds of a look at Music, and for so long the last state told was handed over as well. So a phone whose connection drops and is made again at once could show it. By that Mac's log since Dec 21, 37 of the 306 hellos of paired remotes, trials among them, came within two seconds after the last one had left. The change is for both cases.
-- **Not seen:** the change itself with the real Music. That waits for the release that has it.
+- **Not seen:** the change itself with the real Music. Helper 0.3.11 has it.
+
+**Helper 0.3.11 has all of this,** and the playing track's own cover [where Apple's search leaves its album out](#a-cover-that-was-another-tracks-and-where-the-helper-gets-covers-now). It is build 421, `helper-0.3.11-8680843`, released at 11:21 PM on Dec 25 at the owner's word, from `main` at `8680843`. All 467 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.10. The development Mac has it since the same minute, with what macOS had allowed kept.
 
 ### M7. First release
 
