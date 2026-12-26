@@ -1689,6 +1689,7 @@ The sessions that wrote this plan run on the development Mac and cannot reach th
 
 - **Tests from records.** Music's replies and the search service's answers are saved as they came and replayed. The play sequence, the search results, the protocol and the reading of RateCue's status are tested this way, with no Music and no network. These run in the check script and in CI.
 - **Contract tests.** The helper and the app both read the example messages in `Protocol/fixtures/`.
+- **Examples of the apps' rules,** since Dec 25, 2026. The app for Android and the apps for iPhone, iPad and Apple TV have the same rules, the one in Kotlin and the others in Swift. `Protocol/rules/` says what goes into a rule and what has to come out. The Android app's tests read it since that evening, and the other apps' tests are to read it too, so that a rule changed on one side alone fails a test.
 - **Live tests.** They need Music and make sound, so they run only when asked for, and each says what it leaves behind. Every live test counts the tracks, streams and playlists in the library before and after.
 - **Listening tests.** On the Hi-Fi Mac, by the owner. The record is what was heard.
 
