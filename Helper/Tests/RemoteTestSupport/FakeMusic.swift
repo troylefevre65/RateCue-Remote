@@ -118,6 +118,12 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     /// True for a Music that stays where it is while the track that plays is not heard yet. Whether
     /// Music does was not tried: each time it was told, the track before had been heard.
     public var goesFurtherOnOnceHeard = false
+    /// True for a Music that keeps what it is told while the track that plays is not heard yet, and
+    /// goes on once it is. Whether Music does was not tried either.
+    public var goesFurtherOnWhenHeard = false
+    /// For how many seconds this Music stands still, once, after it was told to go on: what it is
+    /// asked then is answered late, and it goes as much later.
+    public var standsStillFor = 0.0
     /// How many tracks too far it goes, for a Music that counts otherwise than the helper does.
     public var goesTooFarBy = 0
     /// When above 0, a Music that is slow over its library: the whole of it takes this many seconds
@@ -295,6 +301,12 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
             throw MusicError.timedOut
         }
         if eachReadTakes > 0 { Thread.sleep(forTimeInterval: eachReadTakes) }
+        if standsStillFor > 0, sent.last?.hasPrefix("further on") == true {
+            let still = standsStillFor
+            standsStillFor = 0
+            clock += still
+            pending = pending.map { ($0.at + still, $0.change) }
+        }
         if readsUnanswered > 0, state == .playing || !pending.isEmpty {
             readsUnanswered -= 1
             sleep(unansweredTakes)
@@ -600,7 +612,8 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         }
         let heard = (playing().position ?? 0) > 0
         if goesFurtherOnOnceHeard, !heard { return true }
-        pending.append((clock + goingStraightTakes, {
+        let from = goesFurtherOnWhenHeard && !heard ? (current?.since ?? clock) + buffering : clock
+        pending.append((from + goingStraightTakes, {
             let further = places + self.goesTooFarBy
             guard self.goesFurtherOn, let current = self.current, current.album.tracks.indices.contains(current.index + further) else { return }
             let place = current.index + further

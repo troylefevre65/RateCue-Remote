@@ -37,9 +37,15 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     /// From how many tracks before the chosen one of an album Music is told to go straight to it.
     /// With one before it, that is one command either way.
     public var straightFrom = 2
-    /// How long Music may take to be on the track it was told to go straight to, before it is told
-    /// once more. On Dec 25, 2026 it took the Hi-Fi Mac's Music 0.3 to 0.6 seconds.
-    public var straightTimeout = 1.5
+    /// How often Music is to say that it is still on the track before, `poll` seconds apart, until it
+    /// is told once more to go straight to a track. On Dec 25, 2026 it took the Hi-Fi Mac's Music 0.3
+    /// to 0.6 seconds to go. Its answers are counted and not the seconds, because a Music that stood
+    /// still for a while has not had its time.
+    public var straightLooks = 15
+    /// How far that track is to have played as well by then, in seconds.
+    public var straightHeard = 1.0
+    /// How often Music is asked at most, for a track that is not heard.
+    public var straightLooksAtMost = 40
     /// How long the chosen track's position may stay at 0 once Music says it is playing.
     public var soundTimeout = 10.0
     public var poll = 0.1
@@ -582,12 +588,16 @@ public struct PlaySequence {
     /// with the track it goes to. Nil when it says that it does not take it, and when it stays where
     /// it is.
     ///
-    /// A Music that stays is told once more, as a skip is sent once more. Each time it was tried, the
-    /// track that played had been heard for half a second or longer. Here it is not heard yet, and
-    /// whether Music goes on from it then was not seen. By the second time it is heard as a rule.
+    /// A Music that stays is told once more, as a skip is sent once more. Music counts from the track
+    /// that plays, so one that acts on both ends up twice as far, and it can do so after the chosen
+    /// track was heard and nobody looks any more. So it is told again only when the first telling is
+    /// over. Each time it was tried, the track that played had been heard for half a second or longer.
+    /// Here it is not heard yet, and what Music does then was not seen: it may let the telling go by,
+    /// or keep it until the track is heard. So that track is to have been heard for `straightHeard`
+    /// seconds, and Music is to have said `straightLooks` times that it is still on it.
     ///
-    /// Music counts from the track that plays, so one that acted on both would end up twice as far.
-    /// That is another track than the chosen one, and is not left to play.
+    /// One that goes twice as far all the same is on another track than the chosen one, and is not
+    /// left to play.
     private func goStraight(
         by places: Int, from before: TrackInfo, with straight: any LinedUpPlaying, music: any MusicControlling, pacing: any Pacing,
         outcome: inout PlayOutcome, isCancelled: () -> Bool, isTheChosen: (TrackInfo) -> Bool
@@ -610,14 +620,20 @@ public struct PlaySequence {
             outcome.straightSent += 1
             outcome.straight = .stayed
             guard taken else { return nil }
-            let reached = try waitFor(music: music, pacing: pacing, timeout: settings.straightTimeout, isCancelled: isCancelled, where: { now in
-                guard let track = now.track else { return nil }
-                guard track.databaseID != before.databaseID else {
-                    heard = max(heard, now.position ?? 0)
-                    return nil
-                }
-                return track
-            })
+            var reached: TrackInfo?
+            var looks = 0
+            while reached == nil, looks < settings.straightLooks || (heard < settings.straightHeard && looks < settings.straightLooksAtMost) {
+                pacing.sleep(settings.poll)
+                looks += 1
+                reached = try waitFor(music: music, pacing: pacing, timeout: 0, isCancelled: isCancelled, where: { now in
+                    guard let track = now.track else { return nil }
+                    guard track.databaseID != before.databaseID else {
+                        heard = max(heard, now.position ?? 0)
+                        return nil
+                    }
+                    return track
+                })
+            }
             if let reached {
                 outcome.skippedTrackPositions.append(heard)
                 outcome.straight = isTheChosen(reached) ? .reached : .elsewhere

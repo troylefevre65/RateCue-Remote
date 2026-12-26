@@ -316,10 +316,60 @@ import Testing
         #expect(outcome.straight == .reached)
         #expect(outcome.straightSent == 2)
         #expect(music.sent == Self.begun + ["further on by 2", "further on by 2"])
-        // Some of the first track was heard, and less than a second of it.
-        #expect(outcome.heardOnTheWay > 0)
-        #expect(outcome.heardOnTheWay < 1)
+        // It was told again once a second of the first track had been heard, and not before.
+        #expect(outcome.heardOnTheWay >= 1)
+        #expect(outcome.heardOnTheWay < 1.5)
         #expect(stages == [.opening, .starting, .playing])
+    }
+
+    /// An album long enough to go too far in, and its 20th track.
+    static let long = FakeMusic.Album(title: "Time Out", tracks: (1...72).map { "Track \($0)" })
+    static let twentieth = PlayRequest(link: link, album: "Time Out", title: "Track 20", skips: 19)
+
+    /// Has this Music play the 20th track of the long album, and expects that it was told once to go
+    /// there, and that it is still there when all it was told is done.
+    func isToldOnceAndStays(_ music: FakeMusic) throws {
+        music.albums = [Self.link.text: Self.long]
+        let (outcome, stages) = try run(Self.twentieth, on: music, straight: true)
+        #expect(outcome.played)
+        #expect(outcome.straight == .reached)
+        #expect(music.sent == Self.begun + ["further on by 19"])
+        #expect(stages == [.opening, .starting, .playing])
+        music.sleep(10)
+        #expect(try music.nowPlaying().track?.title == "Track 20")
+    }
+
+    @Test func aMusicThatIsSlowToGoIsNotToldTwice() throws {
+        // Told a second time after a second and a half, it went to the chosen track, which was heard,
+        // and then as far again.
+        let music = music()
+        music.goingStraightTakes = 1.8
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicThatKeepsItUntilItsTrackIsHeardIsNotToldTwice() throws {
+        let music = music()
+        music.goesFurtherOnWhenHeard = true
+        music.buffering = 2
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicThatStoodStillIsGivenItsTimeAfterThat() throws {
+        let music = music()
+        music.standsStillFor = 3
+        try isToldOnceAndStays(music)
+    }
+
+    @Test func aMusicWhoseTrackIsNotHeardIsToldOnceMoreAllTheSame() throws {
+        let music = music()
+        music.goesFurtherOn = false
+        music.buffering = 60
+        let (outcome, _) = try run(Self.takeFive, on: music, straight: true)
+        #expect(outcome.straight == .stayed)
+        #expect(music.sent == Self.begun + ["further on by 2", "further on by 2", "next", "next"])
+        // Four seconds for each telling, and ten for a sound that does not come.
+        #expect(outcome.failure == .noSound)
+        #expect(outcome.secondsTotal < 25)
     }
 
     @Test func aMusicThatStaysWhereItIsIsSkippedThroughAsBefore() throws {
