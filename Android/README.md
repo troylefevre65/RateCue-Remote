@@ -322,7 +322,7 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 
 ### The app as it is released, by its screens
 
-[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes about a minute and a half, and two and a half with `-Turn`.
+[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes about two minutes, and three with `-Turn`.
 
 ```sh
 pwsh checks/screen-check.ps1 -Target emulator           # against the stand-in on this computer
