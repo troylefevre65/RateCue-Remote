@@ -236,6 +236,12 @@ import Testing
         #expect(flow.picked == found, "The only one there is needs no tap.")
     }
 
+    @Test func whyThereAreNoHelpersIsSaidInTheirPlace() {
+        #expect(flow.noHelpers == "Looking for helpers on this network\u{2026}")
+        device.finding.refused = true
+        #expect(flow.noHelpers.hasPrefix("This device does not let the app use the local network."))
+    }
+
     @Test func ofSeveralHelpersTheCodeGoesToTheOneThatWasTapped() {
         let another = Sighting(name: "Another Mac", host: "192.168.1.30", port: 47_826, id: nil)
         device.finding.show(found)

@@ -8,6 +8,7 @@ import Testing
 final class HandDevice {
     final class Finding: HelperFinding {
         var seen: [Sighting] = []
+        var refused = false
         var changed: (() -> Void)?
         private(set) var looking = false
         private(set) var looksAnew = 0

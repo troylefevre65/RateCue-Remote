@@ -15,9 +15,9 @@ struct NowPlayingScreen: View {
     var seen = true
     var toLibrary: () -> Void = {}
     var toSettings: () -> Void = {}
+    var toPairing: () -> Void = {}
     @EnvironmentObject private var controller: Controller
     @Environment(\.scenePhase) private var phase
-    @State private var pairing = false
     /// The listener opened the list of what comes, which is then in the picture's place.
     @State private var upNext = false
     /// The star and Add to playlist are in the controls' place.
@@ -27,10 +27,14 @@ struct NowPlayingScreen: View {
     /// When this last went from sight.
     @State private var left: Date?
     @State private var id = UUID()
+    /// How high all that is under the picture is.
+    @State private var needs: CGFloat = 0
 
     /// How long after this went from sight Up Next is still open when it is come back to. From the library it is come back to
     /// as it was left. A phone taken up again after a while shows the picture.
     private static let upNextKept = 60.0
+    /// The least height a picture is worth showing at.
+    private static let least: CGFloat = 132
 
     private var onShow: Bool { seen && phase != .background }
     private var track: RemoteState.Track? { controller.state?.track }
@@ -39,10 +43,9 @@ struct NowPlayingScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if !beside { top }
-            if controller.hasHelper { content } else { NoHelper { pairing = true } }
+            if controller.hasHelper { content } else { NoHelper(pair: toPairing) }
         }
         .background { if !beside { Ground() } }
-        .sheet(isPresented: $pairing) { PairScreen(controller: controller) }
         .onAppear { if onShow { shown() } }
         .onDisappear { if onShow { hidden() } }
         .onChange(of: onShow) { $0 ? shown() : hidden() }
@@ -74,6 +77,8 @@ struct NowPlayingScreen: View {
             SettingsButton(act: toSettings)
         }
         .padding(.leading, 16).padding(.trailing, 6)
+        .barSize()
+        .clearOfTheCorner()
     }
 
     private var content: some View {
@@ -85,12 +90,27 @@ struct NowPlayingScreen: View {
                 }
                 .padding(.horizontal, 24)
             } else {
+                upright(room.size.height).onPreferenceChange(High.self) { needs = $0 }.frame(maxWidth: 720).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// The picture has what the rest leaves it. Where that is too little, on a small phone with much to say or with large
+    /// letters, all of it can be moved.
+    @ViewBuilder private func upright(_ height: CGFloat) -> some View {
+        let picture = pane.padding(.horizontal, listed ? 0 : 24)
+        let rest = below(low: height < 620).fixedSize(horizontal: false, vertical: true).tellsItsHeight().padding(.horizontal, 24).padding(.bottom, 10)
+        if needs + Self.least + 20 > height {
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 10) {
-                    pane.padding(.horizontal, listed ? 0 : 24)
-                    below(low: room.size.height < 620).padding(.horizontal, 24)
+                    picture.frame(height: listed ? max(Self.least, height * 0.5) : Self.least)
+                    rest
                 }
-                .padding(.bottom, 10)
-                .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            }
+        } else {
+            VStack(spacing: 10) {
+                picture
+                rest
             }
         }
     }

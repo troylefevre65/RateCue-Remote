@@ -81,7 +81,8 @@ struct FormatPill: View {
         return Text(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"))
             .font(.footnote.weight(.semibold).monospacedDigit())
             .foregroundColor(color)
-            .lineLimit(1)
+            // With large letters it is made smaller, and never cut: it is what this app is for.
+            .lineLimit(1).minimumScaleFactor(0.4)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(color.opacity(0.14)))
             .frame(minHeight: 40)
@@ -161,6 +162,7 @@ struct SettingMark: View {
         .lineStyle()
         .closed(!controller.canAct)
         .accessibilityLabel(spoken)
+        .barSize()
         #endif
     }
 
@@ -191,10 +193,10 @@ struct NoticeList: View {
                     VStack(spacing: 6) {
                         Text(words).font(.footnote).foregroundColor(Look.warning).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         if Says.isAboutVolume(name) {
-                            Button("Set to 100%") { asksForVolume = true }.font(.footnote.weight(.semibold))
+                            Button { asksForVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                                 .alert("Set Music's volume to 100%?", isPresented: $asksForVolume) {
-                                    Button("Set to 100%") { controller.fullVolume() }
-                                    Button("Cancel", role: .cancel) {}
+                                    WayBack()
+                                    Button("Set to 100%", role: .destructive) { controller.fullVolume() }
                                 } message: {
                                     Text(Says.beforeFullVolume)
                                 }
@@ -301,7 +303,7 @@ struct Accessories: View {
                             controller.add(ref, to: playlist)
                             done()
                         } label: {
-                            EntryLine(entry: playlist)
+                            line(playlist)
                         }
                         .lineStyle()
                     }
@@ -314,6 +316,18 @@ struct Accessories: View {
             #if os(iOS)
             .navigationViewStyle(.stack)
             #endif
+        }
+
+        /// An empty playlist takes a track like any other, so it is not dimmed here as it is where playlists are played.
+        private func line(_ playlist: Entry) -> some View {
+            HStack(spacing: 12) {
+                Text(Says.named(playlist)).foregroundColor(Look.text).lineLimit(2)
+                Spacer(minLength: 8)
+                Text(Says.beside(playlist)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize()
+            }
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
         }
     }
 }
@@ -368,7 +382,7 @@ struct SaidLines: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: Measure.side, spacing: 8) {
             if let said = controller.said { words(said, controller.saidDone ? Look.text : Look.warning) }
             if choice, let progress = controller.progress {
                 let color = progress.failed ? Look.warning : progress.underWay ? Look.text : Look.dim
@@ -382,6 +396,6 @@ struct SaidLines: View {
     }
 
     private func words(_ words: String, _ color: Color) -> some View {
-        Text(words).font(.footnote).foregroundColor(color).multilineTextAlignment(.center).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+        Text(words).font(.footnote).foregroundColor(color).multilineTextAlignment(Measure.words).lineLimit(4).fixedSize(horizontal: false, vertical: true)
     }
 }

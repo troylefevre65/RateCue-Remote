@@ -7,6 +7,7 @@ struct PairScreen: View {
     @StateObject private var flow: PairingFlow
     @EnvironmentObject private var controller: Controller
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var open
     @Environment(\.scenePhase) private var phase
     @State private var code = ""
     @State private var byHand = false
@@ -70,7 +71,10 @@ struct PairScreen: View {
                         }
                     }
                 }
-                if flow.helpers.isEmpty { Reason(words: "Looking for helpers on this network…") }
+                if flow.helpers.isEmpty {
+                    Reason(words: flow.noHelpers, failed: controller.networkRefused)
+                    if controller.networkRefused, let settings = URL(string: UIApplication.openSettingsURLString) { Button("Open Settings") { open(settings) } }
+                }
                 Toggle("Give the address by hand", isOn: $byHand)
                 if byHand {
                     TextField("Address, such as 192.168.1.20", text: $host).digits(.numbersAndPunctuation)
@@ -90,7 +94,7 @@ struct PairScreen: View {
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
-        .remoteList()
+        .remoteForm()
     }
 
     @ViewBuilder private var scanning: some View {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import Network
 import RemoteRules
 import RemoteTestSupport
 import Testing
@@ -54,6 +55,16 @@ import dnssd
     private let type = "_rc-test-\(Int.random(in: 1_000...9_999))._tcp"
     private let clock = HandClock()
     private let id = "0123456789abcdef"
+
+    @Test func aLookTheDeviceDoesNotAllowIsKnownFromOneThatWaitsForTheNetwork() {
+        let denied = DNSServiceErrorType(kDNSServiceErr_PolicyDenied)
+        #expect(Finder.refusal(.waiting(.dns(denied))) == true)
+        #expect(Finder.refusal(.failed(.dns(denied))) == true)
+        #expect(Finder.refusal(.ready) == false)
+        #expect(Finder.refusal(.waiting(.dns(DNSServiceErrorType(kDNSServiceErr_NoSuchRecord)))) == nil)
+        #expect(Finder.refusal(.waiting(.posix(.ENETDOWN))) == nil)
+        #expect(Finder.refusal(.setup) == nil)
+    }
 
     @Test func aHelperIsFoundWithItsAddressAndIsGoneWhenItGoes() async {
         let finder = Finder(clock: clock, type: type)

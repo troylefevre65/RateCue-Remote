@@ -87,6 +87,8 @@ public final class Controller: ObservableObject, SessionListener {
     public var hasHelper: Bool { pairing != nil && link != .removed }
     /// The helpers Bonjour shows on this network now.
     public var helpers: [Sighting] { surroundings.finder.seen }
+    /// True while the device does not let the app look at the home network.
+    public var networkRefused: Bool { surroundings.finder.refused }
 
     private var running = false
     private var unsaying: (any Pending)?

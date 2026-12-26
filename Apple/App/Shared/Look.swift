@@ -38,6 +38,14 @@ enum Look {
     static func format(_ format: RemoteState.Format) -> Color { format.confirmed ? confirmed : estimate }
 }
 
+/// The way out of a question. On the TV the first button that is no cancel button is in focus when the question comes, and a
+/// second click that was meant for what asked it would answer it. So it is a plain button there, and the first.
+struct WayBack: View {
+    var body: some View {
+        Button("Cancel", role: .cancel) {}
+    }
+}
+
 /// Words that say why there is nothing to show. A tap on them asks again, where asking may help.
 struct Reason: View {
     let words: String
@@ -127,6 +135,10 @@ enum Measure {
     static let mark: CGFloat? = 56
     /// True where no bar over a list has its name.
     static let namesEveryList = true
+    /// Where what the helper answered begins: at the left on the TV, as all that is beside the picture there, and in the
+    /// middle under a phone's picture.
+    static let side = HorizontalAlignment.leading
+    static let words = TextAlignment.leading
     #else
     static let touch: CGFloat = 50
     static let corner: CGFloat = 12
@@ -134,7 +146,34 @@ enum Measure {
     static let margin: CGFloat = 16
     static let mark: CGFloat? = nil
     static let namesEveryList = false
+    static let side = HorizontalAlignment.center
+    static let words = TextAlignment.center
     #endif
+}
+
+extension View {
+    /// Small words that are tapped: the finger has more room than they take on the screen.
+    @ViewBuilder func wideOfTheFinger() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        padding(14).contentShape(Rectangle()).padding(-14)
+        #endif
+    }
+}
+
+/// How high something is, for what has to leave room for it.
+struct High: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    func tellsItsHeight() -> some View { background(GeometryReader { Color.clear.preference(key: High.self, value: $0.size.height) }) }
+
+    /// A bar's letters grow with the size chosen for the device, and stop where its marks would no longer fit beside them, as
+    /// the system's own bars do.
+    func barSize() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
 }
 
 /// The ground a list is on: the look's own, or that of the panel the library is on in an iPad's window.
@@ -158,6 +197,9 @@ extension EnvironmentValues {
 extension View {
     /// A list on the app's own ground and as wide as its room. The keyboard goes when the list is moved.
     func remoteList() -> some View { modifier(RemoteList()) }
+
+    /// A page of settings or of fields to fill in, in groups on the app's own ground.
+    func remoteForm() -> some View { modifier(RemoteList(grouped: true)) }
 
     /// What is written in a list and is no line of it.
     func besideTheLines() -> some View {
@@ -194,6 +236,16 @@ extension View {
         #endif
     }
 
+    /// Keeps a row at the top of a window clear of the marks that close it and make it larger, which iPadOS has in its corner while
+    /// the app does not have the whole screen.
+    @ViewBuilder func clearOfTheCorner() -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad { containerCornerOffset(.leading, sizeToFit: true) } else { self }
+        #else
+        self
+        #endif
+    }
+
     /// The button for a line of a list.
     @ViewBuilder func lineStyle() -> some View {
         #if os(tvOS)
@@ -205,6 +257,7 @@ extension View {
 }
 
 private struct RemoteList: ViewModifier {
+    var grouped = false
     @Environment(\.listGround) private var ground
     @Environment(\.footRoom) private var foot
 
@@ -212,7 +265,7 @@ private struct RemoteList: ViewModifier {
         #if os(tvOS)
         content.listStyle(.grouped)
         #else
-        plain(content)
+        styled(content)
             // The last line comes out from under the bar. What is said of the bar outside the navigation does not reach in here.
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: foot) }
             .background(ground.ignoresSafeArea())
@@ -220,11 +273,19 @@ private struct RemoteList: ViewModifier {
     }
 
     #if os(iOS)
-    @ViewBuilder private func plain(_ content: Content) -> some View {
-        if #available(iOS 16, *) {
-            content.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
+    @ViewBuilder private func styled(_ content: Content) -> some View {
+        if grouped {
+            clear(content.listStyle(.insetGrouped))
         } else {
-            content.listStyle(.plain)
+            clear(content.listStyle(.plain))
+        }
+    }
+
+    @ViewBuilder private func clear(_ list: some View) -> some View {
+        if #available(iOS 16, *) {
+            list.scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
+        } else {
+            list
         }
     }
     #endif

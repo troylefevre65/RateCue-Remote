@@ -28,14 +28,21 @@ struct SettingsScreen: View {
 
     private var page: some View {
         List {
-            Section {
+            // Which app this is, is what is asked first when something is amiss, and what tells an update that was installed from
+            // one that was not.
+            Section("This remote") {
+                Fact("App's version", About.version)
+                Fact("App's commit", About.commit)
+                Fact("Protocol", String(Wire.version))
+            }
+            Section("The connection") {
                 Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.text)
-                Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }
+                Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }.foregroundColor(Look.accent)
                 if controller.pairing != nil {
                     Button(role: .destructive) { forgets = true } label: { Text("Forget this helper").foregroundColor(Look.warning) }
                         .alert("Forget this helper?", isPresented: $forgets) {
+                            WayBack()
                             Button("Forget", role: .destructive) { controller.forget() }
-                            Button("Cancel", role: .cancel) {}
                         } message: {
                             Text("This remote will no longer control \(controller.pairing?.helper ?? "the helper"). The Mac lists it until it is removed there, with \"ratecue-remote-helper forget \(controller.pairing?.handsetID ?? "")\".")
                         }
@@ -55,13 +62,6 @@ struct SettingsScreen: View {
                 }
                 #endif
             }
-            // Which app this is, is what is asked first when something is amiss, and what tells an update that was installed from
-            // one that was not.
-            Section("This remote") {
-                Fact("App's version", About.version)
-                Fact("App's commit", About.commit)
-                Fact("Protocol", String(Wire.version))
-            }
             Section("The helper") { helper }
             updates
             Section("Music") { music }
@@ -71,7 +71,7 @@ struct SettingsScreen: View {
                 if !noted.isEmpty { Section("What the helper notes") { ForEach(noted, id: \.self) { Text($0).foregroundColor(Look.warning) } } }
             }
         }
-        .remoteList()
+        .remoteForm()
         .sheet(isPresented: $pairing) { PairScreen(controller: controller) }
         .onAppear { controller.settings(shown: true) }
         .onDisappear { controller.settings(shown: false) }
@@ -105,7 +105,8 @@ struct SettingsScreen: View {
                     }
                 }
                 if let said = controller.releasesSaid ?? (controller.releasesAsking && controller.releases == nil ? Says.asking : nil) { Fact("Check for updates", said) }
-                Button("Look for updates now") { controller.wantReleases(fresh: true) }.disabled(controller.releasesAsking)
+                Button("Look for updates now") { controller.wantReleases(fresh: true) }
+                    .foregroundColor(Look.accent.opacity(controller.releasesAsking ? 0.45 : 1)).disabled(controller.releasesAsking)
             }
         }
     }

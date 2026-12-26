@@ -47,6 +47,9 @@ public final class PairingFlow: ObservableObject {
     /// The helpers of the home network that Bonjour shows.
     public var helpers: [Sighting] { controller.helpers.filter { HomeNetwork.allows($0.host) } }
 
+    /// What stands in their place while there is none.
+    public var noHelpers: String { controller.networkRefused ? HelperLine.localNetworkNotAllowed : "Looking for helpers on this network\u{2026}" }
+
     /// The one of them that the code goes to: the one that was tapped, or the only one there is.
     public var picked: Sighting? { Whereabouts.picked(helpers, chosen: chosen) }
 

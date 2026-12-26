@@ -36,8 +36,9 @@ struct RootView: View {
             run += 1
             tab = .shelf(.appleMusic)
         }
-        // The button does here what it does in every player, whichever tab is open.
-        .onPlayPauseCommand { controller.transport(.playpause) }
+        // The button does here what it does in every player, whichever tab is open. It asks for what is not so on show, as the mark
+        // does.
+        .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
         .onAppear { keepOn() }
@@ -102,26 +103,29 @@ struct TelevisionPlaying: View {
 
     private var content: some View {
         HStack(alignment: .center, spacing: 90) {
-            Group {
-                if listed {
-                    UpNextView()
-                } else if let why = controller.state.flatMap(Says.noTrack) {
-                    Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
-                } else {
-                    TrackPicture()
+            // The notices are under the picture, which gives way to them, so that the controls stay where they are.
+            VStack(spacing: 24) {
+                Group {
+                    if listed {
+                        UpNextView()
+                    } else if let why = controller.state.flatMap(Says.noTrack) {
+                        Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
+                    } else {
+                        TrackPicture()
+                    }
                 }
+                .frame(maxWidth: 700, maxHeight: 700)
+                NoticeList()
             }
-            .frame(width: 700, height: 700)
+            .frame(width: 700)
+            .focusSection()
             VStack(alignment: .leading, spacing: 30) {
                 LinkWords().font(.callout).lineLimit(3)
                 names
                 if let state = controller.state { format(state) }
                 TelevisionPosition().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
                 controls
-                VStack(alignment: .leading, spacing: 16) {
-                    NoticeList()
-                    SaidLines()
-                }
+                SaidLines()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

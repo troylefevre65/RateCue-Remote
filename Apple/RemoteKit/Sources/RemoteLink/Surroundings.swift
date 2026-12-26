@@ -7,7 +7,9 @@ import RemoteRules
 public protocol HelperFinding: AnyObject {
     /// The helpers seen now.
     var seen: [Sighting] { get }
-    /// Called on the main queue when a helper has come or gone.
+    /// True while the device does not let the app look for any.
+    var refused: Bool { get }
+    /// Called on the main queue when a helper has come or gone, and when the device lets the app look or no longer does.
     var changed: (() -> Void)? { get set }
     func start()
     /// Looks from the beginning, while what was seen stays for as long as that takes.

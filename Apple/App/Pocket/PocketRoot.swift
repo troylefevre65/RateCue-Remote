@@ -11,13 +11,22 @@ struct RootView: View {
     @EnvironmentObject private var options: Options
     /// Now Playing is over the library, where only one of the two is seen.
     @State private var playing = true
-    @State private var settings = false
-    /// A pairing link that another app read and opened this one with.
-    @State private var link: OpenedLink?
+    @State private var sheet: Sheet?
 
-    private struct OpenedLink: Identifiable {
-        let id = UUID()
-        let text: String
+    /// What lies over the window, one at a time. The next takes the place of the one that is open. So a pairing link has its turn at
+    /// once, though it comes from the iPhone's own camera while Settings or the pairing screen is open.
+    private enum Sheet: Identifiable {
+        case settings, pairing
+        /// A pairing link that another app read and opened this one with.
+        case link(UUID, String)
+
+        var id: String {
+            switch self {
+            case .settings: "settings"
+            case .pairing: "pairing"
+            case let .link(id, _): id.uuidString
+            }
+        }
     }
 
     var body: some View {
@@ -39,7 +48,7 @@ struct RootView: View {
                     .accessibilityHidden(!beside && playing)
                 NowPlayingScreen(
                     beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
-                    toLibrary: { turn(to: false) }, toSettings: { settings = true }
+                    toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
                 )
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
@@ -49,7 +58,7 @@ struct RootView: View {
                     HStack {
                         Color.clear.frame(width: 44, height: 44)
                         ZStack { LinkWords().font(.footnote).lineLimit(1) }.frame(maxWidth: .infinity)
-                        SettingsButton { settings = true }
+                        SettingsButton { sheet = .settings }
                     }
                     .padding(.horizontal, 12)
                     .frame(width: line.width, height: line.height)
@@ -59,10 +68,18 @@ struct RootView: View {
             .onAppear { controller.library(covered: !beside && playing) }
             .onChange(of: !beside && playing) { controller.library(covered: $0) }
         }
+        // The keyboard takes no height from the window: with less of it the library and Now Playing would part, and the field that was
+        // just tapped would be gone.
+        .ignoresSafeArea(.keyboard)
         .onChange(of: controller.hasHelper) { if !$0 { playing = true } }
-        .sheet(isPresented: $settings) { SettingsScreen() }
-        .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
-        .sheet(item: $link) { PairScreen(controller: controller, opened: $0.text) }
+        .onOpenURL { sheet = .link(UUID(), $0.absoluteString) }
+        .sheet(item: $sheet) {
+            switch $0 {
+            case .settings: SettingsScreen()
+            case .pairing: PairScreen(controller: controller)
+            case let .link(_, text): PairScreen(controller: controller, opened: text)
+            }
+        }
         .onAppear(perform: keepOn)
         .onChange(of: options.keepScreenOn) { _ in keepOn() }
         // The digits are to be read across the room while somebody types them at the Mac.
@@ -159,16 +176,9 @@ struct LibraryRoot: View {
             NavigationView { content() }
                 .navigationViewStyle(.stack)
                 .environment(\.footRoom, high)
-                .overlay(alignment: .bottom) {
-                    bar.background(GeometryReader { Color.clear.preference(key: High.self, value: $0.size.height) })
-                }
+                .overlay(alignment: .bottom) { bar.tellsItsHeight() }
                 .onPreferenceChange(High.self) { high = $0 }
         }
-    }
-
-    private struct High: PreferenceKey {
-        static let defaultValue: CGFloat = 0
-        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
     }
 }
 
@@ -244,6 +254,7 @@ struct PlayBar: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Look.dim.opacity(0.18), lineWidth: 0.5))
             .padding(.horizontal, 10).padding(.bottom, 6)
+            .barSize()
         }
     }
 

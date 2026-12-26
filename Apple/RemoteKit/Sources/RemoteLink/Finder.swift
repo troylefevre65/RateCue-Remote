@@ -2,6 +2,7 @@
 import Foundation
 import Network
 import RemoteRules
+import dnssd
 
 /// Finds helpers on the home network by the service they advertise with Bonjour, so that no address is
 /// typed. What it finds is only where to try: whether a helper is the paired one is decided by its
@@ -21,6 +22,9 @@ public final class Finder {
     /// Set while a new look finds again what the one before it had seen. Until then nothing seen is
     /// forgotten.
     private var settling: (any Pending)?
+
+    /// True while the system does not let the app look at the home network, which it asks the person about once.
+    public private(set) var refused = false
 
     /// The helpers seen now, in the order of their names.
     public var seen: [Sighting] { kept.values.sorted { $0.name < $1.name } }
@@ -65,13 +69,28 @@ public final class Finder {
             found(results)
         }
         browser.stateUpdateHandler = { [weak self, weak browser] state in
+            guard let self, browser === self.browser else { return }
+            if let refused = Self.refusal(state), refused != self.refused {
+                self.refused = refused
+                changed?()
+            }
             // One that failed does not come back by itself. Another is begun after a while.
-            guard case .failed = state, let self else { return }
+            guard case .failed = state else { return }
             _ = clock.after(Self.settles) { [weak self] in
                 if let self, let browser, browser === self.browser { again() }
             }
         }
         browser.start(queue: .main)
+    }
+
+    /// Whether a look in this state was refused by the system. Nil where the state does not say. One that was refused waits, and
+    /// goes on by itself once the person has allowed it.
+    static func refusal(_ state: NWBrowser.State) -> Bool? {
+        switch state {
+        case .ready: false
+        case let .waiting(.dns(code)), let .failed(.dns(code)): code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) ? true : nil
+        default: nil
+        }
     }
 
     /// Ends the present look, and keeps what was seen.
