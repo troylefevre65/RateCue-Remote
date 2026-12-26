@@ -59,12 +59,13 @@ A screen draws what the controller has and decides nothing. So most of the app i
 With Xcode 27.3, from the top of the repository:
 
 ```sh
+sh Apple/check.sh                              # both of what follows, for real devices, and nothing is signed
 swift test --package-path Apple/RemoteKit      # the package's tests: no simulator, no helper, no Music
 xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
     -destination "generic/platform=iOS Simulator" build     # and "generic/platform=tvOS Simulator"
 ```
 
-`Scripts/check.sh` does neither of these yet: it checks the helper. A simulator uses its Mac's network, so the app in it finds a helper on the home network by itself.
+`Scripts/check.sh` is the helper's, and does none of these. A simulator uses its Mac's network, so the app in it finds a helper on the home network by itself.
 
 ## What was seen, and what was not
 
