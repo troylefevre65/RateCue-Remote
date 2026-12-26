@@ -217,7 +217,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         status.say(words.orEmpty())
         status.setTextColor(color(if (part.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
-        status.isClickable = part.failed
+        status.asksAgain(part.failed)
 
         val lines = part.lines
         // Where the list stands now, before its lines are changed under it.

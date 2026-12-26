@@ -10,6 +10,7 @@
     android:id="@+id/last"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:drawablePadding="12dp"
     android:minHeight="48dp"
     android:paddingStart="20dp"
     android:paddingTop="18dp"
