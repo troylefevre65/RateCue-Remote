@@ -1031,6 +1031,13 @@ Not done:
 - **The stand-in for Music has all of this** where a test asks for it.
 - **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails. **Not seen:** the change itself with the real Music, which waits for a helper that has it and for a time when nobody is listening.
 
+**A tap on the mark for shuffle showed nothing while a station played.** The Hi-Fi Mac's session wrote it down the same night: Music leaves its shuffle off then, whatever it is sent, and gives no error. The helper answered the request as done, the state stayed as it was, and to a listener that is a fault of the app. The state does not say that a station plays, so no app could have told.
+
+- **The helper asks Music how the setting stands after it has sent it,** at once and for a second at most, because Music gives the one before for a moment. Where Music let it go by, the request is refused in words: "Music leaves its shuffle off while this plays." So it is for repeat.
+- **No app changes for it.** Both show the words of a refusal as they are, App 0.2.2 among them. Seen in a simulator of an iPhone with a Music made up to let both go by: the words stood over the controls, and the marks stayed as they were.
+- **Neither is sent into an alert of Music's any more,** which the plays and the other commands were not already.
+- **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Not seen:** the words with the real Music, and whether Music lets a repeat go by as well while a station plays.
+
 #### The app tried by a script
 
 The owner asked on Dec 23, 2026 for the trying to be done without the owner's taps, and said the same evening that searching Apple Music is the main point of the app. [`Android/checks/remote-check.ps1`](Android/checks/remote-check.ps1) does the trying from the PC, over adb. It starts the app afresh, searches Apple Music for a word and chooses the first song found, opens the first playlist with three tracks to tell apart, and tries Shuffle, a track that ends going on to another, a plain Play in the playlist's order, Play next, and next, pause, play and back. It judges by the app's own log and by what the screens say, and writes PASS or FAIL for each. [The app's page](Android/README.md#tried-by-a-script) has how it is run and what it holds to.

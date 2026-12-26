@@ -58,8 +58,15 @@ public struct MusicService {
         try remote { try music.setVolume(percent) }
     }
 
+    /// Sets Music's repeat, and says so in words where Music lets it go by: `letItGoBy` has that.
     public func setRepeat(_ mode: SongRepeat) throws {
-        try remote { try music.setRepeat(mode) }
+        try remote {
+            try MusicFitness.checkForAnAlert(music)
+            try music.setRepeat(mode)
+            if let now = try letItGoBy({ $0.repeats == nil || $0.repeats == mode }) {
+                throw RemoteError(.playFailed, "Music leaves its repeat as it is while \(Self.whatPlays(now)).")
+            }
+        }
     }
 
     /// Marks the playing track as a favourite of the listener's, or takes the mark off. The track
@@ -148,9 +155,40 @@ public struct MusicService {
     public static let libraryLookEvery = 0.5
     public static let libraryWait = 12.0
 
+    /// Turns Music's shuffle on or off, and says so in words where Music lets it go by.
     public func setShuffle(_ on: Bool) throws {
-        try remote { try music.setShuffle(on) }
+        try remote {
+            try MusicFitness.checkForAnAlert(music)
+            try music.setShuffle(on)
+            if let now = try letItGoBy({ $0.shuffle == nil || $0.shuffle == on }) {
+                throw RemoteError(.playFailed, "Music leaves its shuffle \(on ? "off" : "on") while \(Self.whatPlays(now)).")
+            }
+        }
     }
+
+    /// What Music is doing when it has let a setting go by that it was just sent, or nil when it
+    /// took it.
+    ///
+    /// Music gives no error for a setting it does not take. On Dec 25, 2026 the Hi-Fi Mac's Music
+    /// left its shuffle off while a station played, whatever it was sent, and a tap on a remote's
+    /// mark for shuffle was answered as done and showed nothing. So Music is asked how the setting
+    /// stands, at once and for `settingWait` at most, since it goes on reporting its old state for
+    /// a moment after a command. A Music that does not say how the setting stands is believed.
+    private func letItGoBy(_ took: (NowPlaying) -> Bool) throws -> NowPlaying? {
+        let began = pacing.now()
+        while true {
+            let now = try music.nowPlaying()
+            if took(now) { return nil }
+            if pacing.now() - began >= Self.settingWait { return now }
+            pacing.sleep(settings.poll)
+        }
+    }
+
+    /// How long Music is asked for a setting it was sent. The helper's last look after a command
+    /// comes as late.
+    public static let settingWait = 1.0
+
+    private static func whatPlays(_ now: NowPlaying) -> String { now.track == nil ? "nothing plays" : "this plays" }
 
     public func playlists() throws -> [ResultItem] {
         try remote { try music.userPlaylists().map(ResultItem.init(playlist:)) }
