@@ -46,7 +46,8 @@ enum RemoteCtl {
           choose-playlist <id> [<track id> <place>]
                                              Play one of the listener's playlists, or the track that
                                              the playlist's list gave with that place. The playlist
-                                             plays on from its top, and from its first track. A track
+                                             plays on from its top, and from that track. Where Music
+                                             does not know the helper as one of its remotes, a track
                                              further down plays by itself, and Music stops after it.
                                              A playlist from its top takes --shuffle, which plays
                                              it in an order of Music's making. Every other choice
