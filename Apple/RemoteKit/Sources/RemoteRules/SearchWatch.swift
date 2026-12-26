@@ -66,7 +66,7 @@ public final class SearchWatch {
         pending?.cancel()
         pending = nil
         var wanted = query
-        wanted.text = Self.shortened(query.text.trimmed)
+        wanted.text = Self.words(query.text)
         guard wanted.text.utf16.count >= shortest else {
             forget()
             return false
@@ -109,6 +109,12 @@ public final class SearchWatch {
         if counts(asking) { sent = nil }
     }
 
+    /// The listener has gone to another list. A search that waits to be sent is not, and one that was sent still counts.
+    public func rest() {
+        pending?.cancel()
+        pending = nil
+    }
+
     /// Nothing is searched for any more. An answer still on its way is dropped.
     public func forget() {
         pending?.cancel()
@@ -117,10 +123,11 @@ public final class SearchWatch {
         sent = nil
     }
 
-    /// `text` cut to the longest the helper takes, and never through the middle of a character.
-    private static func shortened(_ text: String) -> String {
+    /// What the helper is sent of the words in the field: without the space around them, and cut to the longest it takes, though
+    /// never through the middle of a character.
+    public static func words(_ text: String) -> String {
         var length = 0
-        return String(text.prefix { character in
+        return String(text.trimmed.prefix { character in
             length += character.utf16.count
             return length <= longest
         })

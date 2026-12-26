@@ -19,6 +19,40 @@ public final class OpenAlbum {
     init(_ entry: Entry) { self.entry = entry }
 }
 
+/// What a search of Apple Music or of the library found, and what is said of it.
+public struct Finding {
+    /// The songs, albums or artists of Apple Music, as it was searched for them. Of the library these are the songs. Nil when nothing
+    /// is searched for, and until an answer has come.
+    public internal(set) var lines: [Entry]?
+    /// The albums and the artists of the library. Nil of Apple Music, and where the helper gave none.
+    public internal(set) var albums: [Entry]?
+    public internal(set) var artists: [Entry]?
+    /// Why the search has nothing to show, when it has nothing.
+    public internal(set) var said: String?
+    /// True when `said` tells of something that went wrong, and not of a search that found nothing.
+    public internal(set) var failed = false
+    /// True while the helper is asked.
+    var underWay = false
+    /// What the lines were searched for.
+    var query: SearchWatch.Query?
+
+    /// Nothing is found, and nothing is said.
+    public init() {}
+
+    /// What was found goes, and what is said stays.
+    mutating func empty() {
+        lines = nil
+        albums = nil
+        artists = nil
+        query = nil
+    }
+
+    mutating func says(_ words: String?, failed: Bool = false) {
+        said = words
+        self.failed = failed
+    }
+}
+
 /// Searching, opening an album, and choosing what to play.
 extension Controller {
     /// How many results a search is asked for: the most the helper gives.
@@ -57,15 +91,36 @@ extension Controller {
     public func go(to shelf: Shelf) {
         guard shelf != self.shelf else { return }
         byName = false
-        self.shelf = shelf
+        put(inFront: shelf)
         lookAtTheShelf()
         tell()
     }
 
+    private func put(inFront shelf: Shelf) {
+        // What waits to be searched for there waits until the listener is back.
+        searches(scope).rest()
+        self.shelf = shelf
+        // What was found here before is shown again, where it was found for the words there are now.
+        if let query = finding.query, query.text != SearchWatch.words(sought) { findings[scope] = nil }
+    }
+
     // MARK: Searching
 
-    /// True while a search is on its way, or waits to be sent.
-    public var searching: Bool { searchUnderWay || searches.waiting }
+    /// What a search of Apple Music or of the library found.
+    public func finding(in scope: SearchScope) -> Finding { findings[scope] ?? Finding() }
+
+    /// Where the list in front is searched. The playlists are not.
+    private var scope: SearchScope { shelf == .library ? .library : .catalog }
+
+    /// What was found there, and what is said of it.
+    public var finding: Finding { finding(in: scope) }
+
+    private func change(_ scope: SearchScope, _ change: (inout Finding) -> Void) { change(&findings[scope, default: Finding()]) }
+
+    /// True while a search in the list in front is on its way, or waits to be sent.
+    public var searching: Bool { searching(in: scope) }
+
+    private func searching(in scope: SearchScope) -> Bool { finding(in: scope).underWay || searches(scope).waiting }
 
     /// The words in the search field changed. The search goes out when typing has paused.
     public func typed(_ text: String) {
@@ -94,32 +149,29 @@ extension Controller {
     /// albums. An album names its artist and gives no reference for one, so the name is what there is to go by.
     /// Of a helper that finds no artists, the albums are searched for the name.
     public func albums(by artist: String) {
-        shelf = .appleMusic
         kind = artistsUnknown ? .albums : .artists
         byName = !artistsUnknown
         sought = artist
+        put(inFront: .appleMusic)
         look(submitted: true)
     }
 
-    private var query: SearchWatch.Query {
-        SearchWatch.Query(sought, shelf == .library ? .library : .catalog, shelf == .library ? .songs : kind)
-    }
+    private var query: SearchWatch.Query { SearchWatch.Query(sought, scope, scope == .library ? .songs : kind) }
 
     /// Has the search field's words searched for, where the list in front is one that is searched.
     func look(submitted: Bool) {
         guard shelf != .playlists else { return }
         let query = query
-        let wanted = submitted ? searches.submitted(query) : searches.typed(query)
+        let wanted = submitted ? searches(scope).submitted(query) : searches(scope).typed(query)
         if !wanted {
             // Too little to search for: what was found for more is no longer wanted.
-            unfind()
-            searchSays(nil)
-            searchUnderWay = false
-        } else if foundFor?.scope != query.scope || foundFor?.kind != query.kind {
-            // What Apple Music has is not shown as what the library has, nor songs as albums.
-            let shown = foundFor
-            unfind()
-            if shown != nil { searchSays(nil) }
+            findings[scope] = nil
+        } else if let found = finding.query, found.kind != query.kind {
+            // Songs are not shown as albums.
+            change(scope) {
+                $0.empty()
+                $0.says(nil)
+            }
         }
         // With nothing searched for, the Apple Music list is the start page: Home, and the playlists under it.
         if atHome, looking {
@@ -129,26 +181,16 @@ extension Controller {
         tell()
     }
 
-    func unfind() {
-        found = nil
-        foundFor = nil
-        foundAlbums = nil
-        foundArtists = nil
-    }
-
-    private func searchSays(_ words: String?, failed: Bool = false) {
-        searchSaid = words
-        searchFailed = failed
-    }
-
     /// Sends a search. `SearchWatch` says when to, and whether the answer still counts.
     ///
     /// One request gives one kind. The library is searched for songs, for albums and for artists, by three
     /// requests, and what the three found is shown together when the last has been answered.
     func search(_ asking: SearchWatch.Asking) {
         let query = asking.query
-        searchUnderWay = true
-        searchSays(nil)
+        change(query.scope) {
+            $0.underWay = true
+            $0.says(nil)
+        }
         if query.scope == .library {
             var answers: [SearchKind: Outcome] = [:]
             for kind in SearchKind.allCases {
@@ -166,24 +208,24 @@ extension Controller {
     /// A search has been answered. A refusal of the library's albums or artists is no more than a group that is
     /// not there: a helper that is older searches the library for songs alone.
     private func searched(_ asking: SearchWatch.Asking, _ outcome: Outcome, _ albums: Outcome? = nil, _ artists: Outcome? = nil) {
-        guard searches.counts(asking) else { return }
         let query = asking.query
+        let watch = searches(query.scope)
+        guard watch.counts(asking) else { return }
         func results(_ outcome: Outcome?) -> [Entry]? { if case let .done(reply)? = outcome { reply.results } else { nil } }
-        searchUnderWay = false
-        unfind()
-        foundAlbums = results(albums)
-        foundArtists = results(artists)
+        var now = Finding()
+        now.albums = results(albums)
+        now.artists = results(artists)
         switch outcome {
         case .done:
             if let songs = results(outcome) {
-                found = songs
-                foundFor = query
-                let nothing = songs.isEmpty && foundAlbums?.isEmpty ?? true && foundArtists?.isEmpty ?? true
-                let everyKind = foundAlbums != nil && foundArtists != nil
-                searchSays(nothing ? Says.nothingFound(query.text, query.scope, query.kind, everyKind: everyKind) : nil)
+                now.lines = songs
+                now.query = query
+                let nothing = songs.isEmpty && now.albums?.isEmpty ?? true && now.artists?.isEmpty ?? true
+                let everyKind = now.albums != nil && now.artists != nil
+                now.says(nothing ? Says.nothingFound(query.text, query.scope, query.kind, everyKind: everyKind) : nil)
             } else {
-                searches.failed(asking)
-                searchSays(Says.noList, failed: true)
+                watch.failed(asking)
+                now.says(Says.noList, failed: true)
             }
         case let .refused(error) where query.scope == .catalog && query.kind == .artists && error.isBadRequest:
             // A helper built before it found artists. That is no fault, and is said in plain words where the search is
@@ -192,30 +234,32 @@ extension Controller {
             if byName {
                 byName = false
                 kind = .albums
+                findings[query.scope] = nil
                 return look(submitted: true)
             }
             // It is not asked the same again for as long as it is this helper: the search stays the one last sent.
-            found = []
-            foundFor = query
-            searchSays(Says.artistsOlderHelper)
+            now.lines = []
+            now.query = query
+            now.says(Says.artistsOlderHelper)
         case let .refused(error):
-            searchSays(Says.refused(error), failed: true)
-            // Told to wait, the search is sent again when the wait is over.
-            if error.code == Errors.searchLimited { searches.limited(asking, seconds: error.retryAfter) } else { searches.failed(asking) }
+            now.says(Says.refused(error), failed: true)
+            // Told to wait, the search is sent again when the wait is over, if its list is still in front.
+            if error.code == Errors.searchLimited { watch.limited(asking, seconds: error.retryAfter) } else { watch.failed(asking) }
+            if query.scope != scope || shelf == .playlists { watch.rest() }
         case let .lost(connected):
-            searches.failed(asking)
-            searchSays(Says.unanswered(connected: connected), failed: true)
+            watch.failed(asking)
+            now.says(Says.unanswered(connected: connected), failed: true)
         }
+        findings[query.scope] = now
         tell()
     }
 
     /// The helper behind a new connection may be another build, which has what the last had not.
     func forgetWhatTheLastHelperLacked() {
-        if artistsUnknown, foundFor?.kind == .artists {
+        if artistsUnknown, finding(in: .catalog).query?.kind == .artists {
             // What says that the helper finds no artists is put away, and the search is sent again.
-            searches.forget()
-            unfind()
-            searchSays(nil)
+            searches(.catalog).forget()
+            findings[.catalog] = nil
         }
         artistsUnknown = false
     }
@@ -244,23 +288,30 @@ extension Controller {
         public let failed: Bool
     }
 
-    /// What stands over the list in front: how to search, that something is on its way, or why it did not come.
-    public var shelfSaid: Said? {
-        if shelf == .playlists {
+    /// What stands over one of the three lists: how to search, that something is on its way, or why it did not come.
+    public func said(on shelf: Shelf) -> Said? {
+        let nothingSought = sought.allSatisfy(\.isWhitespace)
+        switch shelf {
+        case .playlists:
             // The playlists on show stay while they are asked for again.
             return (playlistsSaid ?? (playlistsAsking && playlists == nil ? Says.asking : nil)).map { Said(words: $0, failed: playlistsFailed) }
-        }
-        if atHome {
+        case .appleMusic where nothingSought:
             // Without a Home the place says how to search, and nothing else: why there is none is said at the end of the page. Only
             // a fault is said here.
             if homes.failed { return homes.said.map { Said(words: $0, failed: true) } }
             if homes.listing?.sections.isEmpty == false { return nil }
             return Said(words: homes.asking && homes.why == nil ? Says.asking : Says.toSearch(.catalog), failed: false)
-        }
         // With nothing searched for, the library has its own lists, which need no words.
-        if sought.allSatisfy(\.isWhitespace) { return nil }
-        let words = searchSaid ?? (searching ? Says.searching : found == nil ? Says.toSearch(query.scope) : nil)
-        return words.map { Said(words: $0, failed: searchFailed) }
+        case .library where nothingSought: return nil
+        case .appleMusic: return said(of: .catalog)
+        case .library: return said(of: .library)
+        }
+    }
+
+    private func said(of scope: SearchScope) -> Said? {
+        let found = finding(in: scope)
+        let words = found.said ?? (searching(in: scope) ? Says.searching : found.lines == nil ? Says.toSearch(scope) : nil)
+        return words.map { Said(words: $0, failed: found.failed) }
     }
 
     func askForHome(_ asking: HomeWatch.Asking) {
@@ -525,7 +576,7 @@ extension Controller {
         guard looking else { return }
         if shelf == .playlists {
             if playlists == nil { wantPlaylists() }
-        } else if found == nil, !searching {
+        } else if finding.lines == nil, !searching {
             look(submitted: true)
         }
         for album in albums where album.listing == nil { list(album) }
@@ -538,7 +589,7 @@ extension Controller {
         guard looking else { return }
         switch shelf {
         case .playlists: if playlistsFailed { wantPlaylists() }
-        case .library: if searchFailed { look(submitted: true) }
+        case .library: if finding.failed { look(submitted: true) }
         case .appleMusic: if atHome, playlistsFailed { wantPlaylistsForTheStart() }
         }
         for list in lists where list.onShow > 0 && list.failed { again(list, unasked: true) }
@@ -546,12 +597,12 @@ extension Controller {
 
     /// The pairing is another, or there is none.
     func putAwayTheLibrary() {
-        searches.forget()
-        searchUnderWay = false
+        libraryBegun += 1
+        searches(.catalog).forget()
+        searches(.library).forget()
+        findings = [:]
         sought = ""
         byName = false
-        unfind()
-        searchSays(nil)
         playlists = nil
         playlistsCame = nil
         playlistsSaid = nil

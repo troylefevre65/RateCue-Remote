@@ -24,9 +24,10 @@ struct RootView: View {
             TelevisionPlaying { link = OpenedLink(text: "") }.tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
             // With no helper there is nothing to choose from.
             if controller.hasHelper {
-                shelf(.appleMusic, "Apple Music", "magnifyingglass") { AppleMusicShelf() }.id(run)
-                shelf(.library, "Library", "books.vertical") { LibraryShelf() }
-                shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
+                // What was open in them is another helper's once the library has begun anew.
+                shelf(.appleMusic, "Apple Music", "magnifyingglass") { AppleMusicShelf() }.id([controller.libraryBegun, run])
+                shelf(.library, "Library", "books.vertical") { LibraryShelf() }.id([controller.libraryBegun])
+                shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }.id([controller.libraryBegun])
             }
             SettingsScreen().tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
@@ -102,7 +103,6 @@ struct TelevisionPlaying: View {
             accessories = false
             controller.upNextHidden(by: id)
         }
-        .onChange(of: track == nil) { if $0 { accessories = false } }
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
         // the track's start, and a second click would take it.
         .onChange(of: controller.passcodeUnderWay) { if $0, listed { focus = .upNext } }

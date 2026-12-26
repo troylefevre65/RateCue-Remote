@@ -162,6 +162,31 @@ final class HandDevice {
         #expect(controller.state?.track?.title == "Second Song")
     }
 
+    /// One look at Music that gets no answer, and the next that has it.
+    @Test func aLookAtMusicThatFailedOnceIsNotShown() {
+        remote.connect()
+        remote.answer("artwork", Drawn.sent(0xCC2222))
+        remote.tell(.unanswered)
+        #expect(controller.state?.track?.title == "First Song")
+        #expect(controller.canAct)
+        remote.pass(StateWatch.waits - 1)
+        remote.tell(Playing())
+        remote.pass(60_000)
+        #expect(controller.state?.track?.title == "First Song")
+        #expect(controller.state?.notices == [])
+        #expect(remote.asked("artwork").isEmpty, "The picture is the same track's.")
+    }
+
+    @Test func aMusicThatGoesOnNotAnsweringIsSaid() {
+        remote.connect()
+        remote.tell(.unanswered)
+        remote.pass(StateWatch.waits)
+        #expect(controller.state?.track == nil)
+        #expect(controller.state.flatMap(Says.noTrack) == "Music is not answering the helper.")
+        remote.tell(.second)
+        #expect(controller.state?.track?.title == "Second Song")
+    }
+
     @Test func aHelperThatAppearsIsTriedAtOnce() {
         remote.connect()
         remote.lose()

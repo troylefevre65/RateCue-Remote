@@ -143,9 +143,8 @@ struct LibraryRoot: View {
     let covered: Bool
     let toPlaying: () -> Void
     @EnvironmentObject private var controller: Controller
-    /// Another number has a shelf begin from its first screen.
+    /// Another number has the Apple Music shelf begin from its first screen.
     @State private var searches = 0
-    @State private var helpers = 0
 
     var body: some View {
         TabView(selection: Binding { controller.shelf } set: { controller.go(to: $0) }) {
@@ -153,15 +152,14 @@ struct LibraryRoot: View {
             shelf(.library, "Library", "books.vertical") { LibraryShelf() }
             shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
         }
-        // What was open is another helper's, or nobody's.
-        .id(helpers)
+        // What was open is then another helper's, or nobody's.
+        .id(controller.libraryBegun)
         // The tabs stay along the foot where the library has a part of an iPad's window.
         .environment(\.horizontalSizeClass, .compact)
         .environment(\.goToArtist) { artist in
             controller.albums(by: artist)
             searches += 1
         }
-        .onChange(of: controller.pairing?.mark) { _ in helpers += 1 }
     }
 
     private func shelf(_ shelf: Controller.Shelf, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {

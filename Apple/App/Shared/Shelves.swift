@@ -8,22 +8,24 @@ struct AppleMusicShelf: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
-            Section {
-                Picker("Search for", selection: Binding { controller.kind } set: { controller.choose($0) }) {
-                    Text("Songs").tag(SearchKind.songs)
-                    Text("Albums").tag(SearchKind.albums)
-                    Text("Artists").tag(SearchKind.artists)
+        Held(Shelved(.appleMusic, controller)) { shown in
+            List {
+                Section {
+                    Picker("Search for", selection: Binding { controller.kind } set: { controller.choose($0) }) {
+                        Text("Songs").tag(SearchKind.songs)
+                        Text("Albums").tag(SearchKind.albums)
+                        Text("Artists").tag(SearchKind.artists)
+                    }
+                    .pickerStyle(.segmented)
+                    ShelfWords(said: shown.said)
                 }
-                .pickerStyle(.segmented)
-                ShelfWords()
-            }
-            .besideTheLines()
-            if controller.atHome {
-                ForEach(Array(controller.startPage.enumerated()), id: \.offset) { _, row in StartLine(row: row) }
-            } else if let found = controller.found, !found.isEmpty {
-                let covers = found.contains { $0.artwork != nil }
-                ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
+                .besideTheLines()
+                if shown.nothingSought {
+                    ForEach(Array(shown.start.enumerated()), id: \.offset) { _, row in StartLine(row: row) }
+                } else if let found = shown.found.lines, !found.isEmpty {
+                    let covers = found.contains { $0.artwork != nil }
+                    ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
+                }
             }
         }
         .remoteList()
@@ -64,24 +66,26 @@ struct LibraryShelf: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
-            if controller.sought.allSatisfy(\.isWhitespace) {
-                ForEach(LibraryList.allCases, id: \.self) { list in
-                    NavigationLink { ListScreen(list: list, controller: controller) } label: {
-                        Label { Text(Says.called(list)).foregroundColor(Look.text) } icon: { Image(systemName: mark(list)).foregroundColor(Look.accent).frame(width: Measure.mark) }
-                            .padding(.vertical, 6)
-                            .lineRoom()
+        Held(Shelved(.library, controller)) { shown in
+            List {
+                if shown.nothingSought {
+                    ForEach(LibraryList.allCases, id: \.self) { list in
+                        NavigationLink { ListScreen(list: list, controller: controller) } label: {
+                            Label { Text(Says.called(list)).foregroundColor(Look.text) } icon: { Image(systemName: mark(list)).foregroundColor(Look.accent).frame(width: Measure.mark) }
+                                .padding(.vertical, 6)
+                                .lineRoom()
+                        }
                     }
+                    .lines()
+                } else {
+                    ShelfWords(said: shown.said).besideTheLines()
+                    // The short groups come first, so that none is under a long list of songs. Songs alone need no heading: an older
+                    // helper finds nothing else.
+                    let named = !(shown.found.artists ?? []).isEmpty || !(shown.found.albums ?? []).isEmpty
+                    group("Artists", shown.found.artists)
+                    group("Albums", shown.found.albums)
+                    group(named ? "Songs" : nil, shown.found.lines)
                 }
-                .lines()
-            } else {
-                ShelfWords().besideTheLines()
-                // The short groups come first, so that none is under a long list of songs. Songs alone need no heading: an older
-                // helper finds nothing else.
-                let named = !(controller.foundArtists ?? []).isEmpty || !(controller.foundAlbums ?? []).isEmpty
-                group("Artists", controller.foundArtists)
-                group("Albums", controller.foundAlbums)
-                group(named ? "Songs" : nil, controller.found)
             }
         }
         .remoteList()
@@ -115,9 +119,11 @@ struct PlaylistsShelf: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
-            ShelfWords().besideTheLines()
-            ForEach(Array((controller.playlists ?? []).enumerated()), id: \.offset) { _, playlist in EntryRow(entry: playlist) }.lines()
+        Held(Shelved(.playlists, controller)) { shown in
+            List {
+                ShelfWords(said: shown.said).besideTheLines()
+                ForEach(Array(shown.playlists.enumerated()), id: \.offset) { _, playlist in EntryRow(entry: playlist) }.lines()
+            }
         }
         .remoteList()
         #if os(iOS)
@@ -129,12 +135,47 @@ struct PlaylistsShelf: View {
     }
 }
 
+/// All that one of the three lists shows.
+private struct Shelved {
+    let said: Controller.Said?
+    let nothingSought: Bool
+    /// The start page, which is there while nothing is searched for.
+    let start: [StartRow]
+    let found: Finding
+    let playlists: [Entry]
+
+    init(_ shelf: Controller.Shelf, _ controller: Controller) {
+        said = controller.said(on: shelf)
+        nothingSought = controller.sought.allSatisfy(\.isWhitespace)
+        start = shelf == .appleMusic && nothingSought ? controller.startPage : []
+        found = shelf == .playlists ? Finding() : controller.finding(in: shelf == .library ? .library : .catalog)
+        playlists = shelf == .playlists ? controller.playlists ?? [] : []
+    }
+}
+
+/// What a list shows. Once something that was opened from it lies over it, it goes on showing what it did then. A line that went
+/// would take along what was opened from it, and lines do go meanwhile: other words are searched for in the next list, or Home and
+/// the playlists come anew.
+private struct Held<What, Content: View>: View {
+    let now: What
+    let content: (What) -> Content
+    @State private var held: What?
+
+    init(_ now: What, @ViewBuilder content: @escaping (What) -> Content) {
+        self.now = now
+        self.content = content
+    }
+
+    var body: some View { content(held ?? now).onAppear { held = nil }.onDisappear { held = now } }
+}
+
 /// What stands over a list: how to search, that something is on its way, or why it did not come.
 private struct ShelfWords: View {
+    let said: Controller.Said?
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        if let said = controller.shelfSaid { Reason(words: said.words, failed: said.failed, again: said.failed ? { controller.again() } : nil) }
+        if let said { Reason(words: said.words, failed: said.failed, again: said.failed ? { controller.again() } : nil) }
     }
 }
 

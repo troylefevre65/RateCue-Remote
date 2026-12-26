@@ -71,7 +71,7 @@ public final class Controller: ObservableObject, SessionListener {
 
     public private(set) var link: Link = .idle
     /// What the helper last sent. Nil whenever there is no connection: an old state is never shown as the
-    /// present one.
+    /// present one. `StateWatch` has one look at Music that failed not shown at once.
     public private(set) var state: RemoteState?
     /// The picture of the track in `state`. Nil while there is none, and while it is being fetched.
     public internal(set) var artwork: Picture?
@@ -105,11 +105,18 @@ public final class Controller: ObservableObject, SessionListener {
 
     // MARK: The parts, each with a rule of its own
 
+    private lazy var states = StateWatch(clock: clock) { [weak self] in self?.show($0) }
+    /// True while the state the helper last sent has Music open, allowed to it, and answering.
+    private var musicAnswers = false
     public private(set) lazy var covers = Covers(clock: clock, keeper: keeper, connected: { [weak self] in self?.link.isConnected ?? false }) {
         [weak self] of, answered in self?.askForCover(of, answered)
     }
     lazy var pictures = PictureWatch(clock: clock) { [weak self] asking in self?.askForPicture(asking) }
-    lazy var searches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
+    /// Apple Music and the library are each searched by a watch of their own. So what was found in the one, or is on its way, is
+    /// still there after a look at the other.
+    private lazy var catalogSearches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
+    private lazy var librarySearches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
+    func searches(_ scope: SearchScope) -> SearchWatch { scope == .library ? librarySearches : catalogSearches }
     lazy var homes = HomeWatch(clock: clock) { [weak self] asking in self?.askForHome(asking) }
     lazy var plays = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
     /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take
@@ -142,20 +149,8 @@ public final class Controller: ObservableObject, SessionListener {
     public internal(set) var sought = ""
     /// What Apple Music is searched for. The library is searched for all three at once.
     public internal(set) var kind = SearchKind.songs
-    /// What the search found. Nil when nothing is searched for, and until an answer has come. Of the library
-    /// these are the songs.
-    public internal(set) var found: [Entry]?
-    /// The albums and the artists a search of the library found. Nil for a search of Apple Music, and where the
-    /// helper gave none.
-    public internal(set) var foundAlbums: [Entry]?
-    public internal(set) var foundArtists: [Entry]?
-    /// Why the search has nothing to show, when it has nothing.
-    public internal(set) var searchSaid: String?
-    /// True when `searchSaid` tells of something that went wrong, and not of a search that found nothing.
-    public internal(set) var searchFailed = false
-    var searchUnderWay = false
-    /// What the results in `found` were searched for.
-    var foundFor: SearchWatch.Query?
+    /// What was found in Apple Music, and in the library.
+    var findings: [SearchScope: Finding] = [:]
     /// True once the helper refused a search for artists as one it does not make, until another connection.
     var artistsUnknown = false
     /// True while the search in the field is one that "More by this artist" made.
@@ -178,6 +173,9 @@ public final class Controller: ObservableObject, SessionListener {
     var albums: [OpenAlbum] = []
     /// The lists that are open.
     var lists: [OpenList] = []
+    /// How often all of that was put away, as another helper's or nobody's. A screen that has something open begins anew with it:
+    /// what it has open is nothing any more.
+    public internal(set) var libraryBegun = 0
     /// How many of the screens that choose what to play are on show.
     var choosing = 0
     /// True while Now Playing lies over them, where there is room for one of the two alone.
@@ -576,7 +574,13 @@ public final class Controller: ObservableObject, SessionListener {
     }
 
     public func stateChanged(_ state: RemoteState?) {
-        let had = Self.hasMusic(self.state)
+        let had = musicAnswers
+        musicAnswers = state.map { $0.music.running && $0.music.allowed && !$0.says(Notices.musicNotAnswering) } ?? false
+        states.came(state)
+        if !had, musicAnswers { musicIsBack() }
+    }
+
+    private func show(_ state: RemoteState?) {
         self.state = state
         // The state that was waited for after a star, or one that ends the wait otherwise.
         if starWatch.state(state?.track?.artwork, favorite: state?.track?.favorite) {
@@ -585,14 +589,8 @@ public final class Controller: ObservableObject, SessionListener {
         }
         picture()
         if let state { queue.state(state) }
-        if !had, Self.hasMusic(state) { musicIsBack() }
         tell()
     }
 
     public func played(_ event: PlayEvent) { plays.event(event) }
-
-    /// True when the helper's state has Music open, allowed to it, and answering.
-    private static func hasMusic(_ state: RemoteState?) -> Bool {
-        state.map { $0.music.running && $0.music.allowed && !$0.says(Notices.musicNotAnswering) } ?? false
-    }
 }

@@ -192,6 +192,112 @@ import Testing
         #expect(remote.asked("search", ["scope": "library", "text": "made"]).count == 3)
     }
 
+    // MARK: From the one to the other
+
+    /// The library answers the three searches for the words in the field.
+    private func answerFromTheLibrary(_ title: String) {
+        for kind in ["songs", "albums", "artists"] { remote.answer("search", kind == "songs" ? results(title) : results(), to: ["scope": "library", "kind": .text(kind)]) }
+    }
+
+    @Test func whatWasFoundInTheOneIsStillThereAfterALookAtTheOther() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", results("From Apple Music"))
+        controller.go(to: .library)
+        answerFromTheLibrary("From the Library")
+        #expect(found == ["From the Library"])
+        #expect(controller.finding(in: .catalog).lines?.map(\.title) == ["From Apple Music"], "Its list may still be in sight as the next comes.")
+        controller.go(to: .appleMusic)
+        #expect(found == ["From Apple Music"])
+        controller.go(to: .playlists)
+        controller.go(to: .library)
+        #expect(found == ["From the Library"])
+        #expect(controller.foundAlbums == [])
+        #expect(remote.asked("search").isEmpty, "Neither was searched again.")
+        #expect(!controller.searching)
+    }
+
+    @Test func whatWasFoundForOtherWordsIsNotShownInTheOther() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", results("From Apple Music"))
+        controller.go(to: .library)
+        controller.submitted("other")
+        controller.go(to: .appleMusic)
+        #expect(found == nil)
+        #expect(remote.asked("search", ["scope": "catalog", "text": "other"]).count == 1)
+        controller.go(to: .library)
+        controller.typed("")
+        controller.go(to: .appleMusic)
+        #expect(controller.atHome)
+        #expect(!controller.searching)
+        remote.answer("search", results("Found for Other"), to: ["scope": "catalog"])
+        #expect(found == nil, "Nothing is searched for any more.")
+    }
+
+    @Test func aSearchOnItsWayIsAnsweredThoughTheOtherIsInFront() {
+        begin()
+        controller.submitted("made")
+        controller.go(to: .library)
+        #expect(controller.shelfSaid == .init(words: "Searching…", failed: false))
+        remote.answer("search", results("From Apple Music"), to: ["scope": "catalog"])
+        #expect(found == nil, "The library has not answered.")
+        #expect(controller.searching)
+        controller.go(to: .appleMusic)
+        #expect(found == ["From Apple Music"])
+        #expect(!controller.searching)
+        #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
+    }
+
+    @Test func wordsTypedJustBeforeAnotherListIsChosenAreSearchedForThereAlone() {
+        begin()
+        controller.typed("made")
+        controller.go(to: .library)
+        remote.pass(1_000)
+        #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
+        #expect(remote.asked("search", ["scope": "library", "text": "made"]).count == 3)
+        controller.go(to: .appleMusic)
+        #expect(remote.asked("search", ["scope": "catalog", "text": "made"]).count == 1)
+    }
+
+    @Test func aSearchToldToWaitIsNotSentWhileItsListIsNotInFront() {
+        begin()
+        controller.submitted("made")
+        remote.refuse("search", Errors.searchLimited, "Too many searches in a short time.", retryAfter: 12)
+        controller.go(to: .library)
+        #expect(remote.asked("search", ["scope": "library"]).count == 3, "The limit is Apple's, and not the library's.")
+        remote.pass(5_000)
+        controller.go(to: .appleMusic)
+        #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
+        #expect(controller.searching)
+        controller.go(to: .playlists)
+        remote.pass(20_000)
+        #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
+        controller.go(to: .appleMusic)
+        #expect(remote.asked("search", ["scope": "catalog"]).count == 1)
+        // It is told so while the library is in front.
+        controller.go(to: .library)
+        remote.refuse("search", Errors.searchLimited, "Too many searches in a short time.", retryAfter: 12, to: ["scope": "catalog"])
+        remote.pass(12_000)
+        #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
+        controller.go(to: .appleMusic)
+        #expect(remote.asked("search", ["scope": "catalog"]).count == 1)
+    }
+
+    @Test func aSearchThatWentWrongInTheOneIsMadeAgainOnTheWayBack() {
+        begin(.library)
+        controller.submitted("made")
+        controller.go(to: .appleMusic)
+        remote.lose()
+        #expect(controller.finding(in: .library).failed)
+        remote.pass(500)
+        remote.greet()
+        #expect(remote.asked("search", ["scope": "library"]).isEmpty)
+        controller.go(to: .library)
+        #expect(remote.asked("search", ["scope": "library"]).count == 3)
+        #expect(controller.searchSaid == nil)
+    }
+
     @Test func aLibrarySearchThatMusicWasNotThereForIsSentAgainWhenMusicIsBack() {
         remote.connect(.closed)
         controller.shelvesShown()
@@ -293,9 +399,8 @@ import Testing
         begin()
         controller.albums(by: "The Made-up Quartet")
         controller.go(to: .library)
-        remote.passOver()
         controller.go(to: .appleMusic)
-        remote.refuse("search", Errors.badRequest, "A search is for songs or albums.")
+        remote.refuse("search", Errors.badRequest, "A search is for songs or albums.", to: ["scope": "catalog"])
         #expect(controller.kind == .artists)
         #expect(controller.searchSaid == Says.artistsOlderHelper)
         remote.reconnect()

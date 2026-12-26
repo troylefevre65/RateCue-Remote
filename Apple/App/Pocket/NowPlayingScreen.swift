@@ -58,7 +58,6 @@ struct NowPlayingScreen: View {
         .onAppear { if onShow { shown() } }
         .onDisappear { if onShow { hidden() } }
         .onChange(of: onShow) { $0 ? shown() : hidden() }
-        .onChange(of: track == nil) { if $0 { accessories = false } }
     }
 
     private func shown() {

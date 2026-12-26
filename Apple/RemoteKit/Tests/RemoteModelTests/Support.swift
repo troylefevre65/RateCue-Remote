@@ -145,6 +145,16 @@ final class HandRemote {
     }
 }
 
+extension Controller {
+    // What the list in front shows.
+    var found: [Entry]? { finding.lines }
+    var foundAlbums: [Entry]? { finding.albums }
+    var foundArtists: [Entry]? { finding.artists }
+    var searchSaid: String? { finding.said }
+    var searchFailed: Bool { finding.failed }
+    var shelfSaid: Said? { said(on: shelf) }
+}
+
 /// What Music is doing, as these tests have the helper tell it. Every title and name here and below is made up.
 struct Playing {
     /// Nil when Music has no track.
@@ -166,6 +176,8 @@ struct Playing {
     static let nothing = Playing(title: nil, player: "stopped")
     /// Music is not open at the Mac.
     static let closed = Playing(title: nil, player: "stopped", running: false)
+    /// Music did not answer the helper's last look, so the state has nothing of it.
+    static let unanswered = Playing(title: nil, player: "stopped", notices: [Notices.musicNotAnswering])
     static let second = Playing(title: "Second Song", picture: "track-2")
     static let ofAnotherAlbum = Playing(title: "A Far Song", album: "Another Made-up Album", picture: "track-9")
 
