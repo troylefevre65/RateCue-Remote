@@ -55,7 +55,7 @@ A screen draws what the controller has and decides nothing. So most of the app i
 
 **The rules are the Android app's, in Swift.** [`Protocol/rules`](../Protocol/rules/README.md) has examples of the ones both apps have, and the tests of both read them. A rule that changes is changed there too, and the other app's test fails until it follows. One rule is another on purpose: here a list is as long from the start as it is in the library, and its lines come for the places in sight. SwiftUI's list loses its place when lines are put before the first.
 
-**The connection** is Network.framework's WebSocket, over TLS 1.2 or later. It takes the certificate the pairing gave, by its SHA-256, and no other, and it sees that certificate anew at every connection. The helper is found by Bonjour, and an address that is not on a home network is not tried, whoever names it.
+**The connection** is Network.framework's WebSocket, over TLS 1.2 or later. It takes the certificate the pairing gave, by its SHA-256, and no other, and it sees that certificate anew at every connection. The helper is found by Bonjour, and an address that is not on a home network is not tried, whoever names it. The system asks the person once whether the app may use the home network, and [may refuse a look before that is answered](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy): the app then looks anew as soon as it is in hand again.
 
 ## Build and test
 
@@ -92,7 +92,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the early morning of Dec 26, 2026.
 
-- **The tests pass,** 642 of them.
+- **The tests pass,** 643 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.

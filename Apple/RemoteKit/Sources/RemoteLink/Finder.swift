@@ -84,7 +84,7 @@ public final class Finder {
     }
 
     /// Whether a look in this state was refused by the system. Nil where the state does not say. One that was refused waits, and
-    /// goes on by itself once the person has allowed it.
+    /// Network.framework has it go on by itself once the person has allowed it. The app looks anew then all the same.
     static func refusal(_ state: NWBrowser.State) -> Bool? {
         switch state {
         case .ready: false

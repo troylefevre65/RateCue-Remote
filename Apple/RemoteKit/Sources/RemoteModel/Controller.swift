@@ -229,7 +229,12 @@ public final class Controller: ObservableObject, SessionListener {
 
     /// The app has come on show: it connects, where it is paired.
     public func shown() {
-        guard !running else { return }
+        guard !running else {
+            // It was on show all the while and only not in hand, as when the system asks whether it may use the home
+            // network. A look may be refused before that is answered, and is not left to go on by itself after a yes.
+            if surroundings.finder.refused { surroundings.finder.again() }
+            return
+        }
         running = true
         // The system may have started the app before the device was first unlocked, when no pairing can be read.
         if pairing == nil {

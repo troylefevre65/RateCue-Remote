@@ -124,6 +124,20 @@ final class HandDevice {
         #expect(controller.link.isConnected)
     }
 
+    @Test func aLookThatTheSystemRefusedBeginsAnewWhenTheAppIsInHandAgain() {
+        remote.connect()
+        controller.shown()
+        #expect(device.finding.looksAnew == 0)
+        // The system asks whether the app may use the home network, and refuses what is begun before the answer.
+        device.finding.refused = true
+        controller.shown()
+        #expect(device.finding.looksAnew == 1)
+        #expect(line.opened == 1)
+        device.finding.refused = false
+        controller.shown()
+        #expect(device.finding.looksAnew == 1)
+    }
+
     @Test func withNoPairingItShowsTheHelpersAndConnectsToNone() {
         let remote = HandRemote(HandDevice(paired: false))
         remote.controller.shown()
