@@ -62,6 +62,7 @@ class UpdateTests {
     @Test
     fun versionsAreComparedAsNumbersAndNotAsLetters() {
         assertTrue(assertNotNull(Releases.order("0.10.0", "0.9.0")) > 0)
+        assertTrue(assertNotNull(Releases.order("0.3.10", "0.3.9")) > 0)
         assertTrue(assertNotNull(Releases.order("0.1.0", "0.2.0")) < 0)
         assertEquals(0, Releases.order("0.2", "0.2.0"))
         assertTrue(assertNotNull(Releases.order("1", "0.9.9")) > 0)
