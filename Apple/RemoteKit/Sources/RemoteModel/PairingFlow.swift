@@ -222,7 +222,9 @@ public final class PairingFlow: ObservableObject {
     public static let step =
         "On the Mac, choose RateCue Remote in RateCue's menu, then \u{201C}Pair a Handset\u{2026}\u{201D}. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote."
     public static let confirmLink = "Pair only if you have just started this pairing at your own Mac."
-    public static let compare = "The Mac shows a six-digit check number. If it is the number below, what answered is your Mac."
+    /// RateCue up to 0.10.1 has the used-up code in large digits beside the check number in small ones, and both have six.
+    public static let compare =
+        "The Mac shows a six-digit check number, which is not the code you typed. If it is the number below, what answered is your Mac."
     static let noCamera = "The camera cannot be used. Type the code instead."
     /// Of an iPad's window that has only a part of the screen.
     public static let cameraWantsTheScreen = "The camera is there for an app that has the whole screen. Give this one all of it, or type the code instead."
