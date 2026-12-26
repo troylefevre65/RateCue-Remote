@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.2.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for versions 0.2.0 to 0.2.2, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.2.0 (build 4)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.2.2 (build 6)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -130,4 +130,6 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **0.2.2 over the released 0.2.1, at 22:18 that evening,** on an emulated 8.7-inch tablet with Android 14. The released 0.2.1 had been installed there at 22:12 and paired by the tablet's camera. The file of 0.2.2 was built on the PC from commit `12ea37d` and signed with the release key. The app opened connected, with the pairing it had, and wrote nothing to the tablet's log. At 22:20 the same file went over the released 0.2.0 on the emulator of Android 6, and kept the pairing there and the light look that had been chosen. This file is not a release.
 - **The same file on an emulated 8.7-inch tablet with Android 17, at 22:22,** installed afresh from the PC: from "This remote is not paired" through Android's question about the camera, which was open while the tablet was turned, to Now Playing.
 - **A later file of 0.2.2 over that one, at 22:38,** on both of those tablets, of commit `909a4ba`, which marks one line alone among songs of one name. The pairing was kept, and Settings had 0.2.2 (6) and the commit. **Afresh on an emulated 8-inch tablet with Android 11, at 22:40,** the same file was paired by the camera with the tablet turned as well. It is not a release either.
+- **Released, at 22:51:** App 0.2.2 (build 6), as `app-0.2.2-d660743`, with the code of that file. The released file was put on the emulated tablet with Android 11 two minutes later and ran there.
+- **On the phone with Android 7.0, at 22:51:** the released 0.2.2 was put there from the PC over USB, over the released 0.2.0. At the first try the cable's link dropped, and the phone kept 0.2.0 as it was. At the second Android took it as an update of the app first installed at 13:01, and the installed file has the checksum of the released one. Nothing was tapped, and the app was not opened from the PC.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a real tablet: the app was run on emulated ones of Android 6, 11, 14 and 17 that day, put there from the PC.
