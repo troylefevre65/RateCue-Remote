@@ -203,6 +203,7 @@ public struct MusicService {
                 // Music plays a track of the library, or of a playlist, itself: nothing is skipped to.
                 var plan = ShufflePlan.make(asked: shuffle, was: was, skipsToATrack: false)
                 plan.endsRepeatOfOne = endsRepeat
+                plan.asked = shuffle
                 do {
                     outcome = try sequence.runLibrary(reference, music: music, pacing: pacing, shuffle: plan, isCancelled: isCancelled, report: report)
                 } catch MusicError.failed(number: Self.noSuchObject, _) {

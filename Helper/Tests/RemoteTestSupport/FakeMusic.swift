@@ -12,6 +12,9 @@ import RemoteCore
 /// Its shuffle is as Music's is taken to be, and was not tried against Music: while it is on, an
 /// album starts on its last track and not its first, a skip goes two tracks on and not one, and a
 /// playlist starts on a track other than its first. A track that is named is played all the same.
+/// With `shuffleIsTheLibrarysAlone` it is what the Hi-Fi Mac's Music did on Dec 25, 2026: an album
+/// started by its link plays in its order whatever the setting is, and neither while that or a
+/// station plays nor after a stop does Music say how the setting stands, or take another.
 ///
 /// A playlist played whole begins with its first track that Music does not pass over and has the
 /// rest lined up, and a track of a playlist played by the command for it is alone, with nothing
@@ -143,6 +146,19 @@ public final class FakeMusic: MusicControlling, Pacing {
     public private(set) var state = PlayerState.stopped
     public var volume = 100
     public var shuffle = false
+    /// True for a Music whose shuffle is a setting for the library, as the Hi-Fi Mac's is. While a
+    /// station or an album of Apple Music is on, and after a stop until something of the library is
+    /// begun, it says "off" and lets a setting sent to it go by.
+    public var shuffleIsTheLibrarysAlone = false
+    /// False for a Music that does not say how its shuffle stands.
+    public var saysItsShuffle = true
+    /// True for a Music that lets every setting of its shuffle go by.
+    public var keepsItsShuffle = false
+    /// True while what is on, or was on before the stop, is a station or an album of Apple Music.
+    private var isOnTheCatalog = false
+    /// Whether what is on is played shuffled.
+    private var playsShuffled: Bool { shuffle && !(shuffleIsTheLibrarysAlone && isOnTheCatalog) }
+    private var shuffleSaid: Bool? { saysItsShuffle ? playsShuffled : nil }
     /// Music's repeat. With it at one, a track that ends begins again.
     public var repeats = SongRepeat.off
     /// False for a Mac that has not let the helper use Music's window.
@@ -163,7 +179,10 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var shown: Album?
     private var current: (album: Album, index: Int, since: Double, persistentID: String, catalog: Bool)? {
         // Any other change of track ends what `begin` set.
-        didSet { began = nil }
+        didSet {
+            began = nil
+            if let current { isOnTheCatalog = current.catalog }
+        }
     }
     /// Set by `begin`: where the track was when it began here, the real time then when it goes on
     /// from there by itself, and how long the track is.
@@ -197,7 +216,7 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     /// What is playing, with nothing noted and nothing held.
     private func playing() -> NowPlaying {
-        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats) }
+        guard let current else { return NowPlaying(state: state, volume: volume, shuffle: shuffleSaid, repeats: repeats) }
         var position = state == .playing ? max(0, clock - current.since - buffering) : 0
         if let began { position = began.at + (began.real.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0) }
         let albumNumber = (Array(albums.values) + stations.values).map(\.title).sorted().firstIndex(of: current.album.title) ?? 9
@@ -207,7 +226,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             databaseID: databaseID, persistentID: current.persistentID,
             fromCatalog: current.catalog, fromTheCloud: tracksFromTheCloud.contains(current.persistentID),
             favorite: saysFavorites ? favorites.contains(databaseID) : nil
-        ), volume: volume, shuffle: shuffle, repeats: repeats)
+        ), volume: volume, shuffle: shuffleSaid, repeats: repeats)
     }
 
     /// The picture of the playing track, as `MusicApp.artwork(ofTrack:)` gives it. Music is not asked
@@ -253,7 +272,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             sleep(unansweredTakes)
             throw MusicError.timedOut
         }
-        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffle, repeats: repeats) }
+        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffleSaid, repeats: repeats) }
         return playing()
     }
 
@@ -318,7 +337,7 @@ public final class FakeMusic: MusicControlling, Pacing {
             }
             guard let album = self.shown else { return }
             self.state = .playing
-            self.current = (album, self.shuffle ? album.tracks.count - 1 : 0, self.clock, "", true)
+            self.current = (album, self.shuffle && !self.shuffleIsTheLibrarysAlone ? album.tracks.count - 1 : 0, self.clock, "", true)
         }))
     }
 
@@ -354,7 +373,7 @@ public final class FakeMusic: MusicControlling, Pacing {
                 self.current = (goesOn.album, goesOn.index, self.clock, "", true)
                 return
             }
-            if self.shuffle, current.album.tracks.count > 2 {
+            if self.playsShuffled, current.album.tracks.count > 2 {
                 let place = (current.index + 2) % current.album.tracks.count
                 self.current = (current.album, place, self.clock, current.album.id(at: place), current.catalog)
                 return
@@ -382,6 +401,7 @@ public final class FakeMusic: MusicControlling, Pacing {
 
     public func setShuffle(_ on: Bool) throws {
         try note(on ? "shuffle on" : "shuffle off")
+        guard !keepsItsShuffle, !(shuffleIsTheLibrarysAlone && isOnTheCatalog) else { return }
         shuffle = on
     }
 

@@ -1019,6 +1019,17 @@ Not done:
 - **Repeat,** which Music's dictionary has beside shuffle.
 - **TalkBack.** The button is called "Shuffle playlist", and nobody has listened.
 
+**A playlist chosen behind a station played shuffled, though it was asked for in its order.** Found at the Hi-Fi Mac late on Dec 25, 2026, in trials the owner had made room for, with the released helper 0.3.11 and Music 1.7.3: five times of five.
+
+- **Music's shuffle is a setting for its library.** Behind a station or an album of Apple Music it cannot be read: Music says "off" then, whatever it is. By Music's own log its player is set to no shuffle at each start by a link, and to what the setting says when a playlist or a track of the library begins. So the helper read "off", had nothing to turn off, and the playlist began with a track of Music's choosing. A single track of the library had the state say "shuffled" in the same way.
+- **Nor can it be set there.** Sent "off" while the station played, "off" after a stop, or "on" and then "off", the setting was still on when the playlist began. That was tried behind a station, and not behind an album.
+- **So the helper looks once more when the playlist has begun.** Where the setting is not as asked it is set then, and the playlist is stopped and begun again, once. The same by hand that night, once with the stop and once without: the playlist began with its first track, and where it was looked at the next five were lined up in their order. Music said how the setting stood 0.4 seconds after the first beginning, before that track was heard as a rule. It takes a second or two, the first time alone: Music keeps the setting.
+- **It works the other way round too,** for a playlist asked for shuffled while the setting is off. That was not tried with Music. It may be what [the check on the phone](#the-app-tried-by-a-script) met on Dec 23, when Music was told to shuffle and said "off" for the ten seconds after. What was on before it is in no record.
+- **A track by itself is not begun again.** The setting is made what was asked once the track is heard, so that the state does not say "shuffled" when nobody asked for it.
+- **An album of Apple Music plays in its order whatever the setting is,** by the same log. So the helper need not turn shuffle off to reach one of its tracks, and it is left doing so. A helper set to leave Music's shuffle alone would turn it on again while the album plays, where Music may let that go by. That is to be mended first if the owner ever wants it set so.
+- **The stand-in for Music has all of this** where a test asks for it.
+- **Checked:** the helper's 476 tests, nine of them new. With each of eleven rules taken out in a copy, a test fails. **Not seen:** the change itself with the real Music, which waits for a helper that has it and for a time when nobody is listening.
+
 #### The app tried by a script
 
 The owner asked on Dec 23, 2026 for the trying to be done without the owner's taps, and said the same evening that searching Apple Music is the main point of the app. [`Android/checks/remote-check.ps1`](Android/checks/remote-check.ps1) does the trying from the PC, over adb. It starts the app afresh, searches Apple Music for a word and chooses the first song found, opens the first playlist with three tracks to tell apart, and tries Shuffle, a track that ends going on to another, a plain Play in the playlist's order, Play next, and next, pause, play and back. It judges by the app's own log and by what the screens say, and writes PASS or FAIL for each. [The app's page](Android/README.md#tried-by-a-script) has how it is run and what it holds to.
@@ -1610,7 +1621,7 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **For 10,000 made-up songs a search takes 0.02 to 0.11 seconds** on that Mac, and the list takes 0.1 seconds longer to make ready each time it is read.
 - **The lists had every capital before every small letter.** A test of this showed it: an artist written in small letters came after Z, and "Blue Rondo" before "Blue in Green". Capitals make no difference to the order now.
 - **A name that begins with a letter such as Ł or Ø stands under L or O.** It was in the right place, and its letter was "#", which so came between two letters down the edge of the list. The development Mac's session found this as it read the change.
-- **Checked:** the helper's 457 tests, six of them new and one gone with the old search. With each of eleven rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
+- **Checked:** the helper's 457 tests, six of them new and one gone with the old search. With each of eleven rules taken out in a copy, a test fails. In the released 0.3.11 a search found that Mac's songs in 0.8 seconds and the list of playlists came in 0.6, the connection included in both. **Not seen:** a real library of many thousand songs.
 
 **The list of playlists is read a column at a time as well,** since the same evening. Music took 1.35 seconds over the 12 playlists at the Hi-Fi Mac, asked for each value of each of them, and a tap of the listener's waits behind that. It is why the apps' start page asks for them no sooner than five seconds after the hello. Asked for the names of all in one question, for their kinds in another and so on, Music takes 0.27 seconds, and the list is the same. Of these, 0.2 go to the numbers of tracks, which Music gives for one playlist at a time alone.
 
@@ -1626,9 +1637,15 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **Checked:** the helper's 467 tests, one of them new, which fails without the change. And in the same simulators, with the change in the helper: the phone, the tablet and the television at 1:06, 1:06 and 1:05 in the same moment, which is where the track was.
 - **The fault was seen with the real Music as well,** at the Hi-Fi Mac at 11:00 PM, with the released 0.3.10 and the apps' own connection. A remote that joined another had the track at 0:01 while it was at 2:07. In a second run, at 11:07 PM, the first of the two had it right to a tenth of a second, and the one that joined was 45 seconds behind: so long ago was the last change.
 - **A remote alone can have it too.** In the first run the first of the two had joined nobody and was 95 seconds behind. It had said hello within two seconds of a look at Music, and for so long the last state told was handed over as well. So a phone whose connection drops and is made again at once could show it. By that Mac's log since Dec 21, 37 of the 306 hellos of paired remotes, trials among them, came within two seconds after the last one had left. The change is for both cases.
-- **Not seen:** the change itself with the real Music. Helper 0.3.11 has it.
+- **Seen with the real Music as well,** at 11:22 PM, with the released 0.3.11: a remote and one that joined it had the track at the same place to a tenth of a second, 46 seconds after the last change.
 
 **Helper 0.3.11 has all of this,** and the playing track's own cover [where Apple's search leaves its album out](#a-cover-that-was-another-tracks-and-where-the-helper-gets-covers-now). It is build 421, `helper-0.3.11-8680843`, released at 11:21 PM on Dec 25 at the owner's word, from `main` at `8680843`. All 467 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.10. The development Mac has it since the same minute, with what macOS had allowed kept.
+
+**Trials that are heard were made with 0.3.11 that night,** from 11:38 to 11:50 PM at the Hi-Fi Mac, when the owner said that Music was free. One found that [a playlist chosen behind a station plays shuffled](#shuffle-for-a-playlist). Another was of the bar for the place in the track, as the apps ask for it:
+
+- **The new place is in a state 0.5 to 1.0 seconds after the asking** while the track plays, and 0.4 seconds after it while it is paused. No state with the old place comes between.
+- **The end of the track, or a place ten seconds past it, begins the next track,** 0.8 to 0.9 seconds after the asking. At the last track of an album Music stops with no track on, a second after it.
+- **A move of less than 1.5 seconds brings no state,** because a state is sent when something in it has changed, and the helper takes so little for no change.
 
 ### M7. First release
 
