@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.2.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for versions 0.2.0 to 0.2.2, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.2.0 (build 4)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.2.2 (build 6)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -27,6 +27,8 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
    - **Android 6 and 7.** It says **Install blocked**. Tap **Settings**, and under Security turn on **Unknown sources**, and answer **OK** to the warning. Go back and open the downloaded file again.
 3. Android asks whether to install the app. Tap **Install**.
 4. When it says **App installed**, tap **Open**.
+
+A newer phone or tablet of Samsung's refuses such a file until its **Auto Blocker** is off. [If Android refuses](#if-android-refuses) has where that is.
 
 The leave can be taken back afterwards, at the same switch. The app goes on working without it, and it is wanted again only to install an update.
 
@@ -72,6 +74,7 @@ To update, download the newer file and install it as above. Android then asks wh
 
 ## If Android refuses
 
+- **"Unknown app blocked", on a phone or a tablet of Samsung's.** That is its **Auto Blocker**, which lets in apps from Samsung's store and Google's alone. By [Samsung's page](https://www.samsung.com/us/support/answer/ANS10003636) it is on as sold in devices that came with One UI 6.1.1 or later, and for an app that is safe the page has you turn it off for a while and try again. It is in Settings, under **Security and privacy**, **Auto Blocker**. Turn it on again when the app is installed. An update needs the same: with it on, the page says, an app from elsewhere is not updated. It also stops what a computer sends over the USB cable. None of it was seen here.
 - **"App not installed", or that the package conflicts with one that is there.** The phone has a copy of the app that was built on somebody's computer and not released. Remove that copy first, as below. Removing it forgets the pairing, so pair again after.
 - **"There was a problem parsing the package."** The phone's Android is older than 6.0, or the download broke off. Download the file again.
 - **It installs no app whose developer Google has not registered.** By [Google's announcement](https://developer.android.com/developer-verification), Android phones sold with Google's services were to hold to that from Sept 30, 2026 in Brazil, Indonesia, Singapore and Thailand, and everywhere in 2027. This app's developer is not registered. By the same announcement the phone's settings for developers then have a way to let such an app in, with a day's wait the first time. None of it was seen here, and Google's page says how it stands now.
@@ -124,4 +127,9 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **0.2.1 over the released 0.2.0, at 19:04 that evening,** on an emulated 10-inch tablet with Android 17. The file was built on the PC from commit `9bee26e` and signed with the release key. Android took it as an update of the app installed there at 18:24, and the installed file has the checksum of the one that was made. The app opened connected, with the pairing it had, and Settings had 0.2.1 (5) and the commit.
 - **The same file on an emulated 8.7-inch tablet with Android 17, at 19:05,** installed afresh from the PC. The app opened with "This remote is not paired" and **Pair with the helper**, was paired by a link, and connected. On its side it had the library and Now Playing side by side, at Android's usual display size and at the step above it.
 - **Released, at 19:07:** App 0.2.1 (build 5), as `app-0.2.1-76c565f`, with the code of that file. The released file was put on both of those emulated tablets a minute later and ran there.
-- **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a tablet: the app was run on emulated tablets of Android 6 and Android 17 that afternoon, put there from the PC.
+- **0.2.2 over the released 0.2.1, at 22:18 that evening,** on an emulated 8.7-inch tablet with Android 14. The released 0.2.1 had been installed there at 22:12 and paired by the tablet's camera. The file of 0.2.2 was built on the PC from commit `12ea37d` and signed with the release key. The app opened connected, with the pairing it had, and wrote nothing to the tablet's log. At 22:20 the same file went over the released 0.2.0 on the emulator of Android 6, and kept the pairing there and the light look that had been chosen. This file is not a release.
+- **The same file on an emulated 8.7-inch tablet with Android 17, at 22:22,** installed afresh from the PC: from "This remote is not paired" through Android's question about the camera, which was open while the tablet was turned, to Now Playing.
+- **A later file of 0.2.2 over that one, at 22:38,** on both of those tablets, of commit `909a4ba`, which marks one line alone among songs of one name. The pairing was kept, and Settings had 0.2.2 (6) and the commit. **Afresh on an emulated 8-inch tablet with Android 11, at 22:40,** the same file was paired by the camera with the tablet turned as well. It is not a release either.
+- **Released, at 22:51:** App 0.2.2 (build 6), as `app-0.2.2-d660743`, with the code of that file. The released file was put on the emulated tablet with Android 11 two minutes later and ran there.
+- **On the phone with Android 7.0, at 22:51:** the released 0.2.2 was put there from the PC over USB, over the released 0.2.0. At the first try the cable's link dropped, and the phone kept 0.2.0 as it was. At the second Android took it as an update of the app first installed at 13:01, and the installed file has the checksum of the released one. Nothing was tapped, and the app was not opened from the PC.
+- **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a real tablet: the app was run on emulated ones of Android 6, 11, 14 and 17 that day, put there from the PC.

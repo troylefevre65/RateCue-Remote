@@ -8,10 +8,10 @@ import java.text.Normalizer
  * the listener's own library and playlists.
  *
  * The albums are real ones, and their tracks are named as the albums name them. Everything else is
- * invented: the identifiers, the formats, which track is not streamed, and what the library and
- * the playlists hold. The lengths are near the real ones and no more than that. The years, the
- * genres and the composers in the library are there to be listed, as recalled, and not to be
- * relied on.
+ * invented: the three singles beside them, the identifiers, the formats, which track is not
+ * streamed, and what the library and the playlists hold. The lengths are near the real ones and no
+ * more than that. The years, the genres and the composers in the library are there to be listed,
+ * as recalled, and not to be relied on.
  */
 object Shelf {
     /** The protocol's words for a track Music goes past. */
@@ -117,7 +117,16 @@ object Shelf {
         ),
     )
 
-    val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew)
+    /**
+     * Three singles of one name by three made-up artists, as a search of the real catalog often
+     * finds them one under the other. A single has its song's name, so that the title and the album
+     * of a track do not say whose it is.
+     */
+    private val singles = listOf("The Tin Lanterns", "Marlow Street Band", "Quay Lane Players").mapIndexed { at, artist ->
+        album(900_100_010 + 10 * at, "Slow Tide - Single", artist, 900_100_011 + 10 * at, 44_100, 16, "Slow Tide" to 187.0 + 21 * at)
+    }
+
+    val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles
 
     /**
      * How many tracks an album's line counts. That of "Blue Train" counts two more than the album has
