@@ -1441,7 +1441,7 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 | The way | What it gives | What it takes |
 | --- | --- | --- |
 | Music's own Remote service, which Apple's Remote app uses. **The one taken** | Music's own list, whatever its window shows. A track that is put next is in it because Music has it there | Music told of the helper once at each Mac: somebody types a passcode in Music. Apple has not published the service, and may change it |
-| The list Playing Next in Music's window, through the access the helper has for Play next | The same list, as far as it can be read there | The list standing open on a Mac whose screen is looked at. Not tried: `Trials/UpNext/look.swift` was written to try it |
+| The list Playing Next in Music's window, through the access the helper has for Play next | The same list, as far as it can be read there | The list standing open on a Mac whose screen is looked at. Not tried, since the first way gives the list |
 | The helper's own account of what it had Music line up | The tracks put next through it, and what follows in what was chosen through it | Nothing. It is wrong after a change made at the Mac, and it cannot show that Music did what it was asked, which is what the owner wants to see |
 
 **What the service answered at the development Mac on Dec 25,** Music 1.7.3 on macOS 27.3.1, over the Mac's own loopback. It had not been told of the helper, and nothing was changed:
