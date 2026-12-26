@@ -32,6 +32,7 @@ import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
@@ -293,6 +294,43 @@ class LinkTests {
         Thread.sleep(1_200)
         val position = assertNotNull(remote.position())
         assertTrue(position in 100.8..104.0, "After 1.2 s of playing from 100 s the position is $position.")
+    }
+
+    @Test
+    fun theFarEndOfTheBarGoesOnToTheNextTrackAndEndsTheMusicAfterTheLast() {
+        val helper = helper()
+        val remote = connected(helper)
+        val titles = helper.change { songs.map { it.title } }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.music?.player == Player.Playing }
+
+        // The bar let go at its far end, as the app does it: the track's whole length is asked for.
+        val watch = SeekWatch()
+        fun letGoAtTheEnd(): Double {
+            val track = assertNotNull(remote.state?.track)
+            val end = assertNotNull(track.duration)
+            val turn = watch.letGo(end, track.artwork, 0)
+            watch.answered(turn, remote.ask(Request.Seek(end)) is Outcome.Done, 0)
+            return end
+        }
+
+        assertEquals("Take Five", remote.state?.track?.title)
+        val end = letGoAtTheEnd()
+        remote.await("the next track should have begun") { remote.state?.track?.title == "Three to Get Ready" }
+        assertEquals(Player.Playing, remote.state?.music?.player)
+        // With no time gone by since the answer, the bar is at the new track's beginning all the same.
+        val shown = assertNotNull(watch.shown(remote.position(), remote.state?.track?.artwork, 0))
+        assertTrue(shown < 5.0, "The bar was let go at $end, and in the next track it is at $shown.")
+
+        while (remote.state?.track?.title != titles.last()) {
+            val before = remote.state?.track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the track after $before should be current") { remote.state?.track?.title != before }
+        }
+        letGoAtTheEnd()
+        remote.await("the music should have ended") { remote.state?.track == null }
+        assertEquals(Player.Stopped, remote.state?.music?.player)
+        assertNull(watch.shown(remote.position(), remote.state?.track?.artwork, 0), "With no track there is no place to show.")
     }
 
     @Test
