@@ -147,6 +147,8 @@ enum Direct {
         let sound = outcome.secondsToSound.map { String(format: "sound after %.2f s", $0) } ?? "no sound seen"
         print((outcome.played ? "Played" : "Not played (\(outcome.failure?.rawValue ?? "unknown"))")
             + "; \(sound); play sent \(outcome.playCommands) time\(outcome.playCommands == 1 ? "" : "s")"
+            + saidOfStraight(outcome)
+            + (outcome.begunAgainForShuffle ? "; begun again for another shuffle" : "")
             + String(format: "; %.2f s in all", outcome.secondsTotal))
         switch outcome.playsOn {
         case true?: print(outcome.straight == .reached
@@ -272,9 +274,22 @@ enum Direct {
         return (outcome.played ? "Played" : "Not played (\(outcome.failure?.rawValue ?? "unknown"))")
             + ": \(left); \(sound); \(outcome.skipsSent) skips"
             + (outcome.skipsRepeated > 0 ? ", \(outcome.skipsRepeated) sent twice" : "")
+            + saidOfStraight(outcome)
             + (outcome.linkRetried ? "; link handed over twice" : "")
             + (outcome.heardOnTheWay > 0 ? String(format: "; %.2f s of a skipped track heard", outcome.heardOnTheWay) : "")
             + String(format: "; %.2f s in all", outcome.secondsTotal)
+    }
+
+    /// What came of telling Music to go straight to the chosen track, and how often it was told.
+    /// Empty when it was not told to.
+    private static func saidOfStraight(_ outcome: PlayOutcome) -> String {
+        let told = "told \(outcome.straightSent == 1 ? "once" : "\(outcome.straightSent) times") to go straight to it, and "
+        return switch outcome.straight {
+        case .reached?: "; \(told)went"
+        case .stayed?: "; \(told)stayed"
+        case .elsewhere?: "; \(told)went to another track"
+        case nil: ""
+        }
     }
 
     static func formatLine(_ status: RateCueStatus?) -> String {
