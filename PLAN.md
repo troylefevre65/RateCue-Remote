@@ -1541,7 +1541,9 @@ The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits
 
 **The app's half is ready for both, since 17:01 that day.** The branch has the app as 0.2.0, build 4. A file of it, signed with the release key and not published, was installed over the released 0.1.2 on the emulator of Android 6 and kept its pairing. Against a stand-in without Up Next it is the app as it was, and the line comes by itself when the helper has it. So the app can be on the phone before the helper is on the Mac, and nothing has to be done to it afterwards. **It is on the owner's phone since 17:06,** at the owner's word, installed over the released 0.1.2 over USB, with the phone asleep and nothing tapped. Both halves are in `main` since 17:11, at the owner's word, and helper 0.3.8 with Up Next is released since 17:13. The Hi-Fi Mac has that helper since 17:14, by its session's word.
 
-**The two halves were seen together on the owner's phone at 17:28 that day,** at the owner's word. The line named the track that comes, and that very track began ten seconds later. A tap opened the list. [The app's page](Android/README.md#what-was-seen-working-and-what-was-not) has the rest. **Not seen:** what the phone says of a track put next there, which is what Up Next was asked for. The file on the phone was from before the words about Return. The released App 0.2.0, which has them, is there since 18:01.
+**The two halves were seen together on the owner's phone at 17:28 that day,** at the owner's word. The line named the track that comes, and that very track began ten seconds later. A tap opened the list. [The app's page](Android/README.md#what-was-seen-working-and-what-was-not) has the rest. The file on the phone was from before the words about Return. The released App 0.2.0, which has them, is there since 18:01.
+
+**What Up Next was asked for was seen there at 18:10,** with App 0.2.0 and helper 0.3.9, each released that evening. The owner put a song next from the phone, the line named it, and it was the next to play, which Music's log at the Hi-Fi Mac has as well.
 
 ### M7. First release
 
