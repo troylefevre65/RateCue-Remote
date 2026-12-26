@@ -574,7 +574,7 @@ class LinkTests {
     }
 
     @Test
-    fun theLibraryIsSearchedWhileMusicIsThereToAsk() {
+    fun theLibraryIsSearchedInWhatWasLastReadOfIt() {
         val helper = helper()
         val remote = connected(helper)
 
@@ -587,10 +587,39 @@ class LinkTests {
         assertEquals(listOf("Evening Rain"), remote.search("harbor rain", SearchScope.Library).map { it.title }, "What is in no catalog is in the library.")
         assertEquals(emptyList(), remote.search("harbor rain"))
 
+        // What was read within the minute is searched with Music gone, as the lists come from it. After that Music has to be there to be read.
         helper.change { quitMusic() }
-        val refused = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Library, SearchKind.Songs)))
-        assertEquals(Errors.MUSIC_NOT_RUNNING, refused.error.code)
+        assertEquals(found, remote.search("blue in green", SearchScope.Library).single())
+        helper.listsKeptFor = -1
+        for (kind in listOf(SearchKind.Songs, SearchKind.Albums, SearchKind.Artists)) {
+            val refused = assertIs<Outcome.Refused>(remote.ask(Request.Search("blue", SearchScope.Library, kind)))
+            assertEquals(Errors.MUSIC_NOT_RUNNING, refused.error.code, "$kind")
+        }
         assertTrue(remote.search("blue").isNotEmpty(), "The catalog is searched without Music.")
+    }
+
+    @Test
+    fun aSongOfTheLibraryIsFoundByAllThatNamesIt() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun found(text: String, kind: SearchKind = SearchKind.Songs) = remote.search(text, SearchScope.Library, kind).map { it.title }
+
+        // Those that have it in the title, and after them the rest of the album that has it in its own, each part in the list's order.
+        assertEquals(listOf("All Blues", "Blue in Green", "Blue Rondo à la Turk", "Flamenco Sketches", "Freddie Freeloader", "So What"), found("blue"))
+        // One word may be the title's and the next the composer's, the genre's or the artist's, in any order.
+        assertEquals(listOf("Take Five"), found("desmond"))
+        assertEquals(listOf("Take Five"), found("jazz take"))
+        assertEquals(listOf("First Light"), found("friends light"))
+        assertEquals(listOf("Blue Rondo à la Turk"), found(" TURK  a la "))
+        // With the apostrophe Music has, with the round one a keyboard makes by itself, and with none.
+        for (text in listOf("kathy's waltz", "kathy\u2019s waltz", "kathys waltz")) assertEquals(listOf("Kathy's Waltz"), found(text), text)
+        assertEquals(emptyList(), found("blue nowhere"))
+
+        // An album and an artist are found by the words of their own names alone, in any order too.
+        assertEquals(listOf("Kind of Blue"), found("blue kind", SearchKind.Albums))
+        assertEquals(listOf("Getz/Gilberto"), found("getzgilberto", SearchKind.Albums))
+        assertEquals(emptyList(), found("davis", SearchKind.Albums))
+        assertEquals(listOf("The Dave Brubeck Quartet"), found("quartet dave", SearchKind.Artists))
     }
 
     @Test

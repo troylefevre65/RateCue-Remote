@@ -1292,8 +1292,8 @@ class StandInHelper(
             return
         }
         val limit = (fields.whole("limit") ?: 25).coerceIn(1, 50)
-        if (scope == "library" && kind != "songs") {
-            // Answered from the index the lists are made from. Music is asked only when what was read of it is too old.
+        if (scope == "library" && knowsArtists) {
+            // Answered from the index the lists are made from, and songs too since Dec 25, 2026. Music is asked only when what was read of it is too old.
             val index = readLibrary?.takeIf { answers(it.first, fresh = false) }?.second ?: run {
                 val refusal = world.unasked()
                 if (refusal != null) {
@@ -1303,13 +1303,13 @@ class StandInHelper(
                 log("Read the library from Music: ${library.size} tracks.")
                 Index(library).also { readLibrary = tick() to it }
             }
-            val found = index.found(kind, text, limit).orEmpty()
+            val found = if (kind == "songs") index.songs(text, limit).map(::line) else index.found(kind, text, limit).orEmpty()
             log("Searched the library's $kind for \"${text.take(40)}\": ${found.size} found.")
             later(lag) { reply(client, id) { put("results", buildJsonArray { for (one in found) add(one) }) } }
             return
         }
         if (scope == "library") {
-            // The library is Music's to search, and Music has to be there to be asked.
+            // An older helper has Music search its library, and Music has to be there to be asked.
             val refusal = world.unasked()
             if (refusal != null) {
                 fail(client, id, refusal.code, refusal.message)
