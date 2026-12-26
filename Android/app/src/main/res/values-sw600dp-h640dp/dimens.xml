@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A tablet's window with the height for the camera's picture that a phone held upright has. -->
+<resources>
+    <dimen name="camera_high">360dp</dimen>
+</resources>
