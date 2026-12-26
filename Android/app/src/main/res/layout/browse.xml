@@ -195,13 +195,14 @@
             android:layout_width="28dp"
             android:layout_height="match_parent"
             android:layout_alignParentEnd="true"
+            android:contentDescription="@string/letters_spoken"
             android:focusable="true"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
             android:visibility="gone" />
 
         <!-- With no letters shown, the list has the whole width. -->
-        <ListView
+        <org.ratecue.remote.Rows
             android:id="@+id/list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

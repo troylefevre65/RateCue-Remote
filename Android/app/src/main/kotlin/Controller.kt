@@ -146,6 +146,9 @@ class Controller(private val context: Context) : Session.Listener {
         /** Where each letter begins in the list, as the helper said with its first page. Empty for a list that has none. */
         val letters: List<Letter> get() = watch.letters
 
+        /** Which of those letters the line at `position` among [lines] is under, by its place among them. */
+        fun letterAt(position: Int): Int = watch.letterAt(position)
+
         /** Another number when the lines are others than before, and are to be shown from their first. */
         val run: Int get() = watch.run
 

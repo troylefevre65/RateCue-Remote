@@ -3,13 +3,19 @@
 <!--
   Settings: a list in groups, each group a card with a heading over it. The frame has the room that
   the system's bars leave, and the list is as high as that, for the reason given in pair.xml.
+
+  The page can hold the focus itself. With a keyboard or a screen reader Android gives it to
+  something as a screen comes. Here that was the first button, far down, and the list went there.
+  A screen reader is told nothing of the page: it would read its headings out as one thing.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
     <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -23,11 +29,15 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:defaultFocusHighlightEnabled="false"
+                android:focusable="true"
+                android:importantForAccessibility="no"
                 android:orientation="vertical"
                 android:paddingStart="20dp"
                 android:paddingTop="20dp"
                 android:paddingEnd="20dp"
-                android:paddingBottom="32dp">
+                android:paddingBottom="32dp"
+                tools:targetApi="o">
 
                 <TextView
                     style="@style/Remote.Title"
@@ -51,7 +61,17 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
-                <!-- Under the last of those groups, which says what is released: the helper looks again. Shown for a helper that has the check. -->
+                <!-- Under the last of those groups, which says what is released: the page of a newer app, in the browser. Shown while one is released. -->
+                <Button
+                    android:id="@+id/update_page"
+                    style="@style/Remote.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/update_page"
+                    android:visibility="gone" />
+
+                <!-- And the helper looks again. Shown for a helper that has the check. -->
                 <Button
                     android:id="@+id/updates_now"
                     style="@style/Remote.Button"

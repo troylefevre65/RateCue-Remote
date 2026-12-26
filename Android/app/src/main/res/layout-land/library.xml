@@ -176,7 +176,7 @@
             android:textSize="15sp" />
 
         <!-- The last in its column, and so it has what height is left. -->
-        <ListView
+        <org.ratecue.remote.Rows
             android:id="@+id/list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

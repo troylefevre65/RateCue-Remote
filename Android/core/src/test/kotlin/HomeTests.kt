@@ -211,7 +211,7 @@ class HomeTests {
         // It is no failure, and nothing to tap: the list is for searching, as it was.
         assertNull(watch.said)
         assertFalse(watch.failed)
-        assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(watch.older))
+        assertEquals("Search for songs, albums or artists. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(watch.older))
 
         timer.pass(10 * HomeWatch.KEPT_FOR)
         watch.wanted()
@@ -222,7 +222,7 @@ class HomeTests {
         assertFalse(watch.older)
         watch.wanted()
         assertEquals(2, sent.size)
-        assertEquals("Search Apple Music for songs or albums.", Says.noHome(watch.older))
+        assertEquals("Search for songs, albums or artists.", Says.noHome(watch.older))
     }
 
     @Test
@@ -234,7 +234,7 @@ class HomeTests {
         val words = "Apple Music did not answer."
         assertTrue(watch.answered(sent[1], refused(Errors.HOME_UNAVAILABLE, words)))
         // Searching needs no Home, and searching is what the list is for. So the words for it come first, and this is no warning.
-        assertEquals("Search Apple Music for songs or albums. $words", watch.said)
+        assertEquals("Search for songs, albums or artists. $words", watch.said)
         assertFalse(watch.failed)
         assertTrue(watch.unavailable)
         assertFalse(watch.older)
@@ -256,7 +256,7 @@ class HomeTests {
     fun aHomeThatCannotBeGivenIsAskedAgainEachTimeHomeIsInFrontWithTheWordsLeftInSight() {
         // As the helpers released before the evening of Dec 23, 2026 answered where Apple did not know them. The later ones say it as a Home that is off.
         val words = "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac."
-        val shown = "Search Apple Music for songs or albums. $words"
+        val shown = "Search for songs, albums or artists. $words"
         watch.wanted()
         assertTrue(watch.answered(sent[0], refused(Errors.HOME_UNAVAILABLE, words)))
         assertEquals(shown, watch.said)
@@ -286,7 +286,7 @@ class HomeTests {
     @Test
     fun aHomeThatIsNotTurnedOnAtTheMacIsSaidQuietlyAndAskedForEachTimeItIsInFront() {
         val words = "Apple Music's Home is off at the Mac. The helper's setup turns it on there."
-        val shown = "Search Apple Music for songs or albums. $words"
+        val shown = "Search for songs, albums or artists. $words"
         watch.wanted()
         assertTrue(watch.answered(sent[0], refused(Errors.HOME_NOT_ALLOWED, words)))
         // It is how every helper begins, and no fault. The list is for searching, and the words say how Home is turned on.
@@ -322,7 +322,7 @@ class HomeTests {
         assertNull(watch.listing)
         assertTrue(watch.notAllowed)
         assertFalse(watch.failed)
-        assertEquals("Search Apple Music for songs or albums. $leave", watch.said)
+        assertEquals("Search for songs, albums or artists. $leave", watch.said)
 
         // With the connection gone, the line at the top of the screen says so, and this says nothing.
         watch.wanted()
@@ -333,7 +333,7 @@ class HomeTests {
         // What one helper said of its Home is not said of another's.
         watch.wanted()
         assertTrue(watch.answered(sent[5], refused(Errors.HOME_NOT_ALLOWED, "")))
-        assertEquals("Search Apple Music for songs or albums.", watch.said)
+        assertEquals("Search for songs, albums or artists.", watch.said)
         watch.forget()
         assertFalse(watch.notAllowed)
         assertNull(watch.said)
@@ -412,7 +412,7 @@ class HomeTests {
         timer.pass(HomeWatch.KEPT_FOR)
         watch.wanted()
         assertTrue(watch.answered(sent[2], done("""{"id":5,"ok":true,"home":{"sections":[],"note":"$words"}}""")))
-        assertEquals("Search Apple Music for songs or albums. $words", watch.said)
+        assertEquals("Search for songs, albums or artists. $words", watch.said)
         assertEquals(words, watch.why)
         // A note that is not words is no note.
         assertNull(assertNotNull(reply("""{"id":6,"ok":true,"home":{"sections":[],"note":7}}""").home).note)
@@ -433,7 +433,7 @@ class HomeTests {
         watch.wanted()
         assertTrue(watch.answered(sent[0], done("""{"id":4,"ok":true,"home":{"sections":[]}}""")))
         // The helper gives the lines it plays, so a Home of playlists and stations comes with nothing in it.
-        assertEquals("Search Apple Music for songs or albums. Apple Music's Home has nothing that the helper plays.", watch.said)
+        assertEquals("Search for songs, albums or artists. Apple Music's Home has nothing that the helper plays.", watch.said)
         assertFalse(watch.failed)
         assertFalse(watch.notAllowed)
         assertEquals(0, assertNotNull(watch.listing).lines)

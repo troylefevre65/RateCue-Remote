@@ -2072,7 +2072,7 @@ class LinkTests {
         assertTrue(both.helperNewer)
         assertEquals(StandInHelper.NEWER_VERSION, both.newestHelper?.version)
         assertEquals("Dec 24, 2026", Releases.day(both.newestHelper?.published, java.util.TimeZone.getTimeZone("UTC")))
-        assertEquals(Releases.Release("0.2.0", 12, "1234abc", StandInHelper.PUBLISHED), both.newestApp)
+        assertEquals(Releases.Release(StandInHelper.LATER_APP, 12, StandInHelper.LATER_APP_COMMIT, StandInHelper.PUBLISHED), both.newestApp)
         assertEquals(Releases.Standing.Newer, both.app("0.1.0", "a18c304"))
         assertNotEquals(looked, releases(fresh = true).lookedAt)
 
@@ -2525,7 +2525,7 @@ class LinkTests {
         assertEquals(Errors.BAD_REQUEST, unknown.code)
         assertTrue(unknown.unknownRequest)
         // The app then says how to search, and that Home is not there.
-        assertEquals("Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
+        assertEquals("Search for songs, albums or artists. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
 
         // Home is off until it is turned on at the Mac. The helper says where that is done, and the app says it after the words for searching.
         helper.home = StandInHelper.Home.Off
@@ -2534,7 +2534,7 @@ class LinkTests {
         assertFalse(off.unknownRequest)
         assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", off.message)
         assertEquals(
-            "Search Apple Music for songs or albums. Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
+            "Search for songs, albums or artists. Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
             Says.noHome(off.message),
         )
 
@@ -2550,7 +2550,7 @@ class LinkTests {
         // The helper says it as it says a Home that is off, and not as a failure: a search needs none of it.
         assertEquals(Errors.HOME_NOT_ALLOWED, notKnown.code)
         assertEquals("Apple does not know this helper yet, so there is no Home. That is mended at Apple's developer site, and nothing is wrong at the Mac.", notKnown.message)
-        assertEquals("Search Apple Music for songs or albums. ${notKnown.message}", Says.noHome(notKnown.message))
+        assertEquals("Search for songs, albums or artists. ${notKnown.message}", Says.noHome(notKnown.message))
 
         helper.home = StandInHelper.Home.NoAnswer
         val noAnswer = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error

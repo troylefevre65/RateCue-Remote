@@ -64,8 +64,6 @@ class TabletPane(
     private var libraryUp = false
     private var playingUp = false
 
-    override val name: Int get() = R.string.now_playing
-
     init {
         val density = resources.displayMetrics.density
         when (arrangement.kind) {
@@ -118,7 +116,7 @@ class TabletPane(
     private fun place(pane: Pane, side: ViewGroup) {
         // The panes have views of the same names, so what those keep is kept for each pane by itself.
         pane.root.isSaveFromParentEnabled = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pane.root.accessibilityPaneTitle = context.getString(pane.name)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pane.root.accessibilityPaneTitle = pane.called
         side.addView(pane.root)
         // With one at a time a pane reaches under the system's bars, and is told how far they come as it is put in.
         pane.root.requestApplyInsets()
@@ -134,6 +132,7 @@ class TabletPane(
     // MARK: On show, and gone
 
     override fun shown() {
+        super.shown()
         started = true
         sides()
     }
@@ -202,9 +201,7 @@ class TabletPane(
         cut(left, slides = false)
         stepsChanged()
         link?.apply {
-            val words = if (paired) Says.link(controller.link, controller.pairing?.helper) else ""
-            // Set only when they differ: the line is read out each time it is set.
-            if (text?.toString() != words) text = words
+            say(if (paired) Says.link(controller.link, controller.pairing?.helper) else "", news = settled)
             setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
         }
         if (playingUp) update(playing)
@@ -213,7 +210,7 @@ class TabletPane(
 
     /** Has a pane show what there is now. The first time its list is put where it was before the window was made again. */
     private fun update(pane: Pane) {
-        pane.changed()
+        pane.update()
         kept.remove(pane)?.let { pane.list?.onRestoreInstanceState(it) }
     }
 

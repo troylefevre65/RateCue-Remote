@@ -20,6 +20,9 @@
     <!-- What a tap on the picture does, said after what the picture is. -->
     <string name="artwork_tap_for_more">%1$s. A tap shows the star and Add to playlist in place of the controls.</string>
     <string name="artwork_tap_for_controls">%1$s. A tap brings the controls back.</string>
+    <!-- Read out once such a tap has done it. -->
+    <string name="accessories_opened">The star and Add to playlist are shown</string>
+    <string name="accessories_closed">The controls are back</string>
     <!-- The star, which a tap on the picture puts in the controls' place. "Favorite" is Music's own word for the mark. -->
     <string name="star_off">Not a favorite. A tap marks the track as one in Music.</string>
     <string name="star_on">A favorite in Music. A tap takes the star off.</string>
@@ -36,6 +39,8 @@
     <string name="up_next_begins">Up Next:</string>
     <string name="up_next_tap_opens">Up Next: %1$s. A tap shows what comes after this track.</string>
     <string name="up_next_tap_closes">Up Next: %1$s. A tap puts the list away.</string>
+    <string name="up_next_opened">Up Next is open</string>
+    <string name="up_next_closed">Up Next is closed</string>
     <!-- Music's shuffle and its repeat, as their marks on Now Playing are spoken: how each stands, and what a tap asks for. -->
     <string name="shuffle_off">Shuffle is off. A tap turns it on.</string>
     <string name="shuffle_on">Shuffle is on. A tap turns it off.</string>
@@ -69,7 +74,8 @@
     <string name="kind_songs">Songs</string>
     <string name="kind_albums">Albums</string>
     <string name="kind_artists">Artists</string>
-    <string name="letters_spoken">Letters, %1$s to %2$s. Go forward or backward for another letter.</string>
+    <string name="letters_spoken">Go to letter</string>
+    <string name="letters_others">Numbers and others</string>
     <string name="search_apple_music">Search Apple Music</string>
     <string name="search_library">Search the library</string>
     <string name="search_clear">Clear the search</string>
@@ -91,8 +97,8 @@
     <string name="playlist_shuffle">Shuffle</string>
     <string name="playlist_shuffle_spoken">Shuffle playlist</string>
     <string name="now_playing">Now Playing</string>
-    <!-- How the bar at the foot is spoken begins: where it leads. What it names and what is said of it follow. -->
-    <string name="bar_spoken">To Now Playing</string>
+    <!-- What a tap does on the bar at the foot. A screen reader says it after what the bar names, and after "Double-tap to". -->
+    <string name="bar_tap">go to Now Playing</string>
     <string name="album_title">Album</string>
     <string name="album_play">Play album</string>
     <string name="album_more">More by this artist</string>
@@ -108,13 +114,15 @@
 
     <!-- Pairing -->
     <string name="pair_title">Pair with the helper</string>
-    <string name="pair_step">On the Mac, run \"ratecue-remote-helper pair\". It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote.</string>
+    <!-- Named as RateCue's menu has them. The helper's own command is no word that Terminal knows, and INSTALL.md has it in full. -->
+    <string name="pair_step">On the Mac, choose RateCue Remote in RateCue\'s menu, then “Pair a Handset…”. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote.</string>
     <string name="pair_name_label">This remote is called</string>
     <string name="pair_scan">Scan the QR code</string>
     <string name="pair_or_type">Or type the code</string>
     <string name="pair_helper_label">The helper</string>
     <string name="pair_looking">Looking for helpers on this network…</string>
     <string name="pair_address_toggle">Give the address by hand</string>
+    <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>
     <string name="pair_port_hint">Port</string>
     <string name="pair_code_hint">Six-digit code</string>
@@ -148,12 +156,15 @@
     <string name="settings_ratecue">RateCue</string>
     <string name="settings_app">This remote</string>
     <string name="settings_options">Options</string>
-    <!-- The check for updates: what the helper found released. It tells, and installs nothing. -->
+    <!-- The check for updates: what the helper found released. It tells, and installs nothing. A newer app's page is opened by the device's own browser. -->
     <string name="settings_updates">Updates</string>
     <string name="row_update_helper">Helper</string>
     <string name="row_update_app">App</string>
     <string name="row_update_looked">The Mac last looked</string>
     <string name="row_update_check">Check for updates</string>
+    <string name="row_update_page">The newer app\'s page</string>
+    <string name="update_page">Open the newer app\'s page</string>
+    <string name="update_page_not_opened">There is no browser here to open it. Its address is %1$s</string>
     <string name="updates_now">Look for updates now</string>
     <string name="row_paired_with">Paired with</string>
     <string name="row_helper_version">Helper\'s version</string>
@@ -194,7 +205,7 @@
     <string name="pair_other">Pair with another helper</string>
     <string name="forget">Forget this helper</string>
     <string name="forget_title">Forget this helper?</string>
-    <string name="forget_text">This remote will no longer control %1$s. The Mac lists it until it is removed there, with \"ratecue-remote-helper forget %2$s\".</string>
+    <string name="forget_text">This remote will no longer control %1$s. The Mac lists it until it is removed there: choose RateCue Remote in RateCue\'s menu, then “Remove Handset”.</string>
     <string name="forget_do">Forget</string>
     <!-- The port the helper listens on unless its owner chose another. -->
     <string name="pair_port_usual" translatable="false">47826</string>

@@ -226,7 +226,7 @@ class SearchTests {
         assertEquals("No songs were found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs))
         // A helper that searched the library for artists and albums too found none of the three.
         assertEquals("Nothing was found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs, everyKind = true))
-        assertEquals("Search Apple Music for songs or albums.", Says.toSearch(SearchScope.Catalog))
+        assertEquals("Search for songs, albums or artists.", Says.toSearch(SearchScope.Catalog))
         assertEquals("Search the library on the Mac for artists, albums or songs.", Says.toSearch(SearchScope.Library))
         val limited = RemoteError(Errors.SEARCH_LIMITED, "Too many searches in a short time.", retryAfter = 12)
         assertEquals("Too many searches in a short time. Searching again in 12 seconds.", Says.refused(limited))

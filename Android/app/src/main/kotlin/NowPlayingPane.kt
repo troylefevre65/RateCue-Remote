@@ -114,6 +114,12 @@ class NowPlayingPane(
     /** While the position is being moved by steps: what asks for it when no further one comes. */
     private var stepping: Timer.Pending? = null
 
+    /** What a screen reader is told of the position: the time, and only the moves the listener makes. */
+    private val timed = TimeBar(words = ::positionInWords, moving = { dragging || stepping != null })
+
+    /** True when the helper's state was on show before this one. What the track is called now, where it differs, has then just changed. */
+    private var knew = false
+
     /** The track the position was taken hold of in, by the name of its picture. */
     private var movedIn: String? = null
     private var ticking: Timer.Pending? = null
@@ -187,6 +193,10 @@ class NowPlayingPane(
             // The playlists a track can be added to are asked for as the functions come, and not at every state.
             if (accessoriesAsked) controller.accessoriesShown()
             changed()
+            // The picture that was tapped is as it was. What has come in another place is said.
+            if (accessoriesShown == accessoriesAsked) {
+                artwork.tell(context.getString(if (accessoriesShown) R.string.accessories_opened else R.string.accessories_closed))
+            }
         }
         add.setOnClickListener { offerPlaylists() }
         // The star is asked for as what it is not now. One the helper has not said is not shown, and so is not tapped.
@@ -198,6 +208,7 @@ class NowPlayingPane(
             controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
         }
         position.max = POSITION_STEPS
+        position.accessibilityDelegate = timed
         position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -272,6 +283,7 @@ class NowPlayingPane(
     private fun isKept(leftAt: Long): Boolean = leftAt != NEVER && (controller.timer.tick() - leftAt <= UP_NEXT_KEPT || controller.passcodeUnderWay)
 
     override fun shown() {
+        super.shown()
         // The bar over the window may have had another screen's color since.
         paint(groundShown)
         hiddenAt?.let { if (!isKept(it)) upNext.forget() }
@@ -307,15 +319,14 @@ class NowPlayingPane(
         val link = controller.link
         val state = controller.state
 
-        said.text = controller.said
+        said.say(controller.said.orEmpty())
         // That a track was added is no warning, and is not written as one.
         said.setTextColor(color(if (controller.saidDone) R.attr.remoteText else R.attr.remoteWarning))
         said.visibility = if (controller.said == null) View.GONE else View.VISIBLE
 
         // What was chosen in the library, and what the helper says is becoming of it.
         val progress = controller.progress
-        val chosen = progress?.let { context.getString(R.string.choice_line, it.title, it.words) }
-        if (chosen != choice.text?.toString()) choice.text = chosen
+        choice.say(progress?.let { context.getString(R.string.choice_line, it.title, it.words) }.orEmpty())
         choice.setTextColor(
             color(
                 when {
@@ -333,21 +344,19 @@ class NowPlayingPane(
         if (paired == null || link == Link.Removed) {
             playing.visibility = View.GONE
             unpaired.visibility = View.VISIBLE
+            this.link.say("")
             when {
                 link == Link.Removed -> {
-                    this.link.text = ""
                     unpairedTitle.setText(R.string.removed_title)
                     unpairedText.text = Says.link(link, paired?.helper)
                     pair.setText(R.string.pair_again)
                 }
                 controller.pairingUnreadable -> {
-                    this.link.text = ""
                     unpairedTitle.setText(R.string.unreadable_title)
                     unpairedText.setText(R.string.unreadable_text)
                     pair.setText(R.string.pair_again)
                 }
                 else -> {
-                    this.link.text = ""
                     unpairedTitle.setText(R.string.not_paired_title)
                     unpairedText.setText(R.string.not_paired_text)
                     pair.setText(R.string.pair)
@@ -363,7 +372,7 @@ class NowPlayingPane(
         }
         unpaired.visibility = View.GONE
         playing.visibility = View.VISIBLE
-        this.link.text = Says.link(link, paired.helper)
+        this.link.say(Says.link(link, paired.helper), news = settled)
         this.link.setTextColor(color(if (link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         track(state)
@@ -393,8 +402,12 @@ class NowPlayingPane(
         modes(state, canAct)
         accessories(state, canAct)
 
-        title.text = track?.title.orEmpty()
-        byline.text = track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty()
+        // Another track is read out by its names, which is how a listener who cannot see it hears that Next was done. The
+        // names there are as the screen comes, or once the connection is back, are not.
+        val news = settled && knew
+        knew = state != null
+        title.say(track?.title.orEmpty(), news)
+        byline.say(track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty(), news)
         // With no track their lines are given to what says why there is none, and to the notices.
         title.visibility = if (track == null) View.GONE else View.VISIBLE
         byline.visibility = if (byline.text.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -404,7 +417,7 @@ class NowPlayingPane(
             state == null -> ""
             else -> Says.noTrack(state)
         }
-        nothing.text = why
+        nothing.say(why.orEmpty(), news)
         nothing.visibility = if (why == null) View.GONE else View.VISIBLE
         artwork.visibility = if (why == null && !upNext.open) View.VISIBLE else View.INVISIBLE
         // A track the helper has no picture for has a mark that says so, and not an empty place.
@@ -508,6 +521,8 @@ class NowPlayingPane(
             },
         )
         starWords.setTextColor(color(if (favorite == true && !asked) R.attr.remoteAccent else R.attr.remoteTextDim))
+        // The star says how it stands, and these words the same again. They are read where they say something else.
+        starWords.readOut(favorite == null || asked)
 
         val ref = track?.artwork
         val takers = controller.takers
@@ -525,6 +540,7 @@ class NowPlayingPane(
             takers.isEmpty() -> Says.NO_PLAYLIST_TAKES
             else -> context.getString(R.string.add_words)
         }
+        addWords.readOut(none || addAsked)
         // The list on offer is of one track. When Music has gone on to another, or to none, it goes.
         val offered = question.open as? Question.Of.Playlist
         if (offered != null && (offered.track != ref || !shown)) question.close()
@@ -722,12 +738,25 @@ class NowPlayingPane(
      * they add up to the track's length. With no position the length itself is shown.
      */
     private fun times(at: Double?, duration: Double?) {
-        elapsed.text = at?.let(FormatWords::time).orEmpty()
-        length.text = when {
-            duration == null || duration <= 0 -> ""
-            at == null -> FormatWords.time(duration)
-            else -> "−" + FormatWords.time((Math.floor(duration) - Math.floor(at)).coerceAtLeast(0.0))
-        }
+        elapsed.say(at?.let(FormatWords::time).orEmpty())
+        length.say(
+            when {
+                duration == null || duration <= 0 -> ""
+                at == null -> FormatWords.time(duration)
+                else -> "−" + FormatWords.time((Math.floor(duration) - Math.floor(at)).coerceAtLeast(0.0))
+            },
+        )
+    }
+
+    /**
+     * Where the track is, as a screen reader says it, at the moment it asks. While the listener
+     * moves the position it is the time it was moved to, and no more: a step may follow at once,
+     * and is said only after what was said of the one before.
+     */
+    private fun positionInWords(): String {
+        val duration = controller.state?.track?.duration
+        if (duration != null && (dragging || stepping != null)) return FormatWords.timeSaid(duration * position.progress / POSITION_STEPS)
+        return Says.position(controller.position(), duration)
     }
 
     /** Moves the position on while Music plays. The helper does not stream it: it is worked out from when it was read. */
@@ -740,7 +769,9 @@ class NowPlayingPane(
         val duration = track.duration
         if (!dragging && stepping == null) {
             times(now, duration)
+            timed.byItself = true
             position.progress = if (now != null && duration != null && duration > 0) (now / duration * POSITION_STEPS).roundToInt().coerceIn(0, POSITION_STEPS) else 0
+            timed.byItself = false
         }
         if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
     }

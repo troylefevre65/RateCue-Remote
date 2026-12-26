@@ -67,6 +67,7 @@ Commands, one a line:
   music strays|arrives  whether Music goes to another track than the one it is told to go straight to
   pictures on|off   whether Music has a picture for the track
   pictures carried|own  whether a track put next has the picture of what played as it was put in
+  covers on|off     whether Apple's image host gives the covers that the lines of Apple Music name
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
@@ -96,6 +97,7 @@ Commands, one a line:
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
                     helper and no app, a newer helper, a released app, or both. Or why it finds
                     nothing: turned off at the Mac, the place not answering, or asked too often
+  updates app|both VERSION COMMIT  which app is released, as one whose page is there to be opened
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
@@ -272,15 +274,18 @@ private class Console(
                     "quick" -> helper.starTakes = 0L
                     else -> return say("star takes on, off, unsaid, said, slow or quick.")
                 }
-                "updates" -> helper.updates = when (argument) {
-                    "none" -> StandInHelper.Updates.None
-                    "helper" -> StandInHelper.Updates.Helper
-                    "app" -> StandInHelper.Updates.App
-                    "both" -> StandInHelper.Updates.Both
-                    "off" -> StandInHelper.Updates.Off
-                    "down" -> StandInHelper.Updates.Down
-                    "limited" -> StandInHelper.Updates.Limited
-                    else -> return say("updates takes none, helper, app, both, off, down or limited.")
+                "updates" -> {
+                    helper.updates = when (argument) {
+                        "none" -> StandInHelper.Updates.None
+                        "helper" -> StandInHelper.Updates.Helper
+                        "app" -> StandInHelper.Updates.App
+                        "both" -> StandInHelper.Updates.Both
+                        "off" -> StandInHelper.Updates.Off
+                        "down" -> StandInHelper.Updates.Down
+                        "limited" -> StandInHelper.Updates.Limited
+                        else -> return say("updates takes none, helper, app, both, off, down or limited.")
+                    }
+                    helper.releasedApp = (words.getOrNull(2) ?: StandInHelper.LATER_APP) to (words.getOrNull(3) ?: StandInHelper.LATER_APP_COMMIT)
                 }
                 "adding" -> when (argument) {
                     "refused" -> helper.change { addsTracks = false }
@@ -317,6 +322,7 @@ private class Console(
                         helper.change { hasPictures = on }
                     }
                 }
+                "covers" -> helper.hostGivesCovers = flag(argument) ?: return say("covers takes on or off.")
                 "search" -> when (argument) {
                     "down" -> helper.searchAnswers = false
                     "up" -> helper.searchAnswers = true

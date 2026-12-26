@@ -105,6 +105,30 @@ class UpdateTests {
         assertEquals(Releases.Standing.NoneReleased, assertNotNull(reply(nothingNewer).releases).app("0.1.0", "a18c304"))
     }
 
+    /** The page is offered for a newer app alone. The tag is the one `make-release.sh` makes: 0.2.3 was released under this very one. */
+    @Test
+    fun aNewerAppHasItsOwnPage() {
+        val released = Releases(newestApp = Releases.Release("0.2.3", 7, "6e12ee0"))
+        assertEquals("https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.2.3-6e12ee0", released.newerAppPage("0.2.2", "d660743"))
+        assertEquals("https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.2.3-6e12ee0", released.newerAppPage("0.2.2", ""))
+        assertNull(released.newerAppPage("0.2.3", "6e12ee0"), "This one is the newest.")
+        assertNull(released.newerAppPage("0.2.3", "a18c304"), "The same version from another commit is not a newer one.")
+        assertNull(released.newerAppPage("0.2.4", "a18c304"))
+        assertNull(Releases().newerAppPage("0.2.2", "d660743"), "No app is released.")
+    }
+
+    /** What is not written as a version and a commit goes into no address. */
+    @Test
+    fun nothingElseTheHelperSaysLeadsTheBrowserAnywhere() {
+        val list = "https://github.com/troylefevre65/RateCue-Remote/releases?q=apk"
+        val commits = listOf(null, "", "6e12ee", "6E12EE0", "6e12ee0/../..", "6e12ee0?x=1", "6e12ee0#a", "../../../x", "6e12ee0\n", "a".repeat(41), "\u06f6e12ee0")
+        for (commit in commits) assertEquals(list, Releases.page(Releases.Release("0.2.3", 7, commit)), "$commit")
+        for (version in listOf("0.2.3-beta", "0.2.3/x", "..", "0..3", "0.2.3@x", " 0.2.3", "0.2.3 ", "0.2.3.4.5", "\u0660.2.3", "")) {
+            assertEquals(list, Releases.page(Releases.Release(version, 7, "6e12ee0")), version)
+        }
+        assertEquals("https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-1-" + "a".repeat(40), Releases.page(Releases.Release("1", 7, "a".repeat(40))))
+    }
+
     @Test
     fun settingsSaysWhatIsReleasedInPlainWords() {
         val newer = assertNotNull(reply(newerHelperAndAnApp).releases)

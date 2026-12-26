@@ -26,4 +26,25 @@ public enum Titles {
         if reported == chosen { return .exact }
         return normalized(reported) == normalized(chosen) ? .normalized : .different
     }
+
+    /// True when `shown` is what follows the name of a work in the title: all that comes after a
+    /// colon and a space, or all of it but a bracket at the end.
+    public static func followsTheWork(_ shown: String, in title: String) -> Bool {
+        let shown = normalized(shown)
+        let title = normalized(title)
+        var rest = title[...]
+        while let colon = rest.range(of: ": ") {
+            rest = rest[colon.upperBound...]
+            if rest == shown || rest.hasPrefix(shown + " (") || rest.hasPrefix(shown + " [") { return true }
+        }
+        return false
+    }
+
+    /// The seconds in a time as Music's lists write one, "4:21" or "1:02:03". Nil for any other text.
+    public static func seconds(in text: String) -> Double? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(parts.count), parts.allSatisfy({ (1...2).contains($0.count) && $0.allSatisfy(("0"..."9").contains) }),
+              parts.dropFirst().allSatisfy({ $0.count == 2 }) else { return nil }
+        return parts.reduce(0) { $0 * 60 + (Double($1) ?? 0) }
+    }
 }

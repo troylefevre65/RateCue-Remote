@@ -55,6 +55,8 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             }
         }
         picture.clipToOutline = true
+        // Where a tap leads is said after what the bar names, and not before it.
+        if (toNowPlaying != null) bar.accessibilityDelegate = Taps(R.string.bar_tap)
         play.setOnClickListener {
             // Play or pause is said outright, by what the bar shows, as on Now Playing.
             val isPlaying = activity.controller.state?.music?.player == Player.Playing
@@ -63,7 +65,8 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         next.setOnClickListener { activity.controller.transport(TransportAction.Next) }
     }
 
-    fun show(controller: Controller) {
+    /** Shows what there is now. It is read out where it is `news`, and what is becoming of a choice always is. */
+    fun show(controller: Controller, news: Boolean) {
         val progress = controller.progress
         val beside = toNowPlaying == null
         bar.visibility = if (beside && progress == null) View.GONE else View.VISIBLE
@@ -128,10 +131,12 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         play.visibility = marks
         next.visibility = if (roomForNext) marks else View.GONE
 
-        val leads = if (beside) "" else context.getString(R.string.bar_spoken)
-        val spoken = listOf(leads, named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        val spoken = listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         // Set only when it differs: it is read out each time it is set.
-        if (spoken != bar.contentDescription?.toString()) bar.contentDescription = spoken
+        if (spoken != bar.contentDescription?.toString()) {
+            bar.accessibilityLiveRegion = if (news || progress != null) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
+            bar.contentDescription = spoken
+        }
 
         // With the phone on its side the bar is at the foot of a side that scrolls, and its last
         // lines can be below the edge. What becomes of a tap is to be read without looking for it,

@@ -178,6 +178,42 @@ class ValueTests {
         assertEquals("0:00", FormatWords.time(Double.NaN))
     }
 
+    @Test
+    fun timesAreSaidInHoursMinutesAndSeconds() {
+        assertEquals("0 seconds", FormatWords.timeSaid(0.0))
+        assertEquals("1 second", FormatWords.timeSaid(1.9))
+        assertEquals("12 seconds", FormatWords.timeSaid(12.5))
+        assertEquals("5 minutes", FormatWords.timeSaid(300.0))
+        assertEquals("5 minutes 28 seconds", FormatWords.timeSaid(328.832))
+        assertEquals("1 hour 5 seconds", FormatWords.timeSaid(3_605.0))
+        assertEquals("1 hour 2 minutes 7 seconds", FormatWords.timeSaid(3_727.0))
+        assertEquals("0 seconds", FormatWords.timeSaid(-3.0))
+        assertEquals("0 seconds", FormatWords.timeSaid(Double.NaN))
+    }
+
+    @Test
+    fun aPositionIsSaidWithTheTracksLength() {
+        assertEquals("1 minute 38 seconds of 5 minutes 28 seconds", Says.position(98.4, 328.832))
+        // With no position the screen shows the length, and with no length the time gone.
+        assertEquals("5 minutes 28 seconds long", Says.position(null, 328.832))
+        assertEquals("1 minute 38 seconds", Says.position(98.4, null))
+        assertEquals("1 minute 38 seconds", Says.position(98.4, 0.0))
+        assertEquals("", Says.position(null, null))
+    }
+
+    @Test
+    fun whatASearchFoundIsCounted() {
+        val catalog = SearchWatch.Query("blue", SearchScope.Catalog, SearchKind.Songs)
+        assertEquals("5 songs", Says.searchFound(catalog, 5, 0, 0))
+        assertEquals("1 album", Says.searchFound(catalog.copy(kind = SearchKind.Albums), 1, 0, 0))
+        assertEquals("50 artists", Says.searchFound(catalog.copy(kind = SearchKind.Artists), 50, 0, 0))
+        // The library is searched for all three at once, and shown in this order. A group with nothing in it is not there.
+        val library = SearchWatch.Query("blue", SearchScope.Library, SearchKind.Songs)
+        assertEquals("1 artist, 2 albums, 1,206 songs", Says.searchFound(library, 1_206, 1, 2))
+        assertEquals("1 album, 6 songs", Says.searchFound(library, 6, 0, 1))
+        assertEquals("", Says.searchFound(library, 0, 0, 0))
+    }
+
     private val der = byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x05)
     private val hex = "8d44b8aaa0c1171bd9ea1ecb1fd0e7fe1b3f2a04a61a2ed3a3a8e5a8f3c2e0f1"
 

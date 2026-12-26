@@ -50,6 +50,8 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
         val made = pane(savedInstanceState)
         pane = made
         toAsk = lastNonConfigurationInstance as? Question.Of
+        // Android has this read out as the screen comes.
+        title = made.called
         setContentView(made.root)
     }
 
@@ -104,7 +106,7 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
     }
 
     override fun changed() {
-        pane?.changed()
+        pane?.update()
     }
 
     /** The views of a screen that has the window to itself. */

@@ -53,6 +53,9 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
     /** What stands in the list's place, as it was last given. */
     private var insteadGiven: UpNextInstead? = null
 
+    /** True from when there are digits to type in Music until the list has come. */
+    private var typing = false
+
     /** The listener opened the list, and has not put it away. */
     var asked = asked
         private set
@@ -80,6 +83,8 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
             controller.upNextPutAway()
         }
         turned()
+        // The line that was tapped goes on naming the same track, so that the list has come is said.
+        if (open == to) place.tell(context.getString(if (to) R.string.up_next_opened else R.string.up_next_closed))
     }
 
     /** Puts the list away, and gives the picture its place back. */
@@ -112,10 +117,13 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         val repeat = state?.music?.repeat
         val passcode = controller.passcode
         name(Says.comes(listing, said, repeat, notPaired = passcode != null))
-        if (!now) return
+        if (!now) {
+            typing = false
+            return
+        }
         adapter.show(UpNextPage.rows(listing, repeat))
         val other = UpNextPage.instead(listing, said, repeat, passcode)
-        if (other != null) inPlace(other)
+        if (other != null) inPlace(other) else listed()
         instead.visibility = if (other == null) View.GONE else View.VISIBLE
         list.visibility = if (other == null) View.VISIBLE else View.INVISIBLE
     }
@@ -124,7 +132,11 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
     private fun inPlace(now: UpNextInstead) {
         if (now == insteadGiven) return
         insteadGiven = now
+        typing = now.digits != null || typing && now.offer == null
         if (now.words != words.text?.toString()) words.text = now.words
+        // The button goes with the tap on it. Android then gave the focus to the first thing on the
+        // screen, a screen reader went there, and the digits were never heard. So the words have it.
+        if (now.offer == null && offer.isFocused) words.requestFocus()
         // Apart from each other, so that they are read out one by one too.
         val apart = now.digits?.toList()?.joinToString(" ").orEmpty()
         if (apart != digits.text?.toString()) digits.text = apart
@@ -134,6 +146,18 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         after.visibility = if (now.after == null) View.GONE else View.VISIBLE
         offer.text = now.offer
         offer.visibility = if (now.offer == null) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * The list has lines to show, and the words go. Where they had the focus, the line that names
+     * the track that comes has it then, and is read out with it. That the digits were typed at the
+     * Mac and brought the list is said to a listener in any case.
+     */
+    private fun listed() {
+        insteadGiven = null
+        val read = words.isFocused && place.requestFocus()
+        if (typing && !read) place.tell(context.getString(R.string.up_next_opened))
+        typing = false
     }
 
     /** Writes the line: the words Up Next, dimmed, the title that comes, and the mark for what a tap does. */

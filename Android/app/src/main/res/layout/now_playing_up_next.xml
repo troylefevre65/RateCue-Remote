@@ -9,6 +9,7 @@
   the helper there is a button under them, and then the digits that somebody types in Music.
 -->
 <org.ratecue.remote.UpNextFrame xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/up_next"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -16,7 +17,7 @@
     android:minHeight="@dimen/up_next_least"
     android:visibility="gone">
 
-    <ListView
+    <org.ratecue.remote.Rows
         android:id="@+id/up_next_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -46,15 +47,19 @@
             android:paddingEnd="20dp"
             android:paddingBottom="12dp">
 
+            <!-- They can hold the focus, and have it once the button under them goes. -->
             <TextView
                 android:id="@+id/up_next_words"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite"
+                android:defaultFocusHighlightEnabled="false"
+                android:focusable="true"
                 android:gravity="center_horizontal"
                 android:lineSpacingMultiplier="1.1"
                 android:textColor="?attr/remoteTextDim"
-                android:textSize="@dimen/up_next_title" />
+                android:textSize="@dimen/up_next_title"
+                tools:targetApi="o" />
 
             <!-- The screen stays on while they are on it: they are read on the way to the Mac. -->
             <org.ratecue.remote.OneLine

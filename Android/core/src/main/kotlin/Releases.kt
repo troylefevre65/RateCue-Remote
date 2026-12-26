@@ -13,7 +13,8 @@ import java.util.TimeZone
  *
  * The helper looks, where the project is published, and compares its own version for itself. It
  * does not know which app a handset runs, so the app holds its own version against the newest
- * one. Neither fetches or installs anything: the check tells, and no more.
+ * one. Neither fetches or installs anything: the check tells, and no more. Where a newer app is,
+ * the app has the address of its page for the device's own browser.
  */
 data class Releases(
     /** When the helper last looked at the releases, as it wrote it: a time in UTC. */
@@ -74,8 +75,33 @@ data class Releases(
         }
     }
 
+    /** The page of the newest released app where that is a newer one than this, for the device's own browser. Null where it is not. */
+    fun newerAppPage(version: String, commit: String): String? =
+        newestApp?.takeIf { app(version, commit) == Standing.Newer }?.let(::page)
+
     companion object {
         private const val LONGEST = 40
+
+        /** Where this project is published. */
+        private const val PROJECT = "https://github.com/troylefevre65/RateCue-Remote"
+
+        /** How a released app's version and commit are written. */
+        private val VERSION = Regex("[0-9]{1,9}(\\.[0-9]{1,9}){0,3}")
+        private val COMMIT = Regex("[0-9a-f]{7,40}")
+
+        /**
+         * The page of a released app. `make-release.sh` tags it `app-<version>-<commit>`.
+         *
+         * The address is made here. What the helper said goes into it only where it is written as a
+         * version and as a commit, so nothing that comes over the network can lead the browser
+         * anywhere else. For what is written otherwise it is the list of the app's releases.
+         */
+        fun page(app: Release): String =
+            if (VERSION.matches(app.version) && app.commit != null && COMMIT.matches(app.commit)) {
+                "$PROJECT/releases/tag/app-${app.version}-${app.commit}"
+            } else {
+                "$PROJECT/releases?q=apk"
+            }
 
         /** One word of forty characters at most, as a commit and a time are. */
         private fun word(text: String?): String? = text?.takeIf { it.length in 1..LONGEST && it.none { c -> c.isWhitespace() || c.isISOControl() } }

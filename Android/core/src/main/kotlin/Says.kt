@@ -275,7 +275,7 @@ object Says {
 
     /** What the place for results says before anything is searched for. The library has its lists there. */
     fun toSearch(scope: SearchScope): String = when (scope) {
-        SearchScope.Catalog -> "Search Apple Music for songs or albums."
+        SearchScope.Catalog -> "Search for songs, albums or artists."
         SearchScope.Library -> "Search the library on the Mac for artists, albums or songs."
     }
 
@@ -347,6 +347,38 @@ object Says {
         LibraryList.Songs -> counted(count, "song", "songs")
         LibraryList.Genres -> counted(count, "genre", "genres")
         LibraryList.Composers -> counted(count, "composer", "composers")
+    }
+
+    /**
+     * How much a search found, for whoever has the screen read out: `5 songs`, and of the library
+     * `1 artist, 2 albums, 6 songs`, in the order of its groups on the screen. Empty when nothing
+     * was found, for which the screen has words of its own.
+     */
+    fun searchFound(query: SearchWatch.Query, lines: Int, artists: Int, albums: Int): String {
+        val counts = if (query.scope == SearchScope.Library) {
+            listOf(LibraryList.Artists to artists, LibraryList.Albums to albums, LibraryList.Songs to lines)
+        } else {
+            val list = when (query.kind) {
+                SearchKind.Songs -> LibraryList.Songs
+                SearchKind.Albums -> LibraryList.Albums
+                SearchKind.Artists -> LibraryList.Artists
+            }
+            listOf(list to lines)
+        }
+        return counts.filter { it.second > 0 }.joinToString(", ") { (list, count) -> listed(list, count) }
+    }
+
+    /**
+     * Where a track is, for whoever has the screen read out: `1 minute 38 seconds of 5 minutes 28
+     * seconds`. With no position it is how long the track is, which is what the screen shows then.
+     */
+    fun position(at: Double?, duration: Double?): String {
+        val whole = duration?.takeIf { it > 0 }?.let(FormatWords::timeSaid)
+        return when {
+            at == null -> whole?.let { "$it long" }.orEmpty()
+            whole == null -> FormatWords.timeSaid(at)
+            else -> "${FormatWords.timeSaid(at)} of $whole"
+        }
     }
 
     /**

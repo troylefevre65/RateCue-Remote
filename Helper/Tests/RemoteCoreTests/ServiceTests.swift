@@ -933,6 +933,27 @@ import Testing
         #expect(try music.nowPlaying().track?.title == "Freddie Freeloader")
     }
 
+    /// Music lists the tracks of a classical work under its name, and the row of one has only what
+    /// follows that. On Dec 26, 2026 the helper looked for the whole title there, and found none.
+    @Test func aTrackOfAWorkIsPutNextByWhatItsRowHasOfIt() throws {
+        let album = CatalogAlbum(albumID: 7, title: "Two Sonatas", artist: "", tracks: [
+            CatalogTrack(trackID: 71, albumID: 7, title: "Sonata No. 1 in C Major: I. Allegro (Live)", artist: "", album: "Two Sonatas", trackNumber: 1, duration: 244.35),
+            CatalogTrack(trackID: 72, albumID: 7, title: "Sonata No. 2 in F Major: I. Allegro (Live)", artist: "", album: "Two Sonatas", trackNumber: 2, duration: 301.2)
+        ])
+        let music = musicWithAnAlbumOn()
+        let link = try #require(MusicLink.album(7, track: 72)).text
+        music.albums[link] = FakeMusic.Album(title: album.title, tracks: album.tracks.map(\.title))
+        let service = MusicService(music: music, pacing: music)
+        // The row of the other sonata has the same words, and its own time.
+        music.rows[link] = SelectedRow(texts: ["I. Allegro", "4:04"])
+        #expect(error { try service.playNext(.catalog(albumID: 7, trackID: 72), album: album, country: "us") }
+            == RemoteError(.playFailed, "The track did not come up in Music's window."))
+        #expect(music.linedUpNext.isEmpty)
+        music.rows[link] = SelectedRow(texts: ["I. Allegro", "5:01"])
+        try service.playNext(.catalog(albumID: 7, trackID: 72), album: album, country: "us")
+        #expect(music.linedUpNext == ["Sonata No. 2 in F Major: I. Allegro (Live)"])
+    }
+
     @Test func aTrackOfTheLibraryAndOneOfAPlaylistArePutNextAsTheTrackAlone() throws {
         let music = musicWithAnAlbumOn()
         let service = MusicService(music: music, pacing: music)

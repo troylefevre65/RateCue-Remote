@@ -215,7 +215,7 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <ListView
+            <org.ratecue.remote.Rows
                 android:id="@+id/list"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -226,6 +226,7 @@
                 android:id="@+id/letters"
                 android:layout_width="28dp"
                 android:layout_height="match_parent"
+                android:contentDescription="@string/letters_spoken"
                 android:focusable="true"
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
