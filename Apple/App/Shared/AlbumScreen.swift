@@ -34,6 +34,7 @@ struct AlbumScreen: View {
 
     private var album: OpenAlbum? { opened.what }
     private var listing: AlbumListing? { album?.listing }
+    private var waits: Bool { album?.asking == true && listing == nil }
     private var title: String { listing?.title ?? Says.named(entry) }
     private var artist: String { listing?.artist ?? entry.artist }
     /// Apple's search service gives the first 200 tracks of an album. What its line counted is then the truer number.
@@ -45,10 +46,11 @@ struct AlbumScreen: View {
                 head
                 Button { if let listing { controller.play(listing) } } label: { Label("Play album", systemImage: "play.fill") }
                     .buttonStyle(RemoteButton(main: true))
-                    .disabled(listing?.tracks.contains(where: \.playable) != true)
+                    .disabled(!waits && listing?.tracks.contains(where: \.playable) != true)
+                    .notYet(waits)
                 if let album, let said = album.said {
                     Reason(words: said, failed: album.failed, again: album.failed ? { controller.again(album) } : nil)
-                } else if album?.asking == true, listing == nil {
+                } else if waits {
                     Reason(words: Says.asking)
                 }
             }

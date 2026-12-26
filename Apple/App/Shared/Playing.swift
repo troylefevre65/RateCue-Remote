@@ -178,6 +178,16 @@ struct SettingMark: View {
 extension View {
     /// A control that is there and cannot be used now.
     func closed(_ closed: Bool) -> some View { disabled(closed).opacity(closed ? 0.35 : 1) }
+
+    /// A button for something that is on its way, and that does nothing until it has come. On a television it can be where the focus
+    /// is all the same: the focus would go to whatever else there is, and would not come back.
+    @ViewBuilder func notYet(_ waits: Bool) -> some View {
+        #if os(tvOS)
+        opacity(waits ? 0.45 : 1)
+        #else
+        disabled(waits)
+        #endif
+    }
 }
 
 /// What the helper notes: a volume below 100%, an alert in Music, and what else keeps the sound from being right.

@@ -125,6 +125,10 @@ struct ListScreen: View {
                 Reason(words: said, failed: list.failed, again: list.failed ? { controller.again(list) } : nil)
             } else if list.asking, list.total == nil {
                 Reason(words: Says.asking)
+                    #if os(tvOS)
+                    // With nothing here to be chosen, the focus would go up to the tabs and stay there when the lines come.
+                    .focusable()
+                    #endif
             }
         }
 
