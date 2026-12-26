@@ -115,4 +115,156 @@ import Testing
         #expect(Titles.compare("So What (Remastered)", "So What") == .different)
         #expect(Titles.compare("Take Five", "Take Four") == .different)
     }
+
+    /// Titles of Apple's search, and what Apple's pages list for them under the name of the work.
+    @Test func whatFollowsTheNameOfAWorkIsKnownInItsTitle() {
+        let first = "Symphony No. 1 in C Major, Op. 21: II. Andante cantabile con moto"
+        #expect(Titles.followsTheWork("II. Andante cantabile con moto", in: first))
+        #expect(Titles.followsTheWork("Var. 2. a 1 Clav.", in: "Goldberg Variations, BWV 988: Var. 2. a 1 Clav. (Live at Carnegie Hall)"))
+        #expect(Titles.followsTheWork("III. Menuetto (Allegro molto e vivace)", in: "Symphony No. 1 in C Major, Op. 21: III. Menuetto (Allegro molto e vivace)"))
+        #expect(Titles.followsTheWork("IV. Thunderstorm (Allegro)", in: "Symphony No. 6 in F Major, Op. 68, \"Pastoral\": IV. Thunderstorm (Allegro) [Live]"))
+        // A movement and a work with a colon of their own, and a name that is written with other marks.
+        #expect(Titles.followsTheWork("I. Overture: Largo", in: "Water Music, Suite No. 1: I. Overture: Largo"))
+        #expect(Titles.followsTheWork("I. Prelude", in: "Bach: Suite No. 1 in G Major, BWV 1007: I. Prelude"))
+        #expect(Titles.followsTheWork("Canone all\u{2019}Unisono", in: "Goldberg Variations, BWV 988: Canone all'Unisono"))
+        // The name of the work, a part of what follows it, another movement, and nothing.
+        #expect(!Titles.followsTheWork("Symphony No. 1 in C Major, Op. 21", in: first))
+        #expect(!Titles.followsTheWork("II. Andante", in: first))
+        #expect(!Titles.followsTheWork("Andante cantabile con moto", in: first))
+        #expect(!Titles.followsTheWork("I. Adagio molto", in: first))
+        #expect(!Titles.followsTheWork("", in: first))
+        #expect(!Titles.followsTheWork(" ", in: "Symphony No. 1: "))
+        // A title with no work in it is known by all of it alone.
+        #expect(!Titles.followsTheWork("Take Five", in: "Take Five (Live)"))
+        #expect(!Titles.followsTheWork("Take Five", in: "Take Five"))
+    }
+
+    @Test func aTimeIsReadAsAListOfMusicsWritesIt() {
+        #expect(Titles.seconds(in: "4:21") == 261)
+        #expect(Titles.seconds(in: "0:07") == 7)
+        #expect(Titles.seconds(in: "12:00") == 720)
+        #expect(Titles.seconds(in: "1:02:03") == 3723)
+        for other in ["", "3", ":", "4:", ":21", "4:2", "4:211", "123:45", "1:2:03", "1:02:03:04", "4.21", "-4:21", "4:21 ", "II. Andante", "1:4x", "\u{0664}:\u{0662}\u{0661}"] {
+            #expect(Titles.seconds(in: other) == nil, "\(other)")
+        }
+    }
+}
+
+@Suite struct TrackRowTests {
+    static let movement = TrackRow(title: "Symphony No. 1 in C Major, Op. 21: II. Andante cantabile con moto (Live)", duration: 488.6)
+
+    /// A row that came to be selected after Music was told to show the track.
+    static func new(_ texts: String...) -> SelectedRow { SelectedRow(texts: texts) }
+    /// One that was selected before, and still is.
+    static func old(_ texts: String...) -> SelectedRow { SelectedRow(texts: texts, before: texts) }
+
+    @Test func aTrackIsKnownByItsWholeTitleWhateverElseItsRowHas() {
+        let track = TrackRow(title: "Take Five", duration: 324)
+        #expect(track.isShown(by: Self.new("Take Five")))
+        #expect(track.isShown(by: Self.new("3", "TAKE FIVE", "5:24")))
+        // The length Music has for it may be another than the one Apple's search gives, and the
+        // track may have been selected already.
+        #expect(track.isShown(by: Self.old("Take Five", "7:00")))
+        #expect(TrackRow(title: "Take Five").isShown(by: Self.old("Take Five", "5:24")))
+        #expect(!track.isShown(by: Self.new("Three to Get Ready", "5:24")))
+        #expect(!track.isShown(by: Self.new("Take Five (Live)", "5:24")))
+        #expect(!track.isShown(by: Self.new()))
+    }
+
+    @Test func aTrackOfAWorkIsKnownByWhatFollowsTheWorksNameAndItsTime() {
+        #expect(Self.movement.isShown(by: Self.new("II. Andante cantabile con moto", "8:08")))
+        #expect(Self.movement.isShown(by: Self.new("2", "II. Andante cantabile con moto", "8:09", "More")))
+        // The same track put next twice: its row was selected already.
+        #expect(Self.movement.isShown(by: Self.old("II. Andante cantabile con moto", "8:08")))
+        #expect(Self.movement.isShown(by: Self.old(Self.movement.title)))
+    }
+
+    /// The same words stand in many works, and the row selected before may be one of those.
+    @Test func theSameWordsWithAnotherTimeAreNotTheTrack() {
+        #expect(!Self.movement.isShown(by: Self.new("II. Andante cantabile con moto", "7:45")))
+        #expect(!Self.movement.isShown(by: Self.new("II. Andante cantabile con moto", "8:07")))
+        #expect(!Self.movement.isShown(by: Self.new("II. Andante cantabile con moto", "8:10")))
+        #expect(!Self.movement.isShown(by: Self.new("III. Menuetto", "8:08")))
+        #expect(!Self.movement.isShown(by: Self.new("Symphony No. 1 in C Major, Op. 21", "8:08")))
+    }
+
+    @Test func whereNoTimeCanBeComparedTheRowHasToBeAnotherThanBefore() {
+        #expect(Self.movement.isShown(by: Self.new("II. Andante cantabile con moto")))
+        #expect(!Self.movement.isShown(by: Self.old("II. Andante cantabile con moto")))
+        #expect(!Self.movement.isShown(by: Self.new("III. Menuetto")))
+        // Its button says something else by now, and it is the row that was selected before.
+        #expect(!Self.movement.isShown(by: SelectedRow(texts: ["II. Andante cantabile con moto", "Pause"], before: ["II. Andante cantabile con moto", "Play"])))
+        // The place in the list was selected before, and had another track.
+        #expect(Self.movement.isShown(by: SelectedRow(texts: ["II. Andante cantabile con moto"], before: ["III. Menuetto"])))
+        // The track's own length is not known.
+        let unknown = TrackRow(title: Self.movement.title)
+        #expect(unknown.isShown(by: Self.new("II. Andante cantabile con moto", "8:08")))
+        #expect(!unknown.isShown(by: Self.old("II. Andante cantabile con moto", "8:08")))
+    }
+
+    /// The row the helper found last, `texts` being what it held then, and still holds unless `now` says otherwise.
+    static func last(for track: TrackRow, _ texts: String..., now: [String]? = nil, again: Bool = false) -> SelectedRow {
+        SelectedRow(texts: now ?? texts, before: now ?? texts, found: FoundRow(track: track, texts: texts, isAskedForAgain: again))
+    }
+
+    /// Music has been handed the link of the second, and has the first selected still.
+    @Test func theRowFoundForOneTrackIsNotTakenForItsTwin() {
+        let first = TrackRow(title: "Sonata No. 1: I. Allegro", duration: 301), second = TrackRow(title: "Sonata No. 2: I. Allegro", duration: 301.4)
+        #expect(!second.isShown(by: Self.last(for: first, "I. Allegro", "5:01")))
+        #expect(!second.isShown(by: Self.last(for: first, "I. Allegro", "5:01", "Play", now: ["I. Allegro", "5:01", "Pause"])))
+        #expect(!second.isShown(by: Self.last(for: first, "I. Allegro")))
+        // Music goes on to the second, whose row has the same words.
+        #expect(second.isShown(by: Self.new("I. Allegro", "5:01")))
+        #expect(second.isShown(by: Self.new("I. Allegro")))
+        // An album can have two tracks of one title as well.
+        let interlude = TrackRow(title: "Interlude", duration: 62), other = TrackRow(title: "Interlude", duration: 95)
+        #expect(!other.isShown(by: Self.last(for: interlude, "Interlude", "1:02")))
+        #expect(!other.isShown(by: Self.last(for: interlude, "Interlude", "1:10")))
+        #expect(other.isShown(by: Self.new("Interlude", "1:35")))
+    }
+
+    /// The first time the helper may have found the row and then stopped, for a busy keyboard say.
+    @Test func theRowFoundForATrackIsTakenForItAgainWithNoSecondMark() {
+        #expect(Self.movement.isShown(by: Self.last(for: Self.movement, "II. Andante cantabile con moto", again: true)))
+        #expect(Self.movement.isShown(by: Self.last(for: Self.movement, "II. Andante cantabile con moto", "Play", now: ["II. Andante cantabile con moto", "Pause"], again: true)))
+        // The place in the list has another track by now.
+        #expect(!Self.movement.isShown(by: Self.last(for: Self.movement, "II. Andante cantabile con moto", now: ["III. Menuetto"], again: true)))
+        #expect(!Self.movement.isShown(by: Self.last(for: Self.movement, "II. Andante cantabile con moto", "8:08", now: ["II. Andante cantabile con moto", "7:45"], again: true)))
+    }
+
+    /// A list that is filled with another album has its places as the same rows.
+    @Test func whatARowWasFoundForCountsOnlyWhileItShowsThat() {
+        let takeFive = TrackRow(title: "Take Five", duration: 324)
+        #expect(TrackRow(title: "So What", duration: 562).isShown(by: Self.last(for: takeFive, "Take Five", "5:24", now: ["So What", "9:22"])))
+        #expect(TrackRow(title: "Take Five", duration: 442).isShown(by: Self.last(for: takeFive, "Take Five", "5:24", now: ["Take Five", "7:22"])))
+        #expect(Self.movement.isShown(by: Self.last(for: takeFive, "Take Five", "5:24", now: ["II. Andante cantabile con moto", "8:08"])))
+    }
+
+    @Test func aTrackIsTheSameWhicheverWayItIsChosen() throws {
+        let link = try #require(MusicLink.album(7, track: 72)), other = try #require(MusicLink.album(7, track: 73))
+        let first = NextItem.catalog(link: link, row: TrackRow(title: "Interlude", duration: 62))
+        #expect(first.isTheSameTrack(as: .catalog(link: link, row: TrackRow(title: "Interlude"))))
+        #expect(!first.isTheSameTrack(as: .catalog(link: other, row: TrackRow(title: "Interlude", duration: 62))))
+        let owned = NextItem.library(persistentID: "D1713CFD2CF13A31")
+        #expect(owned.isTheSameTrack(as: .playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31")))
+        #expect(!owned.isTheSameTrack(as: .library(persistentID: "D1713CFD2CF13A32")))
+        #expect(!owned.isTheSameTrack(as: .playlistTrack(playlistID: "D1713CFD2CF13A31", trackID: "00000000000000A1")))
+        #expect(!owned.isTheSameTrack(as: first))
+    }
+
+    @Test func theAccountOfTheRowsSaysNoneOfTheirWords() {
+        #expect(Self.movement.account(of: []) == "no list has one row selected")
+        #expect(Self.movement.account(of: [Self.old("Search"), Self.old("II. Andante cantabile con moto", "More")])
+            == "a row selected before with texts of 6 characters has another name and no time to go by; "
+            + "a row selected before with texts of 30, 4 characters has what follows the work's name and no time to go by")
+        #expect(Self.movement.account(of: [Self.new("II. Andante cantabile con moto", "7:45")])
+            == "a row with texts of 30, 4 characters has what follows the work's name and another time")
+        #expect(Self.movement.account(of: [Self.new("Allegretto", "8:08"), Self.new()])
+            == "a row with texts of 10, 4 characters has another name and the track's time; a row with no text has another name and no time to go by")
+        let twin = TrackRow(title: "Symphony No. 2: II. Andante cantabile con moto", duration: 488)
+        #expect(Self.movement.account(of: [Self.last(for: twin, "II. Andante cantabile con moto", "8:08")])
+            == "a row selected before with texts of 30, 4 characters has what follows the work's name and the track's time, and was found for another track")
+        #expect(Self.movement.account(of: [Self.last(for: twin, "II. Andante cantabile con moto", "8:08", now: ["III. Menuetto", "3:20"])])
+            == "a row selected before with texts of 13, 4 characters has another name and another time")
+    }
 }

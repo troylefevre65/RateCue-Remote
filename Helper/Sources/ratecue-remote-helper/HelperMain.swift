@@ -161,6 +161,7 @@ enum HelperMain {
 
         // Music is talked to on the main thread only, which is where AppleScript must run.
         let music = MusicApp()
+        music.log = { log($0) }
         let reader = RateCueStatusReader()
         var parts = HelperRuntime.Parts(
             music: music, pacing: RealPacing(), rateCue: { reader.read() },

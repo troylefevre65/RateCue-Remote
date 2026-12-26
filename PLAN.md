@@ -864,6 +864,18 @@ Not done:
 - **A second track put next.** By Apple's guide the later plays first. That was not tried.
 - **TalkBack.** The mark is called "Ways to play" with the song's title, and nobody has listened.
 
+**A track of a classical album was not found in Music's window.** That came out in a listening trial at the Hi-Fi Mac on Dec 26, 2026. The released 0.3.11 refused the 3rd track of an album of 32 each of the three times it was asked, after its six seconds, and put a track of another album next in between.
+
+- **The likely cause is the name in the row.** Apple's pages list such tracks under the work's name, with only what follows it on a track's own line. Music's program has a list of its own for classical albums, with cells for the name of a work. The helper looked for the whole title.
+- **It is so throughout.** On 33 albums 1,057 tracks are listed under a work with a shorter name. Each time it is what follows a colon in the title that Apple's search gives, without a bracket at its end. On 19 albums of other kinds 307 of 309 names are the same, and the other two look like music videos.
+- **Such a row is now known by that name and a second mark.** A third of those tracks share their name with another of the same album, as "I. Allegro" does, and the row that was selected before may be that one. The mark is the track's time, to within a second. Where no time can be compared, it is that the row was not selected with that name before Music was handed the link, which the development Mac's session proposed. Without a second mark the track is refused as before.
+- **The row found last is remembered, with the track it was found for,** as the development Mac's session asked. An album can have two tracks of one name and one time: 13 of the 1,057 have such a twin, and 17 of 362 on seven albums that session looked at. Right after the link Music still has the first of them selected, and the helper would have put that one next again without a word. So for as long as the row shows the track it was found for, it is no other track's, and the helper looks on until Music goes to another row. That holds for the whole title too, where an album has two tracks called "Interlude", which up to 0.3.11 could be taken for each other in this way. When the same track is asked for again, its row needs no second mark.
+- **What a row was found for counts only while it has that name and those times.** A list that is filled anew has its places as the same rows, and one of them may hold a track of another album by then. That was seen on Dec 26 on a list of AppKit's in a program of the Hi-Fi Mac's session. Whether Music fills its lists anew was not looked at.
+- **A twin that a person selected at the Mac can still be taken for the track,** in the moment before Music goes to the right row.
+- **A track of the library or of a playlist is known in the same way.** Music's scripting now gives its length with its name.
+- **When no row is the track's, the helper's log says what the selected rows had:** how long their texts are, whether one was the name or the time, and whether the row was found for another track. It has none of their words.
+- **Checked:** the helper's 532 tests, twelve of them new. With each of 33 rules taken out in a copy, a test fails. **Not seen:** the row itself. No session has read Music's window for it, because that can bring up a question of macOS's over the listener's music. That the row has a time goes by two things. The selected row of another album had two texts on Dec 22, one of them the title. And the list's program has a formatter for durations. So the first such track put next by a helper that has this is its trial.
+
 #### Shuffle for a playlist
 
 Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.
@@ -1034,14 +1046,15 @@ Not done:
 - **A track by itself is not begun again.** The setting is made what was asked once the track is heard, so that the state does not say "shuffled" when nobody asked for it.
 - **An album of Apple Music plays in its order whatever the setting is,** by the same log. So the helper need not turn shuffle off to reach one of its tracks, and it is left doing so. A helper set to leave Music's shuffle alone would turn it on again while the album plays, where Music may let that go by. That is to be mended first if the owner ever wants it set so.
 - **The stand-in for Music has all of this** where a test asks for it.
-- **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails. **Not seen:** the change itself with the real Music, which waits for a helper that has it and for a time when nobody is listening.
+- **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails.
+- **Heard at the Hi-Fi Mac on Dec 26 at 1:11 PM,** by a build of `main`, when the owner said that Music was free. The setting was on and the station played. The playlist was begun twice, was heard 4.3 seconds after the choice, and played from its first track in its order.
 
 **A tap on the mark for shuffle showed nothing while a station played.** The Hi-Fi Mac's session wrote it down the same night: Music leaves its shuffle off then, whatever it is sent, and gives no error. The helper answered the request as done, the state stayed as it was, and to a listener that is a fault of the app. The state does not say that a station plays, so no app could have told.
 
 - **The helper asks Music how the setting stands after it has sent it,** at once and for a second at most, because Music gives the one before for a moment. Where Music let it go by, the request is refused in words: "Music leaves its shuffle off while this plays." So it is for repeat.
 - **No app changes for it.** Both show the words of a refusal as they are, App 0.2.2 among them. Seen in a simulator of an iPhone with a Music made up to let both go by: the words stood over the controls, and the marks stayed as they were.
 - **Neither is sent into an alert of Music's any more,** which the plays and the other commands were not already.
-- **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Not seen:** the words with the real Music, and whether Music lets a repeat go by as well while a station plays.
+- **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Seen with the real Music on Dec 26:** it lets a repeat go by as well while a station plays, "one" and "all" alike, and it takes a shuffle while an album of Apple Music plays. **Not seen:** the words there.
 - **On Android, the same night:** the words stand whole over the picture on emulated phones with Android 6 and 17. A second tap on a mark is not sent before the first is answered, since each tap that Music lets go by keeps the helper busy for a second. The stand-in's Music lets a shuffle go by with a station or an album of Apple Music on, and the stand-in refuses it in the helper's words, or answers as the helpers up to 0.3.11 do. [The app's record](Android/TRIALS.md#dec-26-2026) has the rest.
 
 #### The app tried by a script
@@ -1625,9 +1638,22 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **For a remote nothing changes:** no request, field or code. `skipping` comes less often.
 
-**Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
+**Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails.
+
+**Heard at the Hi-Fi Mac on Dec 26, from 1:11 PM,** by a build of `main` and the real Music, when the owner said that Music was free. Music was told once each time, and went.
+
+| Chosen | It was heard after | What came after it |
+| --- | --- | --- |
+| The 7th place of a playlist, behind a station | 4.7 s | The 8th place after one skip, with 9 to 13 lined up |
+| The 5th track of an album of 7 | 4.4 s | 6 and 7 |
+| The 31st track of an album of 32 | 4.2 s | 32 |
+| The 5th of the 7 again, with another track put next before | 4.0 s | 6 and 7. The track put next was gone from the list |
+
+**Not seen:** a Music that has to be told twice, or that goes to another track.
 
 **In the Android app** nothing changed for it. The PC's stand-in for the helper does the same since that night, and [the app's record](Android/TRIALS.md#dec-26-2026) has what the app said of each stage.
+
+**Helper 0.3.12 has this,** and what else came into `main` after 0.3.11: a playlist behind a station [in its own order, and words where Music lets a shuffle or a repeat go by](#shuffle-for-a-playlist), [a track of a classical album](#play-next) found for Play Next, and the next look at Music within a second of one that Music answered with an error. It is build 508, `helper-0.3.12-d960ec5`, released at 2:05 PM on Dec 26 at the owner's word, from `main` at `d960ec5`. All 532 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.11. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** a track of a classical album put next.
 
 #### The helper for iPhone, iPad and Apple TV
 
