@@ -21,6 +21,8 @@ import java.text.Normalizer
  *   order. Music's own sort words, which the helper puts first, the made-up library does not have.
  * - Tracks with no artist or no album are under one artist and one album with an empty title,
  *   last. A track with no genre is in no genre, and one with no composer under no composer.
+ * - A search looks for each word of what was typed, in any order. The helper folds a letter of full
+ *   width into the common one as well, and the made-up library has none.
  */
 internal class Index(tracks: List<Shelf.Owned>) {
     /** A part of the library: the tracks that match every name given. No name given is the whole library. */
@@ -70,6 +72,10 @@ internal class Index(tracks: List<Shelf.Owned>) {
         val genreKey = key(track.genre)
         val composerKey = key(track.composer)
         val titleSort = sortWords(track.title)
+
+        /** The title as a search sees it, and with it everything else a song is found by. */
+        val title = searched(track.title)
+        val names = title + " " + searched(track.artist, track.album, track.albumArtist, track.composer, track.genre)
     }
 
     private class Group(val name: String, val sort: String) {
@@ -138,17 +144,33 @@ internal class Index(tracks: List<Shelf.Owned>) {
     }
 
     /**
-     * The albums or the artists of the whole library that have `text` in their title or their
-     * name, anywhere in it, with case and accents set aside: what the list of that kind gives, in
-     * the list's order, `limit` at most. Null for a kind the index is not searched for.
+     * The songs of the whole library that `text` finds. Each word of it has to be there, as a word
+     * of a name or as a part of one, and in any order. A song is found by all that names it, and the
+     * next word may be in another of its names. Those with every word in the title come first, and
+     * then the others, each in the list's order, `limit` at most.
+     */
+    fun songs(text: String, limit: Int): List<Shelf.Owned> {
+        val sought = words(text)
+        if (sought.isEmpty()) return emptyList()
+        val (byTitle, byMore) = rows.filter { has(sought, it.names) }.partition { has(sought, it.title) }
+        return (songs(byTitle, inAlbumOrder = false) + songs(byMore, inAlbumOrder = false)).take(limit).map { it.track }
+    }
+
+    /**
+     * The albums or the artists of the whole library that have every word of `text` in their title
+     * or their name: what the list of that kind gives, in the list's order, `limit` at most. Null
+     * for a kind that is not found so.
      */
     fun found(kind: String, text: String, limit: Int): List<JsonObject>? {
         if (kind != "albums" && kind != "artists") return null
-        val sought = folded(text.trim())
+        val sought = words(text)
+        if (sought.isEmpty()) return emptyList()
         return lines(kind, rows, Scope()).orEmpty().map { it.second }
-            .filter { line -> sought in folded((line["title"] as? JsonPrimitive)?.content.orEmpty()) }
+            .filter { line -> has(sought, searched((line["title"] as? JsonPrimitive)?.content.orEmpty())) }
             .take(limit)
     }
+
+    private fun has(sought: List<String>, name: String): Boolean = sought.all { it in name }
 
     private fun lines(list: String, chosen: List<Row>, scope: Scope): List<kotlin.Pair<String, JsonObject>>? = when (list) {
         "songs" -> songs(chosen, inAlbumOrder = scope.album != null).map { it.titleSort to song(it.track) }
@@ -283,6 +305,24 @@ internal class Index(tracks: List<Shelf.Owned>) {
 
         private fun folded(text: String): String =
             Normalizer.normalize(text, Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }.lowercase()
+
+        /** The words of a name or of a text, as a search sees them: with case and accents set aside, and a round apostrophe made straight. */
+        private fun words(name: String): List<String> =
+            folded(name).map { STRAIGHT[it] ?: it }.joinToString("").split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+        /** What a keyboard makes round or long by itself, and what the name has in its place. */
+        private val STRAIGHT: Map<Char, Char> =
+            "\u2018\u2019\u02BC\u2032".associateWith { '\'' } + "\u201C\u201D\u2033".associateWith { '"' } + "\u2010\u2011\u2012\u2013\u2014".associateWith { '-' }
+
+        /**
+         * What a word is looked for in: the words of `names`, and behind each that has more in it
+         * than letters and figures the same word without the rest. So "dont" finds "Don't" as
+         * "don't" does.
+         */
+        private fun searched(vararg names: String): String = words(names.joinToString(" ")).flatMap { word ->
+            val bare = word.filter(Char::isLetterOrDigit)
+            if (bare.isEmpty() || bare == word) listOf(word) else listOf(word, bare)
+        }.joinToString(" ")
 
         /** Compares letter by letter, and a run of digits as the number it writes. */
         private fun natural(first: String, second: String): Int {
