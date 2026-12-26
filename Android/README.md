@@ -41,7 +41,7 @@ Now Playing is arranged after Apple's Remote app for iOS, which this is to be us
 - **What the app asks stays open when the device is turned,** since Dec 26, 2026: how to play a song, which playlist to add a track to, whether Music's volume is to go to 100%, and whether the helper is to be forgotten. Such a question goes when its screen goes behind another or the device sleeps, since an answer would then be given unseen, and the list of playlists goes with its track.
 - **An alert in Music is said as a notice,** in the helper's words: "Music is showing a message on the Mac's screen, and plays nothing until it is answered there." The app has the words since Dec 24, 2026, ahead of the helper that gives the notice, which is in the development Mac's pull request 52. A choice or a tap on the transport that such a helper refuses is said in the helper's words, as every refusal is. A build before this one says of that notice that it does not know it, by its name. No helper has sent the notice to the app, and the stand-in does not.
 
-Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners.
+Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners. Since Dec 26, 2026 Settings comes back where it was left: after another app or a page in the browser, with the other look, and when the device is turned.
 
 Settings says which helper the phone is connected to: its version, and under it the commit the helper was built from, since the evening of Dec 23, 2026. Every build of a version says that version, so the commit is what tells one build from the next. The helper says it at `hello` when its build wrote it down. For one whose build did not, as every helper made before that evening, the line is "Not said by this helper".
 
@@ -344,6 +344,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 | `playlists`, `playlist` | The playlists come, and one opens under its name, with the ways to play it whole and shuffled. |
 | `turned` | With `-Turn`: a playlist that is open stays open, with its lines, when the screen is turned and when it is turned back. |
 | `up-next`, `controls` | As above. |
+| `settings` | Settings is moved to its end, and the app is sent out of sight for three seconds. Opened again, it has Settings in front, at its end still. Where all of Settings is in sight at once, there is nothing to move, and it is a skip. |
 | `crashes` | The app is one process from the start of the run to its end, but for the one time that `ended` ends it, and Android has noted neither a fault nor a hang of it. A run that had to stop looks for that too. |
 
 - **It knows a tablet's window,** with the library and Now Playing together or one at a time, and says at the start which it found. A phone and a tablet can both be on USB: they are told apart by their size, and no serial number is written.

@@ -6,6 +6,7 @@
 # the playlists with one opened, and Up Next. The songs that were found are moved, left and come
 # back to, and have to be where they were left. The app is then ended while it is out of sight, as
 # Android does when it wants the room, and has to have the search still when it is opened again.
+# Settings is moved to its end, left and come back to, and has to be there still.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -46,7 +47,7 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
@@ -112,6 +113,9 @@ function Get-Spot {
 }
 
 function Test-Spot($one, $other) { $one -and $other -and [Math]::Abs($one.From - $other.From) -le 2 -and (-not $one.Name -or -not $other.Name -or $one.Name -eq $other.Name) }
+
+# How far down Settings is, by where its last button stands. Nothing while that is not in sight.
+function Get-End { (Get-Box (Find-Id (Get-Xml) "forget")).T }
 
 # A finger drawn up the list on the screen. It moves the list by about half of what is in sight of it, and taps nothing.
 function Move-List {
@@ -590,13 +594,44 @@ try {
         }
     }
 
-    # 8. What a finger has to hit, by the screens the run has read.
+    # 8. Settings, moved to its end. Out of sight the app lets the connection go, and makes the lines anew when it is back.
+    if (Wanted "settings") {
+        Open-Settings
+        $end = Get-End
+        $moved = 0
+        do {
+            $before = $end
+            Assert-Safe "SettingsActivity"
+            Send-SwipeUp
+            Set-Mine
+            Start-Sleep -Milliseconds 900
+            $end = Get-End
+        } while (++$moved -lt 10 -and (-not $end -or $end -ne $before))
+        Save-Shot "settings"
+        if (-not $end) { Add-Result "settings" "FAIL" "Settings has no end that ten moves come to" }
+        elseif ($moved -eq 1) { Add-Result "settings" "SKIP" "Settings is all in sight, so there was nothing to move" }
+        else {
+            Assert-Safe "SettingsActivity"
+            Sh "input keyevent KEYCODE_HOME" | Out-Null
+            Set-Mine
+            Start-Sleep -Seconds 3
+            Assert-Safe $null
+            Start-App
+            Start-Sleep -Seconds 4
+            $now = if ((Get-Front) -eq "SettingsActivity") { Get-End }
+            Save-Shot "settings-again"
+            if ($now -and [Math]::Abs($now - $end) -le 2) { Add-Result "settings" "PASS" "Settings was moved to its end, and was there still after the app had been out of sight" }
+            else { Add-Result "settings" "FAIL" "Settings was moved to its end, and was not there any longer after the app had been out of sight" }
+        }
+    }
+
+    # 9. What a finger has to hit, by the screens the run has read.
     if (Wanted "controls") { Add-Controls }
 } catch {
     $state.stopped = $_.Exception.Message
     Add-Result "run" "STOP" $state.stopped
 } finally {
-    # 9. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
+    # 10. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
     try {
         if ((Wanted "crashes") -and $state.process) {
             Assert-There

@@ -9,9 +9,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import org.ratecue.remote.core.FormatWords
@@ -37,7 +39,14 @@ class SettingsActivity : Activity(), Controller.Watcher {
     private lateinit var forget: Button
     private lateinit var updatePage: Button
     private lateinit var updatesNow: Button
+    private lateinit var scroll: ScrollView
     private var shown: List<Pair<String?, String>>? = null
+
+    /** How far down the reader left the list, from when its lines are made anew until a finger moves it. */
+    private var place: Int? = null
+
+    /** From when the lines are made anew until they are laid out, and the list is at that place again. */
+    private var settling = false
 
     /** The page of a newer app, while one is released. */
     private var newerApp: String? = null
@@ -51,6 +60,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
         link = findViewById(R.id.link)
+        scroll = findViewById(R.id.scroll)
+        place = savedInstanceState?.getInt(PLACE)
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> if (!settling) place = null }
         rows = findViewById(R.id.rows)
         pair = findViewById(R.id.pair)
         forget = findViewById(R.id.forget)
@@ -83,7 +95,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
     /** Opens a page in the device's own browser. This app goes on reaching nothing but the helper. */
     private fun browse(page: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE))
+            // In a task of the browser's own. Some browsers would else come to stand on this app's screens, and the app's
+            // mark on the launcher would then bring the page and not the remote.
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: ActivityNotFoundException) {
             // An old device kept as a remote may have no browser left. The address is said, to be opened elsewhere.
             notOpened = page
@@ -100,6 +114,30 @@ class SettingsActivity : Activity(), Controller.Watcher {
             .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
             .create()
         question.ask(Question.Of.Forgetting, dialog)
+    }
+
+    /**
+     * Keeps the reader's place while the lines are made anew. With the connection lost for a
+     * moment, as after a page in the browser, the list is a short one until the helper's state is
+     * there again, and is then further up than it was left.
+     */
+    private fun keepPlace() {
+        if (settling) return
+        settling = true
+        if (place == null) place = scroll.scrollY
+        scroll.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                place?.let { scroll.scrollTo(0, it) }
+                settling = false
+                return true
+            }
+        })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(PLACE, place ?: scroll.scrollY)
     }
 
     override fun onRetainNonConfigurationInstance(): Any? = question.turned
@@ -226,8 +264,11 @@ class SettingsActivity : Activity(), Controller.Watcher {
                 lines.addAll(told)
             }
         }
-        updatePage.visibility = if (newerApp != null) View.VISIBLE else View.GONE
-        updatesNow.visibility = if (asksReleases) View.VISIBLE else View.GONE
+        val opens = if (newerApp != null) View.VISIBLE else View.GONE
+        val looks = if (asksReleases) View.VISIBLE else View.GONE
+        if (lines != shown || updatePage.visibility != opens || updatesNow.visibility != looks) keepPlace()
+        updatePage.visibility = opens
+        updatesNow.visibility = looks
         updatesNow.isEnabled = !controller.releasesAsking
         updatesNow.alpha = if (controller.releasesAsking) 0.5f else 1f
 
@@ -296,5 +337,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
             return DateUtils.formatDateTime(this, at.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
         }
         return null
+    }
+
+    private companion object {
+        const val PLACE = "place"
     }
 }
