@@ -65,6 +65,61 @@ class ListTests {
         assertEquals(3, asked.size, "A list that has all come is not asked for more.")
     }
 
+    @Test
+    fun aLineThisBuildCannotReadHasTheNearestPlaceOnItsPage() {
+        watch.begin()
+        watch.answered(asked[0], page(0, 100, 300))
+        watch.near(99)
+        // The last two of these hundred are of a kind of a later version.
+        watch.answered(asked[1], page(100, 98, 300).copy(count = 100))
+        watch.near(197)
+        assertEquals(200, asked[2].offset)
+        watch.answered(asked[2], page(200, 100, 300))
+        assertEquals(197, watch.indexOf(197))
+        assertEquals(197, watch.indexOf(199), "The last line that can be read before it.")
+        assertEquals(198, watch.indexOf(200))
+    }
+
+    @Test
+    fun aPageFromAnotherPlaceThanWasAskedForIsNotShown() {
+        watch.begin()
+        watch.answered(asked[0], page(0, 100, 300))
+        watch.near(99)
+        // It is of the same list. Shown, it would leave out a hundred lines before it.
+        assertEquals(ListWatch.Then.BEGUN_AGAIN, watch.answered(asked[1], page(200, 100, 300)))
+        assertEquals((0 until 100).toList(), places())
+    }
+
+    @Test
+    fun pagesThatDoNotFitAreCountedAnewOnceOneHasFitted() {
+        watch.begin()
+        // More of them in all than are borne in a row.
+        for (round in 0..ListWatch.MOST_MISFITS) {
+            watch.answered(asked.last(), page(0, 100, 300, "r$round"))
+            watch.near(99)
+            assertEquals(ListWatch.Then.SHOWN, watch.answered(asked.last(), page(100, 100, 300, "r$round")))
+            watch.near(199)
+            assertEquals(ListWatch.Then.BEGUN_AGAIN, watch.answered(asked.last(), page(200, 100, 300, "r${round + 1}")))
+        }
+    }
+
+    @Test
+    fun aPageBeforeTheFirstLineThatDidNotComeIsNotAskedForAtEveryMove() {
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        watch.to(990)
+        watch.answered(asked[1], lettered(990, 10))
+        watch.nearTop(0)
+        assertTrue(watch.failed(asked[2]))
+        watch.nearTop(0)
+        assertEquals(3, asked.size)
+        // No page comes after these lines. Once the listener has asked again, the next move asks for the one before.
+        watch.again()
+        watch.nearTop(0)
+        assertEquals(4, asked.size)
+        assertEquals(890, asked[3].offset)
+    }
+
     /** A page as the helper's first of a list of 1,000: its letters say that B begins after 400 lines and Z after 990. */
     private fun lettered(from: Int, count: Int, total: Int = 1_000) =
         page(from, count, total).copy(letters = if (from == 0) listOf(Letter("A", 0), Letter("B", 400), Letter("Z", 990)) else emptyList())

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -269,6 +270,199 @@ class SessionTests {
     }
 
     @Test
+    fun stoppingWhileItLooksClosesTheConnectionBeingMade() {
+        session.start("token")
+        session.stop()
+        assertEquals(1, line.closes)
+        line.events!!.opened()
+        assertTrue(line.sent.isEmpty())
+        timer.pass(60_000)
+        assertEquals(Link.Idle, session.link)
+        assertEquals(1, line.opens)
+    }
+
+    @Test
+    fun whoStopsOrStartsItAsItTellsOfALossIsHeard() {
+        // The three ways a loss is told: the state is gone, a request has no answer, the helper is looked for.
+        for (told in listOf("state", "request", "link")) {
+            for (starts in listOf(false, true)) {
+                val case = "$told, ${if (starts) "started" else "stopped"}"
+                val line = FakeLine()
+                val timer = FakeTimer()
+                var due = ""
+                lateinit var session: Session
+                fun act(by: String) {
+                    if (by != due) return
+                    due = ""
+                    if (starts) session.start("another") else session.stop()
+                }
+                session = Session(line, timer, "0.1.0 (1)", object : Session.Listener {
+                    override fun linkChanged(link: Link) {
+                        if (link is Link.Looking && link.failures == 1) act("link")
+                    }
+
+                    override fun stateChanged(state: RemoteState?) {
+                        if (state == null) act("state")
+                    }
+                })
+                session.start("token")
+                line.events!!.opened()
+                line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+                session.request(Request.UpNext) { act("request") }
+                due = told
+                val opens = line.opens
+                line.events!!.closed(null)
+                assertEquals("", due, "$case: it was told.")
+                // A connection that is not greeted is given up after five seconds, and another is made.
+                timer.pass(if (starts) 4_000 else 60_000)
+                assertEquals(opens + (if (starts) 1 else 0), line.opens, case)
+                assertEquals(if (starts) Link.Looking(0, null) else Link.Idle, session.link, case)
+            }
+        }
+    }
+
+    @Test
+    fun whoStopsItAsItTellsWhereItIsIsHeard() {
+        // As it begins to look, and as it is connected.
+        for (at in listOf(Link.Looking(0, null), Link.Connected("0.1.0"))) {
+            val line = FakeLine()
+            val timer = FakeTimer()
+            val states = ArrayList<RemoteState?>()
+            lateinit var session: Session
+            session = Session(line, timer, "0.1.0 (1)", object : Session.Listener {
+                override fun linkChanged(link: Link) {
+                    if (link == at) session.stop()
+                }
+
+                override fun stateChanged(state: RemoteState?) {
+                    states.add(state)
+                }
+            })
+            session.start("token")
+            line.events?.opened()
+            line.sent.lastOrNull()?.let { line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}")) }
+            timer.pass(60_000)
+            assertEquals(Link.Idle, session.link, "$at")
+            assertEquals(if (at is Link.Connected) 1 else 0, line.opens, "$at")
+            assertTrue(states.isEmpty(), "$at: a session that was stopped has no state to tell.")
+            assertNull(session.state)
+            assertEquals(0, timer.waiting)
+        }
+    }
+
+    @Test
+    fun whatComesBeforeHelloIsAnsweredIsPassedOver() {
+        session.start("token")
+        line.events!!.opened()
+        val hello = line.last().whole("id")!!
+        line.events!!.text(events.getValue("state").toString())
+        line.events!!.text(events.getValue("playSkipping").toString())
+        line.events!!.text("""{"id":${hello + 1},"ok":true,"helper":"0.1.0"}""")
+        assertEquals(Link.Looking(0, null), session.link)
+        assertNull(session.state)
+        assertTrue(states.isEmpty())
+        assertTrue(plays.isEmpty())
+        line.events!!.text(helloReply.replace("\"id\":1", "\"id\":$hello"))
+        assertIs<Link.Connected>(session.link)
+    }
+
+    @Test
+    fun eachRequestIsWaitedForAsLongAsTheHelperMayTakeOverIt() {
+        connect()
+        val nothing = ItemReference(JsonObject(emptyMap()))
+        for ((request, within) in listOf(
+            Request.Home to 23_000L, Request.Updates() to 18_000L, Request.AddToPlaylist("track-4102", nothing) to 17_000L,
+            Request.PlayNext(nothing) to 13_000L,
+        )) {
+            var outcome: Outcome? = null
+            session.request(request) { outcome = it }
+            timer.pass(within - 1)
+            assertNull(outcome, "$request")
+            timer.pass(1)
+            assertEquals(Outcome.Lost(connected = true), outcome, "$request")
+        }
+    }
+
+    @Test
+    fun theHelpersClockIsKnownFromItsStatesForAsLongAsItIsConnected() {
+        connect()
+        val made = 1_797_871_325_120L
+        assertEquals(made, session.clock.millis(timer.now))
+        // One made a second later that took a second and a half to come says nothing better.
+        timer.pass(2_500)
+        line.events!!.text("""{"type":"state","at":"2026-12-21T16:42:06.120Z","music":{"running":true}}""")
+        assertEquals(made + 2_500, session.clock.millis(timer.now))
+        line.events!!.closed(null)
+        assertNull(session.clock.millis(timer.now))
+    }
+
+    @Test
+    fun whyThereIsNoConnectionIsSaidUntilTheNextTryHasEnded() {
+        session.start("token")
+        line.events!!.opened()
+        line.events!!.text("""{"id":${line.last().whole("id")},"ok":false,"error":"badRequest","message":"Not now."}""")
+        assertEquals(Link.Looking(1, "Not now."), session.link)
+        timer.pass(500)
+        assertEquals(2, line.opens)
+        assertEquals(Link.Looking(1, "Not now."), session.link)
+        session.tryNow()
+        assertEquals(2, line.opens, "A try is under way already.")
+        line.events!!.closed("The network is gone.")
+        session.tryNow()
+        assertEquals(3, line.opens)
+        assertEquals(Link.Looking(2, "The network is gone."), session.link)
+        // The try that was waited for is not made as well.
+        timer.pass(4_999)
+        assertEquals(3, line.opens)
+        // A bye for a reason this build does not know is a connection lost, and there is nothing to say of it.
+        line.events!!.opened()
+        line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+        line.events!!.text("""{"type":"bye","reason":"protocol"}""")
+        assertEquals(Link.Looking(1, null), session.link)
+    }
+
+    @Test
+    fun whatTheLineDoesNotTakeIsLostAtOnce() {
+        connect()
+        line.broken = true
+        val outcomes = ArrayList<Outcome>()
+        assertNull(session.request(Request.State) { outcomes.add(it) })
+        assertEquals(listOf<Outcome>(Outcome.Lost(connected = false)), outcomes)
+        timer.pass(60_000)
+        assertEquals(1, outcomes.size)
+        // A hello that is not taken is a try that has failed, and the line is closed.
+        line.events!!.closed(null)
+        timer.pass(500)
+        val closes = line.closes
+        line.events!!.opened()
+        assertEquals(Link.Looking(2, null), session.link)
+        assertEquals(closes + 1, line.closes)
+    }
+
+    @Test
+    fun nothingIsWaitedForOnceItHasEnded() {
+        connect()
+        assertEquals(0, timer.waiting, "The hello was answered.")
+        session.request(Request.State)
+        assertEquals(1, timer.waiting)
+        line.events!!.text("""{"id":${line.last().whole("id")},"ok":true}""")
+        assertEquals(0, timer.waiting)
+        session.request(Request.State)
+        session.stop()
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun theStateInAReplyIsToldBeforeTheRequestEnds() {
+        connect()
+        var player: Player? = null
+        val id = session.request(Request.State) { player = session.state?.music?.player }
+        assertEquals(line.last().whole("id"), id)
+        line.events!!.text("""{"id":$id,"ok":true,"state":{"music":{"running":true,"player":"paused"}}}""")
+        assertEquals(Player.Paused, player)
+    }
+
+    @Test
     fun tryNowDoesNotWaitOutTheDelay() {
         connect()
         repeat(5) {
@@ -333,6 +527,23 @@ class SessionTests {
         PairingAttempt(line, timer, Proof.Code("000000"), "Remote") { result = it }.start()
         line.events!!.closed("The helper cannot be reached.")
         assertEquals(PairingAttempt.Result.Failed("The helper cannot be reached."), result)
+    }
+
+    @Test
+    fun pairingTakesTheReplyToItsOwnRequestAndNoneWithoutAToken() {
+        var result: PairingAttempt.Result? = null
+        PairingAttempt(line, timer, Proof.Code("123456"), "Remote") { result = it }.start()
+        line.events!!.opened()
+        line.events!!.text("""{"id":2,"ok":true,"token":"abc"}""")
+        assertNull(result)
+        line.events!!.text("""{"id":1,"ok":true,"token":""}""")
+        assertEquals(PairingAttempt.Result.Refused(Errors.BAD_REQUEST, "The helper gave no token."), result)
+
+        result = null
+        line.broken = true
+        PairingAttempt(line, timer, Proof.Code("123456"), "Remote") { result = it }.start()
+        line.events!!.opened()
+        assertEquals(PairingAttempt.Result.Failed(null), result)
     }
 
     @Test

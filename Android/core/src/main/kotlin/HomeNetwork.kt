@@ -15,9 +15,15 @@ object HomeNetwork {
     /** Null when `address` is not an address written in numbers. */
     fun scope(address: String): Scope? {
         // An IPv6 address may carry a zone ("fe80::1%wlan0"), and an IPv4 one may be mapped into IPv6.
+        // Anything else after the mark makes the whole a name, or half an escape of a link's, and the
+        // system would look it up.
         var text = address.trim().lowercase().removeSurrounding("[", "]")
-        val zone = text.indexOf('%')
-        if (zone >= 0) text = text.substring(0, zone)
+        val mark = text.indexOf('%')
+        if (mark >= 0) {
+            val zone = text.substring(mark + 1)
+            if (':' !in text.substring(0, mark) || zone.isEmpty() || !zone.all { it in 'a'..'z' || it in '0'..'9' }) return null
+            text = text.substring(0, mark)
+        }
         if (text.startsWith("::ffff:") && '.' in text) text = text.substring(7)
 
         if (':' !in text) {
@@ -25,6 +31,8 @@ object HomeNetwork {
             if (parts.size != 4) return null
             val bytes = parts.map { part ->
                 if (part.isEmpty() || part.length > 3 || !part.all { it in '0'..'9' }) return null
+                // Some read a number with a zero before it by eights: 010 is 8 to them, and the address another.
+                if (part.length > 1 && part[0] == '0') return null
                 part.toInt().takeIf { it <= 255 } ?: return null
             }
             val (a, b) = bytes

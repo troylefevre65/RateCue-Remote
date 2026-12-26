@@ -586,7 +586,10 @@ class Controller(private val context: Context) : Session.Listener {
 
     fun transport(action: TransportAction) = ask(Request.Transport(action))
 
-    fun seek(position: Double) = ask(Request.Seek(position))
+    /** A place that is no number, which is what a track with no length would give, is not asked for. */
+    fun seek(position: Double) {
+        if (position.isFinite() && position >= 0) ask(Request.Seek(position))
+    }
 
     /** Sets Music's own volume to 100%, the one volume the app sets. */
     fun fullVolume() = ask(Request.MusicVolume(100))

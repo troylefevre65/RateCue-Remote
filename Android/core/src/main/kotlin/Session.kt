@@ -128,8 +128,7 @@ class Session(
     /** Closes the connection and stops looking for the helper. */
     fun stop() {
         token = null
-        end()
-        show(Link.Idle)
+        if (end()) show(Link.Idle)
     }
 
     /** Tries again now, when the session is waiting to. The app calls it when the network comes back. */
@@ -174,6 +173,7 @@ class Session(
         val mine = ++generation
         open = false
         show(Link.Looking(failures, why))
+        if (mine != generation) return
         helloTimeout = timer.after(HELLO_WITHIN) {
             if (mine == generation) lost("The helper did not answer.")
         }
@@ -224,7 +224,7 @@ class Session(
             error == null -> {
                 failures = 0
                 show(Link.Connected(reply.helper.orEmpty(), reply.commit))
-                reply.state?.let(::keep)
+                if (link is Link.Connected) reply.state?.let(::keep)
             }
             error.code == Errors.UNAUTHORIZED -> finish(Link.Removed)
             error.code == Errors.UNSUPPORTED_PROTOCOL -> finish(Link.Unsupported(error.protocols))
@@ -254,27 +254,28 @@ class Session(
 
     /** The connection is gone, or was never made. Look for the helper again, a little later each time. */
     private fun lost(why: String?) {
-        if (token == null) return
-        end()
+        if (token == null || !end()) return
         failures += 1
-        show(Link.Looking(failures, why))
-        val wait = RETRY_AFTER[minOf(failures, RETRY_AFTER.size) - 1]
-        retry = timer.after(wait) {
+        // The next try is there before anybody is told, so that one who then stops the session has stopped it.
+        retry = timer.after(RETRY_AFTER[minOf(failures, RETRY_AFTER.size) - 1]) {
             retry = null
             connect(why)
         }
+        show(Link.Looking(failures, why))
     }
 
     /** The helper has said something that trying again will not change. */
     private fun finish(link: Link) {
         token = null
-        end()
-        show(link)
+        if (end()) show(link)
     }
 
-    /** Lets go of the present connection and of everything that was waiting on it. */
-    private fun end() {
-        generation += 1
+    /**
+     * Lets go of the present connection and of everything that was waiting on it. False when one
+     * who was told of that has stopped the session, or has started it anew: that then stands.
+     */
+    private fun end(): Boolean {
+        val mine = ++generation
         retry?.cancel()
         retry = null
         helloTimeout?.cancel()
@@ -292,6 +293,7 @@ class Session(
             state = null
             listener.stateChanged(null)
         }
+        return mine == generation
     }
 
     private fun show(next: Link) {

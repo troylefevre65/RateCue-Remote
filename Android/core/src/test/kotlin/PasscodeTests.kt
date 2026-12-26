@@ -39,6 +39,20 @@ class PasscodeTests {
 
     private fun asked() = sent.map { it.open }
 
+    @Test
+    fun anAnswerToAnOlderAskingIsDropped() {
+        begun()
+        timer.pass(PasscodeWatch.ASKS_AGAIN)
+        // Out of sight and back before the answer has come: the helper is asked anew.
+        watch.unseen(screen)
+        watch.seen(screen)
+        assertEquals(listOf(true, null, null), asked())
+        watch.answered(sent[1], added)
+        assertEquals(0, taken)
+        watch.answered(sent[2], added)
+        assertEquals(1, taken)
+    }
+
     // MARK: The messages
 
     @Test

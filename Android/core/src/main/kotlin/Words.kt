@@ -4,6 +4,10 @@ package org.ratecue.remote.core
 import java.text.Normalizer
 import java.util.Locale
 
+/** The first `most` places of a text, and one fewer where the last of them would be half a character. */
+internal fun String.cutTo(most: Int): String =
+    if (length <= most) this else substring(0, if (this[most - 1].isHighSurrogate()) most - 1 else most)
+
 /**
  * A title or a name as it is held against another. Two that say the same are then the same,
  * whichever way each came: from Music's state, from a line of Apple Music, or from Up Next.

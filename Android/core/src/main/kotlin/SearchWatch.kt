@@ -44,7 +44,7 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
     private fun want(query: Query, wait: Long, shortest: Int): Boolean {
         pending?.cancel()
         pending = null
-        val text = query.text.trim().take(LONGEST)
+        val text = query.text.trim().cutTo(LONGEST)
         if (text.length < shortest) {
             forget()
             return false

@@ -18,6 +18,34 @@ class SearchTests {
     private fun texts() = sent.map { it.query.text }
 
     @Test
+    fun aLongSearchIsCutWithNoCharacterCutInHalf() {
+        val note = "\uD83C\uDFB5"
+        watch.submitted(songs("x".repeat(250)))
+        watch.submitted(songs("x".repeat(198) + note + "y"))
+        watch.submitted(songs("x".repeat(199) + note + "y"))
+        assertEquals(listOf("x".repeat(200), "x".repeat(198) + note, "x".repeat(199)), texts())
+    }
+
+    @Test
+    fun toldToWaitWhileAnotherSearchIsTypedOnlyThatOneIsSent() {
+        watch.submitted(songs("take"))
+        watch.typed(songs("take five"))
+        watch.limited(sent.last(), 12)
+        timer.pass(60_000)
+        assertEquals(listOf("take", "take five"), texts())
+    }
+
+    @Test
+    fun aWaitToldOfAnEarlierSearchDoesNotBringItBack() {
+        watch.submitted(songs("take"))
+        watch.submitted(songs("take five"))
+        watch.limited(sent[0], 1)
+        timer.pass(60_000)
+        assertEquals(listOf("take", "take five"), texts())
+        assertTrue(watch.counts(sent[1]))
+    }
+
+    @Test
     fun aSearchIsSentWhenTypingHasPausedAndNotForEveryKey() {
         for (text in listOf("ta", "tak", "take", "take ", "take f")) {
             assertTrue(watch.typed(songs(text)))
