@@ -93,8 +93,8 @@ struct PairScreen: View {
                 }
                 Toggle("Give the address by hand", isOn: $byHand)
                 if byHand {
-                    Field(name: "Address", spoken: "Address", hint: "Such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
-                    Field(name: "Port", spoken: "Port", hint: "47826", text: $port, keyboard: .numberPad)
+                    Field(name: "Address", spoken: "Address", hint: "such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
+                    Field(name: "Port", spoken: "Port", hint: "such as 47826", text: $port, keyboard: .numberPad)
                 }
                 Field(spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
             } header: {
@@ -159,7 +159,7 @@ struct PairScreen: View {
         message {
             Text("Compare the check number").font(.title2.bold()).foregroundColor(Look.text)
             Text(PairingFlow.compare).foregroundColor(Look.dim).multilineTextAlignment(.center)
-            Text(number).font(.system(size: 52, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(Look.accent)
+            Text(number).font(.system(size: Measure.mark.map { $0 * 2 } ?? 52, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(Look.accent)
                 .accessibilityLabel(number.map(String.init).joined(separator: " "))
             Button("It is the same") { flow.compared(same: true) }.buttonStyle(RemoteButton(main: true))
             Button("It is different") { flow.compared(same: false) }.buttonStyle(RemoteButton())
@@ -186,10 +186,19 @@ private struct Field: View {
     var keyboard: UIKeyboardType?
     @FocusState private var typing: Bool
 
+    /// The TV types on a page of its own, which has this for its heading and shows no name beside it.
+    private var prompt: String {
+        #if os(tvOS)
+        return name.map { "\($0), \(hint)" } ?? hint
+        #else
+        return hint
+        #endif
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             if let name { Text(name).foregroundColor(Look.dim).accessibilityHidden(true) }
-            TextField(hint, text: $text)
+            TextField(prompt, text: $text)
                 .keyboardType(keyboard ?? .default)
                 .autocorrectionDisabled(keyboard != nil)
                 .textInputAutocapitalization(keyboard == nil ? nil : .never)
