@@ -66,6 +66,7 @@ Commands, one a line:
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
+  library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
   helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
@@ -308,7 +309,10 @@ private class Console(
                 }
                 "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
                 "library" -> when (argument) {
-                    "large" -> println("The library has ${helper.largeLibrary(true)} tracks.")
+                    "large" -> {
+                        val inAll = words.getOrNull(2)?.let { it.toIntOrNull()?.takeIf { many -> many in 100..100_000 } ?: return say("library large takes a number of tracks, 100 to 100000.") }
+                        println("The library has ${if (inAll == null) helper.largeLibrary(true) else helper.largeLibrary(true, inAll)} tracks.")
+                    }
                     "small" -> println("The library has ${helper.largeLibrary(false)} tracks.")
                     "add" -> println("Added \"${helper.addToLibrary()}\".")
                     else -> return say("library takes large, small or add.")

@@ -205,29 +205,49 @@ object Shelf {
      * More of a made-up library, for lists longer than a page: 30 invented groups, each with three
      * albums of eight tracks. The albums are numbered so that a 10 has to come after a 2, one title
      * has an accent, and a third of the groups begin with an article.
+     *
+     * With more than those 720 asked for, as many further groups follow as are needed. Their names
+     * and their titles begin with every letter, as in the library of a listener of many years.
      */
-    fun large(): List<Owned> {
+    fun large(tracks: Int = LARGE): List<Owned> {
         val woods = listOf("Amber", "Birch", "Cedar", "Dune", "Ember", "Fern")
         val groups = listOf("Quartet", "Assembly", "Collective", "Ensemble", "Players")
         val pieces = listOf("Aubade", "Étude", "Nocturne", "Prelude", "Reverie", "Study", "Waltz", "Zephyr")
         val genres = listOf("Chamber", "Ambient", "Jazz")
         val made = ArrayList<Owned>()
         var number = 0x7B00_0000_0000_0000
-        for ((at, name) in woods.flatMap { wood -> groups.map { "$wood $it" } }.withIndex()) {
-            val artist = if (at % 3 == 0) "The $name" else name
-            for ((volume, year) in listOf(1 to 2001, 2 to 2004, 10 to 2019)) {
-                for ((place, piece) in pieces.withIndex()) {
-                    made.add(
-                        Owned(
-                            hex(number++), "$piece No. $volume", artist, "Volume $volume", 180.0 + 7 * place, 44_100, 16,
-                            genre = genres[at % genres.size], composer = if (at % 2 == 0) name else "", trackNumber = place + 1, year = year,
-                        ),
-                    )
+        fun add(names: List<String>, title: (group: String, piece: String) -> String) {
+            for ((at, name) in names.withIndex()) {
+                val artist = if (at % 3 == 0) "The $name" else name
+                for ((volume, year) in listOf(1 to 2001, 2 to 2004, 10 to 2019)) {
+                    for ((place, piece) in pieces.withIndex()) {
+                        made.add(
+                            Owned(
+                                hex(number++), title(name, "$piece No. $volume"), artist, "Volume $volume", 180.0 + 7 * place, 44_100, 16,
+                                genre = genres[at % genres.size], composer = if (at % 2 == 0) name else "", trackNumber = place + 1, year = year,
+                            ),
+                        )
+                    }
                 }
             }
         }
-        return made
+        add(woods.flatMap { wood -> groups.map { "$wood $it" } }) { _, piece -> piece }
+        var round = 1
+        while (made.size < tracks) {
+            round += 1
+            add(growing.flatMap { plant -> groups.map { "$plant $it $round" } }) { group, piece -> "${group.substringBefore(' ')} $piece" }
+        }
+        return made.take(tracks)
     }
+
+    /** How many tracks the large library has more than the small one, unless another number is asked for. */
+    const val LARGE = 720
+
+    /** What the further groups of a library larger than that are named after: one for each letter. */
+    private val growing = listOf(
+        "Alder", "Bracken", "Clover", "Dogwood", "Elder", "Foxglove", "Gorse", "Hazel", "Ivy", "Juniper", "Kelp", "Linden", "Maple",
+        "Nettle", "Oak", "Poplar", "Quince", "Rowan", "Sorrel", "Thistle", "Umbel", "Vetch", "Willow", "Xylem", "Yarrow", "Zinnia",
+    )
 
     /**
      * The fourth has no tracks: Music does not start playing one of those. The fifth has one track
