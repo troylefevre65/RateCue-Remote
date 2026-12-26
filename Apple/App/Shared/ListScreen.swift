@@ -147,7 +147,9 @@ struct ListScreen: View {
             let covers = list.lines.contains { $0.artwork != nil }
             let discs = list.isAlbum && Set(list.lines.compactMap(\.discNumber)).count > 1
             return ForEach(0..<(list.total ?? 0), id: \.self) { place in
-                Place(list: list, entry: list.line(at: place), covers: covers, discs: discs)
+                // Each place is one view, whatever is in it. Where that could not be told beforehand, the system would go through every
+                // place at each change of the list, which took seconds for 30,000.
+                ZStack { Place(list: list, entry: list.line(at: place), covers: covers, discs: discs) }
                     .padding(.trailing, letters.isEmpty ? 0 : 14)
                     .onAppear { controller.sees(list, place) }
                     .onDisappear { controller.loses(list, place) }
