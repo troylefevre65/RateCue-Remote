@@ -14,11 +14,12 @@ final class Options: ObservableObject {
 /// estimates.
 enum Look {
     static let background = color(light: 0xF6F7F9, dark: 0x07090C)
-    static let surface = color(light: 0xFFFFFF, dark: 0x171B21)
     /// What the library is on in an iPad's window. The ground's color comes through it.
     static let panel = background.opacity(0.65)
     static let text = color(light: 0x14181D, dark: 0xF2F4F7)
     static let dim = color(light: 0x525C68, dark: 0xA3ACB8)
+    /// The ground of a button that does not lead on. It is seen on whatever it lies on, a list or an iPad's panel.
+    static let quiet = dim.opacity(0.14)
     static let accent = color(light: 0x0B5CBF, dark: 0x6CB8FF)
     static let onAccent = color(light: 0xFFFFFF, dark: 0x06121F)
     static let confirmed = color(light: 0x136C33, dark: 0x4ADE80)
@@ -117,7 +118,7 @@ struct RemoteButton: ButtonStyle {
                 .padding(.horizontal, 20)
                 .frame(minHeight: Measure.touch)
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.surface))
+                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.quiet))
                 .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
                 .scaleEffect(focused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
