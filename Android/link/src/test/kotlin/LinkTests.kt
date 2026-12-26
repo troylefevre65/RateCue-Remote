@@ -2022,11 +2022,22 @@ class LinkTests {
         remote.await("the track of the album should be playing") { remote.state?.track?.title == "Pick Up Sticks" }
         remote.await("and Music's shuffle should be off") { shuffle() == false }
 
-        // The request of its own sets it and changes nothing else: what plays goes on, and no play event comes of it.
+        // With an album of Apple Music on, Music says "off" whatever its setting is.
+        helper.change { shuffle = true }
+        assertEquals(false, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).music.shuffle)
+
+        // A playlist of the library's plays in its order after it all the same, and the state says "off" of that too.
+        assertEquals(PlayStage.Playing, remote.play(playlists[1].item).last().stage)
+        remote.await("the playlist should be playing") { remote.state?.track?.fromCatalog == false }
+        assertEquals(false, helper.change { shuffle })
+        val playing = assertNotNull(remote.state?.track?.title)
+        assertEquals(playing, helper.change { songs.first().title })
+
+        // The request of its own sets it there and changes nothing else: what plays goes on, and no play event comes of it.
         val events = remote.plays.size
         assertIs<Outcome.Done>(remote.ask(Request.Shuffle(true)))
         remote.await("the state should say that Music's shuffle is on") { shuffle() == true }
-        assertEquals("Pick Up Sticks", remote.state?.track?.title)
+        assertEquals(playing, remote.state?.track?.title)
         assertEquals(Player.Playing, remote.state?.music?.player)
         assertEquals(events, remote.plays.size)
 
@@ -2044,6 +2055,61 @@ class LinkTests {
         remote.await("the state should leave Music's shuffle out") { remote.state?.says(Notices.MUSIC_NOT_ANSWERING) == true && shuffle() == null }
         helper.change { musicAnswers = true }
         remote.await("the state should say again that Music's shuffle is off") { shuffle() == false }
+    }
+
+    @Test
+    fun aShuffleOrARepeatThatMusicLetsGoByIsRefusedInWordsTheAppShows() {
+        val helper = helper()
+        helper.settingWait = 100
+        val remote = connected(helper)
+        fun refusal(request: Request): String {
+            val error = assertIs<Outcome.Refused>(remote.ask(request)).error
+            assertEquals(Errors.PLAY_FAILED, error.code)
+            // It is not taken for a helper that does not have the request.
+            assertFalse(error.unknownRequest)
+            return error.message
+        }
+
+        // An album of Apple Music is on. Music says that its shuffle is off, and leaves it so.
+        assertEquals("Music leaves its shuffle off while this plays.", refusal(Request.Shuffle(true)))
+        assertEquals(false, helper.change { shuffle })
+        assertEquals("Take Five", remote.state?.track?.title)
+        // Off is what it says, so there is nothing to say of that.
+        assertIs<Outcome.Done>(remote.ask(Request.Shuffle(false)))
+
+        // A repeat was not seen to go by, and the helper has words for it.
+        assertIs<Outcome.Done>(remote.ask(Request.Repeat(MusicRepeat.All)))
+        helper.change { takesRepeat = false }
+        assertEquals("Music leaves its repeat as it is while this plays.", refusal(Request.Repeat(MusicRepeat.One)))
+        assertIs<Outcome.Done>(remote.ask(Request.Repeat(MusicRepeat.All)))
+        assertEquals("all", helper.change { repeat })
+
+        // After a stop nothing is on, and Music says and does the same.
+        helper.change { stop() }
+        assertEquals("Music leaves its shuffle off while nothing plays.", refusal(Request.Shuffle(true)))
+
+        // The helpers up to 0.3.11 answer that it is done, and the state stays as it was.
+        helper.saysWhatGoesBy = false
+        assertIs<Outcome.Done>(remote.ask(Request.Shuffle(true)))
+        assertEquals(false, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.State)).reply.state).music.shuffle)
+    }
+
+    @Test
+    fun everyHelperThereHasBeenHasWhatTheOneBeforeItHadAndOneThingMore() {
+        val helper = StandInHelper()
+        fun has() = listOf(
+            helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
+            helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
+            helper.saysWhatGoesBy,
+        )
+        // As it begins, the stand-in is the newest of them.
+        assertTrue(has().all { it })
+        for ((place, built) in StandInHelper.Built.entries.withIndex()) {
+            helper.answerAs(built)
+            assertEquals(List(has().size) { it < place }, has(), "helper ${built.word}")
+            assertEquals(built >= StandInHelper.Built.Newer, helper.commit != null, "helper ${built.word}")
+        }
+        assertTrue(has().all { it })
     }
 
     @Test
@@ -2263,9 +2329,12 @@ class LinkTests {
         assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.ask(Request.Album(station))).error.code)
 
         // Music's shuffle is left as it is, and a repeat of one track is ended, as for every choice.
+        // While the station plays, Music says that its shuffle is off.
         helper.change { shuffle = true; repeat = "one" }
         assertEquals(PlayStage.Playing, remote.play(other).last().stage)
-        remote.await("the shuffle should be as it was, and the repeat off") { remote.state?.music?.shuffle == true && remote.state?.music?.repeat == MusicRepeat.Off }
+        remote.await("the repeat should be off") { remote.state?.music?.repeat == MusicRepeat.Off }
+        assertEquals(true, helper.change { shuffle })
+        assertEquals(false, remote.state?.music?.shuffle)
 
         // A helper built before stations keeps none, and refuses a play that names one.
         helper.knowsStations = false

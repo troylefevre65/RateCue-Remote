@@ -1037,6 +1037,7 @@ Not done:
 - **No app changes for it.** Both show the words of a refusal as they are, App 0.2.2 among them. Seen in a simulator of an iPhone with a Music made up to let both go by: the words stood over the controls, and the marks stayed as they were.
 - **Neither is sent into an alert of Music's any more,** which the plays and the other commands were not already.
 - **Checked:** the helper's 484 tests, four of them new. With each of nine rules taken out in a copy, a test fails. **Not seen:** the words with the real Music, and whether Music lets a repeat go by as well while a station plays.
+- **On Android, the same night:** the words stand whole over the picture on emulated phones with Android 6 and 17. A second tap on a mark is not sent before the first is answered, since each tap that Music lets go by keeps the helper busy for a second. The stand-in's Music lets a shuffle go by with a station or an album of Apple Music on, and the stand-in refuses it in the helper's words, or answers as the helpers up to 0.3.11 do. [The app's page](Android/README.md#what-was-seen-working-and-what-was-not) has the rest.
 
 #### The app tried by a script
 
