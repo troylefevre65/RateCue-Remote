@@ -2,20 +2,20 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for version 0.1.2, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for version 0.2.0, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs a helper newer than 0.3.7.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
 
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.1.2 (build 3)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.2.0 (build 4)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -52,6 +52,17 @@ The app now says "Connected to" and the Mac's name, and shows what plays there. 
 **"Apple does not know this helper yet"** is what the app says where Apple Music is searched, while nothing is searched for: under the search field in App 0.1.0, and at the end of the list there in later ones. It is so with every Mac for now, and nothing is wrong at the Mac or at the phone. The words are about Apple Music's Home, which Apple does not give this helper yet. A search needs none of it: type what to look for, and tap a song to play it.
 
 [The helper's page](../INSTALL.md#5-pair-a-remote) has the Mac's side of the pairing, and what to allow on the Mac when the first remote connects.
+
+## 4. Up Next, once for each Mac
+
+Under "Connected to" the app names the track that comes next, after the words "Up Next:". A tap on that line opens the list of what is queued, in the picture's place, and a second tap puts it away. On a tablet that has the library beside the picture, the line is under the track's names. With a helper that does not have Up Next there is no such line, and it comes by itself once the helper is a newer one.
+
+Music gives its list to the remotes it knows and to nobody else. Until it knows the helper, the line says "not set up yet". That is mended once at each Mac, for every phone and tablet paired with it:
+
+1. In the app, tap the line, and then **Show the passcode**. Four digits come up. They count for five minutes, and the app offers others after that.
+2. On the Mac, select **RateCue Remote** below **Devices** in Music's sidebar, and type them there.
+
+The list then comes by itself.
 
 ## Updating
 
@@ -104,4 +115,5 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **Released, at 13:56:** App 0.1.2 (build 3), as `app-0.1.2-3c60d53`, with the code of that file.
 - **An update on a phone, at 13:57:** the released 0.1.2 was put on a phone with Android 7.0 from the PC over USB, over the released 0.1.1 it had. Android took it as an update: it has the app as first installed at 13:01 and updated at 13:57. The phone was asleep, and the app was not opened from the PC. Google's Play Store on that phone looked at the file as it was installed, by the phone's log, and did not stop it.
 - **The app opened on that phone after the update, at 13:59,** with the pairing it had: the helper at the Mac was told of 0.1.2 (3), and nothing was paired anew.
+- **0.2.0 over the released 0.1.2, at 17:01 that afternoon,** on the emulator of Android 6. The released 0.1.2 was paired with the stand-in by a pairing link. Then a file of 0.2.0, built on the PC from commit `ad34105` and signed with the release key, was installed over it from the PC. The app opened connected, with the pairing it had, and the stand-in was told that 0.2.0 (4) had come in the place of 0.1.2 (3). Up Next said "not set up yet", its passcode came at a tap, and the list came once the digits were typed at the stand-in. With a stand-in that has no Up Next, as the released helper 0.3.7 has none, there was no line for it, and a song put next was answered as in 0.1.2. When the stand-in had it again the line was there, with nothing done to the app. The app wrote nothing to the phone's log.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a tablet: the app was run on emulated tablets of Android 6 and Android 17 that afternoon, put there from the PC.
