@@ -72,14 +72,17 @@ public enum AtTheMac {
     /// words when Apple gave none. `handsets` is how many are paired and how many are connected
     /// now: the setup does not look at whether a remote on the network reaches the helper, and a
     /// connected one is what shows it. `ready` is false while Apple refuses.
+    /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
+    /// left alone.
     public static func setup(
-        music: String, window: Bool, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
+        music: String, window: Bool, upNext: Bool? = nil, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
         handsets: (paired: Int, connected: Int), ready: Bool
     ) -> String {
         var fields: [String: Any] = [
             "music": music, "window": window, "ready": ready,
             "handsets": ["paired": handsets.paired, "connected": handsets.connected]
         ]
+        if let upNext { fields["upNext"] = upNext }
         if let home {
             var said: [String: Any] = ["on": home.on, "leave": home.leave]
             if let apple = home.apple { said["apple"] = apple }
@@ -97,6 +100,22 @@ public enum AtTheMac {
         fields["on"] = on
         if let says { fields["says"] = says }
         return line(["updates": fields])
+    }
+
+    /// `up-next --json`: whether Music tells the helper what it plays next, and how many tracks it
+    /// named when it does. `says` has the helper's words when it does not. No track is named here.
+    public static func upNext(tracks: Int?, says: String? = nil) -> String {
+        var fields: [String: Any] = ["available": tracks != nil]
+        if let tracks { fields["tracks"] = tracks }
+        if let says { fields["says"] = says }
+        return line(["upNext": fields])
+    }
+
+    /// The line `up-next --pair --json` and `setup --json` print when a pairing with Music opens,
+    /// from the helper's reply to `musicPairing`: the passcode somebody types in Music, the name
+    /// Music lists the helper under, and for how long.
+    public static func musicPairing(_ opened: [String: Any]) -> String {
+        line(["musicPairing": kept(opened, ["passcode", "name", "seconds"])])
     }
 
     /// `stations --json`: the stations kept at the Mac for the remotes, in the order the remotes

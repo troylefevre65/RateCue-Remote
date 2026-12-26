@@ -33,6 +33,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_ratecue-remote._tcp</string>
+		<string>_touch-remote._tcp</string>
 	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright (C) 2026 the RateCue Remote contributors. GPL-3.0-only.</string>

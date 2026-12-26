@@ -96,7 +96,7 @@ public struct AppleCoverFetcher: CoverFetching {
 public struct KnownCovers: Sendable {
     /// How many tracks are kept. An album has 200 at most.
     static let most = 4_000
-    private var addresses: [String: String] = [:]
+    private var addresses: [String: (cover: String, albumID: Int)] = [:]
     private var order: [String] = []
     /// The same addresses by the album's number, for the covers a list asks for.
     private var albumAddresses: [Int: String] = [:]
@@ -125,7 +125,7 @@ public struct KnownCovers: Sendable {
             guard let address = track.artworkURL, CoverAddress.sized(address, side: 600) != nil else { continue }
             let key = Self.key(title: track.title, album: track.album)
             if addresses[key] == nil { order.append(key) }
-            addresses[key] = address
+            addresses[key] = (address, track.albumID)
         }
         while order.count > Self.most { addresses[order.removeFirst()] = nil }
     }
@@ -137,13 +137,18 @@ public struct KnownCovers: Sendable {
         remember(albumID: albumID, address: address)
         let key = Self.key(title: title, album: album)
         if addresses[key] == nil { order.append(key) }
-        addresses[key] = address
+        addresses[key] = (address, albumID)
         while order.count > Self.most { addresses[order.removeFirst()] = nil }
     }
 
     /// The address of the cover for a track Music names so, or nil when the helper has looked up
     /// no album with such a track.
     public func address(title: String, album: String) -> String? {
-        addresses[Self.key(title: title, album: album)]
+        addresses[Self.key(title: title, album: album)]?.cover
+    }
+
+    /// The album such a track is on, by the album's number, whose cover is the track's. Nil as above.
+    public func albumID(title: String, album: String) -> Int? {
+        addresses[Self.key(title: title, album: album)]?.albumID
     }
 }

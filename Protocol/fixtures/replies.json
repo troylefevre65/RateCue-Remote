@@ -484,6 +484,25 @@
     },
     "ok" : true
   },
+  "musicPairing" : {
+    "id" : 47,
+    "musicPairing" : {
+      "added" : false,
+      "name" : "RateCue Remote",
+      "open" : true,
+      "passcode" : "4821",
+      "seconds" : 300
+    },
+    "ok" : true
+  },
+  "musicPairingAdded" : {
+    "id" : 46,
+    "musicPairing" : {
+      "added" : true,
+      "open" : false
+    },
+    "ok" : true
+  },
   "paired" : {
     "handset" : "5a1b2c3d",
     "helper" : "Hi-Fi Mac",
@@ -649,6 +668,12 @@
     "message" : "Apple Music did not answer.",
     "ok" : false
   },
+  "refusedMusicNotPaired" : {
+    "error" : "musicNotPaired",
+    "id" : 45,
+    "message" : "Music at the Mac does not know the helper as a remote yet, so it does not say what plays next. The helper's setup at the Mac adds it.",
+    "ok" : false
+  },
   "refusedNotAdded" : {
     "error" : "notAdded",
     "id" : 42,
@@ -701,6 +726,12 @@
     "message" : "The releases were asked for too often from this network. They can be looked for again within the hour.",
     "ok" : false,
     "retryAfter" : 1200
+  },
+  "refusedUpNextUnavailable" : {
+    "error" : "upNextUnavailable",
+    "id" : 45,
+    "message" : "Music did not say what plays next.",
+    "ok" : false
   },
   "refusedVolumeLocked" : {
     "error" : "volumeLocked",
@@ -912,6 +943,46 @@
         "version" : "0.3.3"
       },
       "lookedAt" : "2026-12-21T16:42:05.120Z"
+    }
+  },
+  "upNext" : {
+    "id" : 45,
+    "ok" : true,
+    "upNext" : {
+      "from" : "music",
+      "more" : true,
+      "tracks" : [
+        {
+          "album" : "Time Out",
+          "artist" : "The Dave Brubeck Quartet",
+          "artwork" : "cover-193085545",
+          "duration" : 324.5,
+          "putNext" : true,
+          "title" : "Take Five"
+        },
+        {
+          "album" : "Kind of Blue",
+          "artist" : "Miles Davis",
+          "duration" : 562,
+          "title" : "So What"
+        },
+        {
+          "artist" : "Art Blakey",
+          "autoplay" : true,
+          "title" : "Moanin'"
+        }
+      ]
+    }
+  },
+  "upNextWithNothing" : {
+    "id" : 45,
+    "ok" : true,
+    "upNext" : {
+      "from" : "music",
+      "more" : false,
+      "tracks" : [
+
+      ]
     }
   }
 }

@@ -63,6 +63,9 @@ enum RemoteCtl {
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
                                              Put a track of a playlist after the one that plays.
+          up-next                            List what Music has lined up after the track that plays,
+                                             the next one first. A track that was put next says so,
+                                             and so does one that Music picked itself.
           artwork <file.jpg> [--size <n>]    Save the current track's picture, <n> pixels across at
                                              most: \(Wire.usualPicture) unless given, and up to \(Wire.pictureSizes.upperBound).
           cover <album id> <file.jpg> [--size <n>]
@@ -190,6 +193,7 @@ enum RemoteCtl {
             guard let artistID = arguments.first.flatMap(Int.init) else { throw Problem("artist needs an artist's id, which a search with --artists gives.") }
             request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
         case "playlists": request = ["type": "playlists"]
+        case "up-next": request = ["type": "upNext"]
         case "home": request = ["type": "home"]
         case "updates": request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
         case "playlist":
@@ -462,6 +466,15 @@ enum RemoteCtl {
             print("\(playlist["title"] ?? "")")
             for track in tracks { print("  " + line(for: track)) }
             print("\(tracks.count) of \(playlist["total"] ?? "?") tracks, from number \((playlist["offset"] as? Int ?? 0) + 1).")
+        } else if let upNext = reply["upNext"] as? [String: Any] {
+            let tracks = upNext["tracks"] as? [[String: Any]] ?? []
+            for (place, track) in tracks.enumerated() {
+                var parts = ["title", "artist", "album"].compactMap { track[$0] as? String }
+                if track["putNext"] as? Bool == true { parts.append("put next") }
+                if track["autoplay"] as? Bool == true { parts.append("picked by Music") }
+                print("\(place + 1)  " + parts.joined(separator: " | "))
+            }
+            print(tracks.isEmpty ? "Nothing is lined up." : "\(tracks.count) lined up" + (upNext["more"] as? Bool == true ? ", and more after them." : "."))
         } else if let updates = reply["updates"] as? [String: Any] {
             for line in UpdatesWords.lines(updates) { print(line) }
         } else if let home = reply["home"] as? [String: Any] {
