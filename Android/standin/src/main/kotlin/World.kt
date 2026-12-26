@@ -115,12 +115,32 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     var volume = 100
 
     /**
-     * Music's own shuffle, a setting that stays as it was last set. The helper turns it on for a
-     * playlist asked for shuffled and off before it plays any other choice, the `shuffle` request
-     * sets it, and so does a person at the Mac. Setting it lines nothing up anew here: what Music
-     * has lined up stays in the order it was handed in.
+     * Music's own shuffle, a setting for its library that stays as it was last set. The helper
+     * turns it on for a playlist asked for shuffled and off before it plays any other choice, the
+     * `shuffle` request sets it, and so does a person at the Mac. Setting it lines nothing up anew
+     * here: what Music has lined up stays in the order it was handed in.
      */
     var shuffle = false
+
+    /** True while what Music was last handed is a station or an album of Apple Music, and not of the library. Its stop changes nothing of that. */
+    private var isOnAppleMusic = true
+
+    /**
+     * What Music says of its shuffle. With a station or an album of Apple Music it says "off",
+     * whatever the setting is, as the Hi-Fi Mac's Music did on Dec 25, 2026.
+     */
+    val saysItShuffles: Boolean get() = shuffle && !isOnAppleMusic
+
+    /**
+     * The shuffle as the helper sends it. False when Music let it go by, as that Mac's did while a
+     * station played. That it does so with an album of Apple Music too was not tried, and is
+     * taken from what it says of the setting then.
+     */
+    fun sendShuffle(on: Boolean): Boolean {
+        if (isOnAppleMusic) return false
+        shuffle = on
+        return true
+    }
 
     /**
      * Music's own repeat: `off`, `one` or `all`. A setting that stays as it was last set, by the
@@ -129,6 +149,17 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * Since Dec 23, 2026 the helper turns a repeat of one off before it plays what a handset chose.
      */
     var repeat = "off"
+
+    /** False for a Music that lets a repeat go by, as it does a shuffle. The real one was not seen to do so, and the helper has words for it. */
+    var takesRepeat = true
+
+    /** The repeat as the helper sends it. False when Music let it go by. */
+    fun sendRepeat(mode: String): Boolean {
+        if (!takesRepeat) return false
+        settle()
+        repeat = mode
+        return true
+    }
 
     /** True when the helper's own setting allows a volume other than 100. */
     var sliderAllowed = false
@@ -236,6 +267,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             carried.clear()
             wasPutNext.clear()
             songs = lined
+            isOnAppleMusic = lined.firstOrNull()?.fromCatalog == true
             beginsAt = from
         }
     }
@@ -456,7 +488,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 put("allowed", musicAllowed)
                 put("player", shownPlayer.wire)
                 if (readable) put("volume", volume)
-                if (readable && shuffleSaid) put("shuffle", shuffle)
+                if (readable && shuffleSaid) put("shuffle", saysItShuffles)
                 if (readable && repeatSaid) put("repeat", repeat)
             }
             if (playing != null) {
