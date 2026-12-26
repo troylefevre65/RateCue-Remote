@@ -109,10 +109,6 @@ public final class TimedMusic: MusicControlling {
     public var showsAnAlert: Bool { music.showsAnAlert }
     public func playNext(_ item: NextItem) throws { try timed("play next") { try music.playNext(item) } }
 
-    public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
-        try timed("a search of the library") { try music.searchLibrary(text, limit: limit) }
-    }
-
     public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
         try timed("add to a playlist") { try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID) }
     }

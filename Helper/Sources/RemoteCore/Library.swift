@@ -203,6 +203,9 @@ public struct LibraryIndex: Sendable {
         let genreKey: String
         let composerKey: String
         let titleSort: String
+        /// The title as a search sees it, and with it everything else a song is found by.
+        let title: String
+        let names: String
     }
 
     public init(tracks: [LibraryTrack]) {
@@ -220,11 +223,13 @@ public struct LibraryIndex: Sendable {
                 owner = track.artist
                 ownerSort = Self.sortWords(track.artist, musics: track.sortArtist)
             }
+            let title = Self.searched([track.title])
             return Row(
                 track: track, owner: owner, ownerKey: Self.key(owner), ownerSort: ownerSort,
                 albumKey: Self.key(track.album), albumSort: Self.sortWords(track.album, musics: track.sortAlbum),
                 genreKey: Self.key(track.genre), composerKey: Self.key(track.composer),
-                titleSort: Self.sortWords(track.title, musics: track.sortTitle)
+                titleSort: Self.sortWords(track.title, musics: track.sortTitle), title: title,
+                names: title + " " + Self.searched([track.artist, track.album, track.albumArtist, track.composer, track.genre])
             )
         }
         revision = Self.revision(of: tracks)
@@ -233,6 +238,38 @@ public struct LibraryIndex: Sendable {
     /// What two names are compared by to say whether they are the same one.
     static func key(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// The words of a name or of a text, as a search sees them: with case and accents set aside, and
+    /// with the straight form of what a keyboard makes round by itself. An iPhone writes "don’t" for a
+    /// name that Music has as "Don't", and Music's own search finds nothing by that.
+    static func words(_ name: String) -> [Substring] {
+        var folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        if folded.utf8.contains(where: { $0 >= 0x80 }) {
+            folded = String(folded.map { character -> Character in
+                switch character {
+                case "\u{2018}", "\u{2019}", "\u{02BC}", "\u{2032}": "'"
+                case "\u{201C}", "\u{201D}", "\u{2033}": "\""
+                case "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "\u{2014}": "-"
+                default: character
+                }
+            })
+        }
+        return folded.split(whereSeparator: \.isWhitespace)
+    }
+
+    /// What a word is looked for in: the words of `names`, and behind each that has more in it than
+    /// letters and figures the same word without the rest. So "dont" finds "Don't" as "don't" does, and
+    /// "acdc" finds "AC/DC", as they do in Music's own search.
+    static func searched(_ names: [String]) -> String {
+        var found: [Substring] = []
+        for word in words(names.joined(separator: " ")) {
+            found.append(word)
+            if word.utf8.allSatisfy({ (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) }) { continue }
+            let bare = word.filter { $0.isLetter || $0.isNumber }
+            if !bare.isEmpty, bare != word { found.append(Substring(bare)) }
+        }
+        return found.joined(separator: " ")
     }
 
     /// The words a name is put in order by: Music's own when it has them, and otherwise the name
@@ -248,10 +285,15 @@ public struct LibraryIndex: Sendable {
     }
 
     /// True when `first` comes before `second`. An empty name, which is no name, comes last.
+    ///
+    /// The order is that of English on every Mac, whatever its language. It is not that of
+    /// `en_US_POSIX`, which has every capital before every small letter even where it is told to set
+    /// case aside: until Dec 25, 2026 "Blue Rondo" came before "Blue in Green" by it, and an artist
+    /// written in small letters after Z.
     static func inOrder(_ first: String, _ second: String) -> Bool? {
         if first.isEmpty != second.isEmpty { return second.isEmpty }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive, .numeric]
-        switch first.compare(second, options: options, range: nil, locale: Locale(identifier: "en_US_POSIX")) {
+        switch first.compare(second, options: options, range: nil, locale: Locale(identifier: "en_US")) {
         case .orderedAscending: return true
         case .orderedDescending: return false
         case .orderedSame: return nil
@@ -338,9 +380,16 @@ public struct LibraryIndex: Sendable {
         guard let first = trimmed.first else { return "#" }
         let plain = String(first).folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX")).uppercased()
         let letters: ClosedRange<Unicode.Scalar> = "A"..."Z"
-        guard let scalar = plain.unicodeScalars.first, letters.contains(scalar) else { return "#" }
-        return String(Character(scalar))
+        if let scalar = plain.unicodeScalars.first, letters.contains(scalar) { return String(Character(scalar)) }
+        // Folding takes the accent from É, and not the stroke from Ł. What it leaves stands under the
+        // letter it is put in order among: Ł under L, and Æ under A. A digit and a sign come before A,
+        // and what comes after every name with a Z, as Þ does, has no letter of these.
+        let name = String(first)
+        guard inOrder(name, "A") != true, inOrder(name, "Zz") == true else { return "#" }
+        return alphabet.last { inOrder(name, $0) != true } ?? "#"
     }
+
+    private static let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init)
 
     /// Where each mark first comes in a list given by its lines' sort words, in the list's order.
     static func letters(_ sorts: [String]) -> [LetterPlace] {
@@ -353,14 +402,30 @@ public struct LibraryIndex: Sendable {
         return places
     }
 
-    /// The albums or the artists of the library whose name has `text` in it, with case and accents
-    /// set aside, in the list's own order and with the references the list gives. Music is not asked.
+    /// The songs, the albums or the artists of the library that `text` finds, in the list's own order
+    /// and with the references the list gives. Music is not asked.
+    ///
+    /// Each word of `text` has to be there, as a word of the name or as a part of one, and in any order.
+    /// An album or an artist is found by its name. A song is found by all that names it, as Music finds
+    /// one: its title, its artist, its album, the album's artist, its composer and its genre, and the
+    /// next word may be in another of them. The songs that have every word in the title come first.
     public func search(_ list: LibraryList, matching text: String, limit: Int) -> [ResultItem] {
-        let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wanted = Self.words(text)
         guard !wanted.isEmpty else { return [] }
-        let all = page(list, offset: 0, limit: rows.count).items
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
-        return Array(all.filter { $0.title.range(of: wanted, options: options) != nil }.prefix(max(limit, 0)))
+        func has(_ name: String) -> Bool { wanted.allSatisfy { name.contains($0) } }
+        guard list == .songs else {
+            return Array(page(list, offset: 0, limit: rows.count).items.filter { has(Self.searched([$0.title])) }.prefix(max(limit, 0)))
+        }
+        // Only what is found is put in order: a library may have many thousand songs.
+        let found = rows.filter { has($0.names) }
+        let byTitle = found.filter { has($0.title) }, byMore = found.filter { !has($0.title) }
+        return (songs(byTitle, inAlbumOrder: false) + songs(byMore, inAlbumOrder: false)).prefix(max(limit, 0)).map { row in
+            let track = row.track
+            return ResultItem(libraryTrack: LibraryEntry(
+                persistentID: track.persistentID, title: track.title, artist: track.artist, album: track.album, duration: track.duration,
+                passedOver: track.passedOver
+            ))
+        }
     }
 
     private func rows(in scope: LibraryScope) -> [Row] {

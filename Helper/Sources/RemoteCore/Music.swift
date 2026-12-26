@@ -260,7 +260,6 @@ public protocol MusicControlling {
     func playNext(_ item: NextItem) throws
 
     // The library.
-    func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry]
     /// The listener's own playlists. Apple Music's playlists in the library are left out.
     func userPlaylists() throws -> [LibraryEntry]
     func playLibraryTrack(persistentID: String) throws

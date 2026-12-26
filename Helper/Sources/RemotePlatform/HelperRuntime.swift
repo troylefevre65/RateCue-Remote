@@ -434,12 +434,16 @@ public final class HelperRuntime: RemoteBackend {
                 },
                 answer: { ["playlist": $0.json(offset: offset, limit: limit)] }
             )
-        case let .search(text, .library, .songs, limit):
-            onMusic(id, reply) { ["results": try self.service.searchLibrary(text, limit: limit).map(\.json)] }
         case let .search(text, .library, kind, limit):
-            // Albums and artists are found in the index the lists are made from, with the references
-            // a list gives. Music is asked only when what was read of it is older than a list may be.
-            let list: LibraryList = kind == .albums ? .albums : .artists
+            // Found in the index the lists are made from, with the references a list gives. Music is
+            // asked only when what was read of it is older than a list may be. Until Dec 25, 2026 it
+            // was asked for songs each time, and then for each value of each song found: 4.9 seconds
+            // for 40 of them on the Hi-Fi Mac, with every other request waiting behind it.
+            let list: LibraryList = switch kind {
+            case .songs: .songs
+            case .albums: .albums
+            case .artists: .artists
+            }
             fromKept(
                 id, reply, fresh: false, kept: { self.kept(\.keptLibrary) },
                 read: { try self.service.library() },

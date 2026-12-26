@@ -156,10 +156,6 @@ public struct MusicService {
         try remote { try music.userPlaylists().map(ResultItem.init(playlist:)) }
     }
 
-    public func searchLibrary(_ text: String, limit: Int) throws -> [ResultItem] {
-        try remote { try music.searchLibrary(text, limit: limit).map(ResultItem.init(libraryTrack:)) }
-    }
-
     /// The library, read from Music whole and ready to be listed from memory.
     public func library() throws -> LibraryIndex {
         try remote { LibraryIndex(tracks: try music.libraryTracks()) }
