@@ -2075,6 +2075,8 @@ class LinkTests {
         val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(blueTrain.item))).reply.album)
         assertEquals("John Coltrane", listing.artist)
         assertEquals(5, listing.tracks.size)
+        // Its line counts two more than came, as it does for an album Apple's search service gives only the first 200 tracks of.
+        assertEquals("Apple Music lists 5 of this album's 7 tracks.", Says.cameShort(listing.tracks.size, blueTrain.trackCount))
         // And it is played from its top, or from one of its tracks.
         assertEquals(PlayStage.Playing, remote.play(listing.item).last().stage)
         remote.await("Blue Train should be playing") { remote.state?.track?.title == "Blue Train" && remote.state?.music?.player == Player.Playing }
