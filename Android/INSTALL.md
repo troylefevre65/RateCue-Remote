@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for versions 0.2.0 to 0.2.3, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25 and 26, 2026, for versions 0.2.0 to 0.2.3, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -14,25 +14,31 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
 ## 1. Download the file, on the phone
 
-1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.2.3 (build 7)". The ones whose names begin "Helper" are for the Mac.
-3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
-4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
+1. In the phone's browser, open [the app's releases](https://github.com/troylefevre65/RateCue-Remote/releases?q=apk). If this page is open on a computer, point the phone's camera at this code, which has that address, and tap what comes up:
+
+   <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
+
+2. The newest is the first, as "App 0.2.3 (build 7)". At the end of its text tap **Assets**, which opens the list of its files.
+3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
+4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
+
+That address leaves out the releases whose names begin "Helper", which are for the Mac. [The whole list](https://github.com/troylefevre65/RateCue-Remote/releases) has them too, and a Helper release may well stand first there.
 
 ## 2. Install it
 
-1. Open the downloaded file: tap **Open** where the browser says the download is done, or find it in the phone's Files app, under Downloads.
+1. Open the downloaded file: tap **Open** where the browser says the download is done. That goes away after a few seconds. The file is then in the browser's menu, under **Downloads**, and in the phone's Files app.
 2. Android now asks for leave, once. Which words it uses depends on its age.
-   - **Android 8 and later.** It says that for your security the phone is not allowed to install unknown apps from this source. Tap **Settings**, turn on **Allow from this source**, and go back. The source is the browser or the Files app, whichever opened the file, and no other app is given anything.
+   - **Android 8 and later.** It says that for your security the phone is not allowed to install unknown apps from this source. Tap **Settings** and turn on **Allow from this source**. Android 15 then asks by itself what the next step has. Where nothing comes, go back, and if there is still no question, open the downloaded file again. The source is the browser or the Files app, whichever opened the file, and no other app is given anything.
    - **Android 6 and 7.** It says **Install blocked**. Tap **Settings**, and under Security turn on **Unknown sources**, and answer **OK** to the warning. Go back and open the downloaded file again.
 3. Android asks whether to install the app. Tap **Install**.
-4. When it says **App installed**, tap **Open**.
+4. On a phone with Google's Play Store, **Google Play Protect** may now say "App scan recommended", since it has not seen this app before. **Scan app** sends the file to Google and says there what came of it. To go on without that, tap **More details**, and then **Install without scanning** at the end of what opens.
+5. When it says **App installed**, tap **Open**.
 
 A newer phone or tablet of Samsung's refuses such a file until its **Auto Blocker** is off. [If Android refuses](#if-android-refuses) has where that is.
 
 The leave can be taken back afterwards, at the same switch. The app goes on working without it, and it is wanted again only to install an update.
 
-A phone with Google's Play Store may also offer to scan the app first, or say that it does not know the app's developer. Scanning takes a few seconds and does no harm. Where it offers **Install anyway**, sometimes under **More details**, that goes on.
+**If a question is left before it is answered,** as by a tap on a link in it, Android says **App not installed**. Nothing is wrong then: open the downloaded file again. Play Protect has other words on other phones, as that it does not know the app's developer. Where it offers **Install anyway**, sometimes under **More details**, that goes on.
 
 ## 3. Pair it with the Mac
 
@@ -70,7 +76,7 @@ The list then comes by itself. If Music has quit all the same, open it again: it
 
 The app fetches nothing and installs nothing by itself. Its Settings has a group, **Updates**, which says whether a newer app or a newer helper is released, and **Look for updates now** asks the Mac to look again.
 
-To update, download the newer file and install it as above. Android then asks whether to update the app that is there, and the pairing is kept.
+To update, download the newer file and install it as above. Android asks whether to update the app that is there, and Play Protect may ask about its scan again. There is no leave to give where it was left on, and the pairing is kept.
 
 ## If Android refuses
 
@@ -141,4 +147,6 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **A sixth file of 0.2.3, at 05:18 that night,** of commit `63014d6`. On an emulated 8-inch tablet with Android 11 it went over the released 0.2.2, installed there afresh and paired by a link, and on five others over earlier files of 0.2.3. Each opened connected, with the pairing it had. On the emulator of Android 6 it was installed afresh and paired by the typed code. It passed the same 17 checks on all seven. It is not a release either.
 - **The newest file of 0.2.3, at 06:02 that morning,** of commit `b71eda3`. On the emulator of Android 7.0, which is the version the owner's phone has, it went over the released 0.2.2, installed there afresh and paired by a link. On the emulator of Android 6 it was installed afresh and paired by a link, and on six others, with Android 6, 11, 14 and 17, it went over earlier files of 0.2.3. All eight opened connected, each update with the pairing it had, and passed the same 17 checks. This file is not a release either.
 - **Released, at 10:04 on Dec 26, 2026:** App 0.2.3 (build 7), as `app-0.2.3-6e12ee0`, with the code of that file. The released file itself went over that one on the emulator of Android 7.0, opened connected with the pairing it had, and passed the same 17 checks at 10:07. **It is on the owner's phone since 10:04:53,** at the owner's word, over USB, with nothing tapped: over the released 0.2.2, with the checksum of the released file. Looked at there at 11:27 that day, at the owner's word: woken from sleep, the app had its connection to the helper on the Hi-Fi Mac again in less than five seconds, by the pairing it had, and Settings named App 0.2.3 (7) of `6e12ee0`. [The record](TRIALS.md#dec-26-2026) has the rest.
-- **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a real tablet: the app was run on emulated ones of Android 6, 11, 14 and 17 that day, put there from the PC.
+- **The whole way, from the browser to Now Playing,** from 12:01 to 12:10 on Dec 26, 2026, on an emulated small tablet with Android 15, Chrome and Google's Play Store, with no account signed in. The released 0.2.3 was found by the address above and downloaded, after **Assets** and **Download anyway**. "For your security, your tablet currently isn't allowed to install unknown apps from this source." had **Settings**. As **Allow from this source** was turned on, "Do you want to install this app?" came by itself. This page said until then to go back at that point: that put the question away, and the file had to be opened again. After **Install** came Play Protect's "App scan recommended", with "Play Protect hasn't seen this app before. To protect your device and data, send this app to Google for a security scan." It had **Scan app** and **Don't install app**, and under **More details** also **Install without scanning**, which was tapped. "App installed." had **Open**, and what was installed has the checksum of the released file. The app was let use the camera, read the stand-in's code with it, and was paired and connected in less than a second.
+- **An update from a downloaded file, at 12:14 that day,** on the same tablet. The released 0.2.2 had been downloaded, installed and paired a minute before. The released 0.2.3 was opened from Chrome's list of downloads. No leave was asked for. "Do you want to update this app?" had **Update**, Play Protect asked as before, and the app opened connected, with the pairing it had. In between, a tap on Play Protect's link to its help had ended one installation with "App not installed.", and the file opened again went on without a question.
+- **Still not seen:** the steps above followed on a phone or a tablet that is not emulated. What Play Protect says after **Scan app**, which was not tapped. The leave as Android 8 to 14 ask for it, a browser other than Chrome, and Samsung's Auto Blocker.
