@@ -488,6 +488,7 @@
     "id" : 47,
     "musicPairing" : {
       "added" : false,
+      "how" : "In Music, select RateCue Remote below Devices in the sidebar and type the passcode 4821. Type nothing after the four digits. Music then says \"Your Remote is now able to control Music.\" Click OK there with the mouse. Do not press Return or Enter: Music 1.7.3 quits when that OK is pressed with a key.",
       "name" : "RateCue Remote",
       "open" : true,
       "passcode" : "4821",

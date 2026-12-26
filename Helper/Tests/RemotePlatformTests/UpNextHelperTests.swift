@@ -801,6 +801,8 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
         #expect(meanwhile["open"] as? Bool == true)
         #expect(meanwhile["added"] as? Bool == false)
         #expect(meanwhile["passcode"] as? String == "4821")
+        // With the passcode come the words for whoever types it: what to do in Music, and what not.
+        #expect(meanwhile["how"] as? String == MusicPairingWords.how(name: "RateCue Remote", passcode: "4821"))
         #expect(made.count == 1)
         // It is there for as long as Music has not let the helper in: Music drops the key of a remote that goes.
         #expect(made[0].timesClosed == 0)
@@ -816,8 +818,9 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
         #expect(titles(try list(client)) == ["Take Five"])
     }
 
-    /// A Music that is gone after it had the key, as one that crashed over it, has not added the
-    /// helper either. One that lets it in and has no list to give has.
+    /// A Music that is gone after it had the key, as one that quit over it, has not added the
+    /// helper as far as the helper can say, and is not waited for. One that lets it in and has no
+    /// list to give has.
     @Test func theHelperIsNotAddedToAMusicThatDoesNotLetItInOrIsGone() throws {
         for (failure, added) in [(UpNextFailure.notPaired, false), (.musicNotOpen, false), (.noAnswer("Music answered 404 when asked for its queue"), true)] {
             let pairing = FakeMusicPairing()

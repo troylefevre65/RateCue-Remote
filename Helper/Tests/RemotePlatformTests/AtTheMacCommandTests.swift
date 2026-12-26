@@ -423,7 +423,14 @@ import RemoteTestSupport
         let paired = try home.run(["up-next", "--pair", "--no-open", "--json"])
         #expect(paired.status == 0)
         #expect(paired.lines.count == 2)
-        #expect((paired.lines.first?["musicPairing"] as? [String: Any])?["passcode"] as? String == "4821")
+        let shown = try #require(paired.lines.first?["musicPairing"] as? [String: Any])
+        #expect(shown["passcode"] as? String == "4821")
+        // With it, what to do in Music and what not: Music 1.7.3 quits when its OK is pressed with a key.
+        let how = try #require(shown["how"] as? String)
+        #expect(how == MusicPairingWords.how(name: "RateCue Remote", passcode: "4821"))
+        #expect(how.contains("type the passcode 4821"))
+        #expect(how.contains("Click OK there with the mouse."))
+        #expect(how.contains("Do not press Return or Enter"))
         #expect(paired.lines.last?["upNext"] as? NSDictionary == ["available": true, "tracks": 2] as NSDictionary)
 
         // Known to Music by now, it is not paired again.
@@ -431,6 +438,44 @@ import RemoteTestSupport
         #expect(again.status == 0)
         #expect(again.lines.count == 1)
         #expect(try home.run(["up-next", "--forget", "--json"]).status == 1)
+    }
+
+    /// Music 1.7.3 quits when the OK it shows after the passcode is pressed with Return. It was open
+    /// when the passcode was shown, so a Music that is not open after it has quit, and the command
+    /// says so in the place of "not open". Both orders are met: Music gone before it let the helper
+    /// in, and after.
+    @Test func aMusicThatQuitOverThePasscodeIsSaidToHaveQuit() throws {
+        for letsTheHelperInFirst in [false, true] {
+            let reader = FakeUpNext(.failure(.notPaired))
+            let rig = try Rig(upNext: reader, musicPairing: {
+                let pairing = FakeMusicPairing()
+                Thread.detachNewThread {
+                    Thread.sleep(forTimeInterval: 0.7)
+                    if letsTheHelperInFirst {
+                        reader.set(.success(UpNext(lines: [])))
+                        pairing.end(true)
+                        // The helper asks once to see that Music lets it in, and Music is gone after that.
+                        for _ in 0..<500 where reader.asked < 2 { Thread.sleep(forTimeInterval: 0.01) }
+                    }
+                    reader.set(.failure(.musicNotOpen))
+                    if !letsTheHelperInFirst { pairing.end(true) }
+                }
+                return pairing
+            })
+            defer { rig.stop() }
+            let home = Home()
+            try home.stand(rig)
+            let began = Date()
+            let quit = try home.run(["up-next", "--pair", "--no-open", "--json"])
+            #expect(quit.status == 2, "\(letsTheHelperInFirst)")
+            #expect(quit.lines.count == 2)
+            let said = try #require(quit.lines.last?["upNext"] as? [String: Any])
+            #expect(said["available"] as? Bool == false)
+            #expect((said["says"] as? String)?.hasPrefix(MusicPairingWords.musicQuit) == true, "\(letsTheHelperInFirst): \(said)")
+            #expect((said["says"] as? String)?.hasSuffix("Open Music, and ask again.") == true)
+            // A Music that is gone is not waited for.
+            #expect(Date().timeIntervalSince(began) < 10)
+        }
     }
 
     @Test func aPasscodeNobodyTypesIsWaitedForAsLongAsWasSaid() throws {

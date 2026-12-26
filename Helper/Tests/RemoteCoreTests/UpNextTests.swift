@@ -196,6 +196,17 @@ import Testing
         #expect(!Request.musicPairing(open: true).isForTheMacOnly)
     }
 
+    /// Music 1.7.3 quits when the OK it shows after the passcode is pressed with Return or Enter, so
+    /// whoever shows the passcode says with it to click that OK, and names the page by Music's words.
+    @Test func thePasscodeComesWithWhatToDoAndWhatNot() {
+        let how = MusicPairingWords.how(name: "RateCue Remote", passcode: "0042")
+        #expect(how.hasPrefix("In Music, select RateCue Remote below Devices in the sidebar and type the passcode 0042. Type nothing after the four digits."))
+        #expect(how.contains("Music then says \"Your Remote is now able to control Music.\" Click OK there with the mouse."))
+        #expect(how.hasSuffix("Do not press Return or Enter: Music 1.7.3 quits when that OK is pressed with a key."))
+        #expect(MusicPairingWords.inShort(passcode: "0042") == "Type 0042 in Music, then click OK with the mouse")
+        #expect(MusicPairingWords.musicQuit.hasPrefix("Music has quit."))
+    }
+
     @Test func eachReasonForNoListHasItsWords() {
         #expect(RemoteError(UpNextFailure.musicNotOpen) == RemoteError(.musicNotRunning, "Music is not open on the Mac."))
         #expect(RemoteError(UpNextFailure.notInThisHelper).code == .upNextUnavailable)
