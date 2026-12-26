@@ -13,6 +13,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `arrangement.json` | How the library and Now Playing share a window |
 | `backdrop.json` | The colour behind Now Playing |
 | `home-network.json` | Which addresses an app goes to |
+| `seek-watch.json` | What the bar shows after the position was let go, until the helper's state has it |
 
 ## How a file is read
 

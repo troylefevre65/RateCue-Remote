@@ -79,6 +79,15 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
 
     companion object {
         /**
+         * The helper a typed code goes to, among those Bonjour shows: the one of the name that was
+         * `chosen`, or the only one there is when none was. A code is shown at one Mac, and another
+         * would refuse it. So with several and none chosen there is none, whichever was found first,
+         * and one that was chosen and has gone is not replaced by another.
+         */
+        fun picked(seen: List<Sighting>, chosen: String?): Sighting? =
+            if (chosen == null) seen.singleOrNull() else seen.firstOrNull { it.name == chosen }
+
+        /**
          * By the session's waits the eighth try comes after half a minute or so, and every eight
          * after it take about one. A helper that was only started again is back before that.
          */

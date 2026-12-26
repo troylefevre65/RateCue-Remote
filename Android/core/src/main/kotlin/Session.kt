@@ -131,10 +131,20 @@ class Session(
         if (end()) show(Link.Idle)
     }
 
-    /** Tries again now, when the session is waiting to. The app calls it when the network comes back. */
+    /** Something has changed since the try under way was begun, which may have been made at the wrong place. */
+    private var changed = false
+
+    /**
+     * Tries again now, when the session is waiting to. A try that is under way goes on, since it may
+     * be at the right place, and when it fails the next comes at once. The app calls it when the
+     * network comes back, and when a helper has appeared or has another address.
+     */
     fun tryNow() {
         val looking = link as? Link.Looking ?: return
-        if (retry == null) return
+        if (retry == null) {
+            changed = true
+            return
+        }
         retry?.cancel()
         retry = null
         connect(looking.why)
@@ -172,6 +182,7 @@ class Session(
     private fun connect(why: String?) {
         val mine = ++generation
         open = false
+        changed = false
         show(Link.Looking(failures, why))
         if (mine != generation) return
         helloTimeout = timer.after(HELLO_WITHIN) {
@@ -254,10 +265,11 @@ class Session(
 
     /** The connection is gone, or was never made. Look for the helper again, a little later each time. */
     private fun lost(why: String?) {
+        val atOnce = changed && link is Link.Looking
         if (token == null || !end()) return
         failures += 1
         // The next try is there before anybody is told, so that one who then stops the session has stopped it.
-        retry = timer.after(RETRY_AFTER[minOf(failures, RETRY_AFTER.size) - 1]) {
+        retry = timer.after(if (atOnce) 0 else RETRY_AFTER[minOf(failures, RETRY_AFTER.size) - 1]) {
             retry = null
             connect(why)
         }
