@@ -864,6 +864,15 @@ Not done:
 - **A second track put next.** By Apple's guide the later plays first. That was not tried.
 - **TalkBack.** The mark is called "Ways to play" with the song's title, and nobody has listened.
 
+**A track of a classical album was not found in Music's window.** That came out in a listening trial at the Hi-Fi Mac on Dec 26, 2026. The released 0.3.11 refused the 3rd track of an album of 32 each of the three times it was asked, after its six seconds, and put a track of another album next in between.
+
+- **The likely cause is the name in the row.** Apple's pages list such tracks under the work's name, with only what follows it on a track's own line. Music's program has a list of its own for classical albums, with cells for the name of a work. The helper looked for the whole title.
+- **It is so throughout.** On 33 albums 1,057 tracks are listed under a work with a shorter name. Each time it is what follows a colon in the title that Apple's search gives, without a bracket at its end. On 19 albums of other kinds 307 of 309 names are the same, and the other two look like music videos.
+- **Such a row is now known by that name and a second mark.** A third of those tracks share their name with another of the same album, as "I. Allegro" does, and the row that was selected before may be that one. The mark is the track's time, to within a second. Where no time can be compared, it is that the row was not selected with that name before Music was handed the link, which the development Mac's session proposed. Without a second mark the track is refused as before.
+- **A track of the library or of a playlist is known in the same way.** Music's scripting now gives its length with its name.
+- **When no row is the track's, the helper's log says what the selected rows had:** how long their texts are, and whether one was the name or the time. It has none of their words.
+- **Checked:** the helper's 528 tests, eight of them new. With each of 22 rules taken out in a copy, a test fails. **Not seen:** the row itself. No session has read Music's window for it, because that can bring up a question of macOS's over the listener's music. That the row has a time goes by two things. The selected row of another album had two texts on Dec 22, one of them the title. And the list's program has a formatter for durations. So the first such track put next by a helper that has this is its trial.
+
 #### Shuffle for a playlist
 
 Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.

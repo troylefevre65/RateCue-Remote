@@ -69,6 +69,9 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     // How this Music behaves.
     public var albums: [String: Album] = [:]
+    /// The row that is selected once a link has been opened, where it has not the track's title alone:
+    /// a list of Music's has the time as well, and leaves out the name of a work.
+    public var rows: [String: SelectedRow] = [:]
     /// The stations, each by its link, with the tracks it plays.
     public var stations: [String: Album] = [:]
     public var stationTakes = 0.9
@@ -486,13 +489,13 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     public func playNext(_ item: NextItem) throws {
         switch item {
-        case let .catalog(link, title):
+        case let .catalog(link, row):
             try note("play next \(link.text)")
             guard windowAllowed else { throw MusicError.windowNotAllowed }
-            guard let album = albums[link.text], album.tracks.contains(title) else {
+            guard let album = albums[link.text], album.tracks.contains(row.title), row.isShown(by: rows[link.text] ?? SelectedRow(texts: [row.title])) else {
                 throw MusicError.window("The track did not come up in Music's window.")
             }
-            queued.insert((title, album.title, "", true), at: 0)
+            queued.insert((row.title, album.title, "", true), at: 0)
         case let .library(persistentID):
             try note("play next library \(persistentID)")
             guard windowAllowed else { throw MusicError.windowNotAllowed }

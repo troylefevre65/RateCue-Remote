@@ -199,8 +199,8 @@ public enum MusicError: Error, Equatable, CustomStringConvertible, Sendable {
 
 /// A track to be put after the one that plays, by how Music is made to show it.
 public enum NextItem: Equatable, Sendable {
-    /// A track of a catalog album: its link, and its title, which the row Music shows is checked against.
-    case catalog(link: MusicLink, title: String)
+    /// A track of a catalog album: its link, and what the row Music shows is checked against.
+    case catalog(link: MusicLink, row: TrackRow)
     case library(persistentID: String)
     /// A track of one of the listener's playlists. It is the track that is put next, and not the playlist.
     case playlistTrack(playlistID: String, trackID: String)

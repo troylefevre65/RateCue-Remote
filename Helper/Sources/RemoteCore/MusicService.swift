@@ -289,7 +289,8 @@ public struct MusicService {
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
                 // The same checks as for a track to play now: on the album, and streamed.
                 let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
-                try music.playNext(.catalog(link: request.link, title: request.title ?? ""))
+                let duration = album.tracks.first { $0.trackID == trackID }?.duration
+                try music.playNext(.catalog(link: request.link, row: TrackRow(title: request.title ?? "", duration: duration)))
             case .library, .playlistTrack:
                 do {
                     // Asked before Music's window is changed for it.
