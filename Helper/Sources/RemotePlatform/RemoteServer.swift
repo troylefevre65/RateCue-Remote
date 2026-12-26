@@ -48,8 +48,17 @@ public final class RemoteServer {
         return commit
     }()
     public static let serviceType = "_ratecue-remote._tcp"
-    static let mostClients = 8
-    static let mostStrangers = 4
+    /// The most connections from the home network: one for each remote that can be paired, and four
+    /// more, for one that is being opened and for one a remote left behind. A device that is put to
+    /// sleep says nothing, and its connection counts until `silentFor` is over.
+    static let mostFromTheNetwork = HandsetList.most + 4
+    /// The most from this Mac itself, which has places of its own. With every place taken by
+    /// remotes, the person at the Mac could not even remove the one that takes them. Until
+    /// Dec 25, 2026 the two shared eight, with sixteen remotes to pair.
+    static let mostFromThisMac = 8
+    /// The most of either that have not said hello. When the helper is started again, every remote
+    /// comes back in the same moment.
+    static let mostStrangers = 8
     static let helloWithin = 5.0
     static let pingEvery = 15.0
     static let silentFor = 45.0
@@ -128,6 +137,12 @@ public final class RemoteServer {
     /// Called on the queue when the listener has failed after it had started, as it may when the
     /// network under it goes. The helper then ends, and is started again by what started it.
     public var listenerFailed: (String) -> Void = { _ in }
+    /// How many are served, and how long one may go without a hello. The tests make them small, or long.
+    var mostFromTheNetwork = RemoteServer.mostFromTheNetwork
+    var mostStrangers = RemoteServer.mostStrangers
+    var helloWithin = RemoteServer.helloWithin
+    /// When the log last said that there was no room.
+    private var saidNoRoom = -Double.infinity
     /// Makes a new token: 256 random bits. The tests replace it.
     public var newToken: () throws -> String = { try HelperFile.newToken() }
 
@@ -253,9 +268,15 @@ public final class RemoteServer {
 
     private func accept(_ connection: NWConnection) {
         let from = scope(connection.endpoint)
-        let strangers = sessions.values.filter { $0.who == nil }.count
-        guard from != .outside, sessions.count < Self.mostClients, strangers < Self.mostStrangers else {
-            if from == .outside { log("A connection from outside the home network was refused.") }
+        guard from != .outside else {
+            log("A connection from outside the home network was refused.")
+            connection.cancel()
+            return
+        }
+        let open = sessions.values.filter { $0.scope == from }
+        let strangers = open.filter { $0.who == nil }.count
+        guard open.count < (from == .thisMac ? Self.mostFromThisMac : mostFromTheNetwork), strangers < mostStrangers else {
+            sayThereWasNoRoom(from, open: open.count, strangers: strangers)
             connection.cancel()
             return
         }
@@ -271,6 +292,16 @@ public final class RemoteServer {
         }
         connection.start(queue: queue)
         receive(client)
+    }
+
+    /// Says in the log that a connection found no room, once a minute at most: a remote that finds
+    /// none tries again every few seconds. Until Dec 25, 2026 nothing was said, and such a remote
+    /// could not be told from one that never reached the helper.
+    private func sayThereWasNoRoom(_ from: PeerScope, open: Int, strangers: Int) {
+        let now = Clocks.continuous()
+        guard now - saidNoRoom >= 60 else { return }
+        saidNoRoom = now
+        log("A connection from \(from == .thisMac ? "this Mac" : "the home network") was turned away for want of room: \(open) are open, and \(strangers) of them have not said hello.")
     }
 
     private func receive(_ client: Int) {
@@ -469,7 +500,7 @@ public final class RemoteServer {
         }
         lastTended = now
         for (client, session) in sessions {
-            if session.who == nil, now - session.opened > Self.helloWithin {
+            if session.who == nil, now - session.opened > helloWithin {
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
                 drop(client, after: 0, why: .silent(seconds: Int(Self.silentFor)))
