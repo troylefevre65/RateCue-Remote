@@ -1591,7 +1591,7 @@ class StandInHelper(
         put("kind", "album")
         put("title", album.title)
         put("artist", album.artist)
-        put("trackCount", album.tracks.size)
+        put("trackCount", Shelf.counted(album))
         cover(album)?.let { put("artwork", it) }
         put("item", reference(album))
     }
@@ -1666,7 +1666,7 @@ class StandInHelper(
                     put("kind", pick.kind)
                     put("title", pick.title)
                     if (pick.by.isNotEmpty()) put("artist", pick.by)
-                    (pick.album?.tracks?.size ?: pick.trackCount)?.let { put("trackCount", it) }
+                    (pick.album?.let(Shelf::counted) ?: pick.trackCount)?.let { put("trackCount", it) }
                     pick.album?.let { put("item", reference(it)) }
                     pick.station?.takeIf { knowsStations }?.let { put("item", reference(it)) }
                 })

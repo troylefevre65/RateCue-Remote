@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The words at the end of the start page: why Apple Music's Home is not on it. They are small and
-  plain, for nothing on the page waits for them. Where the helper can be asked again, the row is
-  one to tap, and it is tall enough for a finger.
+  The words at the end of a list: on the start page why Apple Music's Home is not on it, and on an
+  album that Apple Music lists fewer tracks than it has. They are small and plain, for nothing
+  waits for them. Where the helper can be asked again, the row is one to tap, and it is tall
+  enough for a finger.
 -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/last"

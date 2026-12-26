@@ -2,6 +2,7 @@
 package org.ratecue.remote
 
 import android.app.Activity
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
@@ -38,6 +39,9 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     private val ways = SongChoices(activity)
     private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
     private val opened: Controller.Opened? = controller.album
+
+    /** The words after the last track, where Apple Music lists fewer than the album has. */
+    private var last: TextView? = null
 
     override val name: Int get() = R.string.album_title
 
@@ -112,6 +116,21 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         status.isClickable = opened.failed
 
         adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true)
+        sayAtTheEnd(listing?.let { Says.cameShort(it.tracks.size, opened.entry.trackCount) })
         bar.show(controller)
+    }
+
+    /** Puts words after the last track, where the listener looks for the ones that are missing, or takes them away. */
+    private fun sayAtTheEnd(words: String?) {
+        if (words == null) {
+            last?.let(list::removeFooterView)
+            last = null
+            return
+        }
+        val line = last ?: (LayoutInflater.from(context).inflate(R.layout.row_last, list, false) as TextView).also {
+            list.addFooterView(it, null, false)
+            last = it
+        }
+        if (line.text.toString() != words) line.text = words
     }
 }
