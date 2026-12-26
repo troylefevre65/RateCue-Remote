@@ -62,6 +62,7 @@ Commands, one a line:
                     it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
+  music strays|arrives  whether Music goes to another track than the one it is told to go straight to
   pictures on|off   whether Music has a picture for the track
   pictures carried|own  whether a track put next has the picture of what played as it was put in
   search down|up    whether Apple's search service answers
@@ -70,7 +71,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -80,11 +81,13 @@ Commands, one a line:
                     check and without stations, as one with stations that ends a tap on the one that
                     is on already as it ends a failure, as one that says that ending by its own
                     reason and is without Up Next, as one with Up Next that says a shuffle is done
-                    when Music let it go by, or as one with everything. The last ten say which
-                    commit they were built from
+                    when Music let it go by, as one that says that in words and skips to a track of
+                    an album however far down it is, or as one with everything. The last eleven say
+                    which commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
-                    since Music does not know the helper as one of its remotes
+                    since Music does not know the helper as one of its remotes. With Music's own
+                    list a chosen track is gone to in one step, and a playlist goes on after it
   passcode DIGITS   type the passcode a handset shows in the made-up Music, which then knows the helper
   upnext late|prompt  whether Music's list is without a track for some 600 ms after it was put next
   autoplay on|off   whether Music goes on by itself after the last track, with an album it picked
@@ -296,7 +299,9 @@ private class Console(
                     "stuck" -> helper.change { stick() }
                     "keeps" -> helper.change { keepsWhatItHad = true }
                     "takes" -> helper.change { keepsWhatItHad = false }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps or takes.")
+                    "strays" -> helper.change { strays = true }
+                    "arrives" -> helper.change { strays = false }
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, stuck, keeps, takes, strays or arrives.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }

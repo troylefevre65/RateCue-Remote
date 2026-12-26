@@ -1620,6 +1620,8 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
 
+**In the Android app** nothing changed for it. The PC's stand-in for the helper does the same since that night, and [the app's page](Android/README.md#what-was-seen-working-and-what-was-not) has what the app said of each stage.
+
 #### The helper for iPhone, iPad and Apple TV
 
 The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side, and [M8](#m8-the-apps-for-iphone-ipad-and-apple-tv) has the apps.
