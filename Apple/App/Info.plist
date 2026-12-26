@@ -19,5 +19,11 @@
 	</array>
 	<key>RemoteCommit</key>
 	<string></string>
+	<!-- One window. All of them would show the same controller, which knows of one library that Now Playing lies over or not. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 </dict>
 </plist>
