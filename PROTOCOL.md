@@ -2,7 +2,7 @@
 
 **The contract between the helper and a handset**
 
-This is version 0. It may change freely until the first handset build. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes between the helper and a handset to do it.
+This is version 0. It may change freely until the first handset build. The [specification](SPECIFICATION.md) says what the product must do, and this page says what passes between the helper and a handset to do it. A handset here is any paired remote: a tablet, or a device with no camera as an Apple TV is, as much as a phone.
 
 **What has been run.** All of it, on Dec 21, 2026, between the helper and `remotectl` on one Mac: every request and event in milestone M2, and in M3 the encrypted connection, finding the helper by Bonjour, and pairing by the link and by the typed code, over that Mac's own network address. No second device had connected then, and there was no handset app. Since Dec 22, 2026 the owner's phone is paired with the helper on the Hi-Fi Mac and speaks this protocol to it: [the plan](PLAN.md#m5-the-android-app-transport-and-format) has what it has sent and been answered.
 
@@ -32,7 +32,8 @@ The helper's tests and the app's tests both read the example messages in [`Proto
 - **An event** is sent by the helper unasked and carries no `id`.
 - **Unknown fields are ignored** by both sides, and so is an unknown event. A field may be added without a new version. Removing a field, or changing what one means, takes a new version and a new subprotocol name.
 - **Times** are ISO 8601 in UTC with milliseconds. **Durations and positions** are seconds as numbers.
-- **A request is 16 KB at most.** The helper serves eight connections at most.
+- **A request is 16 KB at most.** A reply can be far larger: [a picture](#the-picture) comes in one message of over a megabyte.
+- **Twenty connections from the home network at most,** one for each of the 16 handsets that can be paired and four besides, and eight from the helper's own Mac. One more is closed before anything is read from it. The handset is told nothing, and the helper's log says it, once a minute at most. A helper up to 0.3.10 serves eight in all, and its log is silent about it.
 - **Forty requests in two seconds at most** from one connection. One that sends more is answered `badRequest` and closed: a remote sends a handful, and one that sends without end is broken.
 
 ## 2. Finding the helper, and the connection
@@ -55,7 +56,7 @@ A paired handset connects only to a helper whose `id` matches the certificate it
 - **The helper's certificate is its own,** signed by nobody: a P-256 key, made on the helper's Mac the first time it runs, good for ten years. No authority vouches for it and its name means nothing. A handset knows it by one thing, the SHA-256 of the certificate in DER, as 64 lowercase hexadecimal digits, and accepts no other.
 - **The handset names the subprotocol** in `Sec-WebSocket-Protocol: ratecue-remote.v0` and sends no `Origin`.
 - **Only this Mac and the home network are served.** The helper closes a connection whose address is not this Mac's own, a private one (10.x, 172.16 to 172.31, 192.168.x, 169.254.x) or a local IPv6 one (`fe80::/10`, `fc00::/7`), before reading anything from it.
-- **Four connections at most** may be open that have not said `hello`, and each has five seconds to.
+- **Eight connections at most** may be open that have not said `hello`, from the home network and from the helper's own Mac each, and each has five seconds to. With a helper up to 0.3.10 it is four in all.
 
 ## 3. Pairing
 
@@ -96,7 +97,7 @@ The first message on a connection is `hello`, with the token from pairing. A con
 
 After that the handset may send any request in section 5, and the helper sends events as things change. The state in the reply to `hello` is no more than two seconds old: with no client connected the helper does not look at Music, so it looks afresh for the first one. It waits three seconds at most for that look. A Music that has not answered by then is reported as such: the reply's state has the notice `musicNotAnswering` and no track, and a `state` event follows when Music answers.
 
-The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45. After the Mac has slept, the helper does not count the sleep as silence: it keeps the connections it had, pings each at once, and drops only those that do not answer. A handset should still expect its connection to be gone after a sleep, and connect again.
+The helper sends a WebSocket ping every 15 seconds, and drops a connection that has been silent for 45. A handset keeps a read waiting at all times: with Apple's own two libraries, one that had none answered no ping, was dropped, and was not told, on Dec 25, 2026. After the Mac has slept, the helper does not count the sleep as silence: it keeps the connections it had, pings each at once, and drops only those that do not answer. A handset should still expect its connection to be gone after a sleep, and connect again.
 
 ### On the helper's own Mac
 
@@ -269,7 +270,7 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 
 - **A larger `size` is no error.** It is taken as the most the helper gives. So a handset asks any helper for the size it draws, and draws what comes. The picture says its own size.
 - **No picture is made larger than it is.** Some covers are smaller at Apple than what is asked for, and come so.
-- **What one weighs,** from the covers of thirteen well-known albums that day: 24 to 246 KB at 600 pixels with 110 in the middle, and 67 to 735 KB at 1200 with 344 in the middle. In base64 it is a third more, in one message.
+- **What one weighs,** from the covers of thirteen well-known albums that day: 24 to 246 KB at 600 pixels with 110 in the middle, and 67 to 735 KB at 1200 with 344 in the middle. In base64 it is a third more, in one message. Of a hundred covers asked for at 1200 pixels at the Hi-Fi Mac that evening, the messages had 82 KB to 1.15 MB, with 489 KB in the middle. Three were over the 1 MiB at which Apple's `URLSession` ends a connection unless it is told to take more. Its Network.framework took them all.
 
 **The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog.
 
@@ -553,9 +554,9 @@ The helper says whether a newer helper is released, and which app is the newest.
 ```
 
 - **`helper` is the helper that answers,** by `version`, and by `build` and `commit` when its build says them. `newest` is the newest released helper, with the day it was `published`. `newer` is true when that one has a later version than the helper that answers, and false otherwise: the helper does the comparing for itself.
-- **`app` has the newest released app in `newest`,** and no `newest` while no app is released. The helper does not know which app a handset runs, so the app holds its own version and commit against it.
+- **`app` has the newest released app for Android in `newest`,** and no `newest` while none is released. The helper does not know which app a handset runs, so that app holds its own version and commit against it. An app for Apple's devices is told nothing of itself here, and passes `app` over.
 - **`lookedAt` is when the releases were last looked at.** What was found then answers every handset for a day. With `fresh` true the helper looks now, but not within five minutes of the last look. Nothing is looked at by a clock: with no request there is no look.
-- **A released helper is a release of this project's repository whose tag is `helper-<version>-<commit>`,** as `helper-0.3.3-34e1f07`, and its title has the build's number. A released app is one whose tag is `app-<version>-<commit>`. That second form is proposed here, and no app is released yet. The newest is the one with the highest version. A draft is no release, and a tag of any other form is passed over.
+- **A released helper is a release of this project's repository whose tag is `helper-<version>-<commit>`,** as `helper-0.3.3-34e1f07`, and its title has the build's number. A released app is one whose tag is `app-<version>-<commit>`, and that is the app for Android. No release of another app has a tag that begins with `app-`: the helper would take it for Android's, and tell every phone of it. The newest is the one with the highest version. A draft is no release, and a tag of any other form is passed over.
 - **The helper asks GitHub for the list,** where the repository is public. The request carries no account, no token, no cookie and no identifier, and names the program and not its version. GitHub sees the address it comes from. An address with no login is given sixty answers an hour, which is why what was found is kept.
 - **What a handset is told holds versions, build numbers, commits and days.** Nothing else of the list is passed on, nothing in it is fetched or followed, and nothing is installed.
 - **Turned off at the Mac,** the answer is `updatesOff`, "The check for updates is turned off at the Mac.", and GitHub is asked nothing. It is on until it is turned off there, with `ratecue-remote-helper updates --off`. No handset can turn it.
