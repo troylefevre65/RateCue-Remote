@@ -34,7 +34,7 @@ public struct Finding {
     /// True while the helper is asked.
     var underWay = false
     /// What the lines were searched for.
-    var query: SearchWatch.Query?
+    public internal(set) var query: SearchWatch.Query?
 
     /// Nothing is found, and nothing is said.
     public init() {}

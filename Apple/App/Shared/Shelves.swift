@@ -17,6 +17,7 @@ struct AppleMusicShelf: View {
                         Text("Artists").tag(SearchKind.artists)
                     }
                     .pickerStyle(.segmented)
+                    .id(Top.ofTheList)
                     ShelfWords(said: shown.said)
                 }
                 .besideTheLines()
@@ -27,6 +28,7 @@ struct AppleMusicShelf: View {
                     ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
                 }
             }
+            .beginsAtItsTop(shown.found.query, Top.ofTheList)
         }
         .remoteList()
         .searchField("Search Apple Music")
@@ -78,29 +80,16 @@ struct LibraryShelf: View {
                     }
                     .lines()
                 } else {
-                    ShelfWords(said: shown.said).besideTheLines()
-                    // The short groups come first, so that none is under a long list of songs. Songs alone need no heading: an older
-                    // helper finds nothing else.
-                    let named = !(shown.found.artists ?? []).isEmpty || !(shown.found.albums ?? []).isEmpty
-                    group("Artists", shown.found.artists)
-                    group("Albums", shown.found.albums)
-                    group(named ? "Songs" : nil, shown.found.lines)
+                    ForEach(Array(FoundRow.rows(shown.said, shown.found).enumerated()), id: \.offset) { _, row in FoundLine(row: row) }
                 }
             }
+            .beginsAtItsTop(shown.found.query, 0)
         }
         .remoteList()
         .searchField("Search the library")
         .placeTitle("Library")
         .smallTitle()
         .shelf()
-    }
-
-    @ViewBuilder private func group(_ title: String?, _ entries: [Entry]?) -> some View {
-        if let entries, !entries.isEmpty {
-            if let title { Heading(title: title).besideTheLines() }
-            let covers = entries.contains { $0.artwork != nil }
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers) }.lines()
-        }
     }
 
     private func mark(_ list: LibraryList) -> String {
@@ -110,6 +99,36 @@ struct LibraryShelf: View {
         case .songs: "music.note"
         case .genres: "guitars"
         case .composers: "music.quarternote.3"
+        }
+    }
+}
+
+/// A row of what the library has for the words: what is said of the search, a heading, or a line that was found.
+private enum FoundRow {
+    case words(Controller.Said), heading(String), line(Entry, covers: Bool)
+
+    static func rows(_ said: Controller.Said?, _ found: Finding) -> [FoundRow] {
+        // The short groups come first, so that none is under a long list of songs. Songs alone need no heading: an older helper finds
+        // nothing else.
+        let named = !(found.artists ?? []).isEmpty || !(found.albums ?? []).isEmpty
+        return (said.map { [.words($0)] } ?? []) + group("Artists", found.artists) + group("Albums", found.albums) + group(named ? "Songs" : nil, found.lines)
+    }
+
+    private static func group(_ title: String?, _ entries: [Entry]?) -> [FoundRow] {
+        guard let entries, !entries.isEmpty else { return [] }
+        let covers = entries.contains { $0.artwork != nil }
+        return (title.map { [.heading($0)] } ?? []) + entries.map { .line($0, covers: covers) }
+    }
+}
+
+private struct FoundLine: View {
+    let row: FoundRow
+
+    var body: some View {
+        switch row {
+        case let .words(said): ShelfWords(said: said).besideTheLines()
+        case let .heading(title): Heading(title: title).besideTheLines()
+        case let .line(entry, covers): EntryRow(entry: entry, covers: covers).lines()
         }
     }
 }
@@ -179,7 +198,20 @@ private struct ShelfWords: View {
     }
 }
 
+/// The first row of a list, where it has no place of its own to be known by.
+private enum Top { case ofTheList }
+
 extension View {
+    /// What another search found begins at its top, wherever in the list the listener was. On a television the letters stand over the
+    /// list, so it is at its top whenever somebody types.
+    @ViewBuilder fileprivate func beginsAtItsTop(_ found: SearchWatch.Query?, _ top: some Hashable) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        ScrollViewReader { reader in onChange(of: found) { _ in reader.scrollTo(top, anchor: .top) } }
+        #endif
+    }
+
     /// The search field of a list, with the words the two searched lists share.
     func searchField(_ prompt: String) -> some View { modifier(SearchField(prompt: prompt)) }
 
