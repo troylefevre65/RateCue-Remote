@@ -18,7 +18,7 @@ One Xcode project with one target makes one app, in SwiftUI, from **iOS 15 and t
 
 - **The window's size decides** how the library and Now Playing share an iPad, and not the kind of device. The rule is the Android tablet's, in `Arrangement`.
 - **The words and the colors are the Android app's,** so that two remotes of one Mac say and show the same.
-- **On an Apple TV the position in the track is shown and cannot be moved.**
+- **On an Apple TV the position in the track is moved by fifteen seconds,** back or on, since there is no finger to draw it with. Clicks that follow one another are gathered, and the place is asked for once.
 - **It is connected only while it is on the screen.** When the app is left the connection ends, and when it is opened again it is made anew.
 - **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
 
@@ -68,6 +68,6 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 As of the evening of Dec 25, 2026.
 
 - **The tests pass,** 611 of them, at two Macs.
-- **In simulators of an iPhone and an Apple TV,** both with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
+- **In simulators of an iPhone, an iPhone SE, an iPad mini and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With the released helper 0.3.10 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
-- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3. The iPad's screens are being looked at.
+- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3. VoiceOver, which is written for and was not listened to. The large iPads.
