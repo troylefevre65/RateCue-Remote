@@ -57,7 +57,7 @@ public struct Surroundings {
 /// Everything here is on the main queue.
 public final class Controller: ObservableObject, SessionListener {
     /// The three lists there are to choose from.
-    public enum Shelf: String, CaseIterable, Sendable { case appleMusic, library, playlists }
+    public enum Shelf: String, CaseIterable, Codable, Sendable { case appleMusic, library, playlists }
 
     let clock: any RunningClock
     let surroundings: Surroundings

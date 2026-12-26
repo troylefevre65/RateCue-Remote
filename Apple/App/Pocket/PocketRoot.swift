@@ -90,6 +90,7 @@ struct RootView: View {
             .preferredColorScheme(options.light ? .light : .dark)
         }
         .saysWhatCame(controller)
+        .goesOn($playing)
         .onAppear(perform: keepOn)
         .onChange(of: options.keepScreenOn) { _ in keepOn() }
         // The digits are to be read across the room while somebody types them at the Mac.

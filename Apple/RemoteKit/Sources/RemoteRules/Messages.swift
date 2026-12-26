@@ -11,7 +11,7 @@ public enum TransportAction: String, Sendable {
 public enum SearchScope: String, Sendable { case catalog, library }
 
 /// What a search is for. One request gives one kind.
-public enum SearchKind: String, CaseIterable, Sendable { case songs, albums, artists }
+public enum SearchKind: String, CaseIterable, Codable, Sendable { case songs, albums, artists }
 
 /// What a remote asks of the helper.
 public enum Request: Equatable, Sendable {

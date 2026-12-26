@@ -6,7 +6,12 @@ import SwiftUI
 /// The app on an Apple TV: read across the room, and driven by the arrows, a click and Play/Pause of its remote. Now
 /// Playing comes first, and what there is to choose from is in the tabs beside it.
 struct RootView: View {
-    enum Tab: Hashable { case playing, shelf(Controller.Shelf), settings }
+    private enum Tab: String, Codable {
+        case playing, appleMusic, library, playlists, settings
+
+        /// The list in it, where it has one of the three.
+        var shelf: Controller.Shelf? { Controller.Shelf(rawValue: rawValue) }
+    }
 
     @EnvironmentObject private var controller: Controller
     @State private var tab = Tab.playing
@@ -35,7 +40,7 @@ struct RootView: View {
         .environment(\.goToArtist) { artist in
             controller.albums(by: artist)
             run += 1
-            tab = .shelf(.appleMusic)
+            tab = .appleMusic
         }
         // The button does here what it does in every player, whichever tab is open. It asks for what is not so on show, as the mark
         // does.
@@ -43,22 +48,23 @@ struct RootView: View {
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
         .saysWhatCame(controller)
+        .goesOn($tab)
         .onAppear { keepOn() }
         .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
         // A removed remote has only the way back to its pairing.
-        .onChange(of: controller.hasHelper) { if !$0, case .shelf = tab { tab = .playing } }
+        .onChange(of: controller.hasHelper) { if !$0, tab.shelf != nil { tab = .playing } }
     }
 
     private func choose(_ next: Tab) {
-        if case let .shelf(shelf) = next { controller.go(to: shelf) }
+        if let shelf = next.shelf { controller.go(to: shelf) }
         tab = next
     }
 
-    private func shelf(_ shelf: Controller.Shelf, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+    private func shelf(_ tab: Tab, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
         NavigationView { content() }
             .overlay(alignment: .bottom) { Becoming().padding(.bottom, 24) }
             .tabItem { Label(title, systemImage: mark) }
-            .tag(Tab.shelf(shelf))
+            .tag(tab)
     }
 
     /// The digits are to be read while somebody types them at the Mac.

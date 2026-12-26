@@ -61,6 +61,23 @@ extension Controller {
 
     // MARK: Which screen is on show
 
+    /// What the library has in front: which list, what Apple Music is searched for, and the words.
+    public struct Front: Codable, Equatable, Sendable {
+        let shelf: Shelf
+        let kind: SearchKind
+        let sought: String
+    }
+
+    public var front: Front { Front(shelf: shelf, kind: kind, sought: sought) }
+
+    /// Has the library go on with what it had in front as the app was left, once the app has been started again.
+    public func goOn(with front: Front) {
+        (shelf, kind, sought) = (front.shelf, front.kind, front.sought)
+        // The screen that shows them may be there already.
+        if looking { lookAtTheShelf() }
+        tell()
+    }
+
     /// A screen with one of the three lists has come on show. The playlists may have changed at the Mac, so they are
     /// asked for again.
     public func shelvesShown() {
@@ -280,6 +297,15 @@ extension Controller {
         )
     }
 
+    /// True until the app's first try for a connection has ended, as it is for a moment after its start. What could not be asked
+    /// for meanwhile has not failed yet: `resume` asks for it again as soon as there is a connection.
+    private var connecting: Bool {
+        switch link {
+        case .idle, .looking(failures: 0, _): true
+        default: false
+        }
+    }
+
     /// Words that stand over a list. With `failed` they tell of something that went wrong, and a tap on them asks again.
     public struct Said: Equatable {
         public let words: String
@@ -291,8 +317,10 @@ extension Controller {
         let nothingSought = sought.allSatisfy(\.isWhitespace)
         switch shelf {
         case .playlists:
+            let waits = playlistsFailed && connecting
+            if let playlistsSaid, !waits { return Said(words: playlistsSaid, failed: playlistsFailed) }
             // The playlists on show stay while they are asked for again.
-            return (playlistsSaid ?? (playlistsAsking && playlists == nil ? Says.asking : nil)).map { Said(words: $0, failed: playlistsFailed) }
+            return playlists == nil && (playlistsAsking || waits) ? Said(words: Says.asking, failed: false) : nil
         case .appleMusic where nothingSought:
             // Without a Home the place says how to search, and nothing else: why there is none is said at the end of the page. Only
             // a fault is said here.
@@ -308,8 +336,10 @@ extension Controller {
 
     private func said(of scope: SearchScope) -> Said? {
         let found = finding(in: scope)
-        let words = found.said ?? (searching(in: scope) ? Says.searching : found.lines == nil ? Says.toSearch(scope) : nil)
-        return words.map { Said(words: $0, failed: found.failed) }
+        let waits = found.failed && connecting
+        if let said = found.said, !waits { return Said(words: said, failed: found.failed) }
+        let words = waits || searching(in: scope) ? Says.searching : found.lines == nil ? Says.toSearch(scope) : nil
+        return words.map { Said(words: $0, failed: false) }
     }
 
     func askForHome(_ asking: HomeWatch.Asking) {
@@ -573,7 +603,7 @@ extension Controller {
     func resume() {
         guard looking else { return }
         if shelf == .playlists {
-            if playlists == nil { wantPlaylists() }
+            if playlists == nil || playlistsFailed { wantPlaylists() }
         } else if finding.lines == nil, !searching {
             look(submitted: true)
         }
