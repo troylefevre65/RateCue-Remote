@@ -1456,7 +1456,7 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 - **It becomes one of Music's remotes, once.** It announces itself to its own Mac alone, listens for Music on the loopback alone, and gives Music a key that only the right passcode gets. The key is in a file only its account can read. The command `up-next --pair` does it, so does the setup, and a handset can ask for it with `musicPairing` and show the passcode itself.
 - **It asks for the list each time a handset does,** in a session with Music that is opened again when Music has ended it. It asks on a queue of its own, so nothing on Music's own queue waits for it, and it waits for nothing there.
 - **It reads, and changes nothing.** The service could do much more. The helper sends it three requests: what it is, a login, and the list.
-- **How the parts of the list are told apart** is taken from OwnTone's source: a track that was put next, and one Music picked itself. The names Music gives those two parts are guessed at in `Helper/Sources/RemoteCore/UpNext.swift`, and are to be set by what Music says.
+- **It tells the parts of the list apart by Music's names for them.** Three were seen: `hist`, `curr` and `main`, which are what was played, what plays, and what follows in what was chosen. The names of two more are guessed at in `Helper/Sources/RemoteCore/UpNext.swift`: that of the tracks put next, and that of the ones Music picks itself. They are to be set by what Music says.
 
 **The first pairing crashed Music,** at the development Mac at 4:27 PM on Dec 25. The digits typed were the right ones. Music asked for the key and was given it, and 2 milliseconds later the helper took its announcement back, as it did until then. A login with the key was refused, and Music ended 0.3 seconds after it had asked. Opened again, it did not know the helper. Its crash report and the program file of Music 1.7.3 say why:
 
@@ -1468,11 +1468,20 @@ So the helper stays on Music's list until Music has let it in with the key. When
 
 **Music never lists the helper twice.** An ended pairing can stand in Music's sidebar a while longer by that rule. One that is opened again in that time is the same row, and takes the new digits. The PC's session saw what would have come otherwise, most likely after five wrong tries: two rows of the same name, and the older one refusing the right digits.
 
+**Music took a trial's program for a remote at the Hi-Fi Mac at 4:55 PM,** and gave it the list. That Mac's session had written the program while the helper was built, by the same sources. The digits were typed once, for the row below Devices in Music's sidebar, and Music runs on.
+
+- **Music refused the first login with the key, and took one 0.32 seconds later.** The helper tries every quarter of a second, for 20 seconds.
+- **The announcement went ten seconds after the last key or click,** with no alert in Music, and nothing happened to Music by it.
+- **A track's line counts its place from one, and the parts count from zero.** The next track has the place 2, and its part begins at 1. The helper had read them as one count. By that a single track put next would never have been marked, and one track missing from the answer would not have been said. It reads them as Music means them since 5 PM that day, and that answer of Music's is among its tests, with other words in it.
+- **A line has the title, the artist, the album and the length,** and no number of Apple Music's for the track or the album. So a track that was put next is found by its title and its artist.
+- **Music has one session for each remote.** A login with the same key ends the one before, which is refused from then on. The helper opens another when that comes.
+- **The list came in 1 to 2 milliseconds,** and a login in 1 to 6.
+
 **Seen at the Hi-Fi Mac that afternoon,** by its session, in Music's log: a track of Apple Music that the owner put next from the phone at 2:47 PM was in Music's order 0.6 seconds after Play Next was pressed. It was the next one at once, and it played at 2:50 with its own album's cover. Music there looked up a remote announced to its own Mac alone within a second.
 
-**Checked:** the helper's 434 tests, 41 of them new, against stand-ins for the service and for the person at the Mac. The announcement was tried at the development Mac as a kind that Music does not look for, and was found on that Mac alone.
+**Checked:** the helper's 435 tests, 42 of them new, against stand-ins for the service and for the person at the Mac. The announcement was tried at the development Mac as a kind that Music does not look for, and was found on that Mac alone.
 
-**Not seen when this was written:** the helper made one of Music's remotes, Music's own list, how it names its parts, how soon a track put next is in it, the list with Music paused and with nothing playing, and whether Music still knows the helper after it is quit and opened. The trial at the Hi-Fi Mac waits for the passcode, which the owner types.
+**Not seen when this was written:** the helper itself made one of Music's remotes, as it does it now. A track put next in Music's list: its part, how soon it is there, and its words beside those of the search. More than 50 lined up, and tracks that Music picks itself. The list with Music paused and with nothing playing, and whether Music still knows a remote after it is quit and opened.
 
 [The specification](SPECIFICATION.md) had that the product does not show Music's queue. It says since that day that it does, and how.
 

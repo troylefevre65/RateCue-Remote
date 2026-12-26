@@ -60,9 +60,33 @@ import Testing
         #expect(!list.more)
     }
 
+    /// The answer of Music 1.7.3 at the Hi-Fi Mac on Dec 25, 2026, with one track lined up. The words
+    /// in it were changed for others of the same length, and so were two numbers.
+    @Test func anAnswerOfMusicsOwnIsRead() throws {
+        let answer = try #require(Data(base64Encoded: """
+            Y2VRUgAAAXVtc3R0AAAABAAAAMhtdGNvAAAABAAAADJtcmNvAAAABAAAAAFjZVF1AAAAAQBtbGNsAAABLmNlUVMAAACEbWxpdAAA
+            ACRjZVFrAAAABGhpc3RjZVFpAAAABP///zhjZVFtAAAABAAAAMhtbGl0AAAAJGNlUWsAAAAEY3VycmNlUWkAAAAEAAAAAGNlUW0A
+            AAAEAAAAAW1saXQAAAAkY2VRawAAAARtYWluY2VRaQAAAAQAAAABY2VRbQAAAAQAAAABbWxpdAAAAJpjZVFzAAAAEAAAAAAAAAAA
+            AAAAAAAABNJjZVFuAAAADFNlY29uZCBUcmFja2NlUXIAAAAKVGhlIEFydGlzdGNlUWEAAAAGUmVjb3JkY2VRZwAAAARGb2xrY21t
+            awAAAAQAAAABYXN0bQAAAAQAAw1AY2FzYwAAAAEBY2FrcwAAAAEGY2FzYQAAAAQAAAABY2VRSQAAAAQAAAACYXBzbQAAAAEAYXBy
+            bQAAAAEA
+            """, options: .ignoreUnknownCharacters))
+        #expect(answer.count == 381)
+        let next = UpNext.Line(title: "Second Track", artist: "The Artist", album: "Record", duration: 200)
+        #expect(UpNext(playQueueContents: answer) == UpNext(lines: [next]))
+
+        // The same track in a part of its own is marked by that part, and the part's one track is all of it.
+        var putNext = answer
+        let kind = try #require(putNext.range(of: Data("main".utf8)))
+        putNext.replaceSubrange(kind, with: Data("next".utf8))
+        #expect(UpNext(playQueueContents: putNext)?.lines.map(\.putNext) == [true])
+        #expect(UpNext(playQueueContents: putNext)?.more == false)
+    }
+
     @Test func aPartWithMoreThanWasGivenSaysThatThereIsMore() throws {
         let tracks = (1...3).map { (place: $0, title: "Track \($0)", artist: "", album: "") }
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(parts: [("curr", 0, 1), ("main", 1, 9)], tracks: tracks))).more)
+        #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(parts: [("curr", 0, 1), ("main", 1, 4)], tracks: tracks))).more)
         #expect(try !#require(UpNext(playQueueContents: MusicsQueue.answer(parts: [("curr", 0, 1), ("main", 1, 3)], tracks: tracks))).more)
     }
 

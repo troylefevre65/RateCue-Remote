@@ -122,16 +122,19 @@ extension UpNext {
     ///
     /// The answer, `ceQR`, has one listing, `mlcl`. In it are the parts of the queue, under `ceQS`,
     /// and then the tracks. A part has its kind, `ceQk`, the place of its first track, `ceQi`, and
-    /// how many it has, `ceQm`. A track has its place, `ceQI`: 0 for the one that plays, higher for
-    /// those after it and lower for those before. Its title is `ceQn`, its artist `ceQr` and its
-    /// album `ceQa`, and `astm` is how long it is, in thousandths of a second.
+    /// how many it has, `ceQm`. The one that plays is at 0, those after it higher and those before it
+    /// lower. A track has its place as well, `ceQI`, and there Music counts from one: the next track
+    /// has 2 where its part begins at 1. So Music 1.7.3 answered at the Hi-Fi Mac on Dec 25, 2026. A
+    /// track's title is `ceQn`, its artist `ceQr` and its album `ceQa`, and `astm` is how long it is,
+    /// in thousandths of a second.
     public init?(playQueueContents data: Data) {
         guard let answer = DMAP.items(in: data)?["ceQR"]?.items, let listing = answer["mlcl"]?.items else { return nil }
         let parts = (listing["ceQS"]?.items ?? []).compactMap { $0.code == "mlit" ? Part($0) : nil }
         var placed: [(place: Int64, line: Line)] = []
         for track in listing where track.code == "mlit" {
             // One that Music gives no title is kept, since it has its place in the order.
-            guard let fields = track.items, let place = fields["ceQI"]?.number, place > 0 else { continue }
+            guard let fields = track.items, let counted = fields["ceQI"]?.number, counted > 1 else { continue }
+            let place = counted - 1
             let kind = parts.first { $0.holds(place) }?.kind
             let duration = fields["astm"]?.number.flatMap { $0 > 0 ? Double($0) / 1_000 : nil }
             placed.append((place, Line(
