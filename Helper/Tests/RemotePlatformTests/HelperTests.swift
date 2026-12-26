@@ -1002,6 +1002,41 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(askedAt(rig).isEmpty)
     }
 
+    /// A person at a handset who searches has no other way to an answer, and a cover has one. The
+    /// track is one whose cover takes all four questions, so with nine typed searches before it the
+    /// fourth would be the thirteenth of the minute, and with twelve the first.
+    @Test(arguments: [9, 10, 11, 12]) func aCoverIsNotSearchedForWhereWhatIsLeftOfTheMinuteIsForWhoeverTypes(typed: Int) throws {
+        let covers = FakeCovers()
+        let remote = FakePlayingPicture()
+        let rig = try Rig(covers: covers, playingPicture: remote)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        rig.catalog.leavesOut = true
+        rig.music.begin(
+            FakeMusic.Album(title: "Time Out", tracks: ["Strange Meadow Lark"], artist: "The Dave Brubeck Quartet"), at: 60, length: 442
+        )
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        func type(_ number: Int) throws { _ = try client.request(["type": "search", "text": "typed \(number)", "kind": "songs"]) }
+        for number in 1...typed { try type(number) }
+        // The cover's questions stop at twelve in the minute, and Music's Remote service has the picture.
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 12)
+        #expect(covers.asked.isEmpty)
+        #expect(remote.asked.count == 1)
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("by its words") }
+        #expect(lines == [
+            "The cover of \(ref) was not looked for by its words: too many searches were made a moment ago. "
+                + "Music's Remote service is asked for its picture."
+        ])
+        // Eight more typed searches go out in that minute, and then no more.
+        for number in 13...20 { try type(number) }
+        #expect(rig.catalog.questions == 20)
+        #expect(code { try type(21) } == "searchLimited")
+    }
+
     /// A picture of so many pixels each way.
     private func picture(_ side: Int) throws -> Data {
         let context = try #require(CGContext(

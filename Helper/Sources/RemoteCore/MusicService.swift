@@ -304,13 +304,15 @@ public struct SearchLimiter: Sendable {
     }
 
     /// Nil when the search may go out now, and it is then counted. Otherwise the seconds to wait.
-    public mutating func admit(at now: Double) -> Int? {
+    /// One that can be done without goes out only where `spare` more could go out after it.
+    public mutating func admit(at now: Double, leaving spare: Int = 0) -> Int? {
         times.removeAll { now - $0 >= window }
-        if times.count < limit {
+        let most = max(1, limit - spare)
+        if times.count < most {
             times.append(now)
             return nil
         }
-        return max(1, Int((window - (now - times[0])).rounded(.up)))
+        return max(1, Int((window - (now - times[times.count - most])).rounded(.up)))
     }
 }
 

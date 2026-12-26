@@ -207,6 +207,10 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the search queue.
     private var limiter = SearchLimiter()
+    /// How many of a minute's searches a playing track's cover leaves to whoever types. A track whose
+    /// cover no search finds takes four, and somebody who skips through a station would find them
+    /// all gone. The cover can be had from Music as well, and an answer to a search cannot.
+    static let searchesLeftToWhoeverTypes = 8
     private var songAnswers = RecentAnswers<[CatalogTrack]>()
     /// The covers whose addresses the search service gave, and the pictures fetched of them. Both are
     /// behind `coverLock`: albums are looked up on the search queue, and a picture is asked for on
@@ -1616,14 +1620,14 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
-    private func albums(ofArtist artistID: Int) -> Result<CatalogArtistAlbums, RemoteError> {
+    private func albums(ofArtist artistID: Int, leaving spare: Int = 0) -> Result<CatalogArtistAlbums, RemoteError> {
         let now = ProcessInfo.processInfo.systemUptime
         if let kept = artistsAlbums.value(for: String(artistID), at: now) {
             rememberCovers(ofAlbums: kept.albums)
             return .success(kept)
         }
         do {
-            try admit(now)
+            try admit(now, leaving: spare)
             let artist = try parts.catalog.albums(ofArtist: artistID)
             artistsAlbums.keep(artist, for: String(artistID), at: now)
             rememberCovers(ofAlbums: artist.albums)
@@ -1737,14 +1741,15 @@ public final class HelperRuntime: RemoteBackend {
     /// found, which is then not asked for again. Nil when there is none, when the service did not
     /// answer, and when too many searches were made a moment ago: Music's own Remote service is then
     /// asked for the picture. Each question counts among the searches the helper is allowed in a
-    /// minute, and there are four at most. On the search queue.
+    /// minute, there are four at most, and none is asked where that would leave fewer than
+    /// `searchesLeftToWhoeverTypes` for the rest of the minute. On the search queue.
     private func coverAddressByItsWords(for track: TrackInfo) -> String? {
         // A request that waited its turn behind another for the same track finds its answer here.
         if let known = coverAddress(for: track) { return known }
         guard isToBeLookedFor(track), let text = PlayingTrackSearch.text(for: track) else { return nil }
         let name = "track-\(track.databaseID)"
         do {
-            try admit(ProcessInfo.processInfo.systemUptime)
+            try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
             let songs = try parts.catalog.songs(matching: text, limit: 25)
             // Each finding is written once for a track, since what was found is kept. These are the
             // pictures whose way the log has: a helper started again while a track waited is told
@@ -1756,7 +1761,7 @@ public final class HelperRuntime: RemoteBackend {
             }
             var given = "\(songs.count) songs and none is the track"
             if let text = PlayingTrackSearch.albumText(for: track) {
-                try admit(ProcessInfo.processInfo.systemUptime)
+                try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
                 let albums = try parts.catalog.albums(matching: text, limit: 25)
                 if let album = PlayingTrackSearch.album(of: track, among: albums), let address = album.artworkURL,
                    keepCover(of: track, albumID: album.albumID, address: address) {
@@ -1791,10 +1796,10 @@ public final class HelperRuntime: RemoteBackend {
     /// The albums Apple's search service lists for the artist of a playing track, 200 at most. None
     /// when it has no artist of that name. On the search queue.
     private func albumsOfItsArtist(_ track: TrackInfo) throws -> [CatalogAlbumSummary] {
-        try admit(ProcessInfo.processInfo.systemUptime)
+        try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
         let found = try parts.catalog.artists(matching: String(track.artist.prefix(PlayingTrackSearch.longestText)), limit: 25)
         guard let artist = PlayingTrackSearch.artist(of: track, among: found) else { return [] }
-        switch albums(ofArtist: artist.artistID) {
+        switch albums(ofArtist: artist.artistID, leaving: Self.searchesLeftToWhoeverTypes) {
         case let .success(list): return list.albums
         // The search gave an artist the service has no list for.
         case let .failure(error) where error.code == .badRequest: return []
@@ -1844,8 +1849,8 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
-    private func admit(_ now: Double) throws {
-        if let wait = limiter.admit(at: now) {
+    private func admit(_ now: Double, leaving spare: Int = 0) throws {
+        if let wait = limiter.admit(at: now, leaving: spare) {
             throw RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: wait)
         }
     }
