@@ -238,7 +238,7 @@ public final class PairingFlow: ObservableObject {
     static let notTheFound = "What answered is not the helper that was found on the network. Nothing was kept."
     static let noCertificate = "The helper showed no certificate, so there is nothing to compare. Nothing was kept."
     static let numbersDiffer =
-        "The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a remote you did not mean to pair, remove it there."
+        "The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a new remote, remove it there. The code is used up: to try again, start a new pairing at the Mac."
     static let notKept = "The pairing was made, but this device could not keep it. Remove this remote at the Mac and pair again."
 }
 
