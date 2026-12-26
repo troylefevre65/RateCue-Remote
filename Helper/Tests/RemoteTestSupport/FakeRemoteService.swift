@@ -2,9 +2,12 @@
 import Foundation
 import RemoteCore
 
-/// An answer of Music's Remote service to `playqueue-contents`, as it is taken to be made.
+/// An answer of Music's Remote service to `playqueue-contents`, made as Music 1.7.3 made one at the
+/// Hi-Fi Mac on Dec 25, 2026.
 public enum MusicsQueue {
     public typealias Part = (kind: String, first: Int, count: Int)
+    /// `place` is counted as the parts count: 0 for the track that plays. In a track's own line Music
+    /// writes one more.
     public typealias Track = (place: Int, title: String, artist: String, album: String)
 
     public static func answer(parts: [Part], tracks: [Track]) -> Data {
@@ -12,8 +15,12 @@ public enum MusicsQueue {
             DMAP.item("mlit", DMAP.item("ceQk", part.kind) + DMAP.item("ceQi", Int32(part.first)) + DMAP.item("ceQm", Int32(part.count)))
         }
         let lines = tracks.map { track in
-            DMAP.item("mlit", DMAP.item("ceQs", Data(repeating: 1, count: 16)) + DMAP.item("ceQn", track.title) + DMAP.item("ceQr", track.artist)
-                + DMAP.item("ceQa", track.album) + DMAP.item("astm", Int32(324_500)) + DMAP.item("ceQI", Int32(track.place)))
+            let fields: [Data] = [
+                DMAP.item("ceQs", Data(repeating: 1, count: 16)), DMAP.item("ceQn", track.title), DMAP.item("ceQr", track.artist),
+                DMAP.item("ceQa", track.album), DMAP.item("ceQg", "Jazz"), DMAP.item("cmmk", Int32(1)), DMAP.item("astm", Int32(324_500)),
+                DMAP.item("casc", Int8(1)), DMAP.item("caks", Int8(6)), DMAP.item("casa", Int32(1)), DMAP.item("ceQI", Int32(track.place + 1))
+            ]
+            return DMAP.item("mlit", fields.reduce(Data(), +))
         }
         let listing = DMAP.item("ceQS", listed.reduce(Data(), +)) + lines.reduce(Data(), +)
         return DMAP.item("ceQR", DMAP.item("mstt", Int32(200)) + DMAP.item("mtco", Int32(50)) + DMAP.item("mrco", Int32(tracks.count))
@@ -22,10 +29,13 @@ public enum MusicsQueue {
 }
 
 /// A stand-in for Music's Remote service. It refuses as Music 1.7.3 did on Dec 25, 2026: a login
-/// that names no remote it knows with 503, and the queue without a session with 403.
+/// that names no remote it knows with 503, and the queue without a session with 403. It has one
+/// session for each remote, and a login of the same remote ends the one before.
 public final class FakeRemoteService: @unchecked Sendable {
     private let lock = NSLock()
-    private var opened: [Int] = []
+    private var opened = 0
+    /// The session of each remote, by the remote's key.
+    private var sessions: [String: Int] = [:]
     private var asked: [String] = []
     private var state = State()
 
@@ -57,7 +67,7 @@ public final class FakeRemoteService: @unchecked Sendable {
     /// Every session it opened ends, as when a remote was silent for too long.
     public func endSessions() {
         lock.lock()
-        opened = opened.map { _ in 0 }
+        sessions = [:]
         lock.unlock()
     }
 
@@ -70,11 +80,14 @@ public final class FakeRemoteService: @unchecked Sendable {
         switch parts.path {
         case "/server-info": return (200, DMAP.item("msrv", DMAP.item("mstt", Int32(200)) + DMAP.item("minm", "A library")))
         case "/login":
-            guard state.knows.contains(value("pairing-guid")) else { return (503, Data()) }
-            opened.append(1_000 + opened.count)
-            return (200, DMAP.item("mlog", DMAP.item("mstt", Int32(200)) + DMAP.item("mlid", Int32(opened.last ?? 0))))
+            let key = value("pairing-guid")
+            guard state.knows.contains(key) else { return (503, Data()) }
+            let number = 1_000 + opened
+            opened += 1
+            sessions[key] = number
+            return (200, DMAP.item("mlog", DMAP.item("mstt", Int32(200)) + DMAP.item("mlid", Int32(number))))
         case "/ctrl-int/1/playqueue-contents":
-            guard let session = Int(value("session-id")), session > 0, opened.contains(session) else { return (403, Data()) }
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
             return state.answersWith ?? (200, MusicsQueue.answer(parts: state.parts, tracks: state.tracks))
         default: return (404, Data())
         }
