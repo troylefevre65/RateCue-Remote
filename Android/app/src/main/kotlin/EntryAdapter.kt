@@ -82,9 +82,10 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
 
     private fun show(rows: List<Any>, entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String?, discs: Boolean) {
         // The state comes once a second while Music plays, and a list is not drawn again for the same lines.
-        val mark = playing?.takeIf { now -> entries.any { isPlaying(it, now) } }
-        val marked = this.playing?.takeIf { now -> this.entries.any { isPlaying(it, now) } }
-        if ((rows === this.rows || rows == this.rows) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && mark?.title == marked?.title && mark?.album == marked?.album) {
+        val mark = playing?.takeIf { now -> entries.any { it.isPlaying(now) } }
+        val marked = this.playing?.takeIf { now -> this.entries.any { it.isPlaying(now) } }
+        val sameMark = mark?.title == marked?.title && mark?.artist == marked?.artist && mark?.album == marked?.album
+        if ((rows === this.rows || rows == this.rows) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && sameMark) {
             this.playing = playing
             return
         }
@@ -123,7 +124,7 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_entry, parent, false).also { it.tag = Row(it) }
         val row = view.tag as Row
         val albumArtist = ofAlbumBy
-        val now = playing?.takeIf { isPlaying(entry, it) }
+        val now = playing?.takeIf(entry::isPlaying)
 
         // The artist and the album of the tracks Music has no name for come with no title, and are named here.
         val title = Says.named(entry)
@@ -173,13 +174,5 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
     private companion object {
         const val LINE = 0
         const val HEADING = 1
-
-        /**
-         * True when the line is the track Music has, by its title and its album as the helper gave
-         * both. It is a mark on a list and no more: where the two spell a name differently, the
-         * line is not marked.
-         */
-        fun isPlaying(entry: Entry, now: RemoteState.Track): Boolean =
-            entry.kind == EntryKind.Song && entry.title == now.title && entry.album == now.album
     }
 }

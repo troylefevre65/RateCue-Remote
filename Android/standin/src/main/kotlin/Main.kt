@@ -25,9 +25,9 @@ private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue 
 
 It speaks the helper's protocol to the app, over TLS, and pairs as the helper pairs. Behind it is a
 made-up Mac: it plays nothing and controls nothing, and the formats it reports are invented. Its
-catalog is five albums, and its library and its playlists are made up. It lists that library as
-the helper lists the real one. It asks nothing of Apple's search service. It is for building and
-testing the app where there is no Mac.
+catalog is five albums and three singles of one name, and its library and its playlists are made
+up. It lists that library as the helper lists the real one. It asks nothing of Apple's search
+service. It is for building and testing the app where there is no Mac.
 
 Options:
   --port N          the port to listen on. Default 47826, the helper's own.

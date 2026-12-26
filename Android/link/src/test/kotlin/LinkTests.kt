@@ -662,6 +662,22 @@ class LinkTests {
     }
 
     @Test
+    fun ofSinglesOfOneNameTheOneThatPlaysIsMarked() {
+        val helper = helper()
+        val remote = connected(helper)
+
+        // Three artists have a song of this name, each on a single of that name.
+        val three = remote.search("slow tide")
+        assertEquals(3, three.map { it.artist }.distinct().size)
+        assertEquals(1, three.map { it.title to it.album }.distinct().size)
+        assertTrue(three.none { it.isPlaying(remote.state?.track) })
+
+        assertEquals(PlayStage.Playing, remote.play(three[1].item).last().stage)
+        remote.await("the second single should be playing") { remote.state?.track?.artist == three[1].artist }
+        assertEquals(listOf(false, true, false), three.map { it.isPlaying(remote.state?.track) })
+    }
+
+    @Test
     fun aNewChoiceTakesThePlaceOfOneUnderWay() {
         val helper = helper()
         val remote = connected(helper)
