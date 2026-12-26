@@ -135,7 +135,7 @@ class HelperLine(
 
         const val ADDRESS_NOT_KNOWN = "The helper's address is not known."
         const val CANNOT_BE_REACHED = "The helper cannot be reached."
-        const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this handset is paired with."
+        const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this remote is paired with."
         const val NOT_SECURE = "No encrypted connection to the helper could be made."
         const val REFUSED_THE_CONNECTION = "The helper refused the connection."
         const val NOT_THE_PROTOCOL = "What answered does not speak this app's protocol."

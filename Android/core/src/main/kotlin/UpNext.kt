@@ -2,7 +2,6 @@
 package org.ratecue.remote.core
 
 import kotlinx.serialization.json.JsonObject
-import java.util.Locale
 
 /** Which part of what is queued a line of Up Next stands in. */
 enum class UpNextPart {
@@ -29,11 +28,11 @@ data class UpNextLine(
     val artwork: String? = null,
     val part: UpNextPart = UpNextPart.Follows,
 ) {
-    /** True for a line with these names. Capitals and spaces do not count, and neither does an artist that one of the two does not name. */
+    /** True for a line with these names, as [plainWords] has them. An artist that one of the two does not name does not count. */
     internal fun isNamed(title: String, artist: String): Boolean {
-        if (plain(this.title) != plain(title)) return false
-        val mine = plain(this.artist)
-        val theirs = plain(artist)
+        if (plainWords(this.title) != plainWords(title)) return false
+        val mine = plainWords(this.artist)
+        val theirs = plainWords(artist)
         return mine == theirs || mine.isEmpty() || theirs.isEmpty()
     }
 
@@ -51,10 +50,6 @@ data class UpNextLine(
                 else -> UpNextPart.Follows
             },
         )
-
-        private val SPACES = Regex("\\s+")
-
-        private fun plain(words: String): String = words.trim().lowercase(Locale.ROOT).replace(SPACES, " ")
     }
 }
 

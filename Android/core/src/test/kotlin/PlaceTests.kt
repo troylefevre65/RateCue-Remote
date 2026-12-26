@@ -76,6 +76,25 @@ class PlaceTests {
     }
 
     @Test
+    fun aHelperThatCannotBeReachedIsLookedForAnewAtEveryEighthTry() {
+        val where = Whereabouts(helper, "192.168.1.20", 47_826)
+        // The Mac has another address since it was seen, and Bonjour does not say so.
+        val seen = listOf(Sighting("Hi-Fi Mac", "192.168.1.77", 47_826, helper.id))
+        assertFalse(where.worthLookingAnew, "Nothing was tried yet.")
+        val anew = (1..24).filter {
+            where.next(seen)
+            where.worthLookingAnew
+        }
+        assertEquals(listOf(8, 16, 24), anew)
+
+        // One answer, and the tries are counted from there.
+        where.next(seen)
+        where.reached()
+        assertFalse(where.worthLookingAnew)
+        assertEquals(listOf(8), (1..15).filter { where.next(seen); where.worthLookingAnew })
+    }
+
+    @Test
     fun anAddressOutsideTheHomeNetworkIsNeverTried() {
         val abroad = Whereabouts(helper, "203.0.113.9", 47_826)
         assertEquals(emptyList(), abroad.places(emptyList()))
