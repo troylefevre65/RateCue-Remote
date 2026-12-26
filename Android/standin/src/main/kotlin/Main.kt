@@ -48,8 +48,10 @@ Commands, one a line:
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
-  shuffle on|off    set Music's own shuffle, as a person at the Mac would
+  shuffle on|off    set Music's own shuffle, as a person at the Mac would. Music says that it
+                    is off while a station or an album of Apple Music is on
   repeat off|one|all  set Music's own repeat, as a person at the Mac would
+  repeat kept|taken  whether Music lets every repeat a handset sends go by
   star on|off       mark the track that plays as a favorite, or take the mark off, as a person
                     at the Mac would
   star unsaid|said  whether Music says if a track is a favorite
@@ -68,7 +70,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -77,8 +79,9 @@ Commands, one a line:
                     playlist, as one with that and without the check for updates, as one with the
                     check and without stations, as one with stations that ends a tap on the one that
                     is on already as it ends a failure, as one that says that ending by its own
-                    reason and is without Up Next, or as one with everything. The last nine say
-                    which commit they were built from
+                    reason and is without Up Next, as one with Up Next that says a shuffle is done
+                    when Music let it go by, or as one with everything. The last ten say which
+                    commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes
@@ -249,9 +252,11 @@ private class Console(
                     val on = flag(argument) ?: return say("shuffle takes on or off.")
                     helper.change { shuffle = on }
                 }
-                "repeat" -> {
-                    val mode = argument?.takeIf { it in setOf("off", "one", "all") } ?: return say("repeat takes off, one or all.")
-                    helper.change { settle(); repeat = mode }
+                "repeat" -> when (argument) {
+                    "off", "one", "all" -> helper.change { settle(); repeat = argument }
+                    "kept" -> helper.change { takesRepeat = false }
+                    "taken" -> helper.change { takesRepeat = true }
+                    else -> return say("repeat takes off, one, all, kept or taken.")
                 }
                 "star" -> when (argument) {
                     "on" -> helper.change { mark(true) }
@@ -317,236 +322,10 @@ private class Console(
                     "add" -> println("Added \"${helper.addToLibrary()}\".")
                     else -> return say("library takes large, small or add.")
                 }
-                "helper" -> when (argument) {
-                    "older" -> {
-                        helper.knowsTheLists = false
-                        helper.knowsShuffle = false
-                        helper.knowsPlayNext = false
-                        helper.knowsRepeat = false
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Unknown
-                        helper.commit = null
-                    }
-                    // The helper as it was on the Hi-Fi Mac until the evening of Dec 22, 2026.
-                    "lists" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = false
-                        helper.knowsPlayNext = false
-                        helper.knowsRepeat = false
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Unknown
-                        helper.commit = null
-                    }
-                    // Shuffle is in Music's scripting and Play next is not, so a helper may well have the one before the other.
-                    "shuffles" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = false
-                        helper.knowsRepeat = false
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Unknown
-                        helper.commit = null
-                    }
-                    // The helper as it was on the Hi-Fi Mac from that evening: everything but Home.
-                    "next" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = false
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Unknown
-                        helper.commit = null
-                    }
-                    // A helper with Home, made before the helper came to look at Music's repeat on Dec 23, 2026.
-                    "home" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = false
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = null
-                    }
-                    // The helper came to say its commit on the day it came to look at Music's repeat, a few hours later.
-                    "newer" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = false
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // The helper since Dec 24, 2026: it finds artists, searches the library for albums and artists, and says where each letter begins.
-                    "artists" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = false
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // The helper since later that day: a line of the catalog names its cover, and the cover comes by that name.
-                    "covers" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = false
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // The helper since later still that day: its state says whether the track is a favorite, and `favorite` sets the mark.
-                    "star" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = false
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // The helper since the evening of that day: its playlists say which take a track, and `addToPlaylist` adds the one that plays.
-                    "adds" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = true
-                        helper.knowsUpdates = false
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // The helper since later that evening: it says which helper and which app are released.
-                    "updates" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = true
-                        helper.knowsUpdates = true
-                        helper.knowsStations = false
-                        helper.knowsUpNext = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // Helper 0.3.5, of Dec 25, 2026: it plays a station, and gives the stations kept at the Mac before Apple Music's Home.
-                    // A tap on the station that is on already it ends with the reason of every other failure.
-                    "stations" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = true
-                        helper.knowsUpdates = true
-                        helper.knowsStations = true
-                        helper.knowsUpNext = false
-                        helper.saysMusicWentOn = false
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // Helpers 0.3.6 and 0.3.7, of later that day: a tap on the station that is on already ends with a reason of its own.
-                    "onalready" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = true
-                        helper.knowsUpdates = true
-                        helper.knowsStations = true
-                        helper.knowsUpNext = false
-                        helper.saysMusicWentOn = true
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    // A helper with Up Next, which none was when this was written.
-                    "upnext" -> {
-                        helper.knowsTheLists = true
-                        helper.knowsShuffle = true
-                        helper.knowsPlayNext = true
-                        helper.knowsRepeat = true
-                        helper.knowsArtists = true
-                        helper.knowsCovers = true
-                        helper.knowsStar = true
-                        helper.knowsAdding = true
-                        helper.knowsUpdates = true
-                        helper.knowsStations = true
-                        helper.saysMusicWentOn = true
-                        helper.knowsUpNext = true
-                        helper.home = StandInHelper.Home.Given
-                        helper.commit = StandInHelper.COMMIT
-                    }
-                    else -> return say("helper takes older, lists, shuffles, next, home, newer, artists, covers, star, adds, updates, stations, onalready or upnext.")
-                }
+                "helper" -> helper.answerAs(
+                    StandInHelper.Built.entries.firstOrNull { it.word == argument }
+                        ?: return say("helper takes ${StandInHelper.Built.entries.dropLast(1).joinToString { it.word }} or ${StandInHelper.Built.entries.last().word}."),
+                )
                 "upnext" -> when (argument) {
                     "music" -> helper.upNext = StandInHelper.UpNext.Music
                     "account" -> helper.upNext = StandInHelper.UpNext.Account

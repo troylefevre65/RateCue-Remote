@@ -607,18 +607,31 @@ class Controller(private val context: Context) : Session.Listener {
     fun fullVolume() = ask(Request.MusicVolume(100))
 
     /**
+     * True from a tap on the mark for shuffle until the helper has answered it, and the same for
+     * repeat. A second tap meanwhile would ask for the same again. Where Music lets the setting
+     * go by, as with a station on, the helper asks it for a second before it says so, and a
+     * pause sent after three such taps would wait for three.
+     */
+    private var shuffleSent = false
+    private var repeatSent = false
+
+    /**
      * Turns Music's own shuffle on or off. What is playing goes on. Nothing on the screen changes
      * until the helper's state says how the setting stands, and a refusal is said in its words.
      */
     fun shuffle(on: Boolean) {
+        if (shuffleSent) return
+        shuffleSent = true
         note { "music: asking for shuffle ${if (on) "on" else "off"}" }
-        ask(Request.Shuffle(on))
+        ask(Request.Shuffle(on)) { shuffleSent = false }
     }
 
     /** Sets Music's own repeat, in the same way. */
     fun repeat(mode: MusicRepeat) {
+        if (repeatSent) return
+        repeatSent = true
         note { "music: asking for repeat ${mode.wire}" }
-        ask(Request.Repeat(mode))
+        ask(Request.Repeat(mode)) { repeatSent = false }
     }
 
     /** True from a tap on the star until the helper has answered it. */

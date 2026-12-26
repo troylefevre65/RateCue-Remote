@@ -229,6 +229,88 @@ class StandInHelper(
     @Volatile
     var knowsUpNext = true
 
+    /**
+     * False to answer as the helpers up to 0.3.11, which say that a shuffle or a repeat is done
+     * when Music let it go by. A later one asks Music how the setting stands, and refuses it in
+     * words.
+     */
+    @Volatile
+    var saysWhatGoesBy = true
+
+    /** How long the helper asks Music for a setting it was sent, in milliseconds. */
+    @Volatile
+    var settingWait = 1_000L
+
+    /**
+     * The helpers there have been, in the order they were built, by the words the command `helper`
+     * takes. Each has what the ones before it have and one thing more, and the last has everything.
+     */
+    enum class Built(val word: String) {
+        /** Without the library's lists. */
+        Older("older"),
+
+        /** With the lists, as it was on the Hi-Fi Mac until the evening of Dec 22, 2026. */
+        Lists("lists"),
+
+        /** With Shuffle, which is in Music's scripting and Play next is not. So a helper may well have the one before the other. */
+        Shuffles("shuffles"),
+
+        /** With Play next, as it was on the Hi-Fi Mac from that evening. */
+        Next("next"),
+
+        /** With Home. */
+        Home("home"),
+
+        /** Looks at Music's repeat, and came to say its commit a few hours later: both on Dec 23, 2026. */
+        Newer("newer"),
+
+        /** Of Dec 24, 2026: finds artists, searches the library for albums and artists, and says where each letter begins. */
+        Artists("artists"),
+
+        /** Of later that day: a line of the catalog names its cover, and the cover comes by that name. */
+        Covers("covers"),
+
+        /** Of later still: its state says whether the track is a favorite, and `favorite` sets the mark. */
+        Star("star"),
+
+        /** Of that evening: its playlists say which take a track, and `addToPlaylist` adds the one that plays. */
+        Adds("adds"),
+
+        /** Of later that evening: says which helper and which app are released. */
+        Updates("updates"),
+
+        /** 0.3.5, of Dec 25, 2026: plays a station, and gives the stations kept at the Mac before Apple Music's Home. */
+        Stations("stations"),
+
+        /** 0.3.6 and 0.3.7, of later that day: a tap on the station that is on already ends with a reason of its own. */
+        OnAlready("onalready"),
+
+        /** 0.3.8 to 0.3.11, of that afternoon and evening: with Up Next. */
+        UpNext("upnext"),
+
+        /** Says in words that Music let a shuffle or a repeat go by. None was released with it when this was written. */
+        GoesBy("goesby"),
+    }
+
+    /** Answers from now on as that helper did. */
+    fun answerAs(built: Built) {
+        knowsTheLists = built >= Built.Lists
+        knowsShuffle = built >= Built.Shuffles
+        knowsPlayNext = built >= Built.Next
+        home = if (built >= Built.Home) Home.Given else Home.Unknown
+        knowsRepeat = built >= Built.Newer
+        commit = if (built >= Built.Newer) COMMIT else null
+        knowsArtists = built >= Built.Artists
+        knowsCovers = built >= Built.Covers
+        knowsStar = built >= Built.Star
+        knowsAdding = built >= Built.Adds
+        knowsUpdates = built >= Built.Updates
+        knowsStations = built >= Built.Stations
+        saysMusicWentOn = built >= Built.OnAlready
+        knowsUpNext = built >= Built.UpNext
+        saysWhatGoesBy = built >= Built.GoesBy
+    }
+
     /** Where a helper that has Up Next takes it from. */
     enum class UpNext {
         /** Music's own list. */
@@ -892,10 +974,15 @@ class StandInHelper(
                 }
                 // The setting and nothing else: what plays goes on. The helper has the request wait its turn
                 // behind a play sequence under way. Here it is set at once, and the sequence goes on.
-                world.shuffle = on
-                log("Music's shuffle was turned ${if (on) "on" else "off"}.")
-                reply(client, id)
-                announceLater()
+                val said = if (on) "on" else "off"
+                if (world.sendShuffle(on)) {
+                    log("Music's shuffle was turned $said.")
+                    done(client, id)
+                } else {
+                    log("Music let a shuffle $said go by, with a station or an album of Apple Music on.")
+                    // It says "off" there, so an "off" is as it was asked for.
+                    if (on == world.saysItShuffles) done(client, id) else wentBy(client, id, "Music leaves its shuffle ${if (on) "off" else "on"}")
+                }
             }
             "repeat" -> {
                 if (!knowsRepeat) {
@@ -913,11 +1000,13 @@ class StandInHelper(
                     return
                 }
                 // The setting and nothing else, as for shuffle: what plays goes on.
-                world.settle()
-                world.repeat = mode
-                log("Music's repeat was set to $mode.")
-                reply(client, id)
-                announceLater()
+                if (world.sendRepeat(mode)) {
+                    log("Music's repeat was set to $mode.")
+                    done(client, id)
+                } else {
+                    log("Music let a repeat of $mode go by.")
+                    if (mode == world.repeat) done(client, id) else wentBy(client, id, "Music leaves its repeat as it is")
+                }
             }
             "favorite" -> {
                 if (!knowsStar) {
@@ -1713,7 +1802,8 @@ class StandInHelper(
                         return@step end(running, World.Refusal("notStreamable", "Apple Music does not stream \"${album.tracks[skips].title}\"."))
                     }
                     // Every play keeps its order: a track is reached by skipping in the album's, which a shuffled Music does not keep.
-                    world.shuffle = false
+                    // The helper goes by what Music says, so a shuffle that is on behind a station stays on.
+                    if (world.saysItShuffles) world.sendShuffle(false)
                     endRepeatOfOne()
                     open(running, album, skips, again = false)
                 }
@@ -1762,9 +1852,7 @@ class StandInHelper(
             }
             return@step
         }
-        val shuffle = world.shuffle
         world.handOver(World.lined(plays))
-        world.shuffle = shuffle
         world.transport("play", null)
         stationOn = id
         announce()
@@ -1783,7 +1871,9 @@ class StandInHelper(
      * what was playing goes on.
      *
      * Music's shuffle is set after that question and before the stop: on for a playlist asked for
-     * `shuffled`, and off for every other choice. With nothing to play it is left as it was.
+     * `shuffled`, and off for every other choice. With nothing to play it is left as it was. Music
+     * may have let it go by with a station on, and then the helper sets it once the playlist has
+     * begun, and begins it again. Here it is set at once, whatever is on: what comes of it is the same.
      *
      * `oneTrack` is true when the choice named a track, which is then the one at `from`. A track
      * Music has no file for is not sent to Music: the failure is the only event, and what was
@@ -1934,6 +2024,21 @@ class StandInHelper(
 
     /** The commands after which Music still reports its old state. A look that comes by itself says nothing meanwhile. */
     private var old = 0
+
+    /** Answers a setting of Music's that is as it was asked for. The state follows. */
+    private fun done(client: Client, id: Int) {
+        reply(client, id)
+        announceLater()
+    }
+
+    /**
+     * Answers a setting that Music let go by. The helper asks Music for a second how it stands,
+     * with every other command waiting behind that, and refuses it in words. Here nothing waits.
+     */
+    private fun wentBy(client: Client, id: Int, words: String) {
+        if (!saysWhatGoesBy) return done(client, id)
+        later(settingWait) { fail(client, id, "playFailed", "$words while ${if (world.song == null) "nothing plays" else "this plays"}.") }
+    }
 
     /** Sends the changed state once [lag] has gone by. */
     private fun announceLater() {
