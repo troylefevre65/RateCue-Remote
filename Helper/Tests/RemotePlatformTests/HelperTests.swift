@@ -1938,6 +1938,33 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.sent.count == sentSoFar)
     }
 
+    @Test func aShuffleThatMusicLetsGoByIsRefusedInWordsAndNothingChanges() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        // Behind a station Music leaves its shuffle off, and gives no error.
+        rig.musicQueue.sync {
+            rig.music.shuffleIsTheLibrarysAlone = true
+            rig.music.startPlaying(FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"]))
+        }
+        let client = try rig.client()
+        defer { client.close() }
+        var refusal: String?
+        do {
+            try client.request(["type": "shuffle", "on": true])
+        } catch let RemoteClient.Failure.refused(code, message, _) {
+            refusal = "\(code): \(message)"
+        }
+        #expect(refusal == "playFailed: Music leaves its shuffle off while this plays.")
+        #expect(rig.sent == ["shuffle on"])
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((state["music"] as? [String: Any])?["shuffle"] as? Bool == false)
+        #expect((state["track"] as? [String: Any])?["title"] as? String == "Naima")
+        // With something of the library on, it is taken again.
+        rig.musicQueue.sync { rig.music.shuffleIsTheLibrarysAlone = false }
+        try client.request(["type": "shuffle", "on": true])
+        #expect(rig.musicQueue.sync { rig.music.shuffle })
+    }
+
     @Test func aPlaylistChosenBehindAStationIsPlayedAsAskedThoughMusicSaidOtherwise() throws {
         let rig = try Rig()
         defer { rig.stop() }

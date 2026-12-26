@@ -154,11 +154,21 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var saysItsShuffle = true
     /// True for a Music that lets every setting of its shuffle go by.
     public var keepsItsShuffle = false
+    /// The same for its repeat.
+    public var keepsItsRepeat = false
+    /// How long after a setting Music goes on saying the one before it, in seconds.
+    public var saysASettingAfter = 0.0
+    /// The setting before the last one, and when that was sent.
+    private var shuffleBefore: (on: Bool, until: Double)?
     /// True while what is on, or was on before the stop, is a station or an album of Apple Music.
     private var isOnTheCatalog = false
     /// Whether what is on is played shuffled.
     private var playsShuffled: Bool { shuffle && !(shuffleIsTheLibrarysAlone && isOnTheCatalog) }
-    private var shuffleSaid: Bool? { saysItsShuffle ? playsShuffled : nil }
+    private var shuffleSaid: Bool? {
+        guard saysItsShuffle else { return nil }
+        if let shuffleBefore, clock < shuffleBefore.until { return shuffleBefore.on }
+        return playsShuffled
+    }
     /// Music's repeat. With it at one, a track that ends begins again.
     public var repeats = SongRepeat.off
     /// False for a Mac that has not let the helper use Music's window.
@@ -402,12 +412,13 @@ public final class FakeMusic: MusicControlling, Pacing {
     public func setShuffle(_ on: Bool) throws {
         try note(on ? "shuffle on" : "shuffle off")
         guard !keepsItsShuffle, !(shuffleIsTheLibrarysAlone && isOnTheCatalog) else { return }
+        shuffleBefore = (shuffle, clock + saysASettingAfter)
         shuffle = on
     }
 
     public func setRepeat(_ mode: SongRepeat) throws {
         try note("repeat \(mode.rawValue)")
-        repeats = mode
+        if !keepsItsRepeat { repeats = mode }
     }
 
     /// The tracks this listener has marked as favourites, by their database identifiers.
