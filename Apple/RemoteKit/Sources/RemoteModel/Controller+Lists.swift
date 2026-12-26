@@ -49,6 +49,17 @@ public final class OpenList {
     /// Where each letter begins in the list. Empty for a list that has none.
     public var letters: [Letter] { watch.letters }
 
+    /// The letter the list stands at, by its place among `letters`, for whoever has them read out. It is the one last gone to for as
+    /// long as its first line is in sight or on its way, which near the list's end is not at the top. Else it is the one that the
+    /// first line in sight is under.
+    public func letterInSight(gone: Int? = nil) -> Int {
+        if let gone, letters.indices.contains(gone) {
+            let first = letters[gone].offset
+            if sight.contains(first) || asking && !watch.has(first) { return gone }
+        }
+        return letters.lastIndex { $0.offset <= sight.min() ?? 0 } ?? 0
+    }
+
     /// Where the listener is: at the line in sight that has not come and is nearest to the one that came into sight last,
     /// or at that one.
     fileprivate var place: Int { sight.filter { !watch.has($0) }.min { abs($0 - latest) < abs($1 - latest) } ?? latest }

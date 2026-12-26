@@ -25,6 +25,20 @@ public enum Says {
         }
     }
 
+    /// What plays, as it is read out: the track's names, or why there is no track.
+    public static func playing(_ state: RemoteState) -> String {
+        if let why = noTrack(state) { return why }
+        return state.track.map { [named($0), under($0)].filter { !$0.isEmpty }.joined(separator: ", ") } ?? ""
+    }
+
+    /// Where a track is, for whoever has the screen read out: `1 minute 38 seconds of 5 minutes 28 seconds`. With no position it is
+    /// how long the track is, which is what the screen shows then.
+    public static func position(_ at: Double?, of duration: Double?) -> String {
+        let whole = duration.flatMap { $0 > 0 ? FormatWords.timeSaid($0) : nil }
+        guard let at else { return whole.map { "\($0) long" } ?? "" }
+        return FormatWords.timeSaid(at) + (whole.map { " of \($0)" } ?? "")
+    }
+
     /// Why there is no track to show, when there is none. Nil when there is a track.
     public static func noTrack(_ state: RemoteState) -> String? {
         if !state.music.running { return "Music is not open on the Mac." }
@@ -246,7 +260,7 @@ public enum Says {
     /// What the place for results says before anything is searched for.
     public static func toSearch(_ scope: SearchScope) -> String {
         switch scope {
-        case .catalog: "Search Apple Music for songs or albums."
+        case .catalog: "Search for songs, albums or artists."
         case .library: "Search the library on the Mac for artists, albums or songs."
         }
     }
@@ -278,6 +292,18 @@ public enum Says {
         case .catalog: "No \(kind.rawValue) were found in Apple Music for \"\(text)\"."
         case .library: everyKind ? "Nothing was found in the library for \"\(text)\"." : "No songs were found in the library for \"\(text)\"."
         }
+    }
+
+    /// How much a search found, for whoever has the screen read out: `5 songs`, and of the library `1 artist, 2 albums, 6 songs`, in
+    /// the order of its groups on the screen. Empty when nothing was found, for which the screen has words of its own.
+    public static func searchFound(_ query: SearchWatch.Query, lines: Int, artists: Int = 0, albums: Int = 0) -> String {
+        let counts: [(LibraryList, Int)] = switch (query.scope, query.kind) {
+        case (.library, _): [(.artists, artists), (.albums, albums), (.songs, lines)]
+        case (_, .songs): [(.songs, lines)]
+        case (_, .albums): [(.albums, lines)]
+        case (_, .artists): [(.artists, lines)]
+        }
+        return counts.filter { $0.1 > 0 }.map { listed($0.0, $0.1) }.joined(separator: ", ")
     }
 
     /// A request with no answer, where the screen has no result to show for it.
@@ -439,6 +465,9 @@ public enum Says {
     public static func beside(_ entry: Entry) -> String {
         entry.kind == .song ? entry.duration.map(FormatWords.time) ?? "" : entry.trackCount.map(tracks) ?? ""
     }
+
+    /// The same as it is read out.
+    public static func besideSaid(_ entry: Entry) -> String { entry.kind == .song ? entry.duration.map(FormatWords.timeSaid) ?? "" : beside(entry) }
 
     public static let notStreamed = "Apple Music does not stream it."
     public static let emptyPlaylist = "It has no tracks to play."

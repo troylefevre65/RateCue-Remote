@@ -133,6 +133,12 @@ extension Controller {
     /// What was found there, and what is said of it.
     public var finding: Finding { finding(in: scope) }
 
+    /// How much was found, for whoever has the screen read out. Empty when it was nothing, which is said in words of its own.
+    public var foundSaid: String {
+        let found = finding
+        return found.query.map { Says.searchFound($0, lines: found.lines?.count ?? 0, artists: found.artists?.count ?? 0, albums: found.albums?.count ?? 0) } ?? ""
+    }
+
     private func change(_ scope: SearchScope, _ change: (inout Finding) -> Void) { change(&findings[scope, default: Finding()]) }
 
     /// True while a search in the list in front is on its way, or waits to be sent.

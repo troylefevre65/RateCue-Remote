@@ -294,7 +294,8 @@ struct Accessories: View {
             function(on ? "star.fill" : "star", on ? Look.accent : Look.dim, asked ? "Asking Music…" : on ? "Favorite" : "Not a favorite") { controller.favorite(!on) }
                 // The helper is told which track by the name of its picture, so one with no such name cannot be marked.
                 .closed(!controller.canAct || track?.artwork == nil, waits: asked)
-                .accessibilityLabel(on ? "A favorite in Music. A tap takes the star off." : "Not a favorite. A tap marks the track as one in Music.")
+                .accessibilityLabel(on ? "A favorite in Music" : "Not a favorite")
+                .accessibilityHint(on ? "Takes the star off." : "Marks the track as a favorite in Music.")
         } else {
             words("The helper on the Mac did not say whether this track is a favorite.")
         }

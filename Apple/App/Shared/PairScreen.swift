@@ -17,6 +17,9 @@ struct PairScreen: View {
     @State private var cameraAway: String?
     private let link: String?
 
+    /// What is on show, and why it is again.
+    private struct Step: Equatable { let stage: PairingFlow.Stage, said: String? }
+
     init(controller: Controller, opened link: String? = nil) {
         self.link = link
         _flow = StateObject(wrappedValue: PairingFlow(controller, name: UIDevice.current.name))
@@ -28,10 +31,10 @@ struct PairScreen: View {
                 switch flow.stage {
                 case .choosing: choosing
                 case .scanning: scanning
-                case .working: message { ProgressView("Pairing…") }
+                case .working: message { ProgressView(Self.working) }
                 case let .asking(link): asking(link)
                 case let .comparing(number): comparing(number)
-                case .done: message { Label("Paired", systemImage: "checkmark.circle.fill").font(.title2).foregroundColor(Look.confirmed) }
+                case .done: message { Label(Self.done, systemImage: "checkmark.circle.fill").font(.title2).foregroundColor(Look.confirmed) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,7 +44,7 @@ struct PairScreen: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .navigationViewStyle(.stack)
-        .saysAloud(flow.said)
+        .onChange(of: Step(stage: flow.stage, said: flow.said)) { [was = flow.stage] in $0.stage == was ? Aloud.say($0.said) : tell($0) }
         .onAppear { if let link { flow.opened(link) } }
         .onDisappear { flow.cancel() }
         .onChange(of: flow.stage) {
@@ -52,6 +55,21 @@ struct PairScreen: View {
         // A pairing left half made is not finished behind the listener's back.
         .onChange(of: phase) { if $0 == .background { flow.hidden() } }
     }
+
+    /// Has VoiceOver say what has come. What was tapped went with what was there before.
+    private func tell(_ step: Step) {
+        switch step.stage {
+        case .choosing: Aloud.begin(step.said)
+        case .scanning: Aloud.begin(Self.point)
+        case .working: Aloud.begin(Self.working)
+        case .asking: Aloud.begin(Self.ask)
+        case let .comparing(number): Aloud.begin(Spoken.parts(Self.compare, PairingFlow.compare, Spoken.digits(number)))
+        case .done: Aloud.begin(Self.done)
+        }
+    }
+
+    private static let point = "Point the camera at the QR code on the Mac.", working = "Pairing…", ask = "Pair with this helper?"
+    private static let compare = "Compare the check number", done = "Paired"
 
     private var choosing: some View {
         ScrollViewReader { reader in
@@ -136,7 +154,7 @@ struct PairScreen: View {
         VStack(spacing: 16) {
             ScannerView(read: { flow.scanned($0) }, failed: { flow.cannotScan() }, away: { cameraAway = $0 })
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            Text(said ?? "Point the camera at the QR code on the Mac.").foregroundColor(said == nil ? Look.dim : Look.warning).multilineTextAlignment(.center)
+            Text(said ?? Self.point).foregroundColor(said == nil ? Look.dim : Look.warning).multilineTextAlignment(.center)
             Button("Stop scanning") { flow.stopScanning() }.buttonStyle(RemoteButton())
         }
         .padding(16)
@@ -147,7 +165,7 @@ struct PairScreen: View {
 
     private func asking(_ link: PairingLink) -> some View {
         message {
-            Text("Pair with this helper?").font(.title2.bold()).foregroundColor(Look.text)
+            Text(Self.ask).font(.title2.bold()).foregroundColor(Look.text).accessibilityAddTraits(.isHeader)
             Text("A pairing link was opened. It names the helper at \(link.host), port \(String(link.port)). \(PairingFlow.confirmLink)").foregroundColor(Look.dim).multilineTextAlignment(.center)
             Button("Pair") { flow.pairWithLink() }.buttonStyle(RemoteButton(main: true))
             Button("Cancel") { flow.cancel() }.buttonStyle(RemoteButton())
@@ -156,7 +174,7 @@ struct PairScreen: View {
 
     private func comparing(_ number: String) -> some View {
         message {
-            Text("Compare the check number").font(.title2.bold()).foregroundColor(Look.text)
+            Text(Self.compare).font(.title2.bold()).foregroundColor(Look.text).accessibilityAddTraits(.isHeader)
             Text(PairingFlow.compare).foregroundColor(Look.dim).multilineTextAlignment(.center)
             Text(number).font(.system(size: Measure.mark.map { $0 * 2 } ?? 52, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(Look.accent)
                 .accessibilityLabel(Spoken.digits(number))

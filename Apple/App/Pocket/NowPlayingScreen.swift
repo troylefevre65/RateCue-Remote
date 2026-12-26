@@ -156,13 +156,19 @@ struct NowPlayingScreen: View {
                 .offset(x: swept)
                 .opacity(1 - min(Double(abs(swept)) / 400, 0.6))
                 .contentShape(Rectangle())
-                .onTapGesture { if track != nil { withAnimation(.easeInOut(duration: 0.16)) { accessories.toggle() } } }
+                .onTapGesture { if track != nil { turnAccessories() } }
                 .gesture(sweep)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint(accessories ? "A tap brings the controls back." : "A tap shows the star and Add to playlist in place of the controls.")
+                .accessibilityHint(accessories ? "Brings the controls back." : "Shows the star and Add to playlist in place of the controls.")
                 .accessibilityHidden(track == nil)
                 .transition(.opacity)
         }
+    }
+
+    /// The picture that was tapped is as it was. What came in another place is said.
+    private func turnAccessories() {
+        withAnimation(.easeInOut(duration: 0.16)) { accessories.toggle() }
+        Aloud.say(accessories ? "The star and Add to playlist are shown." : "The controls are back.")
     }
 
     /// A quick sweep across the picture goes to the next track, or to the one before. A slow drag, and one up or down, asks
@@ -229,6 +235,7 @@ struct NowPlayingScreen: View {
         // They are the largest letters here. With the very largest, two names of two lines each would leave the picture nothing.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     /// The track that comes after this one. A tap opens the list of what is queued, in the picture's place.
@@ -239,6 +246,7 @@ struct NowPlayingScreen: View {
                 // With the picture gone there is nothing to tap for the controls, so they come back.
                 if upNext { accessories = false }
             }
+            Aloud.say(upNext ? UpNextView.opened : UpNextView.closed)
         } label: {
             HStack(spacing: 6) {
                 Text("Up Next:").foregroundColor(Look.dim)
@@ -251,7 +259,8 @@ struct NowPlayingScreen: View {
         }
         .lineStyle()
         .barSize()
-        .accessibilityLabel("Up Next: \(controller.comes). \(listed ? "A tap puts the list away." : "A tap shows what comes after this track.")")
+        .accessibilityLabel("Up Next: \(controller.comes)")
+        .accessibilityHint(listed ? "Puts the list away." : "Shows what comes after this track.")
     }
 }
 
@@ -359,7 +368,7 @@ struct PositionBar: View {
             // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
             .accessibilityElement()
             .accessibilityLabel("Position in the track")
-            .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
+            .accessibilityValue(Says.position(controller.position, of: duration))
             .accessibilityAdjustableAction { controller.move(by: $0 == .increment ? 15 : -15) }
         }
     }

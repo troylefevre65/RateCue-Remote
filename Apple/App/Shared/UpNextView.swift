@@ -8,6 +8,11 @@ struct UpNextView: View {
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
+    /// True from when there are digits to type at the Mac until the list has come, or something is asked of the listener again.
+    @State private var typing = false
+
+    static let opened = "Up Next is open.", closed = "Up Next is closed."
+
     var body: some View {
         GeometryReader { room in
             ScrollView {
@@ -19,6 +24,13 @@ struct UpNextView: View {
             }
         }
         .saysAloud(controller.upNextInstead.map { Spoken.parts($0.words, $0.digits.map(Spoken.digits), $0.after) })
+        // Once the digits are typed at the Mac the list comes in their place, and there are no words for that.
+        .onChange(of: controller.upNextInstead?.digits) { if $0 != nil { typing = true } }
+        .onChange(of: controller.upNextInstead?.offer) { if $0 != nil { typing = false } }
+        .onChange(of: controller.upNextInstead == nil) { listed in
+            if listed, typing { Aloud.say(Self.opened) }
+            if listed { typing = false }
+        }
         .onAppear { controller.upNextOpened() }
         .onDisappear { controller.upNextPutAway() }
     }
@@ -57,7 +69,7 @@ struct UpNextView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Spoken.parts(Says.named(line), Says.under(line), length))
+            .accessibilityLabel(Spoken.parts(Says.named(line), Says.under(line), line.duration.map(FormatWords.timeSaid)))
             #if os(tvOS)
             .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(Look.text.opacity(focused ? 0.16 : 0)))
             .focusable()

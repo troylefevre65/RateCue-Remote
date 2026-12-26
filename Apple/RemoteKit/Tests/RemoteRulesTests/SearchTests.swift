@@ -203,7 +203,7 @@ import Testing
         #expect(Says.nothingFound("zzz", .library, .songs) == "No songs were found in the library for \"zzz\".")
         // A helper that searched the library for artists and albums too found none of the three.
         #expect(Says.nothingFound("zzz", .library, .songs, everyKind: true) == "Nothing was found in the library for \"zzz\".")
-        #expect(Says.toSearch(.catalog) == "Search Apple Music for songs or albums.")
+        #expect(Says.toSearch(.catalog) == "Search for songs, albums or artists.")
         #expect(Says.toSearch(.library) == "Search the library on the Mac for artists, albums or songs.")
         func limited(_ seconds: Int?) -> RemoteError {
             RemoteError(code: Errors.searchLimited, message: "Too many searches in a short time.", retryAfter: seconds)

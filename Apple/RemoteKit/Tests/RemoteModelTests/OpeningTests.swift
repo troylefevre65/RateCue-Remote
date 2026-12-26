@@ -208,6 +208,34 @@ import Testing
         #expect(list.total == 1_000)
     }
 
+    /// For whoever has the letters read out.
+    @Test func aListStandsAtTheLetterOfItsFirstLineInSight() {
+        remote.connect()
+        let list = controller.open(.songs)
+        controller.shown(list)
+        #expect(list.letterInSight() == 0, "Nothing has come.")
+        remote.answer("library", page(0, of: 1_000, letters: [["letter": "A", "offset": 0], ["letter": "M", "offset": 480], ["letter": "Z", "offset": 995]]))
+        for place in 0..<12 { controller.sees(list, place) }
+        #expect(list.letterInSight() == 0)
+        // M was gone to. Its lines are not there yet, and it stands at M all the same.
+        for place in 0..<12 { controller.loses(list, place) }
+        for place in 480..<492 { controller.sees(list, place) }
+        #expect(list.asking && list.letterInSight(gone: 1) == 1)
+        remote.answer("library", page(450, of: 1_000))
+        #expect(list.letterInSight(gone: 1) == 1)
+        // On from there by hand, and back over M.
+        for place in 470..<480 { controller.sees(list, place) }
+        #expect(list.letterInSight() == 0)
+        #expect(list.letterInSight(gone: 1) == 1, "The first line of M is still in sight.")
+        for place in 480..<492 { controller.loses(list, place) }
+        #expect(list.letterInSight(gone: 1) == 0)
+        // The last letter's lines are too few to bring it to the top.
+        for place in 470..<480 { controller.loses(list, place) }
+        for place in 988..<1_000 { controller.sees(list, place) }
+        #expect(list.letterInSight() == 1)
+        #expect(list.letterInSight(gone: 2) == 2)
+    }
+
     @Test func aListenerWhoWentOnWhileAPageWasOnItsWayHasTheLinesWhereTheyAre() {
         remote.connect()
         let list = controller.open(.songs)

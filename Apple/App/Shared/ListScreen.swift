@@ -56,7 +56,11 @@ struct ListScreen: View {
                 #else
                 whole
                     .overlay(alignment: .trailing) {
-                        if !letters.isEmpty { LetterStrip(letters: letters) { reader.scrollTo($0.offset, anchor: .top) }.padding(.bottom, foot) }
+                        if !letters.isEmpty {
+                            LetterStrip(letters: letters, stands: list.letterInSight) { reader.scrollTo($0.offset, anchor: .top) }.padding(.bottom, foot)
+                                // Before the lines, and not after the last of them.
+                                .accessibilitySortPriority(1)
+                        }
                     }
                     .refreshable { controller.afresh(list) }
                 #endif
@@ -147,6 +151,7 @@ struct ListScreen: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             .onAppear { headInSight = true }
             .onDisappear { headInSight = false }
         }
@@ -198,19 +203,52 @@ struct ListScreen: View {
     }
 }
 
+extension Letter {
+    /// As it is read out. The helper's mark for every line that begins with none from A to Z has a name.
+    fileprivate var said: String { letter == "#" ? "Numbers and others" : letter }
+}
+
 #if os(iOS)
 /// The letters of a list down its right edge. A finger on one, or drawn along the edge, brings the list to the first
 /// line under that letter. Where the edge is too short for every letter, some are written and the ones between are dots,
-/// each with its share of the edge to be touched.
+/// each with its share of the edge to be touched. To VoiceOver it is one thing, to be stepped up and down from the letter the
+/// list stands at.
 struct LetterStrip: View {
     let letters: [Letter]
+    /// Gives the letter the list stands at, by its place among them. It is asked with the one last gone to.
+    let stands: (Int?) -> Int
     let go: (Letter) -> Void
     /// The letter a finger is on. The system may take the finger's gesture away, and the next touch begins anew all the same.
     @GestureState private var touched: Int?
-    /// The letter VoiceOver has brought the list to.
-    @State private var spoken: Int?
+    /// The letter last gone to, and when.
+    @State private var gone: (place: Int, at: Date)?
 
     var body: some View {
+        // Drawn anew for whoever has it read out. The list moves on by itself then, and tells nobody.
+        TimelineView(.animation(minimumInterval: 1, paused: !Aloud.isHeard)) { _ in
+            edge
+                .accessibilityElement()
+                .accessibilityLabel("Go to letter")
+                .accessibilityValue(letters.indices.contains(now) ? letters[now].said : "")
+                .accessibilityAdjustableAction { step(to: now + ($0 == .increment ? 1 : -1)) }
+        }
+        .frame(width: 22)
+        .onChange(of: letters) { _ in gone = nil }
+    }
+
+    /// The letter the list stands at. It takes a moment to come to the one it was sent to.
+    private var now: Int {
+        if let gone, Date().timeIntervalSince(gone.at) < 2 { return gone.place }
+        return stands(gone?.place)
+    }
+
+    private func step(to place: Int) {
+        guard letters.indices.contains(place) else { return }
+        gone = (place, Date())
+        go(letters[place])
+    }
+
+    private var edge: some View {
         GeometryReader { room in
             let shown = written(in: room.size.height)
             VStack(spacing: 0) {
@@ -230,17 +268,7 @@ struct LetterStrip: View {
             // The list may have come anew under the finger, with fewer letters.
             guard let place, letters.indices.contains(place) else { return }
             UISelectionFeedbackGenerator().selectionChanged()
-            go(letters[place])
-        }
-        .onChange(of: letters) { _ in spoken = nil }
-        .accessibilityElement()
-        .accessibilityLabel("Letters, \(letters[0].letter) to \(letters[letters.count - 1].letter)")
-        .accessibilityValue(spoken.flatMap { letters.indices.contains($0) ? letters[$0].letter : nil } ?? "")
-        .accessibilityAdjustableAction { direction in
-            let next = spoken.map { $0 + (direction == .increment ? 1 : -1) } ?? 0
-            guard letters.indices.contains(next) else { return }
-            spoken = next
-            go(letters[next])
+            step(to: place)
         }
     }
 
@@ -268,7 +296,7 @@ struct LetterColumn: View {
             ForEach(Array(letters.enumerated()), id: \.offset) { _, letter in
                 Button { go(letter) } label: { Text(letter.letter) }
                     .buttonStyle(Mark())
-                    .accessibilityLabel(letter.letter == "#" ? "Digits and signs" : letter.letter)
+                    .accessibilityLabel(letter.said)
             }
         }
         .frame(maxHeight: .infinity)

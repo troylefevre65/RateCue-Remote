@@ -200,23 +200,54 @@ extension View {
     }
 }
 
-extension View {
-    /// Has VoiceOver say words that came by themselves, once it is done with what it is saying. Whoever cannot see them would come
-    /// upon them by chance.
-    func saysAloud(_ words: String?) -> some View {
-        onChange(of: words) { words in
-            guard let words, !words.isEmpty, UIAccessibility.isVoiceOverRunning else { return }
-            let said = NSAttributedString(string: words, attributes: [.accessibilitySpeechQueueAnnouncement: true])
-            UIAccessibility.post(notification: .announcement, argument: said)
-        }
+/// What VoiceOver is told besides the words on the screen.
+enum Aloud {
+    static var isHeard: Bool { UIAccessibility.isVoiceOverRunning }
+
+    /// Has it say words once it is done with what it is saying. They are for what the screen shows without any, or shows in another
+    /// place than under the finger. With `atOnce` they cut off what is being said, as what came of one step does with the one before.
+    static func say(_ words: String?, atOnce: Bool = false) {
+        guard let words, !words.isEmpty, isHeard else { return }
+        let said = NSAttributedString(string: words, attributes: [.accessibilitySpeechQueueAnnouncement: !atOnce])
+        UIAccessibility.post(notification: .announcement, argument: said)
     }
 
-    /// What the helper would not do or has done, what is becoming of a choice, and that a search found nothing. The app says these on
-    /// any of its screens.
-    func saysWhatCame(_ controller: Controller) -> some View {
-        saysAloud(controller.said)
+    /// Has it begin at the top of what has come, and then say what that is. What it was on has gone from under it. The words wait a
+    /// moment, since going to the top cuts off what is being said, and they are left out once something else has come.
+    static func begin(_ words: String? = nil) {
+        waiting?.cancel()
+        waiting = nil
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+        guard let words, isHeard else { return }
+        let next = DispatchWorkItem { say(words) }
+        waiting = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: next)
+    }
+
+    private static var waiting: DispatchWorkItem?
+}
+
+extension View {
+    /// Has VoiceOver say words that came by themselves. Whoever cannot see them would come upon them by chance.
+    func saysAloud(_ words: String?) -> some View { onChange(of: words) { Aloud.say($0) } }
+
+    /// What the app says on any of its screens: what the helper would not do or has done, what is becoming of a choice, what a search
+    /// found, the track that begins, and the connection where something is amiss with it.
+    func saysWhatCame(_ controller: Controller) -> some View { modifier(WhatCame(controller: controller)) }
+}
+
+private struct WhatCame: ViewModifier {
+    @ObservedObject var controller: Controller
+    @State private var news = News()
+
+    func body(content: Content) -> some View {
+        content
+            .saysAloud(controller.said)
             .saysAloud(controller.progress.map { "\($0.title): \($0.words)" })
             .saysAloud(controller.finding.said)
+            .onChange(of: controller.finding.query) { if $0 != nil { Aloud.say(controller.foundSaid) } }
+            .onChange(of: controller.state.map(Says.playing)) { _ in Aloud.say(news.plays(controller.state, chosen: controller.progress?.title)) }
+            .onChange(of: controller.linkSaid) { Aloud.say(news.link(controller.link, $0)) }
     }
 }
 

@@ -89,6 +89,7 @@ struct AlbumScreen: View {
                 if let count { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
             }
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }
         .onAppear { headInSight = true }

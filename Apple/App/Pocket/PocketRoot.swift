@@ -100,8 +100,8 @@ struct RootView: View {
     private func turn(to playing: Bool) {
         Keyboard.hide()
         withAnimation(.easeOut(duration: 0.24)) { self.playing = playing }
-        // VoiceOver begins at the top of what has come. What it was on has gone from under it.
-        UIAccessibility.post(notification: .screenChanged, argument: nil)
+        // The library's screens have their names at their top. Now Playing has none on it.
+        Aloud.begin(playing ? "Now Playing" : nil)
     }
 
     /// The panel the library is on beside Now Playing: what is moved under its round corners is cut off by them. With the
@@ -256,7 +256,8 @@ struct PlayBar: View {
                 .lineStyle()
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(Spoken.parts(beside ? nil : "To Now Playing", title, words.text))
+                .accessibilityLabel(Spoken.parts(title, words.text))
+                .accessibilityHint(beside ? "" : "Goes to Now Playing.")
                 if progress == nil, track != nil, controller.canAct {
                     let playing = controller.isPlaying
                     mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }

@@ -167,6 +167,7 @@ struct TelevisionPlaying: View {
                 if !Says.under(track).isEmpty { Text(Says.under(track)).foregroundColor(Look.dim).lineLimit(2) }
             }
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -189,8 +190,8 @@ struct TelevisionPlaying: View {
                 mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play", at: .play) { controller.transport(playing ? .pause : .play) }
                 mark("forward.fill", "Next track") { controller.transport(.next) }
                 // There is no finger to draw along the position here, so it is moved by fifteen seconds.
-                mark("gobackward.15", "Fifteen seconds back") { controller.move(by: -15) }.closed(controller.position == nil)
-                mark("goforward.15", "Fifteen seconds on") { controller.move(by: 15) }.closed(controller.position == nil)
+                mark("gobackward.15", "Fifteen seconds back") { move(by: -15) }.closed(controller.position == nil)
+                mark("goforward.15", "Fifteen seconds on") { move(by: 15) }.closed(controller.position == nil)
             }
             .closed(!controller.canAct)
             HStack(spacing: 26) {
@@ -199,7 +200,10 @@ struct TelevisionPlaying: View {
                 if track != nil {
                     mark("star.circle", accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist", on: accessories) { accessories.toggle() }
                     if controller.upNextKnown {
-                        Button { upNext.toggle() } label: {
+                        Button {
+                            upNext.toggle()
+                            Aloud.say(upNext ? UpNextView.opened : UpNextView.closed)
+                        } label: {
                             HStack(spacing: 14) {
                                 Image(systemName: "list.bullet")
                                 Text("Up Next: \(controller.comes)").font(.callout).lineLimit(1)
@@ -214,6 +218,12 @@ struct TelevisionPlaying: View {
             if accessories, track != nil { Accessories(questions: $questions) }
         }
         .focusSection()
+    }
+
+    /// The time it has come to is said: the focus stays on the mark, and does not come to the position.
+    private func move(by seconds: Double) {
+        controller.move(by: seconds)
+        Aloud.say(controller.position.map(FormatWords.timeSaid), atOnce: true)
     }
 
     private func mark(_ name: String, _ spoken: String, on: Bool = false, at place: Place? = nil, _ act: @escaping () -> Void) -> some View {
@@ -249,7 +259,7 @@ private struct TelevisionPosition: View {
             // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
             .accessibilityElement()
             .accessibilityLabel("Position in the track")
-            .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
+            .accessibilityValue(Says.position(controller.position, of: duration))
         }
     }
 }

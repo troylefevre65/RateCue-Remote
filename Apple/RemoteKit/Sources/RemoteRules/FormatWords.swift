@@ -47,6 +47,14 @@ public enum FormatWords {
         return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
     }
 
+    /// The same as it is said: `5 minutes 28 seconds`, or `1 hour 2 minutes 7 seconds`. Digits with a colon between them are read
+    /// out as a time of the day.
+    public static func timeSaid(_ seconds: Double) -> String {
+        let whole = seconds.isFinite && seconds > 0 ? Int(min(seconds, 1e9)) : 0
+        let parts = [(whole / 3_600, "hour"), (whole % 3_600 / 60, "minute"), (whole % 60, "second")].filter { $0.0 > 0 }
+        return (parts.isEmpty ? [(0, "second")] : parts).map { $0.0 == 1 ? "1 \($0.1)" : "\($0.0) \($0.1)s" }.joined(separator: " ")
+    }
+
     /// The time left in a track, with a minus before it, or the track's length where it is not known how far the track is.
     /// The time gone and the time left are of whole seconds, so that the two on show add up to the length. Empty for a
     /// track with no length.

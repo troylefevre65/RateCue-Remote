@@ -178,7 +178,7 @@ import Testing
         // It is no failure, and nothing to tap: the list is for searching, as it was.
         #expect(watch.said == nil)
         #expect(!watch.failed)
-        #expect(HomeWatch.noHome(watch.why) == "Search Apple Music for songs or albums. Home is not here: the helper on the Mac does not have it yet.")
+        #expect(HomeWatch.noHome(watch.why) == "Search for songs, albums or artists. Home is not here: the helper on the Mac does not have it yet.")
 
         clock.pass(10 * HomeWatch.keptFor)
         watch.wanted()
@@ -189,7 +189,7 @@ import Testing
         #expect(!watch.older)
         watch.wanted()
         #expect(sent.count == 2)
-        #expect(HomeWatch.noHome(watch.why) == "Search Apple Music for songs or albums.")
+        #expect(HomeWatch.noHome(watch.why) == "Search for songs, albums or artists.")
     }
 
     @Test func aHomeThatAppleMusicDidNotGiveIsSaidAfterTheWordsForSearchingAndWhatWasShownIsPutAway() throws {
@@ -200,7 +200,7 @@ import Testing
         let words = "Apple Music did not answer."
         #expect(watch.answered(sent[1], refused(Errors.homeUnavailable, words)))
         // Searching needs no Home, and searching is what the list is for. So the words for it come first, and this is no warning.
-        #expect(watch.said == "Search Apple Music for songs or albums. \(words)")
+        #expect(watch.said == "Search for songs, albums or artists. \(words)")
         #expect(!watch.failed)
         #expect(watch.unavailable)
         #expect(!watch.older)
@@ -220,7 +220,7 @@ import Testing
 
     @Test func aHomeThatCannotBeGivenIsAskedAgainEachTimeHomeIsInFrontWithTheWordsLeftInSight() throws {
         let words = "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac."
-        let shown = "Search Apple Music for songs or albums. \(words)"
+        let shown = "Search for songs, albums or artists. \(words)"
         watch.wanted()
         #expect(watch.answered(sent[0], refused(Errors.homeUnavailable, words)))
         #expect(watch.said == shown)
@@ -249,7 +249,7 @@ import Testing
 
     @Test func aHomeThatIsNotTurnedOnAtTheMacIsSaidQuietlyAndAskedForEachTimeItIsInFront() throws {
         let words = "Apple Music's Home is off at the Mac. The helper's setup turns it on there."
-        let shown = "Search Apple Music for songs or albums. \(words)"
+        let shown = "Search for songs, albums or artists. \(words)"
         watch.wanted()
         #expect(watch.answered(sent[0], refused(Errors.homeNotAllowed, words)))
         // It is how every helper begins, and no fault. The list is for searching, and the words say how Home is turned on.
@@ -285,7 +285,7 @@ import Testing
         #expect(watch.listing == nil)
         #expect(watch.notAllowed)
         #expect(!watch.failed)
-        #expect(watch.said == "Search Apple Music for songs or albums. \(leave)")
+        #expect(watch.said == "Search for songs, albums or artists. \(leave)")
 
         // With the connection gone, the line at the top of the screen says so, and this says nothing.
         watch.wanted()
@@ -296,7 +296,7 @@ import Testing
         // What one helper said of its Home is not said of another's.
         watch.wanted()
         #expect(watch.answered(sent[5], refused(Errors.homeNotAllowed, "")))
-        #expect(watch.said == "Search Apple Music for songs or albums.")
+        #expect(watch.said == "Search for songs, albums or artists.")
         watch.forget()
         #expect(!watch.notAllowed)
         #expect(watch.said == nil)
@@ -374,7 +374,7 @@ import Testing
         clock.pass(HomeWatch.keptFor)
         watch.wanted()
         #expect(watch.answered(sent[2], try done(#"{"id":5,"ok":true,"home":{"sections":[],"note":"\#(words)"}}"#)))
-        #expect(watch.said == "Search Apple Music for songs or albums. \(words)")
+        #expect(watch.said == "Search for songs, albums or artists. \(words)")
         #expect(watch.why == words)
         // A note that is not words is no note.
         #expect(try #require(try reply(#"{"id":6,"ok":true,"home":{"sections":[],"note":7}}"#).home).note == nil)
@@ -393,7 +393,7 @@ import Testing
         watch.wanted()
         #expect(watch.answered(sent[0], try done(Self.emptyHome)))
         // The helper gives the lines it plays, so a Home of playlists and stations comes with nothing in it.
-        #expect(watch.said == "Search Apple Music for songs or albums. Apple Music's Home has nothing that the helper plays.")
+        #expect(watch.said == "Search for songs, albums or artists. Apple Music's Home has nothing that the helper plays.")
         #expect(!watch.failed)
         #expect(!watch.notAllowed)
         #expect(watch.listing?.lines == 0)

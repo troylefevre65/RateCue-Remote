@@ -506,6 +506,26 @@ import Testing
         #expect(controller.searchSaid == nil)
     }
 
+    /// For whoever has the screen read out.
+    @Test func howMuchWasFoundIsSaid() {
+        begin()
+        #expect(controller.foundSaid == "")
+        controller.submitted("made")
+        #expect(controller.foundSaid == "")
+        remote.answer("search", results("First Song", "Second Song"))
+        #expect(controller.foundSaid == "2 songs")
+        controller.go(to: .library)
+        #expect(controller.foundSaid == "", "The library has not answered.")
+        for kind in ["albums", "artists", "songs"] { remote.answer("search", results("One"), to: ["scope": "library", "kind": .text(kind)]) }
+        #expect(controller.foundSaid == "1 artist, 1 album, 1 song")
+        controller.submitted("nothing")
+        for kind in ["albums", "artists", "songs"] { remote.answer("search", results(), to: ["scope": "library", "kind": .text(kind)]) }
+        #expect(controller.foundSaid == "" && controller.searchSaid != nil, "That has words of its own.")
+        controller.go(to: .appleMusic)
+        controller.typed("")
+        #expect(controller.foundSaid == "")
+    }
+
     @Test func behindNowPlayingNothingIsSearchedForOnTheNextConnection() {
         begin()
         controller.submitted("made")

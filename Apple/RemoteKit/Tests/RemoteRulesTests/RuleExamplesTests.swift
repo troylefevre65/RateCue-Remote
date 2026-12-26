@@ -105,7 +105,8 @@ import Testing
             "upNext": { words(FormatWords.upNext(try #require(try state($0).next))) },
             "device": { words(FormatWords.device(try #require(try state($0).device))) },
             "spoken": { words(FormatWords.spoken(try state($0).format)) },
-            "time": { words(FormatWords.time(try #require($0.number("seconds")))) }
+            "time": { words(FormatWords.time(try #require($0.number("seconds")))) },
+            "timeSaid": { words(FormatWords.timeSaid(try #require($0.number("seconds")))) }
         ])
     }
 
@@ -117,6 +118,7 @@ import Testing
         [
             "link": { words(Says.link(try link($0), helper: $0.text("helper"))) },
             "noTrack": { words(Says.noTrack(try state($0))) },
+            "position": { words(Says.position($0.number("at"), of: $0.number("duration")).nonEmpty) },
             "noFormat": { words(Says.noFormat(try state($0))) },
             "idleFormat": { words(Says.idleFormat(try state($0))) },
             "isAboutVolume": { .flag(Says.isAboutVolume(try text($0, "notice"))) },
@@ -160,6 +162,13 @@ import Testing
             "nothingFound": {
                 let kind = try #require(SearchKind(rawValue: try text($0, "kind")))
                 return words(Says.nothingFound(try text($0, "text"), try scope($0), kind, everyKind: try flag($0, "everyKind")))
+            },
+            "searchFound": {
+                // The library is searched for all three at once, and is asked for no kind.
+                let query = SearchWatch.Query("", try scope($0), $0.text("kind").flatMap(SearchKind.init) ?? .songs)
+                let (songs, albums, artists) = ($0.whole("songs") ?? 0, $0.whole("albums") ?? 0, $0.whole("artists") ?? 0)
+                guard query.scope == .catalog else { return words(Says.searchFound(query, lines: songs, artists: artists, albums: albums).nonEmpty) }
+                return words(Says.searchFound(query, lines: query.kind == .songs ? songs : query.kind == .albums ? albums : artists).nonEmpty)
             },
             "named": { words(Says.named(try entry($0))) },
             "under": { words(Says.under(try entry($0))) },

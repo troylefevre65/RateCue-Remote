@@ -30,7 +30,7 @@ struct EntryLine: View {
         .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.beside(entry)))
+        .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.besideSaid(entry)))
     }
 
     private var number: String? { album.map { $0.number(entry) } }
@@ -116,12 +116,12 @@ enum Spoken {
     static func parts(_ parts: String?...) -> String { self.parts(parts) }
 
     static func parts(_ parts: [String?]) -> String {
-        parts.compactMap { part in
+        parts.reduce(into: "") { said, part in
             var words = part ?? ""
             while let last = words.last, last == "." || last.isWhitespace { words.removeLast() }
-            return words.isEmpty ? nil : words
+            if !said.isEmpty, !words.isEmpty { said += said.hasSuffix(":") ? " " : ". " }
+            said += words
         }
-        .joined(separator: ". ")
     }
 }
 
