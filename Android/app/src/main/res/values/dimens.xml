@@ -15,6 +15,10 @@
     <dimen name="transport_play_padding">18dp</dimen>
     <dimen name="transport_gap">12dp</dimen>
 
+    <!-- The words beside the picture, on a screen on its side: a width, or a share where the picture's is 9. -->
+    <dimen name="words_wide">0dp</dimen>
+    <item name="words_share" type="dimen" format="float">11</item>
+
     <!-- The widest that Now Playing and the screens of words are drawn. It is more than any phone has. -->
     <dimen name="column">2000dp</dimen>
 

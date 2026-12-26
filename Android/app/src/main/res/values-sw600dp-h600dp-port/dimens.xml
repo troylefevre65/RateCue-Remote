@@ -3,6 +3,8 @@
 <!--
   Now Playing on a tablet, in a room with the height for the picture over the words. The
   transport's places to tap are 360dp with their gaps. The narrowest such room leaves them 430dp.
+  A room with the picture beside the words is given to Android as a screen on its side, and has
+  none of these: its words are in a narrower column.
 -->
 <resources>
     <dimen name="track_title">28sp</dimen>

@@ -11,4 +11,7 @@
     <dimen name="transport_play">96dp</dimen>
     <dimen name="transport_play_padding">20dp</dimen>
     <dimen name="transport_gap">22dp</dimen>
+    <!-- The height is the picture's limit here, as on a phone. -->
+    <dimen name="words_wide">0dp</dimen>
+    <item name="words_share" type="dimen" format="float">11</item>
 </resources>

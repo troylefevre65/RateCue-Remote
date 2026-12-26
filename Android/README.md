@@ -107,7 +107,7 @@ Apple's Remote also has Play Next for a track, of which the app has its half and
 
 The owner asked for the app on a tablet on Dec 25, 2026, and has none to try it on. **So all that is said here was seen on emulated tablets,** and [the record](#what-was-seen-working-and-what-was-not) says which. It is the same app: one file, one signing key and one pairing. A phone has the screens it had.
 
-A tablet has room for the library and Now Playing together, and shows both. That is for a window whose shorter side is 600 dp or more, as a 7-inch tablet's is, and a phone's that is opened out into one.
+A tablet has room for the library and Now Playing together, and shows both. That is for a window whose shorter side is 510 dp or more. A 7-inch or an 8-inch tablet's is 600, and 516 with Android's display size set a step larger. A large phone's is about 450, so a phone has its own screens, unless it is one of the very largest with the display size set to the smallest. A phone that is opened out into a tablet has a tablet's.
 
 | The window | What it shows |
 | --- | --- |
@@ -115,6 +115,7 @@ A tablet has room for the library and Now Playing together, and shows both. That
 | Tall, from 720 by 900 dp: a large tablet held upright | The library above, Now Playing below, so that the keyboard comes up over Now Playing and not over what is searched for |
 | Smaller than those: a 7-inch tablet held upright, or two apps that share the screen | One at a time, as on a phone, with the same way from one to the other |
 
+- **A tablet of 7 to 9 inches on its side has the picture beside the track's names,** and gives it all the width that the library and the names leave. Over the names, as on a larger one, it would be little more than half as wide there.
 - **What a phone opens as a screen opens in the library's place:** an album, an artist, a list, a playlist. The way back is the same, and Now Playing stays where it is. Back goes back by one of these at a time, and leaves the app when there is none.
 - **The state of the connection is on one line over the two,** with the way to Settings at its end. The line of [Up Next](#up-next) is under the track's names there.
 - **What is becoming of a choice is said at the foot of the library,** beside the choice, and is gone when it has ended. The bar with the playing track is not there: Now Playing is.
