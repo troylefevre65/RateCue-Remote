@@ -1715,6 +1715,13 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 - **An album of more than 200 tracks comes short,** with its first 200. Apple's search service gives no more and does not say so. An app says it after the last track.
 - **An ordinary album can count more than comes, with nothing missing.** Of 298 albums, 34 came with fewer songs than their line counts. Held against the albums' own pages at Apple Music, every song was there. The line counts music videos, which the helper leaves out, and things that are on no page. So the apps say that an album comes short only where it counts more than 200, or where nothing came. The helper reaches a chosen track by the number of songs before it, and that number was right for all 659 songs of the 34.
 
+**The screens were gone through at the development Mac,** in simulators, against a helper with a made-up Music behind it, which can be closed, slow, refuse, or be as old a helper as is wanted. [Apple/README.md](Apple/README.md#what-was-seen-and-what-was-not) has what was seen. Four things that showed are worth knowing for the next screen:
+
+- **A row of a long list is one view, whatever is in it.** With 30,036 songs a letter took 8 to 12 seconds, because a place was either a line or an empty one, and SwiftUI went through every place of the list to find out. With one container around the two it takes about a second.
+- **What `onChange` runs is made before the change,** in the form that iOS 15 has, and reads the values from then. A search typed further kept the cover of the line that had stood in the same place. The new value is handed in, and is the one to use.
+- **A television's focus has to have somewhere to be.** On a screen with nothing to choose from it goes up to the tabs and stays there. So it waits on the line that says the helper is asked, or on Play album, which does nothing until the tracks have come.
+- **Two remotes at once show what one does not.** That is how [a wrong position](#the-helper-for-iphone-ipad-and-apple-tv) was seen, which every helper up to 0.3.10 gives a remote that joins another.
+
 **Not seen:** any of it on a device.
 
 ### Later
