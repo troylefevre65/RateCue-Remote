@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #if os(iOS)
 import AVFoundation
+import RemoteModel
 import SwiftUI
 
 /// The camera, looking for a QR code. It is on only while this is on show. `read` says whether the code was the one that is
@@ -8,22 +9,27 @@ import SwiftUI
 struct ScannerView: UIViewControllerRepresentable {
     let read: (String) -> Bool
     let failed: () -> Void
+    /// The system has taken the camera away, and this is why. With nil it is back.
+    let away: (String?) -> Void
 
-    func makeUIViewController(context: Context) -> Eye { Eye(read: read, failed: failed) }
+    func makeUIViewController(context: Context) -> Eye { Eye(read: read, failed: failed, away: away) }
     func updateUIViewController(_ eye: Eye, context: Context) {}
 
     final class Eye: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         private let read: (String) -> Bool
         private let failed: () -> Void
+        private let away: (String?) -> Void
+        private var watches: [any NSObjectProtocol] = []
         private let session = AVCaptureSession()
         /// Starting and stopping the camera takes its time, and is kept off the screen's queue.
         private let queue = DispatchQueue(label: "org.ratecue.remote.camera")
         private lazy var preview = AVCaptureVideoPreviewLayer(session: session)
         private var last: String?
 
-        init(read: @escaping (String) -> Bool, failed: @escaping () -> Void) {
+        init(read: @escaping (String) -> Bool, failed: @escaping () -> Void, away: @escaping (String?) -> Void) {
             self.read = read
             self.failed = failed
+            self.away = away
             super.init(nibName: nil, bundle: nil)
         }
 
@@ -34,6 +40,28 @@ struct ScannerView: UIViewControllerRepresentable {
             view.backgroundColor = .black
             preview.videoGravity = .resizeAspectFill
             view.layer.addSublayer(preview)
+            watch(AVCaptureSession.wasInterruptedNotification, of: session) { [weak self] in self?.away(Self.why($0)) }
+            watch(AVCaptureSession.interruptionEndedNotification, of: session) { [weak self] _ in self?.away(nil) }
+            // A turn from one side to the other leaves the view as large as it was, and nothing is laid out anew. The screen follows the
+            // device a moment later.
+            watch(UIDevice.orientationDidChangeNotification, of: nil) { [weak self] _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.view.setNeedsLayout() }
+            }
+        }
+
+        private func watch(_ name: Notification.Name, of object: Any?, _ act: @escaping (Notification) -> Void) {
+            watches.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main, using: act))
+        }
+
+        deinit { watches.forEach(NotificationCenter.default.removeObserver) }
+
+        /// Why there is no picture for now. Nil for an app that has gone from sight, where nobody asks.
+        private static func why(_ told: Notification) -> String? {
+            switch (told.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int).flatMap(AVCaptureSession.InterruptionReason.init) {
+            case .videoDeviceNotAvailableInBackground: nil
+            case .videoDeviceNotAvailableWithMultipleForegroundApps: PairingFlow.cameraWantsTheScreen
+            default: PairingFlow.cameraIsAway
+            }
         }
 
         override func viewDidLayoutSubviews() {
@@ -71,8 +99,12 @@ struct ScannerView: UIViewControllerRepresentable {
                 output.setMetadataObjectsDelegate(self, queue: .main)
                 guard output.availableMetadataObjectTypes.contains(.qr) else { return failed() }
                 output.metadataObjectTypes = [.qr]
+                // Beside another app an iPad gives no camera, but for some of them where this is asked for.
+                if #available(iOS 16, *), session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
             }
             queue.async { [session] in session.startRunning() }
+            // Only now is there something to be turned the way the device is held.
+            view.setNeedsLayout()
         }
 
         func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {

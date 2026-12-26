@@ -23,7 +23,9 @@ struct NowPlayingScreen: View {
     /// The star and Add to playlist are in the controls' place.
     @State private var accessories = false
     @State private var format = false
-    @State private var swept: CGFloat = 0
+    @State private var questions = Questions()
+    /// How far a finger has the picture aside. It goes back by itself, also when the system takes the finger's gesture away.
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.8))) private var swept: CGFloat = 0
     /// When this last went from sight.
     @State private var left: Date?
     @State private var id = UUID()
@@ -55,6 +57,7 @@ struct NowPlayingScreen: View {
             if controller.hasHelper { content } else { NoHelper(pair: toPairing) }
         }
         .background { if !beside { Ground() } }
+        .asks($questions)
         .onAppear { if onShow { shown() } }
         .onDisappear { if onShow { hidden() } }
         .onChange(of: onShow) { $0 ? shown() : hidden() }
@@ -81,7 +84,7 @@ struct NowPlayingScreen: View {
                 // With no helper there is nothing to choose from.
                 .opacity(controller.hasHelper ? 1 : 0).disabled(!controller.hasHelper)
             // It keeps its room where there is nothing to say.
-            ZStack { LinkWords().font(.footnote).lineLimit(2).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
+            ZStack { LinkWords().font(.footnote).lineLimit(3).minimumScaleFactor(0.75).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
             SettingsButton(act: toSettings)
         }
         .padding(.leading, 16).padding(.trailing, 6)
@@ -166,14 +169,15 @@ struct NowPlayingScreen: View {
     /// for nothing.
     private var sweep: some Gesture {
         DragGesture(minimumDistance: 16)
-            .onChanged { if controller.canAct, abs($0.translation.width) > abs($0.translation.height) * 2 { swept = $0.translation.width * 0.6 } }
+            .updating($swept) { drag, swept, _ in
+                if controller.canAct, abs(drag.translation.width) > abs(drag.translation.height) * 2 { swept = drag.translation.width * 0.6 }
+            }
             .onEnded { drag in
                 let across = drag.translation.width
                 let quick = abs(drag.predictedEndTranslation.width) > abs(across) * 1.3
                 if controller.canAct, track != nil, abs(across) >= 56, abs(across) >= abs(drag.translation.height) * 2, quick {
                     controller.transport(across < 0 ? .next : .previous)
                 }
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { swept = 0 }
             }
     }
 
@@ -192,7 +196,7 @@ struct NowPlayingScreen: View {
                 FormatRest(opened: format)
             }
             names.frame(minHeight: fit.names)
-            NoticeList()
+            NoticeList(questions: $questions)
             SaidLines(choice: !beside)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -204,7 +208,7 @@ struct NowPlayingScreen: View {
     private func controls(_ fit: Fit) -> some View {
         VStack(spacing: fit.gap) {
             Group {
-                if accessories, track != nil { Accessories().transition(.opacity) } else { Transport(high: fit.controls - 12).transition(.opacity) }
+                if accessories, track != nil { Accessories(questions: $questions).transition(.opacity) } else { Transport(high: fit.controls - 12).transition(.opacity) }
             }
             .frame(minHeight: fit.controls)
             if track != nil, controller.upNextKnown { comes }
@@ -352,11 +356,12 @@ struct PositionBar: View {
                 .foregroundColor(Look.dim)
                 .barSize()
             }
+            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
+            .accessibilityElement()
+            .accessibilityLabel("Position in the track")
+            .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
+            .accessibilityAdjustableAction { controller.move(by: $0 == .increment ? 15 : -15) }
         }
-        .accessibilityElement()
-        .accessibilityLabel("Position in the track")
-        .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
-        .accessibilityAdjustableAction { controller.move(by: $0 == .increment ? 15 : -15) }
     }
 
     /// The place in the track under the finger. Nil where Music cannot be told to go anywhere.

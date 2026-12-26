@@ -176,11 +176,18 @@ struct SettingMark: View {
 }
 
 extension View {
-    /// A control that is there and cannot be used now.
-    func closed(_ closed: Bool) -> some View { disabled(closed).opacity(closed ? 0.35 : 1) }
+    /// A control that is there and cannot be used now. One that `waits` for an answer does nothing until it has come. On a television
+    /// it keeps the focus all the same: the focus would go to whatever else there is, and would not come back.
+    func closed(_ closed: Bool, waits: Bool = false) -> some View {
+        #if os(tvOS)
+        let off = closed
+        #else
+        let off = closed || waits
+        #endif
+        return disabled(off).opacity(closed || waits ? 0.35 : 1)
+    }
 
-    /// A button for something that is on its way, and that does nothing until it has come. On a television it can be where the focus
-    /// is all the same: the focus would go to whatever else there is, and would not come back.
+    /// The same for a button in the app's own style, which is fainter by itself while it is off.
     @ViewBuilder func notYet(_ waits: Bool) -> some View {
         #if os(tvOS)
         opacity(waits ? 0.45 : 1)
@@ -190,10 +197,55 @@ extension View {
     }
 }
 
+/// What Now Playing asks before something is done: which playlist the track is to go into, and whether Music's volume is to go to
+/// 100%. It is asked over the whole of Now Playing, so that it stays while what is under it is arranged anew, as when the device is
+/// turned.
+struct Questions {
+    /// The track that plays, and the playlists it was offered. They stay as they were when they were offered: a list that came anew
+    /// under a finger would have another playlist where the one was that is tapped.
+    struct Adding: Identifiable {
+        let id = UUID()
+        /// The name of the track's picture. A choice made after Music has gone on adds nothing, and the list goes when the track does.
+        let track: String
+        let title: String
+        let playlists: [Entry]
+    }
+
+    var adding: Adding?
+    var fullVolume = false
+}
+
+extension View {
+    /// Asks them over this.
+    func asks(_ questions: Binding<Questions>) -> some View { modifier(Asks(questions: questions)) }
+}
+
+private struct Asks: ViewModifier {
+    @Binding var questions: Questions
+    @EnvironmentObject private var controller: Controller
+
+    /// The volume is below 100%, and the helper says so.
+    private var volumeIsNoted: Bool { controller.state?.notices.contains(where: Says.isAboutVolume) == true }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $questions.adding) { Takers(adding: $0) { questions.adding = nil } }
+            .onChange(of: controller.state?.track?.artwork) { if $0 != questions.adding?.track { questions.adding = nil } }
+            .alert("Set Music's volume to 100%?", isPresented: $questions.fullVolume) {
+                WayBack()
+                Button("Set to 100%", role: .destructive) { controller.fullVolume() }
+            } message: {
+                Text(Says.beforeFullVolume)
+            }
+            // Somebody has set it at the Mac. The question would come up by itself with the next such notice.
+            .onChange(of: volumeIsNoted) { if !$0 { questions.fullVolume = false } }
+    }
+}
+
 /// What the helper notes: a volume below 100%, an alert in Music, and what else keeps the sound from being right.
 struct NoticeList: View {
+    @Binding var questions: Questions
     @EnvironmentObject private var controller: Controller
-    @State private var asksForVolume = false
 
     var body: some View {
         if let state = controller.state {
@@ -203,13 +255,7 @@ struct NoticeList: View {
                     VStack(spacing: 6) {
                         Text(words).font(.footnote).foregroundColor(Look.warning).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         if Says.isAboutVolume(name) {
-                            Button { asksForVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
-                                .alert("Set Music's volume to 100%?", isPresented: $asksForVolume) {
-                                    WayBack()
-                                    Button("Set to 100%", role: .destructive) { controller.fullVolume() }
-                                } message: {
-                                    Text(Says.beforeFullVolume)
-                                }
+                            Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
                     }
                 }
@@ -220,10 +266,8 @@ struct NoticeList: View {
 
 /// The star and Add to playlist: the two things the app may change in the listener's library.
 struct Accessories: View {
+    @Binding var questions: Questions
     @EnvironmentObject private var controller: Controller
-    /// The track the playlists were offered for, by the name of its picture. A choice made after Music has gone on adds
-    /// nothing, and the list goes when the track does.
-    @State private var adding: String?
     #if os(tvOS)
     private static let alignment = VerticalAlignment.center
     private static let room: CGFloat? = nil
@@ -241,10 +285,6 @@ struct Accessories: View {
         }
         .barSize()
         .onAppear { controller.accessoriesShown() }
-        .onChange(of: track?.artwork) { if $0 != adding { adding = nil } }
-        .sheet(isPresented: Binding { adding != nil } set: { if !$0 { adding = nil } }) {
-            if let ref = adding { Takers(ref: ref, title: track?.title ?? "") { adding = nil } }
-        }
     }
 
     /// The star is as the helper last said Music has it, and not as it was tapped.
@@ -253,7 +293,7 @@ struct Accessories: View {
             let asked = controller.starAsked
             function(on ? "star.fill" : "star", on ? Look.accent : Look.dim, asked ? "Asking Music…" : on ? "Favorite" : "Not a favorite") { controller.favorite(!on) }
                 // The helper is told which track by the name of its picture, so one with no such name cannot be marked.
-                .closed(asked || !controller.canAct || track?.artwork == nil)
+                .closed(!controller.canAct || track?.artwork == nil, waits: asked)
                 .accessibilityLabel(on ? "A favorite in Music. A tap takes the star off." : "Not a favorite. A tap marks the track as one in Music.")
         } else {
             words("The helper on the Mac did not say whether this track is a favorite.")
@@ -267,9 +307,12 @@ struct Accessories: View {
         } else if takers == nil, !controller.playlistsAsking, let said = controller.playlistsSaid {
             words(said)
         } else {
-            function("text.badge.plus", Look.accent, controller.addAsked ? "Asking Music…" : "Add to a playlist") { adding = track?.artwork }
-                .closed(controller.addAsked || takers == nil || !controller.canAct || track?.artwork == nil)
-                .accessibilityLabel("Add this track to a playlist")
+            function("text.badge.plus", Look.accent, controller.addAsked ? "Asking Music…" : "Add to a playlist") {
+                guard !controller.addAsked, let track, let ref = track.artwork, let takers else { return }
+                questions.adding = .init(track: ref, title: track.title, playlists: takers)
+            }
+            .closed(!controller.canAct || track?.artwork == nil, waits: controller.addAsked || takers == nil)
+            .accessibilityLabel("Add this track to a playlist")
         }
     }
 
@@ -298,45 +341,45 @@ struct Accessories: View {
         .lineStyle()
         #endif
     }
+}
 
-    private struct Takers: View {
-        let ref: String
-        let title: String
-        let done: () -> Void
-        @EnvironmentObject private var controller: Controller
+/// The playlists that take a track, for the one that plays to be put into one of them.
+private struct Takers: View {
+    let adding: Questions.Adding
+    let done: () -> Void
+    @EnvironmentObject private var controller: Controller
 
-        var body: some View {
-            NavigationView {
-                List {
-                    Text("Add \"\(title)\" to a playlist").font(.headline).foregroundColor(Look.text).besideTheLines()
-                    ForEach(Array((controller.takers ?? []).enumerated()), id: \.offset) { _, playlist in
-                        Button {
-                            controller.add(ref, to: playlist)
-                            done()
-                        } label: {
-                            line(playlist)
-                        }
-                        .lineStyle()
+    var body: some View {
+        NavigationView {
+            List {
+                Text("Add \"\(adding.title)\" to a playlist").font(.headline).foregroundColor(Look.text).besideTheLines()
+                ForEach(Array(adding.playlists.enumerated()), id: \.offset) { _, playlist in
+                    Button {
+                        controller.add(adding.track, to: playlist)
+                        done()
+                    } label: {
+                        line(playlist)
                     }
-                    .lines()
+                    .lineStyle()
                 }
-                .remoteList()
-                .smallTitle()
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done) } }
+                .lines()
             }
-            #if os(iOS)
-            .navigationViewStyle(.stack)
-            #endif
+            .remoteList()
+            .smallTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done) } }
         }
+        #if os(iOS)
+        .navigationViewStyle(.stack)
+        #endif
+    }
 
-        /// An empty playlist takes a track like any other, so it is not dimmed here as it is where playlists are played.
-        private func line(_ playlist: Entry) -> some View {
-            HStack(spacing: 12) { NamesAndEnd(title: Says.named(playlist), end: Says.beside(playlist)) }
-                .lineRoom()
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
-        }
+    /// An empty playlist takes a track like any other, so it is not dimmed here as it is where playlists are played.
+    private func line(_ playlist: Entry) -> some View {
+        HStack(spacing: 12) { NamesAndEnd(title: Says.named(playlist), end: Says.beside(playlist)) }
+            .lineRoom()
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Spoken.parts(Says.named(playlist), Says.beside(playlist)))
     }
 }
 
@@ -374,11 +417,17 @@ struct NoHelper: View {
 /// How the connection stands, in a line: dim while there is one, and in the warning's color otherwise.
 struct LinkWords: View {
     @EnvironmentObject private var controller: Controller
+    @Environment(\.openURL) private var open
 
     var body: some View {
         // With no helper the place under this line says so.
         if controller.hasHelper {
-            Text(Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(controller.link.isConnected ? Look.dim : Look.warning)
+            let words = Text(controller.linkSaid).foregroundColor(controller.link.isConnected ? Look.dim : Look.warning)
+            if controller.linkRefused, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Button { open(settings) } label: { words.wideOfTheFinger() }.lineStyle().accessibilityHint("Opens Settings.")
+            } else {
+                words
+            }
         }
     }
 }

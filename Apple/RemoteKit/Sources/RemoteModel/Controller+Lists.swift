@@ -127,8 +127,10 @@ extension Controller {
         opened.watch.begin()
     }
 
-    /// Has the helper read a list from Music again, for a listener who wants to see what was just added.
+    /// Has the helper read a list from Music again, for a listener who wants to see what was just added. While a page of it is on its
+    /// way it is not asked for afresh as well.
     public func afresh(_ list: OpenList) {
+        guard !list.asking else { return }
         list.says(nil)
         list.watch.begin(fresh: true)
     }

@@ -89,6 +89,11 @@ public final class Controller: ObservableObject, SessionListener {
     public var helpers: [Sighting] { surroundings.finder.seen }
     /// True while the device does not let the app look at the home network.
     public var networkRefused: Bool { surroundings.finder.refused }
+    /// True while that is why there is no connection. Only the device's own Settings mends it.
+    public var linkRefused: Bool { networkRefused && !link.isConnected && hasHelper }
+    /// How the connection stands, in words for one line of the screen.
+    public var linkSaid: String { linkRefused ? Self.networkRefusedSaid : Says.link(link, helper: pairing?.helper) }
+    static let networkRefusedSaid = "This app may not use the local network. Allow it in Settings."
 
     private var running = false
     private var unsaying: (any Pending)?

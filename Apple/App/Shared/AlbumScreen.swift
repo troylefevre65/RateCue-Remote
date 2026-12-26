@@ -73,6 +73,7 @@ struct AlbumScreen: View {
         .remoteList()
         .navigationTitle(headInSight ? "" : title)
         .smallTitle()
+        .saysAloud(album?.said)
         .onAppear { if let album { controller.shown(album) } }
         .onDisappear { if let album { controller.hidden(album) } }
     }

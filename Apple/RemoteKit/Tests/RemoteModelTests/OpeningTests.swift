@@ -362,6 +362,8 @@ import Testing
         controller.afresh(list)
         #expect(remote.asked("library", ["fresh": true, "offset": 0]).count == 1)
         #expect(list.lines.count == 2)
+        controller.afresh(list)
+        #expect(remote.asked("library").count == 1, "It is on its way already.")
         remote.answer("library", page(0, 3, of: 3, revision: "r2"))
         #expect(list.lines.count == 3)
         controller.afresh(list)

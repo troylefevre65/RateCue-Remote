@@ -222,6 +222,9 @@ public final class PairingFlow: ObservableObject {
     public static let confirmLink = "Pair only if you have just started this pairing at your own Mac."
     public static let compare = "The Mac shows a six-digit check number. If it is the number below, what answered is your Mac."
     static let noCamera = "The camera cannot be used. Type the code instead."
+    /// Of an iPad's window that has only a part of the screen.
+    public static let cameraWantsTheScreen = "The camera is there for an app that has the whole screen. Give this one all of it, or type the code instead."
+    public static let cameraIsAway = "Something else has the camera for now. Type the code instead, or wait."
     static let notALink = "That QR code is not a RateCue Remote pairing."
     static let outside = "That pairing names an address that is not on the home network, so it is not used."
     static let codeNeeded = "The code has six digits."

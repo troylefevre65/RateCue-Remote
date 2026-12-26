@@ -46,6 +46,8 @@ struct RootView: View {
                     .offset(x: places.library.minX, y: places.library.minY)
                     .opacity(beside || !playing ? 1 : 0)
                     .accessibilityHidden(!beside && playing)
+                    // VoiceOver goes through the line over the two, the library and Now Playing one after the other, as they are looked at.
+                    .accessibilitySortPriority(1)
                 NowPlayingScreen(
                     beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
                     toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
@@ -57,13 +59,15 @@ struct RootView: View {
                 if let line = places.line {
                     HStack {
                         Color.clear.frame(width: 44, height: 44)
-                        ZStack { LinkWords().font(.footnote).lineLimit(1) }.frame(maxWidth: .infinity)
+                        ZStack { LinkWords().font(.footnote).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
                         SettingsButton { sheet = .settings }
                     }
                     .padding(.horizontal, 12)
                     .barSize()
                     .frame(width: line.width, height: line.height)
                     .offset(x: line.minX, y: line.minY)
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(2)
                 }
             }
             .onAppear { controller.library(covered: !beside && playing) }
@@ -85,6 +89,7 @@ struct RootView: View {
             // An open sheet keeps the look it was opened with, unless it is told of another too.
             .preferredColorScheme(options.light ? .light : .dark)
         }
+        .saysWhatCame(controller)
         .onAppear(perform: keepOn)
         .onChange(of: options.keepScreenOn) { _ in keepOn() }
         // The digits are to be read across the room while somebody types them at the Mac.
@@ -94,6 +99,8 @@ struct RootView: View {
     private func turn(to playing: Bool) {
         Keyboard.hide()
         withAnimation(.easeOut(duration: 0.24)) { self.playing = playing }
+        // VoiceOver begins at the top of what has come. What it was on has gone from under it.
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
 
     /// The panel the library is on beside Now Playing: what is moved under its round corners is cut off by them. With the
@@ -180,7 +187,8 @@ struct LibraryRoot: View {
             NavigationView { content() }
                 .navigationViewStyle(.stack)
                 .environment(\.footRoom, high)
-                .overlay(alignment: .bottom) { bar.tellsItsHeight() }
+                // VoiceOver comes to it after the lines, and not first of all.
+                .overlay(alignment: .bottom) { bar.tellsItsHeight().accessibilityElement(children: .contain).accessibilitySortPriority(-1) }
                 .onPreferenceChange(High.self) { high = $0 }
         }
     }
@@ -276,7 +284,7 @@ struct PlayBar: View {
         }
         // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
         if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, 4) }
-        guard let state = controller.state else { return (Says.link(controller.link, helper: controller.pairing?.helper), Look.warning, 2) }
+        guard let state = controller.state else { return (controller.linkSaid, Look.warning, 2) }
         return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? Says.noTrack(state) ?? "", Look.dim, 1)
     }
 

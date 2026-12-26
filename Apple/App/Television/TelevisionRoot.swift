@@ -42,6 +42,7 @@ struct RootView: View {
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
+        .saysWhatCame(controller)
         .onAppear { keepOn() }
         .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
         // A removed remote has only the way back to its pairing.
@@ -83,6 +84,7 @@ struct TelevisionPlaying: View {
     /// The list of what comes is in the picture's place.
     @State private var upNext = false
     @State private var accessories = false
+    @State private var questions = Questions()
     @State private var id = UUID()
     @FocusState private var focus: Place?
 
@@ -98,6 +100,7 @@ struct TelevisionPlaying: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
+        .asks($questions)
         .onAppear { controller.upNextShown(by: id) }
         .onDisappear {
             accessories = false
@@ -122,7 +125,7 @@ struct TelevisionPlaying: View {
                     }
                 }
                 .frame(maxWidth: 700, maxHeight: 700)
-                NoticeList()
+                NoticeList(questions: $questions)
             }
             .frame(width: 700)
             .focusSection()
@@ -146,7 +149,8 @@ struct TelevisionPlaying: View {
         Color.clear.frame(height: 2)
             .focusable(focus == nil && controller.canAct)
             .focused($focus, equals: .way)
-            .onChange(of: focus) { if $0 == .way { focus = .play } }
+            // Sent on in the next turn: this is told while the focus is still being given.
+            .onChange(of: focus) { if $0 == .way { DispatchQueue.main.async { focus = .play } } }
             .accessibilityHidden(true)
     }
 
@@ -201,7 +205,7 @@ struct TelevisionPlaying: View {
                     }
                 }
             }
-            if accessories, track != nil { Accessories() }
+            if accessories, track != nil { Accessories(questions: $questions) }
         }
         .focusSection()
     }
@@ -236,10 +240,11 @@ private struct TelevisionPosition: View {
                 .font(.caption.monospacedDigit())
                 .foregroundColor(Look.dim)
             }
+            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise.
+            .accessibilityElement()
+            .accessibilityLabel("Position in the track")
+            .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
         }
-        .accessibilityElement()
-        .accessibilityLabel("Position in the track")
-        .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
     }
 }
 

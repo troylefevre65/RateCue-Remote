@@ -120,7 +120,7 @@ struct SettingsScreen: View {
                 }
                 if let said = controller.releasesSaid ?? (controller.releasesAsking && controller.releases == nil ? Says.asking : nil) { Fact("Check for updates", said) }
                 Button("Look for updates now") { controller.wantReleases(fresh: true) }
-                    .foregroundColor(Look.accent.opacity(controller.releasesAsking ? 0.45 : 1)).disabled(controller.releasesAsking)
+                    .foregroundColor(Look.accent.opacity(controller.releasesAsking ? 0.45 : 1)).notYet(controller.releasesAsking)
             }
         }
     }

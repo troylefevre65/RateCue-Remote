@@ -77,11 +77,23 @@ extension View {
 
     /// A line that is not to be tapped. It is a button that is off, so that VoiceOver says as much. The system dims
     /// all of such a button, and of a link, with the words that say why. In this style it is left as it is drawn.
-    func still() -> some View { Button {} label: { self }.buttonStyle(LineStyle()).disabled(true) }
+    ///
+    /// On a television the focus goes to it as to any other, and a click does nothing: a list is moved by the focus alone, and would
+    /// go no further than its last line that can be played.
+    @ViewBuilder func still() -> some View {
+        #if os(tvOS)
+        Button {} label: { self }.accessibilityRemoveTraits(.isButton)
+        #else
+        Button {} label: { self }.buttonStyle(LineStyle()).disabled(true)
+        #endif
+    }
 }
 
 /// What VoiceOver reads for a line that has several parts: one after another, as sentences.
 enum Spoken {
+    /// Digits one by one, and not as one large number.
+    static func digits(_ digits: String) -> String { digits.map(String.init).joined(separator: " ") }
+
     static func parts(_ parts: String?...) -> String { self.parts(parts) }
 
     static func parts(_ parts: [String?]) -> String {

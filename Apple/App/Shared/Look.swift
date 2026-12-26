@@ -47,7 +47,7 @@ struct WayBack: View {
     }
 }
 
-/// Words that say why there is nothing to show. A tap on them asks again, where asking may help.
+/// Words that say why there is nothing to show. A tap on them asks again, where asking may help, and a mark at their end says so.
 struct Reason: View {
     let words: String
     var failed = false
@@ -55,7 +55,16 @@ struct Reason: View {
 
     var body: some View {
         if let again {
-            Button(action: again) { text.wideOfTheFinger() }.buttonStyle(.plain).accessibilityHint("Asks again.")
+            Button(action: again) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    text
+                    Image(systemName: "arrow.clockwise").font(.callout.weight(.semibold)).foregroundColor(Look.accent).barSize().accessibilityHidden(true)
+                }
+                .wideOfTheFinger()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(words)
+            .accessibilityHint("Asks again.")
         } else {
             text
         }
@@ -188,6 +197,26 @@ extension View {
         #else
         padding(.vertical, 8).frame(minHeight: 56).contentShape(Rectangle())
         #endif
+    }
+}
+
+extension View {
+    /// Has VoiceOver say words that came by themselves, once it is done with what it is saying. Whoever cannot see them would come
+    /// upon them by chance.
+    func saysAloud(_ words: String?) -> some View {
+        onChange(of: words) { words in
+            guard let words, !words.isEmpty, UIAccessibility.isVoiceOverRunning else { return }
+            let said = NSAttributedString(string: words, attributes: [.accessibilitySpeechQueueAnnouncement: true])
+            UIAccessibility.post(notification: .announcement, argument: said)
+        }
+    }
+
+    /// What the helper would not do or has done, what is becoming of a choice, and that a search found nothing. The app says these on
+    /// any of its screens.
+    func saysWhatCame(_ controller: Controller) -> some View {
+        saysAloud(controller.said)
+            .saysAloud(controller.progress.map { "\($0.title): \($0.words)" })
+            .saysAloud(controller.finding.said)
     }
 }
 

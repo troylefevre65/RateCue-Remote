@@ -13,6 +13,8 @@ struct PairScreen: View {
     @State private var byHand = false
     @State private var host = ""
     @State private var port = "47826"
+    /// Why the camera shows nothing for now.
+    @State private var cameraAway: String?
     private let link: String?
 
     init(controller: Controller, opened link: String? = nil) {
@@ -39,6 +41,7 @@ struct PairScreen: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .navigationViewStyle(.stack)
+        .saysAloud(flow.said)
         .onAppear { if let link { flow.opened(link) } }
         .onDisappear { flow.cancel() }
         .onChange(of: flow.stage) {
@@ -129,13 +132,16 @@ struct PairScreen: View {
 
     @ViewBuilder private var scanning: some View {
         #if os(iOS)
+        let said = cameraAway ?? flow.said
         VStack(spacing: 16) {
-            ScannerView(read: { flow.scanned($0) }, failed: { flow.cannotScan() })
+            ScannerView(read: { flow.scanned($0) }, failed: { flow.cannotScan() }, away: { cameraAway = $0 })
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            Text(flow.said ?? "Point the camera at the QR code on the Mac.").foregroundColor(flow.said == nil ? Look.dim : Look.warning).multilineTextAlignment(.center)
+            Text(said ?? "Point the camera at the QR code on the Mac.").foregroundColor(said == nil ? Look.dim : Look.warning).multilineTextAlignment(.center)
             Button("Stop scanning") { flow.stopScanning() }.buttonStyle(RemoteButton())
         }
         .padding(16)
+        .saysAloud(cameraAway)
+        .onDisappear { cameraAway = nil }
         #endif
     }
 
@@ -153,7 +159,7 @@ struct PairScreen: View {
             Text("Compare the check number").font(.title2.bold()).foregroundColor(Look.text)
             Text(PairingFlow.compare).foregroundColor(Look.dim).multilineTextAlignment(.center)
             Text(number).font(.system(size: Measure.mark.map { $0 * 2 } ?? 52, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(Look.accent)
-                .accessibilityLabel(number.map(String.init).joined(separator: " "))
+                .accessibilityLabel(Spoken.digits(number))
             Button("It is the same") { flow.compared(same: true) }.buttonStyle(RemoteButton(main: true))
             Button("It is different") { flow.compared(same: false) }.buttonStyle(RemoteButton())
         }

@@ -25,6 +25,7 @@ struct ListScreen: View {
         if let list = opened.what {
             Lines(list: list)
                 .smallTitle()
+                .saysAloud(list.said)
                 .onAppear { controller.shown(list) }
                 .onDisappear { controller.hidden(list) }
         }
@@ -72,7 +73,7 @@ struct ListScreen: View {
         private var readAgain: some View {
             Button { controller.afresh(list) } label: { Image(systemName: "arrow.clockwise") }
                 // While a page is on its way the list is not asked for afresh as well.
-                .disabled(list.asking)
+                .notYet(list.asking)
                 .accessibilityLabel("Have this list read from Music again")
         }
 
@@ -203,7 +204,10 @@ struct ListScreen: View {
 struct LetterStrip: View {
     let letters: [Letter]
     let go: (Letter) -> Void
-    @State private var touched: Int?
+    /// The letter a finger is on. The system may take the finger's gesture away, and the next touch begins anew all the same.
+    @GestureState private var touched: Int?
+    /// The letter VoiceOver has brought the list to.
+    @State private var spoken: Int?
 
     var body: some View {
         GeometryReader { room in
@@ -215,19 +219,26 @@ struct LetterStrip: View {
             }
             .frame(width: 22, height: min(room.size.height, CGFloat(shown.count) * 16))
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                .onChanged { touch($0.location.y, min(room.size.height, CGFloat(shown.count) * 16)) }
-                .onEnded { _ in touched = nil })
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).updating($touched) { drag, touched, _ in
+                touched = place(drag.location.y, min(room.size.height, CGFloat(shown.count) * 16))
+            })
             .frame(maxHeight: .infinity)
         }
         .frame(width: 22)
+        .onChange(of: touched) { place in
+            // The list may have come anew under the finger, with fewer letters.
+            guard let place, letters.indices.contains(place) else { return }
+            UISelectionFeedbackGenerator().selectionChanged()
+            go(letters[place])
+        }
+        .onChange(of: letters) { _ in spoken = nil }
         .accessibilityElement()
         .accessibilityLabel("Letters, \(letters[0].letter) to \(letters[letters.count - 1].letter)")
-        .accessibilityValue(touched.map { letters[$0].letter } ?? "")
+        .accessibilityValue(spoken.flatMap { letters.indices.contains($0) ? letters[$0].letter : nil } ?? "")
         .accessibilityAdjustableAction { direction in
-            let next = (touched ?? 0) + (direction == .increment ? 1 : -1)
+            let next = spoken.map { $0 + (direction == .increment ? 1 : -1) } ?? 0
             guard letters.indices.contains(next) else { return }
-            touched = next
+            spoken = next
             go(letters[next])
         }
     }
@@ -243,13 +254,7 @@ struct LetterStrip: View {
         }
     }
 
-    private func touch(_ y: CGFloat, _ height: CGFloat) {
-        let place = min(max(Int(y / height * CGFloat(letters.count)), 0), letters.count - 1)
-        guard place != touched else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
-        touched = place
-        go(letters[place])
-    }
+    private func place(_ y: CGFloat, _ height: CGFloat) -> Int { min(max(Int(y / height * CGFloat(letters.count)), 0), letters.count - 1) }
 }
 #else
 /// The letters of a list in a column beside it. A click on one brings the list to the first line under that letter.

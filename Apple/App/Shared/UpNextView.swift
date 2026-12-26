@@ -18,6 +18,7 @@ struct UpNextView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .saysAloud(controller.upNextInstead.map { Spoken.parts($0.words, $0.digits.map(Spoken.digits), $0.after) })
         .onAppear { controller.upNextOpened() }
         .onDisappear { controller.upNextPutAway() }
     }
@@ -82,7 +83,7 @@ struct UpNextView: View {
                         .font(.system(size: 56, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundColor(Look.accent)
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel(digits.map(String.init).joined(separator: " "))
+                        .accessibilityLabel(Spoken.digits(digits))
                 }
                 if let after = instead.after { Text(after).font(.callout).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true) }
                 if let offer = instead.offer { Button(offer) { controller.showPasscode() }.buttonStyle(RemoteButton(main: true)) }
