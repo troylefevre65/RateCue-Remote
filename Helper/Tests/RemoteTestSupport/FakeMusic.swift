@@ -292,10 +292,10 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     // MARK: MusicControlling
 
     public func nowPlaying() throws -> NowPlaying {
-        try note("now")
         asked.lock()
         questions += 1
         asked.unlock()
+        try note("now")
         if holdsEachReadFor > 0 {
             Thread.sleep(forTimeInterval: holdsEachReadFor)
             throw MusicError.timedOut
