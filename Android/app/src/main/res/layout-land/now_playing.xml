@@ -4,6 +4,10 @@
   Now Playing, held on its side. There is little height, so the picture and the position under it
   are at one side, and the track, its format and the notices at the other, where they scroll if
   they must, over the transport.
+
+  A phone has more width than the picture can use, since the height is its limit, and the two
+  sides share the width. Beside a tablet's library the width is the limit: the words have what
+  they need, and the picture has the rest.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -48,10 +52,10 @@
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="@dimen/words_wide"
                 android:layout_height="match_parent"
                 android:layout_marginStart="20dp"
-                android:layout_weight="11"
+                android:layout_weight="@dimen/words_share"
                 android:orientation="vertical">
 
                 <ScrollView

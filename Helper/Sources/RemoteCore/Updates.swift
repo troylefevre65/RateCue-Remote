@@ -27,6 +27,9 @@ public struct PublishedRelease: Equatable, Sendable {
 }
 
 /// Which of the product's two programs a release is of.
+///
+/// `app` is the app for Android, which is a file to download. One for Apple's devices is none, and
+/// has no tag of this form: the helper would take it for Android's.
 public enum ReleaseKind: String, Sendable {
     case helper, app
 }
@@ -229,9 +232,9 @@ public enum UpdatesWords {
             lines.append("This helper is \(name(helper)). No helper is released.")
         }
         if let app = (found["app"] as? [String: Any])?["newest"] as? [String: Any] {
-            lines.append("The newest released app is \(name(app))\(day(app, zone)).")
+            lines.append("The newest released app for Android is \(name(app))\(day(app, zone)).")
         } else {
-            lines.append("No app is released.")
+            lines.append("No app for Android is released.")
         }
         if let looked = (found["lookedAt"] as? String).flatMap({ date($0) }) {
             lines.append("The releases were looked at on \(words(looked, "MMM d, yyyy 'at' h:mm a", zone)).")

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Now Playing beside the library, on a small tablet on its side. The transport's places to tap are
+  232dp with their gaps, as on a phone on its side. The words have a little more than that, and
+  the picture has the rest.
+-->
+<resources>
+    <dimen name="words_wide">256dp</dimen>
+    <item name="words_share" type="dimen" format="float">0</item>
+</resources>

@@ -58,6 +58,9 @@ import Testing
         #expect(Releases.newest(.app, among: list)?.version == "0.2.0")
         #expect(Releases.newest(.app, among: list)?.build == 12)
         #expect(Releases.newest(.helper, among: []) == nil)
+        // An app for Apple's devices is not the one the phone is told of, whatever its version.
+        let both = [Self.release("app-0.2.1-76c565f", at: "2026-12-25T10:00:00Z"), Self.release("ios-1.0.0-ccccccc", at: "2026-12-26T10:00:00Z"), Self.release("apple-1.0.0-ddddddd", at: "2026-12-26T10:00:00Z")]
+        #expect(Releases.newest(.app, among: both)?.version == "0.2.1")
         // Of two releases of one version, the one published last.
         let twice = [Self.release("helper-0.3.4-aaaaaaa", at: "2026-12-25T10:00:00Z"), Self.release("helper-0.3.4-bbbbbbb", at: "2026-12-26T10:00:00Z")]
         #expect(Releases.newest(.helper, among: twice)?.commit == "bbbbbbb")
@@ -95,12 +98,12 @@ import Testing
         let behind = UpdatesAnswer(lookedAt: at, installed: InstalledHelper(version: "0.3.3", build: 210, commit: "34e1f07"), newestHelper: newest, newestApp: app)
         #expect(UpdatesWords.lines(behind.json, zone: utc) == [
             "A newer helper is released: 0.3.4 (build 220), built from bbbbbbb, of Dec 25, 2026. This one is 0.3.3 (build 210), built from 34e1f07.",
-            "The newest released app is 0.2.0, built from 1234abc, of Dec 25, 2026.",
+            "The newest released app for Android is 0.2.0, built from 1234abc, of Dec 25, 2026.",
             "The releases were looked at on Dec 25, 2026 at 6:05 PM."
         ])
         let level = UpdatesAnswer(lookedAt: at, installed: InstalledHelper(version: "0.3.4", build: 220, commit: "bbbbbbb"), newestHelper: newest, newestApp: nil)
         #expect(UpdatesWords.lines(level.json, zone: utc).prefix(2) == [
-            "This helper is 0.3.4 (build 220), built from bbbbbbb. No newer one is released.", "No app is released."
+            "This helper is 0.3.4 (build 220), built from bbbbbbb. No newer one is released.", "No app for Android is released."
         ])
     }
 

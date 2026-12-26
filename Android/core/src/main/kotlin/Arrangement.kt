@@ -17,19 +17,20 @@ import kotlin.math.roundToInt
 class Arrangement private constructor(val kind: Kind, val library: Room, val playing: Room) {
     enum class Kind { OneAtATime, SideBySide, OneOverTheOther }
 
-    /** The room one of the two has. */
-    data class Room(val wide: Int, val high: Int) {
-        /**
-         * True for a room that is laid out as a phone on its side is: the picture beside the words,
-         * and what is chosen by beside the list. That is for a room with little height. One with
-         * enough has the one over the other, however wide it is.
-         */
-        val sideways: Boolean get() = wide > high && high < LOW
-    }
+    /**
+     * The room one of the two has. `sideways` is true for a room that is laid out as a phone on its
+     * side is: the picture beside the words, and what is chosen by beside the list. That is for a
+     * room with little height. One with enough has the one over the other, however wide it is.
+     */
+    data class Room(val wide: Int, val high: Int, val sideways: Boolean = wide > high && high < LOW)
 
     companion object {
-        /** The shorter side of the smallest screen that is a tablet's: a 7-inch one's. */
-        const val TABLET = 600
+        /**
+         * The shorter side of the smallest screen that is a tablet's. A 7-inch or an 8-inch one's is
+         * 600, and 516 once Android's display size is set a step larger. A large phone's is about
+         * 450, and comes over this one only with the display size set to the smallest.
+         */
+        const val TABLET = 510
 
         /** A room lower than this has little height. */
         private const val LOW = 560
@@ -41,8 +42,15 @@ class Arrangement private constructor(val kind: Kind, val library: Room, val pla
         private const val BESIDE_WIDE = 840
         private const val BESIDE_HIGH = 480
 
-        // The library's share of that width. It is as wide as a phone at least, and no wider than its lines need.
+        // Beside the library, a room lower than this has the picture beside the words when it is wider
+        // than high. On a tablet of 7 to 9 inches the picture is half as large again there as over them.
+        private const val BESIDE_LOW = 670
+
+        // The library's share of that width. It is as wide as a phone at least, and no wider than its
+        // lines need. It is smaller where the picture is beside the words, which is then as large as
+        // the width that is left lets it be.
         private const val LIBRARY_SHARE = 0.42
+        private const val LIBRARY_SHARE_LOW = 0.38
         private const val LIBRARY_NARROWEST = 360
         private const val LIBRARY_WIDEST = 520
 
@@ -65,10 +73,14 @@ class Arrangement private constructor(val kind: Kind, val library: Room, val pla
                 Arrangement(Kind.OneOverTheOther, Room(wide, high - playing - TOP), Room(wide, playing))
             }
             wide >= BESIDE_WIDE && high >= BESIDE_HIGH -> {
-                val library = (wide * LIBRARY_SHARE).roundToInt().coerceIn(LIBRARY_NARROWEST, LIBRARY_WIDEST)
-                Arrangement(Kind.SideBySide, Room(library, high), Room(wide - library, high - TOP))
+                val under = high - TOP
+                val sideways = under < BESIDE_LOW && wide - libraryWide(wide, LIBRARY_SHARE_LOW) > under
+                val library = libraryWide(wide, if (sideways) LIBRARY_SHARE_LOW else LIBRARY_SHARE)
+                Arrangement(Kind.SideBySide, Room(library, high), Room(wide - library, under, sideways))
             }
             else -> Room(wide, high).let { Arrangement(Kind.OneAtATime, it, it) }
         }
+
+        private fun libraryWide(wide: Int, share: Double): Int = (wide * share).roundToInt().coerceIn(LIBRARY_NARROWEST, LIBRARY_WIDEST)
     }
 }
