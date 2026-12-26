@@ -184,6 +184,87 @@ import Testing
         #expect(album?.item == .librarySet(LibraryScope(artist: "Miles Davis", album: "Kind of Blue")))
     }
 
+    @Test func capitalsMakeNoDifferenceToTheOrder() {
+        let index = LibraryIndex(tracks: [
+            Self.track(1, "Blue Rondo", "Zoot Sims", "Late"), Self.track(2, "Blue in Green", "k.d. lang", "early"), Self.track(3, "blue monk", "Bill Evans", "Early Days"),
+            Self.track(4, "Track 10", "a-ha", "Élan"), Self.track(5, "track 9", "Miles Davis", "Elation")
+        ])
+        #expect(titles(index.page(.songs)) == ["Blue in Green", "blue monk", "Blue Rondo", "track 9", "Track 10"])
+        #expect(titles(index.page(.artists)) == ["a-ha", "Bill Evans", "k.d. lang", "Miles Davis", "Zoot Sims"])
+        #expect(titles(index.page(.albums)) == ["Élan", "Elation", "early", "Early Days", "Late"].sorted { LibraryIndex.inOrder($0, $1) == true })
+        // The letters down the edge follow the lines: each comes once, and in its order.
+        #expect(index.page(.artists).letters?.map(\.letter) == ["A", "B", "K", "M", "Z"])
+        #expect(LibraryIndex.inOrder("miles davis", "Miles Davis") == nil)
+    }
+
+    @Test func aSongIsFoundByAllThatNamesIt() {
+        func found(_ text: String, limit: Int = 25) -> [String] { Self.index.search(.songs, matching: text, limit: limit).map(\.title) }
+        // Those that have it in the title, and after them the rest of the album that has it in its own.
+        #expect(found("blue") == ["Blue in Green", "Blue Rondo À la Turk", "Freddie Freeloader", "So What"])
+        #expect(found("blue", limit: 3) == ["Blue in Green", "Blue Rondo À la Turk", "Freddie Freeloader"])
+        // One word may be the artist's and the next the composer's, in any order.
+        #expect(found("evans green") == ["Blue in Green"])
+        #expect(found("bach variation") == ["Aria", "Variation 1", "Variation 30"])
+        // Not in the order of the list, where the first two would be the last.
+        #expect(found("variation") == ["Variation 1", "Variation 30", "Aria", "An Interview"])
+        // The artist of the album alone, and the genre.
+        #expect(found("armstrong") == ["Can't We Be Friends?"])
+        #expect(found("classical interview") == ["An Interview"])
+        #expect(found(" a la  TURK ") == ["Blue Rondo À la Turk"])
+        // Two words that are no neighbors in any of its names, and one that is nowhere.
+        #expect(found("blue nowhere").isEmpty)
+        #expect(found("  ").isEmpty)
+        #expect(found("blue", limit: 0).isEmpty)
+    }
+
+    @Test func aSongThatWasFoundIsPlayedAndMarkedAsTheListHasIt() throws {
+        var track = Self.track(0xA1, "So What", "Miles Davis", "Kind of Blue", number: 1)
+        track.passedOver = .unticked
+        let song = try #require(LibraryIndex(tracks: [track]).search(.songs, matching: "so what", limit: 5).first)
+        #expect(song.item == .library(persistentID: "00000000000000A1"))
+        // It has what a song found by Music's own search had until Dec 25, 2026, and no more.
+        let before = ResultItem(libraryTrack: LibraryEntry(
+            persistentID: "00000000000000A1", title: "So What", artist: "Miles Davis", album: "Kind of Blue", duration: 361, passedOver: .unticked
+        ))
+        #expect(song == before)
+        #expect(NSDictionary(dictionary: song.json) == NSDictionary(dictionary: before.json))
+    }
+
+    @Test func aNameIsFoundWithAndWithoutWhatItHasBesidesLettersAndFigures() {
+        // As Music has it, as typed without the apostrophe, and with the round one a keyboard makes by itself.
+        for text in ["can't we", "cant we", "can\u{2019}t we"] {
+            #expect(Self.index.search(.songs, matching: text, limit: 5).map(\.title) == ["Can't We Be Friends?"], "\(text)")
+        }
+        let index = LibraryIndex(tracks: [
+            Self.track(1, "\u{201C}Heroes\u{201D}", "David Bowie", "\u{201C}Heroes\u{201D}"), Self.track(2, "Trane\u{2019}s Blues", "Miles Davis", "Workin' with the Miles Davis Quintet"),
+            Self.track(3, "Rock & Roll", "The O'Jays", "Two  Spaces"), Self.track(4, "T.N.T.", "AC/DC", "High Voltage"),
+            Self.track(5, "Must Be the Moon", "!!!", "Louden Up Now"), Self.track(6, "The Tnt Remaster", "Ella & Louis", "Rock On")
+        ])
+        func songs(_ text: String) -> [String] { index.search(.songs, matching: text, limit: 5).map(\.title) }
+        func lines(_ list: LibraryList, _ text: String) -> [String] { index.search(list, matching: text, limit: 5).map(\.title) }
+        #expect(songs("\"heroes\"") == ["\u{201C}Heroes\u{201D}"] && songs("heroes") == songs("\"heroes\""))
+        #expect(songs("trane's") == ["Trane\u{2019}s Blues"] && songs("tranes") == songs("trane's"))
+        #expect(songs("ac/dc") == ["T.N.T."] && songs("acdc") == ["T.N.T."] && songs("ac dc") == ["T.N.T."])
+        #expect(lines(.albums, "workin\u{2019} with") == ["Workin' with the Miles Davis Quintet"])
+        #expect(lines(.albums, "two spaces") == ["Two  Spaces"])
+        #expect(lines(.artists, "ojays") == ["The O'Jays"])
+        #expect(lines(.artists, "!!!") == ["!!!"])
+        #expect(songs("rock & roll") == ["Rock & Roll"])
+        // What is typed with its points is not every word that has the letters.
+        #expect(songs("t.n.t.") == ["T.N.T."])
+        #expect(songs("tnt") == ["T.N.T.", "The Tnt Remaster"])
+    }
+
+    @Test func anAlbumOrAnArtistIsFoundByTheWordsOfItsNameInAnyOrder() {
+        func found(_ list: LibraryList, _ text: String) -> [String] { Self.index.search(list, matching: text, limit: 25).map(\.title) }
+        #expect(found(.albums, "blue kind") == ["Kind of Blue"])
+        #expect(found(.albums, "tion gold") == ["Goldberg Variations"])
+        #expect(found(.artists, "quartet jazz") == ["The Modern Jazz Quartet"])
+        // Not by what else names a song of it: the artist's own line leads to the album.
+        #expect(found(.albums, "miles") == ["Milestones"])
+        #expect(found(.albums, "davis").isEmpty)
+    }
+
     @Test func aPageSaysWhereItIsInTheWholeList() {
         let first = Self.index.page(.songs, offset: 0, limit: 4)
         #expect(first.items.count == 4)

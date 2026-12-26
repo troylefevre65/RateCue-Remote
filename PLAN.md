@@ -1586,6 +1586,16 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 
 **Not seen:** any of Apple's devices. More than three clients at once at a helper with the real Music. And a remote that stays connected for hours, as a television's does: the longest in the Hi-Fi Mac's log is 6 minutes, of 138 connections in five days.
 
+**The apps' own connection was tried against 0.3.10 at 7:33 PM the same evening,** at the Hi-Fi Mac, with the real Music: `RemoteLink` as the development Mac had it by then, at `e0bafd5`, in a program on that Mac. It found both helpers of the network within 25 ms, paired by the typed code and by the link in about a second each, and was connected in 30 ms. Nothing of what an app asks for was left unread. It stayed for 50 seconds with nothing asked, went and came back, and was told 45 ms after it was removed at the Mac. Nothing failed.
+
+**That trial showed a slow search, and the songs of the library are found in the helper's own list since.** Music took 4.9 seconds over a search that found 40 songs. It was asked for each value of each song by itself, at about 17 ms a value, and whatever else a remote asked of Music waited. The app asks for songs, albums and artists together, and the other two came from the list the helper holds already.
+
+- **It finds what Music's own search finds.** The two were held against each other on the Hi-Fi Mac's library, which has 40 songs, with 193 texts made of its names: words, parts of words, accents and punctuation put in or left out. 188 found the same songs. The other five had the round apostrophe that an iPhone writes by itself, by which Music finds nothing and the helper now finds the song. Music also looks in a track's comment and in its kind of file, so a text of two letters could find every song. The helper leaves those two out.
+- **The songs with every word in the title come first.** Albums and artists are found by the words of their name in any order, where it had to be the text as one piece.
+- **For 10,000 made-up songs a search takes 0.02 to 0.11 seconds** on that Mac, and the list takes 0.1 seconds longer to make ready each time it is read.
+- **The lists had every capital before every small letter.** A test of this showed it: an artist written in small letters came after Z, and "Blue Rondo" before "Blue in Green". Capitals make no difference to the order now.
+- **Checked:** the helper's 456 tests, five of them new and one gone with the old search. With each of ten rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

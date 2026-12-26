@@ -167,20 +167,6 @@ public final class MusicApp: MusicControlling {
         try window.choosePlayNext(forRowTitled: title, activate: { try self.call("activatemusic") })
     }
 
-    public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
-        let reply = try call("searchlibrary", [.init(string: text), .init(int32: Int32(limit))])
-        return items(in: reply).compactMap { row in
-            guard row.numberOfItems == 7, let id = row.atIndex(1)?.stringValue, LibraryEntry.isPersistentID(id) else { return nil }
-            return LibraryEntry(
-                persistentID: id, title: row.atIndex(2)?.stringValue ?? "", artist: row.atIndex(3)?.stringValue ?? "",
-                album: row.atIndex(4)?.stringValue ?? "", duration: row.atIndex(5).flatMap(Self.number),
-                passedOver: PassedOver(
-                    ticked: row.atIndex(6).flatMap(Self.flag) ?? true, heldAsAFileThatIsMissing: row.atIndex(7).flatMap(Self.flag) ?? false
-                )
-            )
-        }
-    }
-
     public func userPlaylists() throws -> [LibraryEntry] {
         items(in: try call("userplaylists")).compactMap { row in
             guard row.numberOfItems == 4, let id = row.atIndex(1)?.stringValue, LibraryEntry.isPersistentID(id) else { return nil }
@@ -669,25 +655,6 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end revealplaylisttrack
-
-        on searchlibrary(theText, theLimit)
-            ensure()
-            tell application "Music"
-                with timeout of 30 seconds
-                    set found to (search library playlist 1 for theText)
-                    set out to {}
-                    repeat with t in found
-                        if (count of out) is greater than or equal to theLimit then exit repeat
-                        try
-                            set end of out to {persistent ID of t, name of t, artist of t, album of t, duration of t, enabled of t, my hasnofile(contents of t)}
-                        on error number theNumber
-                            if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                        end try
-                    end repeat
-                    return out
-                end timeout
-            end tell
-        end searchlibrary
 
         on userplaylists()
             ensure()

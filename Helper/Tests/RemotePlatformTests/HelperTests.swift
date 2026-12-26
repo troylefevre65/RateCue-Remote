@@ -453,7 +453,7 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.sent.isEmpty)
     }
 
-    @Test func theLibrarysAlbumsAndArtistsAreFoundWithoutTheCatalog() throws {
+    @Test func theLibraryIsSearchedInItsListsAndMusicIsAskedForThemOnce() throws {
         let rig = try Rig()
         defer { rig.stop() }
         let client = try rig.client()
@@ -463,6 +463,9 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(albums.first?["kind"] as? String == "album")
         let artists = try #require(try client.request(["type": "search", "text": "quartet", "scope": "library", "kind": "artists"])["results"] as? [[String: Any]])
         #expect(artists.map { $0["title"] as? String } == ["The Dave Brubeck Quartet"])
+        // A song by its title, and then one by its album's.
+        let blue = try #require(try client.request(["type": "search", "text": "blue", "scope": "library", "kind": "songs"])["results"] as? [[String: Any]])
+        #expect(blue.map { $0["title"] as? String } == ["Blue in Green", "So What"])
         // What was found opens as a line of the library's lists does.
         let songs = try library("songs", within: try #require(albums.first?["item"] as? [String: Any]), on: client)
         #expect(titles(songs) == ["So What", "Blue in Green"])
@@ -470,7 +473,7 @@ func code(_ body: () throws -> Void) -> String? {
         let list = try library("artists", on: client)
         let letters = try #require(list["letters"] as? [[String: Any]])
         #expect(letters.map { "\($0["letter"] as? String ?? "")\($0["offset"] as? Int ?? -1)" } == ["D0", "M1"])
-        // Two searches and two lists, and Music was asked for its library once. The catalog was not asked.
+        // Three searches and two lists, and Music was asked for its library once. The catalog was not asked.
         #expect(rig.sent == ["library"])
         #expect(rig.catalog.questions == 0)
     }
