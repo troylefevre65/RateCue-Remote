@@ -59,6 +59,18 @@ A screen draws what the controller has and decides nothing. So most of the app i
 
 **The camera** draws the QR code larger where its lens is sharp only from further off. The main camera of a large new iPhone is, from some 20 to 24 cm on, and there the code on a MacBook's display is small. `Scanning` works the zoom out from the lens, in the way of [Apple's sample](https://developer.apple.com/documentation/avfoundation/avcambarcode-detecting-barcodes-and-faces): about 2 for a lens that is sharp from 24 cm on, and none for one that is from 12 cm on.
 
+## Read out by VoiceOver
+
+The rules are [the Android app's](../Android/README.md#read-out-by-a-screen-reader), which its session found with Android's own screen reader, and the words are held to the same examples. VoiceOver does a part of it by itself. What the app adds is in `Aloud` and `Spoken`, and what counts as news is in `News`.
+
+- **A screen can be gone through by its headings:** the names of the track that plays, of a list, an album and an artist, the words over a group, and the steps of a pairing. A line of a list is one thing, with all that stands on it. A length is said as a time, "5 minutes 28 seconds", and digits are said one by one.
+- **What is news is read out, and what a screen comes with is not.** News is the track that begins, or why there is none, what becomes of a choice, what a search found, and the connection where something was amiss with it. A track that was just chosen is not said again as it begins. The format is not said when it changes, since it does so more than once with a track. Of steps that follow each other within half a second only the last is said.
+- **The position says a time:** "1 minute 38 seconds of 5 minutes 28 seconds". It says nothing by itself while the track plays. A flick moves it by fifteen seconds. On an Apple TV a click on "Fifteen seconds on" does, and the time it has come to is said.
+- **The letters of a long list are one thing to be stepped through,** "Go to letter", and come before the lines. It says the letter the list stands at.
+- **What opens or closes in another place than under the finger is said:** Up Next, and the star with Add to playlist.
+- **Where what was tapped goes, VoiceOver begins at the top of what came in its place,** and says what that is. So it does at each step of a pairing: the camera, the check number, why a code was refused. Once the passcode for Up Next is typed at the Mac, the list is told of.
+- **What lies behind is gone past:** the library while Now Playing is over it, and the other way round. Each of the two is a container of its own for that. SwiftUI's `accessibilityHidden(false)` on a screen that is none brings out again whatever is hidden inside it.
+
 ## Build and test
 
 With Xcode 27.3, from the top of the repository:
@@ -92,9 +104,9 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## What was seen, and what was not
 
-As of the early afternoon of Dec 26, 2026.
+As of the afternoon of Dec 26, 2026.
 
-- **The tests pass,** 647 of them, in a debug build and in a release build.
+- **The tests pass,** 660 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
@@ -113,7 +125,11 @@ As of the early afternoon of Dec 26, 2026.
 - **What the app asks stays open when an iPhone is turned:** the volume, which playlist, and forgetting the helper. How to play a song is asked by iOS's own menu, which the system closes then, as it does in any app.
 - **A helper that goes silent and closes nothing,** as when its Mac falls asleep, is said to be out of reach after 8 to 10 seconds, on an iPhone and an Apple TV. When it answers again the app is connected within two seconds, also after 45 seconds of silence.
 - **On a device set to Arabic** the screens are as on any other: laid out from the left, with English words and the same digits, on an iPhone and an Apple TV.
-- **What VoiceOver goes through** was written down by a build made for that alone, screen by screen on an iPhone and an iPad mini: every line with its name, from the top to the foot, and nothing of the screen that lies behind. VoiceOver itself does not run in a simulator.
+- **What VoiceOver is given** was written down by a build made for that alone, on an iPhone, on an iPad mini held both ways and on an Apple TV: every line with its name, its value and its place in the order, and what the app has it say by itself, with the times. That was done for Now Playing, the library, a list with its letters, a search, Up Next with its passcode, a pairing by a link and by a typed code, a wrong code, Settings, Music closed and opened again, and a helper that was silent for 14 seconds. It showed these, which are mended:
+  - With no track the position's bar was read out, where nobody sees it, and so was a heading with no name.
+  - Every step of a choice was said, three of them within half a second. VoiceOver would have been at the first when the track played.
+  - Once the passcode was typed at the Mac, nothing said that the list had come.
+  - On the Apple TV shuffle and repeat spoke of a tap.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
 - **Apple's accessibility audit** was run on each of the iPhone's screens, in the dark and in the light look, and on the Apple TV's tabs. Every control has a name and room for a finger. What is read stands out from its ground by 4.4 to 1 at the least, measured on pictures of the screens. The hint in a search field and the headings of a form are the system's own and stand out less.
@@ -124,4 +140,4 @@ As of the early afternoon of Dec 26, 2026.
 - **With the released helpers 0.3.10 and 0.3.11 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
 - **Pictures made to look as such a camera sees RateCue's code** were read by two of Apple's readers at the Hi-Fi Mac, forty codes at each distance. On a MacBook's display they read 27 and 40 of them from 24 cm without a zoom, and 5 and 31 from 30 cm. With a zoom of 2 they read all of them from both. The figures for the lens were estimated.
-- **Not seen:** any of it on a device, and so not the camera and what its zoom does, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.
+- **Not seen:** any of it on a device, and so not the camera and what its zoom does, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver itself, which does not run in a simulator: nobody has listened to it, nor seen where it goes when a screen comes. An iPad's camera beside another app, which has words of its own.
