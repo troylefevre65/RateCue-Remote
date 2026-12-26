@@ -808,6 +808,54 @@ import Testing
         #expect(error { try service.setShuffle(true) }?.code == .musicNotRunning)
     }
 
+    @Test func aSettingThatMusicLetsGoByIsSaidInWords() throws {
+        // A station is on, and Music leaves its shuffle off whatever it is sent.
+        let music = musicBehindAStation(shuffled: false)
+        let service = MusicService(music: music, pacing: music)
+        let sentAt = music.now()
+        #expect(error { try service.setShuffle(true) } == RemoteError(.playFailed, "Music leaves its shuffle off while this plays."))
+        #expect(music.sent == ["shuffle on"], "It is sent once.")
+        #expect((1.0...1.2).contains(music.now() - sentAt), "The Mac's other commands wait meanwhile.")
+        // Off is how it stands by what Music says, so there is nothing to say of that.
+        try service.setShuffle(false)
+
+        music.keepsItsRepeat = true
+        #expect(error { try service.setRepeat(.one) } == RemoteError(.playFailed, "Music leaves its repeat as it is while this plays."))
+        try service.setRepeat(.off)
+
+        // The same after a stop, with nothing on.
+        try music.stop()
+        #expect(error { try service.setShuffle(true) } == RemoteError(.playFailed, "Music leaves its shuffle off while nothing plays."))
+
+        let kept = self.music()
+        kept.shuffle = true
+        kept.keepsItsShuffle = true
+        kept.startPlaying(Self.station)
+        #expect(error { try MusicService(music: kept, pacing: kept).setShuffle(false) }?.message == "Music leaves its shuffle on while this plays.")
+    }
+
+    @Test func aSettingIsTakenAsDoneWhereMusicSaysSoAMomentLateOrNotAtAll() throws {
+        let late = music()
+        late.saysASettingAfter = 0.7
+        try MusicService(music: late, pacing: late).setShuffle(true)
+        #expect(late.shuffle)
+        #expect(late.now() >= 0.7)
+
+        let silent = musicBehindAStation(shuffled: false)
+        silent.saysItsShuffle = false
+        try MusicService(music: silent, pacing: silent).setShuffle(true)
+        #expect(silent.now() == 0, "There is nothing to wait for.")
+    }
+
+    @Test func aSettingIsNotSentIntoAnAlert() throws {
+        let music = music()
+        music.showsAnAlert = true
+        let service = MusicService(music: music, pacing: music)
+        #expect(error { try service.setShuffle(true) }?.message.hasSuffix("Nothing was sent to Music.") == true)
+        #expect(error { try service.setRepeat(.all) }?.message.hasSuffix("Nothing was sent to Music.") == true)
+        #expect(music.sent.isEmpty)
+    }
+
     @Test func aPlaylistChosenShuffledHasShuffleTurnedOnBeforeMusicIsStopped() throws {
         let music = music()
         let service = MusicService(music: music, pacing: music)
