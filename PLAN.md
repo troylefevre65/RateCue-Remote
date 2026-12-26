@@ -1499,7 +1499,7 @@ The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits
 
 **Checked on Dec 25, 2026:** the app's 342 tests, which read or write the ten examples of Up Next that are the app's, and the app against its stand-in on an emulated phone and an emulated tablet. **Not seen:** the two halves together, the owner's phone, and Music's own list. A release of the app with it, and its installation on the phone, are the owner's to ask for.
 
-**The app's half is ready for both, since 17:01 that day.** The branch has the app as 0.2.0, build 4. A file of it, signed with the release key and not published, was installed over the released 0.1.2 on the emulator of Android 6 and kept its pairing. Against a stand-in without Up Next it is the app as it was, and the line comes by itself when the helper has it. So the app can be on the phone before the helper is on the Mac, and nothing has to be done to it afterwards.
+**The app's half is ready for both, since 17:01 that day.** The branch has the app as 0.2.0, build 4. A file of it, signed with the release key and not published, was installed over the released 0.1.2 on the emulator of Android 6 and kept its pairing. Against a stand-in without Up Next it is the app as it was, and the line comes by itself when the helper has it. So the app can be on the phone before the helper is on the Mac, and nothing has to be done to it afterwards. **It is on the owner's phone since 17:06,** at the owner's word, installed over the released 0.1.2 over USB, with the phone asleep and nothing tapped. What is missing there is a helper with Up Next on the Hi-Fi Mac.
 
 ### M7. First release
 
