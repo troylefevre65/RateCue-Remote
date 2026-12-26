@@ -49,11 +49,20 @@ struct SettingsScreen: View {
                 }
             }
             Section("Options") {
+                #if os(tvOS)
+                // The system's picker opens a page of its own there, and there is no room for one here. A click changes it.
+                Button { options.light.toggle() } label: {
+                    HStack {
+                        Text("Look")
+                        Spacer()
+                        Text(options.light ? "Light" : "Dark").foregroundColor(Look.dim)
+                    }
+                }
+                #else
                 Picker("Look", selection: $options.light) {
                     Text("Dark").tag(false)
                     Text("Light").tag(true)
                 }
-                #if os(iOS)
                 Toggle(isOn: $options.keepScreenOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Keep the screen on")
@@ -72,7 +81,12 @@ struct SettingsScreen: View {
             }
         }
         .remoteForm()
+        #if os(tvOS)
+        // A sheet is a narrow card there.
+        .fullScreenCover(isPresented: $pairing) { PairScreen(controller: controller) }
+        #else
         .sheet(isPresented: $pairing) { PairScreen(controller: controller) }
+        #endif
         .onAppear { controller.settings(shown: true) }
         .onDisappear { controller.settings(shown: false) }
     }
