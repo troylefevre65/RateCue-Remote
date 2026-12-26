@@ -91,7 +91,8 @@ class PairActivity : Activity(), Controller.Watcher {
     private sealed class Asked {
         class Link(val link: PairingLink) : Asked()
 
-        class Check(val pairing: Vault.Pairing) : Asked()
+        /** `typed` is the code that was typed, which the Mac may still show beside the number to compare. */
+        class Check(val pairing: Vault.Pairing, val typed: String) : Asked()
     }
 
     // The screen is made anew when the device is turned, and either of these goes from the old one to
@@ -195,6 +196,7 @@ class PairActivity : Activity(), Controller.Watcher {
                 val link = question.link
                 confirmTitle.setText(R.string.pair_confirm_link_title)
                 confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port)
+                confirmText.contentDescription = null
                 confirmNumber.visibility = View.GONE
                 confirmYes.setText(R.string.pair_go)
                 confirmNo.setText(R.string.cancel)
@@ -204,9 +206,11 @@ class PairActivity : Activity(), Controller.Watcher {
             is Asked.Check -> {
                 val number = question.pairing.certificate.checkNumber
                 confirmTitle.setText(R.string.pair_check_title)
-                confirmText.setText(R.string.pair_check_text)
+                // Set apart as the Mac has it, and never broken over two lines.
+                confirmText.text = getString(R.string.pair_check_text, "${question.typed.take(3)}\u00A0${question.typed.drop(3)}")
+                confirmText.contentDescription = getString(R.string.pair_check_text, oneByOne(question.typed))
                 confirmNumber.text = number
-                confirmNumber.contentDescription = number.toCharArray().joinToString(" ")
+                confirmNumber.contentDescription = oneByOne(number)
                 confirmNumber.visibility = View.VISIBLE
                 confirmYes.setText(R.string.pair_check_same)
                 confirmNo.setText(R.string.pair_check_differs)
@@ -217,6 +221,9 @@ class PairActivity : Activity(), Controller.Watcher {
         show(confirm, confirmTitle.text)
         asked = question
     }
+
+    /** A number as it is read out digit by digit. */
+    private fun oneByOne(digits: String) = digits.toCharArray().joinToString(" ")
 
     /** The pairing link in `text`, when it is one and names an address on the home network. Says why when it is not. */
     private fun usable(text: String): PairingLink? {
@@ -389,6 +396,8 @@ class PairActivity : Activity(), Controller.Watcher {
             keep(Vault.Pairing(result.helper, certificate, to.host, to.port, result.token, made.called, result.handset))
             return
         }
+        // The helper has taken the code, so it pairs nobody any more, whatever comes of this.
+        code.text = null
         // By a typed code the connection took whatever certificate it was shown.
         if (shown == null) {
             goBack(getString(R.string.pair_no_certificate))
@@ -400,7 +409,8 @@ class PairActivity : Activity(), Controller.Watcher {
             return
         }
         // Only a person comparing the two numbers can say that what answered is their Mac.
-        ask(Asked.Check(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, made.called, result.handset)))
+        val typed = (made.proof as? Proof.Code)?.digits.orEmpty()
+        ask(Asked.Check(Vault.Pairing(result.helper, shown, to.host, to.port, result.token, made.called, result.handset), typed))
     }
 
     private fun keep(pairing: Vault.Pairing) {
