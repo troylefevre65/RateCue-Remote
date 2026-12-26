@@ -40,6 +40,36 @@ final class FakeCovers: CoverFetching, @unchecked Sendable {
     }
 }
 
+/// Music's own Remote service, asked for the picture of the track that plays.
+final class FakePlayingPicture: PlayingPictureReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var answer: Result<PictureTiming.Answer, UpNextFailure>
+    private var kept: [Int] = []
+
+    init(_ answer: Result<PictureTiming.Answer, UpNextFailure> = .success(.picture(Rig.png))) { self.answer = answer }
+
+    func set(_ new: Result<PictureTiming.Answer, UpNextFailure>) {
+        lock.lock()
+        answer = new
+        lock.unlock()
+    }
+
+    /// The tracks it was asked about, each by its number.
+    var asked: [Int] {
+        lock.lock()
+        defer { lock.unlock() }
+        return kept
+    }
+
+    func playingPicture(of track: TrackInfo) throws -> PictureTiming.Answer {
+        lock.lock()
+        kept.append(track.databaseID)
+        let answer = self.answer
+        lock.unlock()
+        return try answer.get()
+    }
+}
+
 /// The catalog, answered from fixed values and counting what it is asked.
 final class FakeCatalog: CatalogSearching {
     static let album = CatalogAlbum(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", tracks: [
@@ -71,11 +101,20 @@ final class FakeCatalog: CatalogSearching {
         set { lock.lock(); failing = newValue; lock.unlock() }
     }
 
+    private var leaving = false
+    /// True for a search service that leaves the album out of its searches, for songs and for
+    /// albums, and has it in the list of its artist's albums, as Apple's was seen to on Dec 25, 2026.
+    var leavesOut: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return leaving }
+        set { lock.lock(); leaving = newValue; lock.unlock() }
+    }
+
     /// The songs whose title has the text in it, and those whose title is in the text, as when a
     /// track is asked for by its title, its artist and its album in one.
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack] {
         count()
         if fails { throw SearchService.Failure.noAnswer("the stand-in is set not to answer") }
+        if leavesOut { return [] }
         return Array(Self.album.tracks.filter {
             $0.title.localizedCaseInsensitiveContains(text) || text.localizedCaseInsensitiveContains($0.title)
         }.prefix(limit))
@@ -83,6 +122,7 @@ final class FakeCatalog: CatalogSearching {
 
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary] {
         count()
+        if leavesOut { return [] }
         return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)]
     }
 
@@ -206,7 +246,7 @@ final class Rig {
         homeNotAskedAgainFor: Double? = nil, homeGivesOnlyWhatPlays: Bool? = nil, playEndsRepeatOfOne: Bool? = nil,
         covers: (any CoverFetching)? = nil,
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
-        updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil,
+        updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
         musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil
     ) throws {
         self.stations = Stations(stations)
@@ -254,6 +294,7 @@ final class Rig {
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
         parts.upNext = upNext
+        parts.playingPicture = playingPicture
         parts.musicPairing = musicPairing
         if let musicPairingOpenFor { parts.musicPairingOpenFor = musicPairingOpenFor }
         if let musicLetsInWithin { parts.musicLetsInWithin = musicLetsInWithin }
@@ -782,9 +823,13 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(lines == ["The cover of \(ref) was found by its words, at Apple's search service."])
     }
 
-    @Test func aCatalogTrackTheSearchServiceDoesNotHaveKeepsMusicsPictureAndIsLookedForOnce() throws {
+    /// On Dec 25, 2026 the owner's phone had the cover of the track before for a track of a station.
+    /// Apple's search service had not found the track or its album, and the picture was Music's
+    /// scripting's. So such a track has the picture Music's own Remote service gives.
+    @Test func aCatalogTrackTheSearchServiceDoesNotHaveHasItsPictureFromMusicsRemoteServiceAndIsLookedForOnce() throws {
         let covers = FakeCovers()
-        let rig = try Rig(covers: covers)
+        let remote = FakePlayingPicture()
+        let rig = try Rig(covers: covers, playingPicture: remote)
         defer { rig.stop() }
         var written: [String] = []
         rig.serverQueue.sync { rig.server.log = { written.append($0) } }
@@ -797,11 +842,14 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
         #expect(rig.catalog.questions == 1)
         #expect(covers.asked.isEmpty)
-        #expect(askedAt(rig).count == 1)
-        // Asked again, the service is not, and Music's picture is given again.
+        #expect(remote.asked.count == 1)
+        // Asked again, the search service is not, and the Remote service is: nothing is kept of what
+        // it gave, so that a picture that was wrong the first time is not wrong the second.
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
         #expect(rig.catalog.questions == 1)
-        #expect(askedAt(rig).count == 2)
+        #expect(remote.asked.map { "track-\($0)" } == [ref, ref])
+        // Music's scripting was asked for no picture.
+        #expect(askedAt(rig).isEmpty)
         // The log says so once, by the track's number, and has none of its words.
         let lines = log().filter { $0.contains("by its words") }
         #expect(lines.count == 1)
@@ -836,9 +884,40 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(lines == ["The cover of \(ref) was found by its album's words, at Apple's search service."])
     }
 
-    @Test func aTrackWhoseAlbumTheSearchServiceDoesNotHaveEitherIsAskedForTwiceAndNoMore() throws {
+    /// The service leaves out of its searches some albums that it has.
+    @Test func anAlbumNoSearchGivesIsFoundInTheListOfItsArtistsAlbums() throws {
         let covers = FakeCovers()
-        let rig = try Rig(covers: covers)
+        let remote = FakePlayingPicture()
+        let rig = try Rig(pictureAfter: 5, covers: covers, playingPicture: remote)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        rig.catalog.leavesOut = true
+        rig.music.begin(
+            FakeMusic.Album(title: "Time Out", tracks: ["Strange Meadow Lark"], artist: "The Dave Brubeck Quartet"), at: 1, length: 442
+        )
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        // The songs, the albums, the artist, and the artist's albums. The cover is Apple's, at once,
+        // and Music was asked for no picture in either way.
+        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(rig.catalog.questions == 4)
+        #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
+        #expect(remote.asked.isEmpty)
+        #expect(askedAt(rig).isEmpty)
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(rig.catalog.questions == 4)
+        let lines = rig.serverQueue.sync { written }.filter { $0.contains("at Apple's search") || $0.contains("No cover was found") }
+        #expect(lines == ["The cover of \(ref) was found among its artist's albums, at Apple's search service."])
+    }
+
+    @Test func aTrackWhoseAlbumTheSearchServiceDoesNotHaveEitherIsLookedForOnceAndNoMore() throws {
+        let covers = FakeCovers()
+        let remote = FakePlayingPicture()
+        let rig = try Rig(covers: covers, playingPicture: remote)
         defer { rig.stop() }
         var written: [String] = []
         rig.serverQueue.sync { rig.server.log = { written.append($0) } }
@@ -848,16 +927,64 @@ func code(_ body: () throws -> Void) -> String? {
         let ref = try pictureRef(on: client)
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
-        #expect(rig.catalog.questions == 2)
+        // The songs, the albums and the artist: the service has none of that name, so it is asked for
+        // no list of albums.
+        #expect(rig.catalog.questions == 3)
         #expect(covers.asked.isEmpty)
-        #expect(askedAt(rig).count == 2)
+        #expect(remote.asked.count == 2)
+        #expect(askedAt(rig).isEmpty)
         let lines = rig.serverQueue.sync { written }.filter { $0.contains("No cover was found") }
-        #expect(lines == ["No cover was found for \(ref) by its words: Apple's search service gave 0 songs and 1 albums, and none is the track or its album. Music's own picture is given for it."])
+        #expect(lines == [
+            "No cover was found for \(ref) by its words: Apple's search service gave 0 songs, 1 albums and 0 albums of its artist, "
+                + "and none is the track or its album. Music's Remote service is asked for its picture."
+        ])
     }
 
-    @Test func aSearchServiceThatDoesNotAnswerLeavesMusicsPictureAndIsAskedAgainTheNextTime() throws {
+    /// The picture of Music's scripting is given in no case, since it can be the track before's.
+    @Test func aCatalogTrackNeitherServiceHasAPictureOfHasNoneAndTheLogSaysWhy() throws {
+        let remote = FakePlayingPicture()
+        let rig = try Rig(covers: FakeCovers(), playingPicture: remote)
+        defer { rig.stop() }
+        let log = picturesLog(rig)
+        rig.music.begin(FakeMusic.Album(title: "Somewhere Else", tracks: ["A Track of No Catalog"], artist: "Nobody"), at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let answers: [(Result<PictureTiming.Answer, UpNextFailure>, String)] = [
+            (.success(.none), "it has none"), (.success(.otherTrack), "it was on another track as it was asked"),
+            (.success(.failed(500)), "it answered 500"), (.success(.picture(Data("no picture".utf8))), "what came, 10 bytes, could not be read as a picture"),
+            (.failure(.notPaired), "Music does not know the helper as one of its remotes"),
+            (.failure(.noAnswer("Music's Remote service did not answer")), "Music's Remote service did not answer")
+        ]
+        for (answer, why) in answers {
+            remote.set(answer)
+            #expect(code { try client.request(["type": "artwork", "ref": ref, "size": 64]) } == "badRequest")
+            #expect(log().last == "No picture was given for \(ref): Apple's search service gave no cover for it, and Music's Remote service no picture: \(why).")
+        }
+        #expect(askedAt(rig).isEmpty)
+        // It has one at the next asking, and the handset has it.
+        remote.set(.success(.picture(Rig.png)))
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+    }
+
+    @Test func theRemoteServiceIsAskedForAPictureNoSoonerIntoATrackThanTheScriptingWas() throws {
+        let remote = FakePlayingPicture()
+        let rig = try Rig(pictureAfter: 2, covers: FakeCovers(), playingPicture: remote)
+        defer { rig.stop() }
+        rig.music.begin(FakeMusic.Album(title: "Somewhere Else", tracks: ["A Track of No Catalog"], artist: "Nobody"), at: 0.5, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        let ref = try pictureRef(on: client)
+        let began = Date()
+        #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
+        #expect(Date().timeIntervalSince(began) > 1)
+        #expect(remote.asked.count == 1)
+    }
+
+    @Test func aSearchServiceThatDoesNotAnswerIsAskedAgainTheNextTimeAndMusicsRemoteServiceMeanwhile() throws {
         let covers = FakeCovers()
-        let rig = try Rig(covers: covers)
+        let remote = FakePlayingPicture()
+        let rig = try Rig(covers: covers, playingPicture: remote)
         defer { rig.stop() }
         rig.catalog.fails = true
         rig.music.begin(try #require(rig.music.albums.values.first), track: 2, at: 60, length: 328)
@@ -866,12 +993,13 @@ func code(_ body: () throws -> Void) -> String? {
         let ref = try pictureRef(on: client)
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
         #expect(covers.asked.isEmpty)
-        #expect(askedAt(rig).count == 1)
+        #expect(remote.asked.count == 1)
         // The service answers again, and the next asking has the cover from Apple.
         rig.catalog.fails = false
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))
         #expect(covers.asked == ["64|\(FakeCatalog.cover)"])
-        #expect(askedAt(rig).count == 1)
+        #expect(remote.asked.count == 1)
+        #expect(askedAt(rig).isEmpty)
     }
 
     /// A picture of so many pixels each way.

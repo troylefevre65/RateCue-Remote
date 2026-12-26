@@ -30,7 +30,9 @@ public enum MusicsQueue {
 
 /// A stand-in for Music's Remote service. It refuses as Music 1.7.3 did on Dec 25, 2026: a login
 /// that names no remote it knows with 503, and the queue without a session with 403. It has one
-/// session for each remote, and a login of the same remote ends the one before.
+/// session for each remote, and a login of the same remote ends the one before. What it plays is
+/// the track at place 0, and its answers to what plays and for the picture are in the form Music
+/// gave them in that day.
 public final class FakeRemoteService: @unchecked Sendable {
     private let lock = NSLock()
     private var opened = 0
@@ -46,6 +48,12 @@ public final class FakeRemoteService: @unchecked Sendable {
         public var tracks: [MusicsQueue.Track] = [(0, "Blue Rondo À la Turk", "The Dave Brubeck Quartet", "Time Out")]
         /// What the queue is answered with in place of the list, when set.
         public var answersWith: (status: Int, body: Data)?
+        /// The picture of the track that plays, and nil when it has none.
+        public var picture: Data?
+        /// The track it goes on to once it was asked for the picture.
+        public var goesOnTo: MusicsQueue.Track?
+        /// What the question for what plays is answered with in place of it, when set.
+        public var playsAnswersWith: (status: Int, body: Data)?
     }
 
     public init() {}
@@ -89,7 +97,25 @@ public final class FakeRemoteService: @unchecked Sendable {
         case "/ctrl-int/1/playqueue-contents":
             guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
             return state.answersWith ?? (200, MusicsQueue.answer(parts: state.parts, tracks: state.tracks))
+        case "/ctrl-int/1/playstatusupdate":
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
+            return state.playsAnswersWith ?? (200, Self.plays(state.tracks.first { $0.place == 0 }))
+        case "/ctrl-int/1/nowplayingartwork":
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
+            defer { if let next = state.goesOnTo { state.tracks = [next] } }
+            return state.picture.map { (200, $0) } ?? (404, Data())
         default: return (404, Data())
         }
+    }
+
+    /// What it says it plays: the words of the track, how long it is and how much of it is left. With
+    /// nothing playing it has none of them.
+    private static func plays(_ track: MusicsQueue.Track?) -> Data {
+        let state = [DMAP.item("mstt", Int32(200)), DMAP.item("cmsr", Int32(3_984)), DMAP.item("caps", Int8(track == nil ? 2 : 4))]
+        let words = track.map {
+            [DMAP.item("canp", Data(repeating: 0, count: 12) + Data([0, 0, 0x28, 0x56])), DMAP.item("cann", $0.title), DMAP.item("cana", $0.artist),
+             DMAP.item("canl", $0.album), DMAP.item("cant", Int32(200_000)), DMAP.item("cast", Int32(324_500))]
+        }
+        return DMAP.item("cmst", (state + (words ?? [])).reduce(Data(), +))
     }
 }

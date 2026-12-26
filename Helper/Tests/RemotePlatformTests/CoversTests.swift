@@ -155,4 +155,18 @@ import Testing
         #expect(PlayingTrackSearch.album(of: track("Fairport Convention & Air"), among: air)?.albumID == 3)
         #expect(PlayingTrackSearch.album(of: track("Miles Davis"), among: [Self.album("Kind of Blue", "", 4)]) == nil)
     }
+
+    @Test func theArtistOfAPlayingTrackIsTheOneOfThatNameAndThenOneNamedAmongOthers() {
+        func track(_ artist: String) -> TrackInfo { TrackInfo(title: "So What", artist: artist, album: "Kind of Blue", databaseID: 1) }
+        let found = [
+            CatalogArtistSummary(artistID: 1, name: "Miles Davis Quintet"), CatalogArtistSummary(artistID: 2, name: "Air"),
+            CatalogArtistSummary(artistID: 3, name: "MILES  DAVIS"), CatalogArtistSummary(artistID: 4, name: "Miles Davis")
+        ]
+        #expect(PlayingTrackSearch.artist(of: track("Miles Davis"), among: found)?.artistID == 3)
+        #expect(PlayingTrackSearch.artist(of: track("John Coltrane & Miles Davis"), among: found)?.artistID == 3)
+        // A name that is a part of another word is nobody's.
+        #expect(PlayingTrackSearch.artist(of: track("Fairport Convention"), among: found) == nil)
+        #expect(PlayingTrackSearch.artist(of: track(""), among: found) == nil)
+        #expect(PlayingTrackSearch.artist(of: track("Miles Davis"), among: []) == nil)
+    }
 }
