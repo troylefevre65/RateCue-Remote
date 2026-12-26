@@ -22,6 +22,7 @@ One Xcode project with one target makes one app, in SwiftUI, from **iOS 15.2 and
 - **Let go at its far end, the position's bar goes on to the next track,** as Music does there, and after the last one the music ends. It is the same on Android, and two tests in each app hold it.
 - **It has one window on an iPad.** A second would show the same library and the same Now Playing, and what is done in the one would change the other under a finger.
 - **It is connected only while it is on the screen.** When the app is left the connection ends, and when it is opened again it is made anew.
+- **It goes on where it was left.** The system ends an app that is out of sight for a while. Opened again, the app has the same in front: Now Playing or the library, which of its lists, the words, and Songs, Albums or Artists. It searches for them anew. An album or a list that was open is to be opened again. An app that fell while it was on show begins with Now Playing, and so does one that was put away in the app switcher, unless it was asleep by then.
 - **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
 
 ## What is where
@@ -90,7 +91,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the early morning of Dec 26, 2026.
 
-- **The tests pass,** 630 of them.
+- **The tests pass,** 642 of them.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
@@ -98,9 +99,11 @@ As of the early morning of Dec 26, 2026.
   - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
   - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
   - Where the app may not use the local network, the words for it were cut off. Now they fit, with the largest letters too, and lead to Settings.
-- **Two faults were found as the PC's list of the Android app was gone through,** and are mended. Seen on an iPhone and an iPad mini:
+- **Four faults were found as the two apps were held beside each other,** by the PC's list of what the Android app does and by its reading of this one. They are mended, and gone through on an iPhone and an iPad mini:
   - A word was added to a search, and the new results began in the middle, where the list had been left. Now they begin at their top, also where an album lay over the list meanwhile.
   - A tap on a name in the search field marked it as a wrong word and offered others, and the next letter took the place of all of it. Now the letter goes where the tap was.
+  - The app began anew when the system had ended it out of sight. Now it goes on, on an Apple TV too. The app's process was ended for it as the system does it. With no helper within reach the list says "Searching…" until the first try has failed, and only then that there is no connection.
+  - A search that was on its way was not said to be, after a look at the other list. The answer came all the same. Now "Searching…" stands there until it does. A test holds this one.
 - **What the app asks stays open when an iPhone is turned:** the volume, which playlist, and forgetting the helper. How to play a song is asked by iOS's own menu, which the system closes then, as it does in any app.
 - **What VoiceOver goes through** was written down by a build made for that alone, screen by screen on an iPhone and an iPad mini: every line with its name, from the top to the foot, and nothing of the screen that lies behind. VoiceOver itself does not run in a simulator.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
