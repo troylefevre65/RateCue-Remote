@@ -4,7 +4,7 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 **It is being made, and is not released.** The owner asked for it on the evening of Dec 25, 2026. [Pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands, and [the plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what was found out on the way.
 
-**It is on no device yet.** It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one that is proposed.
+**It is on no device yet.** It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one the owner chose.
 
 ## One app for the three
 
@@ -74,7 +74,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## How it gets onto a device
 
-**Not decided, and nothing of it is done.** As of Dec 26, 2026 nothing was signed and nothing was sent to Apple. This is what Apple's own pages say, read that night.
+**By TestFlight, at the owner's word of Dec 26, 2026.** Nothing is signed yet and nothing was sent to Apple: the first step is the owner's. These are the ways there are, as Apple's own pages had them the night before.
 
 | Way | Which devices | What it takes | How long it runs |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 | **A file signed for known devices,** put there [with Device Hub or Apple Configurator](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) | Whether it reaches iOS 15, which it would be for, was not found | A paid account, and each device registered with it, [100 of each kind in a year](https://developer.apple.com/help/account/devices/devices-overview/) at the most | Not found |
 | **The App Store** | All that the app runs on | Apple's review. The app's page there [shows the name](https://developer.apple.com/programs/enroll/) the membership is for | Not looked up |
 
-- **Proposed for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days. The owner is asked for it once, since it is done with the owner's account at Apple.
+- **Chosen for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days.
 - **What only a person can do for it,** by Apple's pages: make a [key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api) at App Store Connect, and fill in the form "New App" there once, since [Apple's interface](https://developer.apple.com/documentation/appstoreconnectapi/apps) makes no app's record. "App Manager" with access to certificates and identifiers is the least the key has to be, by [Apple's table of roles](https://developer.apple.com/support/roles/). Then Apple's TestFlight app on each device, and the invitation taken there. The rest is done by scripts on the development Mac: the identifier, the signing, the upload, and the group of the account's own people, which gets every later build by itself. They were tried against a made-up App Store Connect, and never at Apple.
 - **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15.2 and tvOS 15.2 on.
 - **No signed build goes into a release of this repository.** It carries the name on the certificate, and one for known devices carries their identifiers too.
