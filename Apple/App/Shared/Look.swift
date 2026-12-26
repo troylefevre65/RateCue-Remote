@@ -105,6 +105,7 @@ struct RemoteButton: ButtonStyle {
         let main: Bool
         let grave: Bool
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.dynamicTypeSize) private var letters
         #if os(tvOS)
         @Environment(\.isFocused) private var focused
         #else
@@ -112,16 +113,28 @@ struct RemoteButton: ButtonStyle {
         #endif
 
         var body: some View {
-            configuration.label
+            Group { if letters.isAccessibilitySize { configuration.label.labelStyle(Beside()) } else { configuration.label } }
                 .font(.headline)
                 .foregroundColor(focused ? Look.background : main ? Look.onAccent : grave ? Look.warning : Look.accent)
-                .padding(.horizontal, 20)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20).padding(.vertical, 6)
                 .frame(minHeight: Measure.touch)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.quiet))
                 .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
                 .scaleEffect(focused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+
+    /// The mark, and the words beside it. With very large letters the system has the words run around the mark, and cuts off the
+    /// end of a line.
+    private struct Beside: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 12) {
+                configuration.icon
+                configuration.title
+            }
         }
     }
 }
