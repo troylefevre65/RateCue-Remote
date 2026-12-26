@@ -12,11 +12,12 @@
 #   screen-check.ps1 -Target tablet       the tablet on USB
 #
 # IT PLAYS NOTHING, AND CHANGES NOTHING at the helper's Mac. In a list it taps only a line that
-# opens, and on Now Playing only the way to the library, the way to Settings and Up Next.
+# opens, in an album only the way to its artist, and on Now Playing only the way to the library,
+# the way to Settings and Up Next.
 #
 # It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
 # other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
-# device of the owner's either runs at the owner's word: it has the device for a minute or two.
+# device of the owner's either runs at the owner's word: it has the device for two minutes or three.
 #
 # No name of a track, an album, an artist or a playlist is written to the results, nor the name of
 # the Mac: a name is compared where it is read and then let go.
