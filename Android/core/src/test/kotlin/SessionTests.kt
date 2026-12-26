@@ -2,6 +2,7 @@
 package org.ratecue.remote.core
 
 import kotlinx.serialization.json.JsonObject
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -92,6 +93,34 @@ class SessionTests {
         timer.pass(60_000)
         assertEquals(1, line.opens)
     }
+
+    /**
+     * A connection that is lost and made again finds the same track playing, and the helper has
+     * nothing new to tell: it hands over what it read when the track began, with the time of now.
+     * The session forgot the helper's clock with the old connection, so that time is all it has to
+     * go by, and with it the track is where Music has it. A helper up to 0.3.10 gave such a state
+     * the time of then, and the position was behind by as much.
+     */
+    @Test
+    fun aStateOfAMinuteAgoToldWithTheTimeOfNowHasTheTrackWhereItIs() {
+        connect()
+        val first = assertNotNull(session.state)
+        val connected = timer.now
+        timer.pass(95_000)
+        line.events!!.closed("The network is gone.")
+        while (line.opens == 1) timer.pass(50)
+        line.events!!.opened()
+
+        val since = timer.now - connected
+        val made = Instant.ofEpochMilli(first.atMillis!! + since)
+        val again = helloReply.replace("\"at\":\"${Instant.ofEpochMilli(first.atMillis!!)}\"", "\"at\":\"$made\"")
+        line.events!!.text(again.replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+
+        val now = assertNotNull(session.state)
+        assertEquals(first.track, now.track, "Nothing about the track is new.")
+        assertEquals(12.5 + since / 1_000.0, assertNotNull(now.positionAt(timer.tick(), session.clock)), 0.001)
+    }
+
 
     @Test
     fun aLostConnectionIsLookedForAgainAndNeverLongerThanFiveSecondsApart() {
