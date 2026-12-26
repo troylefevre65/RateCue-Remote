@@ -47,21 +47,21 @@
                 android:orientation="vertical"
                 android:padding="4dp">
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/place_apple_music"
                     style="@style/Remote.Choice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/place_apple_music" />
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/place_library"
                     style="@style/Remote.Choice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/place_library" />
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/place_playlists"
                     style="@style/Remote.Choice"
                     android:layout_width="match_parent"
@@ -79,7 +79,7 @@
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp">
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/kind_songs"
                     style="@style/Remote.Choice.Low"
                     android:layout_width="0dp"
@@ -87,7 +87,7 @@
                     android:layout_weight="1"
                     android:text="@string/kind_songs" />
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/kind_albums"
                     style="@style/Remote.Choice.Low"
                     android:layout_width="0dp"
@@ -95,7 +95,7 @@
                     android:layout_weight="1"
                     android:text="@string/kind_albums" />
 
-                <RadioButton
+                <org.ratecue.remote.OneLineChoice
                     android:id="@+id/kind_artists"
                     style="@style/Remote.Choice.Low"
                     android:layout_width="0dp"

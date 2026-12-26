@@ -5,7 +5,8 @@
   tap. A song that can be played has a mark at its end as well, for the other ways to play it.
 
   The space above and below is the words' own, and the line has none, so that the mark is as tall
-  as the line. The space at the end is taken away where the mark is shown.
+  as the line. The space at the end is taken away where the mark is shown. With large letters what
+  stands beside the names is put under them.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -17,11 +18,12 @@
     android:paddingStart="16dp"
     android:paddingEnd="16dp">
 
-    <!-- A track's number on its album. -->
+    <!-- A track's number on its album. It is as wide on every line of an album. -->
     <TextView
         android:id="@+id/row_number"
-        android:layout_width="40dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:maxLines="1"
         android:textColor="?attr/remoteTextDim"
         android:textSize="15sp"
         android:visibility="gone" />
@@ -53,7 +55,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textColor="?attr/remoteText"
             android:textSize="@dimen/row_title" />
 
@@ -63,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:singleLine="true"
             android:textColor="?attr/remoteTextDim"
             android:textSize="@dimen/row_under" />
     </LinearLayout>

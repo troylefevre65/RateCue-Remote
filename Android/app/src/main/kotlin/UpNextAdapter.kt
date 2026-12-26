@@ -21,7 +21,7 @@ import org.ratecue.remote.core.UpNextRow
 class UpNextAdapter(private val context: Context, private val covers: Covers, private val cover: (UpNextLine) -> String?) : BaseAdapter() {
     private class Lined(view: View) {
         val picture: ImageView = view.findViewById<ImageView>(R.id.row_picture).apply { clipToOutline = true }
-        val title: TextView = view.findViewById(R.id.row_title)
+        val title: TextView = view.findViewById<TextView>(R.id.row_title).apply { if (context.largeLetters) atMost(2) }
         val under: TextView = view.findViewById(R.id.row_under)
         val beside: TextView = view.findViewById(R.id.row_beside)
     }
@@ -31,8 +31,8 @@ class UpNextAdapter(private val context: Context, private val covers: Covers, pr
         val reason: TextView = view.findViewById(R.id.section_reason)
     }
 
-    /** A list narrower than this shows no lengths: they would cut the titles short, and the titles are what it is looked at for. */
-    private val narrow = context.resources.getDimensionPixelSize(R.dimen.up_next_narrow)
+    /** A list narrower than this shows no lengths, and with large letters none does: they would cut the titles short, and the titles are what it is looked at for. */
+    private val narrow = if (context.largeLetters) Int.MAX_VALUE else context.resources.getDimensionPixelSize(R.dimen.up_next_narrow)
     private var rows: List<UpNextRow> = emptyList()
     private var pictured = false
 
