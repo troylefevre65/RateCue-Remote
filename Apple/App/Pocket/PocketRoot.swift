@@ -73,12 +73,16 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .onChange(of: controller.hasHelper) { if !$0 { playing = true } }
         .onOpenURL { sheet = .link(UUID(), $0.absoluteString) }
-        .sheet(item: $sheet) {
-            switch $0 {
-            case .settings: SettingsScreen()
-            case .pairing: PairScreen(controller: controller)
-            case let .link(_, text): PairScreen(controller: controller, opened: text)
+        .sheet(item: $sheet) { which in
+            Group {
+                switch which {
+                case .settings: SettingsScreen()
+                case .pairing: PairScreen(controller: controller)
+                case let .link(_, text): PairScreen(controller: controller, opened: text)
+                }
             }
+            // An open sheet keeps the look it was opened with, unless it is told of another too.
+            .preferredColorScheme(options.light ? .light : .dark)
         }
         .onAppear(perform: keepOn)
         .onChange(of: options.keepScreenOn) { _ in keepOn() }

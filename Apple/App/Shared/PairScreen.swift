@@ -41,19 +41,35 @@ struct PairScreen: View {
         .navigationViewStyle(.stack)
         .onAppear { if let link { flow.opened(link) } }
         .onDisappear { flow.cancel() }
-        .onChange(of: flow.stage) { if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } } }
+        .onChange(of: flow.stage) {
+            if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } }
+            // A code is good for one try, so the field is empty for the next.
+            if $0 == .working { code = "" }
+        }
         // A pairing left half made is not finished behind the listener's back.
         .onChange(of: phase) { if $0 == .background { flow.hidden() } }
     }
 
     private var choosing: some View {
+        ScrollViewReader { reader in
+            form { reader.scrollTo(Self.top, anchor: .top) }
+        }
+    }
+
+    private static let top = "What went wrong, and what to do"
+
+    /// `toTheTop` brings what is said at the form's top back in sight, for one that is longer than the screen.
+    private func form(_ toTheTop: @escaping () -> Void) -> some View {
         List {
             Section {
-                if let said = flow.said { Reason(words: said, failed: true) }
-                Reason(words: PairingFlow.step)
+                VStack(alignment: .leading, spacing: 12) {
+                    if let said = flow.said { Reason(words: said, failed: true) }
+                    Reason(words: PairingFlow.step)
+                }
+                .id(Self.top)
             }
             .listRowBackground(Color.clear)
-            Section("This remote is called") { TextField("Name", text: $flow.name) }
+            Section("This remote is called") { Field(spoken: "This remote's name", hint: "Name", text: $flow.name) }
             #if os(iOS)
             Section { Button { flow.scan() } label: { Label("Scan the QR code", systemImage: "qrcode.viewfinder") }.buttonStyle(RemoteButton(main: true)) }
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -77,10 +93,10 @@ struct PairScreen: View {
                 }
                 Toggle("Give the address by hand", isOn: $byHand)
                 if byHand {
-                    TextField("Address, such as 192.168.1.20", text: $host).digits(.numbersAndPunctuation)
-                    TextField("Port", text: $port).digits(.numberPad)
+                    Field(name: "Address", spoken: "Address", hint: "Such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
+                    Field(name: "Port", spoken: "Port", hint: "47826", text: $port, keyboard: .numberPad)
                 }
-                TextField("Six-digit code", text: $code).digits(.numberPad).textContentType(.oneTimeCode).font(.title3.monospacedDigit())
+                Field(spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
             } header: {
                 #if os(iOS)
                 Text("Or type the code")
@@ -89,12 +105,33 @@ struct PairScreen: View {
                 #endif
             }
             Section {
-                Button("Pair") { if byHand, !host.isEmpty { flow.pair(code: code, host: host, port: port) } else { flow.pair(code: code) } }
-                    .buttonStyle(RemoteButton(main: true))
+                Button("Pair") {
+                    if byHand, !host.isEmpty { flow.pair(code: code, host: host, port: port) } else { flow.pair(code: code) }
+                    if flow.stage == .choosing, flow.said != nil { withAnimation { toTheTop() } }
+                }
+                .buttonStyle(RemoteButton(main: true))
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
         .remoteForm()
+        #if os(iOS)
+        // The keyboard of digits has no key to put it away with, and lies over the button on a small phone.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { Keyboard.hide() }
+            }
+        }
+        #endif
+    }
+
+    /// The code is six digits and no more, and the keyboard goes with the sixth.
+    private func typed(_ text: String) {
+        let six = String(text.compactMap(\.wholeNumberValue).filter { $0 < 10 }.map(String.init).joined().prefix(6))
+        if six != text { code = six }
+        #if os(iOS)
+        if six.count == 6 { Keyboard.hide() }
+        #endif
     }
 
     @ViewBuilder private var scanning: some View {
@@ -138,6 +175,30 @@ struct PairScreen: View {
     }
 }
 
-private extension View {
-    func digits(_ type: UIKeyboardType) -> some View { keyboardType(type).autocorrectionDisabled().textInputAutocapitalization(.never) }
+/// A line of the form that is typed in, with its name before it where it is filled in already. A tap anywhere on the line
+/// begins it, and not only one on its letters.
+private struct Field: View {
+    var name: String?
+    let spoken: String
+    let hint: String
+    @Binding var text: String
+    /// None for words.
+    var keyboard: UIKeyboardType?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let name { Text(name).foregroundColor(Look.dim).accessibilityHidden(true) }
+            TextField(hint, text: $text)
+                .keyboardType(keyboard ?? .default)
+                .autocorrectionDisabled(keyboard != nil)
+                .textInputAutocapitalization(keyboard == nil ? nil : .never)
+                .focused($typing)
+                .accessibilityLabel(spoken)
+        }
+        #if os(iOS)
+        .wideOfTheFinger()
+        .onTapGesture { typing = true }
+        #endif
+    }
 }
