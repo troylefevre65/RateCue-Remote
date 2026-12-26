@@ -69,8 +69,12 @@ data class UpNextListing(val lines: List<UpNextLine>, val more: Boolean = false,
     /** The place of the first line with these names, counted from 1. Null when no line has them. */
     fun place(title: String, artist: String): Int? = lines.indexOfFirst { it.isNamed(title, artist) }.takeIf { it >= 0 }?.plus(1)
 
-    /** The list without its first line, once that is what plays. */
-    internal fun withoutFirst(): UpNextListing = copy(lines = lines.drop(1))
+    /**
+     * The list without its first line, once that is what plays. Null when it had no other line. That
+     * is not to say that nothing comes: Music lines up some lists one track at a time, and has the
+     * next one when it is asked again.
+     */
+    internal fun withoutFirst(): UpNextListing? = if (lines.size > 1) copy(lines = lines.drop(1)) else null
 
     companion object {
         /** The helper sends no more lines than this. What one sends beyond it is left out, and said to be there. */
@@ -105,6 +109,8 @@ data class UpNextInstead(
     val words: String,
     /** What is to be typed in Music, under the words and large. */
     val digits: String? = null,
+    /** Under the digits: what not to do in Music once they are typed, and how long they count. */
+    val after: String? = null,
     /** What a button under the words says. It asks for such digits. */
     val offer: String? = null,
 )
@@ -147,7 +153,11 @@ object UpNextPage {
             null -> UpNextInstead(said ?: Says.ASKING)
             PasscodeWatch.Shown.None -> UpNextInstead(Says.MUSIC_DOES_NOT_KNOW, offer = Says.SHOW_PASSCODE)
             PasscodeWatch.Shown.Asked -> UpNextInstead(Says.ASKING)
-            is PasscodeWatch.Shown.Digits -> UpNextInstead(Says.typeIt(passcode.name, passcode.minutes), digits = passcode.digits)
+            is PasscodeWatch.Shown.Digits -> UpNextInstead(
+                Says.typeIt(passcode.name),
+                digits = passcode.digits,
+                after = Says.onceTyped(passcode.minutes),
+            )
             PasscodeWatch.Shown.RanOut -> UpNextInstead(Says.PASSCODE_RAN_OUT, offer = Says.SHOW_ANOTHER_PASSCODE)
             is PasscodeWatch.Shown.Failed -> UpNextInstead(passcode.words, offer = Says.SHOW_PASSCODE)
         }

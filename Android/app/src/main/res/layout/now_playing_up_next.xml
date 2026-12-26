@@ -70,6 +70,19 @@
                 android:textSize="@dimen/up_next_digits"
                 android:visibility="gone" />
 
+            <!-- Not dimmed as the words over the digits are: it has to be read before they are typed. -->
+            <TextView
+                android:id="@+id/up_next_after"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center_horizontal"
+                android:lineSpacingMultiplier="1.1"
+                android:textColor="?attr/remoteText"
+                android:textSize="@dimen/up_next_title"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/up_next_offer"
                 style="@style/Remote.Button"

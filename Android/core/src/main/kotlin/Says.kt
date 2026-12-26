@@ -185,16 +185,24 @@ object Says {
     const val SHOW_PASSCODE = "Show the passcode"
     const val SHOW_ANOTHER_PASSCODE = "Show another passcode"
 
-    /** Over the digits: where at the Mac they are typed, and for how long they count. */
-    fun typeIt(name: String?, minutes: Int?): String {
-        val where = "In Music on the Mac, select ${name ?: "the remote"} below Devices in the sidebar, and type this passcode there."
-        val long = when (minutes) {
-            null -> return where
-            1 -> "It counts for a minute more."
-            else -> "It counts for $minutes minutes more."
-        }
-        return "$where $long"
+    /** Over the digits: where at the Mac they are typed. */
+    fun typeIt(name: String?): String =
+        "In Music on the Mac, select ${name ?: "the remote"} below Devices in the sidebar, and type this passcode:"
+
+    /**
+     * Under the digits: what not to do once they are typed, and for how long they count. Music
+     * ends the pairing with a page of its own that has an OK. Music 1.7.3 crashes when that OK is
+     * pressed with a key, and does not when it is clicked. Whoever types a code presses Return
+     * after it by habit, or Enter on a keypad, so this comes first, where it is in sight also
+     * with large text.
+     */
+    fun onceTyped(minutes: Int?): String = when (minutes) {
+        null -> NO_RETURN
+        1 -> "$NO_RETURN The passcode counts for a minute more."
+        else -> "$NO_RETURN The passcode counts for $minutes minutes more."
     }
+
+    private const val NO_RETURN = "Do not press Return or Enter, which can make Music quit. Click OK there instead."
 
     /** Said when the helper waits no more, and Music has not taken it. */
     const val PASSCODE_RAN_OUT = "The passcode was not typed in Music in time, or was wrong five times. Music still does not know this remote."

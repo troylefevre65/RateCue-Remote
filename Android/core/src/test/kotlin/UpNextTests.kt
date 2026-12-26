@@ -191,6 +191,44 @@ class UpNextTests {
     }
 
     @Test
+    fun aListOfOneTrackIsNotSaidToBeEmptyOnceThatTrackPlaysBeforeMusicWasAsked() {
+        begun("Two")
+        fun line() = Says.comes(watch.listing, watch.said)
+        assertEquals("Two", line())
+        watch.state(state("Two"))
+        assertEquals("…", line())
+        assertEquals(UpNextInstead(Says.ASKING), UpNextPage.instead(watch.listing, watch.said))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[1], list("Three"))
+        assertEquals("Three", line())
+
+        // Nor when Music has not moved its list on yet, and still has the playing track for its only line.
+        watch.state(state("Three"))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[2], list("Three"))
+        assertEquals("…", line())
+        timer.pass(UpNextWatch.ONCE_MORE)
+        assertEquals(4, sent.size)
+        // Once Music has said that nothing comes, that is said.
+        watch.answered(sent[3], list())
+        assertEquals("nothing", line())
+        timer.pass(60_000)
+        assertEquals(4, sent.size)
+    }
+
+    @Test
+    fun aTrackPutNextIsLookedForAgainWhereMusicHadThePlayingTrackAlone() {
+        begun("Two")
+        var found: UpNextWatch.Found? = null
+        assertTrue(watch.putNext("Mine", "The Quartet") { found = it })
+        watch.answered(sent.last(), list("One"))
+        assertNull(found)
+        timer.pass(UpNextWatch.ONCE_MORE)
+        watch.answered(sent.last(), list("Mine", "Two"))
+        assertEquals(UpNextWatch.Found.At(1), found)
+    }
+
+    @Test
     fun skipsOneAfterAnotherAskOnceAndAnAnswerForAnEarlierTrackIsDropped() {
         begun("Two", "Three", "Four", "Five")
         watch.state(state("Two"))

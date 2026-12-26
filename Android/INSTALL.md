@@ -9,7 +9,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs a helper newer than 0.3.7.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
 
 ## 1. Download the file, on the phone
@@ -60,9 +60,9 @@ Under "Connected to" the app names the track that comes next, after the words "U
 Music gives its list to the remotes it knows and to nobody else. Until it knows the helper, the line says "not set up yet". That is mended once at each Mac, for every phone and tablet paired with it:
 
 1. In the app, tap the line, and then **Show the passcode**. Four digits come up. They count for five minutes, and the app offers others after that.
-2. On the Mac, select **RateCue Remote** below **Devices** in Music's sidebar, and type them there.
+2. On the Mac, select **RateCue Remote** below **Devices** in Music's sidebar, and type them there. **Do not press Return or Enter after them:** Music 1.7.3 quits when its OK is pressed with a key. When Music says "Your Remote is now able to control Music.", click **OK** with the mouse.
 
-The list then comes by itself.
+The list then comes by itself. If Music has quit all the same, open it again: it had taken the remote before, and asks for no digits.
 
 ## Updating
 
@@ -116,5 +116,7 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **An update on a phone, at 13:57:** the released 0.1.2 was put on a phone with Android 7.0 from the PC over USB, over the released 0.1.1 it had. Android took it as an update: it has the app as first installed at 13:01 and updated at 13:57. The phone was asleep, and the app was not opened from the PC. Google's Play Store on that phone looked at the file as it was installed, by the phone's log, and did not stop it.
 - **The app opened on that phone after the update, at 13:59,** with the pairing it had: the helper at the Mac was told of 0.1.2 (3), and nothing was paired anew.
 - **0.2.0 over the released 0.1.2, at 17:01 that afternoon,** on the emulator of Android 6. The released 0.1.2 was paired with the stand-in by a pairing link. Then a file of 0.2.0, built on the PC from commit `ad34105` and signed with the release key, was installed over it from the PC. The app opened connected, with the pairing it had, and the stand-in was told that 0.2.0 (4) had come in the place of 0.1.2 (3). Up Next said "not set up yet", its passcode came at a tap, and the list came once the digits were typed at the stand-in. With a stand-in that has no Up Next, as the released helper 0.3.7 has none, there was no line for it, and a song put next was answered as in 0.1.2. When the stand-in had it again the line was there, with nothing done to the app. The app wrote nothing to the phone's log.
-- **The same file on a phone, at 17:06:** put on a phone with Android 7.0 from the PC over USB, over the released 0.1.2 it had. Android took it as an update of the app first installed at 13:01, and the installed file has the checksum of the one that was made. The phone was asleep, and the app was not opened from the PC. This file is not a release.
+- **The same file on a phone, at 17:06:** put on a phone with Android 7.0 from the PC over USB, over the released 0.1.2 it had. Android took it as an update of the app first installed at 13:01, and the installed file has the checksum of the one that was made. The phone was asleep, and the app was not opened from the PC. Looked at there at 17:28, the app was connected by the pairing it had. This file is not a release.
+- **And on the emulator of Android 17, at 17:14,** installed afresh from the PC: paired by a link and connected. The line named the track that comes, a tap brought the list, and Settings had 0.2.0 (4) and the commit.
+- **A later file of 0.2.0 over that one, at 17:51,** on the same emulator, of commit `ab3df65`, which has the words about Return and Enter. The pairing was kept, the words stood under the digits, the digits brought the list, and Settings had the new commit. This file is not a release either.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a tablet: the app was run on emulated tablets of Android 6 and Android 17 that afternoon, put there from the PC.

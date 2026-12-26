@@ -237,8 +237,9 @@ class PasscodeTests {
         assertEquals(UpNextInstead("Asking the helper…"), instead(PasscodeWatch.Shown.Asked))
         assertEquals(
             UpNextInstead(
-                "In Music on the Mac, select RateCue Remote below Devices in the sidebar, and type this passcode there. It counts for 5 minutes more.",
+                "In Music on the Mac, select RateCue Remote below Devices in the sidebar, and type this passcode:",
                 digits = "4821",
+                after = "Do not press Return or Enter, which can make Music quit. Click OK there instead. The passcode counts for 5 minutes more.",
             ),
             instead(PasscodeWatch.Shown.Digits("4821", "RateCue Remote", 5)),
         )
@@ -247,9 +248,11 @@ class PasscodeTests {
         // A list that is there is shown, whatever else goes on.
         assertNull(UpNextPage.instead(UpNextListing(listOf(UpNextLine("Two"))), null, passcode = PasscodeWatch.Shown.Asked))
 
-        assertTrue(Says.typeIt("RateCue Remote", 1).endsWith("It counts for a minute more."))
-        assertTrue(Says.typeIt("RateCue Remote", null).endsWith("type this passcode there."))
-        assertTrue(Says.typeIt(null, 5).startsWith("In Music on the Mac, select the remote below Devices"))
+        assertTrue(Says.onceTyped(1).endsWith("The passcode counts for a minute more."))
+        // Return is spoken of whether the helper says how long they count or not, and first.
+        assertEquals("Do not press Return or Enter, which can make Music quit. Click OK there instead.", Says.onceTyped(null))
+        for (minutes in listOf(null, 1, 2, 5)) assertTrue(Says.onceTyped(minutes).startsWith("Do not press Return or Enter"))
+        assertTrue(Says.typeIt(null).startsWith("In Music on the Mac, select the remote below Devices"))
         assertEquals("not set up yet", Says.comes(null, refused, notPaired = true))
         assertEquals("this track again", Says.comes(null, refused, MusicRepeat.One, notPaired = true))
         assertEquals("Two", Says.comes(UpNextListing(listOf(UpNextLine("Two"))), null, notPaired = true))

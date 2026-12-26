@@ -40,6 +40,7 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
     private val instead: View = root.findViewById(R.id.up_next_instead)
     private val words: TextView = root.findViewById(R.id.up_next_words)
     private val digits: TextView = root.findViewById(R.id.up_next_digits)
+    private val after: TextView = root.findViewById(R.id.up_next_after)
     private val offer: Button = root.findViewById(R.id.up_next_offer)
     private val adapter = UpNextAdapter(context, controller.covers, controller::coverOf)
 
@@ -116,7 +117,7 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         list.visibility = if (other == null) View.VISIBLE else View.INVISIBLE
     }
 
-    /** Puts the words, the digits and the button in the list's place. What is the same as before is not written again, since it would be read out again. */
+    /** Puts the words, the digits with what goes under them, and the button in the list's place. What is the same as before is not written again, since it would be read out again. */
     private fun inPlace(now: UpNextInstead) {
         if (now == insteadGiven) return
         insteadGiven = now
@@ -125,6 +126,9 @@ class UpNextPanel(private val controller: Controller, root: View, beside: Boolea
         val apart = now.digits?.toList()?.joinToString(" ").orEmpty()
         if (apart != digits.text?.toString()) digits.text = apart
         digits.visibility = if (now.digits == null) View.GONE else View.VISIBLE
+        val then = now.after.orEmpty()
+        if (then != after.text?.toString()) after.text = then
+        after.visibility = if (now.after == null) View.GONE else View.VISIBLE
         offer.text = now.offer
         offer.visibility = if (now.offer == null) View.GONE else View.VISIBLE
     }
