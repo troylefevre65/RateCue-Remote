@@ -249,6 +249,24 @@ import Testing
         #expect(remote.asked("search", ["scope": "catalog"]).isEmpty)
     }
 
+    @Test func aSearchOnItsWayIsStillSaidToBeAfterALookAtTheOther() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", results("First Song"))
+        controller.submitted("made up")
+        #expect(controller.searching)
+        controller.go(to: .library)
+        controller.go(to: .appleMusic)
+        #expect(controller.found == nil, "It was found for other words.")
+        #expect(controller.searching)
+        #expect(controller.shelfSaid == .init(words: "Searching…", failed: false))
+        #expect(remote.asked("search", ["scope": "catalog", "text": "made up"]).count == 1, "It is not sent again.")
+        remote.answer("search", results("Second Song"), to: ["scope": "catalog"])
+        #expect(controller.found?.map(\.title) == ["Second Song"])
+        #expect(!controller.searching)
+        #expect(controller.shelfSaid == nil)
+    }
+
     @Test func wordsTypedJustBeforeAnotherListIsChosenAreSearchedForThereAlone() {
         begin()
         controller.typed("made")

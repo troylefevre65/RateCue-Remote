@@ -39,12 +39,13 @@ public struct Finding {
     /// Nothing is found, and nothing is said.
     public init() {}
 
-    /// What was found goes, and what is said stays.
+    /// What was found goes, with what was said of it. A search on its way goes on.
     mutating func empty() {
         lines = nil
         albums = nil
         artists = nil
         query = nil
+        says(nil)
     }
 
     mutating func says(_ words: String?, failed: Bool = false) {
@@ -101,7 +102,7 @@ extension Controller {
         searches(scope).rest()
         self.shelf = shelf
         // What was found here before is shown again, where it was found for the words there are now.
-        if let query = finding.query, query.text != SearchWatch.words(sought) { findings[scope] = nil }
+        if let query = finding.query, query.text != SearchWatch.words(sought) { change(scope) { $0.empty() } }
     }
 
     // MARK: Searching
@@ -168,10 +169,7 @@ extension Controller {
             findings[scope] = nil
         } else if let found = finding.query, found.kind != query.kind {
             // Songs are not shown as albums.
-            change(scope) {
-                $0.empty()
-                $0.says(nil)
-            }
+            change(scope) { $0.empty() }
         }
         // With nothing searched for, the Apple Music list is the start page: Home, and the playlists under it.
         if atHome, looking {
