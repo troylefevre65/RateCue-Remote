@@ -249,16 +249,15 @@ enum HelperMain {
         }
         let code = opened["code"] as? String ?? "?"
         let check = opened["check"] as? String ?? "?"
-        print("A pairing is open for \(opened["seconds"] ?? 120) seconds, for one handset.\n")
-        if let link = opened["link"] as? String, let picture = QRCode.terminal(link) {
-            print("With the handset's camera, read this:\n")
+        let link = opened["link"] as? String
+        let picture = link.flatMap(QRCode.terminal)
+        for line in PairingWords.before(seconds: opened["seconds"] as? Int ?? 120, hasPicture: picture != nil) { print(line + "\n") }
+        if let link, let picture {
             print(picture)
             print("\nThe same as text, for remotectl pair on another Mac:\n\(link)\n")
-        } else {
-            print("This Mac has no address on a home network, so there is no QR code to show.\n")
         }
-        print("Or type this code on the handset:  \(code)")
-        print("A handset that pairs by the typed code shows a check number. It must read:  \(check)\n")
+        for line in PairingWords.after(code: code, check: check) { print(line) }
+        print()
         try awaitPairing(client)
     }
 

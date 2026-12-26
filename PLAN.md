@@ -1561,6 +1561,31 @@ The app's half was built on the afternoon of Dec 25, 2026, on a branch that sits
 
 **What Up Next was asked for was seen there at 18:10,** with App 0.2.0 and helper 0.3.9, each released that evening. The owner put a song next from the phone, the line named it, and it was the next to play, which Music's log at the Hi-Fi Mac has as well.
 
+#### The helper for iPhone, iPad and Apple TV
+
+The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
+
+**The released helper 0.3.10 was met as such an app meets it,** that evening at the Hi-Fi Mac, by a small program on that Mac, with macOS 27.3.1. It asked questions and sent Music nothing. No iPhone, iPad or Apple TV was tried.
+
+- **It is reached in both of Apple's ways,** Network.framework, which the apps use, and `URLSession`: found by Bonjour, over IPv4, over a link-local and a unique local IPv6 address, and by the Mac's `.local` name.
+- **Its certificate does as it is.** Both take it by its SHA-256 alone, and with another one expected there was no connection. So no remote has to be paired again for the sake of these apps.
+- **A client with no read waiting answers no ping.** It is dropped after 45 seconds and is not told. One that reads was still there after 62 seconds with nothing sent.
+- **A cover at 1200 pixels can come in a message of more than 1 MiB,** where `URLSession` ends a connection unless it is told otherwise. [The protocol](PROTOCOL.md#the-picture) has the sizes.
+- **Network.framework makes no WebSocket handshake for a bare address and port.** It does for a `wss://` link and, on that Mac, for the service as Bonjour gave it.
+
+**What the helper lacked was room.** It pairs sixteen remotes and served eight connections in all, the Mac's own commands among them. With phones, tablets and a television in one home the eight are near, and a device that goes to sleep leaves its connection behind for up to 45 seconds. One more was closed with no word to it and none in the log. And with every place taken by remotes, the person at the Mac could not have removed one of them, since `forget` needs a connection itself.
+
+- **Twenty connections from the home network now,** one for each remote that can be paired and four besides, **and eight of their own for the Mac's commands.** Those that have not said hello are eight at most on each side, where they were four in all: when the helper is started again, every remote comes back in the same moment.
+- **The log says when one was turned away for want of room,** once a minute at most.
+
+**Some words fitted a phone alone.** `pair` now says where the typed code goes on a device with no camera. `updates` calls the released app Android's, and [the protocol](PROTOCOL.md#the-check-for-updates) has that no other app is released under a tag that begins with `app-`.
+
+**Left as it was:** a connection from a public IPv6 address is refused. Apple's devices try IPv6 first where a network has it, but these apps ask for the helper's IPv4 address, and so do not meet it. Pictures are 1200 pixels at most, which serves a television until somebody sees that it does not.
+
+**Checked:** the helper's 452 tests, four of them new: sixteen remotes connected at once with the Mac's own command beside them, a remote that finds no room, connections that say nothing, and the words. With each of four rules taken out in a copy, a test fails.
+
+**Not seen:** any of Apple's devices. More than three clients at once at a helper with the real Music. And a remote that stays connected for hours, as a television's does: the longest in the Hi-Fi Mac's log is 6 minutes, of 138 connections in five days.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

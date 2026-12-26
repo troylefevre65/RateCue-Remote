@@ -186,4 +186,17 @@ import Testing
         #expect(Request.openPairing.isForTheMacOnly && Request.pairingState.isForTheMacOnly && Request.handsets.isForTheMacOnly && Request.forget(handset: "0a1b2c3d").isForTheMacOnly)
         #expect(!Request.state.isForTheMacOnly && !Request.pair(offered: "123456", name: "").isForTheMacOnly && !Request.playlists.isForTheMacOnly)
     }
+
+    @Test func thePersonAtTheMacIsToldWhatADeviceWithNoCameraTakes() {
+        #expect(PairingWords.before(seconds: 120, hasPicture: true) == [
+            "A pairing is open for 120 seconds, for one remote.", "In the app on a phone or a tablet, read this with the camera:"
+        ])
+        #expect(PairingWords.before(seconds: 90, hasPicture: false) == [
+            "A pairing is open for 90 seconds, for one remote.", "This Mac has no address on a home network, so there is no QR code to show."
+        ])
+        #expect(PairingWords.after(code: "123456", check: "000255") == [
+            "Or type this code in the app, as on a device with no camera:  123456",
+            "A remote that pairs by the typed code shows a check number. It must read:  000255"
+        ])
+    }
 }
