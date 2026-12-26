@@ -46,6 +46,8 @@ public final class Whereabouts {
 
     /// The tries since the helper last answered.
     private var tries = 0
+    /// The places tried in this round. A round is over when every place there is has had its try.
+    private var tried: Set<Place> = []
     private var last: Place?
 
     /// By the session's waits the eighth try comes after half a minute or so, and every eight after it
@@ -76,11 +78,16 @@ public final class Whereabouts {
         return worth
     }
 
-    /// The place to try now. Each call moves on to the next, and round again. Nil when there is none.
+    /// The place to try now: the likeliest that has had no try in this round, and round again. So a helper
+    /// that Bonjour shows at a new address is tried there next, whatever was tried before. Nil when there
+    /// is none.
     public func next(_ seen: [Sighting]) -> Place? {
         let all = places(seen)
-        guard !all.isEmpty else { return nil }
-        let place = all[tries % all.count]
+        guard let first = all.first else { return nil }
+        let untried = all.first { !tried.contains($0) }
+        if untried == nil { tried = [] }
+        let place = untried ?? first
+        tried.insert(place)
         tries += 1
         last = place
         return place
@@ -90,6 +97,7 @@ public final class Whereabouts {
     @discardableResult
     public func reached() -> Place? {
         tries = 0
+        tried = []
         if let last { kept = last }
         return last
     }

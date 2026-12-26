@@ -34,6 +34,30 @@ import Testing
         #expect(!HomeNetwork.allows("8.8.8.8"))
     }
 
+    @Test func anAddressWithMoreAfterItIsAName() {
+        #expect(HomeNetwork.scope("fe80::1%en0") == .home)
+        // Only an address of IPv6 has a zone, and a zone is one word. Undone as a link's escapes are, the first
+        // of these is a name of the internet's.
+        for text in [
+            "192.168.1.5%2eevil.example", "192.168.1.5%x.evil.example", "192.168.1.5%en0", "fe80::1%x.evil.example", "fe80::1%2eevil.example",
+            "fe80::1%", "fe80::1%en0/x", "%en0"
+        ] {
+            #expect(HomeNetwork.scope(text) == nil, "\(text)")
+            #expect(!HomeNetwork.allows(text), "\(text)")
+        }
+        // Some read a number with a zero before it by eights, and it is then another address.
+        for text in ["010.0.0.7", "192.168.01.5", "192.168.1.00", "::ffff:010.0.0.7"] { #expect(HomeNetwork.scope(text) == nil, "\(text)") }
+        #expect(HomeNetwork.scope("10.0.0.0") == .home)
+        // An address of IPv6 has three to eight parts.
+        #expect(HomeNetwork.scope("fe80:1") == nil)
+        #expect(HomeNetwork.scope("fe80:1:2:3:4:5:6:7") == .home)
+        #expect(HomeNetwork.scope("fe80:1:2:3:4:5:6:7:8") == nil)
+        // A digit with a mark on it is no digit.
+        #expect(HomeNetwork.scope("fe80::b") == .home)
+        #expect(HomeNetwork.scope("fe80::b\u{301}") == nil)
+        #expect(HomeNetwork.scope("192.168.1.2\u{301}") == nil)
+    }
+
     private let helper = Fingerprint(parsing: "0123456789abcdef" + String(repeating: "0", count: 48))!
 
     private func place(_ host: String, _ port: Int = 47_826) -> Whereabouts.Place { .init(host: host, port: port) }
@@ -75,6 +99,19 @@ import Testing
         #expect(whereabouts.next(seen) == place("192.168.1.77"))
         whereabouts.reached()
         #expect(whereabouts.next(seen) == place("192.168.1.77"))
+    }
+
+    @Test func aHelperSeenAtANewAddressIsTriedThereNext() {
+        let whereabouts = Whereabouts(helper: helper, host: "192.168.1.20", port: 47_826)
+        #expect(whereabouts.next([]) == place("192.168.1.20"))
+        // Bonjour shows it, elsewhere than it was at pairing. The old address has had its try.
+        let found = [Sighting(name: "Hi-Fi Mac", host: "192.168.1.77", port: 47_826, id: helper.id)]
+        #expect(whereabouts.next(found) == place("192.168.1.77"))
+        // And elsewhere again, in the middle of a round.
+        let moved = [Sighting(name: "Hi-Fi Mac", host: "192.168.1.78", port: 47_826, id: helper.id)]
+        #expect(whereabouts.next(moved) == place("192.168.1.78"))
+        #expect(whereabouts.next(moved) == place("192.168.1.78"), "Every place has had its try, and the round begins anew.")
+        #expect(whereabouts.next(moved) == place("192.168.1.20"))
     }
 
     @Test func aHelperThatCannotBeReachedIsLookedForAnewAtEveryEighthTry() {

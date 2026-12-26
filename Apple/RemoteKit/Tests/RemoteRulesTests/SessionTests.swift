@@ -287,7 +287,7 @@ import Testing
         #expect(line.opened == opened + 1)
     }
 
-    // MARK: Not in the Kotlin
+    // MARK: What is odd
 
     @Test func eachRequestIsWaitedForAsLongAsTheHelperMayTakeOverIt() throws {
         try connect()
@@ -381,30 +381,68 @@ import Testing
         #expect(clock.waiting == 0)
     }
 
-    /// Not in the Kotlin of Dec 25, 2026: a try was left behind that opened a connection after the stop.
-    @Test func whoStopsOrStartsItAsItTellsOfALossIsHeard() throws {
-        final class Acting: SessionListener {
-            var act: (() -> Void)?
-            func linkChanged(_ link: Link) {
-                guard case .looking(failures: 1, why: _) = link, let act else { return }
-                self.act = nil
-                act()
-            }
-            func stateChanged(_ state: RemoteState?) {}
+    /// The three ways a loss is told: the state is gone, a request has no answer, the helper is looked for.
+    private enum Told: CaseIterable { case state, request, link }
+
+    /// Does something once, as it is told of one of them.
+    private final class Acting: SessionListener {
+        var due: Told?
+        var act: () -> Void = {}
+
+        func told(_ by: Told) {
+            guard by == due else { return }
+            due = nil
+            act()
+        }
+
+        func linkChanged(_ link: Link) { if case .looking(failures: 1, why: _) = link { told(.link) } }
+        func stateChanged(_ state: RemoteState?) { if state == nil { told(.state) } }
+        func played(_ event: PlayEvent) {}
+    }
+
+    @Test(arguments: Told.allCases, [false, true])
+    private func whoStopsOrStartsItAsItTellsOfALossIsHeard(_ told: Told, starts: Bool) throws {
+        let acting = Acting()
+        let session = Session(line: line, clock: clock, app: "0.1.0 (1)", listener: acting)
+        acting.act = { [unowned session] in if starts { session.start(token: "another") } else { session.stop() } }
+        session.start(token: "token")
+        line.hear(.opened)
+        try greet()
+        session.request(.upNext) { [unowned acting] _ in acting.told(.request) }
+        acting.due = told
+        let opened = line.opened
+        line.hear(.closed(nil))
+        #expect(acting.due == nil, "It was told.")
+        // A connection that is not greeted is given up after five seconds, and another is made.
+        clock.pass(starts ? 4_000 : 60_000)
+        #expect(line.opened == opened + (starts ? 1 : 0))
+        #expect(session.link == (starts ? .looking(failures: 0, why: nil) : .idle))
+    }
+
+    /// As it begins to look, and as it is connected.
+    @Test(arguments: [Link.looking(failures: 0, why: nil), .connected(helperVersion: "0.1.0")])
+    func whoStopsItAsItTellsWhereItIsIsHeard(_ at: Link) throws {
+        final class Stopping: SessionListener {
+            weak var session: Session?
+            private(set) var states = 0
+            private let at: Link
+            init(_ at: Link) { self.at = at }
+            func linkChanged(_ link: Link) { if link == at { session?.stop() } }
+            func stateChanged(_ state: RemoteState?) { states += 1 }
             func played(_ event: PlayEvent) {}
         }
-        for starts in [false, true] {
-            let (line, clock, acting) = (HandLine(), HandClock(), Acting())
-            let session = Session(line: line, clock: clock, app: "0.1.0 (1)", listener: acting)
-            acting.act = { [unowned session] in if starts { session.start(token: "another") } else { session.stop() } }
-            session.start(token: "token")
-            let before = line.opened
-            line.hear(.closed(nil))
-            // A connection that is not greeted is given up after five seconds, and another is made.
-            clock.pass(starts ? 4_000 : 60_000)
-            #expect(line.opened == before + (starts ? 1 : 0))
-            #expect(session.link == (starts ? .looking(failures: 0, why: nil) : .idle))
-        }
+        let stopping = Stopping(at)
+        let session = Session(line: line, clock: clock, app: "0.1.0 (1)", listener: stopping)
+        stopping.session = session
+        session.start(token: "token")
+        line.hear(.opened)
+        if !line.sent.isEmpty { try greet() }
+        clock.pass(60_000)
+        #expect(session.link == .idle)
+        #expect(line.opened == (at.isConnected ? 1 : 0))
+        #expect(stopping.states == 0, "A session that was stopped has no state to tell.")
+        #expect(session.state == nil)
+        #expect(clock.waiting == 0)
     }
 
     @Test func stoppingWhileItLooksClosesTheConnectionBeingMade() {
@@ -489,7 +527,7 @@ import Testing
         #expect(pairing.result == nil)
     }
 
-    /// Not in the Kotlin.
+    /// A reply to something else, one with an empty token, and a line that does not take the request.
     @Test func pairingTakesTheReplyToItsOwnRequestAndNoneWithoutAToken() {
         let pairing = Attempt(line, clock, .code("123456"))
         line.hear(.opened)

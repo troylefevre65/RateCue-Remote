@@ -153,6 +153,49 @@ import Testing
         #expect(watch.counts(sent[1]))
     }
 
+    @Test func aSearchThatWaitsForItsPauseWaitsAsLongAsTheHelperSays() {
+        watch.submitted(songs("take"))
+        clock.pass(300)
+        watch.typed(songs("take five"))
+        clock.pass(100)
+        watch.limited(sent.last!, seconds: 12)
+        // The pause in the typing is over long before the wait is.
+        clock.pass(11_999)
+        #expect(texts == ["take"])
+        #expect(watch.waiting)
+        clock.pass(1)
+        #expect(texts == ["take", "take five"])
+    }
+
+    @Test func theLibraryIsSearchedWhileAppleMusicHasToWait() {
+        let atHome = SearchWatch.Query("take five", .library, .songs)
+        watch.submitted(songs("take five"))
+        watch.limited(sent.last!, seconds: 12)
+        clock.pass(1_000)
+        // The limit is Apple's. The helper asks nobody but Music for this one.
+        watch.submitted(atHome)
+        #expect(sent.last?.query == atHome)
+        #expect(!watch.waiting, "The listener looks elsewhere now, and the search of Apple Music is not sent again.")
+        clock.pass(1_000)
+        watch.submitted(songs("take five"))
+        clock.pass(9_999)
+        #expect(sent.count == 2, "Back in Apple Music, what is left of the wait still holds.")
+        clock.pass(1)
+        #expect(sent.last?.query == songs("take five"))
+        #expect(sent.count == 3)
+    }
+
+    @Test func aSearchOfTheLibraryThatIsBeingTypedIsNotHeldBackByTheWaitOfTheOneBefore() {
+        let atHome = SearchWatch.Query("take", .library, .songs)
+        watch.submitted(songs("take"))
+        watch.typed(atHome)
+        watch.limited(sent.last!, seconds: 12)
+        clock.pass(SearchWatch.pause)
+        #expect(sent.last?.query == atHome)
+        clock.pass(60_000)
+        #expect(sent.count == 2)
+    }
+
     @Test func whatIsSaidOfASearch() {
         #expect(Says.nothingFound("zzz", .catalog, .songs) == "No songs were found in Apple Music for \"zzz\".")
         #expect(Says.nothingFound("zzz", .catalog, .albums) == "No albums were found in Apple Music for \"zzz\".")

@@ -89,11 +89,24 @@ import Testing
         #expect(FormatWords.time(3_727) == "1:02:07")
         #expect(FormatWords.time(-3) == "0:00")
         #expect(FormatWords.time(.nan) == "0:00")
+        // The time gone and the time left add up to the length on show.
+        #expect(FormatWords.left(12.9, of: 328.832) == "\u{2212}5:16")
+        #expect(FormatWords.left(0, of: 328.832) == "\u{2212}5:28")
+        #expect(FormatWords.left(400, of: 328.832) == "\u{2212}0:00")
+        #expect(FormatWords.left(-3, of: 60) == "\u{2212}1:00")
+        #expect(FormatWords.left(nil, of: 328.832) == "5:28")
+        #expect(FormatWords.left(12, of: nil) == "" && FormatWords.left(12, of: 0) == "")
     }
 
     private let der = Data([0x30, 0x03, 0x02, 0x01, 0x05])
     private let hex = "8d44b8aaa0c1171bd9ea1ecb1fd0e7fe1b3f2a04a61a2ed3a3a8e5a8f3c2e0f1"
     private let secret = "0123456789abcdef0123456789abcdef"
+
+    @Test func aTrackIsNamedByWhatItHas() {
+        #expect(Says.named(.init(title: "Take Five")) == "Take Five" && Says.named(.init(title: " ")) == "No title")
+        #expect(Says.under(.init(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out")) == "The Dave Brubeck Quartet \u{2014} Time Out")
+        #expect(Says.under(.init(title: "Take Five", album: "Time Out")) == "Time Out" && Says.under(.init(title: "Take Five")) == "")
+    }
 
     @Test func aFingerprintIsReadFromItsSixtyFourDigits() {
         let print = Fingerprint(of: der)
@@ -256,7 +269,7 @@ import Testing
         }
     }
 
-    // MARK: Not in the Kotlin
+    // MARK: What is odd
 
     @Test func aStampHoldsTheHoursOfADayAndTheDaysOfAMonth() {
         let day = 86_400_000
@@ -307,25 +320,11 @@ import Testing
         for place in [Double.nan, .infinity] { #expect(JSON(parsing: Request.seek(place).text(id: 9))?.asObject?["position"] == .null) }
     }
 
-    @Test func anAddressOfIPv6HasThreeToEightParts() {
-        #expect(HomeNetwork.scope("fe80:1") == nil)
-        #expect(HomeNetwork.scope("fe80:1:2:3:4:5:6:7") == .home)
-        #expect(HomeNetwork.scope("fe80:1:2:3:4:5:6:7:8") == nil)
-    }
-
     /// As characters, such digits stand between the digits.
     @Test func aDigitWithAMarkOnItIsNoDigit() {
         #expect(!Proof.isCode("123456".map { "\($0)\u{FE0F}\u{20E3}" }.joined()))
         #expect(!Proof.isCode("12345\u{301}6"))
         #expect(!Proof.isSecret("0\u{301}" + secret.dropFirst()))
-        #expect(HomeNetwork.scope("fe80::b") == .home)
-        #expect(HomeNetwork.scope("fe80::b\u{301}") == nil)
-        // Not in the Kotlin of Dec 25, 2026. With anything but an interface after the mark the whole is a name to the system.
-        #expect(HomeNetwork.scope("fe80::1%en0") == .home)
-        for text in ["192.168.1.5%x.evil.example", "192.168.1.5%en0", "fe80::1%x.evil.example", "fe80::1%", "fe80::1%en0/x", "%en0"] {
-            #expect(HomeNetwork.scope(text) == nil, "\(text)")
-        }
-        #expect(HomeNetwork.scope("192.168.1.2\u{301}") == nil)
         #expect(Releases.day("202\u{301}6-12-25") == nil)
         #expect(PairingLink(parsing: "ratecue-remote://pair?host=h%2F%CC%81x&port=1&cert=\(hex)&secret=\(secret)") == nil)
     }

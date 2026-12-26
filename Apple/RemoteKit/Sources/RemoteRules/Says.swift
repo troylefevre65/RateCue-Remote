@@ -329,6 +329,9 @@ public enum Says {
     /// Why a list of the library or a playlist's tracks did not come.
     public static func unlisted(_ error: RemoteError) -> String { error.isUnknownRequest ? olderHelper : error.message }
 
+    /// Said where a list was begun again and again and its pages still told of another list each time.
+    public static let listChanged = "The list changed on the Mac while it was being read."
+
     public static let noPlaylists = "The library has no playlists of the listener's own."
 
     // MARK: Adding the track that plays to a playlist
@@ -404,6 +407,10 @@ public enum Says {
     public static func under(_ line: HomeLine) -> String { joined(kind(line.kind), line.by) }
 
     // MARK: A line of a list
+
+    /// The title of the playing track, and the line under it: whose it is, and its album.
+    public static func named(_ track: RemoteState.Track) -> String { track.title.isBlank ? noTitle : track.title }
+    public static func under(_ track: RemoteState.Track) -> String { joined(track.artist, track.album) }
 
     /// The line under a result's title: whose it is, and for a song its album. An album of the library
     /// has its year there too, and an artist, a genre or a composer how many albums it has. An artist of

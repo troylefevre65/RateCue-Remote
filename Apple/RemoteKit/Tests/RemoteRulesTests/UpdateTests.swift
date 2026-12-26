@@ -90,7 +90,7 @@ import Testing
         #expect(Says.noReleases(older) == nil)
     }
 
-    // MARK: Not in the Kotlin
+    // MARK: What is odd
 
     @Test func aBuildIsCountedFromOneAndADayIsFollowedByItsTimeOrByNothing() {
         #expect(Releases.Release(["version": " 0.3.4 ", "build": 0]) == Releases.Release(version: "0.3.4"))

@@ -31,8 +31,9 @@ extension Controller {
 
     func forgetThePictures() {
         chosen.forget()
+        // The picture last shown stays in memory. The album that plays may be the same with the next helper, and its picture
+        // is then neither asked for nor told of again.
         playingKept = nil
-        lastPicture = nil
         pictures.forgetKept()
         keeper.remove(Self.chosenFile)
         keeper.remove(Self.playingFile)

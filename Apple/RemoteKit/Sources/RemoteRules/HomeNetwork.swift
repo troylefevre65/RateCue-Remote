@@ -28,6 +28,8 @@ public enum HomeNetwork {
             var bytes: [Int] = []
             for part in parts {
                 guard (1...3).contains(part.count), part.allSatisfy({ ("0"..."9").contains($0) }), let byte = Int(part), byte <= 255 else { return nil }
+                // Some read a number with a zero before it by eights: 010 is 8 to them, and the address another.
+                guard part.count == 1 || part.first != "0" else { return nil }
                 bytes.append(byte)
             }
             return switch (bytes[0], bytes[1]) {

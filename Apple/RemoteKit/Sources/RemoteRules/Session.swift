@@ -127,8 +127,7 @@ public final class Session {
     /// Closes the connection and stops looking for the helper.
     public func stop() {
         token = nil
-        end()
-        show(.idle)
+        if end() { show(.idle) }
     }
 
     /// Tries again now, when the session is waiting to. It is called when the network comes back.
@@ -170,6 +169,7 @@ public final class Session {
         let mine = generation
         open = false
         show(.looking(failures: failures, why: why))
+        guard mine == generation else { return }
         helloTimeout = clockwork.after(Self.helloWithin) { [weak self] in
             guard let self, mine == generation else { return }
             lost("The helper did not answer.")
@@ -212,7 +212,7 @@ public final class Session {
         guard let error = reply.error else {
             failures = 0
             show(.connected(helperVersion: reply.helper ?? "", helperCommit: reply.commit))
-            if let state = reply.state { keep(state) }
+            if link.isConnected, let state = reply.state { keep(state) }
             return
         }
         switch error.code {
@@ -242,8 +242,7 @@ public final class Session {
 
     /// The connection is gone, or was never made. Look for the helper again, a little later each time.
     private func lost(_ why: String?) {
-        guard token != nil else { return }
-        end()
+        guard token != nil, end() else { return }
         failures += 1
         // The next try is there before anybody is told, so that one who then stops the session has stopped it.
         retry = clockwork.after(Self.retryAfter[min(failures, Self.retryAfter.count) - 1]) { [weak self] in
@@ -256,13 +255,14 @@ public final class Session {
     /// The helper has said something that trying again will not change.
     private func finish(_ link: Link) {
         token = nil
-        end()
-        show(link)
+        if end() { show(link) }
     }
 
-    /// Lets go of the present connection and of everything that was waiting on it.
-    private func end() {
+    /// Lets go of the present connection and of everything that was waiting on it. False when one who was
+    /// told of that has stopped the session, or has started it anew: that then stands.
+    private func end() -> Bool {
         generation += 1
+        let mine = generation
         retry?.cancel()
         retry = nil
         helloTimeout?.cancel()
@@ -280,6 +280,7 @@ public final class Session {
             state = nil
             listener?.stateChanged(nil)
         }
+        return mine == generation
     }
 
     private func show(_ next: Link) {

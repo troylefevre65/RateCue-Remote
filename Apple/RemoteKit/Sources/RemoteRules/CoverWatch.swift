@@ -127,9 +127,10 @@ public final class CoverWatch {
     /// the pages of a list, and the state.
     public static let inASecond = 8
 
-    /// How many wait to be asked for, at most: more lines than a phone shows at once. On a screen that
-    /// shows more covers, those wanted first are let go, and `asks` is then false of them.
-    public static let held = 24
+    /// How many wait to be asked for, at most. It is more than any screen shows at once, an iPad's list
+    /// with Up Next beside it among them. Those wanted first are let go beyond it, and `asks` is then
+    /// false of them.
+    public static let held = 100
 
     private static let second = 1_000
 }

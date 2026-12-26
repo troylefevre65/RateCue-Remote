@@ -46,4 +46,12 @@ public enum FormatWords {
         let (hours, minutes, rest) = (whole / 3_600, whole % 3_600 / 60, whole % 60)
         return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
     }
+
+    /// The time left in a track, with a minus before it, or the track's length where it is not known how far the track is.
+    /// The time gone and the time left are of whole seconds, so that the two on show add up to the length. Empty for a
+    /// track with no length.
+    public static func left(_ position: Double?, of duration: Double?) -> String {
+        guard let duration, duration > 0 else { return "" }
+        return position.map { "\u{2212}" + time(duration.rounded(.down) - max(0, $0).rounded(.down)) } ?? time(duration)
+    }
 }
