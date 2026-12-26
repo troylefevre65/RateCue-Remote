@@ -1,6 +1,6 @@
 {
   "rule": "FormatWords",
-  "about": "A format as RateCue writes it, and a position or a length in minutes and seconds.",
+  "about": "A format as RateCue writes it, and a position or a length in minutes and seconds. `timeSaid` is such a time as it is read out: digits with a colon between them are taken for a time of the day.",
   "cases": [
     {"of": "rate", "given": {"hertz": 44100}, "gives": "44.1 kHz"},
     {"of": "rate", "given": {"hertz": 48000}, "gives": "48 kHz"},
@@ -36,6 +36,15 @@
     {"of": "time", "given": {"seconds": 3600}, "gives": "1:00:00"},
     {"of": "time", "given": {"seconds": 3727}, "gives": "1:02:07"},
     {"of": "time", "given": {"seconds": 36000}, "gives": "10:00:00"},
-    {"of": "time", "given": {"seconds": -5}, "gives": "0:00", "why": "A place before the beginning is the beginning."}
+    {"of": "time", "given": {"seconds": -5}, "gives": "0:00", "why": "A place before the beginning is the beginning."},
+    {"of": "timeSaid", "given": {"seconds": 0}, "gives": "0 seconds"},
+    {"of": "timeSaid", "given": {"seconds": 1.9}, "gives": "1 second"},
+    {"of": "timeSaid", "given": {"seconds": 12.5}, "gives": "12 seconds"},
+    {"of": "timeSaid", "given": {"seconds": 60}, "gives": "1 minute", "why": "What there is none of is not said."},
+    {"of": "timeSaid", "given": {"seconds": 328.832}, "gives": "5 minutes 28 seconds"},
+    {"of": "timeSaid", "given": {"seconds": 3605}, "gives": "1 hour 5 seconds"},
+    {"of": "timeSaid", "given": {"seconds": 3727}, "gives": "1 hour 2 minutes 7 seconds"},
+    {"of": "timeSaid", "given": {"seconds": 7322}, "gives": "2 hours 2 minutes 2 seconds"},
+    {"of": "timeSaid", "given": {"seconds": -5}, "gives": "0 seconds", "why": "A place before the beginning is the beginning."}
   ]
 }

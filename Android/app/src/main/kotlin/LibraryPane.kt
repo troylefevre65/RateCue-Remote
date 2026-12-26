@@ -416,7 +416,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     /** Has it read out how much a search found, once, as it comes. On the screen that is seen. That nothing was found is said in the line over the list. */
     private fun count(found: SearchWatch.Query?) {
         if (found != null && found != counted && settled) {
-            list.tell(Says.found(found, controller.found.orEmpty().size, controller.foundArtists.orEmpty().size, controller.foundAlbums.orEmpty().size))
+            list.tell(Says.searchFound(found, controller.found.orEmpty().size, controller.foundArtists.orEmpty().size, controller.foundAlbums.orEmpty().size))
         }
         counted = found
     }

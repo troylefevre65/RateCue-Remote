@@ -275,7 +275,7 @@ object Says {
 
     /** What the place for results says before anything is searched for. The library has its lists there. */
     fun toSearch(scope: SearchScope): String = when (scope) {
-        SearchScope.Catalog -> "Search Apple Music for songs or albums."
+        SearchScope.Catalog -> "Search for songs, albums or artists."
         SearchScope.Library -> "Search the library on the Mac for artists, albums or songs."
     }
 
@@ -354,7 +354,7 @@ object Says {
      * `1 artist, 2 albums, 6 songs`, in the order of its groups on the screen. Empty when nothing
      * was found, for which the screen has words of its own.
      */
-    fun found(query: SearchWatch.Query, lines: Int, artists: Int, albums: Int): String {
+    fun searchFound(query: SearchWatch.Query, lines: Int, artists: Int, albums: Int): String {
         val counts = if (query.scope == SearchScope.Library) {
             listOf(LibraryList.Artists to artists, LibraryList.Albums to albums, LibraryList.Songs to lines)
         } else {

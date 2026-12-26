@@ -67,6 +67,7 @@ Commands, one a line:
   music strays|arrives  whether Music goes to another track than the one it is told to go straight to
   pictures on|off   whether Music has a picture for the track
   pictures carried|own  whether a track put next has the picture of what played as it was put in
+  covers on|off     whether Apple's image host gives the covers that the lines of Apple Music name
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
   pace MILLISECONDS how long each step of a play sequence takes
@@ -321,6 +322,7 @@ private class Console(
                         helper.change { hasPictures = on }
                     }
                 }
+                "covers" -> helper.hostGivesCovers = flag(argument) ?: return say("covers takes on or off.")
                 "search" -> when (argument) {
                     "down" -> helper.searchAnswers = false
                     "up" -> helper.searchAnswers = true
