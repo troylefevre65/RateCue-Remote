@@ -903,6 +903,8 @@ import Testing
         ])
         #expect(result.outcome.begunAgainForShuffle)
         #expect(result.outcome.playCommands == 2)
+        // The track Music picked was stopped before it was heard, which takes the stand-in 1.2 seconds.
+        #expect(result.outcome.secondsTotal < 2)
         #expect(!music.shuffle)
         #expect(try titleAfterASkip(music) == "Blue in Green")
 
@@ -931,6 +933,8 @@ import Testing
         // The stand-in's shuffled playlist begins with its last track.
         #expect(result.outcome.leftOn?.title == "Flamenco Sketches")
         #expect(music.shuffle)
+        // The track that began the playlist's order was stopped before it was heard, 1.2 seconds in.
+        #expect(result.outcome.secondsTotal < 2.3)
 
         // With the setting on already, though Music said "off", the playlist begins as asked.
         let on = musicBehindAStation(shuffled: true)
@@ -1002,6 +1006,74 @@ import Testing
         let once = try MusicService(music: silent, pacing: silent).play(evening, album: nil, country: "us", shuffle: false)
         #expect(once.outcome.played)
         #expect(silent.sent == ["look for playlist 00000000000000AB", "shuffle off", "stop", "play playlist 00000000000000AB"])
+    }
+
+    /// Music may be playing a moment before it says how its shuffle stands, and "off" is what it said
+    /// behind the station. The last of these is said shortly before the stand-in's track is heard.
+    @Test(arguments: [0.05, 0.25, 0.45, 1.05])
+    func anOffThatMusicTakesBackBeforeTheTrackIsHeardIsNotBelieved(late: Double) throws {
+        let music = musicBehindAStation(shuffled: true)
+        music.saysItsShuffleAfter = late
+        let result = try MusicService(music: music, pacing: music)
+            .play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: false)
+        #expect(result.error == nil)
+        #expect(result.outcome.leftOn?.title == "So What")
+        #expect(result.outcome.begunAgainForShuffle)
+        #expect(music.sent == [
+            "look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB",
+            "shuffle off", "stop", "play playlist 00000000000000AB"
+        ])
+    }
+
+    @Test func aPlaylistAskedForShuffledIsNotBegunAgainForWhatMusicHasNotSaidYet() throws {
+        let music = musicBehindAStation(shuffled: true)
+        music.saysItsShuffleAfter = 0.35
+        let result = try MusicService(music: music, pacing: music)
+            .play(.playlist(persistentID: "00000000000000AB"), album: nil, country: "us", shuffle: true)
+        #expect(result.outcome.leftOn?.title == "Flamenco Sketches")
+        #expect(!result.outcome.begunAgainForShuffle)
+        #expect(music.sent == ["look for playlist 00000000000000AB", "shuffle on", "stop", "play playlist 00000000000000AB"])
+    }
+
+    @Test func aPlaylistsFirstTrackIsNotWaitedForUntilItIsHeard() throws {
+        let first = ItemReference.playlistTrack(playlistID: "00000000000000AB", trackID: "00000000000000A1", index: 1)
+        // Said within half a second, it has the playlist begun again in its order.
+        let music = musicBehindAStation(shuffled: true)
+        music.saysItsShuffleAfter = 0.35
+        let result = try MusicService(music: music, pacing: music).play(first, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.leftOn?.title == "So What")
+        #expect(result.outcome.playsOn == true)
+        #expect(!result.outcome.otherTrackBegun)
+
+        // Said later than that, the track Music picked is not left to be heard meanwhile. It is
+        // stopped, and the chosen one is played by itself, with the setting made what was asked.
+        let late = musicBehindAStation(shuffled: true)
+        late.saysItsShuffleAfter = 0.9
+        let alone = try MusicService(music: late, pacing: late).play(first, album: nil, country: "us", shuffle: false)
+        #expect(alone.outcome.leftOn?.title == "So What")
+        #expect(alone.outcome.otherTrackBegun)
+        #expect(alone.outcome.playsOn == false)
+        #expect(late.sent.dropFirst() == [
+            "stop", "play playlist 00000000000000AB", "stop", "play playlist 00000000000000AB from 00000000000000A1 at 1", "shuffle off"
+        ])
+        #expect(!late.shuffle)
+    }
+
+    @Test func aPlaylistInItsOrderIsAnsweredNoLaterThanItIsHeard() throws {
+        let evening = ItemReference.playlist(persistentID: "00000000000000AB")
+        let quick = musicBehindAStation(shuffled: false)
+        quick.buffering = 0
+        let result = try MusicService(music: quick, pacing: quick).play(evening, album: nil, country: "us", shuffle: false)
+        #expect(result.outcome.played)
+        #expect(result.outcome.secondsTotal < 0.5)
+
+        // One that is long in coming to be heard has its time for that as well as for beginning.
+        let slow = musicBehindAStation(shuffled: false)
+        slow.buffering = 14
+        let after = try MusicService(music: slow, pacing: slow).play(evening, album: nil, country: "us", shuffle: false)
+        #expect(after.error == nil)
+        #expect(after.outcome.played)
+        #expect(!after.outcome.begunAgainForShuffle)
     }
 
     @Test func aPlaylistIsNotBegunAgainForAChoiceThatIsOverOrIntoAnAlert() throws {

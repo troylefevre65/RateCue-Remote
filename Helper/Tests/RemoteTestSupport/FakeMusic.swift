@@ -152,13 +152,19 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var shuffleIsTheLibrarysAlone = false
     /// False for a Music that does not say how its shuffle stands.
     public var saysItsShuffle = true
+    /// For how long after a track has begun this Music goes on saying "off", whatever its shuffle is.
+    public var saysItsShuffleAfter = 0.0
     /// True for a Music that lets every setting of its shuffle go by.
     public var keepsItsShuffle = false
     /// True while what is on, or was on before the stop, is a station or an album of Apple Music.
     private var isOnTheCatalog = false
     /// Whether what is on is played shuffled.
     private var playsShuffled: Bool { shuffle && !(shuffleIsTheLibrarysAlone && isOnTheCatalog) }
-    private var shuffleSaid: Bool? { saysItsShuffle ? playsShuffled : nil }
+    private var shuffleSaid: Bool? {
+        guard saysItsShuffle else { return nil }
+        if let current, clock - current.since < saysItsShuffleAfter { return false }
+        return playsShuffled
+    }
     /// Music's repeat. With it at one, a track that ends begins again.
     public var repeats = SongRepeat.off
     /// False for a Mac that has not let the helper use Music's window.
