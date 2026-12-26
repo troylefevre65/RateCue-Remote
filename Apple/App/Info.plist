@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_ratecue-remote._tcp</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.ratecue.remote.pairing</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ratecue-remote</string>
+			</array>
+		</dict>
+	</array>
+	<key>RemoteCommit</key>
+	<string></string>
+	<!-- One window. All of them would show the same controller, which knows of one library that Now Playing lies over or not. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+</dict>
+</plist>

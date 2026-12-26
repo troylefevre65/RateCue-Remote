@@ -1,0 +1,127 @@
+# The app for iPhone, iPad and Apple TV
+
+The remote itself, on Apple's own devices. It is to do what [the Android app](../Android/README.md) does on a phone and on a tablet: pair with the helper, show what plays with the format as RateCue reports it, control Music, search Apple Music and the library on the Mac, go through the library's lists and the playlists, choose what plays, and show Up Next. It speaks [the protocol](../PROTOCOL.md) as it stands.
+
+**It is being made, and is not released.** The owner asked for it on the evening of Dec 25, 2026. [Pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands, and [the plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what was found out on the way.
+
+**It is on no device yet.** It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one the owner chose.
+
+## One app for the three
+
+One Xcode project with one target makes one app, in SwiftUI, from **iOS 15.2 and tvOS 15.2** on. An old iPhone or iPad that is kept as a remote is what the app is for, and Xcode 27 builds for nothing older than 15. In 15.0 and 15.1 a list takes no notice of a bar that lies over its foot, and an alert may come without its words, by [Apple's release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-15_2-release-notes). What runs 15.0 runs 15.2 as well.
+
+| | iPhone | iPad | Apple TV |
+| --- | --- | --- | --- |
+| **What is seen** | The library or Now Playing, one at a time | Both, where the window has room for both | Tabs across the top, and Now Playing comes first |
+| **Paired by** | The QR code, or the six digits typed | The same | The six digits typed |
+| **Driven by** | A finger | A finger | The arrows, a click and Play/Pause of its remote |
+
+- **The window's size decides** how the library and Now Playing share an iPad, and not the kind of device. The rule is the Android tablet's, in `Arrangement`.
+- **The words and the colors are the Android app's,** so that two remotes of one Mac say and show the same.
+- **On an Apple TV the position in the track is moved by fifteen seconds,** back or on, since there is no finger to draw it with. Clicks that follow one another are gathered, and the place is asked for once.
+- **Let go at its far end, the position's bar goes on to the next track,** as Music does there, and after the last one the music ends. It is the same on Android, and two tests in each app hold it.
+- **It has one window on an iPad.** A second would show the same library and the same Now Playing, and what is done in the one would change the other under a finger.
+- **It is connected only while it is on the screen.** When the app is left the connection ends, and when it is opened again it is made anew.
+- **It goes on where it was left.** The system ends an app that is out of sight for a while. Opened again, the app has the same in front: Now Playing or the library, which of its lists, the words, and Songs, Albums or Artists. It searches for them anew. An album or a list that was open is to be opened again. An app that fell while it was on show begins with Now Playing, and so does one that was put away in the app switcher. An iPad or an Apple TV may go on all the same where the app was asleep by then, since it tells nobody.
+- **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
+
+## What is where
+
+```
+Apple/
+  RateCueRemote.xcodeproj   the one project
+  App/                      the screens
+    RemoteApp.swift         where the app begins
+    Shared/                 what the three devices have in common: the lists, an album, pairing, Settings,
+                            Up Next, and the parts Now Playing is made of
+    Pocket/                 iPhone and iPad: the library and Now Playing, and the camera
+    Television/             Apple TV: its tabs, and Now Playing across a room
+    PrivacyInfo.xcprivacy   what the app declares to Apple that it uses of a device, and why
+  RemoteKit/                a Swift package with everything below the screens
+  draw-icons.swift          draws the icons, from the measures of the Android app's and the helper's
+```
+
+**RemoteKit has three targets, each resting on the one before:**
+
+| Target | What goes in | On Android |
+| --- | --- | --- |
+| `RemoteRules` | The protocol's messages, the state, the session, and every rule: what is asked for and when, which answer still counts, what is said in words. It has no input or output. Its connection and its clock are handed to it | `core` |
+| `RemoteLink` | What touches the device: the connection, the helpers found on the network, the keychain | `link` |
+| `RemoteModel` | `Controller`, which every screen shows and asks of. Pairing as a person goes through it. The pictures, and what is kept of them on the device | in `app` |
+
+A screen draws what the controller has and decides nothing. So most of the app is tested on a Mac, with no simulator.
+
+**Some of the system's functions need a reason in `PrivacyInfo.xcprivacy`,** and [Apple's list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) says which. The app uses two kinds: the user defaults, and the dates of files. Without them App Store Connect refuses a build, and TestFlight gets its builds from there. A new use of such a function is declared there too.
+
+**The rules are the Android app's, in Swift.** [`Protocol/rules`](../Protocol/rules/README.md) has examples of the ones both apps have, and the tests of both read them. A rule that changes is changed there too, and the other app's test fails until it follows. One rule is another on purpose: here a list is as long from the start as it is in the library, and its lines come for the places in sight. SwiftUI's list loses its place when lines are put before the first.
+
+**The connection** is Network.framework's WebSocket, over TLS 1.2 or later. It takes the certificate the pairing gave, by its SHA-256, and no other, and it sees that certificate anew at every connection. The helper is found by Bonjour, and an address that is not on a home network is not tried, whoever names it. The system asks the person once whether the app may use the home network, and [may refuse a look before that is answered](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy): the app then looks anew as soon as it is in hand again.
+
+**The camera** draws the QR code larger where its lens is sharp only from further off. The main camera of a large new iPhone is, from some 20 to 24 cm on, and there the code on a MacBook's display is small. `Scanning` works the zoom out from the lens, in the way of [Apple's sample](https://developer.apple.com/documentation/avfoundation/avcambarcode-detecting-barcodes-and-faces): about 2 for a lens that is sharp from 24 cm on, and none for one that is from 12 cm on.
+
+## Build and test
+
+With Xcode 27.3, from the top of the repository:
+
+```sh
+sh Apple/check.sh                              # both of what follows, for real devices, and nothing is signed
+swift test --package-path Apple/RemoteKit      # the package's tests: no simulator, no helper, no Music
+xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
+    -destination "generic/platform=iOS Simulator" build     # and "generic/platform=tvOS Simulator"
+```
+
+`Scripts/check.sh` is the helper's, and does none of these. A simulator uses its Mac's network, so the app in it finds a helper on the home network by itself.
+
+## How it gets onto a device
+
+**By TestFlight, at the owner's word of Dec 26, 2026.** Nothing is signed yet and nothing was sent to Apple: the first step is the owner's. These are the ways there are, as Apple's own pages had them the night before.
+
+| Way | Which devices | What it takes | How long it runs |
+| --- | --- | --- | --- |
+| **TestFlight, for the account's own people,** whom Apple calls internal testers. Apple's TestFlight app gets it over the air, and each new build after it | [iOS and iPadOS 16, tvOS 18](https://apps.apple.com/us/app/testflight/id899247664) and later | A paid developer account, a record of the app at App Store Connect, and a build uploaded there. No cable, and [no Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) | [90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/) for each build |
+| **Xcode, which builds it and puts it there** | [iOS, iPadOS and tvOS 17](https://developer.apple.com/support/xcode/) and later, with Xcode 27.3 | The device paired with the Mac and registered with the account, and Developer Mode on an iPhone or an iPad. An Apple TV has no such mode | [7 days](https://developer.apple.com/support/compare-memberships/) with a free Apple Account. How long with a paid one was not found |
+| **A file signed for known devices,** put there [with Device Hub or Apple Configurator](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) | Whether it reaches iOS 15, which it would be for, was not found | A paid account, and each device registered with it, [100 of each kind in a year](https://developer.apple.com/help/account/devices/devices-overview/) at the most | Not found |
+| **The App Store** | All that the app runs on | Apple's review. The app's page there [shows the name](https://developer.apple.com/programs/enroll/) the membership is for | Not looked up |
+
+- **Chosen for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days.
+- **What only a person can do for it,** by Apple's pages: make a [key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api) at App Store Connect, and fill in the form "New App" there once, since [Apple's interface](https://developer.apple.com/documentation/appstoreconnectapi/apps) makes no app's record. "App Manager" with access to certificates and identifiers is the least the key has to be, by [Apple's table of roles](https://developer.apple.com/support/roles/). Then Apple's TestFlight app on each device, and the invitation taken there. The rest is done by scripts on the development Mac: the identifier, the signing, the upload, and the group of the account's own people, which gets every later build by itself. They were tried against a made-up App Store Connect, and never at Apple.
+- **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15.2 and tvOS 15.2 on.
+- **No signed build goes into a release of this repository.** It carries the name on the certificate, and one for known devices carries their identifiers too.
+- **Somebody else** builds it from this source with Xcode and an Apple Account of their own, under a bundle identifier of their own.
+- **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **Not tried:** the signing, and Apple's own check of an archive, which is asked for with the account.
+
+## What was seen, and what was not
+
+As of the early afternoon of Dec 26, 2026.
+
+- **The tests pass,** 647 of them, in a debug build and in a release build.
+- **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
+  - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
+  - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
+  - The list of playlists and the question about Music's volume went when the device was turned. Now they stay.
+  - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
+  - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
+  - Where the app may not use the local network, the words for it were cut off. Now they fit, with the largest letters too, and lead to Settings.
+- **Six faults were found as the two apps were held beside each other,** by the PC's list of what the Android app does and by its reading of this one. They are mended, and gone through on an iPhone and an iPad mini:
+  - A word was added to a search, and the new results began in the middle, where the list had been left. Now they begin at their top, also where an album lay over the list meanwhile.
+  - A tap on a name in the search field marked it as a wrong word and offered others, and the next letter took the place of all of it. Now the letter goes where the tap was.
+  - The app began anew when the system had ended it out of sight. Now it goes on, on an Apple TV too. The app's process was ended for it as the system does it. With no helper within reach the list says "Searching…" until the first try has failed, and only then that there is no connection.
+  - A search that was on its way was not said to be, after a look at the other list. The answer came all the same. Now "Searching…" stands there until it does. A test holds this one.
+  - The app would have begun anew also where the system had only taken its window, to have the memory, and not the listener. Now it goes by whether the app was told that it ends, and by which window it is in. Left, ended or put away in six ways and opened again, an iPhone was right in all of 27 rounds. An iPad mini was in 23 of 29, and in the others it went on with an app that was asleep or already ended as it was put away. A simulator does not take a window for the memory, so that is held by reading alone.
+  - Settings came back further up than it was left, after any time out of sight, since its list was a short one with no connection. Now every line stays and keeps its height, and says that its value is not known. No old value is shown, nor is one among what VoiceOver goes through. That was seen with the Home Screen between, from the list's end, and with a helper that fell silent.
+- **An Apple TV puts the focus on the first line in sight** when the app comes back from the Home Screen, in Settings and in every other list. A list in an app made for this trial alone, in which nothing changes, does the same there, so it is left as it is.
+- **What the app asks stays open when an iPhone is turned:** the volume, which playlist, and forgetting the helper. How to play a song is asked by iOS's own menu, which the system closes then, as it does in any app.
+- **A helper that goes silent and closes nothing,** as when its Mac falls asleep, is said to be out of reach after 8 to 10 seconds, on an iPhone and an Apple TV. When it answers again the app is connected within two seconds, also after 45 seconds of silence.
+- **On a device set to Arabic** the screens are as on any other: laid out from the left, with English words and the same digits, on an iPhone and an Apple TV.
+- **What VoiceOver goes through** was written down by a build made for that alone, screen by screen on an iPhone and an iPad mini: every line with its name, from the top to the foot, and nothing of the screen that lies behind. VoiceOver itself does not run in a simulator.
+- **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
+- **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
+- **Apple's accessibility audit** was run on each of the iPhone's screens, in the dark and in the light look, and on the Apple TV's tabs. Every control has a name and room for a finger. What is read stands out from its ground by 4.4 to 1 at the least, measured on pictures of the screens. The hint in a search field and the headings of a form are the system's own and stand out less.
+- **A line that is not to be tapped says why, and those words are not dimmed with it.** "It has no tracks to play." and "Music has no file for it." stand out by 8.7 to 1 on the iPhone in the dark look and by 6.3 in the light one, by 9.1 and 6.8 on the iPad, and by 7 and 6.4 on the Apple TV. The PC's session saw on Android that they had been the hardest thing in the app to read. Here the system had dimmed them once more, down to 2.8 to 1, as it does with everything in a button or a link that is off. What is beside the title stays dimmed, such as "0 tracks".
+- **With the largest letters the device offers,** the names are whole and every control is on the screen: on an iPhone, an iPhone SE and an iPad mini, held upright and sideways, with a warning on show, with Up Next and with the star. Before Dec 26 "Play" was broken inside the word, a name in a list had room for four letters, and with Up Next open the pause button lay below the edge. What is said of the track can be moved where there is no room for it, and it fades out over the controls. The Apple TV has no such sizes.
+- **On an iPhone held sideways** the controls stay where they are when a warning comes. Before Dec 26 pause moved down by 34 points, and "Up Next" to the edge of the screen.
+- **A phone that folds,** the iPhone Duo: what is open stays open when it is opened out and closed. That was seen for pairing, Now Playing, the start page, the playlists, a playlist's tracks, Up Next, the star and Settings. Opened out and held sideways it has the library and Now Playing side by side.
+- **With the released helpers 0.3.10 and 0.3.11 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
+- **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
+- **Pictures made to look as such a camera sees RateCue's code** were read by two of Apple's readers at the Hi-Fi Mac, forty codes at each distance. On a MacBook's display they read 27 and 40 of them from 24 cm without a zoom, and 5 and 31 from 30 cm. With a zoom of 2 they read all of them from both. The figures for the lens were estimated.
+- **Not seen:** any of it on a device, and so not the camera and what its zoom does, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.

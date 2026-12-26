@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#if os(iOS)
+import RemoteModel
+import SwiftUI
+
+/// The app's window on an iPhone and an iPad. The library and Now Playing are both there all the time, and `Arrangement`
+/// says by the window's size alone whether they are seen one at a time, side by side or one over the other. So what is open
+/// stays open when an iPad is turned, when its window is made smaller, and when a phone is opened out.
+struct RootView: View {
+    @EnvironmentObject private var controller: Controller
+    @EnvironmentObject private var options: Options
+    /// Now Playing is over the library, where only one of the two is seen.
+    @State private var playing = true
+    @State private var sheet: Sheet?
+
+    /// What lies over the window, one at a time. The next takes the place of the one that is open. So a pairing link has its turn at
+    /// once, though it comes from the iPhone's own camera while Settings or the pairing screen is open.
+    private enum Sheet: Identifiable {
+        case settings, pairing
+        /// A pairing link that another app read and opened this one with.
+        case link(UUID, String)
+
+        var id: String {
+            switch self {
+            case .settings: "settings"
+            case .pairing: "pairing"
+            case let .link(id, _): id.uuidString
+            }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { room in
+            let arrangement = Arrangement(wide: Int(room.size.width), high: Int(room.size.height))
+            // With no helper there is nothing to choose from, and Now Playing has the window.
+            let beside = arrangement.kind != .oneAtATime && controller.hasHelper
+            let places = Places(beside ? arrangement : nil, room.size)
+            ZStack(alignment: .topLeading) {
+                // Both are seen on the ground of Now Playing, which has the picture's color.
+                Group { if beside { Ground() } else { Look.background.ignoresSafeArea() } }
+                LibraryRoot(beside: beside, covered: !beside && playing, toPlaying: { turn(to: true) })
+                    .environment(\.listGround, beside ? .clear : Look.background)
+                    .background { if beside { Look.panel } }
+                    .clipShape(Panel(cuts: beside))
+                    .frame(width: places.library.width, height: places.library.height)
+                    .offset(x: places.library.minX, y: places.library.minY)
+                    .opacity(beside || !playing ? 1 : 0)
+                    .accessibilityHidden(!beside && playing)
+                    // VoiceOver goes through the line over the two, the library and Now Playing one after the other, as they are looked at.
+                    .accessibilitySortPriority(1)
+                NowPlayingScreen(
+                    beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
+                    toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
+                )
+                .frame(width: places.playing.width, height: places.playing.height)
+                .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
+                .opacity(beside || playing ? 1 : 0)
+                .accessibilityHidden(!beside && !playing)
+                if let line = places.line {
+                    HStack {
+                        Color.clear.frame(width: 44, height: 44)
+                        ZStack { LinkWords().font(.footnote).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
+                        SettingsButton { sheet = .settings }
+                    }
+                    .padding(.horizontal, 12)
+                    .barSize()
+                    .frame(width: line.width, height: line.height)
+                    .offset(x: line.minX, y: line.minY)
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(2)
+                }
+            }
+            .onAppear { controller.library(covered: !beside && playing) }
+            .onChange(of: !beside && playing) { controller.library(covered: $0) }
+        }
+        // The keyboard takes no height from the window: with less of it the library and Now Playing would part, and the field that was
+        // just tapped would be gone.
+        .ignoresSafeArea(.keyboard)
+        .onChange(of: controller.hasHelper) { if !$0 { playing = true } }
+        .onOpenURL { sheet = .link(UUID(), $0.absoluteString) }
+        .sheet(item: $sheet) { which in
+            Group {
+                switch which {
+                case .settings: SettingsScreen()
+                case .pairing: PairScreen(controller: controller)
+                case let .link(_, text): PairScreen(controller: controller, opened: text)
+                }
+            }
+            // An open sheet keeps the look it was opened with, unless it is told of another too.
+            .preferredColorScheme(options.light ? .light : .dark)
+        }
+        .saysWhatCame(controller)
+        .goesOn($playing)
+        .onAppear(perform: keepOn)
+        .onChange(of: options.keepScreenOn) { _ in keepOn() }
+        // The digits are to be read across the room while somebody types them at the Mac.
+        .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
+    }
+
+    private func turn(to playing: Bool) {
+        Keyboard.hide()
+        withAnimation(.easeOut(duration: 0.24)) { self.playing = playing }
+        // VoiceOver begins at the top of what has come. What it was on has gone from under it.
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+    }
+
+    /// The panel the library is on beside Now Playing: what is moved under its round corners is cut off by them. With the
+    /// window to itself the library reaches to the edges of the screen, and nothing is cut off.
+    private struct Panel: Shape {
+        let cuts: Bool
+
+        func path(in room: CGRect) -> Path {
+            cuts ? RoundedRectangle(cornerRadius: 18, style: .continuous).path(in: room) : Path(room.insetBy(dx: -200, dy: -200))
+        }
+    }
+
+    /// Where the two are in the window, and the line over them. With no arrangement each has the whole of it.
+    private struct Places {
+        var library: CGRect
+        var playing: CGRect
+        var line: CGRect?
+
+        init(_ arrangement: Arrangement?, _ size: CGSize) {
+            library = CGRect(origin: .zero, size: size)
+            playing = library
+            guard let arrangement else { return }
+            let top = CGFloat(Arrangement.top)
+            if arrangement.kind == .sideBySide {
+                let cut = CGFloat(arrangement.library.wide)
+                library = CGRect(x: 12, y: 8, width: cut - 12, height: size.height - 20)
+                playing = CGRect(x: cut, y: top, width: size.width - cut, height: size.height - top)
+                line = CGRect(x: cut, y: 0, width: size.width - cut, height: top)
+            } else {
+                let high = CGFloat(arrangement.library.high)
+                library = CGRect(x: 12, y: top, width: size.width - 24, height: high)
+                // The picture does not touch the panel over it.
+                playing = CGRect(x: 0, y: top + high + 12, width: size.width, height: size.height - top - high - 12)
+                line = CGRect(x: 0, y: 0, width: size.width, height: top)
+            }
+        }
+    }
+
+    private func keepOn() { UIApplication.shared.isIdleTimerDisabled = options.keepScreenOn || controller.passcodeUnderWay }
+}
+
+/// The library: its three shelves along the foot, and over them the bar with what plays.
+struct LibraryRoot: View {
+    /// True where Now Playing is beside this. The bar then says only what is becoming of a choice.
+    let beside: Bool
+    /// Now Playing lies over this.
+    let covered: Bool
+    let toPlaying: () -> Void
+    @EnvironmentObject private var controller: Controller
+    /// Another number has the Apple Music shelf begin from its first screen.
+    @State private var searches = 0
+
+    var body: some View {
+        TabView(selection: Binding { controller.shelf } set: { controller.go(to: $0) }) {
+            shelf(.appleMusic, "Apple Music", "magnifyingglass") { AppleMusicShelf() }.id(searches)
+            shelf(.library, "Library", "books.vertical") { LibraryShelf() }
+            shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
+        }
+        // What was open is then another helper's, or nobody's.
+        .id(controller.libraryBegun)
+        // The tabs stay along the foot where the library has a part of an iPad's window.
+        .environment(\.horizontalSizeClass, .compact)
+        .environment(\.goToArtist) { artist in
+            controller.albums(by: artist)
+            searches += 1
+        }
+    }
+
+    private func shelf(_ shelf: Controller.Shelf, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        OneShelf(bar: PlayBar(beside: beside, toPlaying: toPlaying), content: content)
+            .background(Unspoken(covered: covered))
+            .tabItem { Label(title, systemImage: mark) }
+            .tag(shelf)
+    }
+
+    /// A shelf and what is opened from it, with the bar over their foot. Each list keeps the bar's room free under its last
+    /// line.
+    private struct OneShelf<Content: View>: View {
+        let bar: PlayBar
+        @ViewBuilder let content: () -> Content
+        @State private var high: CGFloat = 0
+
+        var body: some View {
+            NavigationView { content() }
+                .navigationViewStyle(.stack)
+                .environment(\.footRoom, high)
+                // VoiceOver comes to it after the lines, and not first of all.
+                .overlay(alignment: .bottom) { bar.tellsItsHeight().accessibilityElement(children: .contain).accessibilitySortPriority(-1) }
+                .onPreferenceChange(High.self) { high = $0 }
+        }
+    }
+}
+
+/// Keeps VoiceOver out of tabs that something else lies over. SwiftUI's own word for that does not reach into a `TabView`,
+/// so it is said to the view that holds them.
+private struct Unspoken: UIViewRepresentable {
+    let covered: Bool
+
+    final class Feeler: UIView {
+        var covered = false { didSet { tell() } }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            tell()
+        }
+
+        private func tell() {
+            var next: UIResponder? = self
+            while let one = next {
+                if let tabs = one as? UITabBarController { tabs.view.accessibilityElementsHidden = covered }
+                next = one.next
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Feeler { Feeler() }
+    func updateUIView(_ feeler: Feeler, context: Context) { feeler.covered = covered }
+}
+
+/// What plays, small, with play or pause and next. While something was chosen it says what becomes of it, and it says what
+/// the helper would not do. A tap puts away what has ended and leads to Now Playing.
+struct PlayBar: View {
+    let beside: Bool
+    let toPlaying: () -> Void
+    @EnvironmentObject private var controller: Controller
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        let progress = controller.progress
+        let track = controller.state?.track
+        // Beside Now Playing it is there while there is something to say of a choice, and no longer.
+        if controller.hasHelper, !beside || progress != nil {
+            HStack(spacing: 12) {
+                Button {
+                    controller.putAway()
+                    if !beside { toPlaying() }
+                } label: {
+                    HStack(spacing: 12) {
+                        if !beside, track != nil { picture }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(title).font(.subheadline.weight(.semibold)).foregroundColor(Look.text).lineLimit(1)
+                            let said = words
+                            if !said.text.isEmpty {
+                                Text(said.text).font(.footnote).foregroundColor(said.color).lineLimit(said.lines).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .lineStyle()
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(Spoken.parts(beside ? nil : "To Now Playing", title, words.text))
+                if progress == nil, track != nil, controller.canAct {
+                    let playing = controller.isPlaying
+                    mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
+                    mark("forward.fill", "Next track") { controller.transport(.next) }
+                }
+            }
+            .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6)
+            .frame(minHeight: 56)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Look.dim.opacity(0.18), lineWidth: 0.5))
+            .padding(.horizontal, 10).padding(.bottom, 6)
+            .barSize()
+        }
+    }
+
+    private var title: String {
+        if let progress = controller.progress { return progress.title }
+        guard let track = controller.state?.track else { return "Now Playing" }
+        return track.title.isEmpty ? Says.noTitle : track.title
+    }
+
+    /// What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
+    private var words: (text: String, color: Color, lines: Int) {
+        if let progress = controller.progress {
+            return (progress.words, progress.failed ? Look.warning : progress.underWay ? Look.accent : Look.dim, 4)
+        }
+        // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
+        if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, 4) }
+        guard let state = controller.state else { return (controller.linkSaid, Look.warning, 2) }
+        return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? Says.noTrack(state) ?? "", Look.dim, 1)
+    }
+
+    private var picture: some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Look.dim.opacity(0.18))
+            .overlay {
+                if let artwork = controller.artwork {
+                    Image(decorative: artwork.image, scale: scale).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "music.note").font(.footnote).foregroundColor(Look.dim.opacity(0.6))
+                }
+            }
+            .frame(width: 42, height: 42)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private func mark(_ name: String, _ spoken: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: name).font(.title3).foregroundColor(Look.text).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .lineStyle()
+            .accessibilityLabel(spoken)
+    }
+}
+#endif

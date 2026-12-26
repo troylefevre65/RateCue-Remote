@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import RemoteModel
+import SwiftUI
+
+/// Pairing with the helper: by its QR code where there is a camera, or by the code typed, with the check number compared.
+struct PairScreen: View {
+    @StateObject private var flow: PairingFlow
+    @EnvironmentObject private var controller: Controller
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var open
+    @Environment(\.scenePhase) private var phase
+    @State private var code = ""
+    @State private var byHand = false
+    @State private var host = ""
+    @State private var port = "47826"
+    /// Why the camera shows nothing for now.
+    @State private var cameraAway: String?
+    private let link: String?
+
+    init(controller: Controller, opened link: String? = nil) {
+        self.link = link
+        _flow = StateObject(wrappedValue: PairingFlow(controller, name: UIDevice.current.name))
+    }
+
+    var body: some View {
+        NavigationView {
+            Group {
+                switch flow.stage {
+                case .choosing: choosing
+                case .scanning: scanning
+                case .working: message { ProgressView("Pairing…") }
+                case let .asking(link): asking(link)
+                case let .comparing(number): comparing(number)
+                case .done: message { Label("Paired", systemImage: "checkmark.circle.fill").font(.title2).foregroundColor(Look.confirmed) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Look.background.ignoresSafeArea())
+            .navigationTitle("Pair with the helper")
+            .smallTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .navigationViewStyle(.stack)
+        .saysAloud(flow.said)
+        .onAppear { if let link { flow.opened(link) } }
+        .onDisappear { flow.cancel() }
+        .onChange(of: flow.stage) {
+            if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } }
+            // A code that was taken is used up. One that was not may have a digit mistyped, which is corrected alone.
+            if case .comparing = $0 { code = "" }
+        }
+        // A pairing left half made is not finished behind the listener's back.
+        .onChange(of: phase) { if $0 == .background { flow.hidden() } }
+    }
+
+    private var choosing: some View {
+        ScrollViewReader { reader in
+            form { reader.scrollTo(Self.top, anchor: .top) }
+        }
+    }
+
+    private static let top = "What went wrong, and what to do"
+
+    /// `toTheTop` brings what is said at the form's top back in sight, for one that is longer than the screen.
+    private func form(_ toTheTop: @escaping () -> Void) -> some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let said = flow.said { Reason(words: said, failed: true) }
+                    Reason(words: PairingFlow.step)
+                }
+                .id(Self.top)
+            }
+            .listRowBackground(Color.clear)
+            Section("This remote is called") { Field(spoken: "This remote's name", hint: "Name", text: $flow.name) }
+            #if os(iOS)
+            Section { Button { flow.scan() } label: { Label("Scan the QR code", systemImage: "qrcode.viewfinder") }.buttonStyle(RemoteButton(main: true)) }
+                .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            #endif
+            Section {
+                ForEach(flow.helpers, id: \.name) { helper in
+                    Button { flow.chosen = helper.name } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(helper.name).foregroundColor(Look.text)
+                                Text(helper.host).font(.footnote).foregroundColor(Look.dim)
+                            }
+                            Spacer()
+                            if helper.name == flow.picked?.name { Image(systemName: "checkmark").foregroundColor(Look.accent) }
+                        }
+                    }
+                }
+                if flow.helpers.isEmpty {
+                    Reason(words: flow.noHelpers, failed: controller.networkRefused)
+                    if controller.networkRefused, let settings = URL(string: UIApplication.openSettingsURLString) { Button("Open Settings") { open(settings) } }
+                }
+                Toggle("Give the address by hand", isOn: $byHand)
+                if byHand {
+                    Field(name: "Address", spoken: "Address", hint: "such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
+                    Field(name: "Port", spoken: "Port", hint: "such as 47826", text: $port, keyboard: .numberPad)
+                }
+                Field(spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
+            } header: {
+                #if os(iOS)
+                Text("Or type the code")
+                #else
+                Text("The helper, and its code")
+                #endif
+            }
+            Section {
+                Button("Pair") {
+                    if byHand, !host.isEmpty { flow.pair(code: code, host: host, port: port) } else { flow.pair(code: code) }
+                    if flow.stage == .choosing, flow.said != nil { withAnimation { toTheTop() } }
+                }
+                .buttonStyle(RemoteButton(main: true))
+            }
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+        }
+        // The keyboard of digits has no key to put it away with. It goes with the sixth digit, and when the form is moved. A bar with
+        // "Done" over it did more harm than good: with one there iOS 27.3 counts the room wrong, and the field typed in lay behind the keys.
+        .remoteForm()
+    }
+
+    /// The code is six digits and no more, and the keyboard goes with the sixth.
+    private func typed(_ text: String) {
+        let six = String(text.compactMap(\.wholeNumberValue).filter { $0 < 10 }.map(String.init).joined().prefix(6))
+        if six != text { code = six }
+        #if os(iOS)
+        if six.count == 6 { Keyboard.hide() }
+        #endif
+    }
+
+    @ViewBuilder private var scanning: some View {
+        #if os(iOS)
+        let said = cameraAway ?? flow.said
+        VStack(spacing: 16) {
+            ScannerView(read: { flow.scanned($0) }, failed: { flow.cannotScan() }, away: { cameraAway = $0 })
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            Text(said ?? "Point the camera at the QR code on the Mac.").foregroundColor(said == nil ? Look.dim : Look.warning).multilineTextAlignment(.center)
+            Button("Stop scanning") { flow.stopScanning() }.buttonStyle(RemoteButton())
+        }
+        .padding(16)
+        .saysAloud(cameraAway)
+        .onDisappear { cameraAway = nil }
+        #endif
+    }
+
+    private func asking(_ link: PairingLink) -> some View {
+        message {
+            Text("Pair with this helper?").font(.title2.bold()).foregroundColor(Look.text)
+            Text("A pairing link was opened. It names the helper at \(link.host), port \(String(link.port)). \(PairingFlow.confirmLink)").foregroundColor(Look.dim).multilineTextAlignment(.center)
+            Button("Pair") { flow.pairWithLink() }.buttonStyle(RemoteButton(main: true))
+            Button("Cancel") { flow.cancel() }.buttonStyle(RemoteButton())
+        }
+    }
+
+    private func comparing(_ number: String) -> some View {
+        message {
+            Text("Compare the check number").font(.title2.bold()).foregroundColor(Look.text)
+            Text(PairingFlow.compare).foregroundColor(Look.dim).multilineTextAlignment(.center)
+            Text(number).font(.system(size: Measure.mark.map { $0 * 2 } ?? 52, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(Look.accent)
+                .accessibilityLabel(Spoken.digits(number))
+            Button("It is the same") { flow.compared(same: true) }.buttonStyle(RemoteButton(main: true))
+            Button("It is different") { flow.compared(same: false) }.buttonStyle(RemoteButton())
+        }
+    }
+
+    /// What is asked or said in the middle of the screen. Where it is higher than the screen, on a phone on its side or with large
+    /// letters, it can be moved, and none of it is cut.
+    private func message(@ViewBuilder _ content: () -> some View) -> some View {
+        #if os(tvOS)
+        VStack(spacing: 32, content: content).padding(24).frame(maxWidth: 900)
+        #else
+        let content = VStack(spacing: 18, content: content).padding(24).frame(maxWidth: 480)
+        return GeometryReader { room in ScrollView { content.frame(maxWidth: .infinity, minHeight: room.size.height) } }
+        #endif
+    }
+}
+
+/// A line of the form that is typed in, with its name before it where it is filled in already. A tap anywhere on the line
+/// begins it, and not only one on its letters.
+private struct Field: View {
+    var name: String?
+    let spoken: String
+    let hint: String
+    @Binding var text: String
+    /// None for words.
+    var keyboard: UIKeyboardType?
+    @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var letters
+
+    /// The TV types on a page of its own, which has this for its heading and shows no name beside it.
+    private var prompt: String {
+        #if os(tvOS)
+        return name.map { "\($0), \(hint)" } ?? hint
+        #else
+        return hint
+        #endif
+    }
+
+    var body: some View {
+        // With very large letters the name is over what is typed, which then has the width of the line.
+        Group { if letters.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { parts } } else { HStack(spacing: 12) { parts } } }
+            #if os(iOS)
+            .wideOfTheFinger()
+            .onTapGesture { typing = true }
+            #endif
+    }
+
+    @ViewBuilder private var parts: some View {
+        if let name { Text(name).foregroundColor(Look.dim).accessibilityHidden(true) }
+        // The system's own gray for a hint is hard to read on a dark ground, and the hint is all that names the field of the code.
+        TextField(text: $text, prompt: Text(prompt).foregroundColor(Look.dim)) { Text(prompt) }
+            .keyboardType(keyboard ?? .default)
+            .autocorrectionDisabled(keyboard != nil)
+            .textInputAutocapitalization(keyboard == nil ? nil : .never)
+            .focused($typing)
+            .accessibilityLabel(spoken)
+    }
+}
