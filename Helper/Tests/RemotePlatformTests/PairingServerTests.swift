@@ -2,7 +2,7 @@
 import Foundation
 import Network
 import RemoteCore
-import RemotePlatform
+@testable import RemotePlatform
 import RemoteTestSupport
 import Testing
 
@@ -180,6 +180,105 @@ import Testing
             #expect(mode == 0o600)
         }
         #expect(try FileManager.default.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int == 0o700)
+    }
+
+    /// Writes a P-256 key whose number begins with a zero byte, as one key in 256 does. macOS's own
+    /// `openssl` packs it a byte short, and macOS's import then finds nothing in the archive. The
+    /// number is made up, and is a key to nothing.
+    private static func writeAKeyThatBeginsWithZero(to path: String) throws {
+        let curve = Data([0xA0, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07])
+        let body = Data([0x02, 0x01, 0x01, 0x04, 32, 0]) + Data(1...31) + curve
+        let raw = URL(fileURLWithPath: path + ".der")
+        try (Data([0x30, UInt8(body.count)]) + body).write(to: raw)
+        defer { try? FileManager.default.removeItem(at: raw) }
+        try HelperIdentity.openssl(["ec", "-inform", "DER", "-in", raw.path, "-out", path])
+    }
+
+    /// A folder of its own for a certificate, with the two files a helper keeps there.
+    private final class Folder {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-identity-\(UUID().uuidString)")
+        var archive: URL { url.appendingPathComponent("identity.p12") }
+        var passphrase: URL { url.appendingPathComponent("identity.pass") }
+        var names: [String] { ((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []).sorted() }
+
+        init() throws { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        deinit { try? FileManager.default.removeItem(at: url) }
+    }
+
+    @Test func aCertificateMacOSCannotUseIsNotKeptAndAnotherIsMade() throws {
+        let folder = try Folder()
+        var keys = 0
+        try HelperIdentity.make(archive: folder.archive, passphrase: folder.passphrase) { path in
+            keys += 1
+            guard keys > 2 else { return try Self.writeAKeyThatBeginsWithZero(to: path) }
+            try HelperIdentity.openssl(["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", path])
+        }
+        // Three, and one more whenever the key that openssl makes begins with a zero byte as well.
+        #expect(keys >= 3)
+        #expect(Fingerprint.isSHA256(try HelperIdentity.load(archive: folder.archive, passphrase: folder.passphrase).fingerprint))
+        #expect(folder.names == ["identity.p12", "identity.pass"])
+
+        // When none can be used that is said, and what was there stays as it was.
+        let before = try Data(contentsOf: folder.archive)
+        #expect(throws: HelperIdentity.Failure.self) {
+            try HelperIdentity.make(archive: folder.archive, passphrase: folder.passphrase, newKey: Self.writeAKeyThatBeginsWithZero(to:))
+        }
+        #expect(try Data(contentsOf: folder.archive) == before)
+        #expect(folder.names == ["identity.p12", "identity.pass"])
+    }
+
+    /// A helper up to 0.3.9 kept such a certificate, and could never start with it.
+    @Test func aCertificateMacOSCannotUseThatAnEarlierHelperLeftIsMadeAnew() throws {
+        let folder = try Folder()
+        let (key, certificate) = (folder.url.appendingPathComponent("key.pem"), folder.url.appendingPathComponent("certificate.pem"))
+        try Data("a passphrase of the test's".utf8).write(to: folder.passphrase)
+        try Self.writeAKeyThatBeginsWithZero(to: key.path)
+        try HelperIdentity.openssl(["req", "-x509", "-new", "-key", key.path, "-sha256", "-days", "30", "-subj", "/CN=A test", "-out", certificate.path])
+        try HelperIdentity.openssl([
+            "pkcs12", "-export", "-inkey", key.path, "-in", certificate.path, "-name", "A test", "-out", folder.archive.path,
+            "-passout", "file:\(folder.passphrase.path)"
+        ])
+        for loose in [key, certificate] { try FileManager.default.removeItem(at: loose) }
+        // So it is with macOS and its openssl as they are. Once one of the two is mended this is what says so.
+        #expect { try HelperIdentity.load(archive: folder.archive, passphrase: folder.passphrase) } throws: { error in
+            if case HelperIdentity.Failure.holdsNothing = error { true } else { false }
+        }
+
+        var said: [String] = []
+        let made = try HelperIdentity.loadOrMake(in: folder.url, log: { said.append($0) })
+        #expect(Fingerprint.isSHA256(made.fingerprint))
+        #expect(said.count == 1)
+        // It is kept from then on, and nothing more is said.
+        #expect(try HelperIdentity.loadOrMake(in: folder.url, log: { said.append($0) }).fingerprint == made.fingerprint)
+        #expect(said.count == 1)
+        #expect(folder.names == ["identity.p12", "identity.pass"])
+    }
+
+    /// Every handset knows the helper by its certificate, so one is never replaced for a reason that
+    /// may pass, or that somebody can mend.
+    @Test func aCertificateThatCannotBeReadForAnotherReasonIsLeftAsItIs() throws {
+        let folder = try Folder()
+        let made = try HelperIdentity.loadOrMake(in: folder.url)
+        let (archive, passphrase) = (try Data(contentsOf: folder.archive), try Data(contentsOf: folder.passphrase))
+        func isLeftAlone() -> Bool {
+            var said = 0
+            do {
+                _ = try HelperIdentity.loadOrMake(in: folder.url, log: { _ in said += 1 })
+                return false
+            } catch HelperIdentity.Failure.couldNotRead {
+                return said == 0
+            } catch {
+                return false
+            }
+        }
+        try Data("another passphrase".utf8).write(to: folder.passphrase)
+        #expect(isLeftAlone())
+        #expect(try Data(contentsOf: folder.archive) == archive)
+        try passphrase.write(to: folder.passphrase)
+        try archive.prefix(archive.count / 2).write(to: folder.archive)
+        #expect(isLeftAlone())
+        try archive.write(to: folder.archive)
+        #expect(try HelperIdentity.loadOrMake(in: folder.url).fingerprint == made.fingerprint)
     }
 
     @Test func theHandsetFileHoldsHashesAndNoToken() throws {

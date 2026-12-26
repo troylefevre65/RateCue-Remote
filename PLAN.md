@@ -248,6 +248,14 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Checked against refusals that macOS made,** by the way the Hi-Fi Mac's session found for it: the client is to go out from a port that something else holds. In that session's trial of its own a connection got through 0.03 and 0.04 seconds after the port was let go. In the helper's tests since then: a refused connection gets through once its port is free, one that is refused each time is given up after ten tries, in 0.56 seconds, and one to a helper that does not listen is not opened again. With either rule taken out in a copy, a test fails.
 - **Not seen:** a run of the check in which macOS refuses by its own choice, with the changed client. Four runs at the development Mac and three at the Hi-Fi Mac met no refusal.
 
+**One new helper in 256 made a certificate it could never use,** in every release up to 0.3.9. It came out over the check, which makes two certificates at each run. On Dec 25 at 5:01 PM one of them "could not be read: the archive was refused (0)", and nobody knew why. At 6:32 PM the test program ended where it loads the other.
+
+- **It is the key.** A key is a number of 32 bytes. Where it begins with a zero byte, macOS's own `openssl`, LibreSSL 3.3.6, writes it a byte shorter. macOS's own import then says that all went well, and gives nothing. Of 1,500 certificates made at the development Mac as the helper makes one, five could not be used, and those were the five with such a key. Each of the five was refused at every one of 40 readings, and five others at none.
+- **What came of it:** the helper makes its certificate once, at its first start, and kept it without looking at it. With such a one it ended at every start, for as long as the file was there. The released 0.3.9 was started twice with one, in a folder of its own, and ended both times. A helper that started once has a good one for good, so neither of the owner's Macs is touched by it.
+- **Changed: a certificate is read before it is kept,** and another is made when macOS can use nothing of it. Of 2,000 made so, all could be used, and 13 had taken a second key.
+- **Changed: one that an earlier helper left is made anew** at the next start, and the log says so. That is for this fault alone, since no remote can have been paired with a helper that never started. A certificate that cannot be read for another reason is left as it is, because with another one every remote has to be paired again. The changed helper was started with the same folder as 0.3.9 before it, made another, and kept that at its next start.
+- **Checked:** four tests, with a key made up to begin with a zero byte. With each of the three rules taken out in a copy, a test fails.
+
 ### M4. The Hi-Fi
 
 The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.
