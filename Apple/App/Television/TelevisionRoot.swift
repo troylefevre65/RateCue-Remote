@@ -83,7 +83,10 @@ struct TelevisionPlaying: View {
     @State private var upNext = false
     @State private var accessories = false
     @State private var id = UUID()
-    @FocusState private var onUpNext: Bool
+    @FocusState private var focus: Place?
+
+    /// Where the focus is, as far as it is sent on from there or held.
+    private enum Place: Hashable { case way, play, upNext, mark(String) }
 
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
@@ -102,7 +105,7 @@ struct TelevisionPlaying: View {
         .onChange(of: track == nil) { if $0 { accessories = false } }
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
         // the track's start, and a second click would take it.
-        .onChange(of: controller.passcodeUnderWay) { if $0, listed { onUpNext = true } }
+        .onChange(of: controller.passcodeUnderWay) { if $0, listed { focus = .upNext } }
     }
 
     private var content: some View {
@@ -134,6 +137,17 @@ struct TelevisionPlaying: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: .infinity)
+        .overlay(alignment: .top) { way }
+    }
+
+    /// The focus comes from the tabs to the nearest mark, which is the way back to the track's start. So it meets this first, which
+    /// nobody sees, and is sent on to play or pause. On its way up from the marks it does not.
+    private var way: some View {
+        Color.clear.frame(height: 2)
+            .focusable(focus == nil && controller.canAct)
+            .focused($focus, equals: .way)
+            .onChange(of: focus) { if $0 == .way { focus = .play } }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var names: some View {
@@ -162,7 +176,7 @@ struct TelevisionPlaying: View {
             HStack(spacing: 26) {
                 mark("backward.fill", "Back: to the start of the track, or to the track before") { controller.transport(.back) }
                 let playing = controller.isPlaying
-                mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
+                mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play", at: .play) { controller.transport(playing ? .pause : .play) }
                 mark("forward.fill", "Next track") { controller.transport(.next) }
                 // There is no finger to draw along the position here, so it is moved by fifteen seconds.
                 mark("gobackward.15", "Fifteen seconds back") { controller.move(by: -15) }.closed(controller.position == nil)
@@ -182,7 +196,7 @@ struct TelevisionPlaying: View {
                             }
                         }
                         .buttonStyle(MarkStyle(on: listed, wide: true))
-                        .focused($onUpNext)
+                        .focused($focus, equals: .upNext)
                         .accessibilityHint(listed ? "Puts the list away." : "Shows what comes after this track.")
                     }
                 }
@@ -192,8 +206,8 @@ struct TelevisionPlaying: View {
         .focusSection()
     }
 
-    private func mark(_ name: String, _ spoken: String, on: Bool = false, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).accessibilityLabel(spoken)
+    private func mark(_ name: String, _ spoken: String, on: Bool = false, at place: Place? = nil, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).focused($focus, equals: place ?? .mark(name)).accessibilityLabel(spoken)
     }
 }
 
