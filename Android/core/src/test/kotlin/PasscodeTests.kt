@@ -239,7 +239,7 @@ class PasscodeTests {
             UpNextInstead(
                 "In Music on the Mac, select RateCue Remote below Devices in the sidebar, and type this passcode:",
                 digits = "4821",
-                after = "Do not press Return, which can make Music quit. Click the button there instead. The passcode counts for 5 minutes more.",
+                after = "Do not press Return or Enter, which can make Music quit. Click OK there instead. The passcode counts for 5 minutes more.",
             ),
             instead(PasscodeWatch.Shown.Digits("4821", "RateCue Remote", 5)),
         )
@@ -250,8 +250,8 @@ class PasscodeTests {
 
         assertTrue(Says.onceTyped(1).endsWith("The passcode counts for a minute more."))
         // Return is spoken of whether the helper says how long they count or not, and first.
-        assertEquals("Do not press Return, which can make Music quit. Click the button there instead.", Says.onceTyped(null))
-        for (minutes in listOf(null, 1, 2, 5)) assertTrue(Says.onceTyped(minutes).startsWith("Do not press Return"))
+        assertEquals("Do not press Return or Enter, which can make Music quit. Click OK there instead.", Says.onceTyped(null))
+        for (minutes in listOf(null, 1, 2, 5)) assertTrue(Says.onceTyped(minutes).startsWith("Do not press Return or Enter"))
         assertTrue(Says.typeIt(null).startsWith("In Music on the Mac, select the remote below Devices"))
         assertEquals("not set up yet", Says.comes(null, refused, notPaired = true))
         assertEquals("this track again", Says.comes(null, refused, MusicRepeat.One, notPaired = true))

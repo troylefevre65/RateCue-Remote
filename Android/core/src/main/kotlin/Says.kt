@@ -191,10 +191,10 @@ object Says {
 
     /**
      * Under the digits: what not to do once they are typed, and for how long they count. Music
-     * ends the pairing with a page of its own that has a button. By what was read in its program
-     * file at the Hi-Fi Mac, Return pressed on that button can make Music quit, and a click on it
-     * does not. Whoever types a code presses Return after it by habit, so this comes first, where
-     * it is in sight also with large text.
+     * ends the pairing with a page of its own that has an OK. Music 1.7.3 crashes when that OK is
+     * pressed with a key, and does not when it is clicked. Whoever types a code presses Return
+     * after it by habit, or Enter on a keypad, so this comes first, where it is in sight also
+     * with large text.
      */
     fun onceTyped(minutes: Int?): String = when (minutes) {
         null -> NO_RETURN
@@ -202,7 +202,7 @@ object Says {
         else -> "$NO_RETURN The passcode counts for $minutes minutes more."
     }
 
-    private const val NO_RETURN = "Do not press Return, which can make Music quit. Click the button there instead."
+    private const val NO_RETURN = "Do not press Return or Enter, which can make Music quit. Click OK there instead."
 
     /** Said when the helper waits no more, and Music has not taken it. */
     const val PASSCODE_RAN_OUT = "The passcode was not typed in Music in time, or was wrong five times. Music still does not know this remote."
