@@ -117,8 +117,13 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
          */
         const val IN_A_SECOND = 8
 
-        /** How many wait to be asked for, at most: more lines than any screen shows at once. */
-        const val HELD = 24
+        /**
+         * How many wait to be asked for, at most. It is more than any screen shows at once, a large
+         * tablet's list with Up Next beside it among them: a cover let go while its line is on show
+         * would not be asked for again until the line is shown anew. Until the evening of Dec 25,
+         * 2026 it was 24, which is a phone's.
+         */
+        const val HELD = 100
 
         /** The size a list's line asks its cover in. The protocol has 200 pixels as enough for a line on any phone. */
         const val LINE = 200

@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -21,6 +26,79 @@ class ValueTests {
         for (text in listOf(null, "", "yesterday", "2026-12-21 16:42:05Z", "2026-13-01T00:00:00Z", "2026-12-21T16:42:05+01:00")) {
             assertNull(Stamp.millis(text), "$text")
         }
+    }
+
+    @Test
+    fun aStampHoldsTheHoursOfADayAndTheDaysOfAMonth() {
+        val day = 86_400_000L
+        assertEquals(day - 1_000, Stamp.millis("1970-01-01T23:59:59Z"))
+        // A minute has a sixtieth second now and then.
+        assertEquals(day, Stamp.millis("1970-01-01T23:59:60Z"))
+        assertEquals(30 * day + 123, Stamp.millis("1970-01-31T00:00:00.123456789Z"))
+        for (text in listOf(
+            "1970-01-01T24:00:00Z", "1970-01-01T00:60:00Z", "1970-01-01T00:00:61Z", "1970-00-01T00:00:00Z", "1970-01-00T00:00:00Z",
+            "1970-01-32T00:00:00Z", "1970-01-01T00:00:00.Z", "1970-01-01T00:00:00.1234567890Z", "1970-01-01T00:00:00", "01970-01-01T00:00:00Z",
+        )) {
+            assertNull(Stamp.millis(text), text)
+        }
+    }
+
+    private fun read(text: String) = Json.parseToJsonElement(text)
+
+    @Test
+    fun aStateThatSaysLittleIsReadAsFarAsItGoes() {
+        val text = """{"type":"state","music":{},"track":{"duration":0,"position":-1},"format":{"text":"96 kHz"},"next":{},"device":{}}"""
+        val state = assertIs<Incoming.State>(Messages.read(text)).state
+        assertEquals(RemoteState.Music(running = false, allowed = true, player = Player.Other, volume = null), state.music)
+        assertEquals("", state.track?.title)
+        assertNull(state.track?.duration)
+        assertNull(state.track?.position)
+        assertEquals(RemoteState.Format(false, null, null, null, false, false, null, false, null), state.format)
+        assertNull(state.next)
+        assertNull(state.device)
+    }
+
+    @Test
+    fun aRefusalThatSaysNothingIsPutInWords() {
+        for (more in listOf("", ""","message":" """", ""","message":7""")) {
+            val reply = assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":false,"error":"playFailed"$more}"""))
+            assertEquals(RemoteError(Errors.PLAY_FAILED, "The helper refused the request."), reply.error, more)
+        }
+    }
+
+    @Test
+    fun aNumberTooLargeToBeMeantIsReadAsAbsentAndIsHandedBackAsItCame() {
+        for (number in listOf("-9223372036854775808", "9223372036854775808", "18446744073709551615", "-2147483648", "2147483648", "1e300")) {
+            assertNull(assertIs<Incoming.Reply>(Messages.read("""{"id":$number,"ok":true,"later":[$number]}""")).id, number)
+        }
+        assertEquals(2_147_483_647, read("2147483647").asWhole)
+        for (number in listOf("9007199254740993", "9223372036854775807", "-9223372036854775808")) assertEquals(number, read(number).toString())
+        assertEquals(1.8446744073709552e19, read("18446744073709551615").asNumber)
+    }
+
+    @Test
+    fun aPlaceThatIsNoNumberIsWrittenAsNone() {
+        for (place in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertEquals(JsonNull, (read(Request.Seek(place).text(9)) as JsonObject)["position"], "$place")
+        }
+        assertEquals(12.5, (read(Request.Seek(12.5).text(9)) as JsonObject)["position"].asNumber)
+    }
+
+    /** The note is one character and takes two places. */
+    @Test
+    fun lengthsAreCountedInPlaces() {
+        fun notes(count: Int) = "\uD83C\uDFB5".repeat(count)
+        fun fields(key: String, text: String) = JsonObject(mapOf(key to JsonPrimitive(text)))
+        assertEquals(notes(100), Entry.coverName(fields("artwork", notes(100))))
+        assertNull(Entry.coverName(fields("artwork", notes(101))))
+        assertEquals(notes(20), Releases.Release.read(fields("version", notes(20)))?.version)
+        assertNull(Releases.Release.read(fields("version", notes(21))))
+        fun commit(text: String) = Releases.Release.read(JsonObject(fields("version", "0.3.4") + fields("commit", text)))
+        assertEquals(notes(20), commit(notes(20))?.commit)
+        assertNull(assertNotNull(commit(notes(21))).commit)
+        fun link(count: Int) = PairingLink.parse("ratecue-remote://pair?host=${"%F0%9F%8E%B5".repeat(count)}&port=1&cert=$hex&secret=$secret")
+        assertEquals(notes(127), link(127)?.host)
+        assertNull(link(128))
     }
 
     private fun playing(position: Double, readAt: Long, player: Player = Player.Playing, duration: Double? = 300.0) = RemoteState(
@@ -55,6 +133,13 @@ class ValueTests {
         assertEquals(21.0, old.positionAt(10_700, clock))
         clock.forget()
         assertEquals(20.0, old.positionAt(10_700, clock))
+    }
+
+    @Test
+    fun aPositionReadAfterNowIsNotTakenBack() {
+        val clock = HelperClock()
+        clock.saw(5_000_000, 700)
+        assertEquals(12.5, playing(position = 12.5, readAt = 5_000_900).positionAt(700, clock))
     }
 
     @Test
@@ -133,6 +218,11 @@ class ValueTests {
         assertTrue(Proof.isCode("123456"))
         // The last is six digits that are not the digits 0 to 9.
         for (text in listOf("", "12345", "1234567", "12345a", " 12345", "١٢٣٤٥٦")) assertFalse(Proof.isCode(text), text)
+        // Nor is a digit with a mark on it one.
+        assertFalse(Proof.isCode("12345\u03016"))
+        assertFalse(Proof.isCode("123\u0301\u0301\u0301"))
+        assertFalse(Proof.isSecret("0\u0301" + secret.drop(1)))
+        assertFalse(Proof.isSecret("0\u0301" + secret.drop(2)))
     }
 
     @Test

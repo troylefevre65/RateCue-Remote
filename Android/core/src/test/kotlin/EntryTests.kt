@@ -139,6 +139,25 @@ class EntryTests {
     }
 
     @Test
+    fun aPageCountsWhatCameBeforeItAndHasSixtyFourLettersAtTheMost() {
+        val letters = (0 until 70).joinToString(",") { """{"letter":"A","offset":$it}""" }
+        val page = assertNotNull(
+            reply(
+                """
+                {"id": 7, "ok": true, "library": {"list": "albums", "offset": 200, "letters": [$letters], "items": [
+                  {"kind": "album", "title": "One", "year": 0, "albumCount": 0, "item": {}},
+                  {"kind": "album", "title": "Two", "year": 1, "albumCount": -1, "item": {}}
+                ]}}
+                """,
+            ).library,
+        ).page
+        assertEquals(202, page.total, "A helper that does not say how many there are has sent all it has.")
+        assertEquals((0 until 64).toList(), page.letters.map { it.offset })
+        assertEquals(listOf(null, 1), page.lines.map { it.year })
+        assertEquals(listOf(0, null), page.lines.map { it.albumCount })
+    }
+
+    @Test
     fun theReferenceIsHandedBackAsItCame() {
         val item = """{"source":"catalog","albumId":193085545,"trackId":193085790,"ofALaterVersion":[1,2]}"""
         val entry = assertNotNull(Entry.read(fields("""{"kind": "song", "title": "T", "artist": "A", "item": $item}""")))

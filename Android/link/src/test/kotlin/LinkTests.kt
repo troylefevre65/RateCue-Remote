@@ -2472,6 +2472,21 @@ class LinkTests {
     }
 
     @Test
+    fun noNameIsLookedUpAndNoAddressOutsideTheHomeNetworkIsGoneTo() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        // The second is this computer's address with an escape after it: undone, the whole is a name.
+        for (host in listOf("localhost", "127.0.0.1%2elocalhost", "127.0.0.1%2eevil.example", "Hi-Fi-Mac.local", "203.0.113.9", "")) {
+            val began = System.nanoTime()
+            val refused = pair(Endpoint(host, helper.port, null), Proof.Code(pairing.code))
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.ADDRESS_NOT_KNOWN), refused.result, host)
+            assertTrue(System.nanoTime() - began < 1_000_000_000, "$host was refused with nothing asked of the network.")
+        }
+        assertEquals(emptyList(), helper.handsets())
+        assertIs<PairingAttempt.Result.Paired>(pair(Endpoint("127.0.0.1", helper.port, null), Proof.Code(pairing.code)).result)
+    }
+
+    @Test
     fun aFailureIsPutInWordsForTheScreen() {
         assertEquals(HelperLine.CANNOT_BE_REACHED, HelperLine.words(java.net.ConnectException("refused"), null))
         assertEquals(HelperLine.CANNOT_BE_REACHED, HelperLine.words(java.net.SocketTimeoutException("timeout"), null))

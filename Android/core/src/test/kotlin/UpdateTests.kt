@@ -31,6 +31,22 @@ class UpdateTests {
         "lookedAt":"2026-12-21T16:42:05.120Z"}}"""
 
     @Test
+    fun aBuildIsCountedFromOneAndADayIsFollowedByItsTimeOrByNothing() {
+        fun release(text: String) = Releases.Release.read(Json.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject)
+        assertEquals(Releases.Release("0.3.4"), release("""{"version":" 0.3.4 ","build":0}"""))
+        assertEquals(1, release("""{"version":"0.3.4","build":1}""")?.build)
+        for (text in listOf("2026-12-25 17:00", "2026-12-250", "2026-12-00", "2026-12-32", "2026-00-25", "202\u03016-12-25")) {
+            assertNull(Releases.day(text), text)
+        }
+    }
+
+    /** How long to wait is said of a search alone. */
+    @Test
+    fun theWaitOfAnotherRefusalIsNotSaid() {
+        assertEquals("Not now.", Says.refused(RemoteError(Errors.UPDATES_UNAVAILABLE, "Not now.", retryAfter = 1_200)))
+    }
+
+    @Test
     fun theRequestIsOneWordAndSaysWhenTheHelperIsToLookNow() {
         assertEquals(Json.parseToJsonElement("""{"type":"updates","id":43}"""), Json.parseToJsonElement(Request.Updates().text(43)))
         assertEquals(Json.parseToJsonElement("""{"type":"updates","id":44,"fresh":true}"""), Json.parseToJsonElement(Request.Updates(fresh = true).text(44)))

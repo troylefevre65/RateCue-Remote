@@ -38,6 +38,12 @@ class ListWatch(private val send: (Asking) -> Unit) {
 
         /** It told of another list than the one on show, which is being asked for again from its top. */
         BEGUN_AGAIN,
+
+        /**
+         * It told of another list once more, after the list was begun again as often as it is
+         * unasked. It is not shown, and nothing more is asked for until the listener asks.
+         */
+        UNFIT,
     }
 
     /** One page among the lines on show: where it begins in the helper's list, and where among the lines. */
@@ -93,7 +99,10 @@ class ListWatch(private val send: (Asking) -> Unit) {
     /** How many times in a row the list was begun again because a page did not fit. */
     private var misfits = 0
 
-    /** True when the top of the list was last asked for and did not come, and whether it was asked for fresh. */
+    /**
+     * True when what is asked for next is the top of the list, and whether it is asked for fresh:
+     * it did not come, or no page fits what is on show any more.
+     */
     private var topless = false
     private var topFresh = false
 
@@ -133,7 +142,7 @@ class ListWatch(private val send: (Asking) -> Unit) {
         earlier()
     }
 
-    /** Asks for what did not come: the top of the list, or the page after what is on show. */
+    /** Asks for what did not come: the top of the list, or the page after what is on show. Where the pages do not fit together, it is the top. */
     fun again() {
         if (asking) return
         held = false
@@ -202,11 +211,13 @@ class ListWatch(private val send: (Asking) -> Unit) {
         // The page before what is on show has to reach it, or a line would be left out between the two.
         val short = asking.way == Way.Before && page.count != asking.limit
         if (told != mark || page.offset != asking.offset || short) {
-            // Not a page of the list on show. Twice running, and the helper's pages do not fit together at all.
+            // Not a page of the list on show. Three times running, and the helper's pages do not fit together at all.
             misfits += 1
             if (misfits > MOST_MISFITS) {
                 held = true
-                return Then.SHOWN
+                topless = true
+                topFresh = false
+                return Then.UNFIT
             }
             top(fresh = false)
             return Then.BEGUN_AGAIN
