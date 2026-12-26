@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
-import java.util.Locale
-
 /**
  * The covers of what the listener chose from Apple Music's lines on this handset: a song played
  * or put next, and the tracks of an album played from its top. Each is kept under the song's
@@ -14,7 +12,7 @@ import java.util.Locale
  * state has a track with the words of a line that was chosen, the app asks for the picture by
  * that line's cover, and not by the track's own name, under which the helper may give Music's.
  *
- * The words have to be the same, but for capitals and spaces. A track that Music has in other
+ * The words have to be the same, as [plainWords] has them. A track that Music has in other
  * words is asked about by its own name, as every track was before. So is one chosen from the
  * library or from a playlist, whose line names no cover: its picture is the one Music holds.
  *
@@ -63,7 +61,7 @@ class ChosenCovers(private val most: Int = MOST) {
 
     /** Null for words that tell too little to go by: a track with no title or with no album. */
     private fun key(title: String, artist: String, album: String): String? {
-        val words = listOf(title, artist, album).map { it.trim().lowercase(Locale.ROOT).replace(SPACES, " ") }
+        val words = listOf(title, artist, album).map(::plainWords)
         return if (words[0].isEmpty() || words[2].isEmpty()) null else words.joinToString("\n")
     }
 
@@ -73,6 +71,5 @@ class ChosenCovers(private val most: Int = MOST) {
 
         /** Between the parts of a line of [written]. No word has one in it: a word's spaces are made plain ones. */
         private const val FIELD = '\t'
-        private val SPACES = Regex("\\s+")
     }
 }

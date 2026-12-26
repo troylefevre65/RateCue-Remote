@@ -114,6 +114,8 @@ class UpNextTests {
         assertNull(came.place("So What", "Somebody Else"))
         assertEquals(3, came.place("Blue Train", "John Coltrane"))
         assertNull(came.place("Blue Rondo", ""))
+        // An accent that came as a character of its own is the same accent.
+        assertEquals(1, UpNextListing(listOf(UpNextLine("Caf\u00e9"))).place("Cafe\u0301", ""))
     }
 
     // MARK: When it is asked for

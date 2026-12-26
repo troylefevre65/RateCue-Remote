@@ -26,6 +26,9 @@ class ChosenTests {
         assertNull(chosen.of("So What", "Miles Davis", "Kind of Blue (Legacy Edition)"))
         assertNull(chosen.of("So What", "Bill Evans", "Kind of Blue"))
         assertNull(chosen.of("So What", "Miles Davis", ""))
+        // Nor does an accent that came as a character of its own.
+        chosen.chose(listOf(song("Caf\u00e9", cover = "cover-9")))
+        assertEquals("cover-9", chosen.of("Cafe\u0301", "Miles Davis", "Kind of Blue"))
 
         // The same song chosen from another line has that line's cover.
         chosen.chose(listOf(song("So What", cover = "cover-8")))
