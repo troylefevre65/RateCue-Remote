@@ -1221,6 +1221,9 @@ public final class HelperRuntime: RemoteBackend {
                             }
                         }
                     )
+                    if result.outcome.begunAgainForShuffle {
+                        self.log("A playlist was begun twice: Music's shuffle was \(shuffle == true ? "off" : "on"), and Music said so only once it had begun.")
+                    }
                     if let error = result.error {
                         send(Messages.playEvent(request: request, stage: .failed(.musicDidNotStart), reason: error, leftOn: result.outcome.leftOn))
                     } else {
