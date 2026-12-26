@@ -127,18 +127,25 @@ extension UpNext {
     /// has 2 where its part begins at 1. So Music 1.7.3 answered at the Hi-Fi Mac on Dec 25, 2026. A
     /// track's title is `ceQn`, its artist `ceQr` and its album `ceQa`, and `astm` is how long it is,
     /// in thousandths of a second.
+    ///
+    /// For a moment after something was chosen Music gives one track with no words at all, at a
+    /// place that none of its parts has: for 0.7 seconds at the development Mac on Dec 25, 2026.
+    /// It is no track that comes, and is left out.
     public init?(playQueueContents data: Data) {
         guard let answer = DMAP.items(in: data)?["ceQR"]?.items, let listing = answer["mlcl"]?.items else { return nil }
         let parts = (listing["ceQS"]?.items ?? []).compactMap { $0.code == "mlit" ? Part($0) : nil }
         var placed: [(place: Int64, line: Line)] = []
         for track in listing where track.code == "mlit" {
-            // One that Music gives no title is kept, since it has its place in the order.
             guard let fields = track.items, let counted = fields["ceQI"]?.number, counted > 1 else { continue }
             let place = counted - 1
             let kind = parts.first { $0.holds(place) }?.kind
+            let (title, artist, album) = (fields["ceQn"]?.text ?? "", fields["ceQr"]?.text ?? "", fields["ceQa"]?.text ?? "")
+            // One that Music gives no title is kept where it has anything else, or a part of the
+            // queue to be in, since it has its place in the order.
+            if kind == nil, title.isEmpty, artist.isEmpty, album.isEmpty { continue }
             let duration = fields["astm"]?.number.flatMap { $0 > 0 ? Double($0) / 1_000 : nil }
             placed.append((place, Line(
-                title: fields["ceQn"]?.text ?? "", artist: fields["ceQr"]?.text ?? "", album: fields["ceQa"]?.text ?? "", duration: duration,
+                title: title, artist: artist, album: album, duration: duration,
                 putNext: kind == Part.byHand, autoplay: kind == Part.pickedByMusic
             )))
         }
@@ -151,7 +158,9 @@ extension UpNext {
     ///
     /// Music 1.7.3 has six names for them in its program file: `hist` and `hiss` for what was played,
     /// `curr` for what plays, `manu` for what somebody put there by itself, `main` for what follows in
-    /// what was chosen, and `auto` for what Music picks. They play in this order.
+    /// what was chosen, and `auto` for what Music picks. They play in this order. `manu` was seen in
+    /// an answer at the development Mac on Dec 25, 2026, with the track put there last as its first.
+    /// A Music that is stopped gives no `curr`, and the rest as before.
     private struct Part {
         static let byHand = "manu"
         static let pickedByMusic = "auto"

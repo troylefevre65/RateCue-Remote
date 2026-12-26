@@ -83,6 +83,73 @@ import Testing
         #expect(UpNext(playQueueContents: putNext)?.more == false)
     }
 
+    /// The answer of Music 1.7.3 at the development Mac on Dec 25, 2026, paused, with two tracks put
+    /// next and the six of the album that was chosen after them. The words in it were changed for
+    /// others, and nothing else.
+    @Test func twoTracksPutNextComeFirstAndHaveTheMark() throws {
+        let answer = try #require(Data(base64Encoded: """
+            Y2VRUgAABedtc3R0AAAABAAAAMhtdGNvAAAABAAAADJtcmNvAAAABAAAAAhjZVF1AAAAAQBtbGNsAAAFoGNlUVMAAACwbWxpdAAA
+            ACRjZVFrAAAABGhpc3RjZVFpAAAABP///zhjZVFtAAAABAAAAMhtbGl0AAAAJGNlUWsAAAAEY3VycmNlUWkAAAAEAAAAAGNlUW0A
+            AAAEAAAAAW1saXQAAAAkY2VRawAAAARtYW51Y2VRaQAAAAQAAAABY2VRbQAAAAQAAAACbWxpdAAAACRjZVFrAAAABG1haW5jZVFp
+            AAAABAAAAANjZVFtAAAABAAAAAZtbGl0AAAAlWNlUXMAAAAQAAAAAAAAAAAAAAAAAAAD6GNlUW4AAAAHVHJhY2sgMWNlUXIAAAAI
+            QXJ0aXN0IDFjZVFhAAAACFJlY29yZCAxY2VRZwAAAARKYXp6Y21tawAAAAQAAAABYXN0bQAAAAQABPGgY2FzYwAAAAEBY2FrcwAA
+            AAEGY2FzYQAAAAQAAAABY2VRSQAAAAQAAAACbWxpdAAAAJVjZVFzAAAAEAAAAAAAAAAAAAAAAAAAA+ljZVFuAAAAB1RyYWNrIDJj
+            ZVFyAAAACEFydGlzdCAyY2VRYQAAAAhSZWNvcmQgMmNlUWcAAAAESmF6emNtbWsAAAAEAAAAAWFzdG0AAAAEAAhcz2Nhc2MAAAAB
+            AWNha3MAAAABBmNhc2EAAAAEAAAAAWNlUUkAAAAEAAAAA21saXQAAACVY2VRcwAAABAAAAAAAAAAAAAAAAAAAAPqY2VRbgAAAAdU
+            cmFjayAzY2VRcgAAAAhBcnRpc3QgM2NlUWEAAAAIUmVjb3JkIDNjZVFnAAAABEphenpjbW1rAAAABAAAAAFhc3RtAAAABAAG0Sdj
+            YXNjAAAAAQFjYWtzAAAAAQZjYXNhAAAABAAAAAFjZVFJAAAABAAAAARtbGl0AAAAlWNlUXMAAAAQAAAAAAAAAAAAAAAAAAAD62Nl
+            UW4AAAAHVHJhY2sgNGNlUXIAAAAIQXJ0aXN0IDRjZVFhAAAACFJlY29yZCA0Y2VRZwAAAARKYXp6Y21tawAAAAQAAAABYXN0bQAA
+            AAQABQFAY2FzYwAAAAEBY2FrcwAAAAEGY2FzYQAAAAQAAAABY2VRSQAAAAQAAAAFbWxpdAAAAJVjZVFzAAAAEAAAAAAAAAAAAAAA
+            AAAAA+xjZVFuAAAAB1RyYWNrIDVjZVFyAAAACEFydGlzdCA1Y2VRYQAAAAhSZWNvcmQgNWNlUWcAAAAESmF6emNtbWsAAAAEAAAA
+            AWFzdG0AAAAEAAT5cGNhc2MAAAABAWNha3MAAAABBmNhc2EAAAAEAAAAAWNlUUkAAAAEAAAABm1saXQAAACVY2VRcwAAABAAAAAA
+            AAAAAAAAAAAAAAPtY2VRbgAAAAdUcmFjayA2Y2VRcgAAAAhBcnRpc3QgNmNlUWEAAAAIUmVjb3JkIDZjZVFnAAAABEphenpjbW1r
+            AAAABAAAAAFhc3RtAAAABAAEcLhjYXNjAAAAAQFjYWtzAAAAAQZjYXNhAAAABAAAAAFjZVFJAAAABAAAAAdtbGl0AAAAlWNlUXMA
+            AAAQAAAAAAAAAAAAAAAAAAAD7mNlUW4AAAAHVHJhY2sgN2NlUXIAAAAIQXJ0aXN0IDdjZVFhAAAACFJlY29yZCA3Y2VRZwAAAARK
+            YXp6Y21tawAAAAQAAAABYXN0bQAAAAQABAdAY2FzYwAAAAEBY2FrcwAAAAEGY2FzYQAAAAQAAAABY2VRSQAAAAQAAAAIbWxpdAAA
+            AJVjZVFzAAAAEAAAAAAAAAAAAAAAAAAAA+9jZVFuAAAAB1RyYWNrIDhjZVFyAAAACEFydGlzdCA4Y2VRYQAAAAhSZWNvcmQgOGNl
+            UWcAAAAESmF6emNtbWsAAAAEAAAAAWFzdG0AAAAEAAPzuGNhc2MAAAABAWNha3MAAAABBmNhc2EAAAAEAAAAAWNlUUkAAAAEAAAA
+            CWFwc20AAAABAGFwcm0AAAABAA==
+            """, options: .ignoreUnknownCharacters))
+        #expect(answer.count == 1_519)
+        let list = try #require(UpNext(playQueueContents: answer))
+        #expect(list.lines.map(\.title) == (1...8).map { "Track \($0)" })
+        #expect(list.lines.map(\.putNext) == [true, true, false, false, false, false, false, false])
+        #expect(list.lines.allSatisfy { !$0.autoplay })
+        #expect(list.lines[0] == UpNext.Line(title: "Track 1", artist: "Artist 1", album: "Record 1", duration: 324, putNext: true))
+        #expect(list.lines[1].duration == 548.047)
+        #expect(!list.more)
+
+        // Stopped, Music names no track that plays, and gives the same list.
+        let stopped = try #require(UpNext(playQueueContents: MusicsQueue.answer(
+            parts: [("hist", -200, 200), ("manu", 1, 1), ("main", 2, 1)], tracks: [(1, "So What", "Miles Davis", "Kind of Blue"), (2, "Take Five", "", "")]
+        )))
+        #expect(stopped.lines.map(\.title) == ["So What", "Take Five"])
+        #expect(stopped.lines.map(\.putNext) == [true, false])
+    }
+
+    /// What Music 1.7.3 gave at the development Mac on Dec 25, 2026 for 0.7 seconds after an album
+    /// was chosen: no part but what was played and what plays, and one track with no words at a
+    /// place after them. Nothing in it was changed but the track's number.
+    @Test func aTrackWithNoWordsAtAPlaceOfNoPartIsLeftOut() throws {
+        let answer = try #require(Data(base64Encoded: """
+            Y2VRUgAAAR1tc3R0AAAABAAAAMhtdGNvAAAABAAAADJtcmNvAAAABAAAAAFjZVF1AAAAAQBtbGNsAAAA1mNlUVMAAABYbWxpdAAA
+            ACRjZVFrAAAABGhpc3RjZVFpAAAABP///zhjZVFtAAAABAAAAMhtbGl0AAAAJGNlUWsAAAAEY3VycmNlUWkAAAAEAAAAAGNlUW0A
+            AAAEAAAAAW1saXQAAABuY2VRcwAAABAAAAAAAAAAAAAAAAAAAAPoY2VRbgAAAABjZVFyAAAAAGNlUWEAAAAAY2VRZwAAAABjbW1r
+            AAAABAAAAAFjYXNjAAAAAQFjYWtzAAAAAQRjYXNhAAAABAAAAAFjZVFJAAAABAAAAANhcHNtAAAAAQBhcHJtAAAAAQA=
+            """, options: .ignoreUnknownCharacters))
+        #expect(answer.count == 293)
+        #expect(UpNext(playQueueContents: answer) == UpNext(lines: []))
+
+        // Where a part has its place it is a track that comes, and is given with no title.
+        #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
+            parts: [("curr", 0, 1), ("main", 1, 1)], tracks: [(1, "", "", ""), (2, "", "", "")]
+        ))).lines == [UpNext.Line(title: "", duration: 324.5)])
+        // And so is one that has an artist and no part.
+        #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
+            parts: [("curr", 0, 1)], tracks: [(1, "", "Somebody", "")]
+        ))).lines == [UpNext.Line(title: "", artist: "Somebody", duration: 324.5)])
+    }
+
     @Test func aPartWithMoreThanWasGivenSaysThatThereIsMore() throws {
         let tracks = (1...3).map { (place: $0, title: "Track \($0)", artist: "", album: "") }
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(parts: [("curr", 0, 1), ("main", 1, 9)], tracks: tracks))).more)
@@ -127,6 +194,17 @@ import Testing
         #expect(try Messages.decode(#"{"type":"musicPairing","id":42,"open":false}"#).get().request == .musicPairing(open: false))
         #expect(throws: Messages.Unreadable.self) { try Messages.decode(#"{"type":"musicPairing","id":42,"open":1}"#).get() }
         #expect(!Request.musicPairing(open: true).isForTheMacOnly)
+    }
+
+    /// Music 1.7.3 quits when the OK it shows after the passcode is pressed with Return or Enter, so
+    /// whoever shows the passcode says with it to click that OK, and names the page by Music's words.
+    @Test func thePasscodeComesWithWhatToDoAndWhatNot() {
+        let how = MusicPairingWords.how(name: "RateCue Remote", passcode: "0042")
+        #expect(how.hasPrefix("In Music, select RateCue Remote below Devices in the sidebar and type the passcode 0042. Type nothing after the four digits."))
+        #expect(how.contains("Music then says \"Your Remote is now able to control Music.\" Click OK there with the mouse."))
+        #expect(how.hasSuffix("Do not press Return or Enter: Music 1.7.3 quits when that OK is pressed with a key."))
+        #expect(MusicPairingWords.inShort(passcode: "0042") == "Type 0042 in Music, then click OK with the mouse")
+        #expect(MusicPairingWords.musicQuit.hasPrefix("Music has quit."))
     }
 
     @Test func eachReasonForNoListHasItsWords() {

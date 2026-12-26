@@ -37,8 +37,10 @@ enum HelperMain {
                               to the remotes it knows, as it does Apple's Remote app, and has to be
                               told of each once. With --pair the helper is made one of them: Music
                               lists it below Devices in its sidebar, and somebody types the passcode
-                              there that is printed here and shown on the screen. With --no-open it
-                              is printed only, and Music is not brought to the front.
+                              there that is printed here and shown on the screen, and then clicks
+                              Music's OK with the mouse. Music 1.7.3 quits when that OK is pressed
+                              with Return. With --no-open it is printed only, and Music is not
+                              brought to the front.
           home [--allow | --off | --check]
                               Say whether Apple Music's Home is turned on for the remotes. With
                               --allow, turn it on: macOS may then ask on this Mac's screen, and the
@@ -509,7 +511,10 @@ enum HelperMain {
         let client = try local()
         defer { client.close() }
         var told = whatIsNext(client)
-        if pairs, told.notPaired, try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
+        if pairs, told.notPaired {
+            let added = try pairWithMusic(client, opens: opens, wait: wait)
+            told = whatIsNext(client, after: added, opens: opens)
+        }
         if json {
             print(AtTheMac.upNext(tracks: told.tracks, says: told.says))
         } else if let tracks = told.tracks {
@@ -524,39 +529,74 @@ enum HelperMain {
         }
     }
 
+    /// What the running helper said when it was asked for Music's list.
+    private typealias Told = (tracks: Int?, says: String?, notPaired: Bool, notOpen: Bool)
+
     /// Asks the running helper, as a remote does, what Music plays next, and counts it.
-    private static func whatIsNext(_ client: RemoteClient) -> (tracks: Int?, says: String?, notPaired: Bool) {
+    private static func whatIsNext(_ client: RemoteClient) -> Told {
         do {
             let list = try client.request(["type": "upNext"], timeout: 15)["upNext"] as? [String: Any]
-            return ((list?["tracks"] as? [Any])?.count ?? 0, nil, false)
+            return ((list?["tracks"] as? [Any])?.count ?? 0, nil, false, false)
         } catch let RemoteClient.Failure.refused(code, message, _) {
-            return (nil, message, code == ErrorCode.musicNotPaired.rawValue)
+            return (nil, message, code == ErrorCode.musicNotPaired.rawValue, code == ErrorCode.musicNotRunning.rawValue)
         } catch {
-            return (nil, "The helper did not answer about what Music plays next.", false)
+            return (nil, "The helper did not answer about what Music plays next.", false, false)
         }
     }
 
-    /// Has the helper make itself known to Music, shows its passcode, and waits for the person at
-    /// the Mac to type it there. False when nobody did.
+    /// The same, asked when a pairing with Music is over, and said how it went. Music was open when
+    /// the passcode was shown. Where it is not open any more it has quit, which Music 1.7.3 does
+    /// when its OK is pressed with a key: that is said, and Music is opened again where this command
+    /// may open things, since it knows the helper by then if the passcode was typed.
+    private static func whatIsNext(_ client: RemoteClient, after added: Bool, opens: Bool) -> Told {
+        func say(_ line: String) { if !json { print(line) } }
+        var told = whatIsNext(client)
+        // A Music that is going down gives no answer at first, and is not open a moment later.
+        let downBy = Date().addingTimeInterval(added ? 5 : 0)
+        while told.tracks == nil, !told.notOpen, Date() < downBy {
+            Thread.sleep(forTimeInterval: 0.5)
+            told = whatIsNext(client)
+        }
+        guard told.notOpen else {
+            if !added { say("The passcode was not typed in Music, and nothing was changed.") }
+            return told
+        }
+        guard opens else {
+            told.says = MusicPairingWords.musicQuit + " Open Music, and ask again."
+            return told
+        }
+        say(MusicPairingWords.musicQuit)
+        say("Opening Music again, behind what is in front.")
+        open(["-g", "-a", "Music"])
+        let openBy = Date().addingTimeInterval(30)
+        while told.notOpen || (told.tracks == nil && !told.notPaired), Date() < openBy {
+            Thread.sleep(forTimeInterval: 1)
+            told = whatIsNext(client)
+        }
+        return told
+    }
+
+    /// Has the helper make itself known to Music, shows its passcode with what to do, and waits for
+    /// the person at the Mac to type it there. False when Music did not take the helper.
     private static func pairWithMusic(_ client: RemoteClient, opens: Bool, wait: Double) throws -> Bool {
         func pairing(_ fields: [String: Any] = [:]) throws -> [String: Any] {
             try client.request(fields.merging(["type": "musicPairing"]) { $1 })["musicPairing"] as? [String: Any] ?? [:]
         }
         var standing = try pairing(["open": true])
         let (name, passcode) = (standing["name"] as? String ?? "", standing["passcode"] as? String ?? "")
-        let what = "In Music, select \(name) below Devices in the sidebar, and type the passcode \(passcode)."
+        let how = standing["how"] as? String ?? MusicPairingWords.how(name: name, passcode: passcode)
         if json {
-            print(AtTheMac.musicPairing(standing))
+            print(AtTheMac.musicPairing(standing.merging(["how": how]) { $1 }))
         } else {
             print("Music tells what it plays next to the remotes it knows, and has to be told of this one once.")
-            print(what)
+            print(how)
         }
         // Whoever is at the Mac need not have this command in front of them, so Music comes to the
-        // front and the passcode is shown over it.
+        // front and the passcode is shown over it, with what to do.
         var note: ScreenNote?
         if opens {
             open(["-a", "Music"])
-            note = ScreenNote(title: "Let RateCue Remote see what Music plays next", text: what + " This is done once.")
+            note = ScreenNote(title: MusicPairingWords.inShort(passcode: passcode), text: how + " This is done once.")
         }
         defer { note?.close() }
         let until = Date().addingTimeInterval(wait)
@@ -566,9 +606,14 @@ enum HelperMain {
         }
         if standing["open"] as? Bool == true { standing = try pairing(["open": false]) }
         let added = standing["added"] as? Bool == true
-        if !json { print(added ? "Music has taken the helper for one of its remotes." : "The passcode was not typed in Music, and nothing was changed.") }
+        if added, !json { print("Music has taken the helper for one of its remotes. Click its OK with the mouse, and do not press Return.") }
+        // Music shows its OK now, and the note is what says to click it. It stays that long.
+        if added, note != nil { Thread.sleep(forTimeInterval: noteStaysAfterThePasscode) }
         return added
     }
+
+    /// How long the note stays on the screen once Music has taken the helper, in seconds.
+    static let noteStaysAfterThePasscode = 10.0
 
     // MARK: Setting up
 
@@ -675,7 +720,8 @@ enum HelperMain {
             var told = whatIsNext(client)
             if told.notPaired {
                 say("")
-                if try pairWithMusic(client, opens: opens, wait: wait) { told = whatIsNext(client) }
+                let added = try pairWithMusic(client, opens: opens, wait: wait)
+                told = whatIsNext(client, after: added, opens: opens)
             }
             upNext = told.tracks != nil
             say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")

@@ -196,7 +196,8 @@ import Testing
             // The helper made one of Music's remotes: while it waits for somebody to type the
             // passcode at the Mac, and once somebody has.
             "musicPairing": fields(Messages.reply(id: 47, ["musicPairing": [
-                "open": true, "added": false, "passcode": "4821", "name": "RateCue Remote", "seconds": 300
+                "open": true, "added": false, "passcode": "4821", "name": "RateCue Remote", "seconds": 300,
+                "how": MusicPairingWords.how(name: "RateCue Remote", passcode: "4821")
             ] as [String: Any]])),
             "musicPairingAdded": fields(Messages.reply(id: 46, ["musicPairing": ["open": false, "added": true]])),
             "refusedUpdatesOff": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.turnedOff))),

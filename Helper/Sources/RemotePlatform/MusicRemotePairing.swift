@@ -23,6 +23,11 @@ import RemoteCore
 /// down, and throws away the key it was given when the remote is gone before it has looked at it.
 /// The key held down was met at the development Mac on Dec 25, 2026, with an announcement that went
 /// as soon as Music had the key. The rest is from Music's crash report and its program file.
+///
+/// Nothing here reaches the second way to the same crash. Once Music has stored the key it takes
+/// the remote off its list itself, when the OK of the page it then shows is pressed, and an
+/// announcement that goes changes nothing any more. Pressed with Return, that is a remote that goes
+/// while a key is down. `MusicPairingWords` has what whoever shows the passcode says about it.
 public final class MusicRemotePairing: MusicPairing, @unchecked Sendable {
     public enum Failure: Error, Equatable {
         /// The helper could not listen for Music, or could not announce itself.

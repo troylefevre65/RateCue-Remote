@@ -613,6 +613,8 @@ public final class HelperRuntime: RemoteBackend {
             fields["passcode"] = pairing.passcode
             fields["name"] = pairing.name
             fields["seconds"] = max(0, Int((until - Clocks.continuous()).rounded(.up)))
+            // What to do with the passcode, and what not: whoever shows the one shows the other.
+            fields["how"] = MusicPairingWords.how(name: pairing.name, passcode: pairing.passcode)
         }
         return Messages.reply(id: id, ["musicPairing": fields])
     }
@@ -628,25 +630,33 @@ public final class HelperRuntime: RemoteBackend {
             _ = try parts.upNext?.upNext()
             musicPairingEnded(number, added: true)
         } catch {
+            let failure = error as? UpNextFailure
+            // A Music that is not open any more has quit over it, as Music 1.7.3 does when its OK is
+            // pressed with a key. There is nothing to wait for. What it stored before it quit it
+            // keeps, and that is seen when it is opened again.
+            if failure == .musicNotOpen {
+                musicPairingEnded(number, added: false, why: "Music was given the helper's key and is not open any more. Whether it kept the key is seen when it is opened again.")
+                return
+            }
             guard Clocks.continuous() >= until else {
                 upNextQueue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.tryTheKey(number, until: until) }
                 return
             }
             // A Music that lets the helper in and gives no list has the key all the same. Asked for
             // the list, the helper says what is wrong.
-            let failure = error as? UpNextFailure
-            musicPairingEnded(number, added: failure != .notPaired && failure != .musicNotOpen)
+            musicPairingEnded(number, added: failure != .notPaired)
         }
     }
 
-    /// The pairing of this number is over, when it is the one that is open. On the queue Music is
-    /// asked for its list on.
-    private func musicPairingEnded(_ number: Int, added: Bool) {
+    /// The pairing of this number is over, when it is the one that is open. `why` is for the log,
+    /// where there is more to say than whether Music has the helper. On the queue Music is asked
+    /// for its list on.
+    private func musicPairingEnded(_ number: Int, added: Bool, why: String? = nil) {
         guard number == musicPairings, let (pairing, _) = openMusicPairing else { return }
         openMusicPairing = nil
         musicTookTheHelper = added
         pairing.close()
-        log(added ? "Music took the helper for one of its remotes." : "The pairing with Music ended, and Music does not have the helper from it.")
+        log(why ?? (added ? "Music took the helper for one of its remotes." : "The pairing with Music ended, and Music does not have the helper from it."))
     }
 
     /// The list with the name of each cover the helper knows: that of a track of an album it looked

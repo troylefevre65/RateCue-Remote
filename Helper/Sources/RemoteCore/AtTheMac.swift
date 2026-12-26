@@ -113,9 +113,10 @@ public enum AtTheMac {
 
     /// The line `up-next --pair --json` and `setup --json` print when a pairing with Music opens,
     /// from the helper's reply to `musicPairing`: the passcode somebody types in Music, the name
-    /// Music lists the helper under, and for how long.
+    /// Music lists the helper under, for how long, and `how`, the words for whoever types it: what
+    /// to do in Music, and what not. A program that shows the passcode shows them with it.
     public static func musicPairing(_ opened: [String: Any]) -> String {
-        line(["musicPairing": kept(opened, ["passcode", "name", "seconds"])])
+        line(["musicPairing": kept(opened, ["passcode", "name", "seconds", "how"])])
     }
 
     /// `stations --json`: the stations kept at the Mac for the remotes, in the order the remotes
