@@ -201,7 +201,8 @@ private struct Field: View {
     var body: some View {
         HStack(spacing: 12) {
             if let name { Text(name).foregroundColor(Look.dim).accessibilityHidden(true) }
-            TextField(prompt, text: $text)
+            // The system's own gray for a hint is hard to read on a dark ground, and the hint is all that names the field of the code.
+            TextField(text: $text, prompt: Text(prompt).foregroundColor(Look.dim)) { Text(prompt) }
                 .keyboardType(keyboard ?? .default)
                 .autocorrectionDisabled(keyboard != nil)
                 .textInputAutocapitalization(keyboard == nil ? nil : .never)
