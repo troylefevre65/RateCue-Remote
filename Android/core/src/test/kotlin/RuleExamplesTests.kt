@@ -151,6 +151,7 @@ class RuleExamplesTests {
         "goesPast" to { given -> words(Says.goesPast(given.entry())) },
         "listed" to { given -> words(Says.listed(given.list(), given.whole("count")!!)) },
         "nothingListed" to { given -> words(Says.nothingListed(given.list(), given.flag("narrowed")!!)) },
+        "cameShort" to { given -> words(Says.cameShort(given.whole("came")!!, given.whole("counted"))) },
         "added" to { given -> words(Says.added(given.entry("playlist"), given.flag("toLibrary")!!)) },
         "underHome" to { given -> words(Says.under(HomeLine.read(given.part("line")!!)!!)) },
         "released" to { given -> words(Says.released(Releases.Release.read(given.part("release")!!)!!)) },

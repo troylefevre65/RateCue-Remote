@@ -288,6 +288,14 @@ object Says {
     /** Said of an artist Apple Music lists no albums for. */
     const val NO_ALBUMS_BY = "Apple Music lists no albums for this artist."
 
+    /**
+     * Said after the last track of an album of Apple Music, where fewer tracks came than the line it
+     * was opened from counts. Apple's search service gives 200 of an album at most and says nothing
+     * of the rest. Null where all of them came, and where nothing says how many there are.
+     */
+    fun cameShort(came: Int, counted: Int?): String? =
+        if (counted == null || came >= counted) null else "Apple Music lists ${if (came == 0) "none" else "$came"} of this album's ${tracks(counted)}."
+
     /** Why an artist's albums did not come, in the helper's words, or in the app's for a helper that has no such request. */
     fun unlistedArtist(error: RemoteError): String = if (error.unknownRequest) ARTIST_OLDER_HELPER else refused(error, ASKING_AGAIN)
 
