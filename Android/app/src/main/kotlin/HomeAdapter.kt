@@ -31,10 +31,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         val reason: TextView = view.findViewById(R.id.section_reason)
     }
 
-    private class Lined(view: View) {
-        val title: TextView = view.findViewById(R.id.row_title)
-        val under: TextView = view.findViewById(R.id.row_under)
-        val beside: TextView = view.findViewById(R.id.row_beside)
+    private class Lined(view: View) : Names(view) {
         val opens: View = view.findViewById(R.id.row_opens)
 
         /** What is not to be tapped stands back, all but the words under its title: they say what it is, or why. */
@@ -86,7 +83,11 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         is StartRow.Title -> title(row, convertView, parent)
         is StartRow.Line -> line(row.line, convertView, parent)
         is StartRow.Own -> own(row.playlist, convertView, parent)
-        is StartRow.Last -> ((convertView ?: LayoutInflater.from(context).inflate(R.layout.row_last, parent, false)) as TextView).apply { text = row.words }
+        is StartRow.Last -> ((convertView ?: LayoutInflater.from(context).inflate(R.layout.row_last, parent, false)) as TextView).apply {
+            text = row.words
+            // Where a tap asks the helper again, the row has the mark for that.
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (row.asks) R.drawable.ic_refresh else 0, 0)
+        }
     }
 
     private fun title(row: StartRow.Title, convertView: View?, parent: ViewGroup): View {
@@ -106,10 +107,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         val lined = view.tag as Lined
         val under = Says.under(line)
         val beside = line.trackCount?.let(Says::tracks).orEmpty()
-        lined.title.text = line.title
-        lined.under.text = under
-        lined.under.visibility = View.VISIBLE
-        lined.beside.text = beside
+        lined.name(line.title, under, beside)
         lined.opens.visibility = if (line.opens) View.VISIBLE else View.GONE
         lined.stands(back = !line.offered)
 
@@ -126,10 +124,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         // One with no tracks says so, and stands back with what is not to be tapped.
         val why = Says.unplayable(playlist)
         val beside = Says.beside(playlist)
-        lined.title.text = title
-        lined.under.text = why.orEmpty()
-        lined.under.visibility = if (why == null) View.GONE else View.VISIBLE
-        lined.beside.text = beside
+        lined.name(title, why.orEmpty(), beside)
         lined.opens.visibility = if (playlist.opens) View.VISIBLE else View.GONE
         lined.stands(back = why != null)
         view.contentDescription = spoken(title, why, beside)

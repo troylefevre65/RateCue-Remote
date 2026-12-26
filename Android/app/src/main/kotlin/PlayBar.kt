@@ -102,7 +102,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             if (!controller.saidDone) color = R.attr.remoteWarning
         }
         // What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
-        words.maxLines = if (progress != null || refused != null) 4 else 1
+        words.atMost(if (progress != null || refused != null) 4 else 1)
         words.text = said
         words.setTextColor(context.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE

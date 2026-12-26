@@ -31,7 +31,10 @@ import org.ratecue.remote.core.UpNextPage
  */
 class UpNextPanel(private val controller: Controller, root: View, beside: Boolean, asked: Boolean, private val turned: () -> Unit) {
     private val context = root.context
-    private val line: TextView = root.findViewById(if (beside) R.id.up_next_under else R.id.up_next_top)
+    private val line: TextView = root.findViewById<TextView>(if (beside) R.id.up_next_under else R.id.up_next_top).apply {
+        // On a phone the line is between two marks and as high as they are. Beside the library it has room for a second.
+        if (beside && context.largeLetters) atMost(2)
+    }
 
     /** What is tapped: the line, and on a phone the whole of the place it is in, which is higher. */
     private val place: View = if (beside) line else root.findViewById(R.id.middle)

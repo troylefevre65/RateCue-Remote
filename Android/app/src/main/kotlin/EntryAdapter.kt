@@ -12,6 +12,7 @@ import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
+import kotlin.math.roundToInt
 
 /**
  * The lines of a list: a search's results, an album's tracks, the playlists, or a list of the
@@ -29,14 +30,11 @@ import org.ratecue.remote.core.Says
  * share one cover, which the album's screen shows once.
  */
 class EntryAdapter(private val context: Context, private val covers: Covers? = null, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
-    private class Row(view: View) {
+    private class Row(view: View) : Names(view) {
         val number: TextView = view.findViewById(R.id.row_number)
 
         /** The cover is cut to the round corners of its place. */
         val picture: ImageView = view.findViewById<ImageView>(R.id.row_picture).apply { clipToOutline = true }
-        val title: TextView = view.findViewById(R.id.row_title)
-        val under: TextView = view.findViewById(R.id.row_under)
-        val beside: TextView = view.findViewById(R.id.row_beside)
         val opens: View = view.findViewById(R.id.row_opens)
 
         /**
@@ -50,6 +48,10 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         val end: Int = view.paddingEnd
     }
 
+    /** The least width of the place for a track's number, and the room it leaves before the title. */
+    private val numbers = (40 * context.resources.displayMetrics.density).roundToInt()
+    private val gap = (8 * context.resources.displayMetrics.density).roundToInt()
+
     private class Headed(view: View) {
         val title: TextView = view.findViewById(R.id.section_title)
     }
@@ -61,6 +63,9 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
     /** The album whose tracks these are, when they are an album's: each then has its number, and its artist only where it is another. */
     private var ofAlbumBy: String? = null
     private var discs = false
+
+    /** The longest number of the album's tracks. The place of the numbers is as wide as this one needs, so that the titles stand in one column. */
+    private var longest = ""
     private var playing: RemoteState.Track? = null
 
     /** True for a list in which some line names its cover, and which is not an album's tracks. */
@@ -93,6 +98,7 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         this.entries = entries
         this.ofAlbumBy = ofAlbumBy
         this.discs = discs
+        this.longest = if (ofAlbumBy == null) "" else entries.map(::number).maxByOrNull { it.length }.orEmpty()
         this.playing = playing
         this.pictured = covers != null && ofAlbumBy == null && entries.any { it.artwork != null }
         notifyDataSetChanged()
@@ -128,15 +134,11 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
 
         // The artist and the album of the tracks Music has no name for come with no title, and are named here.
         val title = Says.named(entry)
-        row.title.text = title
         row.title.setTextColor(context.color(if (now != null) R.attr.remoteAccent else R.attr.remoteText))
 
-        val number = entry.trackNumber?.takeIf { albumArtist != null }
-        row.number.text = when {
-            number == null -> ""
-            discs -> "${entry.discNumber ?: 1}-$number"
-            else -> number.toString()
-        }
+        val number = if (albumArtist != null) number(entry) else ""
+        row.number.text = number
+        if (albumArtist != null) row.number.minWidth = maxOf(numbers, row.number.paint.measureText(longest).roundToInt() + gap)
         row.number.visibility = if (albumArtist != null) View.VISIBLE else View.GONE
 
         row.picture.visibility = if (pictured) View.VISIBLE else View.GONE
@@ -152,10 +154,8 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
             albumArtist != null -> entry.artist.takeIf { it.isNotBlank() && it != albumArtist }.orEmpty()
             else -> Says.under(entry)
         }
-        row.under.text = under
-        row.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE
-
-        row.beside.text = Says.beside(entry)
+        val beside = Says.beside(entry)
+        row.name(title, under, beside)
         row.opens.visibility = if (entry.opens) View.VISIBLE else View.GONE
         // A song that can be played can be played now or next. The mark at its end offers both, and reaches the line's end.
         val offers = more != null && entry.canPlayNext
@@ -172,9 +172,15 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         row.opens.alpha = stands
 
         // Read out as one thing, and as the playing track where it is that.
-        val spoken = listOf(row.number.text, title, under, row.beside.text).map { it.toString().trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        val spoken = listOf(number, title, under, beside).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         view.contentDescription = if (now != null) context.getString(R.string.row_playing, spoken) else spoken
         return view
+    }
+
+    /** A track's number on its album, with its disc's before it where the album has more than one. */
+    private fun number(entry: Entry): String {
+        val number = entry.trackNumber ?: return ""
+        return if (discs) "${entry.discNumber ?: 1}-$number" else number.toString()
     }
 
     private companion object {

@@ -68,7 +68,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:maxLines="4"
             android:textColor="?attr/remoteText"
             android:textSize="@dimen/part_title"
             android:textStyle="bold" />
@@ -80,7 +80,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textColor="?attr/remoteAccent"
             android:textSize="@dimen/part_byline" />
 
@@ -105,7 +105,7 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <Button
+            <org.ratecue.remote.WholeWordsButton
                 android:id="@+id/play_playlist"
                 style="@style/Remote.Button.Main"
                 android:layout_width="0dp"
@@ -113,7 +113,7 @@
                 android:layout_weight="3"
                 android:text="@string/playlist_play" />
 
-            <Button
+            <org.ratecue.remote.WholeWordsButton
                 android:id="@+id/shuffle_playlist"
                 style="@style/Remote.Button"
                 android:layout_width="0dp"
@@ -146,7 +146,7 @@
         android:paddingStart="4dp"
         android:paddingEnd="4dp">
 
-        <RadioButton
+        <org.ratecue.remote.OneLineChoice
             android:id="@+id/list_artists"
             style="@style/Remote.Choice.Low"
             android:layout_width="0dp"
@@ -154,7 +154,7 @@
             android:layout_weight="1"
             android:text="@string/list_artists" />
 
-        <RadioButton
+        <org.ratecue.remote.OneLineChoice
             android:id="@+id/list_albums"
             style="@style/Remote.Choice.Low"
             android:layout_width="0dp"
@@ -162,7 +162,7 @@
             android:layout_weight="1"
             android:text="@string/list_albums" />
 
-        <RadioButton
+        <org.ratecue.remote.OneLineChoice
             android:id="@+id/list_songs"
             style="@style/Remote.Choice.Low"
             android:layout_width="0dp"

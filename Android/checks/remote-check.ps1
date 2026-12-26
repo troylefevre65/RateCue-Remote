@@ -47,15 +47,10 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
-$adb = Join-Path $sdk "platform-tools\adb.exe"
-if (-not (Test-Path $adb)) { throw "adb is not under $sdk. ANDROID_HOME names the Android SDK." }
-[string[]]$sel = if ($Target -eq "phone") { "-d" } else { "-s", $Serial }
-$app = "org.ratecue.remote"
+# Its parts, by the names -Only takes.
+$checks = "connects", "search", "search-play", "artists", "playlists", "playlist", "shuffle", "goes-on", "in-order", "play-next", "transport", "up-next", "controls"
+. (Join-Path $PSScriptRoot "device.ps1")
 $onPhone = $Target -eq "phone"
-New-Item -ItemType Directory -Force $Out | Out-Null
-
-function Sh([string]$command) { & $adb @sel shell $command }
 
 # ---- the app's log -------------------------------------------------------------------------
 
@@ -83,7 +78,7 @@ function Stop-Stream {
 
 function Sync-Log {
     Start-Stream
-    $lines = @(& $adb @sel logcat -b main -d -v time -s RateCueRemote:D)
+    $lines = @(& $adb @sel logcat -b main -d -v time -s RateCueRemote:D 2>$null)
     foreach ($part in $script:streamParts) { if (Test-Path $part) { $lines += @(Get-Content $part) } }
     $added = $false
     foreach ($line in $lines) {
@@ -98,9 +93,6 @@ function Sync-Log {
         foreach ($entry in $sorted) { $script:log.Add($entry) }
     }
 }
-
-# The device's own clock, in the form its log has.
-function Get-Stamp { ((Sh "date '+%m-%d %H:%M:%S.000'") -join "").Trim() }
 
 function Find-Log([string]$since, [string]$pattern) {
     Sync-Log
@@ -120,225 +112,7 @@ function Wait-Log([string]$since, [string]$pattern, [double]$seconds) {
     }
 }
 
-# ---- who is at the device ------------------------------------------------------------------
-
-$script:mine = -1
-
-# An older Android says it once. A newer one says it for each group of screens, and in other letters.
-function Get-Touch {
-    $last = $null
-    foreach ($line in @(Sh "dumpsys power | grep -i lastUserActivityTime=")) {
-        if ($line -match "(?i)lastUserActivityTime=(\d+) \((\d+) ms ago\)" -and (-not $last -or [long]$Matches[1] -gt $last.At)) { $last = [pscustomobject]@{ At = [long]$Matches[1]; Ago = [long]$Matches[2] } }
-    }
-    if (-not $last) { throw "The device did not say when it was last touched." }
-    $last
-}
-
-function Set-Mine { Start-Sleep -Milliseconds 300; $script:mine = (Get-Touch).At }
-
-# True when a finger, and not adb, touched the screen in the last twenty seconds. A tap sent by adb
-# has no device of its own. When the system's list of the last touches cannot be read, it is taken
-# that somebody did.
-function Test-Finger {
-    $recent = Sh "dumpsys input | grep -A14 RecentQueue | grep -E 'MotionEvent|KeyEvent'"
-    $read = 0
-    foreach ($line in $recent) {
-        if ($line -match "(Motion|Key)Event\(deviceId=(-?\d+).*age=([\d.]+)ms") {
-            $read++
-            $kind = $Matches[1]; $device = [int]$Matches[2]; $age = [double]$Matches[3]
-            if ($kind -eq "Motion" -and $device -ge 0 -and $age -lt 20000) { return $true }
-        }
-    }
-    $read -eq 0
-}
-
-function Get-Front {
-    # An older Android says it among the windows, and a newer one among the displays.
-    $front = (Sh "(dumpsys window windows; dumpsys window displays) | grep mCurrentFocus") -join ""
-    if ($front -match "$([regex]::Escape($app))/$([regex]::Escape($app))\.(\w+)") { $Matches[1] }
-}
-
-function Test-Open {
-    $power = (Sh "dumpsys power | grep mWakefulness=") -join ""
-    $guard = (Sh "dumpsys window policy | grep -E 'isStatusBarKeyguard=|^ *showing='") -join " "
-    ($power -match "mWakefulness=Awake") -and ($guard -notmatch "(isStatusBarKeyguard|\bshowing)=true")
-}
-
-# Stops the run rather than send a tap while somebody else has the device, or to the wrong screen.
-function Assert-Safe([string]$front) {
-    if ($onPhone) {
-        $touch = Get-Touch
-        # The time of the last touch also moves when the USB link drops and comes back, so a finger is looked for.
-        if ($touch.At -ne $script:mine -and $touch.Ago -lt 20000 -and (Test-Finger)) { throw "STOP: somebody touched the phone $([int]($touch.Ago / 1000)) s ago. No tap was sent." }
-    }
-    if (-not (Test-Open)) { throw "STOP: the device is asleep or its lock screen is up." }
-    $now = Get-Front
-    if ($front -and $now -ne $front) { throw "STOP: $front was to be in front, and it is $(if ($now) { $now } else { 'not the app' })." }
-}
-
-function Set-Awake { Sh "input keyevent KEYCODE_WAKEUP" | Out-Null; Set-Mine }
-
-function Wake {
-    if (Test-Open) { return $false }
-    Sh "input keyevent KEYCODE_WAKEUP" | Out-Null
-    Start-Sleep -Seconds 1
-    Sh "wm dismiss-keyguard" 2>&1 | Out-Null
-    Start-Sleep -Seconds 2
-    if (-not (Test-Open)) { Sh "input swipe 540 1500 540 400 300" | Out-Null; Start-Sleep -Seconds 2 }
-    Set-Mine
-    if (-not (Test-Open)) { throw "STOP: the device did not open. It may ask for a code, which is its owner's." }
-    $true
-}
-
-# ---- the screens ---------------------------------------------------------------------------
-
-function Get-Xml([int]$tries = 3) {
-    for ($i = 0; $i -lt $tries; $i++) {
-        $raw = (Sh "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null") -join ""
-        if ($raw -match "<hierarchy") { $xml = [xml]$raw; Measure-Controls $xml; return $xml }
-        Start-Sleep -Milliseconds 600
-    }
-    $null
-}
-
-function Get-Box($node) {
-    if ($node -and $node.bounds -match "\[(\d+),(\d+)\]\[(\d+),(\d+)\]") {
-        $l = [int]$Matches[1]; $t = [int]$Matches[2]; $r = [int]$Matches[3]; $b = [int]$Matches[4]
-        [pscustomobject]@{ L = $l; T = $t; R = $r; B = $b; X = [int](($l + $r) / 2); Y = [int](($t + $b) / 2) }
-    }
-}
-
-# Android asks for 48dp either way of whatever is tapped, and a screen reader needs words to say of
-# it. Every screen the run reads is measured here as it comes by. What is kept is the name the app's
-# code has for a control, and never what stands on it.
-$script:density = $null
-$script:controls = New-Object System.Collections.Generic.HashSet[string]
-$script:tooSmall = New-Object System.Collections.Generic.HashSet[string]
-$script:wordless = New-Object System.Collections.Generic.HashSet[string]
-
-function Measure-Controls($xml) {
-    if ($null -eq $script:density) { $script:density = if (((Sh "wm density") -join " ") -match "(\d+)\D*$") { [int]$Matches[1] / 160 } else { 0 } }
-    if ($script:density -le 0) { return }
-    # Android calls a list itself something to tap. What a finger taps there is a line of it.
-    $tapped = "(@clickable='true' or contains(@class, 'SeekBar')) and not(contains(@class, 'ListView'))"
-    foreach ($node in $xml.SelectNodes("//node[@package='$app' and @enabled='true' and $tapped]")) {
-        $box = Get-Box $node
-        if (-not $box) { continue }
-        $list = $node.SelectSingleNode("ancestor::node[contains(@class, 'ListView') or contains(@class, 'ScrollView')][1]")
-        $id = if ($node.'resource-id') { ([string]$node.'resource-id') -replace "^.*/", "" } elseif ($list) { "a line of a list" } else { ([string]$node.class) -replace "^.*\.", "" }
-        $null = $script:controls.Add($id)
-        if (-not $node.SelectSingleNode("descendant-or-self::node[@text!='' or @content-desc!='']")) { $null = $script:wordless.Add($id) }
-        # What the edge of its list cuts is not small, only partly in sight.
-        $room = if ($list) { Get-Box $list }
-        if ($room -and ($box.T -le $room.T -or $box.B -ge $room.B)) { continue }
-        $wide = ($box.R - $box.L) / $script:density
-        $high = ($box.B - $box.T) / $script:density
-        if ($wide -lt 47.5 -or $high -lt 47.5) { $null = $script:tooSmall.Add(("{0} is {1:0} by {2:0} dp" -f $id, $wide, $high)) }
-    }
-}
-
-function Find-Id($xml, [string]$id) { if ($xml) { $xml.SelectSingleNode("//node[@resource-id='${app}:id/$id']") } }
-
-function Send-Tap($box, [string]$front, [double]$wait = 2) {
-    if (-not $box) { throw "Nothing to tap: the control was not on the screen." }
-    Assert-Safe $front
-    Sh "input tap $($box.X) $($box.Y)" | Out-Null
-    Set-Mine
-    Start-Sleep -Milliseconds ([int]($wait * 1000))
-}
-
-function Get-Stack {
-    @(Sh "dumpsys activity activities | grep -E 'Hist +#' | grep $app" | ForEach-Object { if ($_ -match "$app/\.(\w+)") { $Matches[1] } })
-}
-
-function Send-Back([double]$wait = 1.5) {
-    Assert-Safe $null
-    if (-not (Get-Front)) { throw "STOP: the app is not in front, and Back was not sent." }
-    if (@(Get-Stack).Count -lt 2) { throw "STOP: one screen of the app is open, and Back would leave the app." }
-    Sh "input keyevent KEYCODE_BACK" | Out-Null
-    Set-Mine
-    Start-Sleep -Milliseconds ([int]($wait * 1000))
-}
-
-# Where a view of the screen in front is, from the system's listing of that screen's views. Now
-# Playing gives uiautomator nothing while a track plays: its position moves, and the screen never
-# rests. Each view's place is given within its parent, so its ancestors' places are added up.
-function Get-TopBox([string]$id) {
-    $top = Sh "dumpsys activity top"
-    $at = ($top | Select-String -Pattern "ACTIVITY $app/" | Select-Object -Last 1)
-    if (-not $at) { throw "The app has no screen on top." }
-    $lines = @($top | Select-Object -Skip $at.LineNumber)
-    $from = -1
-    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "View Hierarchy:") { $from = $i + 1; break } }
-    if ($from -lt 0) { throw "The system listed no views." }
-    $stack = New-Object System.Collections.Generic.List[object]
-    for ($i = $from; $i -lt $lines.Count; $i++) {
-        $line = $lines[$i].TrimEnd()
-        # An older Android puts an empty line after each view. The listing ends at a line that is not indented.
-        if ($line -notmatch "^(\s+)\S+\{[0-9a-f]+ \S+ \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(?: #[0-9a-f]+ (\S+))?") { if ($line -match "^\S") { break } else { continue } }
-        $depth = $Matches[1].Length
-        $view = [pscustomobject]@{ Depth = $depth; L = [int]$Matches[2]; T = [int]$Matches[3]; R = [int]$Matches[4]; B = [int]$Matches[5]; Id = $Matches[6] }
-        while ($stack.Count -gt 0 -and $stack[$stack.Count - 1].Depth -ge $depth) { $stack.RemoveAt($stack.Count - 1) }
-        $stack.Add($view)
-        if ($view.Id -eq "app:id/$id}" -or $view.Id -eq "app:id/$id") {
-            $x = 0; $y = 0
-            for ($k = 0; $k -lt $stack.Count - 1; $k++) { $x += $stack[$k].L; $y += $stack[$k].T }
-            $l = $x + $view.L; $t = $y + $view.T; $r = $x + $view.R; $b = $y + $view.B
-            return [pscustomobject]@{ L = $l; T = $t; R = $r; B = $b; X = [int](($l + $r) / 2); Y = [int](($t + $b) / 2) }
-        }
-    }
-    throw "No view named $id on the screen in front."
-}
-
-# The keyboard on the screen lies over the foot of a list, where a tap would land on its keys.
-# Back takes it away, and is sent only while it is up: with no keyboard, Back leaves the screen.
-function Test-Keyboard { ((Sh "dumpsys input_method | grep -i inputshown") -join "") -match "(?i)InputShown=true" }
-
-function Hide-Keyboard {
-    if (-not (Test-Keyboard)) { return }
-    Assert-Safe $null
-    Sh "input keyevent KEYCODE_BACK" | Out-Null
-    Set-Mine
-    Start-Sleep -Milliseconds 800
-    if (Test-Keyboard) { throw "STOP: the keyboard stayed on the screen, over the list." }
-}
-
-# Back to Now Playing with nothing over it.
-function Show-NowPlaying {
-    for ($i = 0; $i -lt 8; $i++) {
-        $front = Get-Front
-        $stack = @(Get-Stack)
-        if ($front -eq "NowPlayingActivity" -and $stack.Count -le 1) { return }
-        if (-not $front) { throw "STOP: the app is not in front." }
-        Send-Back 1.2
-    }
-    throw "STOP: Now Playing was not reached."
-}
-
-# What Settings says, as the label and the words of each of its lines.
-function Read-Settings {
-    if ((Get-Front) -ne "SettingsActivity") {
-        if ((Get-Front) -ne "NowPlayingActivity") { Show-NowPlaying }
-        Send-Tap (Get-TopBox "settings") "NowPlayingActivity" 2
-        if ((Get-Front) -ne "SettingsActivity") { throw "Settings did not open." }
-    }
-    $said = @{}
-    foreach ($pass in 0, 1) {
-        $xml = Get-Xml
-        if ($xml) {
-            foreach ($node in $xml.SelectNodes("//node[@content-desc!='']")) {
-                $desc = [string]$node.'content-desc'
-                $cut = $desc.IndexOf(": ")
-                if ($cut -gt 0) { $said[$desc.Substring(0, $cut)] = $desc.Substring($cut + 2) }
-            }
-            $link = $xml.SelectSingleNode("//node[@resource-id='${app}:id/link']")
-            if ($link -and $link.text) { $said["link"] = [string]$link.text }
-        }
-        if ($pass -eq 0) { Assert-Safe "SettingsActivity"; Sh "input swipe 540 1300 540 500 250" | Out-Null; Set-Mine; Start-Sleep -Milliseconds 900 }
-    }
-    Send-Back 1.5
-    $said
-}
+# ---- what this run reads -------------------------------------------------------------------
 
 # Whether Music plays, by Settings: "Playing", "Paused", or its other words.
 function Read-Player { (Read-Settings)["Music"] }
@@ -354,27 +128,6 @@ function Get-Place([string]$title, $rows) {
     $rows = @($rows)
     for ($i = 0; $i -lt $rows.Count; $i++) { if ($rows[$i].Title -eq $title) { return $i + 1 } }
     $null
-}
-
-# The lines of the list on the screen. A line that opens has the mark for it. A line without is a song, and a tap plays it.
-function Get-Rows($xml) {
-    $list = Find-Id $xml "list"
-    if (-not $list) { return @() }
-    $box = Get-Box $list
-    foreach ($row in $list.ChildNodes) {
-        $b = Get-Box $row
-        if (-not $b) { continue }
-        $title = $row.SelectSingleNode(".//node[@resource-id='${app}:id/row_title']")
-        if (-not $title) { continue }
-        [pscustomobject]@{
-            Title = [string]$title.text
-            Opens = [bool]$row.SelectSingleNode(".//node[@resource-id='${app}:id/row_opens']")
-            More = Get-Box $row.SelectSingleNode(".//node[@resource-id='${app}:id/row_more']")
-            Enabled = ($row.enabled -ne "false")
-            Whole = ($b.T -ge $box.T -and $b.B -le $box.B -and ($b.B - $b.T) -ge 80)
-            Box = $b
-        }
-    }
 }
 
 # The track the bar at the foot names, once it has stopped saying how a choice went.
@@ -456,15 +209,6 @@ function Read-Elapsed {
     if ($elapsed -and ([string]$elapsed.text) -match "^(\d+):(\d\d)$") { [int]$Matches[1] * 60 + [int]$Matches[2] } else { $null }
 }
 
-# ---- the results ---------------------------------------------------------------------------
-
-$script:results = New-Object System.Collections.Generic.List[object]
-function Add-Result([string]$name, [string]$result, [string]$detail) {
-    $script:results.Add([pscustomobject]@{ Check = $name; Result = $result; Detail = $detail })
-    "{0,-5} {1}: {2}" -f $result, $name, $detail | Write-Host
-}
-function Wanted([string]$name) { $Only.Count -eq 0 -or $Only -contains $name }
-
 # The helper's answer to a choice, from the app's log: what was sent, and how it was answered.
 function Wait-Choice([string]$since, [string]$kind, [double]$seconds = 25) {
     $sent = Wait-Log $since "^choice: $kind sent as request (\d+)" 6
@@ -483,7 +227,7 @@ $script:changed = $false
 $script:played = @()
 $loose = if ($Order) { $Order -eq "loose" } else { $onPhone }
 try {
-    if ((& $adb @sel get-state 2>$null) -ne "device") { throw "STOP: the device is not there." }
+    Assert-There
     Start-Stream
     $state.wasAwake = -not (Wake)
     if ($onPhone -and (Test-Finger)) { throw "STOP: somebody is using the phone. Nothing was tapped." }
@@ -494,12 +238,7 @@ try {
         Start-Sleep -Milliseconds 500
     }
     $began = Get-Stamp
-    if (-not (Get-Front)) {
-        Sh "monkey -p $app -c android.intent.category.LAUNCHER 1" 2>&1 | Out-Null
-        Set-Mine
-        Start-Sleep -Seconds 4
-    }
-    if (-not (Get-Front)) { throw "STOP: the app did not come to the front." }
+    if (-not (Get-Front)) { Start-App; Start-Sleep -Seconds 3 }
     Show-NowPlaying
 
     # 1. The connection.
@@ -892,15 +631,8 @@ try {
         }
     }
 
-    # 12. What a finger has to hit, by the screens the run has read. It reads none of its own.
-    if (Wanted "controls") {
-        $amiss = @()
-        if ($script:tooSmall.Count -gt 0) { $amiss += "less than 48 dp: $(@($script:tooSmall | Sort-Object) -join ', ')" }
-        if ($script:wordless.Count -gt 0) { $amiss += "no words for a screen reader: $(@($script:wordless | Sort-Object) -join ', ')" }
-        if ($script:controls.Count -eq 0) { Add-Result "controls" "SKIP" "no screen was read, or the device does not say how fine it is" }
-        elseif ($amiss.Count -gt 0) { Add-Result "controls" "FAIL" ($amiss -join "; ") }
-        else { Add-Result "controls" "PASS" "each of the $($script:controls.Count) kinds of control on the run's screens is at least 48 dp either way and has words" }
-    }
+    # 12. What a finger has to hit, by the screens the run has read.
+    if (Wanted "controls") { Add-Controls }
 } catch {
     $state.stopped = $_.Exception.Message
     Add-Result "run" "STOP" $state.stopped

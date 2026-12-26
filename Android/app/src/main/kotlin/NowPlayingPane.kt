@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.transition.TransitionManager
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -698,12 +699,19 @@ class NowPlayingPane(
         shownNotices = words
         notices.removeAllViews()
         for ((notice, text) in wanted) {
-            val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false)
-            row.findViewById<TextView>(R.id.notice_text).text = text
+            val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false) as LinearLayout
+            val said = row.findViewById<TextView>(R.id.notice_text)
+            said.text = text
             if (Says.isAboutVolume(notice)) {
                 // The one volume the app sets is 100%, and it asks first: the system may then play louder.
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
+                if (context.largeLetters) {
+                    // Beside a button in large letters the words had room for two or three of theirs. So the button is under them.
+                    row.orientation = LinearLayout.VERTICAL
+                    said.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    (action.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.END
+                }
                 action.setOnClickListener {
                     AlertDialog.Builder(activity)
                         .setTitle(R.string.full_volume_title)
