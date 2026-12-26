@@ -83,6 +83,7 @@ struct TelevisionPlaying: View {
     @State private var upNext = false
     @State private var accessories = false
     @State private var id = UUID()
+    @FocusState private var onUpNext: Bool
 
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
@@ -99,6 +100,9 @@ struct TelevisionPlaying: View {
             controller.upNextHidden(by: id)
         }
         .onChange(of: track == nil) { if $0 { accessories = false } }
+        // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
+        // the track's start, and a second click would take it.
+        .onChange(of: controller.passcodeUnderWay) { if $0, listed { onUpNext = true } }
     }
 
     private var content: some View {
@@ -178,6 +182,7 @@ struct TelevisionPlaying: View {
                             }
                         }
                         .buttonStyle(MarkStyle(on: listed, wide: true))
+                        .focused($onUpNext)
                         .accessibilityHint(listed ? "Puts the list away." : "Shows what comes after this track.")
                     }
                 }
