@@ -1,0 +1,462 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Goes through the app's screens on a phone or a tablet and says of each whether it came with what
+# belongs on it: the connection, Now Playing, the start page, Apple Music searched for songs, for
+# albums and for artists, with an album and an artist opened, the library's lists with one opened,
+# the playlists with one opened, and Up Next.
+#
+#   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
+#   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
+#   screen-check.ps1 -Target tablet       the tablet on USB
+#
+# IT PLAYS NOTHING, AND CHANGES NOTHING at the helper's Mac. In a list it taps only a line that
+# opens, and on Now Playing only the way to the library, the way to Settings and Up Next.
+#
+# It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
+# other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
+# device of the owner's either runs at the owner's word: it has the device for a minute or two.
+#
+# No name of a track, an album, an artist or a playlist is written to the results, nor the name of
+# the Mac: a name is compared where it is read and then let go.
+param(
+    [ValidateSet("emulator", "phone", "tablet")][string]$Target = "emulator",
+    [string]$Serial = "emulator-5554",
+    # Where the results are written, and with -Shots the pictures.
+    [string]$Out = (Join-Path ([System.IO.Path]::GetTempPath()) "ratecue-screen-check"),
+    # Which checks to run, by the names in $checks below. All of them when none is given, but for "turned", which -Turn adds.
+    [string[]]$Only = @(),
+    # The word Apple Music is searched for. It goes to the helper and from there to Apple's search.
+    [ValidatePattern("^[a-z]{2,20}$")][string]$Search = "blue",
+    # The word artists are searched for. The same word when none is given, and on an emulator a word
+    # that is in a name the stand-in has.
+    [ValidatePattern("^[a-z]{0,20}$")][string]$Artist = "",
+    # Turns the screen by a quarter and back while a playlist is open. For that the device's own
+    # setting of how its screen turns is changed for some seconds, and then put back as it was.
+    [switch]$Turn,
+    # Leaves the app as it is found, with no fresh start.
+    [switch]$NoRestart,
+    # Sends the device to sleep at the end, also when it was awake at the start.
+    [switch]$SleepAfter,
+    # Keeps a picture of each screen beside the results. They show names, so they are not for the repository.
+    [switch]$Shots
+)
+$ErrorActionPreference = "Stop"
+$checks = "connects", "now-playing", "start-page", "songs", "albums", "artists", "library", "playlists", "playlist", "turned", "up-next", "controls", "crashes"
+. (Join-Path $PSScriptRoot "device.ps1")
+
+$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; typed = $false; turn = $null; stopped = $null; shots = 0 }
+
+# ---- what this run reads -------------------------------------------------------------------
+
+# What stands on the screen in words, or nothing while a track moves the position. On a tablet that
+# has Now Playing beside the library that is on every screen. Where the views are is known all the same.
+function Read-Screen {
+    if ($state.playing -and (Find-View (Get-Views) "position")) { return $null }
+    Get-Xml 2
+}
+
+# The lines of the list on the screen, by the views they are made of. They have no names.
+function Get-Lines($views) {
+    $list = Find-View $views "list"
+    if (-not $list) { return }
+    $line = $null
+    $within = $false
+    foreach ($view in $views) {
+        if ([object]::ReferenceEquals($view, $list)) { $within = $true; continue }
+        if (-not $within) { continue }
+        if ($view.Depth -le $list.Depth) { break }
+        if ([object]::ReferenceEquals($view.In, $list)) {
+            if ($line -and $line.Named) { $line }
+            $line = [pscustomobject]@{ Title = $null; Named = $false; Opens = $false; More = $false; Whole = $view.Shown -and $view.T -ge $list.T -and $view.B -le $list.B; Box = $view }
+        } elseif ($line -and $view.Shown) {
+            switch ($view.Id) { "row_title" { $line.Named = $true } "row_opens" { $line.Opens = $true } "row_more" { $line.More = $true } }
+        }
+    }
+    if ($line -and $line.Named) { $line }
+}
+
+# Waits for the list on the screen to come: with lines, or with words that say why it has none.
+function Wait-List([double]$seconds = 20) {
+    $began = Get-Date
+    while ($true) {
+        $views = @(Get-Views)
+        $lines = @(Get-Lines $views)
+        $took = [int][Math]::Ceiling(((Get-Date) - $began).TotalSeconds)
+        $last = ((Get-Date) - $began).TotalSeconds -ge $seconds
+        $spoken = Find-View $views "status"
+        if ($lines.Count -gt 0 -or $spoken -or $last) {
+            $xml = Read-Screen
+            $words = if ($spoken) { Get-Words $xml "status" }
+            # While the helper is asked, the place says so. A screen that cannot be read is taken as it is once it has lines.
+            $asking = $spoken -and ($words -match "^(Searching|Asking)" -or (-not $xml -and $lines.Count -eq 0))
+            if ($last -or -not $asking) { return [pscustomobject]@{ Lines = $lines; Words = "$words"; Spoken = [bool]$spoken; Xml = $xml; Views = $views; Seconds = $took } }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+}
+
+# Opens one of the first lines that open, and gives back the page that came: its list, and whether it is named as the line was.
+function Open-One($list, [string]$page) {
+    $lines = if ($list.Xml) { @(Get-Rows $list.Xml | Where-Object { $_.Opens -and $_.Whole -and $_.Enabled }) } else { @($list.Lines | Where-Object { $_.Opens -and $_.Whole }) }
+    foreach ($line in @($lines | Select-Object -First 3)) {
+        Send-Tap $line.Box "any" 0.6
+        $there = $null
+        for ($i = 0; $i -lt 10 -and -not $there; $i++) { $there = Find-View (Get-Views) $page; if (-not $there) { Start-Sleep -Milliseconds 300 } }
+        if (-not $there) { continue }
+        $came = Wait-List 20
+        $name = Get-Words $came.Xml $page
+        return [pscustomobject]@{ List = $came; Name = $name; Other = $line.Title -and $name -and $line.Title.Trim() -ne $name.Trim() }
+    }
+}
+
+# The page is put away by the device's own Back, and the library's lists are there again.
+function Close-Page {
+    Send-Back 0.8
+    for ($i = 0; $i -lt 6; $i++) { if (Find-View (Get-Views) "places") { return $true }; Start-Sleep -Milliseconds 400 }
+    $false
+}
+
+function Open-Library {
+    if (Find-View (Get-Views) "places") { return }
+    Send-Tap (Get-TopBox "library") "any" 1
+    for ($i = 0; $i -lt 6; $i++) { if (Find-View (Get-Views) "places") { return }; Start-Sleep -Milliseconds 400 }
+    throw "STOP: the library did not open."
+}
+
+function Open-Place([string]$id) { Open-Library; Send-Tap (Get-TopBox $id) "any" 0.6 }
+
+function Search-For([string]$word) {
+    if ($state.typed) { Clear-Search }
+    Send-Tap (Get-TopBox "search") "any" 0.6
+    Assert-Safe "any"
+    $state.typed = $true
+    Sh "input text $word" | Out-Null
+    # Enter sends the search at once, and the app puts its keyboard away.
+    Sh "input keyevent KEYCODE_ENTER" | Out-Null
+    Set-Mine
+    Start-Sleep -Milliseconds 500
+    Hide-Keyboard
+}
+
+function Clear-Search {
+    $clear = Find-View (Get-Views) "search_clear"
+    if ($clear) { Send-Tap $clear "any" 0.6; Hide-Keyboard }
+    $state.typed = $false
+}
+
+function Save-Shot([string]$name) {
+    if (-not $Shots) { return }
+    $state.shots++
+    Sh "screencap -p /sdcard/rcr-check.png" | Out-Null
+    & $adb @sel pull /sdcard/rcr-check.png (Join-Path $Out ("{0:00}-{1}.png" -f $state.shots, $name)) 2>&1 | Out-Null
+    Sh "rm -f /sdcard/rcr-check.png" | Out-Null
+}
+
+# How many there are of something, in words.
+function Get-Count([int]$count, [string]$of) { "$count $of$(if ($count -ne 1) { 's' })" }
+
+# What the place says of its list, for a result. The app's own words have no names in them.
+function Get-Said($list) { if ($list.Words) { ", and the place says: `"$($list.Words)`"" } }
+
+# What a check says of a page that was opened, and whether there is something amiss with it.
+function Test-Page([string]$check, [string]$what, $page, [bool]$closed) {
+    if (-not $page) { Add-Result $check "FAIL" "$what, and none of the first opened"; return }
+    if ($page.List.Words -match "is older than this app") { Add-Result $check "SKIP" "$what, and the helper is one built before it had the one that was opened, as the app says"; return }
+    $count = $page.List.Lines.Count
+    $said = if ($page.List.Words) { ". It says: `"$($page.List.Words)`"" } else { "" }
+    $why = @()
+    # An artist can be one that Apple Music lists no albums of, and is then opened all the same.
+    if ($count -eq 0 -and $page.List.Words -notmatch "^Apple Music lists no albums") { $why += "it had no lines in 20 s" }
+    if ($page.Other) { $why += "it has another name than the line that was tapped" }
+    if (-not $closed) { $why += "Back did not lead to the library's lists" }
+    if ($why.Count -gt 0) { Add-Result $check "FAIL" "$what, and one was opened: $($why -join ', and ')$said" }
+    else { Add-Result $check "PASS" "$what, and one was opened$(if ($page.Name) { ' under its name' }), with $(Get-Count $count 'line') on its first screen$said" }
+}
+
+# ---- how the device is held ----------------------------------------------------------------
+
+# Whether the screen is wider than it is high.
+function Test-Wide { $size = Get-Size; $size.Wide -gt $size.High }
+
+function Set-Wide([bool]$wide) {
+    if (-not $state.turn) {
+        $was = @{ accelerometer_rotation = "$(Sh 'settings get system accelerometer_rotation')".Trim(); user_rotation = "$(Sh 'settings get system user_rotation')".Trim() }
+        # What is not known cannot be put back, and is then not changed.
+        if ($was.Values -contains "") { Assert-There; throw "The device did not say how its screen turns." }
+        $state.turn = $was
+    }
+    Sh "settings put system accelerometer_rotation 0" | Out-Null
+    foreach ($to in 1, 0) {
+        Sh "settings put system user_rotation $to" | Out-Null
+        for ($i = 0; $i -lt 8; $i++) { Start-Sleep -Milliseconds 400; if ((Test-Wide) -eq $wide) { Start-Sleep -Milliseconds 800; return $true } }
+    }
+    $false
+}
+
+# Puts the device's setting back and reads it again. A USB link that dropped meanwhile is waited for.
+function Restore-Turn {
+    if (-not $state.turn) { return }
+    for ($i = 0; $i -lt 40; $i++) {
+        $left = 0
+        foreach ($name in "user_rotation", "accelerometer_rotation") {
+            $was = $state.turn[$name]
+            if ($was -match "^\d+$") { Sh "settings put system $name $was" | Out-Null } else { Sh "settings delete system $name" | Out-Null }
+            if ("$(Sh "settings get system $name")".Trim() -ne $was) { $left++ }
+        }
+        if ($left -eq 0) { $state.turn = $null; return }
+        Start-Sleep -Seconds 1
+    }
+    throw "the device did not take it in 40 s. Before the run accelerometer_rotation was $($state.turn['accelerometer_rotation']) and user_rotation $($state.turn['user_rotation'])."
+}
+
+# The page that is open, after the screen was turned: its name where it can be read, how many lines it has, and whether Now Playing is beside it.
+function Read-Page {
+    $list = Wait-List 10
+    $page = Find-View $list.Views "part_title"
+    [pscustomobject]@{
+        Open = [bool]$page
+        Name = Get-Words $list.Xml "part_title"
+        Lines = $list.Lines.Count
+        Beside = [bool]((Find-View $list.Views "tablet_library") -and (Find-View $list.Views "tablet_playing"))
+    }
+}
+
+# ---- the run -------------------------------------------------------------------------------
+
+function Get-AppProcess { if (((Sh "pidof $app || ps | grep $app") -join " ") -match "(\d+)") { $Matches[1] } }
+
+# How many of the app's own lines an Android log has since the run began. Android writes down there that an app ended by a fault or hung, for a released app too.
+function Measure-Log([string]$log, [string]$line) {
+    @(Sh "logcat -b $log -d -v time" | Where-Object { $_ -match "^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+)" -and $Matches[1] -ge $began -and $_ -match $line -and $_ -match [regex]::Escape($app) }).Count
+}
+
+$turns = $Turn -or $Only -contains "turned"
+$started = Get-Date
+try {
+    Assert-There
+    $state.wasAwake = Test-Open
+    if (-not $state.wasAwake) { Wake | Out-Null }
+    if ($real -and (Test-Finger)) { throw "STOP: somebody is using the device. Nothing was tapped." }
+    if (-not $NoRestart) {
+        Sh "am force-stop $app" | Out-Null
+        Start-Sleep -Milliseconds 500
+    }
+    $began = Get-Stamp
+    $asked = Get-Date
+    if (-not (Get-Front)) { Start-App }
+    for ($i = 0; $i -lt 10; $i++) { $views = @(Get-Views); if ((Find-View $views "playing") -or (Find-View $views "unpaired") -or @(Get-Stack).Count -gt 1) { break }; Start-Sleep -Milliseconds 400 }
+    $state.process = Get-AppProcess
+    Show-NowPlaying
+    $views = @(Get-Views)
+    if (Find-View $views "unpaired") { throw "STOP: the app is not paired with a helper." }
+    $size = Get-Size
+    $kind = if (-not (Find-View $views "tablet_playing")) { "a phone's screens" } elseif (-not (Find-View $views "tablet_library")) { "a tablet's window, with the library and Now Playing one at a time" } else { "a tablet's window, with the library and Now Playing together" }
+    Write-Host ("      {0} by {1} dp: the app shows {2}" -f [int]($size.Wide / (Get-Density)), [int]($size.High / (Get-Density)), $kind)
+
+    # 1. The connection, by Settings, which also says what plays. The first line it says that in ends the reading.
+    do { $said = Read-Settings 5 "Music" } while ($said["link"] -notmatch "^Connected to" -and ((Get-Date) - $asked).TotalSeconds -lt 25)
+    $state.playing = $said["Music"] -eq "Playing"
+    $detail = "app $($said["App's version"]) of $($said["App's commit"]), helper $($said["Helper's version"]) of $($said["Helper's commit"]); Music: $($said["Music"])"
+    if ($said["link"] -match "^Connected to") { if (Wanted "connects") { Add-Result "connects" "PASS" "$(if (-not $NoRestart) { 'after a fresh start ' })Settings says connected; $detail" } }
+    else { Add-Result "connects" "FAIL" "Settings did not say connected in 25 s; $detail"; throw "STOP: no connection to the helper." }
+
+    # 2. Now Playing.
+    if (Wanted "now-playing") {
+        $views = @(Get-Views)
+        $xml = Read-Screen
+        Save-Shot "now-playing"
+        $missing = @("artwork", "position", "back", "play", "next" | Where-Object { -not (Find-View $views $_ $(if (Find-View $views "tablet_playing") { "tablet_playing" } else { "" })) })
+        if (Find-View $views "title") {
+            $artwork = Find-Id $xml "artwork"
+            $picture = if (-not $artwork) { "its picture's place" } elseif ($artwork.'content-desc' -match "^No picture came") { "the mark for a track with no picture" } else { "its picture" }
+            if ($missing.Count -gt 0) { Add-Result "now-playing" "FAIL" "a track is there, and not in sight: $($missing -join ', ')" }
+            else { Add-Result "now-playing" "PASS" "a track is there, with $picture, its position and the transport" }
+        }
+        elseif (Find-View $views "nothing") { Add-Result "now-playing" "PASS" "no track is there, and the screen says why" }
+        else { Add-Result "now-playing" "FAIL" "there is no track, and no word of why" }
+    }
+
+    # 3. Apple Music before anything is searched for: Home, or how to search, and the listener's playlists under either.
+    if (Wanted "start-page") {
+        Open-Place "place_apple_music"
+        $list = Wait-List 26
+        Save-Shot "start-page"
+        $titles = @($list.Views | Where-Object { $_.Id -eq "section_title" -and $_.Shown }).Count
+        $has = "$(Get-Count $titles 'title') and $(Get-Count $list.Lines.Count 'line') on its first screen"
+        if (-not $list.Spoken -and $titles -gt 0 -and $list.Lines.Count -gt 0) { Add-Result "start-page" "PASS" "Home came within $($list.Seconds) s, with $has" }
+        elseif ($list.Words -match "^Search Apple Music") { Add-Result "start-page" "PASS" "the page says how to search, and has $has" }
+        elseif ($list.Spoken -and -not $list.Xml -and $list.Lines.Count -gt 0) { Add-Result "start-page" "SKIP" "the page has words that could not be read while a track plays, and $has" }
+        else { Add-Result "start-page" "FAIL" "the page has $has$(Get-Said $list)" }
+    }
+
+    # 4. Apple Music searched, which is what the app is for most of all.
+    if ((Wanted "songs") -or (Wanted "albums") -or (Wanted "artists")) {
+        Open-Place "place_apple_music"
+        Send-Tap (Get-TopBox "kind_songs") "any" 0.4
+        if ((Wanted "songs") -or (Wanted "albums")) {
+            Search-For $Search
+            $list = Wait-List 25
+            Save-Shot "songs"
+            if (Wanted "songs") {
+                $songs = @($list.Lines | Where-Object { -not $_.Opens }).Count
+                if ($songs -gt 0) { Add-Result "songs" "PASS" "a search for `"$Search`" brought $(Get-Count $songs 'song') to the first screen within $($list.Seconds + 1) s" }
+                else { Add-Result "songs" "FAIL" "a search for `"$Search`" brought no song in 25 s$(Get-Said $list)" }
+            }
+            if (Wanted "albums") {
+                Send-Tap (Get-TopBox "kind_albums") "any" 0.4
+                $list = Wait-List 25
+                Save-Shot "albums"
+                $albums = @($list.Lines | Where-Object { $_.Opens }).Count
+                if ($albums -eq 0) { Add-Result "albums" "FAIL" "a search for `"$Search`" brought no album in 25 s$(Get-Said $list)" }
+                else {
+                    $page = Open-One $list "album_title"
+                    Save-Shot "album"
+                    Test-Page "albums" "a search for `"$Search`" brought $(Get-Count $albums 'album') to the first screen" $page $(if ($page) { Close-Page } else { $true })
+                }
+            }
+        }
+        if (Wanted "artists") {
+            $word = if ($Artist) { $Artist } elseif ($real) { $Search } else { "miles" }
+            Send-Tap (Get-TopBox "kind_artists") "any" 0.4
+            if (-not $state.typed -or $word -ne $Search) { Search-For $word }
+            $list = Wait-List 25
+            Save-Shot "artists"
+            $artists = @($list.Lines | Where-Object { $_.Opens }).Count
+            if ($artists -gt 0) {
+                $page = Open-One $list "part_title"
+                Save-Shot "artist"
+                Test-Page "artists" "a search for `"$word`" brought $(Get-Count $artists 'artist') to the first screen" $page $(if ($page) { Close-Page } else { $true })
+            }
+            elseif ($list.Words -match "does not find artists yet") { Add-Result "artists" "SKIP" "the helper is one built before it found artists, and the app says so" }
+            elseif ($list.Words -match "^No artists were found") { Add-Result "artists" "SKIP" "Apple Music has no artist for `"$word`", so there was none to open" }
+            else { Add-Result "artists" "FAIL" "a search for `"$word`" brought no artist in 25 s$(Get-Said $list)" }
+        }
+        # The place is left as a fresh start has it.
+        Clear-Search
+        Send-Tap (Get-TopBox "kind_songs") "any" 0.4
+    }
+
+    # 5. The library's own lists, and the first of them.
+    if (Wanted "library") {
+        Open-Place "place_library"
+        $list = Wait-List 6
+        Save-Shot "library"
+        $lists = @($list.Lines | Where-Object { $_.Opens }).Count
+        if ($lists -eq 0) { Add-Result "library" "FAIL" "the library shows none of its lists$(Get-Said $list)" }
+        else {
+            $page = Open-One $list "part_title"
+            Save-Shot "library-list"
+            $letters = $page -and (Find-View $page.List.Views "letters")
+            Test-Page "library" "the library shows $(Get-Count $lists 'list')" $page $(if ($page) { Close-Page } else { $true })
+            if ($letters) { Write-Host "      that list has letters at its edge" }
+        }
+    }
+
+    # 6. The playlists, and one of them, with the screen turned while it is open where that was asked for.
+    if ((Wanted "playlists") -or (Wanted "playlist") -or $turns) {
+        Open-Place "place_playlists"
+        $list = Wait-List 20
+        Save-Shot "playlists"
+        $playlists = @($list.Lines | Where-Object { $_.Opens }).Count
+        if (Wanted "playlists") {
+            if ($playlists -gt 0) { Add-Result "playlists" "PASS" "$(Get-Count $playlists 'playlist') on the first screen of the list" }
+            else { Add-Result "playlists" "FAIL" "no playlist came in 20 s$(Get-Said $list)" }
+        }
+        if ($playlists -gt 0 -and ((Wanted "playlist") -or $turns)) {
+            $page = Open-One $list "part_title"
+            Save-Shot "playlist"
+            $buttons = $page -and (Find-View $page.List.Views "play_playlist") -and (Find-View $page.List.Views "shuffle_playlist")
+            if ($page -and $turns) {
+                $wide = Test-Wide
+                $way = if ($wide) { "upright" } else { "on its side" }
+                if (-not (Set-Wide (-not $wide))) { Add-Result "turned" "SKIP" "the device did not turn its screen $way" }
+                else {
+                    $turned = Read-Page
+                    Save-Shot "turned"
+                    $back = if (Set-Wide $wide) { Read-Page }
+                    $other = @($turned, $back | Where-Object { $_ -and $_.Name -and $page.Name -and $_.Name -ne $page.Name }).Count -gt 0
+                    $first = "$way, the playlist $(if ($turned.Open) { "was open still, with $(Get-Count $turned.Lines 'line')$(if ($turned.Beside) { ' and Now Playing beside it' })" } else { 'was not open any longer' })"
+                    $then = if (-not $back) { "and the device did not turn it back" } elseif ($back.Open) { "and turned back it was open too, with $(Get-Count $back.Lines 'line')$(if ($back.Beside) { ' and Now Playing beside it' })" } else { "and turned back it was not open" }
+                    $good = $turned.Open -and $turned.Lines -gt 0 -and $back -and $back.Open -and $back.Lines -gt 0 -and -not $other
+                    Add-Result "turned" $(if ($good) { "PASS" } else { "FAIL" }) "$first, $then$(if ($other) { ', and its name was another' })"
+                }
+                Restore-Turn
+                Start-Sleep -Seconds 1
+            }
+            $closed = if ($page) { Close-Page } else { $true }
+            if (Wanted "playlist") {
+                if ($page -and -not $buttons) { Add-Result "playlist" "FAIL" "a playlist opened with no way to play it whole or shuffled" }
+                else { Test-Page "playlist" "the list has playlists to open" $page $closed }
+            }
+        }
+        Send-Tap (Get-TopBox "place_apple_music") "any" 0.4
+    }
+
+    # 7. Up Next: the line names the first track of the list that a tap on it opens, and Back puts the list away and leaves the app open.
+    if (Wanted "up-next") {
+        Show-NowPlaying
+        $views = @(Get-Views)
+        $line = Find-View $views "up_next_top"
+        if (-not $line) { $line = Find-View $views "up_next_under" }
+        if (-not $line) { Add-Result "up-next" "SKIP" "Now Playing has no line for it, as with no track or with a helper that does not have it" }
+        else {
+            $names = "$(Get-Words (Read-Screen) $line.Id)" -replace "^Up Next:\s*", ""
+            Send-Tap $line "NowPlayingActivity" 1.2
+            $xml = Read-Screen
+            $views = @(Get-Views)
+            Save-Shot "up-next"
+            $rows = 0
+            foreach ($view in $views) { if ($view.Id -eq "row_title" -and $view.Shown) { for ($in = $view.In; $in; $in = $in.In) { if ($in.Id -eq "up_next_list") { $rows++; break } } } }
+            $instead = Find-View $views "up_next_instead"
+            if (-not (Find-View $views "up_next")) { Add-Result "up-next" "FAIL" "a tap on the line opened no list" }
+            elseif ($rows -eq 0 -and -not $instead) { Add-Result "up-next" "FAIL" "the opened list is empty, with no word of why" }
+            else {
+                $what = if ($rows -gt 0) { "the opened list has $(Get-Count $rows 'track') in sight" } else { "the opened list has no track, and words for that" }
+                $first = if ($xml) { $xml.SelectSingleNode("//node[@resource-id='${app}:id/up_next_list']//node[@resource-id='${app}:id/row_title']") }
+                # With repeat of the one track the line says so, whatever the list has.
+                $wrong = $first -and $names -and $names -ne [string]$first.text -and $names -ne "this track again"
+                Send-Back 1
+                $stays = Get-Front
+                $gone = $stays -and -not (Find-View (Get-Views) "up_next")
+                if ($wrong) { Add-Result "up-next" "FAIL" "$what, and the line does not name the first" }
+                elseif (-not $stays) { Add-Result "up-next" "FAIL" "$what. Back left the app" }
+                elseif (-not $gone) { Add-Result "up-next" "FAIL" "$what. Back did not put it away" }
+                else { Add-Result "up-next" "PASS" "$what$(if ($first -and $names) { ', the first as the line names it' }). Back put it away, and the app stayed open" }
+            }
+        }
+    }
+
+    # 8. What a finger has to hit, by the screens the run has read.
+    if (Wanted "controls") { Add-Controls }
+} catch {
+    $state.stopped = $_.Exception.Message
+    Add-Result "run" "STOP" $state.stopped
+} finally {
+    # 9. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
+    try {
+        if ((Wanted "crashes") -and $state.process) {
+            Assert-There
+            $fell = Measure-Log "crash" "Process: "
+            $hung = Measure-Log "events" "am_anr"
+            if ($fell -gt 0 -or $hung -gt 0) { Add-Result "crashes" "FAIL" "since the run began the app ended by a fault $fell times and hung $hung times" }
+            elseif ((Get-AppProcess) -ne $state.process) { Add-Result "crashes" "FAIL" "the app is not the process any longer that it was as the run began, and Android says of no fault" }
+            else { Add-Result "crashes" "PASS" "the app ran on from the start to the end, with no fault and no hang" }
+        }
+    } catch { Write-Host "      whether the app ended could not be read: $($_.Exception.Message)" }
+    # Left as a listener would want it found: held as before, with Now Playing in front and nothing in the search field.
+    try { Restore-Turn } catch { Write-Host "      how the screen turns could not be put back: $($_.Exception.Message)" }
+    try {
+        if ($state.stopped -notmatch "somebody") {
+            if (Get-Front) {
+                if ($state.typed) { Clear-Search }
+                Show-NowPlaying
+            }
+            if (($SleepAfter -or -not $state.wasAwake) -and -not ($real -and (Test-Finger))) { Sh "input keyevent KEYCODE_SLEEP" | Out-Null }
+        }
+    } catch { Write-Host "      the tidying up stopped: $($_.Exception.Message)" }
+    [pscustomobject]@{ target = $Target; began = "$began"; seconds = [int]((Get-Date) - $started).TotalSeconds; stopped = $state.stopped; checks = $script:results.ToArray() } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $Out "results.json")
+}
+$passed = @($script:results | Where-Object { $_.Result -eq "PASS" }).Count
+$failed = @($script:results | Where-Object { $_.Result -in "FAIL", "STOP" }).Count
+Write-Host ("{0} of {1} checks passed in {2} s. Nothing was played. The results are in {3}" -f $passed, $script:results.Count, [int]((Get-Date) - $started).TotalSeconds, $Out)
+if ($failed -gt 0) { exit 1 }

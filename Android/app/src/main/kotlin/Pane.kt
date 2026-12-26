@@ -5,7 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Resources
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.widget.TextView
+import kotlin.math.roundToInt
 
 /**
  * The moves from one screen to another. On a phone each screen has the window to itself, and a move
@@ -78,4 +81,19 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     protected fun <T : View> findViewById(id: Int): T = root.findViewById(id)
 
     protected fun color(attribute: Int): Int = context.color(attribute)
+
+    /**
+     * Has a line of words be one to tap, or words alone. As one to tap it is as high as a finger
+     * needs, with its words in the middle. It is no higher than its words otherwise.
+     */
+    protected fun TextView.tapped(can: Boolean) {
+        isClickable = can
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        minHeight = if (can) (TAPPED * resources.displayMetrics.density).roundToInt() else 0
+    }
+
+    private companion object {
+        /** The least height of what is tapped, in dp, as Android asks for it. */
+        const val TAPPED = 48
+    }
 }

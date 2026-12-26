@@ -191,7 +191,7 @@ Android/
   standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
   app/       The app: six screens on the platform's own views, and a tablet's window that has the library
              and Now Playing in one.
-  checks/    A script that tries the app on a device with nobody at it. Not part of the app.
+  checks/    Two scripts that try the app on a device with nobody at it. Not part of the app.
 ```
 
 `core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. They also hold the app's rules against the examples in [`Protocol/rules`](../Protocol/rules): what the app says, how the opened list and the start page are made up, how a window is shared, the colour behind Now Playing, and which addresses it goes to. The apps for iPhone, iPad and Apple TV have the same rules in Swift, and the examples are written for the tests of both. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
@@ -238,7 +238,7 @@ On Dec 25, 2026 the first was run on the PC at `2a1e890`. The file it made is si
 
 **The sixth is `app-0.2.2-d660743`,** "App 0.2.2 (build 6)", published at 22:51 that day by the same script, from `main` at `d660743`, with 413 tests passing and lint finding nothing. What GitHub has is the file that was made. Since the fifth it has what came into `main` that evening. A position that is let go stays where it was put. A Mac that was given a new address is found again, and a typed code goes to no other Mac than the one that was chosen. A pairing goes on when the device is turned, and the scanner's button is in sight on a small tablet's side. One line is marked among songs of one name, and a long album that comes short says so. Whatever is tapped is at least 48 dp. Its code is that of the file built at `909a4ba`, which ran on emulated small tablets with Android 11, 14 and 17. One built before it, at `12ea37d`, had gone over the released 0.2.1 and 0.2.0 and kept the pairing. The released file itself ran on the tablet with Android 11 at 22:53: connected, with the version and the commit in its Settings. **It is on the owner's phone since 22:51,** at the owner's word, over USB, with nothing tapped. At the first try the cable's link dropped, and the phone kept 0.2.0 as it was. At the second it took: the installed file has the checksum of the released one, and Android has it as an update of the app installed at 13:01. It was looked at there at 22:58, at the owner's word: connected by the pairing it had to helper 0.3.10 at the Hi-Fi Mac, with 0.2.2 (6) and the commit in Settings. The track that the line of Up Next named came on within about a second of when the bar had it, and each of the two had its own cover. At 23:27, six minutes after that Mac was given helper 0.3.11, it was connected to that one by the same pairing, as its Settings said. Nothing was tapped from the PC for that.
 
-**In `main` since, and in no released app:** a number of songs, albums or tracks from a thousand up is written with its comma. The words that say why a line is dimmed are not dimmed with it. With Android 15 and later the pairing form keeps the field in sight that is typed in, and moves under a finger that begins on a button. A second tap on the mark for shuffle or for repeat is not sent before the first is answered. The app calls itself 0.2.3, build 7, since then, and was tried as that on five emulated devices. It waits for the owner's word.
+**In `main` since, and in no released app:** a number of songs, albums or tracks from a thousand up is written with its comma. The words that say why a line is dimmed are not dimmed with it. With Android 15 and later the pairing form keeps the field in sight that is typed in, and moves under a finger that begins on a button. A second tap on the mark for shuffle or for repeat is not sent before the first is answered. Where a list did not come, the line that asks again at a tap is as high as a finger needs. The app calls itself 0.2.3, build 7, since then, and was tried as that on five emulated devices. It waits for the owner's word.
 
 The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the HTC One A9 came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
 
@@ -312,7 +312,42 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 - **One session at a time.** The first run on the phone and the Hi-Fi Mac's own trials drove the same Music for two minutes, and what either saw in those minutes proves nothing.
 - **It ends with 1** when a check failed or the run stopped, and with 0 otherwise.
 
-`-Serial` names the emulator where it is not `emulator-5554`. A phone is the one device on USB and needs no name. `-Out` is the folder the app's log and the results go to, which is outside the repository unless it is given. `-Order strict` or `-Order loose` says how the plain Play is judged, where the script would go by the target. `-Shots` keeps a picture of the Apple Music list as it stands before the search, which on a phone can name what plays. `-Search` gives the word it searches for, which goes to the helper and from there to Apple's search. `-Artist` gives another word for artists. Without it the same word is used on a phone, and on an emulator a word that is in a name the stand-in has. `-NoRestart` leaves the app as it is found, and `-SleepAfter` puts the device to sleep at the end whatever it was at the start.
+`-Serial` names the emulator where it is not `emulator-5554`. A phone on USB needs no name. `-Out` is the folder the app's log and the results go to, which is outside the repository unless it is given. `-Order strict` or `-Order loose` says how the plain Play is judged, where the script would go by the target. `-Shots` keeps a picture of the Apple Music list as it stands before the search, which on a phone can name what plays. `-Search` gives the word it searches for, which goes to the helper and from there to Apple's search. `-Artist` gives another word for artists. Without it the same word is used on a phone, and on an emulator a word that is in a name the stand-in has. `-NoRestart` leaves the app as it is found, and `-SleepAfter` puts the device to sleep at the end whatever it was at the start.
+
+### The app as it is released, by its screens
+
+[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes a minute to a minute and three quarters.
+
+```sh
+pwsh checks/screen-check.ps1 -Target emulator           # against the stand-in on this computer
+pwsh checks/screen-check.ps1 -Target phone              # the phone on USB, against its helper
+pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its screen turned by a quarter and back as well
+```
+
+| Check | What passes it |
+| --- | --- |
+| `connects` | The app, started afresh, says in Settings that it is connected. The result has the version and the commit of the app and of the helper. |
+| `now-playing` | With a track there, its picture, its position and the transport are in sight. With none, the screen says why. |
+| `start-page` | With nothing searched for, the Apple Music list has Home, or says how to search. |
+| `songs`, `albums`, `artists` | A word searched for in Apple Music brings each of them. An album and an artist open under the name their line had, with lines of their own, and Back leads to the results. |
+| `library` | The library shows its lists, and one opens under its name. |
+| `playlists`, `playlist` | The playlists come, and one opens under its name, with the ways to play it whole and shuffled. |
+| `turned` | With `-Turn`: a playlist that is open stays open, with its lines, when the screen is turned and when it is turned back. |
+| `up-next`, `controls` | As above. |
+| `crashes` | The app is one process from the start of the run to its end, and Android has noted neither a fault nor a hang of it. A run that had to stop looks for that too. |
+
+- **It knows a tablet's window,** with the library and Now Playing together or one at a time, and says at the start which it found. A phone and a tablet can both be on USB: they are told apart by their size, and no serial number is written.
+- **Without a debug build it cannot know how a choice went,** and so it chooses nothing. What plays, and how Play next and the transport go, is the other script's to try.
+- **While a track plays, Android gives no words of a screen on which the position moves:** Now Playing on a phone, and every screen where a tablet has it beside the library. The script then goes by the views alone, which Android lists at any time. It counts the lines, and does not say that a page opened under its name.
+- **An older helper is no fault of the app.** What such a helper does not have is a skip.
+- **It leaves the device as it was,** with Now Playing in front and nothing in the search field. `-Turn` changes the device's own setting of how its screen turns for some seconds. It is put back also when the run stops, and when the USB link drops meanwhile, as soon as the link is there again. `-Shots` keeps a picture of each screen beside the results. They show names.
+- **The same holds as above:** it does not tap a device that somebody is using, writes no name of a track, an album, an artist, a playlist or a Mac, and ends with 1 when a check failed or the run stopped. `-Search`, `-Artist`, `-Serial`, `-Out`, `-Only`, `-NoRestart` and `-SleepAfter` are as above.
+
+[`checks/device.ps1`](checks/device.ps1) has what the two scripts share. As it was written, three faults of the first script were found, and both are free of them:
+
+- **It left the device with a screen that turns by itself.** It started the app by Android's `monkey`, which has that on when it ends, also where the owner had it off. So it was seen on Android 6 and 17. The app is now started as a tap on its icon starts it. The owner's phone was started by the old way in the runs of Dec 23 and 24, 2026.
+- **It would not have started on a newer phone or tablet.** From Android 11 on, a device as it is sold lists the last touches with no word of whose each was, by Android's own source, and the script took each for a finger, its own taps too. It now goes by which came first. On the emulators, which say more, that was tried with lists made up for it, and it has not been seen on such a device.
+- **`-Only` with several names ran nothing.** From any shell they came as one name.
 
 ## What was seen working, and what was not
 
