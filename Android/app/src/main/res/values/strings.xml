@@ -115,7 +115,7 @@
     <string name="pair_helper_label">The helper</string>
     <string name="pair_looking">Looking for helpers on this network…</string>
     <string name="pair_address_toggle">Give the address by hand</string>
-    <string name="pair_address_hint">Address, such as 192.168.1.20</string>
+    <string name="pair_address_hint">Mac\'s address</string>
     <string name="pair_port_hint">Port</string>
     <string name="pair_code_hint">Six-digit code</string>
     <string name="pair_go">Pair</string>

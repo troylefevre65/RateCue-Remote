@@ -7,8 +7,11 @@ import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.RadioButton
 import android.widget.TextView
 import kotlin.math.floor
 
@@ -54,35 +57,72 @@ class UpNextFrame(context: Context, attributes: AttributeSet?) : FrameLayout(con
 }
 
 /**
- * Words that stay on one line, and are written smaller where they would be wider than their place.
- * The digits of a passcode are such words: beside the library on a 7-inch tablet the last of the
- * four once stood alone on a second line. Android does this by itself, and only since Android 8.
+ * Writes the words of a view smaller where they would be wider than their place, and in their own
+ * size wherever there is room for it. Android does this by itself, and only since Android 8.
  */
-class OneLine(context: Context, attributes: AttributeSet?) : TextView(context, attributes) {
+private class Fitting(private val view: TextView) {
     /** The size they have where there is room for it. */
-    private val largest = textSize
+    private val largest = view.textSize
     private val measuring = TextPaint()
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
-            val size = fitting(MeasureSpec.getSize(widthSpec) - compoundPaddingLeft - compoundPaddingRight)
-            if (size != textSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
-        }
-        super.onMeasure(widthSpec, heightSpec)
+    /** To be called before the view measures itself. None of the pieces is then wider than its place. */
+    fun into(widthSpec: Int, pieces: List<String>) {
+        if (View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.UNSPECIFIED) return
+        val size = size(View.MeasureSpec.getSize(widthSpec) - view.compoundPaddingLeft - view.compoundPaddingRight, pieces)
+        if (size != view.textSize) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
-    private fun fitting(room: Int): Float {
-        val words = text.toString()
-        measuring.set(paint)
+    private fun size(room: Int, pieces: List<String>): Float {
+        measuring.set(view.paint)
         var size = largest
         while (size > 1f) {
             measuring.textSize = size
-            val wide = measuring.measureText(words)
+            val wide = pieces.maxOfOrNull { measuring.measureText(it) } ?: 0f
             if (wide <= room) break
             // Letters half as high are not exactly half as wide, so the smaller size is measured too.
             size = minOf(size - 1f, floor(size * room / wide))
         }
         return maxOf(size, 1f)
+    }
+}
+
+/**
+ * Words that stay on one line, whatever room they have. The digits of a passcode are such words:
+ * beside the library on a 7-inch tablet the last of the four once stood alone on a second line.
+ */
+class OneLine(context: Context, attributes: AttributeSet?) : TextView(context, attributes) {
+    private val fitting = Fitting(this)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        fitting.into(widthSpec, listOf(text.toString()))
+        super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
+/**
+ * One of a few choices that share a row, or one of the lists along the foot, with its name whole
+ * and on one line. With the largest letters Android has, "Apple Music" was cut short there in the
+ * library of a small tablet.
+ */
+class OneLineChoice(context: Context, attributes: AttributeSet?) : RadioButton(context, attributes) {
+    private val fitting = Fitting(this)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        fitting.into(widthSpec, listOf(text.toString()))
+        super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
+/**
+ * A button that shares a row with another. Its words may take several lines, and none of them is
+ * broken. With the largest letters "Shuffle" had its last letter on a line of its own there.
+ */
+class WholeWordsButton(context: Context, attributes: AttributeSet?) : Button(context, attributes) {
+    private val fitting = Fitting(this)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        fitting.into(widthSpec, text.split(' '))
+        super.onMeasure(widthSpec, heightSpec)
     }
 }
 

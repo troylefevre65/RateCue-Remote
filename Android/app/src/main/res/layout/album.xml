@@ -82,7 +82,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="2"
+                    android:maxLines="4"
                     android:textColor="?attr/remoteText"
                     android:textSize="@dimen/part_title"
                     android:textStyle="bold" />
@@ -93,7 +93,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:textColor="?attr/remoteAccent"
                     android:textSize="@dimen/part_byline" />
             </LinearLayout>
@@ -106,7 +106,7 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <Button
+            <org.ratecue.remote.WholeWordsButton
                 android:id="@+id/play_album"
                 style="@style/Remote.Button.Main"
                 android:layout_width="0dp"
@@ -114,7 +114,7 @@
                 android:layout_weight="1"
                 android:text="@string/album_play" />
 
-            <Button
+            <org.ratecue.remote.WholeWordsButton
                 android:id="@+id/more"
                 style="@style/Remote.Button"
                 android:layout_width="0dp"

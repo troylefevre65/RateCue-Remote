@@ -131,13 +131,14 @@
                         <EditText
                             android:id="@+id/port"
                             style="@style/Remote.Field"
-                            android:layout_width="96dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:hint="@string/pair_port_hint"
                             android:importantForAutofill="no"
                             android:inputType="number"
                             android:maxLength="5"
+                            android:minWidth="96dp"
                             android:singleLine="true"
                             android:text="@string/pair_port_usual" />
                     </LinearLayout>

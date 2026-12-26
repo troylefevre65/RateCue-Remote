@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -116,6 +119,8 @@ class PairActivity : Activity(), Controller.Watcher {
         address = findViewById(R.id.address)
         port = findViewById(R.id.port)
         code = findViewById(R.id.code)
+        // The digits are large and set apart. The words that ask for them are smaller, so that they are whole with large letters too.
+        code.hint = SpannableString(getText(R.string.pair_code_hint)).apply { setSpan(RelativeSizeSpan(0.7f), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
         camera = findViewById(R.id.camera)
         confirmTitle = findViewById(R.id.confirm_title)
         confirmText = findViewById(R.id.confirm_text)
