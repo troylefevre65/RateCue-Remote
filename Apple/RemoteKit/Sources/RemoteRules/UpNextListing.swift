@@ -124,3 +124,14 @@ public struct Passcode: Equatable, Sendable {
         self.init(open: open, added: fields.flag("added") == true, digits: digits, name: fields.words("name"), seconds: fields.whole("seconds"))
     }
 }
+
+/// What a look at Music's list after Play next has found.
+public enum UpNextFound: Equatable, Sendable {
+    /// Music's list has the track at this place, counted from 1.
+    case at(Int)
+    /// Music's list was read, three times over, and has no line with its names.
+    case missing
+    /// Music's list was not read, or it was the helper's own account, which says nothing of what Music
+    /// did.
+    case notRead
+}

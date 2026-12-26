@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+/// A format in words, in RateCue's form. The format of the playing track comes from the helper as
+/// text already. This writes the two the helper gives as numbers, the next track's and the device's,
+/// the way RateCue's own menu writes them. It works out no format.
+public enum FormatWords {
+    public static let dolbyAtmos = "Dolby Atmos"
+
+    /// `44100` reads `44.1 kHz`, and `96000` reads `96 kHz`.
+    public static func rate(_ hertz: Int) -> String {
+        var thousandths = String(1_000 + hertz % 1_000).dropFirst()
+        while thousandths.last == "0" { thousandths.removeLast() }
+        return "\(hertz / 1_000)\(thousandths.isEmpty ? "" : ".\(thousandths)") kHz"
+    }
+
+    /// A rate with its depth when known: `96 kHz / 24-bit`, or `96 kHz` alone.
+    public static func format(_ rateHz: Int, _ bitDepth: Int?) -> String {
+        bitDepth.map { "\(rate(rateHz)) / \($0)-bit" } ?? rate(rateHz)
+    }
+
+    /// The words for what comes next, as RateCue's menu has them. What Music has buffered is given
+    /// plainly. What Music has only queued is its first choice for the item and not necessarily what
+    /// it will play, so it carries `≈`.
+    public static func upNext(_ next: RemoteState.Upcoming) -> String? {
+        guard let format = next.dolbyAtmos ? dolbyAtmos : next.rateHz.map({ format($0, next.bitDepth) }) else { return nil }
+        return switch next.stage {
+        case "prebuffered": "\(format) (buffered)"
+        case "queued": "≈\(format) (queued)"
+        default: format
+        }
+    }
+
+    public static func device(_ device: RemoteState.Device) -> String { format(device.rateHz, device.bitDepth) }
+
+    /// What VoiceOver says for the format: the format and how sure it is, as RateCue's menu bar item is
+    /// read.
+    public static func spoken(_ format: RemoteState.Format) -> String? {
+        guard let text = format.text else { return nil }
+        return format.certainty.map { "\(text). \($0)." } ?? "\(text)."
+    }
+
+    /// A position or a duration as minutes and seconds: `5:28`, or `1:02:07` past the hour.
+    public static func time(_ seconds: Double) -> String {
+        let whole = seconds.isFinite && seconds > 0 ? Int(min(seconds, 1e9)) : 0
+        func two(_ number: Int) -> String { number < 10 ? "0\(number)" : "\(number)" }
+        let (hours, minutes, rest) = (whole / 3_600, whole % 3_600 / 60, whole % 60)
+        return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
+    }
+}
