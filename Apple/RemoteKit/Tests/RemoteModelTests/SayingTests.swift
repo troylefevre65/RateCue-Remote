@@ -38,6 +38,116 @@ import Testing
         #expect(remote.asked("transport").count == 1)
     }
 
+    // MARK: The position
+
+    /// The places that were asked for and have no answer yet.
+    private var places: [JSON?] { remote.asked("transport", ["action": "seek"]).map { $0["position"] } }
+
+    @Test func thePlaceWhereItWasLetGoIsShownUntilTheStateHasIt() {
+        remote.connect(Playing(position: 12, duration: 300))
+        #expect(controller.position == 12)
+        controller.seek(to: 180, in: "track-1")
+        #expect(places == [180])
+        #expect(controller.position == 180)
+        remote.answer("transport")
+        // The helper's first look after its answer can still have the old position.
+        remote.pass(400)
+        remote.tell(Playing(position: 12.4, duration: 300))
+        #expect(controller.position == 180)
+        remote.tell(Playing(position: 180.5, duration: 300))
+        #expect(controller.position == 180.5)
+        remote.tell(Playing(position: 40, duration: 300))
+        #expect(controller.position == 40, "What a person at the Mac does is shown at once again.")
+    }
+
+    @Test func aRefusedPlaceIsLetGoAtOnce() {
+        remote.connect(Playing(position: 12, duration: 300))
+        controller.seek(to: 180, in: "track-1")
+        remote.refuse("transport", Errors.musicRefused, "Music did not take the command.")
+        #expect(controller.position == 12)
+        #expect(controller.said == "Music did not take the command.")
+    }
+
+    @Test func aMusicThatWentSomewhereElseIsShownThereTwoSecondsAfterTheAnswer() {
+        remote.connect(Playing(position: 12, duration: 300, player: "paused"))
+        controller.seek(to: 180, in: "track-1")
+        remote.answer("transport")
+        remote.pass(1_999)
+        #expect(controller.position == 180)
+        // Nothing plays, so no clock of the screen's draws the bar anew. The controller has it done.
+        let before = remote.told
+        remote.pass(1)
+        #expect(remote.told > before)
+        #expect(controller.position == 12)
+    }
+
+    @Test func aPlaceTakenHoldOfInTheTrackBeforeIsNotAskedFor() {
+        remote.connect(Playing(position: 290, duration: 300))
+        remote.tell(Playing(title: "Second Song", picture: "track-2", position: 0, duration: 200))
+        controller.seek(to: 150, in: "track-1")
+        #expect(places.isEmpty)
+        #expect(controller.position == 0)
+    }
+
+    @Test func stepsAreGatheredAndAskedForOnce() {
+        remote.connect(Playing(position: 100, duration: 300))
+        for (place, millis) in [(115.0, 499), (130, 499), (145, 499)] {
+            controller.move(by: 15)
+            #expect(controller.position == place, "It is shown at once.")
+            remote.pass(millis)
+            #expect(places.isEmpty)
+        }
+        remote.pass(1)
+        #expect(places == [145])
+        #expect(controller.position == 145)
+        remote.pass(5_000)
+        #expect(places == [145])
+        // A place taken by hand meanwhile is the one that counts.
+        remote.answer("transport")
+        remote.tell(Playing(position: 145, duration: 300))
+        controller.move(by: -15)
+        controller.seek(to: 20, in: "track-1")
+        remote.pass(5_000)
+        #expect(places == [20])
+    }
+
+    @Test func aStepGoesNoFurtherThanTheTrack() {
+        remote.connect(Playing(position: 5, duration: 300))
+        controller.move(by: -15)
+        #expect(controller.position == 0)
+        remote.pass(500)
+        remote.tell(Playing(position: 0, duration: 300))
+        controller.move(by: 295)
+        controller.move(by: 15)
+        remote.pass(500)
+        #expect(places == [0, 300])
+    }
+
+    @Test func aStepIsForgottenWhenItsTrackHasEnded() {
+        remote.connect(Playing(position: 290, duration: 300))
+        controller.move(by: 5)
+        remote.tell(Playing(title: "Second Song", picture: "track-2", position: 0.2, duration: 200))
+        #expect(controller.position == 0.2)
+        remote.pass(5_000)
+        #expect(places.isEmpty)
+    }
+
+    @Test func nothingIsMovedWhereThereIsNothingToMove() {
+        controller.move(by: 15)
+        remote.connect(.nothing)
+        controller.move(by: 15)
+        remote.tell(Playing())
+        #expect(controller.position == nil)
+        controller.move(by: 15)
+        remote.tell(Playing(title: nil, player: "stopped", running: false))
+        controller.move(by: 15)
+        remote.pass(5_000)
+        #expect(places.isEmpty)
+        #expect(controller.position == nil)
+    }
+
+    // MARK: What is said
+
     @Test func aRefusalIsSaidForSevenSeconds() {
         remote.connect()
         controller.transport(.next)

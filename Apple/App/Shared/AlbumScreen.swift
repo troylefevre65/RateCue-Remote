@@ -36,6 +36,8 @@ struct AlbumScreen: View {
     private var listing: AlbumListing? { album?.listing }
     private var title: String { listing?.title ?? Says.named(entry) }
     private var artist: String { listing?.artist ?? entry.artist }
+    /// Apple's search service gives the first 200 tracks of an album. What its line counted is then the truer number.
+    private var count: Int? { [listing?.tracks.count, entry.trackCount].compactMap { $0 }.max() }
 
     var body: some View {
         List {
@@ -76,7 +78,7 @@ struct AlbumScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(4).minimumScaleFactor(0.8)
                 if !artist.isEmpty { Text(artist).foregroundColor(Look.dim).lineLimit(2) }
-                if let count = listing?.tracks.count ?? entry.trackCount { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
+                if let count { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)

@@ -101,4 +101,13 @@ public final class Whereabouts {
         if let last { kept = last }
         return last
     }
+
+    /// The helper a typed code goes to, among those Bonjour shows: the one of the name that was `chosen`, or
+    /// the only one there is when none was. A code is shown at one Mac, and another would refuse it. So with
+    /// several and none chosen there is none, whichever was found first, and one that was chosen and has gone
+    /// is not replaced by another.
+    public static func picked(_ seen: [Sighting], chosen: String?) -> Sighting? {
+        guard let chosen else { return seen.count == 1 ? seen[0] : nil }
+        return seen.first { $0.name == chosen }
+    }
 }

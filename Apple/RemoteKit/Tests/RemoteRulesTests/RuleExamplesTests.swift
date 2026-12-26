@@ -285,6 +285,16 @@ import Testing
         ], as: close)
     }
 
+    @Test func aPositionThatWasLetGo() throws {
+        try holds("seek-watch", [
+            "holds": {
+                .flag(SeekWatch.holds(
+                    at: try #require($0.number("to")), since: try whole($0, "since"), answered: $0.whole("answered"), position: $0.number("position")
+                ))
+            }
+        ])
+    }
+
     @Test func whereAnAddressIs() throws {
         try holds("home-network", ["scope": { words(HomeNetwork.scope(try text($0, "address")).map { "\($0)" }) }])
     }

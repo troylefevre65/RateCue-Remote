@@ -157,8 +157,8 @@ struct TelevisionPlaying: View {
                 mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
                 mark("forward.fill", "Next track") { controller.transport(.next) }
                 // There is no finger to draw along the position here, so it is moved by fifteen seconds.
-                mark("gobackward.15", "Fifteen seconds back") { move(by: -15) }.closed(controller.position == nil)
-                mark("goforward.15", "Fifteen seconds on") { move(by: 15) }.closed(controller.position == nil)
+                mark("gobackward.15", "Fifteen seconds back") { controller.move(by: -15) }.closed(controller.position == nil)
+                mark("goforward.15", "Fifteen seconds on") { controller.move(by: 15) }.closed(controller.position == nil)
             }
             .closed(!controller.canAct)
             HStack(spacing: 26) {
@@ -182,8 +182,6 @@ struct TelevisionPlaying: View {
         }
         .focusSection()
     }
-
-    private func move(by seconds: Double) { if let at = controller.position { controller.seek(to: max(0, at + seconds)) } }
 
     private func mark(_ name: String, _ spoken: String, on: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).accessibilityLabel(spoken)

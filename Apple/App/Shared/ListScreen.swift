@@ -33,6 +33,7 @@ struct ListScreen: View {
     private struct Lines: View {
         let list: OpenList
         @EnvironmentObject private var controller: Controller
+        @Environment(\.footRoom) private var foot
         /// The name at the head of the list is in sight. The bar over the list has it once it is not.
         @State private var headInSight = true
 
@@ -44,12 +45,16 @@ struct ListScreen: View {
                 #if os(tvOS)
                 HStack(spacing: 20) {
                     whole
-                    if !letters.isEmpty { LetterColumn(letters: letters) { reader.scrollTo($0.offset, anchor: .top) } }
+                    if !letters.isEmpty {
+                        // The lines fade out under the top of the screen. So the one before the letter goes there, and the letter's
+                        // first is clear of it.
+                        LetterColumn(letters: letters) { reader.scrollTo(max(0, $0.offset - 1), anchor: .top) }
+                    }
                 }
                 #else
                 whole
                     .overlay(alignment: .trailing) {
-                        if !letters.isEmpty { LetterStrip(letters: letters) { reader.scrollTo($0.offset, anchor: .top) } }
+                        if !letters.isEmpty { LetterStrip(letters: letters) { reader.scrollTo($0.offset, anchor: .top) }.padding(.bottom, foot) }
                     }
                     .refreshable { controller.afresh(list) }
                 #endif
@@ -84,6 +89,7 @@ struct ListScreen: View {
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Measure.corner, style: .continuous))
                         .frame(maxWidth: 720)
                         .padding(Measure.margin)
+                        .padding(.bottom, foot)
                 }
             }
         }

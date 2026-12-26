@@ -28,6 +28,8 @@ public final class PairingFlow: ObservableObject {
     @Published public private(set) var said: String?
     /// What the Mac's list of remotes will call this one.
     @Published public var name: String
+    /// The helper the person tapped, by its name. Nil until one is.
+    @Published public var chosen: String?
 
     private let controller: Controller
     /// What the device calls itself, for a person who gives no name.
@@ -44,6 +46,9 @@ public final class PairingFlow: ObservableObject {
 
     /// The helpers of the home network that Bonjour shows.
     public var helpers: [Sighting] { controller.helpers.filter { HomeNetwork.allows($0.host) } }
+
+    /// The one of them that the code goes to: the one that was tapped, or the only one there is.
+    public var picked: Sighting? { Whereabouts.picked(helpers, chosen: chosen) }
 
     // MARK: With the QR code
 
@@ -97,10 +102,10 @@ public final class PairingFlow: ObservableObject {
 
     // MARK: With the typed code
 
-    /// Pairs by the six digits, with a helper that Bonjour shows.
-    public func pair(code: String, with helper: Sighting?) {
+    /// Pairs by the six digits, with the helper that is picked of those Bonjour shows.
+    public func pair(code: String) {
         guard let code = digits(code) else { return }
-        guard let helper else {
+        guard let helper = picked else {
             said = Self.pickAHelper
             return
         }

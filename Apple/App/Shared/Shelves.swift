@@ -28,7 +28,8 @@ struct AppleMusicShelf: View {
         }
         .remoteList()
         .searchField("Search Apple Music")
-        .navigationTitle("Apple Music")
+        .placeTitle("Apple Music")
+        .smallTitle()
         .shelf()
     }
 }
@@ -83,7 +84,8 @@ struct LibraryShelf: View {
         }
         .remoteList()
         .searchField("Search the library")
-        .navigationTitle("Library")
+        .placeTitle("Library")
+        .smallTitle()
         .shelf()
     }
 
@@ -119,7 +121,8 @@ struct PlaylistsShelf: View {
         #if os(iOS)
         .refreshable { controller.again() }
         #endif
-        .navigationTitle("Playlists")
+        .placeTitle("Playlists")
+        .smallTitle()
         .shelf()
     }
 }

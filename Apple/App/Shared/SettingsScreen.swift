@@ -32,7 +32,7 @@ struct SettingsScreen: View {
                 Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.text)
                 Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }
                 if controller.pairing != nil {
-                    Button("Forget this helper", role: .destructive) { forgets = true }
+                    Button(role: .destructive) { forgets = true } label: { Text("Forget this helper").foregroundColor(Look.warning) }
                         .alert("Forget this helper?", isPresented: $forgets) {
                             Button("Forget", role: .destructive) { controller.forget() }
                             Button("Cancel", role: .cancel) {}
@@ -149,16 +149,20 @@ struct SettingsScreen: View {
         }
 
         var body: some View {
+            #if os(tvOS)
+            // A list goes no further down than there is something to go to, so each line is one. A click does nothing.
+            Button {} label: { words }.accessibilityRemoveTraits(.isButton)
+            #else
+            words.textSelection(.enabled)
+            #endif
+        }
+
+        private var words: some View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.footnote).foregroundColor(Look.dim)
                 Text(value).foregroundColor(Look.text).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            #if os(tvOS)
-            .focusable()
-            #else
-            .textSelection(.enabled)
-            #endif
         }
     }
 }

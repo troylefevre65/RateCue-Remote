@@ -90,6 +90,12 @@ public final class Controller: ObservableObject, SessionListener {
 
     private var running = false
     private var unsaying: (any Pending)?
+    /// The position from the finger that let it go until the state has it.
+    private let seeks = SeekWatch()
+    private var seekWaiting: (any Pending)?
+    /// While the position is moved by steps: where they have brought it, in which track, and what asks for it when no further one
+    /// comes.
+    private var stepping: (to: Double, track: String?, asks: any Pending)?
     /// When the connection was made, and when the listener last had the helper do something, by the running
     /// clock.
     var connectedAt: Int?
@@ -322,8 +328,6 @@ public final class Controller: ObservableObject, SessionListener {
     public var isPlaying: Bool { state?.music.player == .playing }
 
     public func transport(_ action: TransportAction) { ask(.transport(action)) }
-    /// A place that is no number, which is what a track with no length would give, is not asked for.
-    public func seek(to position: Double) { if position.isFinite, position >= 0 { ask(.seek(position)) } }
 
     /// Sets Music's own volume to 100%, the one volume the app sets.
     public func fullVolume() { ask(.musicVolume(100)) }
@@ -335,12 +339,63 @@ public final class Controller: ObservableObject, SessionListener {
     /// Sets Music's own repeat, in the same way.
     public func repeats(_ mode: MusicRepeat) { ask(.repeats(mode)) }
 
-    /// Where the playing track is now, worked out from when the helper read it.
-    public var position: Double? { state?.position(at: clock.tick(), clock: session.clock) }
+    // MARK: The position
 
-    private func ask(_ request: Request) {
+    /// Where the playing track is now, worked out from when the helper read it, or where the position was just put.
+    public var position: Double? {
+        guard let state, let track = state.track else { return nil }
+        if let stepping, stepping.track == track.artwork { return stepping.to }
+        let now = clock.tick()
+        return seeks.shown(state.position(at: now, clock: session.clock), in: track.artwork, now: now)
+    }
+
+    /// The position was let go at this place, which was taken hold of in the `track` whose picture has this name. When Music
+    /// has gone on to another since, nothing is asked for.
+    public func seek(to position: Double, in track: String?) { if track == state?.track?.artwork { seek(to: position) } }
+
+    /// A place that is no number, which is what a track with no length would give, is not asked for.
+    public func seek(to position: Double) {
+        guard position.isFinite, position >= 0 else { return }
+        noMoreSteps()
+        let turn = seeks.letGo(at: position, in: state?.track?.artwork, now: clock.tick())
+        seekWaiting?.cancel()
+        tell()
+        ask(.seek(position)) { [weak self] taken in
+            guard let self else { return }
+            seeks.answered(turn, taken: taken, now: clock.tick())
+            // The state has the bar drawn anew. For one that never comes this does, also with nothing playing.
+            if taken { seekWaiting = clock.after(SeekWatch.waits) { [weak self] in self?.tell() } } else { tell() }
+        }
+    }
+
+    /// Moves the position by some seconds, which is how a television's marks and VoiceOver do it, with no finger to let it go.
+    /// It is shown there at once, and asked for once no further step has come for a moment, so that several in one go ask once.
+    public func move(by seconds: Double) {
+        guard canAct, let at = position else { return }
+        let to = min(max(0, at + seconds), state?.track?.duration ?? .infinity)
+        let track = state?.track?.artwork
+        noMoreSteps()
+        let asks = clock.after(Self.stepped) { [weak self] in
+            guard let self, let stepping else { return }
+            self.stepping = nil
+            seek(to: stepping.to, in: stepping.track)
+        }
+        stepping = (to, track, asks)
+        tell()
+    }
+
+    private func noMoreSteps() {
+        stepping?.asks.cancel()
+        stepping = nil
+    }
+
+    /// How long after the last step the position is asked for.
+    static let stepped = 500
+
+    private func ask(_ request: Request, answered: @escaping (_ taken: Bool) -> Void = { _ in }) {
         commandAt = clock.tick()
         session.request(request) { [weak self] outcome in
+            if case .done = outcome { answered(true) } else { answered(false) }
             switch outcome {
             case .done: break
             case let .refused(error): self?.say(error.message)

@@ -1,0 +1,19 @@
+{
+  "rule": "SeekWatch",
+  "about": "The position of the track after a finger has let it go. The helper answers, and Music goes on reporting its old position for a moment, so the place where it was let go is shown until the state has it. `to` is that place and `position` what the state gives now, both in seconds. `since` is how long ago it was let go, and `answered` how long ago the helper answered, both in milliseconds and the second null before there is an answer. It gives true while the place where it was let go is shown and not the state's position. A refusal, a lost answer and another track end it at once, which is not in these examples.",
+  "cases": [
+    {"of": "holds", "given": {"to": 180.0, "since": 0, "answered": null, "position": 12.0}, "gives": true},
+    {"of": "holds", "given": {"to": 180.0, "since": 9000, "answered": null, "position": 21.0}, "gives": true, "why": "Without an answer it is held for as long as one is waited for."},
+    {"of": "holds", "given": {"to": 180.0, "since": 500, "answered": 420, "position": 12.5}, "gives": true, "why": "The helper's first look after the answer can still have the old position."},
+    {"of": "holds", "given": {"to": 180.0, "since": 520, "answered": 440, "position": 180.4}, "gives": false, "why": "The state has it."},
+    {"of": "holds", "given": {"to": 180.0, "since": 520, "answered": null, "position": 180.4}, "gives": false, "why": "The state has it before the answer has come."},
+    {"of": "holds", "given": {"to": 180.0, "since": 3000, "answered": 1999, "position": 15.0}, "gives": true},
+    {"of": "holds", "given": {"to": 180.0, "since": 3000, "answered": 2000, "position": 15.0}, "gives": false, "why": "Music went somewhere else, and that is shown two seconds after the answer."},
+    {"of": "holds", "given": {"to": 180.0, "since": 100, "answered": null, "position": 178.0}, "gives": false, "why": "Two seconds before the place is about there."},
+    {"of": "holds", "given": {"to": 180.0, "since": 100, "answered": null, "position": 177.9}, "gives": true},
+    {"of": "holds", "given": {"to": 180.0, "since": 5000, "answered": 100, "position": 187.0}, "gives": false, "why": "The track has played on for the five seconds since."},
+    {"of": "holds", "given": {"to": 180.0, "since": 5000, "answered": 100, "position": 187.1}, "gives": true},
+    {"of": "holds", "given": {"to": 0.0, "since": 100, "answered": null, "position": 200.0}, "gives": true, "why": "Dragged back to the beginning."},
+    {"of": "holds", "given": {"to": 180.0, "since": 100, "answered": 50, "position": null}, "gives": true, "why": "The state gives no position."}
+  ]
+}

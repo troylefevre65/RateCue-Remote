@@ -35,6 +35,13 @@ import Testing
         line.hear(["id": 1, "ok": true, "token": "a new token", "helper": "A Mac", "handset": "5a1b2c3d"])
     }
 
+    /// The person taps this helper, the only one on show, and types the code. With none there is nothing to tap.
+    private func type(_ code: String, to helper: Sighting?) {
+        if let helper { device.finding.show(helper) } else { device.finding.show() }
+        flow.chosen = helper?.name
+        flow.pair(code: code)
+    }
+
     private func refuse(_ code: String, _ message: String) {
         line.hear(.opened)
         line.hear(["id": 1, "ok": false, "error": .text(code), "message": .text(message)])
@@ -132,7 +139,7 @@ import Testing
         flow.opened("ratecue-remote://pair?host=192.168.1.20")
         #expect(flow.said == "That QR code is not a RateCue Remote pairing.")
         #expect(flow.stage == .choosing)
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         accept()
         flow.opened("ratecue-remote://pair?host=192.168.1.20")
         #expect(flow.stage == .comparing(HandDevice.certificate.checkNumber), "The number is still to be compared.")
@@ -143,7 +150,7 @@ import Testing
     // MARK: The typed code
 
     @Test func aTypedCodePairsOnceTheTwoNumbersAreTheSame() {
-        flow.pair(code: " 123 456 ", with: found)
+        type(" 123 456 ", to: found)
         #expect(flow.stage == .working)
         #expect(goes == Endpoint(host: "192.168.1.20", port: 47_826, certificate: nil))
         accept()
@@ -157,7 +164,7 @@ import Testing
     }
 
     @Test func numbersThatDifferKeepNothing() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         accept()
         flow.compared(same: false)
         #expect(flow.stage == .choosing)
@@ -170,7 +177,7 @@ import Testing
     @Test func whatAnsweredHasToBeTheHelperThatWasFound() {
         var other = found
         other.id = "0123456789abcdef"
-        flow.pair(code: "123456", with: other)
+        type("123456", to: other)
         accept()
         #expect(flow.stage == .choosing)
         #expect(flow.said == "What answered is not the helper that was found on the network. Nothing was kept.")
@@ -178,19 +185,19 @@ import Testing
         #expect(controller.pairing == nil)
         // The helper writes its name for itself in small letters. Capital ones are the same number.
         other.id = HandDevice.certificate.id.uppercased()
-        flow.pair(code: "123456", with: other)
+        type("123456", to: other)
         accept()
         #expect(flow.stage == .comparing(HandDevice.certificate.checkNumber))
         // One whose name for itself could not be read is known by the numbers alone.
         other.id = nil
-        flow.pair(code: "123456", with: other)
+        type("123456", to: other)
         accept()
         #expect(flow.stage == .comparing(HandDevice.certificate.checkNumber))
     }
 
     @Test func withNoCertificateThereIsNothingToCompare() {
         device.shows = nil
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         accept()
         #expect(flow.stage == .choosing)
         #expect(flow.said == "The helper showed no certificate, so there is nothing to compare. Nothing was kept.")
@@ -214,10 +221,10 @@ import Testing
 
     @Test func whatIsMissingIsSaidBeforeAnythingIsSent() {
         for code in ["", "12345", "1234567", "12345a"] {
-            flow.pair(code: code, with: found)
+            type(code, to: found)
             #expect(flow.said == "The code has six digits.")
         }
-        flow.pair(code: "123456", with: nil)
+        type("123456", to: nil)
         #expect(flow.said == "Choose a helper, or give its address.")
         #expect(flow.stage == .choosing)
         #expect(lines.isEmpty)
@@ -226,19 +233,38 @@ import Testing
     @Test func theHelpersOfferedAreThoseOfTheHomeNetwork() {
         device.finding.show(found, Sighting(name: "Far Away", host: "203.0.113.9", port: 47_826, id: nil))
         #expect(flow.helpers == [found])
+        #expect(flow.picked == found, "The only one there is needs no tap.")
+    }
+
+    @Test func ofSeveralHelpersTheCodeGoesToTheOneThatWasTapped() {
+        let another = Sighting(name: "Another Mac", host: "192.168.1.30", port: 47_826, id: nil)
+        device.finding.show(found)
+        #expect(flow.picked == found)
+        // Another comes while the person walks to the Mac, and the code on show may be that one's.
+        device.finding.show(found, another)
+        flow.pair(code: "123456")
+        #expect(flow.said == "Choose a helper, or give its address.")
+        #expect(lines.isEmpty)
+        flow.chosen = another.name
+        flow.pair(code: "123456")
+        #expect(goes == Endpoint(host: "192.168.1.30", port: 47_826, certificate: nil))
+        flow.cancel()
+        // It goes from the network, and the code is not that of the one that is left.
+        device.finding.show(found)
+        #expect(flow.picked == nil)
     }
 
     // MARK: What goes wrong
 
     @Test func aRefusedPairingSaysWhy() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         refuse(Errors.unauthorized, "No pairing is open for this.")
         #expect(flow.stage == .choosing)
         #expect(flow.said == """
             No pairing is open for this. The code may be mistyped, used already, or more than two minutes old. \
             Start a new pairing at the Mac.
             """)
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         #expect(flow.said == nil)
         refuse(Errors.tooManyHandsets, "The Mac has as many remotes as it takes.")
         #expect(flow.said == "The Mac has as many remotes as it takes.")
@@ -246,13 +272,13 @@ import Testing
     }
 
     @Test func aHelperThatCannotBeReachedIsSaidToBe() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         line.hear(.closed(nil))
         #expect(flow.said == "The helper cannot be reached.")
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         line.hear(.closed("What answered does not speak this app's protocol."))
         #expect(flow.said == "What answered does not speak this app's protocol.")
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         line.hear(.opened)
         remote.pass(13_000)
         #expect(flow.said == "The helper did not answer.")
@@ -270,14 +296,14 @@ import Testing
     }
 
     @Test func goingBackLeavesThePairingUnfinished() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         let left = line
         flow.cancel()
         #expect(flow.stage == .choosing)
         #expect(left.closed > 0)
         accept(left)
         #expect(flow.stage == .choosing)
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         accept()
         flow.cancel()
         flow.compared(same: true)
@@ -285,7 +311,7 @@ import Testing
     }
 
     @Test func aPairingOnItsWayIsNotFinishedWhileTheAppIsOutOfSight() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         let left = line
         flow.hidden()
         #expect(flow.stage == .choosing)
@@ -296,7 +322,7 @@ import Testing
 
     /// The Mac may be a walk away, and the device is dark on the way there.
     @Test func theNumberToCompareIsStillThereWhenTheAppIsBackInSight() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         accept()
         flow.hidden()
         #expect(flow.stage == .comparing(HandDevice.certificate.checkNumber))
@@ -314,9 +340,9 @@ import Testing
     }
 
     @Test func aSecondTryTakesThePlaceOfTheFirst() {
-        flow.pair(code: "123456", with: found)
+        type("123456", to: found)
         let first = line
-        flow.pair(code: "654321", with: found)
+        type("654321", to: found)
         #expect(first.closed > 0)
         accept(first)
         #expect(flow.stage == .working)

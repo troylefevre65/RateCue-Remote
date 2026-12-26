@@ -9,7 +9,6 @@ struct PairScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var code = ""
-    @State private var chosen: String?
     @State private var byHand = false
     @State private var host = ""
     @State private var port = "47826"
@@ -60,14 +59,14 @@ struct PairScreen: View {
             #endif
             Section {
                 ForEach(flow.helpers, id: \.name) { helper in
-                    Button { chosen = helper.name } label: {
+                    Button { flow.chosen = helper.name } label: {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(helper.name).foregroundColor(Look.text)
                                 Text(helper.host).font(.footnote).foregroundColor(Look.dim)
                             }
                             Spacer()
-                            if helper.name == picked?.name { Image(systemName: "checkmark").foregroundColor(Look.accent) }
+                            if helper.name == flow.picked?.name { Image(systemName: "checkmark").foregroundColor(Look.accent) }
                         }
                     }
                 }
@@ -86,16 +85,13 @@ struct PairScreen: View {
                 #endif
             }
             Section {
-                Button("Pair") { if byHand, !host.isEmpty { flow.pair(code: code, host: host, port: port) } else { flow.pair(code: code, with: picked) } }
+                Button("Pair") { if byHand, !host.isEmpty { flow.pair(code: code, host: host, port: port) } else { flow.pair(code: code) } }
                     .buttonStyle(RemoteButton(main: true))
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
         .remoteList()
     }
-
-    /// The helper that was chosen, or the one there is.
-    private var picked: Sighting? { flow.helpers.first { $0.name == chosen } ?? (flow.helpers.count == 1 ? flow.helpers[0] : nil) }
 
     @ViewBuilder private var scanning: some View {
         #if os(iOS)

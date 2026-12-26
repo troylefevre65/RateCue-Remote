@@ -282,9 +282,43 @@ import Testing
         let opened = line.opened
         session.tryNow()
         #expect(line.opened == opened + 1)
-        // And it does nothing while a try is already under way.
+        // And it begins no other while a try is already under way.
         session.tryNow()
         #expect(line.opened == opened + 1)
+    }
+
+    @Test func whatChangesDuringATryIsTriedAsSoonAsThatOneHasFailed() throws {
+        try connect()
+        for _ in 0..<5 {
+            line.hear(.closed(nil))
+            clock.pass(5_000)
+        }
+        // Bonjour shows the helper at another address while a try is under way at the old one.
+        let opened = line.opened
+        session.tryNow()
+        #expect(line.opened == opened)
+        line.hear(.closed("No route to host"))
+        clock.pass(1)
+        #expect(line.opened == opened + 1)
+        // Once for what has changed. After that the delay is what it was.
+        line.hear(.closed("No route to host"))
+        clock.pass(4_999)
+        #expect(line.opened == opened + 1)
+        clock.pass(1)
+        #expect(line.opened == opened + 2)
+    }
+
+    @Test func whatChangedDuringATryThatGotThroughHastensNothingLater() throws {
+        session.start(token: "token")
+        session.tryNow()
+        line.hear(.opened)
+        line.hear(.text(#"{"id":\#(line.lastID),"ok":true,"helper":"0.3.10","protocols":[0]}"#))
+        #expect(session.link.isConnected)
+        line.hear(.closed(nil))
+        clock.pass(499)
+        #expect(line.opened == 1)
+        clock.pass(1)
+        #expect(line.opened == 2)
     }
 
     // MARK: What is odd

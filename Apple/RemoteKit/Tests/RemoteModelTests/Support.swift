@@ -154,6 +154,9 @@ struct Playing {
     /// The helper's name for the track's picture.
     var picture: String? = "track-1"
     var favorite: Bool? = false
+    /// Where Music has the track, and how long it is, in seconds.
+    var position: Double?
+    var duration: Double?
     var player = "playing"
     var running = true
     var shuffle = false
@@ -178,6 +181,8 @@ struct Playing {
             var track: JSONObject = ["title": .text(title), "artist": .text(artist), "album": .text(album), "from": "catalog"]
             track["artwork"] = picture.map(JSON.text)
             track["favorite"] = favorite.map(JSON.flag)
+            track["position"] = position.map(JSON.number)
+            track["duration"] = duration.map(JSON.number)
             state["track"] = .object(track)
         }
         return state

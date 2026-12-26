@@ -140,10 +140,18 @@ enum Measure {
 /// The ground a list is on: the look's own, or that of the panel the library is on in an iPad's window.
 private struct ListGround: EnvironmentKey { static let defaultValue = Look.background }
 
+/// How high the bar with what plays is, which lies over the foot of a list.
+private struct FootRoom: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
 extension EnvironmentValues {
     var listGround: Color {
         get { self[ListGround.self] }
         set { self[ListGround.self] = newValue }
+    }
+
+    var footRoom: CGFloat {
+        get { self[FootRoom.self] }
+        set { self[FootRoom.self] = newValue }
     }
 }
 
@@ -169,6 +177,15 @@ extension View {
         #endif
     }
 
+    /// What a place of the library is called. On a television the bar at the top has the name already.
+    @ViewBuilder func placeTitle(_ title: String) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        navigationTitle(title)
+        #endif
+    }
+
     @ViewBuilder func smallTitle() -> some View {
         #if os(tvOS)
         self
@@ -189,18 +206,28 @@ extension View {
 
 private struct RemoteList: ViewModifier {
     @Environment(\.listGround) private var ground
+    @Environment(\.footRoom) private var foot
 
     func body(content: Content) -> some View {
         #if os(tvOS)
         content.listStyle(.grouped)
         #else
-        if #available(iOS 16, *) {
-            content.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately).background(ground.ignoresSafeArea())
-        } else {
-            content.listStyle(.plain).background(ground.ignoresSafeArea())
-        }
+        plain(content)
+            // The last line comes out from under the bar. What is said of the bar outside the navigation does not reach in here.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: foot) }
+            .background(ground.ignoresSafeArea())
         #endif
     }
+
+    #if os(iOS)
+    @ViewBuilder private func plain(_ content: Content) -> some View {
+        if #available(iOS 16, *) {
+            content.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
+        } else {
+            content.listStyle(.plain)
+        }
+    }
+    #endif
 }
 
 #if os(iOS)

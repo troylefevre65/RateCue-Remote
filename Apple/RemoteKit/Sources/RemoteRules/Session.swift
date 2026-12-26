@@ -107,6 +107,8 @@ public final class Session {
     /// In the order they were asked.
     private var waiting: [Waiting] = []
     private var retry: (any Pending)?
+    /// Something has changed since the try under way was begun, which may have been made at the wrong place.
+    private var changed = false
     private var helloTimeout: (any Pending)?
 
     public init(line: any Line, clock: any RunningClock, app: String, listener: any SessionListener) {
@@ -130,9 +132,15 @@ public final class Session {
         if end() { show(.idle) }
     }
 
-    /// Tries again now, when the session is waiting to. It is called when the network comes back.
+    /// Tries again now, when the session is waiting to. A try that is under way goes on, since it may be at
+    /// the right place, and when it fails the next comes at once. It is called when the network comes back,
+    /// and when a helper has appeared or has another address.
     public func tryNow() {
-        guard case let .looking(_, why) = link, let retry else { return }
+        guard case let .looking(_, why) = link else { return }
+        guard let retry else {
+            changed = true
+            return
+        }
         retry.cancel()
         self.retry = nil
         connect(why)
@@ -168,6 +176,7 @@ public final class Session {
         generation += 1
         let mine = generation
         open = false
+        changed = false
         show(.looking(failures: failures, why: why))
         guard mine == generation else { return }
         helloTimeout = clockwork.after(Self.helloWithin) { [weak self] in
@@ -242,10 +251,11 @@ public final class Session {
 
     /// The connection is gone, or was never made. Look for the helper again, a little later each time.
     private func lost(_ why: String?) {
+        let atOnce = changed && link.isLooking
         guard token != nil, end() else { return }
         failures += 1
         // The next try is there before anybody is told, so that one who then stops the session has stopped it.
-        retry = clockwork.after(Self.retryAfter[min(failures, Self.retryAfter.count) - 1]) { [weak self] in
+        retry = clockwork.after(atOnce ? 0 : Self.retryAfter[min(failures, Self.retryAfter.count) - 1]) { [weak self] in
             self?.retry = nil
             self?.connect(why)
         }

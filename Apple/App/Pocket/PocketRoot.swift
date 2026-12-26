@@ -29,7 +29,7 @@ struct RootView: View {
             ZStack(alignment: .topLeading) {
                 // Both are seen on the ground of Now Playing, which has the picture's color.
                 Group { if beside { Ground() } else { Look.background.ignoresSafeArea() } }
-                LibraryRoot(beside: beside, toPlaying: { turn(to: true) })
+                LibraryRoot(beside: beside, covered: !beside && playing, toPlaying: { turn(to: true) })
                     .environment(\.listGround, beside ? .clear : Look.background)
                     .background { if beside { Look.panel } }
                     .clipShape(Panel(cuts: beside))
@@ -116,6 +116,8 @@ struct RootView: View {
 struct LibraryRoot: View {
     /// True where Now Playing is beside this. The bar then says only what is becoming of a choice.
     let beside: Bool
+    /// Now Playing lies over this.
+    let covered: Bool
     let toPlaying: () -> Void
     @EnvironmentObject private var controller: Controller
     /// Another number has a shelf begin from its first screen.
@@ -140,12 +142,60 @@ struct LibraryRoot: View {
     }
 
     private func shelf(_ shelf: Controller.Shelf, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
-        NavigationView { content() }
-            .navigationViewStyle(.stack)
-            .safeAreaInset(edge: .bottom, spacing: 0) { PlayBar(beside: beside, toPlaying: toPlaying) }
+        OneShelf(bar: PlayBar(beside: beside, toPlaying: toPlaying), content: content)
+            .background(Unspoken(covered: covered))
             .tabItem { Label(title, systemImage: mark) }
             .tag(shelf)
     }
+
+    /// A shelf and what is opened from it, with the bar over their foot. Each list keeps the bar's room free under its last
+    /// line.
+    private struct OneShelf<Content: View>: View {
+        let bar: PlayBar
+        @ViewBuilder let content: () -> Content
+        @State private var high: CGFloat = 0
+
+        var body: some View {
+            NavigationView { content() }
+                .navigationViewStyle(.stack)
+                .environment(\.footRoom, high)
+                .overlay(alignment: .bottom) {
+                    bar.background(GeometryReader { Color.clear.preference(key: High.self, value: $0.size.height) })
+                }
+                .onPreferenceChange(High.self) { high = $0 }
+        }
+    }
+
+    private struct High: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
+}
+
+/// Keeps VoiceOver out of tabs that something else lies over. SwiftUI's own word for that does not reach into a `TabView`,
+/// so it is said to the view that holds them.
+private struct Unspoken: UIViewRepresentable {
+    let covered: Bool
+
+    final class Feeler: UIView {
+        var covered = false { didSet { tell() } }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            tell()
+        }
+
+        private func tell() {
+            var next: UIResponder? = self
+            while let one = next {
+                if let tabs = one as? UITabBarController { tabs.view.accessibilityElementsHidden = covered }
+                next = one.next
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Feeler { Feeler() }
+    func updateUIView(_ feeler: Feeler, context: Context) { feeler.covered = covered }
 }
 
 /// What plays, small, with play or pause and next. While something was chosen it says what becomes of it, and it says what

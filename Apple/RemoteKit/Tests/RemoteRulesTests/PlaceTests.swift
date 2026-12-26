@@ -134,6 +134,17 @@ import Testing
         #expect(anew(in: 1...15) == [8])
     }
 
+    @Test func theFirstHelperFoundIsNotTakenForAChoiceOnceThereIsAnother() {
+        let upstairs = Sighting(name: "Mac upstairs", host: "192.168.1.20", port: 47_826, id: "aaaaaaaaaaaaaaaa")
+        let downstairs = Sighting(name: "Mac downstairs", host: "192.168.1.30", port: 47_826, id: "bbbbbbbbbbbbbbbb")
+        #expect(Whereabouts.picked([], chosen: nil) == nil)
+        #expect(Whereabouts.picked([upstairs], chosen: nil) == upstairs, "The only one there is needs no choosing.")
+        #expect(Whereabouts.picked([downstairs, upstairs], chosen: nil) == nil)
+        #expect(Whereabouts.picked([downstairs, upstairs], chosen: "Mac downstairs") == downstairs)
+        // The one that was chosen is gone, and the code is not that of the one that is left.
+        #expect(Whereabouts.picked([upstairs], chosen: "Mac downstairs") == nil)
+    }
+
     @Test func anAddressOutsideTheHomeNetworkIsNeverTried() {
         let abroad = Whereabouts(helper: helper, host: "203.0.113.9", port: 47_826)
         #expect(abroad.places([]) == [])

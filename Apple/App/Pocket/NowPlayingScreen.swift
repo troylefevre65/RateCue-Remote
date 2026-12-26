@@ -228,11 +228,16 @@ struct Transport: View {
 /// Where the track is, and a way to another place in it. The time gone is at one end and the time left at the other.
 struct PositionBar: View {
     @EnvironmentObject private var controller: Controller
-    /// Where a finger has the bar. The helper is asked when it is lifted.
-    @State private var held: Double?
+    /// Where a finger has the bar. The helper is asked when it is lifted, and nothing is asked when the system takes the
+    /// gesture away.
+    @GestureState private var held: Double?
+    /// Where that finger came down, and the track that was on then, by the name of its picture.
+    @State private var taken: (at: CGPoint, track: String?)?
+
+    private var duration: Double? { controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil } }
 
     var body: some View {
-        let duration = controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil }
+        let duration = duration
         TimelineView(.animation(minimumInterval: 0.5, paused: !controller.isPlaying)) { _ in
             let at = held ?? controller.position
             VStack(spacing: 2) {
@@ -245,12 +250,13 @@ struct PositionBar: View {
                     .frame(height: 28)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 4)
+                        .updating($held) { drag, held, _ in held = place(drag, room.size.width) }
                         .onChanged { drag in
-                            if let duration, controller.canAct { held = min(max(Double(drag.location.x / room.size.width), 0), 1) * duration }
+                            if taken?.at != drag.startLocation { taken = (drag.startLocation, controller.state?.track?.artwork) }
                         }
-                        .onEnded { _ in
-                            if let held { controller.seek(to: held) }
-                            held = nil
+                        .onEnded { drag in
+                            if let taken, let place = place(drag, room.size.width) { controller.seek(to: place, in: taken.track) }
+                            taken = nil
                         })
                     .animation(.easeOut(duration: 0.15), value: held == nil)
                 }
@@ -267,10 +273,13 @@ struct PositionBar: View {
         .accessibilityElement()
         .accessibilityLabel("Position in the track")
         .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
-        .accessibilityAdjustableAction { direction in
-            guard controller.canAct, let at = controller.position else { return }
-            controller.seek(to: max(0, at + (direction == .increment ? 15 : -15)))
-        }
+        .accessibilityAdjustableAction { controller.move(by: $0 == .increment ? 15 : -15) }
+    }
+
+    /// The place in the track under the finger. Nil where Music cannot be told to go anywhere.
+    private func place(_ drag: DragGesture.Value, _ width: CGFloat) -> Double? {
+        guard let duration, controller.canAct, width > 0 else { return nil }
+        return min(max(Double(drag.location.x / width), 0), 1) * duration
     }
 }
 #endif
