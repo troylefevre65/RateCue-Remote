@@ -79,6 +79,10 @@ public final class HelperRuntime: RemoteBackend {
         /// it: such a track then has no picture. It may be the same object as `upNext`, since both
         /// are asked on one queue.
         public var playingPicture: (any PlayingPictureReading)?
+        /// What has Music go straight to a chosen track, by the same service. Nil for a helper with no
+        /// way to it: a track of an album is then skipped to, and a track further down a playlist
+        /// played by itself. It may be the same object as `upNext` too.
+        public var straight: (any LinedUpPlaying)?
         /// Makes what pairs the helper with Music, by which it becomes one of Music's remotes. Asked
         /// for it once, and what it made is opened each time. Nil for a helper with no way to it,
         /// which says so when asked.
@@ -296,7 +300,9 @@ public final class HelperRuntime: RemoteBackend {
         music = TimedMusic(parts.music, clock: Clocks.continuous) { [weak server] call in
             serverQueue.async { server?.log(call.line) }
         }
-        service = MusicService(music: music, pacing: parts.pacing)
+        var service = MusicService(music: music, pacing: parts.pacing)
+        if let straight = parts.straight { service.straight = OnItsQueue(way: straight, queue: upNextQueue) }
+        self.service = service
         server.backend = self
     }
 
@@ -1186,6 +1192,17 @@ public final class HelperRuntime: RemoteBackend {
 
     // MARK: Playing
 
+    /// What Music's own Remote service is asked in the middle of a play sequence, on the queue that
+    /// service is asked on. The sequence waits for the answer. Nothing on that queue waits for the
+    /// queue of a play sequence, so the two cannot come to wait for each other.
+    private struct OnItsQueue: LinedUpPlaying {
+        let way: any LinedUpPlaying
+        let queue: DispatchQueue
+
+        func canPlayFurtherOn() -> Bool { queue.sync { way.canPlayFurtherOn() } }
+        func play(furtherOnBy places: Int) throws -> Bool { try queue.sync { try way.play(furtherOnBy: places) } }
+    }
+
     private func play(_ reference: ItemReference, shuffle: Bool?, request: Int, client: Int, generation mine: Int) {
         let send: (String) -> Void = { text in self.serverQueue.async { self.server.send(text, to: client) } }
         let failed: (RemoteError) -> Void = { error in
@@ -1221,6 +1238,12 @@ public final class HelperRuntime: RemoteBackend {
                             }
                         }
                     )
+                    switch result.outcome.straight {
+                    case .stayed?: self.log("Music did not go straight to the track chosen, and stayed where it was. The track was started without that.")
+                    case .elsewhere?: self.log("Music was sent straight to the track chosen and went to another. The track was started without that.")
+                    case .reached? where result.outcome.straightSent > 1: self.log("Music went straight to the track chosen when it was told a second time.")
+                    case .reached?, nil: break
+                    }
                     if result.outcome.begunAgainForShuffle {
                         self.log("A playlist was begun twice: Music's shuffle was \(shuffle == true ? "off" : "on"), and Music said so only once it had begun.")
                     }

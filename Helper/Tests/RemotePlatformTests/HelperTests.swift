@@ -220,7 +220,7 @@ final class Rig {
     let stations: Stations
     /// Whether the check for updates is turned on at the Mac, kept as the Home switch is.
     let updatesSwitch = HomeSwitch()
-    let music = FakeMusic()
+    let music: FakeMusic
     let catalog = FakeCatalog()
     let musicQueue = DispatchQueue(label: "test.music")
     let serverQueue = DispatchQueue(label: "test.server")
@@ -237,7 +237,7 @@ final class Rig {
     }
 
     init(
-        handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
+        music: FakeMusic = FakeMusic(), handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil, pictureGoodFor: Double? = nil,
         pictureAfterFromTheCloud: Double? = nil, pictureQuietFor: Double = 0, pictureNotAskedAgainFor: Double? = nil,
@@ -247,8 +247,9 @@ final class Rig {
         covers: (any CoverFetching)? = nil,
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
         updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
-        musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil
+        straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil
     ) throws {
+        self.music = music
         self.stations = Stations(stations)
         let fake = FakeMusic.Album(title: "Time Out", tracks: FakeCatalog.album.tracks.map(\.title))
         music.albums = [MusicLink.album(193085545)!.text: fake, MusicLink.album(193085545, track: 3)!.text: fake]
@@ -267,7 +268,6 @@ final class Rig {
             )
         ]
         server = RemoteServer(identity: Self.identity, gatekeeper: Gatekeeper(localToken: Self.token, handsets: handsets), queue: serverQueue)
-        let music = self.music
         var parts = HelperRuntime.Parts(
             music: music, pacing: music, rateCue: { nil }, catalog: catalog,
             artwork: { try music.artwork(ofTrack: $0) }
@@ -295,6 +295,7 @@ final class Rig {
         parts.covers = covers
         parts.upNext = upNext
         parts.playingPicture = playingPicture
+        parts.straight = straight
         parts.musicPairing = musicPairing
         if let musicPairingOpenFor { parts.musicPairingOpenFor = musicPairingOpenFor }
         if let musicLetsInWithin { parts.musicLetsInWithin = musicLetsInWithin }
@@ -661,6 +662,61 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(picture["mime"] as? String == "image/jpeg")
         #expect(Data(base64Encoded: picture["data"] as? String ?? "")?.starts(with: [0xFF, 0xD8]) == true)
         #expect(code { try client.request(["type": "artwork", "ref": "track-0"]) } == "badRequest")
+    }
+
+    @Test func aChosenTrackIsGoneStraightToWhereThereIsAWay() throws {
+        let music = FakeMusic()
+        let rig = try Rig(music: music, straight: music)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        let client = try rig.client()
+        defer { client.close() }
+        // A track of an album, with no word of skipping to it.
+        let third: [String: Any] = ["source": "catalog", "albumId": 193085545, "trackId": 3]
+        #expect(try play(third, on: client).map { $0["stage"] as? String } == ["opening", "starting", "playing"])
+        #expect(rig.sent == ["open music://music.apple.com/us/album/193085545?i=3", "stop", "play", "further on by 2"])
+
+        // A track further down a playlist, which goes on after it.
+        rig.musicQueue.sync {
+            music.playlistContents["00000000000000AB"]?.append(LibraryEntry(persistentID: "00000000000000A5", title: "Flamenco Sketches"))
+        }
+        let second: [String: Any] = [
+            "source": "playlistTrack", "playlistId": "00000000000000AB", "libraryId": "D1713CFD2CF13A31", "index": 2
+        ]
+        #expect(try play(second, on: client).map { $0["stage"] as? String } == ["starting", "playing"])
+        #expect(rig.sent.suffix(3) == ["stop", "play playlist 00000000000000AB", "further on by 1"])
+        try client.request(["type": "transport", "action": "next"])
+        #expect(rig.musicQueue.sync { () -> String? in
+            music.sleep(1)
+            return try? music.nowPlaying().track?.title
+        } == "Flamenco Sketches")
+        // Nothing of it is in the log while all goes well.
+        #expect(!rig.serverQueue.sync { written }.contains { $0.contains("straight") })
+    }
+
+    @Test func theLogSaysWhereMusicDidNotGoStraightToTheTrack() throws {
+        let music = FakeMusic()
+        let rig = try Rig(music: music, straight: music)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { written.append($0) } }
+        let client = try rig.client()
+        defer { client.close() }
+        let third: [String: Any] = ["source": "catalog", "albumId": 193085545, "trackId": 3]
+        for change in [{ music.goesFurtherOnOnceHeard = true }, { music.goesFurtherOn = false }, { music.goesTooFarBy = -1 }] {
+            rig.musicQueue.sync {
+                (music.goesFurtherOnOnceHeard, music.goesFurtherOn, music.goesTooFarBy) = (false, true, 0)
+                change()
+            }
+            #expect(try play(third, on: client).last?["stage"] as? String == "playing")
+            #expect(rig.musicQueue.sync { try? music.nowPlaying().track?.title } == "Take Five")
+        }
+        #expect(rig.serverQueue.sync { written }.filter { $0.contains("straight") } == [
+            "Music went straight to the track chosen when it was told a second time.",
+            "Music did not go straight to the track chosen, and stayed where it was. The track was started without that.",
+            "Music was sent straight to the track chosen and went to another. The track was started without that."
+        ])
     }
 
     // MARK: The picture

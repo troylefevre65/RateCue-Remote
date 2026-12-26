@@ -282,6 +282,57 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(throws: UpNextFailure.musicNotOpen) { try ends.service.playingPicture(of: playing()) }
     }
 
+    @Test func aTrackFurtherOnIsAskedForByHowManyPlacesOnItIs() throws {
+        let ends = Ends()
+        ends.music.set {
+            $0.tracks += [(1, "So What", "Miles Davis", "Kind of Blue"), (2, "Naima", "John Coltrane", "Giant Steps"), (3, "Spain", "Chick Corea", "Light as a Feather")]
+        }
+        #expect(ends.service.canPlayFurtherOn())
+        #expect(try ends.service.play(furtherOnBy: 2))
+        #expect(ends.music.paths == [
+            "/server-info", "/login?pairing-guid=0x00000000DECAFBAD", "/ctrl-int/1/playstatusupdate?revision-number=0&session-id=1000",
+            "/ctrl-int/1/playqueue-edit?command=playnow&index=2&session-id=1000"
+        ])
+        #expect(try ends.service.playingPicture(of: playing("Naima", on: "Giant Steps")) == .none)
+        // A session that ended is opened again, and Music is told once in the new one.
+        ends.music.endSessions()
+        #expect(try ends.service.play(furtherOnBy: 1))
+        #expect(ends.music.paths.suffix(3) == [
+            "/ctrl-int/1/playqueue-edit?command=playnow&index=1&session-id=1000", "/login?pairing-guid=0x00000000DECAFBAD",
+            "/ctrl-int/1/playqueue-edit?command=playnow&index=1&session-id=1001"
+        ])
+        #expect(try ends.service.playingPicture(of: playing("Spain", on: "Light as a Feather")) == .none)
+    }
+
+    @Test func aServiceThatDoesNotGoOnAndOneThatDoesNotSayAreToldApart() throws {
+        let ends = Ends()
+        // It says that it does not do it, and nothing has changed.
+        for status in [400, 404, 500] {
+            ends.music.set { $0.refusesToGoOnWith = status }
+            #expect(try !ends.service.play(furtherOnBy: 1))
+        }
+        ends.music.set { $0.refusesToGoOnWith = nil }
+        // It says nothing, and may have done it.
+        ends.silent = true
+        #expect(throws: UpNextFailure.noAnswer("Music's Remote service did not answer")) { try ends.service.play(furtherOnBy: 1) }
+        #expect(!ends.service.canPlayFurtherOn())
+        ends.silent = false
+        #expect(ends.service.canPlayFurtherOn())
+        // It answers and does not say what it plays, does not know the helper, or is not there.
+        ends.music.set { $0.playsAnswersWith = (500, Data()) }
+        #expect(!ends.service.canPlayFurtherOn())
+        ends.music.set {
+            $0.playsAnswersWith = nil
+            $0.knows = []
+        }
+        ends.music.endSessions()
+        #expect(!ends.service.canPlayFurtherOn())
+        #expect(throws: UpNextFailure.notPaired) { try ends.service.play(furtherOnBy: 1) }
+        ends.process = nil
+        #expect(!ends.service.canPlayFurtherOn())
+        #expect(throws: UpNextFailure.musicNotOpen) { try ends.service.play(furtherOnBy: 1) }
+    }
+
     @Test func theKeyIsSixteenDigitsAndIsKeptWhereOnlyThisAccountReadsIt() throws {
         #expect(MusicRemoteKey(pairingGuid: "00000000decafbad")?.pairingGuid == "00000000DECAFBAD")
         for text in ["", "0000000000000000", "0x000000DECAFBAD", "00000000DECAFBA", "00000000DECAFBAD0", "00000000DECAFBAG"] {
@@ -633,6 +684,54 @@ final class FakeUpNext: UpNextReading, @unchecked Sendable {
     }
 }
 
+/// Music's Remote service as a helper has it for the list and for going straight to a track, in one
+/// object that is to be asked for one thing at a time. The list takes it a while.
+final class OneAtATime: UpNextReading, LinedUpPlaying, @unchecked Sendable {
+    private let music: FakeMusic
+    private let lock = NSLock()
+    private var inside = 0
+    private var together = false
+
+    init(_ music: FakeMusic) { self.music = music }
+
+    /// Whether it is being asked for something now.
+    var isBusy: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return inside > 0
+    }
+
+    /// Whether it was ever asked for a second thing before it was done with the first.
+    var wasAskedForTwoAtOnce: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return together
+    }
+
+    private func alone<Value>(_ body: () throws -> Value) rethrows -> Value {
+        lock.lock()
+        inside += 1
+        if inside > 1 { together = true }
+        lock.unlock()
+        defer {
+            lock.lock()
+            inside -= 1
+            lock.unlock()
+        }
+        return try body()
+    }
+
+    func upNext() throws -> UpNext {
+        alone {
+            Thread.sleep(forTimeInterval: 0.4)
+            return UpNext(lines: [UpNext.Line(title: "Take Five")])
+        }
+    }
+
+    func canPlayFurtherOn() -> Bool { alone { music.canPlayFurtherOn() } }
+    func play(furtherOnBy places: Int) throws -> Bool { try alone { try music.play(furtherOnBy: places) } }
+}
+
 /// A stand-in for what pairs the helper with Music, which announces nothing. A test types its
 /// passcode, which is the next number each time it is opened.
 final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
@@ -740,6 +839,33 @@ final class FakeMusicPairing: MusicPairing, @unchecked Sendable {
         #expect(titles(try list(client)) == ["Take Five"])
         #expect(ProcessInfo.processInfo.systemUptime - began < 0.5)
         done.wait()
+    }
+
+    @Test func aTrackIsGoneStraightToOnlyOnceTheListIsRead() throws {
+        let music = FakeMusic()
+        let service = OneAtATime(music)
+        let rig = try Rig(music: music, upNext: service, straight: service)
+        defer { rig.stop() }
+        let one = try rig.client()
+        defer { one.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        let listed = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            _ = try? one.request(["type": "upNext"])
+            listed.signal()
+        }
+        let until = Date().addingTimeInterval(5)
+        while !service.isBusy, Date() < until { usleep(2_000) }
+        #expect(service.isBusy)
+        var stages: [String] = []
+        let keep: ([String: Any]) -> Void = { if $0["type"] as? String == "play" { stages.append($0["stage"] as? String ?? "") } }
+        try other.request(["type": "play", "item": ["source": "catalog", "albumId": 193085545, "trackId": 3]], onEvent: keep)
+        while stages.last != "playing", stages.last != "failed", let event = other.nextEvent(timeout: 10) { keep(event) }
+        #expect(stages == ["opening", "starting", "playing"])
+        #expect(listed.wait(timeout: .now() + 5) == .success)
+        #expect(!service.wasAskedForTwoAtOnce)
+        #expect(rig.sent.last == "further on by 2")
     }
 
     @Test func aHelperThatCannotSayRefusesInWordsAndTheLogHasEachReasonOnce() throws {
