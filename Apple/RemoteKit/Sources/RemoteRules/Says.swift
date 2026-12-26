@@ -258,6 +258,15 @@ public enum Says {
     public static let artistOlderHelper = "The helper on the Mac does not list an artist's albums yet. With a newer helper they are here."
     public static let noAlbumsBy = "Apple Music lists no albums for this artist."
 
+    /// Said after the last track of an album of Apple Music, where not all of its songs came. Apple's search
+    /// service gives 200 of an album at most and says nothing of the rest. One of fewer comes whole, though
+    /// its line may count a few more, since that counts music videos and booklets too: so nothing is said of
+    /// it, unless nothing came at all. Nil too where nothing says how many there are.
+    public static func cameShort(_ came: Int, counted: Int?) -> String? {
+        guard let counted, came < counted, came == 0 || counted > 200 else { return nil }
+        return "Apple Music lists \(came == 0 ? "none" : "\(came)") of this album's \(tracks(counted))."
+    }
+
     /// Why an artist's albums did not come.
     public static func unlistedArtist(_ error: RemoteError) -> String { error.isUnknownRequest ? artistOlderHelper : refused(error, again: askingAgain) }
 

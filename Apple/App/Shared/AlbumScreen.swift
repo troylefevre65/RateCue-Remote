@@ -58,6 +58,10 @@ struct AlbumScreen: View {
                     if listing.discs { Heading(title: "Disc \(disc.number)").besideTheLines() }
                     ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in SongRow(entry: track, albumBy: artist) }.lines()
                 }
+                // Here is where the listener looks for the ones that are missing.
+                if let short = Says.cameShort(listing.tracks.count, counted: entry.trackCount) {
+                    Text(short).font(.footnote).foregroundColor(Look.dim).padding(.vertical, 6).besideTheLines()
+                }
             }
             if !artist.isEmpty {
                 // An album names its artist and gives no reference for one. The artist is searched for by name.

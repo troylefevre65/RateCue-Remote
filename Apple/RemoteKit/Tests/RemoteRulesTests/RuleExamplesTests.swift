@@ -166,6 +166,7 @@ import Testing
             "goesPast": { words(Says.goesPast(try entry($0))) },
             "listed": { words(Says.listed(try list($0), try whole($0, "count"))) },
             "nothingListed": { words(Says.nothingListed(try list($0), narrowed: try flag($0, "narrowed"))) },
+            "cameShort": { words(Says.cameShort(try whole($0, "came"), counted: $0.whole("counted"))) },
             "added": { words(Says.added(to: try entry($0, "playlist"), andLibrary: try flag($0, "toLibrary"))) },
             "underHome": { words(Says.under(try #require($0.part("line").flatMap(HomeLine.init)))) }
         ]
