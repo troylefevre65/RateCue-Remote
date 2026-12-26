@@ -90,7 +90,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the early morning of Dec 26, 2026.
 
-- **The tests pass,** 629 of them.
+- **The tests pass,** 630 of them.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
@@ -98,6 +98,10 @@ As of the early morning of Dec 26, 2026.
   - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
   - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
   - Where the app may not use the local network, the words for it were cut off. Now they fit, with the largest letters too, and lead to Settings.
+- **Two faults were found as the PC's list of the Android app was gone through,** and are mended. Seen on an iPhone and an iPad mini:
+  - A word was added to a search, and the new results began in the middle, where the list had been left. Now they begin at their top, also where an album lay over the list meanwhile.
+  - A tap on a name in the search field marked it as a wrong word and offered others, and the next letter took the place of all of it. Now the letter goes where the tap was.
+- **What the app asks stays open when an iPhone is turned:** the volume, which playlist, and forgetting the helper. How to play a song is asked by iOS's own menu, which the system closes then, as it does in any app.
 - **What VoiceOver goes through** was written down by a build made for that alone, screen by screen on an iPhone and an iPad mini: every line with its name, from the top to the foot, and nothing of the screen that lies behind. VoiceOver itself does not run in a simulator.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
@@ -106,6 +110,6 @@ As of the early morning of Dec 26, 2026.
 - **With the largest letters the device offers,** the names are whole and every control is on the screen: on an iPhone, an iPhone SE and an iPad mini, held upright and sideways, with a warning on show, with Up Next and with the star. Before Dec 26 "Play" was broken inside the word, a name in a list had room for four letters, and with Up Next open the pause button lay below the edge. What is said of the track can be moved where there is no room for it, and it fades out over the controls. The Apple TV has no such sizes.
 - **On an iPhone held sideways** the controls stay where they are when a warning comes. Before Dec 26 pause moved down by 34 points, and "Up Next" to the edge of the screen.
 - **A phone that folds,** the iPhone Duo: what is open stays open when it is opened out and closed. That was seen for pairing, Now Playing, the start page, the playlists, a playlist's tracks, Up Next, the star and Settings. Opened out and held sideways it has the library and Now Playing side by side.
-- **With the released helper 0.3.10 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
+- **With the released helpers 0.3.10 and 0.3.11 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
 - **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to: what it says by itself, such as what became of a choice, is not seen in any way. An iPad's camera beside another app, which has words of its own.
