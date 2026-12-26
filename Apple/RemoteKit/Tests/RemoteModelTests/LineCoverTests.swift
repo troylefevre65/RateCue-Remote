@@ -157,13 +157,17 @@ import Testing
         #expect(await soon { !asked.isEmpty })
         remote.refuse("artwork", "artworkUnavailable", "There is no picture by that name.")
         #expect(remote.controller.said == nil)
+        #expect(place.isWithout, "Nobody is to wait for it.")
         covers.show("cover-1", in: next)
+        #expect(next.isWithout)
         try await lookedFor()
         #expect(asked.isEmpty)
         remote.reconnect(.nothing)
         #expect(await soon { asked == ["cover-1"] })
         await give("cover-1")
         #expect(await soon { place.image != nil && next.image != nil })
+        covers.show("cover-2", in: place)
+        #expect(!place.isWithout, "Another line's cover is still to come.")
     }
 
     @Test func whatIsNoPictureIsNotAskedForTwice() async throws {
@@ -177,7 +181,7 @@ import Testing
         covers.show("cover-1", in: place)
         try await lookedFor()
         #expect(asked.isEmpty)
-        #expect(place.image == nil)
+        #expect(place.image == nil && place.isWithout)
     }
 
     @Test func aCoverThatGotNoAnswerIsAskedForWhenItIsShownAgainAndNotByTheClock() async {
@@ -187,6 +191,7 @@ import Testing
         #expect(await soon { asked == ["cover-1"] })
         remote.pass(60_000)
         #expect(asked == ["cover-1"], "A helper that does not answer is not asked over and over.")
+        #expect(!place.isWithout, "No answer is not a no.")
         remote.passOver()
         covers.show("cover-1", in: place)
         #expect(await soon { asked == ["cover-1"] })

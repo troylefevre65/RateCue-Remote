@@ -2,8 +2,8 @@
 import RemoteModel
 import SwiftUI
 
-/// The cover of a list's line, by the name the helper gave it. Where the helper has no picture for it, a plain
-/// square is in its place.
+/// The cover of a list's line, by the name the helper gave it. Its place is plain until it comes. Where there is none to
+/// come it has a note, as Now Playing has for a track with no picture, so that nobody waits for it.
 struct CoverView: View {
     let name: String?
     var side = Measure.cover
@@ -13,10 +13,10 @@ struct CoverView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: side / 12, style: .continuous).fill(Look.dim.opacity(0.18))
+            CoverPlace(side: side)
             if let image = slot.image {
                 Image(decorative: image, scale: scale).resizable().scaledToFill()
-            } else {
+            } else if name == nil || slot.isWithout {
                 Image(systemName: "music.note").font(.system(size: side * 0.36)).foregroundColor(Look.dim.opacity(0.5))
             }
         }
@@ -35,4 +35,11 @@ struct CoverView: View {
         let drawn = Int(side * scale)
         controller.covers.show(name, size: side <= Measure.cover ? Wire.lineArtwork : Wire.artworkSize(drawn: drawn), in: slot)
     }
+}
+
+/// The plain square a cover comes into.
+struct CoverPlace: View {
+    var side = Measure.cover
+
+    var body: some View { RoundedRectangle(cornerRadius: side / 12, style: .continuous).fill(Look.dim.opacity(0.18)).frame(width: side, height: side) }
 }

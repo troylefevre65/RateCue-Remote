@@ -189,7 +189,7 @@ struct ListScreen: View {
                 }
             } else {
                 HStack(spacing: 12) {
-                    if covers { CoverView(name: nil) }
+                    if covers { CoverPlace() }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\u{2026}").foregroundColor(Look.dim)
                         Text(" ").font(.subheadline)

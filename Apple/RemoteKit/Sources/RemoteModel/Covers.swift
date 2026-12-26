@@ -17,6 +17,9 @@ public final class Covers {
     /// The place of one cover on the screen: what a line watches.
     public final class Slot: ObservableObject {
         @Published public fileprivate(set) var image: CGImage?
+        /// The helper has said that it has no picture by this name, so that nobody waits for one. It is asked again on the
+        /// next connection.
+        @Published public fileprivate(set) var isWithout = false
         fileprivate var of: CoverWatch.Of?
 
         public init() {}
@@ -93,6 +96,7 @@ public final class Covers {
         if of == slot.of, of == nil || slot.image != nil { return }
         if let before = slot.of, before != of { leave(before, slot) }
         slot.of = of
+        slot.isWithout = of.map(without.contains) ?? false
         guard let of else {
             slot.image = nil
             return
@@ -166,10 +170,10 @@ public final class Covers {
                     if picture != nil, let file { Self.keep(data, file) }
                     DispatchQueue.main.async {
                         self?.busy.remove(of)
-                        if let picture { self?.arrived(of, picture.image) } else { self?.without.insert(of) }
+                        if let picture { self?.arrived(of, picture.image) } else { self?.none(of) }
                     }
                 }
-            case .none: without.insert(of)
+            case .none: none(of)
             case .lost: break
             }
         }
@@ -178,6 +182,12 @@ public final class Covers {
     private func arrived(_ of: CoverWatch.Of, _ image: CGImage) {
         memory.setObject(Cached(image), forKey: key(of), cost: image.bytesPerRow * image.height)
         for held in waiting.removeValue(forKey: of) ?? [] where held.slot?.of == of { held.slot?.image = image }
+    }
+
+    /// There is no picture by this name. The places that wait for it say so, and go on waiting, since `anew` asks again.
+    private func none(_ of: CoverWatch.Of) {
+        without.insert(of)
+        for held in waiting[of] ?? [] where held.slot?.of == of { held.slot?.isWithout = true }
     }
 
     private static func keep(_ data: Data, _ file: URL) {
