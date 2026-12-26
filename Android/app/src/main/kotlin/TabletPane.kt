@@ -89,7 +89,7 @@ class TabletPane(
 
         ahead = saved?.getBoolean(AHEAD) == true
         // What was open before the window was made again is open still.
-        put(library())
+        put(library(saved?.getBundle(TRAIL + 0)))
         var depth = 0
         while (controller.part(depth) != null) {
             put(list(depth))
@@ -108,7 +108,7 @@ class TabletPane(
     private fun views(layout: Int, into: ViewGroup, room: Arrangement.Room): View =
         LayoutInflater.from(activity.roomed(room)).inflate(layout, into, false)
 
-    private fun library() = LibraryPane(activity, views(R.layout.library, librarySide, arrangement.library), this, beside)
+    private fun library(saved: Bundle?) = LibraryPane(activity, views(R.layout.library, librarySide, arrangement.library), this, beside, saved)
 
     private fun list(depth: Int) = BrowsePane(activity, views(R.layout.browse, librarySide, arrangement.library), this, depth, beside)
 

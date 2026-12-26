@@ -93,6 +93,12 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     /** Keeps what is the pane's own, for when it is made again. What its views keep of themselves is not among it. */
     open fun save(state: Bundle) = Unit
 
+    /**
+     * Has Android put back into the pane's views what was in them when the screen was last left,
+     * which `views` does. For a view it is as if the listener had typed or chosen it just now.
+     */
+    open fun putBack(views: () -> Unit) = views()
+
     protected fun <T : View> findViewById(id: Int): T = root.findViewById(id)
 
     protected fun color(attribute: Int): Int = context.color(attribute)

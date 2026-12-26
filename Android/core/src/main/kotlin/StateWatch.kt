@@ -39,8 +39,9 @@ class StateWatch(private val timer: Timer, private val show: (RemoteState?) -> U
     companion object {
         /**
          * How long the state before stays on show, in milliseconds. The helper looks again within a
-         * second at a Music that left it without an answer, and only at the fifth second at one
-         * that answered with an error, where no command brings a look before that.
+         * second at a Music that left it without an answer. One up to 0.3.11 looks again only at
+         * the fifth second at a Music that answered with an error, where no command brings a look
+         * before that.
          */
         const val WAITS = 6_000L
 
