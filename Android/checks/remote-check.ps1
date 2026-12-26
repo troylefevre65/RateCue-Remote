@@ -124,10 +124,14 @@ function Wait-Log([string]$since, [string]$pattern, [double]$seconds) {
 
 $script:mine = -1
 
+# An older Android says it once. A newer one says it for each group of screens, and in other letters.
 function Get-Touch {
-    $line = (Sh "dumpsys power | grep mLastUserActivityTime=") -join ""
-    if ($line -match "mLastUserActivityTime=(\d+) \((\d+) ms ago\)") { [pscustomobject]@{ At = [long]$Matches[1]; Ago = [long]$Matches[2] } }
-    else { throw "The device did not say when it was last touched." }
+    $last = $null
+    foreach ($line in @(Sh "dumpsys power | grep -i lastUserActivityTime=")) {
+        if ($line -match "(?i)lastUserActivityTime=(\d+) \((\d+) ms ago\)" -and (-not $last -or [long]$Matches[1] -gt $last.At)) { $last = [pscustomobject]@{ At = [long]$Matches[1]; Ago = [long]$Matches[2] } }
+    }
+    if (-not $last) { throw "The device did not say when it was last touched." }
+    $last
 }
 
 function Set-Mine { Start-Sleep -Milliseconds 300; $script:mine = (Get-Touch).At }
@@ -149,14 +153,15 @@ function Test-Finger {
 }
 
 function Get-Front {
-    $front = (Sh "dumpsys window windows | grep mCurrentFocus") -join ""
+    # An older Android says it among the windows, and a newer one among the displays.
+    $front = (Sh "(dumpsys window windows; dumpsys window displays) | grep mCurrentFocus") -join ""
     if ($front -match "$([regex]::Escape($app))/$([regex]::Escape($app))\.(\w+)") { $Matches[1] }
 }
 
 function Test-Open {
     $power = (Sh "dumpsys power | grep mWakefulness=") -join ""
-    $guard = (Sh "dumpsys window policy | grep isStatusBarKeyguard") -join ""
-    ($power -match "mWakefulness=Awake") -and ($guard -notmatch "isStatusBarKeyguard=true")
+    $guard = (Sh "dumpsys window policy | grep -E 'isStatusBarKeyguard=|^ *showing='") -join " "
+    ($power -match "mWakefulness=Awake") -and ($guard -notmatch "(isStatusBarKeyguard|\bshowing)=true")
 }
 
 # Stops the run rather than send a tap while somebody else has the device, or to the wrong screen.
@@ -243,7 +248,7 @@ function Send-Tap($box, [string]$front, [double]$wait = 2) {
 }
 
 function Get-Stack {
-    @(Sh "dumpsys activity activities | grep 'Hist #' | grep $app" | ForEach-Object { if ($_ -match "$app/\.(\w+)") { $Matches[1] } })
+    @(Sh "dumpsys activity activities | grep -E 'Hist +#' | grep $app" | ForEach-Object { if ($_ -match "$app/\.(\w+)") { $Matches[1] } })
 }
 
 function Send-Back([double]$wait = 1.5) {
