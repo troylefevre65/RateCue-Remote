@@ -134,7 +134,7 @@
             android:layout_marginTop="6dp">
 
             <!-- The keyboard's own key sends the search, and the field stays in sight with the phone on its side. -->
-            <EditText
+            <org.ratecue.remote.NameField
                 android:id="@+id/search"
                 style="@style/Remote.Field"
                 android:layout_width="match_parent"

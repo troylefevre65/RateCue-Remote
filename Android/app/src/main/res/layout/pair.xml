@@ -72,7 +72,7 @@
                         android:labelFor="@+id/name"
                         android:text="@string/pair_name_label" />
 
-                    <EditText
+                    <org.ratecue.remote.NameField
                         android:id="@+id/name"
                         style="@style/Remote.Field"
                         android:layout_width="match_parent"
