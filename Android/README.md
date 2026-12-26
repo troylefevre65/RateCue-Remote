@@ -373,9 +373,11 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - **It would not have started on a newer phone or tablet.** From Android 11 on, a device as it is sold lists the last touches with no word of whose each was, by Android's own source, and the script took each for a finger, its own taps too. It now goes by which came first. On the emulators, which say more, that was tried with lists made up for it, and it has not been seen on such a device.
 - **`-Only` with several names ran nothing.** From any shell they came as one name.
 
+Since that afternoon both know a keyboard that is a small bar. Google's makes itself one once keys come that no finger tapped on it, as from a tablet's own keyboard and as the scripts type. It takes no room from the app then and leaves Back to it, so the Back that was to put the keyboard away led out of the library, and the second script stopped there.
+
 ## What was seen working, and what was not
 
-[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the morning of Dec 26, 2026.
+[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the afternoon of Dec 26, 2026.
 
 **On the owner's phone,** with Android 7.0, against the real helper on the Hi-Fi Mac:
 
@@ -388,7 +390,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - The star, set for a track of Apple Music.
 - The helper found again by itself, after the connection was lost for five seconds, and in less than five seconds after the phone was woken from sleep.
 
-**On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11, 14 and 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
+**On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
 450 tests pass: 366 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
