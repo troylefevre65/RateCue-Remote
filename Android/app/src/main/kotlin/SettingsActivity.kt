@@ -3,7 +3,9 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -33,8 +35,15 @@ class SettingsActivity : Activity(), Controller.Watcher {
     private lateinit var rows: LinearLayout
     private lateinit var pair: Button
     private lateinit var forget: Button
+    private lateinit var updatePage: Button
     private lateinit var updatesNow: Button
     private var shown: List<Pair<String?, String>>? = null
+
+    /** The page of a newer app, while one is released. */
+    private var newerApp: String? = null
+
+    /** That page's address, once a tap has found nothing on this device that opens it. */
+    private var notOpened: String? = null
     private val question = Question(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +54,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
         rows = findViewById(R.id.rows)
         pair = findViewById(R.id.pair)
         forget = findViewById(R.id.forget)
+        updatePage = findViewById(R.id.update_page)
+        updatePage.setOnClickListener { newerApp?.let(::browse) }
         updatesNow = findViewById(R.id.updates_now)
         // The helper looks at the releases again, where it has not just done so. Nothing is fetched or installed.
         updatesNow.setOnClickListener { controller.wantReleases(fresh = true) }
@@ -67,6 +78,17 @@ class SettingsActivity : Activity(), Controller.Watcher {
         }
         pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
         forget.setOnClickListener { offerToForget() }
+    }
+
+    /** Opens a page in the device's own browser. This app goes on reaching nothing but the helper. */
+    private fun browse(page: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            // An old device kept as a remote may have no browser left. The address is said, to be opened elsewhere.
+            notOpened = page
+            changed()
+        }
     }
 
     private fun offerToForget() {
@@ -183,13 +205,16 @@ class SettingsActivity : Activity(), Controller.Watcher {
         // What is released, as the helper found it. A release that is out is no fault, and each line here is a plain one.
         // A helper built before the check has no such lines, and no row that looks now.
         val asksReleases = paired != null && connection is Link.Connected && !controller.releasesUnknown
+        // A build whose files were changed since its commit is not that commit's build, and is held against none.
+        val builtFrom = if (BuildConfig.COMMIT_CHANGED) "" else BuildConfig.COMMIT
+        newerApp = if (asksReleases) controller.releases?.newerAppPage(BuildConfig.VERSION_NAME, builtFrom) else null
         if (asksReleases) {
             val releases = controller.releases
             val told = ArrayList<Pair<String?, String>>()
             if (releases != null) {
                 told.add(getString(R.string.row_update_helper) to Says.helperRelease(releases))
-                // A build whose files were changed since its commit is not that commit's build, and is held against none.
-                told.add(getString(R.string.row_update_app) to Says.appRelease(releases, BuildConfig.VERSION_NAME, if (BuildConfig.COMMIT_CHANGED) "" else BuildConfig.COMMIT))
+                told.add(getString(R.string.row_update_app) to Says.appRelease(releases, BuildConfig.VERSION_NAME, builtFrom))
+                newerApp?.takeIf { it == notOpened }?.let { told.add(getString(R.string.row_update_page) to getString(R.string.update_page_not_opened, it)) }
                 lookedAt(releases.lookedAt)?.let { told.add(getString(R.string.row_update_looked) to it) }
             }
             // Why there is nothing to say, in the helper's words, or that the helper is being asked.
@@ -201,6 +226,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
                 lines.addAll(told)
             }
         }
+        updatePage.visibility = if (newerApp != null) View.VISIBLE else View.GONE
         updatesNow.visibility = if (asksReleases) View.VISIBLE else View.GONE
         updatesNow.isEnabled = !controller.releasesAsking
         updatesNow.alpha = if (controller.releasesAsking) 0.5f else 1f

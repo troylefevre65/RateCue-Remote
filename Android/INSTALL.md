@@ -22,6 +22,8 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 
+A phone with Android 7.0 or older may show the page and refuse the file. [If the file does not come](#if-the-file-does-not-come) has what helps.
+
 That address leaves out the releases whose names begin "Helper", which are for the Mac. [The whole list](https://github.com/troylefevre65/RateCue-Remote/releases) has them too, and a Helper release may well stand first there.
 
 ## 2. Install it
@@ -76,7 +78,16 @@ The list then comes by itself. If Music has quit all the same, open it again: it
 
 The app fetches nothing and installs nothing by itself. Its Settings has a group, **Updates**, which says whether a newer app or a newer helper is released, and **Look for updates now** asks the Mac to look again.
 
-To update, download the newer file and install it as above. Android asks whether to update the app that is there, and Play Protect may ask about its scan again. There is no leave to give where it was left on, and the pairing is kept.
+To update, download the newer file and install it as above. An app later than 0.2.3 has **Open the newer app's page** in that group while there is a newer one, which opens the page with the file in the phone's browser. Android asks whether to update the app that is there, and Play Protect may ask about its scan again. There is no leave to give where it was left on, and the pairing is kept.
+
+## If the file does not come
+
+On a phone with Android 7.0 or older, the browser may say that there are problems with the site's security certificate, or that the connection is not private, as the file is tapped. The page with the releases opens all the same. GitHub keeps the files at another place, whose certificate is of Let's Encrypt's, and Android knows that authority [since 7.1.1](https://letsencrypt.org/docs/certificate-compatibility/). Do not go on past the warning. A browser that brings its own list of authorities gets the file:
+
+- **Firefox,** which Let's Encrypt [recommends](https://letsencrypt.org/2023/07/10/cross-sign-expiration.html) for such phones. If its **Open** does nothing when the file is there, open the file in the phone's own **Downloads** app.
+- **Chrome, from version 115 on,** which is [when it took up its own list](https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/faq.md). Where the Play Store has no such update for the phone, use Firefox.
+
+Or download the file on a computer, and copy it into the phone's Downloads folder over the USB cable.
 
 ## If Android refuses
 
@@ -93,7 +104,7 @@ The Mac still lists the remote. Where RateCue's menu there has a **RateCue Remot
 
 ## What the app is allowed
 
-- **The network,** to reach the helper on the home network. It connects to nothing else, and to nothing outside the home network.
+- **The network,** to reach the helper on the home network. It connects to nothing else, and to nothing outside the home network. **Open the newer app's page** hands an address to the phone's browser, and it is the browser that goes there.
 - **The camera,** asked for when a QR code is first to be read, and never needed.
 - **Nothing more.** It has no Google services, no advertising and no analytics, and nothing of it is backed up to an account.
 
@@ -149,4 +160,6 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **Released, at 10:04 on Dec 26, 2026:** App 0.2.3 (build 7), as `app-0.2.3-6e12ee0`, with the code of that file. The released file itself went over that one on the emulator of Android 7.0, opened connected with the pairing it had, and passed the same 17 checks at 10:07. **It is on the owner's phone since 10:04:53,** at the owner's word, over USB, with nothing tapped: over the released 0.2.2, with the checksum of the released file. Looked at there at 11:27 that day, at the owner's word: woken from sleep, the app had its connection to the helper on the Hi-Fi Mac again in less than five seconds, by the pairing it had, and Settings named App 0.2.3 (7) of `6e12ee0`. [The record](TRIALS.md#dec-26-2026) has the rest.
 - **The whole way, from the browser to Now Playing,** from 12:01 to 12:10 on Dec 26, 2026, on an emulated small tablet with Android 15, Chrome and Google's Play Store, with no account signed in. The released 0.2.3 was found by the address above and downloaded, after **Assets** and **Download anyway**. "For your security, your tablet currently isn't allowed to install unknown apps from this source." had **Settings**. As **Allow from this source** was turned on, "Do you want to install this app?" came by itself. This page said until then to go back at that point: that put the question away, and the file had to be opened again. After **Install** came Play Protect's "App scan recommended", with "Play Protect hasn't seen this app before. To protect your device and data, send this app to Google for a security scan." It had **Scan app** and **Don't install app**, and under **More details** also **Install without scanning**, which was tapped. "App installed." had **Open**, and what was installed has the checksum of the released file. The app was let use the camera, read the stand-in's code with it, and was paired and connected in less than a second.
 - **An update from a downloaded file, at 12:14 that day,** on the same tablet. The released 0.2.2 had been downloaded, installed and paired a minute before. The released 0.2.3 was opened from Chrome's list of downloads. No leave was asked for. "Do you want to update this app?" had **Update**, Play Protect asked as before, and the app opened connected, with the pairing it had. In between, a tap on Play Protect's link to its help had ended one installation with "App not installed.", and the file opened again went on without a question.
-- **Still not seen:** the steps above followed on a phone or a tablet that is not emulated. What Play Protect says after **Scan app**, which was not tapped. The leave as Android 8 to 14 ask for it, a browser other than Chrome, and Samsung's Auto Blocker.
+- **An old phone and the file, from 12:26 to 12:30 that day,** on the emulator of Android 6, with a trial file of the app that called itself 0.2.1 and was paired. That Android's own browser said "There are problems with the security certificate for this site." when the released file was asked for. By its log it had found no authority it trusts, and it was closed by a fault of its own when the warning was passed. Firefox 128 brought the file, with the checksum of the released one. Its **Open** did nothing there. From the phone's **Downloads** app came the question about an update, and the app opened connected, with the pairing it had.
+- **From the app's own Settings to the newer app, from 12:23 to 12:25 that day,** on the tablet with Android 15, with the same trial file. The stand-in named the released 0.2.3 as the newest. **Open the newer app's page** opened its page in Chrome, and from there it went on as above, to the app connected by the pairing it had.
+- **Still not seen:** the steps above followed on a phone or a tablet that is not emulated. What Play Protect says after **Scan app**, which was not tapped. The leave as Android 8 to 14 ask for it, Chrome on a phone with Android 7.0, and Samsung's Auto Blocker.

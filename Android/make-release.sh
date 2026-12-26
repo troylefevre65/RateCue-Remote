@@ -109,7 +109,7 @@ RateCue Remote for an Android phone or tablet: the remote itself. A development 
 
 **To install it,** on the phone:
 
-1. Tap [\`$name.apk\`]($url/releases/download/$tag/$name.apk) and let the browser download it. A browser warns of every app that comes as a file.
+1. Tap [\`$name.apk\`]($url/releases/download/$tag/$name.apk) and let the browser download it. A browser warns of every app that comes as a file. One on a phone with Android 7.0 or older may refuse it for its certificate, and [this helps]($url/blob/$tag/Android/INSTALL.md#if-the-file-does-not-come).
 2. Open the downloaded file. Android asks once whether the browser may install apps: tap **Settings** and turn on **Allow from this source**. Where Android then asks nothing by itself, go back. On Android 6 and 7 the switch is **Unknown sources**, under Settings, Security, and the file is opened again after it.
 3. Tap **Install**. If Google Play Protect asks for a scan, **More details** has **Install without scanning**.
 4. Tap **Open**, and pair it with the Mac as the app says.

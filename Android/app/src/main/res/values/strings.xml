@@ -149,12 +149,15 @@
     <string name="settings_ratecue">RateCue</string>
     <string name="settings_app">This remote</string>
     <string name="settings_options">Options</string>
-    <!-- The check for updates: what the helper found released. It tells, and installs nothing. -->
+    <!-- The check for updates: what the helper found released. It tells, and installs nothing. A newer app's page is opened by the device's own browser. -->
     <string name="settings_updates">Updates</string>
     <string name="row_update_helper">Helper</string>
     <string name="row_update_app">App</string>
     <string name="row_update_looked">The Mac last looked</string>
     <string name="row_update_check">Check for updates</string>
+    <string name="row_update_page">The newer app\'s page</string>
+    <string name="update_page">Open the newer app\'s page</string>
+    <string name="update_page_not_opened">There is no browser here to open it. Its address is %1$s</string>
     <string name="updates_now">Look for updates now</string>
     <string name="row_paired_with">Paired with</string>
     <string name="row_helper_version">Helper\'s version</string>

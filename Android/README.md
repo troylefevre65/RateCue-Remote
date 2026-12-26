@@ -49,6 +49,7 @@ Settings says what is released, since the evening of Dec 24, 2026, in a group of
 
 - **"Helper"** says which helper is on the Mac and whether a newer one is released, as the helper itself compares them. For the helper's own example, which is made up, the words are: "A newer helper is released: 0.3.4 (build 220), built from bbbbbbb, of Dec 20, 2026. The one on the Mac is 0.3.3 (build 210), built from 34e1f07." Or that no newer one is.
 - **"App"** holds this app against the newest released one, by its version: a newer one is released, this one is the newest, or this one is later, as a build under way is. Where the versions are the same and the commits are not, it says both commits and calls neither the newer. While no app is released it says "No app is released."
+- **"Open the newer app's page" is under them while a newer app is released,** since Dec 26, 2026. It hands the address of that release's own page to the device's browser, and the page has the file and how it is installed. The app makes the address itself (`Releases.page`), of the project's own with the version and the commit the helper said, and only where these are written as a version and a commit are. For anything else it is the list of the app's releases. So nothing that comes over the network can lead the browser elsewhere, and the app itself still asks nobody but the helper. Where the device has no browser, the address is said in words.
 - **The day of a release is the one where the phone is,** since the evening of Dec 25, 2026. The helper gives the time in UTC, by which what was released in America on one evening was of the next day.
 - **"The Mac last looked"** has the time. The helper keeps what it found for a day, and "Look for updates now" asks it to look afresh, which it does not do within five minutes of its last look.
 - **When there is nothing to say, the helper's words say why:** "The check for updates is turned off at the Mac.", or that the place the releases are published did not answer, or that it was asked too often. What was found before stays on show when the releases could not be looked at again.
@@ -376,7 +377,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11, 14 and 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-444 tests pass: 360 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+446 tests pass: 362 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 

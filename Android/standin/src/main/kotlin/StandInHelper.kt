@@ -397,6 +397,10 @@ class StandInHelper(
     @Volatile
     var updates = Updates.None
 
+    /** The app that is released, where one is: its version and its commit. */
+    @Volatile
+    var releasedApp = LATER_APP to LATER_APP_COMMIT
+
     /** When the releases were last looked at. What was found then answers until a handset asks to look now. */
     private var lookedAt: java.time.Instant? = null
 
@@ -1197,9 +1201,10 @@ class StandInHelper(
                                 put("app", buildJsonObject {
                                     if (app) {
                                         put("newest", buildJsonObject {
-                                            put("version", "0.2.0")
+                                            val (version, commit) = releasedApp
+                                            put("version", version)
                                             put("build", 12)
-                                            put("commit", "1234abc")
+                                            put("commit", commit)
                                             put("published", PUBLISHED)
                                         })
                                     }
@@ -2257,6 +2262,10 @@ class StandInHelper(
 
         /** The version of the newer helper that the check for updates finds, where it finds one, and when every made-up release was published. */
         const val NEWER_VERSION = "0.3.4"
+
+        /** The version and the commit of the app it finds, unless another is named. No build of the app says a later version. */
+        const val LATER_APP = "9.0.0"
+        const val LATER_APP_COMMIT = "1234abc"
         const val PUBLISHED = "2026-12-24T17:00:05.000Z"
 
         /** One for each handset that can be paired, and four besides. */

@@ -96,6 +96,7 @@ Commands, one a line:
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
                     helper and no app, a newer helper, a released app, or both. Or why it finds
                     nothing: turned off at the Mac, the place not answering, or asked too often
+  updates app|both VERSION COMMIT  which app is released, as one whose page is there to be opened
   commit WORD|none  the commit the helper says it was built from when a handset says hello, or
                     none, for a helper whose build does not say. A handset that is connected
                     keeps what it was told
@@ -272,15 +273,18 @@ private class Console(
                     "quick" -> helper.starTakes = 0L
                     else -> return say("star takes on, off, unsaid, said, slow or quick.")
                 }
-                "updates" -> helper.updates = when (argument) {
-                    "none" -> StandInHelper.Updates.None
-                    "helper" -> StandInHelper.Updates.Helper
-                    "app" -> StandInHelper.Updates.App
-                    "both" -> StandInHelper.Updates.Both
-                    "off" -> StandInHelper.Updates.Off
-                    "down" -> StandInHelper.Updates.Down
-                    "limited" -> StandInHelper.Updates.Limited
-                    else -> return say("updates takes none, helper, app, both, off, down or limited.")
+                "updates" -> {
+                    helper.updates = when (argument) {
+                        "none" -> StandInHelper.Updates.None
+                        "helper" -> StandInHelper.Updates.Helper
+                        "app" -> StandInHelper.Updates.App
+                        "both" -> StandInHelper.Updates.Both
+                        "off" -> StandInHelper.Updates.Off
+                        "down" -> StandInHelper.Updates.Down
+                        "limited" -> StandInHelper.Updates.Limited
+                        else -> return say("updates takes none, helper, app, both, off, down or limited.")
+                    }
+                    helper.releasedApp = (words.getOrNull(2) ?: StandInHelper.LATER_APP) to (words.getOrNull(3) ?: StandInHelper.LATER_APP_COMMIT)
                 }
                 "adding" -> when (argument) {
                     "refused" -> helper.change { addsTracks = false }
