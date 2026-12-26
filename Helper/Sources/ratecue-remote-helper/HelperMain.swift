@@ -142,7 +142,7 @@ enum HelperMain {
             throw Problem("A helper is already running for this account.")
         }
 
-        let identity = try HelperIdentity.loadOrMake()
+        let identity = try HelperIdentity.loadOrMake(log: { log($0) })
         let token = try HelperFile.newToken()
         let serverQueue = DispatchQueue(label: "org.ratecue.remote.server")
         let kept = HandsetFile.load()
