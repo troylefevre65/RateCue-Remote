@@ -2,12 +2,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The format, as RateCue gives it, in a small place of its own. A tap shows the rest of what
      RateCue says of it. It is spoken as one thing, with its certainty, whether the rest is shown
-     or not. -->
+     or not. It is not read out when it changes: with another track it does so more than once, and
+     the track's title is what is read then. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/format"
     android:layout_width="wrap_content"
     android:layout_height="48dp"
-    android:accessibilityLiveRegion="polite"
     android:background="@drawable/bg_badge"
     android:clickable="true"
     android:ellipsize="end"

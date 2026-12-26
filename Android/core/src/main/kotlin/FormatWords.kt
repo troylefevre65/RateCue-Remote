@@ -57,4 +57,15 @@ object FormatWords {
         val rest = (whole % 60).toString().padStart(2, '0')
         return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
     }
+
+    /**
+     * The same as it is said: `5 minutes 28 seconds`, or `1 hour 2 minutes 7 seconds`. Digits with
+     * a colon between them are read out as a time of the day.
+     */
+    fun timeSaid(seconds: Double): String {
+        val whole = if (seconds.isFinite() && seconds > 0) seconds.toLong() else 0L
+        val parts = listOf(whole / 3_600 to "hour", whole % 3_600 / 60 to "minute", whole % 60 to "second")
+        return parts.filter { it.first > 0 }.ifEmpty { parts.takeLast(1) }
+            .joinToString(" ") { (count, one) -> if (count == 1L) "1 $one" else "$count ${one}s" }
+    }
 }

@@ -224,6 +224,9 @@ function Measure-Controls($xml) {
         if ($room -and ($box.T -le $room.T -or $box.B -ge $room.B)) { continue }
         $wide = ($box.R - $box.L) / $density
         $high = ($box.B - $box.T) / $density
+        # A finger runs along the letters at a list's edge and does not aim at them. They are as narrow
+        # as they are so that the mark at the end of each line, which is aimed at, has its room.
+        if ($id -eq "letters") { continue }
         if ($wide -lt 47.5 -or $high -lt 47.5) { $null = $script:tooSmall.Add(("{0} is {1:0} by {2:0} dp" -f $id, $wide, $high)) }
     }
 }
@@ -336,7 +339,15 @@ function Send-Back([double]$wait = 1.5) {
 
 # The keyboard on the screen lies over the foot of a list, where a tap would land on its keys.
 # Back takes it away, and is sent only while it is up: with no keyboard, Back leaves the screen.
-function Test-Keyboard { ((Sh "dumpsys input_method | grep -i inputshown") -join "") -match "(?i)InputShown=true" }
+# Whether the keyboard is on the screen. Once keys were pressed that no finger tapped there, as with a keyboard of the device's own and
+# as this script types, Google's keyboard may be a small bar. That takes no room from the app, and leaves Back to it.
+function Test-Keyboard {
+    $said = (Sh "dumpsys input_method | grep -iE 'inputshown|contentTopInsets|mFullscreenMode'") -join " "
+    if ($said -notmatch "(?i)InputShown=true") { return $false }
+    $density = Get-Density
+    if ($density -le 0 -or $said -match "mFullscreenMode=true" -or $said -notmatch "contentTopInsets=(\d+)") { return $true }
+    ((Get-Size).High - [int]$Matches[1]) / $density -gt 120
+}
 
 function Hide-Keyboard {
     if (-not (Test-Keyboard)) { return }

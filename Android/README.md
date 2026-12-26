@@ -185,6 +185,18 @@ The covers that came are kept: in memory, up to 6 MB of them, and as files in th
 
 The log of a debug build has a line for each asking: the cover's name, the size, the bytes that came or the helper's words for having none, and how long the answer took.
 
+### Read out by a screen reader
+
+The app was gone through with TalkBack, Android's own screen reader, on Dec 26, 2026, on an emulated small tablet. [The record](TRIALS.md#dec-26-2026) has what was found. What is said beyond the words on the screen is in `Spoken.kt`, and it goes by these rules:
+
+- **A screen says its name as it comes:** "Now Playing", "Settings", and for a list, an album or an artist what it is called. Where a tablet has the library and Now Playing together, the part that changed says its name. Titles, and the words over a group, are headings, by which a screen can be gone through. Android has both since its version 9.
+- **What is news is read out, and what a screen comes with is not.** The names of a track that begins are news, and so are the state of the connection when it changes, the end of the music, what becomes of a choice, and how much a search found: "1 artist, 2 albums, 6 songs". What was there as the screen came took the place of the screen's name when it was read out. The format is not read out when it changes. With another track it does so more than once, and the track's title is what is read then.
+- **The position is a slider that says a time:** "1 minute 38 seconds of 5 minutes 28 seconds". It says nothing by itself while the track plays. A step moves it by a twentieth of the track and says the time it has come to, and no more, since the next step may follow at once.
+- **The letters at a list's edge are a slider too,** called "Go to letter". It comes before the list's lines, and not after the last of them. It says the letter the list stands at, a step says the letter it goes to, and the next thing after it is the first line under that letter.
+- **What opens or closes in another place than under the finger is said:** Up Next, the star with Add to playlist, and the fields for an address by hand.
+- **Where what was tapped goes, the reader is given what came in its place.** Each step of a pairing says its name: "Point the camera at the QR code on the Mac.", "Compare the check number", or why a code was refused. For Up Next's passcode the reader is put at the words over the digits, the digits come next and are read one by one, and once they are typed at the Mac the reader is told of the list. Until that day Android gave the focus to the first thing on the screen, the reader went there with it, and the digits were never heard.
+- **A line of a list is one thing,** with all that stands on it. While a screen reader is on, Android has a list select one of its lines. That one was read as "selected" and more than once, and `Rows`, the app's own list, keeps it from the reader.
+
 ## Where things are
 
 ```
@@ -307,7 +319,7 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 | `play-next` | A track above the playing one, put next, is the one that comes when the playing track ends. Music would not have gone on to that one by itself. Where it can, the script takes a track that played earlier in the run, so one that Music can play. Before that, by the app's own look, Music's list has the track first. The results name that `put-first`, and it is a skip where the helper gives no list of Music's. |
 | `transport` | Next brings another track, pause and play show in the helper's state, and back puts a track at its start. The results name them `next`, `pause`, `play` and `back`. |
 | `up-next` | On Now Playing, a tap on the line opens the list, the line names the list's first track, and Back puts the list away and leaves the app open. It plays nothing, and is a skip while a track plays and with a helper that does not have Up Next. |
-| `controls` | Whatever can be tapped on the screens the run has read is at least 48 dp high and wide, and has words for a screen reader. The strip of letters down the edge of a list is not among them. It taps nothing, and with `-Only` it judges what the run came by. |
+| `controls` | Whatever can be tapped on the screens the run has read is at least 48 dp high and wide, and has words for a screen reader. The strip of letters down the edge of a list has the words, and is narrower on purpose. The check taps nothing, and with `-Only` it judges what the run came by. |
 
 - **On a phone, everything from `search-play` on plays on the helper's Mac,** for some minutes. It puts a song and then a playlist of the library in the place of what Music had, and ends with Music paused. That is the owner's to ask for. `connects`, `search`, `artists`, `playlists`, `playlist`, `up-next` and `controls` play nothing and change nothing at the Mac.
 - **It goes by a phone's screens, and has run on Android 6, 7 and 17.** Until the evening of Dec 25, 2026 it stopped on a newer Android, which puts four of the answers it goes by in other words: when the device was last touched, whether it is locked, what is in front and which screens are open. A tablet's window has the app's two halves on one screen, and the script does not know its way there.
@@ -361,9 +373,11 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - **It would not have started on a newer phone or tablet.** From Android 11 on, a device as it is sold lists the last touches with no word of whose each was, by Android's own source, and the script took each for a finger, its own taps too. It now goes by which came first. On the emulators, which say more, that was tried with lists made up for it, and it has not been seen on such a device.
 - **`-Only` with several names ran nothing.** From any shell they came as one name.
 
+Since that afternoon both know a keyboard that is a small bar. Google's makes itself one once keys come that no finger tapped on it, as from a tablet's own keyboard and as the scripts type. It takes no room from the app then and leaves Back to it, so the Back that was to put the keyboard away led out of the library, and the second script stopped there.
+
 ## What was seen working, and what was not
 
-[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the morning of Dec 26, 2026.
+[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the afternoon of Dec 26, 2026.
 
 **On the owner's phone,** with Android 7.0, against the real helper on the Hi-Fi Mac:
 
@@ -376,9 +390,9 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - The star, set for a track of Apple Music.
 - The helper found again by itself, after the connection was lost for five seconds, and in less than five seconds after the phone was woken from sleep.
 
-**On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11, 14 and 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
+**On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The whole of the tablet's layout has been seen there and nowhere else, and so has all that App 0.2.3 adds. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-446 tests pass: 362 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+450 tests pass: 366 of the rules in `core`, 76 over a real encrypted connection and 8 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
@@ -389,7 +403,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - **The typed code** with the real helper. It has met the stand-in alone.
 - **Home, with what Apple Music gives a real account.** Apple does not know the helper yet, so it gives none.
 - **Hours of use** on a device that is not emulated, with its own sleep, its own Wi-Fi and its own keyboard.
-- **TalkBack.** Every control has its words, and nobody has listened to them.
+- **TalkBack** on a device that is not emulated, and by somebody who goes by it every day.
 - **The QR code** in poor light, with glare or from far off.
 
 [The list as it was kept until then](TRIALS.md#what-had-not-been-tried) has more of each, with what was seen since it was written.

@@ -78,11 +78,15 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
 
     override val name: Int get() = R.string.browse_title
 
+    /** The name of the list that was opened, or of what it was opened from: an artist, an album, a playlist. */
+    override val called: String get() = part?.let { it.of?.let(Says::named) ?: context.getString(ListsAdapter.name(it.list)) } ?: super.called
+
     // Put away, or never there: the app was started afresh behind this screen.
     override val stands: Boolean get() = part != null && controller.part(depth) === part
 
     init {
         list.adapter = adapter
+        title.heading()
         // The line keeps its room, which is what holds the two marks at its ends apart.
         if (beside) link.visibility = View.INVISIBLE
         note.text = Says.PLAYS_ALONE
@@ -92,6 +96,8 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
             val letter = shown?.letters?.getOrNull(at)
             if (shown != null && letter != null) controller.to(shown, letter, ask = lifted)?.let { list.setSelection(it) }
         }
+        strip.stands = ::letterInSight
+        strip.list = list
 
         findViewById<View>(R.id.back).setOnClickListener { moves.back() }
         refresh.setOnClickListener { part?.let(controller::afresh) }
@@ -128,6 +134,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
     }
 
     override fun shown() {
+        super.shown()
         part?.let(controller::partShown)
     }
 
@@ -142,6 +149,19 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
 
     override fun closed() {
         part?.let(controller::close)
+    }
+
+    /**
+     * The letter the list stands at. It is the one last gone to for as long as that letter's lines
+     * are on their way or its first is in sight, which near the list's end is not at the top. Else
+     * it is the one the first line in sight is under.
+     */
+    private fun letterInSight(gone: Int): Int {
+        val part = part ?: return 0
+        val letter = part.letters.getOrNull(gone)
+        val line = letter?.let { controller.to(part, it, ask = false) }
+        val there = line != null && line in list.firstVisiblePosition..list.lastVisiblePosition
+        return if (letter != null && (part.asking || there)) gone else part.letterAt(list.firstVisiblePosition)
     }
 
     /** Opens an artist, an album, a genre or a composer as the screen after this one. */
@@ -169,7 +189,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
             moves.back()
             return
         }
-        link.say(Says.link(controller.link, paired.helper))
+        link.say(Says.link(controller.link, paired.helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val of = part.of
@@ -213,7 +233,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
 
         // The lines on show stay while they are asked for again.
         val words = part.said ?: if (part.asking && total == null) Says.ASKING else null
-        status.say(words.orEmpty())
+        status.say(words.orEmpty(), news = settled || part.failed)
         status.setTextColor(color(if (part.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.asksAgain(part.failed)
@@ -245,12 +265,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         val letters = part.letters.takeIf { it.size > 1 && (total ?: 0) >= LETTERS_FROM }.orEmpty()
         strip.show(letters.map { it.letter })
         strip.visibility = if (letters.isEmpty()) View.GONE else View.VISIBLE
-        bar.show(controller)
-    }
-
-    /** Sets a line's words only when they differ. The state comes once a second, and a line that is read out is read each time it is set. */
-    private fun TextView.say(words: String) {
-        if (text?.toString() != words) text = words
+        bar.show(controller, news = settled)
     }
 
     private companion object {

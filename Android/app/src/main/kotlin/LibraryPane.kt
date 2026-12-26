@@ -23,6 +23,7 @@ import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 
@@ -76,6 +77,9 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
      */
     private var inList: Any? = null
 
+    /** What the lines on show were searched for with, once how many there are has been read out. What was there as the screen was made is not. */
+    private var counted: SearchWatch.Query? = controller.foundFor.takeUnless { controller.searching }
+
     /** True once a list, a playlist or an album was opened, until this screen is in front again. A second tap in that moment opens nothing. */
     private var opening = false
 
@@ -83,6 +87,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
 
     init {
         list.adapter = adapter
+        root.accessibilityDelegate = Holds
         if (beside) link.visibility = View.GONE
         saved?.getString(SOUGHT)?.let { sought ->
             controller.goOnWith(
@@ -161,7 +166,10 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         })
     }
 
-    override fun shown() = controller.libraryShown()
+    override fun shown() {
+        super.shown()
+        controller.libraryShown()
+    }
 
     override fun front() {
         opening = false
@@ -281,7 +289,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             moves.back()
             return
         }
-        link.text = Says.link(controller.link, paired.helper)
+        link.say(Says.link(controller.link, paired.helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val place = controller.place
@@ -352,7 +360,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             words = controller.playlistsSaid.takeUnless { waits }
                 ?: if ((controller.playlistsAsking || waits) && controller.playlists == null) Says.ASKING else null
         }
-        status.text = words.orEmpty()
+        status.say(words.orEmpty(), news = settled || failed)
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         // Where a list did not come, a tap on what says so asks for it again.
@@ -401,7 +409,16 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             // Another list is where it was left, and one that is new begins at its top.
             if (now != null) list.goTo(controller.spots.of(now))
         }
-        bar.show(controller)
+        count(controller.foundFor.takeIf { searched && !listing && !start && !controller.searching && controller.found != null })
+        bar.show(controller, news = settled)
+    }
+
+    /** Has it read out how much a search found, once, as it comes. On the screen that is seen. That nothing was found is said in the line over the list. */
+    private fun count(found: SearchWatch.Query?) {
+        if (found != null && found != counted && settled) {
+            list.tell(Says.found(found, controller.found.orEmpty().size, controller.foundArtists.orEmpty().size, controller.foundAlbums.orEmpty().size))
+        }
+        counted = found
     }
 
     private fun hideKeyboard() {

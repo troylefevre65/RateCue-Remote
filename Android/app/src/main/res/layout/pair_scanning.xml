@@ -23,7 +23,7 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/camera_high"
         android:layout_marginTop="12dp"
-        android:contentDescription="@string/pair_scan_hint"
+        android:importantForAccessibility="no"
         android:keepScreenOn="true" />
 
     <Button

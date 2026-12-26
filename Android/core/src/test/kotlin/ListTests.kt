@@ -125,6 +125,30 @@ class ListTests {
         page(from, count, total).copy(letters = if (from == 0) listOf(Letter("A", 0), Letter("B", 400), Letter("Z", 990)) else emptyList())
 
     @Test
+    fun aLineIsUnderTheLetterThatBeginsWithItOrBeforeIt() {
+        assertEquals(0, watch.letterAt(0), "No list has come.")
+        watch.begin()
+        watch.answered(asked[0], lettered(0, 100))
+        assertEquals(0, watch.letterAt(0))
+        assertEquals(0, watch.letterAt(99))
+
+        // The page at B, and then the one before it: the first line of B is now the hundred and first on show.
+        watch.to(400)
+        watch.answered(asked[1], lettered(400, 100))
+        assertEquals(1, watch.letterAt(0))
+        assertEquals(1, watch.letterAt(99))
+        watch.nearTop(0)
+        watch.answered(asked[2], lettered(300, 100))
+        assertEquals(0, watch.letterAt(0))
+        assertEquals(0, watch.letterAt(99))
+        assertEquals(1, watch.letterAt(100))
+
+        watch.to(990)
+        watch.answered(asked[3], lettered(990, 10))
+        assertEquals(2, watch.letterAt(0))
+    }
+
+    @Test
     fun aLetterWhoseLinesHaveComeIsGoneToWithNothingAsked() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))

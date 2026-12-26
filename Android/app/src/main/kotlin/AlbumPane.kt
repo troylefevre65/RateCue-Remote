@@ -43,12 +43,14 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     private var last: TextView? = null
 
     override val name: Int get() = R.string.album_title
+    override val called: String get() = opened?.entry?.let(Says::named) ?: super.called
 
     // Put away, or never there: the app was started afresh behind this screen.
     override val stands: Boolean get() = opened != null && controller.album === opened
 
     init {
         list.adapter = adapter
+        title.heading()
         // The line keeps its room, as in the library's lists.
         if (beside) link.visibility = View.INVISIBLE
 
@@ -69,7 +71,10 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         status.setOnClickListener { controller.listAgain() }
     }
 
-    override fun shown() = controller.albumShown()
+    override fun shown() {
+        super.shown()
+        controller.albumShown()
+    }
 
     override fun hidden() {
         controller.choosingHidden()
@@ -89,19 +94,19 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
             moves.back()
             return
         }
-        link.text = Says.link(controller.link, paired.helper)
+        link.say(Says.link(controller.link, paired.helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val listing = opened.listing
         val by = listing?.artist ?: opened.entry.artist
-        title.text = listing?.title ?: opened.entry.title
+        title.say(listing?.title ?: opened.entry.title)
         // An album of Apple Music's names its cover, from a helper that names covers: the line it was opened from, and then the
         // album itself. It is asked for in the size it is shown at, in hundreds of pixels, and the line's picture stands in until it comes.
         val named = listing?.artwork ?: opened.entry.artwork
         cover.visibility = if (named == null) View.GONE else View.VISIBLE
         val side = cover.layoutParams.width
         controller.covers.show(cover, named, Wire.artworkSize(side))
-        artist.text = by
+        artist.say(by)
         artist.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
         more.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
         val playable = listing != null && listing.tracks.any { it.streamable }
@@ -109,14 +114,14 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         play.alpha = if (playable) 1f else 0.4f
 
         val words = opened.said ?: if (opened.asking && listing == null) Says.ASKING else null
-        status.text = words.orEmpty()
+        status.say(words.orEmpty(), news = settled || opened.failed)
         status.setTextColor(color(if (opened.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.asksAgain(opened.failed)
 
         adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true)
         sayAtTheEnd(listing?.let { Says.cameShort(it.tracks.size, opened.entry.trackCount) })
-        bar.show(controller)
+        bar.show(controller, news = settled)
     }
 
     /** Puts words after the last track, where the listener looks for the ones that are missing, or takes them away. */
@@ -130,6 +135,6 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
             list.addFooterView(it, null, false)
             last = it
         }
-        if (line.text.toString() != words) line.text = words
+        line.say(words)
     }
 }

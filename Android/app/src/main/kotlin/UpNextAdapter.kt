@@ -88,6 +88,7 @@ class UpNextAdapter(private val context: Context, private val covers: Covers, pr
         val row = view.tag as Worded
         row.title.text = title.orEmpty()
         row.title.visibility = if (title == null) View.GONE else View.VISIBLE
+        view.heading(title != null)
         row.reason.text = reason.orEmpty()
         row.reason.visibility = if (reason == null) View.GONE else View.VISIBLE
         return view
