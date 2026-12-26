@@ -9,7 +9,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs a helper newer than 0.3.7.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
 
 ## 1. Download the file, on the phone
@@ -117,4 +117,5 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **The app opened on that phone after the update, at 13:59,** with the pairing it had: the helper at the Mac was told of 0.1.2 (3), and nothing was paired anew.
 - **0.2.0 over the released 0.1.2, at 17:01 that afternoon,** on the emulator of Android 6. The released 0.1.2 was paired with the stand-in by a pairing link. Then a file of 0.2.0, built on the PC from commit `ad34105` and signed with the release key, was installed over it from the PC. The app opened connected, with the pairing it had, and the stand-in was told that 0.2.0 (4) had come in the place of 0.1.2 (3). Up Next said "not set up yet", its passcode came at a tap, and the list came once the digits were typed at the stand-in. With a stand-in that has no Up Next, as the released helper 0.3.7 has none, there was no line for it, and a song put next was answered as in 0.1.2. When the stand-in had it again the line was there, with nothing done to the app. The app wrote nothing to the phone's log.
 - **The same file on a phone, at 17:06:** put on a phone with Android 7.0 from the PC over USB, over the released 0.1.2 it had. Android took it as an update of the app first installed at 13:01, and the installed file has the checksum of the one that was made. The phone was asleep, and the app was not opened from the PC. This file is not a release.
+- **And on the emulator of Android 17, at 17:14,** installed afresh from the PC: paired by a link and connected. The line named the track that comes, a tap brought the list, and Settings had 0.2.0 (4) and the commit.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a tablet: the app was run on emulated tablets of Android 6 and Android 17 that afternoon, put there from the PC.
