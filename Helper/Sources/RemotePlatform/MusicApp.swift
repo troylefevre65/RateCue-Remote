@@ -141,6 +141,9 @@ public final class MusicApp: MusicControlling {
     /// True once macOS has been asked, in this run, to list the program under Accessibility.
     private var askedForTheWindow = false
 
+    /// The row that was found last in Music's window for a track to play next, and that track.
+    private var lastFound: MusicWindow.Found?
+
     public func playNext(_ item: NextItem) throws {
         guard MusicWindow.isAllowed else {
             // macOS is asked once in each run to put the program in its list, where it can be allowed.
@@ -169,7 +172,8 @@ public final class MusicApp: MusicControlling {
             row = Self.row(try call("revealplaylisttrack", [.init(string: playlistID), .init(string: trackID)]))
         }
         guard !row.title.isEmpty else { throw MusicError.window("The track has no title to find it by in Music's window.") }
-        try window.choosePlayNext(for: row, before: before, activate: { try self.call("activatemusic") })
+        let wanted = MusicWindow.Wanted(item: item, track: row, before: before, last: lastFound)
+        try window.choosePlayNext(for: wanted, found: { self.lastFound = $0 }, activate: { try self.call("activatemusic") })
     }
 
     /// The answer of the two handlers that have Music show a track: its name, and its length.

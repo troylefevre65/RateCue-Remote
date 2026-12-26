@@ -8,10 +8,35 @@ public struct SelectedRow: Equatable, Sendable {
     /// What it held when it was selected already before Music was told to show a track. Nil when it
     /// was not selected then.
     public let before: [String]?
+    /// What it was found to be, when it is the row the helper found last.
+    public let found: FoundRow?
 
-    public init(texts: [String], before: [String]? = nil) {
+    public init(texts: [String], before: [String]? = nil, found: FoundRow? = nil) {
         self.texts = texts
         self.before = before
+        self.found = found
+    }
+}
+
+/// What the row the helper found last was found to be.
+public struct FoundRow: Equatable, Sendable {
+    public let track: TrackRow
+    /// What the row held then.
+    public let texts: [String]
+    /// True when that track is the one asked for now, and false when it was another.
+    public let isAskedForAgain: Bool
+
+    public init(track: TrackRow, texts: [String], isAskedForAgain: Bool) {
+        self.track = track
+        self.texts = texts
+        self.isAskedForAgain = isAskedForAgain
+    }
+
+    /// Whether a row that holds `now` shows that track still: under a name of the track's, and with
+    /// the times it had then. The same place in a list may hold a track of another album by now.
+    /// Other words of a row change while it shows the same track, as what its button is called does.
+    func isStillShown(by now: [String]) -> Bool {
+        track.isNamed(in: now) && now.compactMap(Titles.seconds) == texts.compactMap(Titles.seconds)
     }
 }
 
@@ -39,11 +64,21 @@ public struct TrackRow: Equatable, Sendable {
     /// and the row that was selected before may be that one. The mark is the track's time. Where no
     /// time can be compared, it is that the row was not selected with that name before Music was told
     /// to show the track.
+    ///
+    /// One row is known without all that: the one the helper found last, for as long as it shows what
+    /// it was found for. It is that track's and no other's. An album can have two tracks of one name
+    /// and one time, and Music takes a moment to go from one to the other.
     public func isShown(by row: SelectedRow) -> Bool {
-        if row.texts.contains(where: { Titles.compare($0, title) != .different }) { return true }
+        if let found = row.found, found.isStillShown(by: row.texts) { return found.isAskedForAgain }
+        if hasTheTitle(row.texts) { return true }
         guard hasTheName(row.texts) else { return false }
         return hasTheTime(row.texts) ?? !hasTheName(row.before ?? [])
     }
+
+    /// Whether one of the texts is a name the track can have in a list.
+    func isNamed(in texts: [String]) -> Bool { hasTheTitle(texts) || hasTheName(texts) }
+
+    private func hasTheTitle(_ texts: [String]) -> Bool { texts.contains { Titles.compare($0, title) != .different } }
 
     private func hasTheName(_ texts: [String]) -> Bool { texts.contains { Titles.followsTheWork($0, in: title) } }
 
@@ -63,7 +98,8 @@ public struct TrackRow: Equatable, Sendable {
             let texts = row.texts.isEmpty ? "no text" : "texts of " + row.texts.map { String($0.count) }.joined(separator: ", ") + " characters"
             let name = hasTheName(row.texts) ? "what follows the work's name" : "another name"
             let time = hasTheTime(row.texts).map { $0 ? "the track's time" : "another time" } ?? "no time to go by"
-            return "a row \(row.before == nil ? "" : "selected before ")with \(texts) has \(name) and \(time)"
+            let found = row.found?.isStillShown(by: row.texts) == true ? ", and was found for another track" : ""
+            return "a row \(row.before == nil ? "" : "selected before ")with \(texts) has \(name) and \(time)\(found)"
         }.joined(separator: "; ")
     }
 }

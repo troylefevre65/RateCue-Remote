@@ -116,25 +116,26 @@ struct MusicWindow {
         }
     }
 
-    /// Chooses Play Next for the row Music has selected, once that row is the track's. `before` is
-    /// what was selected before Music was told to show the track. `activate` tells Music to come to
-    /// the front, which is done through its scripting.
-    func choosePlayNext(for track: TrackRow, before: [Selection], activate: () throws -> Void) throws {
+    /// Chooses Play Next for the row Music has selected, once that row is the track's. `found` is
+    /// given the row as soon as there is one, whatever becomes of the choice after that. `activate`
+    /// tells Music to come to the front, which is done through its scripting.
+    func choosePlayNext(for wanted: Wanted, found foundRow: (Found) -> Void, activate: () throws -> Void) throws {
         try checkAccess()
 
         // The row. Music takes a moment to bring up what it was told to show.
         var selected = selections()
-        var found = selected.first { track.isShown(by: $0.asRow(after: before)) }
+        var found = selected.first(where: wanted.isShown)
         let rowDeadline = Self.now() + settings.rowWithin
         while found == nil, Self.now() < rowDeadline {
             Thread.sleep(forTimeInterval: settings.poll)
             selected = selections()
-            found = selected.first { track.isShown(by: $0.asRow(after: before)) }
+            found = selected.first(where: wanted.isShown)
         }
         guard let found else {
-            log("The track to play next did not come up in Music's window: \(track.account(of: selected.map { $0.asRow(after: before) })).")
+            log("The track to play next did not come up in Music's window: \(wanted.track.account(of: selected.map(wanted.asRow))).")
             throw MusicError.window("The track did not come up in Music's window.")
         }
+        foundRow(Found(selection: found, item: wanted.item, track: wanted.track))
         // A menu the person at the Mac has open is theirs, and is left alone.
         guard openMenu(near: found) == nil else { throw MusicError.window("A menu is open in Music's window, and was left alone.") }
 
@@ -153,7 +154,7 @@ struct MusicWindow {
         defer { bringBack(wasInFront) }
         guard isInFront else { throw MusicError.window("Music did not come to the front, so its menu was not opened.") }
         // The window may have changed while Music came forward.
-        guard let row = selections().first(where: { track.isShown(by: $0.asRow(after: before)) }), CFEqual(row.row, found.row) else {
+        guard let row = selections().first(where: wanted.isShown), CFEqual(row.row, found.row) else {
             throw MusicError.window("The track did not stay selected in Music's window.")
         }
 
@@ -189,10 +190,33 @@ struct MusicWindow {
         fileprivate let row: AXUIElement
         fileprivate let list: AXUIElement
         fileprivate let texts: [String]
+    }
 
-        /// The row as a track is compared with it, `before` being what was selected earlier.
-        fileprivate func asRow(after before: [Selection]) -> SelectedRow {
-            SelectedRow(texts: texts, before: before.first { CFEqual($0.row, row) }?.texts)
+    /// A row that was found to be a track's, and the track it was found for.
+    struct Found {
+        fileprivate let selection: Selection
+        fileprivate let item: NextItem
+        fileprivate let track: TrackRow
+    }
+
+    /// The track whose row is looked for, with what the window had before Music was told to show it.
+    struct Wanted {
+        let item: NextItem
+        let track: TrackRow
+        /// What was selected then.
+        let before: [Selection]
+        /// The row that was found last, for whichever track.
+        let last: Found?
+
+        fileprivate func isShown(by selection: Selection) -> Bool { track.isShown(by: asRow(selection)) }
+
+        /// The row as the track is compared with it.
+        fileprivate func asRow(_ selection: Selection) -> SelectedRow {
+            var found: FoundRow?
+            if let last, CFEqual(last.selection.row, selection.row) {
+                found = FoundRow(track: last.track, texts: last.selection.texts, isAskedForAgain: last.item.isTheSameTrack(as: item))
+            }
+            return SelectedRow(texts: selection.texts, before: before.first { CFEqual($0.row, selection.row) }?.texts, found: found)
         }
     }
 
