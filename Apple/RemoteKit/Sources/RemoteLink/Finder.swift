@@ -10,99 +10,127 @@ import RemoteRules
 /// Everything here is on the main queue, and `changed` is called there.
 public final class Finder {
     private let clock: any RunningClock
+    private let type: String
     public var changed: (() -> Void)?
     private var browser: NWBrowser?
-    /// What Bonjour shows now, by the name each advertises.
-    private var shown: [String: (endpoint: NWEndpoint, id: String?)] = [:]
-    /// What asks for the address of each helper seen, by the name it advertises.
-    private var asking: [String: NWConnection] = [:]
+    /// What Bonjour shows now, by the name each advertises: the domain it does so in, and the helper's `id`.
+    private var shown: [String: (domain: String, id: String?)] = [:]
+    /// What asks for the address of each helper shown, by the same name.
+    private var asking: [String: Lookup] = [:]
     private var kept: [String: Sighting] = [:]
+    /// Set while a new look finds again what the one before it had seen. Until then nothing seen is
+    /// forgotten.
+    private var settling: (any Pending)?
 
     /// The helpers seen now, in the order of their names.
     public var seen: [Sighting] { kept.values.sorted { $0.name < $1.name } }
 
-    /// How long after a lookup that came to nothing the address is asked for again.
+    /// How long after a question that failed the system is asked again.
     static let asksAgain = 2_000
+    /// How long a new look has to find again what the one before had seen.
+    static let settles = 10_000
 
-    public init(clock: any RunningClock) { self.clock = clock }
+    /// `type` is another than the helper's in the tests alone.
+    public init(clock: any RunningClock, type: String = Wire.serviceType) {
+        self.clock = clock
+        self.type = type
+    }
 
-    public func start() {
-        guard browser == nil else { return }
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Wire.serviceType, domain: nil), using: NWParameters())
+    public func start() { if browser == nil { look() } }
+
+    /// Looks from the beginning. The system tells of a helper that comes, that goes and that has another
+    /// address, so this is for when it failed to. What was seen stays while the new look finds it again, so
+    /// that nobody's list of helpers empties.
+    public func again() {
+        guard browser != nil else { return }
+        end()
+        look()
+        settling?.cancel()
+        settling = clock.after(Self.settles) { [weak self] in
+            guard let self else { return }
+            settling = nil
+            forgetWhatHasGone()
+        }
+    }
+
+    private func look() {
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: type, domain: nil), using: NWParameters())
         self.browser = browser
-        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+        browser.browseResultsChangedHandler = { [weak self, weak browser] results, changes in
             guard let self, browser === self.browser else { return }
+            // One that went and is back in the same breath may be at another port.
+            for case let .added(result) in changes {
+                if case let .service(name, _, _, _) = result.endpoint { asking[name] = nil }
+            }
             found(results)
         }
         browser.stateUpdateHandler = { [weak self, weak browser] state in
-            // One that failed is let go, and the next start begins another.
-            if case .failed = state, let self, browser === self.browser { stop() }
+            // One that failed does not come back by itself. Another is begun after a while.
+            guard case .failed = state, let self else { return }
+            _ = clock.after(Self.settles) { [weak self] in
+                if let self, let browser, browser === self.browser { again() }
+            }
         }
         browser.start(queue: .main)
     }
 
-    public func stop() {
+    /// Ends the present look, and keeps what was seen.
+    private func end() {
         browser?.cancel()
         browser = nil
-        asking.values.forEach { $0.cancel() }
         asking = [:]
         shown = [:]
+    }
+
+    public func stop() {
+        end()
+        settling?.cancel()
+        settling = nil
         guard !kept.isEmpty else { return }
         kept = [:]
         changed?()
     }
 
     private func found(_ results: Set<NWBrowser.Result>) {
-        shown = [:]
+        var now: [String: (domain: String, id: String?)] = [:]
         for result in results {
             // A Mac on both the cable and the Wi-Fi may be seen once on each.
-            guard case let .service(name, _, _, _) = result.endpoint, shown[name] == nil else { continue }
+            guard case let .service(name, _, domain, _) = result.endpoint else { continue }
             var id: String?
             if case let .bonjour(record) = result.metadata { id = record["id"].flatMap { $0.isEmpty ? nil : $0 } }
-            shown[name] = (result.endpoint, id)
+            if now[name]?.id == nil { now[name] = (domain, id) }
         }
-        for name in shown.keys { ask(name) }
+        shown = now
+        asking = asking.filter { now[$0.key] != nil }
+        for (name, one) in now {
+            ask(name)
+            // Its address is known already, and what it says of itself is another.
+            if var seen = kept[name], seen.id != one.id {
+                seen.id = one.id
+                keep(seen)
+            }
+        }
+        if settling == nil { forgetWhatHasGone() }
+    }
+
+    private func forgetWhatHasGone() {
         let gone = kept.keys.filter { shown[$0] == nil }
-        for name in asking.keys where shown[name] == nil { asking.removeValue(forKey: name)?.cancel() }
         guard !gone.isEmpty else { return }
         for name in gone { kept[name] = nil }
         changed?()
     }
 
-    /// Asks where a helper is. A connection of datagrams has the address looked up and sends nothing, so
-    /// the helper is not disturbed by it. An IPv4 address is what is asked for: a home network is known by
-    /// its private addresses, and an IPv6 address there may be one of the internet's. Left to itself the
-    /// system gives the IPv6 one first.
+    /// Asks where a helper is, and goes on being told for as long as it is shown.
     private func ask(_ name: String) {
-        guard let (endpoint, id) = shown[name], asking[name] == nil, kept[name] == nil || kept[name]?.id != id else { return }
-        let parameters = NWParameters.udp
-        (parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
-        let connection = NWConnection(to: endpoint, using: parameters)
-        asking[name] = connection
-        connection.stateUpdateHandler = { [weak self, weak connection] state in
-            guard let self, let connection, asking[name] === connection else { return }
-            switch state {
-            case .ready:
-                asking[name] = nil
-                if case let .hostPort(.ipv4(address), port)? = connection.currentPath?.remoteEndpoint {
-                    keep(Sighting(name: name, host: "\(address)".components(separatedBy: "%")[0], port: Int(port.rawValue), id: id))
-                } else {
-                    askLater(name)
-                }
-                connection.cancel()
-            case .failed, .waiting:
-                asking[name] = nil
-                connection.cancel()
-                askLater(name)
-            default: break
-            }
+        guard let one = shown[name], asking[name] == nil else { return }
+        asking[name] = Lookup(name: name, type: type, domain: one.domain) { [weak self] host, port in
+            guard let self else { return }
+            keep(Sighting(name: name, host: host, port: port, id: shown[name]?.id))
+        } failed: { [weak self] in
+            guard let self else { return }
+            asking[name] = nil
+            _ = clock.after(Self.asksAgain) { [weak self] in self?.ask(name) }
         }
-        connection.start(queue: .main)
-    }
-
-    /// The address did not come. It is asked for again while Bonjour still shows the helper.
-    private func askLater(_ name: String) {
-        _ = clock.after(Self.asksAgain) { [weak self] in self?.ask(name) }
     }
 
     private func keep(_ sighting: Sighting) {

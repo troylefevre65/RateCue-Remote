@@ -20,7 +20,7 @@ let package = Package(
         // A clock and a connection that a test moves by hand, and the protocol's examples.
         .target(name: "RemoteTestSupport", dependencies: ["RemoteRules"], path: "Tests/RemoteTestSupport", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "RemoteRulesTests", dependencies: ["RemoteRules", "RemoteTestSupport"], swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "RemoteLinkTests", dependencies: ["RemoteRules", "RemoteLink"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "RemoteLinkTests", dependencies: ["RemoteLink", "RemoteTestSupport"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "RemoteModelTests", dependencies: ["RemoteModel", "RemoteTestSupport"], swiftSettings: [.swiftLanguageMode(.v5)])
     ]
 )

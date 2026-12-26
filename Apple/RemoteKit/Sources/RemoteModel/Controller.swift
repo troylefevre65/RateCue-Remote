@@ -277,6 +277,10 @@ public final class Controller: ObservableObject, SessionListener {
             address = nil
             return nil
         }
+        if whereabouts?.worthLookingAnew == true {
+            // In its turn, and not from within the try: what is found has the session try at once.
+            _ = clock.after(0) { [weak self] in self?.surroundings.finder.again() }
+        }
         address = "\(place.host):\(place.port)"
         return Endpoint(host: place.host, port: place.port, certificate: pairing.certificate)
     }

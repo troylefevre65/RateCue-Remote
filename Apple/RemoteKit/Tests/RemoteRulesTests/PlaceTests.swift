@@ -77,6 +77,26 @@ import Testing
         #expect(whereabouts.next(seen) == place("192.168.1.77"))
     }
 
+    @Test func aHelperThatCannotBeReachedIsLookedForAnewAtEveryEighthTry() {
+        let whereabouts = Whereabouts(helper: helper, host: "192.168.1.20", port: 47_826)
+        // The Mac has another address since it was seen, and nobody was told.
+        let seen = [Sighting(name: "Hi-Fi Mac", host: "192.168.1.77", port: 47_826, id: helper.id)]
+        #expect(!whereabouts.worthLookingAnew, "Nothing was tried yet.")
+        func anew(in tries: ClosedRange<Int>) -> [Int] {
+            tries.filter { _ in
+                _ = whereabouts.next(seen)
+                return whereabouts.worthLookingAnew
+            }
+        }
+        #expect(anew(in: 1...24) == [8, 16, 24])
+
+        // One answer, and the tries are counted from there.
+        _ = whereabouts.next(seen)
+        whereabouts.reached()
+        #expect(!whereabouts.worthLookingAnew)
+        #expect(anew(in: 1...15) == [8])
+    }
+
     @Test func anAddressOutsideTheHomeNetworkIsNeverTried() {
         let abroad = Whereabouts(helper: helper, host: "203.0.113.9", port: 47_826)
         #expect(abroad.places([]) == [])

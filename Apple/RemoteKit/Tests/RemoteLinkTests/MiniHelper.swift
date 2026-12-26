@@ -5,6 +5,16 @@ import RemoteRules
 import Security
 import Testing
 
+/// Waits until something is so, and says whether it came to be.
+@MainActor func comes(within seconds: Double = 15, _ isSo: () -> Bool) async -> Bool {
+    let until = Date().addingTimeInterval(seconds)
+    while Date() < until {
+        if isSo() { return true }
+        try? await Task.sleep(nanoseconds: 10_000_000)
+    }
+    return isSo()
+}
+
 /// A certificate of a test's own, made by the system's `openssl` as the helper makes its own.
 final class TestIdentity: @unchecked Sendable {
     let identity: SecIdentity

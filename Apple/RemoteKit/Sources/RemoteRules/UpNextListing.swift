@@ -52,7 +52,10 @@ public struct UpNextLine: Hashable, Sendable {
 }
 
 extension String {
-    /// The words without capitals and with single spaces, for telling whether two are the same.
+    /// The words as they are held against others. Two that say the same are then the same, whichever way each
+    /// came: from Music's state, from a line of Apple Music or from Up Next. Capitals do not count, and spaces
+    /// of any kind and number are one plain space. A letter with its accent is one letter, whether it came as
+    /// one character or as two, by the way Swift compares text.
     var plain: String { lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }
 

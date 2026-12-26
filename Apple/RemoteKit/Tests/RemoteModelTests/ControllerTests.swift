@@ -14,7 +14,9 @@ final class HandDevice {
         var seen: [Sighting] = []
         var changed: (() -> Void)?
         private(set) var looking = false
+        private(set) var looksAnew = 0
         func start() { looking = true }
+        func again() { looksAnew += 1 }
         func stop() { looking = false }
         func show(_ helpers: Sighting...) {
             seen = helpers

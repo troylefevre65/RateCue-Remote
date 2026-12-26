@@ -10,6 +10,8 @@ public protocol HelperFinding: AnyObject {
     /// Called on the main queue when a helper has come or gone.
     var changed: (() -> Void)? { get set }
     func start()
+    /// Looks from the beginning, while what was seen stays for as long as that takes.
+    func again()
     func stop()
 }
 

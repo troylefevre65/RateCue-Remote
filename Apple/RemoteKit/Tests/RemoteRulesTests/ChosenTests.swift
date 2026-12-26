@@ -20,6 +20,10 @@ import Testing
         #expect(chosen.of("So What", by: "Miles Davis", on: "Kind of Blue (Legacy Edition)") == nil)
         #expect(chosen.of("So What", by: "Bill Evans", on: "Kind of Blue") == nil)
         #expect(chosen.of("So What", by: "Miles Davis", on: "") == nil)
+        // Nor does an accent that came as a character of its own.
+        chosen.chose([song("Caf\u{E9}", cover: "cover-9")])
+        #expect(chosen.of("Cafe\u{301}", by: "Miles Davis", on: "Kind of Blue") == "cover-9")
+        #expect(chosen.of("Cafe", by: "Miles Davis", on: "Kind of Blue") == nil)
 
         // The same song chosen from another line has that line's cover.
         chosen.chose([song("So What", cover: "cover-8")])

@@ -23,6 +23,11 @@ public struct Sighting: Equatable, Sendable {
 ///
 /// Nothing here decides whether what answers is the helper. The connection does, by the whole
 /// certificate. A wrong place costs one failed try and no more.
+///
+/// Bonjour tells of a helper once, and its address is asked for then. A Mac that has another address
+/// since goes on being seen, at the old one, for as long as the app is on show, and on a television or
+/// on a tablet left on its stand that is for days. So `worthLookingAnew` says when enough tries in a row
+/// have reached nobody that the network is worth asking again.
 public final class Whereabouts {
     public struct Place: Hashable, Sendable {
         public var host: String
@@ -39,8 +44,17 @@ public final class Whereabouts {
     /// The address that last answered as the helper: the one from pairing, until another has.
     public private(set) var kept: Place
 
+    /// The tries since the helper last answered.
     private var tries = 0
     private var last: Place?
+
+    /// By the session's waits the eighth try comes after half a minute or so, and every eight after it
+    /// take about one. A helper that was only started again is back before that.
+    static let looksAnew = 8
+
+    /// True at every eighth try in a row that is made with nobody reached. What Bonjour showed is then to
+    /// be looked for from the beginning.
+    public var worthLookingAnew: Bool { tries > 0 && tries % Self.looksAnew == 0 }
 
     /// `host` and `port` are the address kept from pairing, or the one that has answered since.
     public init(helper: Fingerprint, host: String, port: Int) {

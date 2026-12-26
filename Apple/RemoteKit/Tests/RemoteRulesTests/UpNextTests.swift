@@ -130,6 +130,9 @@ import Testing
         #expect(came.place(of: "So What", by: "Somebody Else") == nil)
         #expect(came.place(of: "Blue Train", by: "John Coltrane") == 3)
         #expect(came.place(of: "Blue Rondo", by: "") == nil)
+        // An accent that came as a character of its own is the same accent, and spaces of any kind are spaces.
+        #expect(UpNextListing(lines: [UpNextLine(title: "Caf\u{E9}")]).place(of: "Cafe\u{301}", by: "") == 1)
+        #expect(came.place(of: "\u{A0}Take\u{A0}\u{202F}Five\n", by: "") == 2)
     }
 
     // MARK: When it is asked for

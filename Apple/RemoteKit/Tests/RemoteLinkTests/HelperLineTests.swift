@@ -13,15 +13,6 @@ import Testing
         var isClosed: Bool { events.contains { if case .closed = $0 { true } else { false } } }
     }
 
-    private func comes(within seconds: Double = 15, _ isSo: () -> Bool) async -> Bool {
-        let until = Date().addingTimeInterval(seconds)
-        while Date() < until {
-            if isSo() { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return isSo()
-    }
-
     private func line(to port: Int, _ certificate: Fingerprint?, host: String = "127.0.0.1") -> HelperLine {
         HelperLine(clock: MainClock()) { Endpoint(host: host, port: port, certificate: certificate) }
     }
