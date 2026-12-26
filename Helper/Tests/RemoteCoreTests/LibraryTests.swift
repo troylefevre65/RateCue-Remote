@@ -170,6 +170,21 @@ import Testing
         #expect(LibraryIndex.mark(for: "") == "#")
     }
 
+    @Test func aLetterWithAStrokeStandsUnderTheLetterItIsPutInOrderAmong() {
+        for (name, mark) in ["Łona": "L", "ł": "L", "Ørsted": "O", "Æther": "A", "Œuvre": "O", "Đorđe": "D", "Þór": "#", "Жук": "#", "東京": "#"] {
+            #expect(LibraryIndex.mark(for: name) == mark, "\(name)")
+        }
+        // Whatever Latin letter a name begins with, the marks follow the list: each begins once, and
+        // "#" is before A or after the last of them.
+        let names = (0xC0...0x24F).compactMap(UnicodeScalar.init).map { String(Character($0)) } + ["Aa", "Bz", "Lz", "Oz", "Zz", "2 Tone"]
+        let sorted = names.sorted { LibraryIndex.inOrder($0, $1) == true }
+        var runs: [String] = []
+        for name in sorted where runs.last != LibraryIndex.mark(for: name) { runs.append(LibraryIndex.mark(for: name)) }
+        #expect(runs.first == "#" && runs.last == "#")
+        let letters = runs.filter { $0 != "#" }
+        #expect(letters == letters.sorted() && Set(letters).count == letters.count && runs.count == letters.count + 2, "\(runs)")
+    }
+
     @Test func albumsAndArtistsAreFoundByAPartOfTheirName() {
         func found(_ list: LibraryList, _ text: String, limit: Int = 25) -> [String] { Self.index.search(list, matching: text, limit: limit).map(\.title) }
         #expect(found(.albums, "blue") == ["Kind of Blue"])

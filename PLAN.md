@@ -1594,7 +1594,8 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 - **The songs with every word in the title come first.** Albums and artists are found by the words of their name in any order, where it had to be the text as one piece.
 - **For 10,000 made-up songs a search takes 0.02 to 0.11 seconds** on that Mac, and the list takes 0.1 seconds longer to make ready each time it is read.
 - **The lists had every capital before every small letter.** A test of this showed it: an artist written in small letters came after Z, and "Blue Rondo" before "Blue in Green". Capitals make no difference to the order now.
-- **Checked:** the helper's 456 tests, five of them new and one gone with the old search. With each of ten rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
+- **A name that begins with a letter such as Ł or Ø stands under L or O.** It was in the right place, and its letter was "#", which so came between two letters down the edge of the list. The development Mac's session found this as it read the change.
+- **Checked:** the helper's 457 tests, six of them new and one gone with the old search. With each of eleven rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
 
 ### M7. First release
 

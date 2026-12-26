@@ -380,9 +380,16 @@ public struct LibraryIndex: Sendable {
         guard let first = trimmed.first else { return "#" }
         let plain = String(first).folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX")).uppercased()
         let letters: ClosedRange<Unicode.Scalar> = "A"..."Z"
-        guard let scalar = plain.unicodeScalars.first, letters.contains(scalar) else { return "#" }
-        return String(Character(scalar))
+        if let scalar = plain.unicodeScalars.first, letters.contains(scalar) { return String(Character(scalar)) }
+        // Folding takes the accent from É, and not the stroke from Ł. What it leaves stands under the
+        // letter it is put in order among: Ł under L, and Æ under A. A digit and a sign come before A,
+        // and what comes after every name with a Z, as Þ does, has no letter of these.
+        let name = String(first)
+        guard inOrder(name, "A") != true, inOrder(name, "Zz") == true else { return "#" }
+        return alphabet.last { inOrder(name, $0) != true } ?? "#"
     }
+
+    private static let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init)
 
     /// Where each mark first comes in a list given by its lines' sort words, in the list's order.
     static func letters(_ sorts: [String]) -> [LetterPlace] {
