@@ -33,6 +33,7 @@ Apple/
                             Up Next, and the parts Now Playing is made of
     Pocket/                 iPhone and iPad: the library and Now Playing, and the camera
     Television/             Apple TV: its tabs, and Now Playing across a room
+    PrivacyInfo.xcprivacy   what the app declares to Apple that it uses of a device, and why
   RemoteKit/                a Swift package with everything below the screens
   draw-icons.swift          draws the icons, from the measures of the Android app's and the helper's
 ```
@@ -46,6 +47,8 @@ Apple/
 | `RemoteModel` | `Controller`, which every screen shows and asks of. Pairing as a person goes through it. The pictures, and what is kept of them on the device | in `app` |
 
 A screen draws what the controller has and decides nothing. So most of the app is tested on a Mac, with no simulator.
+
+**Some of the system's functions need a reason in `PrivacyInfo.xcprivacy`,** and [Apple's list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) says which. The app uses two kinds: the user defaults, and the dates of files. Without them App Store Connect refuses a build, and TestFlight gets its builds from there. A new use of such a function is declared there too.
 
 **The rules are the Android app's, in Swift.** [`Protocol/rules`](../Protocol/rules/README.md) has examples of the ones both apps have, and the tests of both read them. A rule that changes is changed there too, and the other app's test fails until it follows. One rule is another on purpose: here a list is as long from the start as it is in the library, and its lines come for the places in sight. SwiftUI's list loses its place when lines are put before the first.
 
