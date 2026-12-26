@@ -1187,12 +1187,14 @@ class Controller(private val context: Context) : Session.Listener {
                         part.playlist -> listing?.page
                         else -> outcome.reply.library?.page
                     }
-                    when {
-                        page == null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
-                        part.watch.answered(asking, page) == ListWatch.Then.SHOWN -> {
+                    when (if (page == null) null else part.watch.answered(asking, page)) {
+                        ListWatch.Then.SHOWN -> {
                             if (part.playlist) part.listing = listing
                             part.says(if (part.total == 0) nothing(part) else null)
                         }
+                        ListWatch.Then.UNFIT -> part.says(Says.LIST_CHANGED, failed = true)
+                        ListWatch.Then.DROPPED, ListWatch.Then.BEGUN_AGAIN -> Unit
+                        null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
                     }
                 }
                 // A helper built before the lists does not know the request, and the app says that in its own words.

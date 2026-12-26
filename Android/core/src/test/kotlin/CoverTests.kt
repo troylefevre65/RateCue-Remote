@@ -118,7 +118,7 @@ class CoverTests {
     fun whatIsWantedLongestAgoIsLetGoWhenTooManyWait() {
         val many = CoverWatch.AT_ONCE + CoverWatch.HELD + 4
         for (number in 1..many) watch.want(cover(number))
-        // Three are being asked for, and the 24 wanted last wait. The four between are let go.
+        // Three are being asked for, and as many as may wait do, the last wanted. The four between are let go.
         for (number in 4..7) assertFalse(watch.asks(cover(number)), "cover-$number")
         assertTrue(watch.asks(cover(8)))
         assertTrue(watch.asks(cover(many)))

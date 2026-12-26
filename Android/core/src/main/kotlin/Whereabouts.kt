@@ -30,6 +30,9 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
 
     /** The tries since the helper last answered. */
     private var tries = 0
+
+    /** The places tried in this round. A round is over when every place there is has had its try. */
+    private val tried = HashSet<Place>()
     private var last: Place? = null
 
     /**
@@ -51,11 +54,16 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
             .distinct()
     }
 
-    /** The place to try now. Each call moves on to the next, and round again. Null when there is none. */
+    /**
+     * The place to try now: the likeliest that has had no try in this round, and round again. So a
+     * helper that Bonjour shows at a new address is tried there next, whatever was tried before.
+     * Null when there is none.
+     */
     fun next(seen: Collection<Sighting>): Place? {
         val all = places(seen)
         if (all.isEmpty()) return null
-        val place = all[tries % all.size]
+        val place = all.firstOrNull { it !in tried } ?: all.first().also { tried.clear() }
+        tried.add(place)
         tries += 1
         last = place
         return place
@@ -64,6 +72,7 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
     /** The place last tried answered as the helper. It is kept, and the next search starts from the top. */
     fun reached(): Place? {
         tries = 0
+        tried.clear()
         last?.let { kept = it }
         return last
     }

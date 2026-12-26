@@ -113,6 +113,20 @@ class PlaceTests {
     }
 
     @Test
+    fun aHelperSeenAtANewAddressIsTriedThereNext() {
+        val where = Whereabouts(helper, "192.168.1.20", 47_826)
+        assertEquals(place("192.168.1.20"), where.next(emptyList()))
+        // Bonjour shows it, elsewhere than it was at pairing. The old address has had its try.
+        val found = listOf(Sighting("Hi-Fi Mac", "192.168.1.77", 47_826, helper.id))
+        assertEquals(place("192.168.1.77"), where.next(found))
+        // And elsewhere again, in the middle of a round.
+        val moved = listOf(Sighting("Hi-Fi Mac", "192.168.1.78", 47_826, helper.id))
+        assertEquals(place("192.168.1.78"), where.next(moved))
+        assertEquals(place("192.168.1.78"), where.next(moved), "Every place has had its try, and the round begins anew.")
+        assertEquals(place("192.168.1.20"), where.next(moved))
+    }
+
+    @Test
     fun aHelperThatCannotBeReachedIsLookedForAnewAtEveryEighthTry() {
         val where = Whereabouts(helper, "192.168.1.20", 47_826)
         // The Mac has another address since it was seen, and Bonjour does not say so.

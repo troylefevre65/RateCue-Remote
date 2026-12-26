@@ -399,14 +399,19 @@ class ListTests {
         watch.answered(asked.last(), page(0, 100, 300, revision = "r$revision"))
         watch.near(99)
         val before = asked.size
-        assertEquals(ListWatch.Then.SHOWN, watch.answered(asked.last(), page(100, 100, 300, revision = "another")))
+        assertEquals(ListWatch.Then.UNFIT, watch.answered(asked.last(), page(100, 100, 300, revision = "another")))
         assertEquals(before, asked.size, "It is not begun a third time.")
         assertEquals(100, watch.lines.size)
         watch.near(99)
         assertEquals(before, asked.size, "And no more is asked for unasked.")
-        // The listener may still ask.
+        // The listener may still ask, and has the list from its top: no page fits the lines on show any more.
         watch.again()
         assertEquals(before + 1, asked.size)
+        assertEquals(0, asked.last().offset)
+        watch.answered(asked.last(), page(0, 100, 300, revision = "the last"))
+        watch.near(99)
+        assertEquals(ListWatch.Then.SHOWN, watch.answered(asked.last(), page(100, 100, 300, revision = "the last")))
+        assertEquals(200, watch.lines.size)
     }
 
     @Test

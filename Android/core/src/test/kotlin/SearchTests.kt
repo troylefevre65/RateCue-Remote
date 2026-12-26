@@ -36,6 +36,52 @@ class SearchTests {
     }
 
     @Test
+    fun aSearchThatWaitsForItsPauseWaitsAsLongAsTheHelperSays() {
+        watch.submitted(songs("take"))
+        timer.pass(300)
+        watch.typed(songs("take five"))
+        timer.pass(100)
+        watch.limited(sent.last(), 12)
+        // The pause in the typing is over long before the wait is.
+        timer.pass(11_999)
+        assertEquals(listOf("take"), texts())
+        assertTrue(watch.waiting)
+        timer.pass(1)
+        assertEquals(listOf("take", "take five"), texts())
+    }
+
+    @Test
+    fun theLibraryIsSearchedWhileAppleMusicHasToWait() {
+        val atHome = Query("take five", SearchScope.Library, SearchKind.Songs)
+        watch.submitted(songs("take five"))
+        watch.limited(sent.last(), 12)
+        timer.pass(1_000)
+        // The limit is Apple's. The helper asks nobody but Music for this one.
+        watch.submitted(atHome)
+        assertEquals(atHome, sent.last().query)
+        assertFalse(watch.waiting, "The listener looks elsewhere now, and the search of Apple Music is not sent again.")
+        timer.pass(1_000)
+        watch.submitted(songs("take five"))
+        timer.pass(9_999)
+        assertEquals(2, sent.size, "Back in Apple Music, what is left of the wait still holds.")
+        timer.pass(1)
+        assertEquals(songs("take five"), sent.last().query)
+        assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun aSearchOfTheLibraryThatIsBeingTypedIsNotHeldBackByTheWaitOfTheOneBefore() {
+        val atHome = Query("take", SearchScope.Library, SearchKind.Songs)
+        watch.submitted(songs("take"))
+        watch.typed(atHome)
+        watch.limited(sent.last(), 12)
+        timer.pass(SearchWatch.PAUSE)
+        assertEquals(atHome, sent.last().query)
+        timer.pass(60_000)
+        assertEquals(2, sent.size)
+    }
+
+    @Test
     fun aWaitToldOfAnEarlierSearchDoesNotBringItBack() {
         watch.submitted(songs("take"))
         watch.submitted(songs("take five"))
