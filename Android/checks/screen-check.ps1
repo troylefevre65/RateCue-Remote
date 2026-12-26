@@ -122,6 +122,16 @@ function Move-List {
 # Whether the app asks something in a window over its screen. Each such question can be left with nothing chosen.
 function Test-Asked { $xml = Get-Xml; [bool]($xml -and $xml.SelectSingleNode("//node[@package='$app' and @resource-id='android:id/button2']")) }
 
+# Waits for lines in the list on the screen, with no word over them such as that a search is on its way. It reads no words, and so is quick.
+function Wait-Lines([double]$seconds = 25) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        $views = @(Get-Views)
+        if (@(Get-Lines $views).Count -gt 0 -and -not (Find-View $views "status")) { return }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
 # Opens one of the first lines that open, and gives back the page that came: its list, and whether it is named as the line was.
 function Open-One($list, [string]$page) {
     $lines = if ($list.Xml) { @(Get-Rows $list.Xml | Where-Object { $_.Opens -and $_.Whole -and $_.Enabled }) } else { @($list.Lines | Where-Object { $_.Opens -and $_.Whole }) }
@@ -340,9 +350,9 @@ try {
                 else {
                     $lost = @()
                     Open-Place "place_library"
-                    Wait-List 25 | Out-Null
+                    Wait-Lines
                     Open-Place "place_apple_music"
-                    Wait-List 25 | Out-Null
+                    Wait-Lines
                     if (-not (Test-Spot $left (Get-Spot))) { $lost += "a look at the library" }
                     $after = "a look at the library"
                     $views = Get-Views
@@ -351,7 +361,7 @@ try {
                         if ($lost.Count -gt 0) { Move-List; $left = Get-Spot }
                         Show-NowPlaying
                         Open-Library
-                        Wait-List 25 | Out-Null
+                        Wait-Lines
                         if (-not (Test-Spot $left (Get-Spot))) { $lost += "a look at Now Playing" }
                     }
                     if ($lost.Count -gt 0) { Add-Result "left-at" "FAIL" "the songs were moved, and were not where they were left after $($lost -join ', nor after ')" }
