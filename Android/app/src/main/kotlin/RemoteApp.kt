@@ -113,6 +113,12 @@ fun Activity.slide(toTheRight: Boolean) {
 @Suppress("DEPRECATION") // As above.
 fun Activity.still() = overridePendingTransition(0, 0)
 
+/**
+ * How much is left of a title that is not to be tapped, or that Music goes past. It is plainly fainter
+ * than the others, and is still read: 4.5 to 1 against the ground, in both looks.
+ */
+const val STANDS_BACK = 0.6f
+
 /** One of the look's colors, such as `R.attr.remoteConfirmed`. */
 fun Context.color(attribute: Int): Int {
     val value = TypedValue()
