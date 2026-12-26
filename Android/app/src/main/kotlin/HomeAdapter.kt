@@ -36,6 +36,14 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         val under: TextView = view.findViewById(R.id.row_under)
         val beside: TextView = view.findViewById(R.id.row_beside)
         val opens: View = view.findViewById(R.id.row_opens)
+
+        /** What is not to be tapped stands back, all but the words under its title: they say what it is, or why. */
+        fun stands(back: Boolean) {
+            val left = if (back) STANDS_BACK else 1f
+            title.alpha = left
+            beside.alpha = left
+            opens.alpha = left
+        }
     }
 
     private var rows: List<StartRow> = emptyList()
@@ -103,7 +111,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         lined.under.visibility = View.VISIBLE
         lined.beside.text = beside
         lined.opens.visibility = if (line.opens) View.VISIBLE else View.GONE
-        view.alpha = if (line.offered) 1f else 0.5f
+        lined.stands(back = !line.offered)
 
         // Read out as one thing, and with why where it is not to be tapped.
         view.contentDescription = spoken(line.title, under, beside, Says.HOME_NOT_PLAYED.takeIf { !line.offered })
@@ -115,7 +123,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         val view = lined(convertView, parent)
         val lined = view.tag as Lined
         val title = Says.named(playlist)
-        // One with no tracks says so, and is dimmed with what is not to be tapped.
+        // One with no tracks says so, and stands back with what is not to be tapped.
         val why = Says.unplayable(playlist)
         val beside = Says.beside(playlist)
         lined.title.text = title
@@ -123,7 +131,7 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         lined.under.visibility = if (why == null) View.GONE else View.VISIBLE
         lined.beside.text = beside
         lined.opens.visibility = if (playlist.opens) View.VISIBLE else View.GONE
-        view.alpha = if (why == null) 1f else 0.5f
+        lined.stands(back = why != null)
         view.contentDescription = spoken(title, why, beside)
         return view
     }
