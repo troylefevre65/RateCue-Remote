@@ -69,8 +69,12 @@ data class UpNextListing(val lines: List<UpNextLine>, val more: Boolean = false,
     /** The place of the first line with these names, counted from 1. Null when no line has them. */
     fun place(title: String, artist: String): Int? = lines.indexOfFirst { it.isNamed(title, artist) }.takeIf { it >= 0 }?.plus(1)
 
-    /** The list without its first line, once that is what plays. */
-    internal fun withoutFirst(): UpNextListing = copy(lines = lines.drop(1))
+    /**
+     * The list without its first line, once that is what plays. Null when it had no other line. That
+     * is not to say that nothing comes: Music lines up some lists one track at a time, and has the
+     * next one when it is asked again.
+     */
+    internal fun withoutFirst(): UpNextListing? = if (lines.size > 1) copy(lines = lines.drop(1)) else null
 
     companion object {
         /** The helper sends no more lines than this. What one sends beyond it is left out, and said to be there. */
