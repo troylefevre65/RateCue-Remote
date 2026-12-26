@@ -13,6 +13,7 @@ import org.ratecue.remote.core.ItemReference
 import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
+import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
@@ -910,6 +911,33 @@ class LinkTests {
             listOf("Aubade No. 1", "Aubade No. 2", "Aubade No. 10", "Étude No. 1"),
             remote.library(LibraryList.Songs, within = amber.item).lines.take(4).map { it.title },
         )
+    }
+
+    /** As the library of a listener of many years, which no list may be slow for. A letter far down it is one page away. */
+    @Test
+    fun inALibraryOfThirtyThousandSongsALetterIsOnePageAway() {
+        val helper = helper()
+        val remote = connected(helper)
+        assertEquals(30_036, helper.largeLibrary(true, inAll = 30_036))
+        val asked = ArrayList<ListWatch.Asking>()
+        val watch = ListWatch { asked.add(it) }
+        fun answer(): ListWatch.Then {
+            val asking = asked.last()
+            return watch.answered(asking, remote.library(LibraryList.Songs, offset = asking.offset, limit = asking.limit, fresh = asking.fresh))
+        }
+
+        watch.begin(fresh = true)
+        assertEquals(ListWatch.Then.SHOWN, answer())
+        assertEquals(30_036, watch.total)
+        assertEquals(('A'..'Z').map { it.toString() }, watch.letters.map { it.letter }.filter { it != "#" })
+
+        val far = watch.letters.first { it.letter == "W" }
+        assertTrue(far.offset > 20_000, "W begins after ${far.offset} songs.")
+        assertTrue(watch.to(far.offset))
+        assertEquals(ListWatch.Then.SHOWN, answer())
+        assertEquals(2, asked.size, "Nothing between the top and the letter is asked for.")
+        assertEquals(Wire.PAGE, watch.lines.size)
+        assertTrue(watch.lines.first().title.startsWith("W"), watch.lines.first().title)
     }
 
     @Test

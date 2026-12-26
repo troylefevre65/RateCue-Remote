@@ -474,9 +474,12 @@ class StandInHelper(
         result
     }
 
-    /** Has the made-up library hold 720 tracks more, for lists longer than a page, or only what it began with. */
-    fun largeLibrary(large: Boolean): Int = ask {
-        library = if (large) Shelf.library + Shelf.large() else Shelf.library
+    /**
+     * Has the made-up library hold 720 tracks more, for lists longer than a page, or only what it
+     * began with. With `inAll` the large one has that many tracks, all told.
+     */
+    fun largeLibrary(large: Boolean, inAll: Int = Shelf.library.size + Shelf.LARGE): Int = ask {
+        library = if (large) Shelf.library + Shelf.large(inAll - Shelf.library.size) else Shelf.library
         log("The library has ${library.size} tracks now. A list read before is as it was until Music is asked again.")
         library.size
     }

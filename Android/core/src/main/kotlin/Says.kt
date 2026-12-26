@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -328,16 +329,24 @@ object Says {
     const val NO_ALBUM = "No album"
     const val NO_TITLE = "No title"
 
-    /** How many albums, in words: `1 album`, `7 albums`. */
-    fun albums(count: Int): String = if (count == 1) "1 album" else "$count albums"
+    /**
+     * So many of something, in words. A library has tens of thousands of songs, and a number of
+     * that size is read by its thousands. The words are English wherever the phone is, and so is
+     * the comma.
+     */
+    private fun counted(count: Int, one: String, more: String): String =
+        if (count == 1) "1 $one" else String.format(Locale.US, "%,d %s", count, more)
 
-    /** How many lines a list of the library has, in words: `1 artist`, `23 albums`, `28 songs`. */
+    /** How many albums, in words: `1 album`, `7 albums`. */
+    fun albums(count: Int): String = counted(count, "album", "albums")
+
+    /** How many lines a list of the library has, in words: `1 artist`, `23 albums`, `30,036 songs`. */
     fun listed(list: LibraryList, count: Int): String = when (list) {
-        LibraryList.Artists -> if (count == 1) "1 artist" else "$count artists"
+        LibraryList.Artists -> counted(count, "artist", "artists")
         LibraryList.Albums -> albums(count)
-        LibraryList.Songs -> if (count == 1) "1 song" else "$count songs"
-        LibraryList.Genres -> if (count == 1) "1 genre" else "$count genres"
-        LibraryList.Composers -> if (count == 1) "1 composer" else "$count composers"
+        LibraryList.Songs -> counted(count, "song", "songs")
+        LibraryList.Genres -> counted(count, "genre", "genres")
+        LibraryList.Composers -> counted(count, "composer", "composers")
     }
 
     /**
@@ -503,8 +512,8 @@ object Says {
         SearchScope.Library -> if (everyKind) "Nothing was found in the library for \"$text\"." else "No songs were found in the library for \"$text\"."
     }
 
-    /** How many tracks, in words: `1 track`, `7 tracks`. */
-    fun tracks(count: Int): String = if (count == 1) "1 track" else "$count tracks"
+    /** How many tracks, in words: `1 track`, `7 tracks`, `1,204 tracks`. */
+    fun tracks(count: Int): String = counted(count, "track", "tracks")
 
     /**
      * The line under a result's title: whose it is, and for a song its album. An album of the
