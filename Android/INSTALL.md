@@ -28,6 +28,8 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 3. Android asks whether to install the app. Tap **Install**.
 4. When it says **App installed**, tap **Open**.
 
+A newer phone or tablet of Samsung's refuses such a file until its **Auto Blocker** is off. [If Android refuses](#if-android-refuses) has where that is.
+
 The leave can be taken back afterwards, at the same switch. The app goes on working without it, and it is wanted again only to install an update.
 
 A phone with Google's Play Store may also offer to scan the app first, or say that it does not know the app's developer. Scanning takes a few seconds and does no harm. Where it offers **Install anyway**, sometimes under **More details**, that goes on.
@@ -72,6 +74,7 @@ To update, download the newer file and install it as above. Android then asks wh
 
 ## If Android refuses
 
+- **"Unknown app blocked", on a phone or a tablet of Samsung's.** That is its **Auto Blocker**, which lets in apps from Samsung's store and Google's alone. By [Samsung's page](https://www.samsung.com/us/support/answer/ANS10003636) it is on as sold in devices that came with One UI 6.1.1 or later, and for an app that is safe the page has you turn it off for a while and try again. It is in Settings, under **Security and privacy**, **Auto Blocker**. Turn it on again when the app is installed. An update needs the same: with it on, the page says, an app from elsewhere is not updated. It also stops what a computer sends over the USB cable. None of it was seen here.
 - **"App not installed", or that the package conflicts with one that is there.** The phone has a copy of the app that was built on somebody's computer and not released. Remove that copy first, as below. Removing it forgets the pairing, so pair again after.
 - **"There was a problem parsing the package."** The phone's Android is older than 6.0, or the download broke off. Download the file again.
 - **It installs no app whose developer Google has not registered.** By [Google's announcement](https://developer.android.com/developer-verification), Android phones sold with Google's services were to hold to that from Sept 30, 2026 in Brazil, Indonesia, Singapore and Thailand, and everywhere in 2027. This app's developer is not registered. By the same announcement the phone's settings for developers then have a way to let such an app in, with a day's wait the first time. None of it was seen here, and Google's page says how it stands now.
