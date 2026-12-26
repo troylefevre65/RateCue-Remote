@@ -153,11 +153,12 @@ struct ListScreen: View {
 
         private var lines: some View {
             let covers = list.lines.contains { $0.artwork != nil }
-            let discs = list.isAlbum && Set(list.lines.compactMap(\.discNumber)).count > 1
+            let album = list.isAlbum
+                ? Numbered(by: list.of?.artist ?? "", discs: Set(list.lines.compactMap(\.discNumber)).count > 1, tracks: list.lines) : nil
             return ForEach(0..<(list.total ?? 0), id: \.self) { place in
                 // Each place is one view, whatever is in it. Where that could not be told beforehand, the system would go through every
                 // place at each change of the list, which took seconds for 30,000.
-                ZStack { Place(list: list, entry: list.line(at: place), covers: covers, discs: discs) }
+                ZStack { Place(list: list, entry: list.line(at: place), covers: covers, album: album) }
                     .padding(.trailing, letters.isEmpty ? 0 : 14)
                     .onAppear { controller.sees(list, place) }
                     .onDisappear { controller.loses(list, place) }
@@ -171,13 +172,13 @@ struct ListScreen: View {
         let list: OpenList
         let entry: Entry?
         let covers: Bool
-        let discs: Bool
+        let album: Numbered?
         @Environment(\.dynamicTypeSize) private var letters
 
         var body: some View {
             if let entry {
                 if entry.kind == .song {
-                    SongRow(entry: entry, covers: covers && !list.isAlbum, albumBy: list.isAlbum ? list.of?.artist ?? "" : nil, discs: discs)
+                    SongRow(entry: entry, covers: covers && !list.isAlbum, album: album)
                 } else {
                     EntryRow(entry: entry, covers: covers, catalog: list.catalog)
                 }

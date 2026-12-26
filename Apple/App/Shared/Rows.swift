@@ -8,12 +8,8 @@ struct EntryLine: View {
     let entry: Entry
     /// True where some line of the list names a cover. Each line then keeps the place of one.
     var covers = false
-    /// For a track of an album: the album's artist. The track has its number then, and its own artist only where
-    /// that is another.
-    var albumBy: String?
-    /// True where the album has more than one disc and no headings for them. The disc's number is then before the
-    /// track's.
-    var discs = false
+    /// For a track of an album. It has its number then.
+    var album: Numbered?
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
@@ -21,9 +17,13 @@ struct EntryLine: View {
         let back = !entry.playable || Says.goesPast(entry) != nil
         HStack(spacing: 12) {
             if covers { CoverView(name: entry.artwork).standsBack(back) }
-            if let number {
-                Text(number).font(.callout.monospacedDigit()).foregroundColor(Look.dim)
-                    .frame(minWidth: discs ? 38 : 26, alignment: .trailing).standsBack(back)
+            if let album, let number {
+                ZStack(alignment: .trailing) {
+                    Text(album.room).hidden()
+                    Text(number)
+                }
+                .font(.callout.monospacedDigit()).lineLimit(1).fixedSize().foregroundColor(Look.dim)
+                .frame(minWidth: album.discs ? 38 : 26, alignment: .trailing).standsBack(back)
             }
             NamesAndEnd(title: Says.named(entry), under: under, end: Says.beside(entry), back: back, playing: playing)
         }
@@ -33,15 +33,34 @@ struct EntryLine: View {
         .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.beside(entry)))
     }
 
-    private var number: String? { albumBy == nil ? nil : entry.trackNumber.map { discs ? "\(entry.discNumber ?? 1)-\($0)" : "\($0)" } ?? "" }
+    private var number: String? { album.map { $0.number(entry) } }
 
     private var under: String {
         if let why = Says.unplayable(entry) ?? Says.goesPast(entry) { return why }
-        guard let albumBy else { return Says.under(entry) }
-        return entry.artist == albumBy ? "" : entry.artist
+        guard let album else { return Says.under(entry) }
+        return entry.artist == album.by ? "" : entry.artist
     }
 
     private var playing: Bool { entry.isPlaying(controller.state?.track) }
+}
+
+/// How the tracks of an album stand in its list: each with its number, and with its own artist only where that is another than the
+/// album's.
+struct Numbered {
+    let by: String
+    /// True where the album has more than one disc and no headings for them. The disc's number is then before the track's.
+    let discs: Bool
+    /// As long as the longest number there is. Every line keeps that much room, so that the titles stand under one another, with large
+    /// letters too.
+    private(set) var room = ""
+
+    init(by: String, discs: Bool = false, tracks: [Entry]) {
+        self.by = by
+        self.discs = discs
+        room = tracks.map { number($0).map { $0 == "-" ? "-" : "0" } }.max { $0.count < $1.count }.map { String($0) } ?? ""
+    }
+
+    func number(_ track: Entry) -> String { track.trackNumber.map { discs ? "\(track.discNumber ?? 1)-\($0)" : "\($0)" } ?? "" }
 }
 
 /// The names in a line of a list, and what stands at its end: a length, or how many tracks there are. With very large letters
@@ -110,8 +129,7 @@ enum Spoken {
 struct SongRow: View {
     let entry: Entry
     var covers = false
-    var albumBy: String?
-    var discs = false
+    var album: Numbered?
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
@@ -137,7 +155,7 @@ struct SongRow: View {
         #endif
     }
 
-    private var line: some View { EntryLine(entry: entry, covers: covers, albumBy: albumBy, discs: discs) }
+    private var line: some View { EntryLine(entry: entry, covers: covers, album: album) }
 
     @ViewBuilder private var ways: some View {
         if entry.canPlayNext {

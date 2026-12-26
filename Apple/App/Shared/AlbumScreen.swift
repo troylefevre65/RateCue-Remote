@@ -56,9 +56,10 @@ struct AlbumScreen: View {
             }
             .besideTheLines()
             if let listing {
+                let numbered = Numbered(by: artist, tracks: listing.tracks)
                 ForEach(discs(listing), id: \.number) { disc in
                     if listing.discs { Heading(title: "Disc \(disc.number)").besideTheLines() }
-                    ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in SongRow(entry: track, albumBy: artist) }.lines()
+                    ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in SongRow(entry: track, album: numbered) }.lines()
                 }
                 // Here is where the listener looks for the ones that are missing.
                 if let short = Says.cameShort(listing.tracks.count, counted: entry.trackCount) {
