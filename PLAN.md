@@ -1456,7 +1456,7 @@ The owner asked for it on Dec 22, 2026, and again on Dec 25 at about 2:55 PM, fo
 - **It becomes one of Music's remotes, once.** It announces itself to its own Mac alone, listens for Music on the loopback alone, and gives Music a key that only the right passcode gets. The key is in a file only its account can read. The command `up-next --pair` does it, so does the setup, and a handset can ask for it with `musicPairing` and show the passcode itself.
 - **It asks for the list each time a handset does,** in a session with Music that is opened again when Music has ended it. It asks on a queue of its own, so nothing on Music's own queue waits for it, and it waits for nothing there.
 - **It reads, and changes nothing.** The service could do much more. The helper sends it three requests: what it is, a login, and the list.
-- **It tells the parts of the list apart by Music's names for them.** Three were seen: `hist`, `curr` and `main`, which are what was played, what plays, and what follows in what was chosen. The names of two more are guessed at in `Helper/Sources/RemoteCore/UpNext.swift`: that of the tracks put next, and that of the ones Music picks itself. They are to be set by what Music says.
+- **It tells the parts of the list apart by Music's names for them.** Music 1.7.3 has six in its program file: `hist` and `hiss` for what was played, `curr` for what plays, `manu` for what somebody put there by itself, `main` for what follows in what was chosen, and `auto` for what Music picks. `hist`, `curr` and `main` were seen in an answer. Until 5 PM that day the helper had a guess for the tracks put next, and it was wrong.
 
 **The first pairing crashed Music,** at the development Mac at 4:27 PM on Dec 25. The digits typed were the right ones. Music asked for the key and was given it, and 2 milliseconds later the helper took its announcement back, as it did until then. A login with the key was refused, and Music ended 0.3 seconds after it had asked. Opened again, it did not know the helper. Its crash report and the program file of Music 1.7.3 say why:
 
@@ -1481,7 +1481,7 @@ So the helper stays on Music's list until Music has let it in with the key. When
 
 **Checked:** the helper's 435 tests, 42 of them new, against stand-ins for the service and for the person at the Mac. The announcement was tried at the development Mac as a kind that Music does not look for, and was found on that Mac alone.
 
-**Not seen when this was written:** the helper itself made one of Music's remotes, as it does it now. A track put next in Music's list: its part, how soon it is there, and its words beside those of the search. More than 50 lined up, and tracks that Music picks itself. The list with Music paused and with nothing playing, and whether Music still knows a remote after it is quit and opened.
+**Not seen when this was written:** the helper itself made one of Music's remotes, as it does it now. A track put next in Music's list: how soon it is there, and its words beside those of the search. More than 50 lined up, and tracks that Music picks itself. The list with Music paused and with nothing playing, and whether Music still knows a remote after it is quit and opened.
 
 [The specification](SPECIFICATION.md) had that the product does not show Music's queue. It says since that day that it does, and how.
 

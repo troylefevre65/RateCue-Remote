@@ -44,7 +44,7 @@ import Testing
 @Suite struct UpNextTests {
     @Test func theListIsReadAfterTheTrackThatPlaysAndInItsOrder() throws {
         let list = try #require(UpNext(playQueueContents: MusicsQueue.answer(
-            parts: [("hist", -2, 2), ("curr", 0, 1), ("next", 1, 1), ("main", 2, 2), ("auto", 4, 1)],
+            parts: [("hist", -2, 2), ("curr", 0, 1), ("manu", 1, 1), ("main", 2, 2), ("auto", 4, 1)],
             tracks: [
                 (-1, "An earlier one", "Somebody", "Somewhere"), (0, "Blue Rondo À la Turk", "The Dave Brubeck Quartet", "Time Out"),
                 (3, "Three to Get Ready", "The Dave Brubeck Quartet", "Time Out"), (1, "So What", "Miles Davis", "Kind of Blue"),
@@ -78,7 +78,7 @@ import Testing
         // The same track in a part of its own is marked by that part, and the part's one track is all of it.
         var putNext = answer
         let kind = try #require(putNext.range(of: Data("main".utf8)))
-        putNext.replaceSubrange(kind, with: Data("next".utf8))
+        putNext.replaceSubrange(kind, with: Data("manu".utf8))
         #expect(UpNext(playQueueContents: putNext)?.lines.map(\.putNext) == [true])
         #expect(UpNext(playQueueContents: putNext)?.more == false)
     }
