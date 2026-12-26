@@ -1,0 +1,500 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Combine
+import CoreGraphics
+import Foundation
+import RemoteLink
+import RemoteRules
+
+/// What the controller is given of the device it runs on. The tests give it others.
+public struct Surroundings {
+    public var clock: any RunningClock
+    /// Makes a connection that asks where to go each time it is opened.
+    public var line: (@escaping () -> Endpoint?) -> any Line
+    public var finder: any HelperFinding
+    public var store: any PairingStore
+    /// Where the pictures and the playlists last seen are kept. The system may empty it.
+    public var caches: URL
+    /// The app's version and build, which the helper is told at hello: `0.1.0 (1)`.
+    public var app: String
+    /// The time of day in milliseconds, for what is kept from one start of the app to the next.
+    public var today: () -> Int
+
+    public init(
+        clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, store: any PairingStore, caches: URL,
+        app: String, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
+    ) {
+        self.clock = clock
+        self.line = line
+        self.finder = finder
+        self.store = store
+        self.caches = caches
+        self.app = app
+        self.today = today
+    }
+
+    /// The device itself.
+    public static func device(app: String) -> Surroundings {
+        let clock = MainClock()
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("RateCueRemote")
+        return Surroundings(
+            clock: clock, line: { HelperLine(clock: clock, endpoint: $0) }, finder: Finder(clock: clock), store: Vault(), caches: caches, app: app
+        )
+    }
+}
+
+/// What every screen shows: the pairing, the connection to the helper, the state it last sent, the picture
+/// of the playing track, and what the listener is choosing from: a search's results, an album, the
+/// playlists, the library's lists, Apple Music's Home. The screens watch it and ask it to do things. None
+/// of them talks to the helper itself.
+///
+/// It is connected only while the app is on show. A remote that is not being looked at holds no
+/// connection, and the helper then asks Music nothing.
+///
+/// Everything here is on the main queue.
+public final class Controller: ObservableObject, SessionListener {
+    /// The three lists there are to choose from.
+    public enum Shelf: String, CaseIterable, Sendable { case appleMusic, library, playlists }
+
+    let clock: any RunningClock
+    let surroundings: Surroundings
+    let keeper: Keeper
+    private let network = NetworkWatch()
+
+    /// The helper this remote is paired with. Nil when it is paired with none.
+    public private(set) var pairing: Pairing?
+    var whereabouts: Whereabouts?
+    lazy var session = Session(line: surroundings.line { [weak self] in self?.endpoint() }, clock: clock, app: surroundings.app, listener: self)
+
+    public private(set) var link: Link = .idle
+    /// What the helper last sent. Nil whenever there is no connection: an old state is never shown as the
+    /// present one.
+    public private(set) var state: RemoteState?
+    /// The picture of the track in `state`. Nil while there is none, and while it is being fetched.
+    public internal(set) var artwork: Picture?
+    /// What the helper last would not do, in its own words, for a few seconds. Or what it did, where
+    /// `saidDone` is true.
+    public private(set) var said: String?
+    /// True when what is said is that a thing was done, and not that it was refused. It is then not written
+    /// as a warning is.
+    public private(set) var saidDone = false
+    /// Where the helper was last looked for.
+    public private(set) var address: String?
+    /// The helpers Bonjour shows on this network now.
+    public var helpers: [Sighting] { surroundings.finder.seen }
+
+    private var running = false
+    private var unsaying: (any Pending)?
+    /// When the connection was made, and when the listener last had the helper do something, by the running
+    /// clock.
+    var connectedAt: Int?
+    var commandAt: Int?
+
+    // MARK: The parts, each with a rule of its own
+
+    public private(set) lazy var covers = Covers(clock: clock, keeper: keeper, connected: { [weak self] in self?.link.isConnected ?? false }) {
+        [weak self] of, answered in self?.askForCover(of, answered)
+    }
+    lazy var pictures = PictureWatch(clock: clock) { [weak self] asking in self?.askForPicture(asking) }
+    lazy var searches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
+    lazy var homes = HomeWatch(clock: clock) { [weak self] asking in self?.askForHome(asking) }
+    lazy var plays = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
+    /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take
+    /// a sequence under way out of sight.
+    lazy var nexts = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
+    /// What Music has queued. It is not asked for while a play sequence is under way.
+    lazy var queue = UpNextWatch(clock: clock, busy: { [weak self] in self?.plays.progress?.underWay == true }, send: { [weak self] in self?.askForUpNext($0) }) {
+        [weak self] in self?.tell()
+    }
+    /// The digits by which Music comes to know the helper. Once it does, the list is asked for.
+    lazy var passcodes = PasscodeWatch(clock: clock, send: { [weak self] in self?.askForPasscode($0) }, changed: { [weak self] in self?.tell() }) {
+        [weak self] in self?.queue.mended()
+    }
+    let chosen = ChosenCovers()
+
+    // MARK: What the pictures need
+
+    var lastPicture: Picture?
+    var playingKept: KeptPicture?
+    /// The longer side of the largest room a track's picture has had on the screen, in pixels.
+    var pictureRoom = 0
+
+    // MARK: What the listener is choosing from
+    // It is kept here and not in a screen, so that it is still there after Now Playing, after the device was
+    // turned and after it slept.
+
+    /// Which of the three lists is in front.
+    public internal(set) var shelf = Shelf.appleMusic
+    /// The words in the search field.
+    public internal(set) var sought = ""
+    /// What Apple Music is searched for. The library is searched for all three at once.
+    public internal(set) var kind = SearchKind.songs
+    /// What the search found. Nil when nothing is searched for, and until an answer has come. Of the library
+    /// these are the songs.
+    public internal(set) var found: [Entry]?
+    /// The albums and the artists a search of the library found. Nil for a search of Apple Music, and where the
+    /// helper gave none.
+    public internal(set) var foundAlbums: [Entry]?
+    public internal(set) var foundArtists: [Entry]?
+    /// Why the search has nothing to show, when it has nothing.
+    public internal(set) var searchSaid: String?
+    /// True when `searchSaid` tells of something that went wrong, and not of a search that found nothing.
+    public internal(set) var searchFailed = false
+    var searchUnderWay = false
+    /// What the results in `found` were searched for.
+    var foundFor: SearchWatch.Query?
+    /// True once the helper refused a search for artists as one it does not make, until another connection.
+    var artistsUnknown = false
+    /// True while the search in the field is one that "More by this artist" made.
+    var byName = false
+
+    /// The listener's own playlists. Nil until the helper has listed them.
+    public internal(set) var playlists: [Entry]?
+    public internal(set) var playlistsAsking = false
+    public internal(set) var playlistsSaid: String?
+    public internal(set) var playlistsFailed = false
+    /// When `playlists` came, by the time of day, which a list kept from before the app was started goes by
+    /// too.
+    var playlistsCame: Int?
+    var startAsking: (any Pending)?
+
+    /// The albums that are open, by the reference each was opened with.
+    var albums: [OpenAlbum] = []
+    /// The lists that are open.
+    var lists: [OpenList] = []
+    /// How many of the screens that choose what to play are on show. Nothing is searched for behind Now
+    /// Playing.
+    var choosing = 0
+    /// True while a play sequence was under way when something was last said of one.
+    var sequenceUnderWay = false
+
+    // MARK: The star, adding, and the releases
+
+    private var starSent = false
+    private let starWatch = StarWatch()
+    private var starWaiting: (any Pending)?
+    /// True from the choice of a playlist until the helper has answered it. No other is chosen meanwhile.
+    public private(set) var addAsked = false
+    /// What the helper last said of the releases. Nil until it has, and from a helper that has no such check.
+    public private(set) var releases: Releases?
+    /// Why there is nothing of releases to say, in the helper's words.
+    public private(set) var releasesSaid: String?
+    public private(set) var releasesAsking = false
+    /// True when the helper answered that it does not know the request. Settings then says nothing of releases.
+    public private(set) var releasesUnknown = false
+    private var settingsOnShow = false
+
+    public init(_ surroundings: Surroundings) {
+        self.surroundings = surroundings
+        clock = surroundings.clock
+        keeper = Keeper(folder: surroundings.caches)
+        readThePairing()
+        surroundings.finder.changed = { [weak self] in self?.helpersChanged() }
+    }
+
+    /// Something a screen shows has changed.
+    func tell() { objectWillChange.send() }
+
+    // MARK: Being on show
+
+    private func readThePairing() {
+        pairing = surroundings.store.read()
+        whereabouts = pairing.map { Whereabouts(helper: $0.certificate, host: $0.host, port: $0.port) }
+        covers.of(pairing?.mark)
+        readWhatWasKept()
+    }
+
+    /// The app has come on show: it connects, where it is paired.
+    public func shown() {
+        guard !running else { return }
+        running = true
+        // The system may have started the app before the device was first unlocked, when no pairing can be read.
+        if pairing == nil {
+            readThePairing()
+            tell()
+        }
+        surroundings.finder.start()
+        network.start { [weak self] in self?.session.tryNow() }
+        if let pairing { session.start(token: pairing.token) }
+    }
+
+    /// The app has gone from sight, and lets the connection go.
+    public func hidden() {
+        guard running else { return }
+        running = false
+        session.stop()
+        surroundings.finder.stop()
+        network.stop()
+    }
+
+    // MARK: The pairing
+
+    /// Keeps a pairing that was just made, in place of any other, and connects. False when the device would not
+    /// keep it.
+    public func keep(_ made: Pairing) -> Bool {
+        guard surroundings.store.keep(made) else { return false }
+        pairing = made
+        whereabouts = Whereabouts(helper: made.certificate, host: made.host, port: made.port)
+        putAwayWhatWasKept()
+        if running { session.start(token: made.token) }
+        tell()
+        return true
+    }
+
+    /// Forgets the helper. The Mac still lists this remote until it is removed there.
+    public func forget() {
+        session.stop()
+        surroundings.store.forget()
+        pairing = nil
+        whereabouts = nil
+        address = nil
+        putAwayWhatWasKept()
+        tell()
+    }
+
+    /// What was found and kept at another helper is not this one's.
+    private func putAwayWhatWasKept() {
+        covers.of(pairing?.mark)
+        forgetThePictures()
+        forgetThePlaylists()
+        releases = nil
+        releasesSaid = nil
+        releasesUnknown = false
+        putAwayTheLibrary()
+    }
+
+    /// A connection of its own for a pairing, which never shares the session's.
+    public func pairingLine(to endpoint: Endpoint) -> any Line { surroundings.line { endpoint } }
+
+    /// Begins a pairing over such a connection.
+    public func pair(over line: any Line, _ proof: Proof, name: String, done: @escaping (PairingAttempt.Result) -> Void) -> PairingAttempt {
+        let attempt = PairingAttempt(line: line, clock: clock, proof: proof, name: name, done: done)
+        attempt.start()
+        return attempt
+    }
+
+    private func endpoint() -> Endpoint? {
+        guard let pairing, let place = whereabouts?.next(helpers) else {
+            address = nil
+            return nil
+        }
+        address = "\(place.host):\(place.port)"
+        return Endpoint(host: place.host, port: place.port, certificate: pairing.certificate)
+    }
+
+    private func helpersChanged() {
+        // A helper has appeared or gone. If the session is waiting to try again, it need not wait.
+        session.tryNow()
+        tell()
+    }
+
+    // MARK: The transport
+
+    public func transport(_ action: TransportAction) { ask(.transport(action)) }
+    /// A place that is no number, which is what a track with no length would give, is not asked for.
+    public func seek(to position: Double) { if position.isFinite, position >= 0 { ask(.seek(position)) } }
+
+    /// Sets Music's own volume to 100%, the one volume the app sets.
+    public func fullVolume() { ask(.musicVolume(100)) }
+
+    /// Turns Music's own shuffle on or off. What is playing goes on. Nothing on the screen changes until the
+    /// helper's state says how the setting stands.
+    public func shuffle(_ on: Bool) { ask(.shuffle(on)) }
+
+    /// Sets Music's own repeat, in the same way.
+    public func repeats(_ mode: MusicRepeat) { ask(.repeats(mode)) }
+
+    /// Where the playing track is now, worked out from when the helper read it.
+    public var position: Double? { state?.position(at: clock.tick(), clock: session.clock) }
+
+    private func ask(_ request: Request) {
+        commandAt = clock.tick()
+        session.request(request) { [weak self] outcome in
+            switch outcome {
+            case .done: break
+            case let .refused(error): self?.say(error.message)
+            // With no connection, the line that says so is on the screen already.
+            case .lost(connected: true): self?.say(Says.playNoAnswer)
+            case .lost: break
+            }
+        }
+    }
+
+    func say(_ words: String, done: Bool = false) {
+        said = words
+        saidDone = done
+        unsaying?.cancel()
+        unsaying = clock.after(Self.saidFor) { [weak self] in
+            self?.said = nil
+            self?.tell()
+        }
+        tell()
+    }
+
+    static let saidFor = 7_000
+
+    // MARK: The star
+
+    /// True from a tap on the star until the helper's state says that the mark is as it was asked for. The star
+    /// is not tapped again meanwhile. The helper answers before Music has done with a track of the catalog,
+    /// which it first adds to the library.
+    public var starAsked: Bool { starSent || starWatch.waiting(at: clock.tick()) }
+
+    /// Marks the track that plays as a favorite in Music, or takes the mark off. The helper is told which track
+    /// by the name of its picture, as the state gave it, and marks nothing when Music has gone on to another.
+    ///
+    /// Nothing on the screen changes at the answer: the star is filled when the helper's state says that Music's
+    /// mark is, and stays closed until then.
+    public func favorite(_ on: Bool) {
+        guard let ref = state?.track?.artwork, !starAsked else { return }
+        starSent = true
+        commandAt = clock.tick()
+        session.request(.favorite(ref: ref, on: on)) { [weak self] outcome in
+            guard let self else { return }
+            starSent = false
+            switch outcome {
+            case .done:
+                starWatch.taken(ref, on: on, at: clock.tick())
+                starWaiting?.cancel()
+                starWaiting = nil
+                if !starWatch.state(state?.track?.artwork, favorite: state?.track?.favorite) {
+                    starWaiting = clock.after(StarWatch.waits) { [weak self] in
+                        self?.starWaiting = nil
+                        self?.tell()
+                    }
+                }
+            case let .refused(error): say(error.isUnknownRequest ? "The helper on the Mac does not have the star. Nothing was changed." : error.message)
+            // A request that got no answer may have been taken. The state says how the mark stands.
+            case .lost(connected: true): say("The helper did not answer. The star is as the helper last read it.")
+            case .lost: break
+            }
+            tell()
+        }
+        tell()
+    }
+
+    // MARK: Adding the track that plays to a playlist
+
+    /// The playlists the track that plays can be added to: the listener's own that the helper says take a track.
+    /// Nil until the helper has listed its playlists.
+    public var takers: [Entry]? { playlists?.filter(\.takesTracks) }
+
+    /// The functions behind the picture have come on show. The playlists may have changed at the Mac.
+    public func accessoriesShown() { wantPlaylists() }
+
+    /// Adds the track that plays to one of the listener's playlists. `ref` is the name of the track's picture as
+    /// the state gave it when the playlists were offered: a choice made after Music has gone on to another track
+    /// adds nothing, and the helper says so.
+    public func add(_ ref: String, to playlist: Entry) {
+        guard !addAsked else { return }
+        addAsked = true
+        commandAt = clock.tick()
+        session.request(.addToPlaylist(ref: ref, playlist: playlist.item)) { [weak self] outcome in
+            guard let self else { return }
+            addAsked = false
+            switch outcome {
+            case let .done(reply):
+                say(Says.added(to: playlist, andLibrary: reply.addedToLibrary), done: true)
+                // The playlist has a track more, and its line says so once the helper has read it again.
+                wantPlaylists()
+            case let .refused(error): say(Says.notAdded(error))
+            case .lost(connected: true): say(Says.addUnanswered)
+            case .lost: break
+            }
+            tell()
+        }
+        tell()
+    }
+
+    // MARK: The check for updates
+
+    /// Settings has come on show, or has gone. The helper is asked what is released as it comes, and at no other
+    /// time.
+    public func settings(shown: Bool) {
+        settingsOnShow = shown
+        if shown { wantReleases() }
+    }
+
+    /// Asks the helper which helper is released. With `fresh` the helper looks now. Nothing is fetched or
+    /// installed.
+    public func wantReleases(fresh: Bool = false) {
+        guard !releasesAsking, link.isConnected else { return }
+        releasesAsking = true
+        session.request(.updates(fresh: fresh)) { [weak self] outcome in
+            guard let self else { return }
+            releasesAsking = false
+            switch outcome {
+            case let .done(reply):
+                releases = reply.releases
+                releasesSaid = releases == nil ? Says.noReleasesSaid : nil
+                releasesUnknown = false
+            case let .refused(error):
+                releasesUnknown = error.isUnknownRequest
+                releasesSaid = Says.noReleases(error)
+                // What was found before stays when the releases could not be looked at again. Turned off, nothing is
+                // said of them.
+                if error.code != Errors.updatesUnavailable { releases = nil }
+            case .lost(connected: true): releasesSaid = Says.unanswered(connected: true)
+            case .lost: break
+            }
+            tell()
+        }
+        tell()
+    }
+
+    // MARK: What the session says
+
+    public func linkChanged(_ link: Link) {
+        self.link = link
+        if link.isConnected {
+            connectedAt = clock.tick()
+            pictures.anew()
+            covers.anew()
+            // The address that answered as the helper is the one to start from next time.
+            if let reached = whereabouts?.reached(), var paired = pairing, reached.host != paired.host || reached.port != paired.port {
+                paired.host = reached.host
+                paired.port = reached.port
+                if surroundings.store.keep(paired) { pairing = paired }
+            }
+            forgetWhatTheLastHelperLacked()
+            releasesUnknown = false
+            if settingsOnShow { wantReleases() }
+            homes.connected()
+            queue.connected()
+            passcodes.connected()
+            resume()
+        } else {
+            connectedAt = nil
+            // A play sequence under way is never heard of again on another connection, nor is a track asked to play
+            // next.
+            plays.lost()
+            nexts.lost()
+            queue.lost()
+            passcodes.lost()
+            starWatch.forget()
+            starWaiting?.cancel()
+            starWaiting = nil
+        }
+        tell()
+    }
+
+    public func stateChanged(_ state: RemoteState?) {
+        let had = Self.hasMusic(self.state)
+        self.state = state
+        // The state that was waited for after a star, or one that ends the wait otherwise.
+        if starWatch.state(state?.track?.artwork, favorite: state?.track?.favorite) {
+            starWaiting?.cancel()
+            starWaiting = nil
+        }
+        picture()
+        if let state { queue.state(state) }
+        if !had, Self.hasMusic(state) { musicIsBack() }
+        tell()
+    }
+
+    public func played(_ event: PlayEvent) { plays.event(event) }
+
+    /// True when the helper's state has Music open, allowed to it, and answering.
+    private static func hasMusic(_ state: RemoteState?) -> Bool {
+        state.map { $0.music.running && $0.music.allowed && !$0.says(Notices.musicNotAnswering) } ?? false
+    }
+}
