@@ -4,7 +4,7 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 **It is being made, and is not released.** The owner asked for it on the evening of Dec 25, 2026. [Pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands, and [the plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what was found out on the way.
 
-**How it gets onto a device is not settled.** It is no file to download and open, as the Android app is.
+**It is on no device yet.** It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one that is proposed.
 
 ## One app for the three
 
@@ -68,6 +68,23 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 `Scripts/check.sh` is the helper's, and does none of these. A simulator uses its Mac's network, so the app in it finds a helper on the home network by itself.
 
+## How it gets onto a device
+
+**Not decided, and nothing of it is done.** As of Dec 26, 2026 nothing was signed and nothing was sent to Apple. This is what Apple's own pages say, read that night.
+
+| Way | Which devices | What it takes | How long it runs |
+| --- | --- | --- | --- |
+| **TestFlight, for the account's own people,** whom Apple calls internal testers. Apple's TestFlight app gets it over the air, and each new build after it | [iOS and iPadOS 16, tvOS 18](https://apps.apple.com/us/app/testflight/id899247664) and later | A paid developer account, a record of the app at App Store Connect, and a build uploaded there. No cable, and [no Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) | [90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/) for each build |
+| **Xcode, which builds it and puts it there** | [iOS, iPadOS and tvOS 17](https://developer.apple.com/support/xcode/) and later, with Xcode 27.3 | The device paired with the Mac and registered with the account, and Developer Mode on an iPhone or an iPad. An Apple TV has no such mode | [7 days](https://developer.apple.com/support/compare-memberships/) with a free Apple Account. How long with a paid one was not found |
+| **A file signed for known devices,** put there [with Device Hub or Apple Configurator](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) | Whether it reaches iOS 15, which it would be for, was not found | A paid account, and each device registered with it, [100 of each kind in a year](https://developer.apple.com/help/account/devices/devices-overview/) at the most | Not found |
+| **The App Store** | All that the app runs on | Apple's review. The app's page there [shows the name](https://developer.apple.com/programs/enroll/) the membership is for | Not looked up |
+
+- **Proposed for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days. The owner is asked for it once, since it is done with the owner's account at Apple.
+- **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15 and tvOS 15 on.
+- **No signed build goes into a release of this repository.** It carries the name on the certificate, and one for known devices carries their identifiers too.
+- **Somebody else** builds it from this source with Xcode and an Apple Account of their own, under a bundle identifier of their own.
+- **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **Not tried:** the signing, and Apple's own check of an archive, which is asked for with the account.
+
 ## What was seen, and what was not
 
 As of the evening of Dec 25, 2026.
@@ -79,4 +96,4 @@ As of the evening of Dec 25, 2026.
 - **A line that is not to be tapped says why, and those words are not dimmed with it.** "It has no tracks to play." and "Music has no file for it." stand out by 8.7 to 1 on the iPhone in the dark look and by 6.3 in the light one, by 9.1 on the iPad and by 7 on the Apple TV, both in the dark look. The PC's session saw on Android that they had been the hardest thing in the app to read. Here the system had dimmed them once more, down to 2.8 to 1, as it does with everything in a button or a link that is off. What is beside the title stays dimmed, such as "0 tracks".
 - **With the released helper 0.3.10 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
-- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3. VoiceOver, which is written for and was not listened to.
+- **Not seen:** any of it on a device, and so not the camera, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver, which is written for and was not listened to.
