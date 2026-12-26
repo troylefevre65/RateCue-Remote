@@ -113,16 +113,9 @@ struct PairScreen: View {
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
+        // The keyboard of digits has no key to put it away with. It goes with the sixth digit, and when the form is moved. A bar with
+        // "Done" over it did more harm than good: with one there iOS 27.3 counts the room wrong, and the field typed in lay behind the keys.
         .remoteForm()
-        #if os(iOS)
-        // The keyboard of digits has no key to put it away with, and lies over the button on a small phone.
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { Keyboard.hide() }
-            }
-        }
-        #endif
     }
 
     /// The code is six digits and no more, and the keyboard goes with the sixth.
