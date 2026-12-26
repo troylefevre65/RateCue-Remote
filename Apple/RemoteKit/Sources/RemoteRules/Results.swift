@@ -269,8 +269,9 @@ public struct LibraryPage: Equatable, Sendable {
 
 /// One of the listener's playlists as the reply to `playlist` gives it: its name, the reference that
 /// plays it from its top, and a page of its tracks. Each track's own reference says its place in the
-/// playlist. What a choice of one plays is the helper's to say: the first track plays the playlist
-/// on, and a track further down plays by itself.
+/// playlist. What a choice of one plays is the helper's to say: the playlist goes on after it, and
+/// with a helper up to 0.3.11, or where Music does not know the helper as one of its remotes, a track
+/// further down plays by itself.
 public struct PlaylistListing: Equatable, Sendable {
     public var title: String
     public var item: ItemReference?
