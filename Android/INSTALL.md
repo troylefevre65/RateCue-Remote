@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25, 2026, for versions 0.2.0 to 0.2.2, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25, 2026, for versions 0.2.0 to 0.2.3, for somebody who has not installed an app from a file before. **It was followed that day on emulators of Android 6 and Android 17, and on no phone yet.** [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -15,7 +15,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## 1. Download the file, on the phone
 
 1. In the phone's browser, open [this project's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
-2. Find the newest release whose name begins "App", as "App 0.2.2 (build 6)". The ones whose names begin "Helper" are for the Mac.
+2. Find the newest release whose name begins "App", as "App 0.2.3 (build 7)". The ones whose names begin "Helper" are for the Mac.
 3. Under **Assets**, tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that this kind of file can harm the phone. It says so of every app that comes as a file. Choose to download it anyway.
 
@@ -140,4 +140,5 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **A fifth file of 0.2.3, at 04:51 that night,** of commit `f441e31`. On the emulator of Android 17, at 05:06, and on an emulated 7-inch tablet with Android 6, at 05:07, it went over the released 0.2.2, which had been installed there afresh and paired by a link. On four others, with Android 6, 11, 14 and 17, it went over earlier files of 0.2.3. Each opened connected, with the pairing it had, and passed all 17 checks that the second script has by now. It is not a release either.
 - **A sixth file of 0.2.3, at 05:18 that night,** of commit `63014d6`. On an emulated 8-inch tablet with Android 11 it went over the released 0.2.2, installed there afresh and paired by a link, and on five others over earlier files of 0.2.3. Each opened connected, with the pairing it had. On the emulator of Android 6 it was installed afresh and paired by the typed code. It passed the same 17 checks on all seven. It is not a release either.
 - **The newest file of 0.2.3, at 06:02 that morning,** of commit `b71eda3`. On the emulator of Android 7.0, which is the version the owner's phone has, it went over the released 0.2.2, installed there afresh and paired by a link. On the emulator of Android 6 it was installed afresh and paired by a link, and on six others, with Android 6, 11, 14 and 17, it went over earlier files of 0.2.3. All eight opened connected, each update with the pairing it had, and passed the same 17 checks. This file is not a release either.
+- **Released, at 10:04 on Dec 26, 2026:** App 0.2.3 (build 7), as `app-0.2.3-6e12ee0`, with the code of that file. The released file itself went over that one on the emulator of Android 7.0, opened connected with the pairing it had, and passed the same 17 checks at 10:07. **It is on the owner's phone since 10:04:53,** at the owner's word, over USB, with nothing tapped: over the released 0.2.2, with the checksum of the released file. The phone was not woken for it, so nobody has looked at it there yet.
 - **Still not seen:** the steps above followed on a phone, from the download in a browser on. What Google's Play Store says of a file that is opened on the phone. An update installed on a phone from a downloaded file. Any of it on a real tablet: the app was run on emulated ones of Android 6, 11, 14 and 17 that day, put there from the PC.
