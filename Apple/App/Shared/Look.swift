@@ -354,8 +354,13 @@ private struct RemoteList: ViewModifier {
 enum Keyboard {
     static func hide() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
-    /// Before iOS 16 a list is a table, which has a ground of its own and is told of the keyboard here.
     static func prepare() {
+        // What is typed in this app is a name, a code or an address, and seldom in a dictionary. A tap on such a word would mark it, and
+        // offer others in its place. SwiftUI has no word for that, and UIKit takes none for every field at once.
+        NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification, object: nil, queue: nil) { began in
+            (began.object as? UITextField)?.spellCheckingType = .no
+        }
+        // Before iOS 16 a list is a table, which has a ground of its own and is told of the keyboard here.
         if #unavailable(iOS 16) {
             UITableView.appearance().backgroundColor = .clear
             UITableView.appearance().keyboardDismissMode = .onDrag
