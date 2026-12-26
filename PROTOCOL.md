@@ -599,6 +599,7 @@ The values below are made up to show the shape.
 }
 ```
 
+- `at` is the helper's time as the state is sent, and `positionAt` is when the position was read, both by the Mac's clock. A handset takes `at` for the helper's time at the moment the state arrives, and never holds a stamp against its own time of day, which may be wrong. The answers to `hello` and to `state` can have the state of the last change in them, which is minutes old when another handset has been connected for as long. Its `at` is the time of the answer all the same. A helper up to 0.3.10 left the time of the last change there, so a handset that joined another had the track where it was then, until something changed.
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
