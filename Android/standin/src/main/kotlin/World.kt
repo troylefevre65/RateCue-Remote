@@ -64,8 +64,6 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      */
     private var firstNumber = 13_974
 
-    /** Which of [songs] play begins with once Music has been handed them and stopped: the first, unless a playlist is played from one of its tracks. */
-    private var beginsAt = 0
 
     /** False when Music has no picture for what it plays, which the Hi-Fi Mac's Music was seen to say of some tracks. */
     var hasPictures = true
@@ -96,6 +94,12 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * album its page still showed.
      */
     var keepsWhatItHad = false
+
+    /**
+     * True when Music goes to another track than the one it is told to go straight to. The real
+     * one was not seen to do so. The helper looks, and has other ways then.
+     */
+    var strays = false
 
     var musicRunning = true
 
@@ -257,10 +261,9 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /**
      * Hands Music something else to play and stops it, as a play sequence does before it sends
-     * play. Music keeps what it had while [keepsWhatItHad] is set. `from` is the place play is to
-     * begin at, counted from 0: another than the first for a playlist played from one of its tracks.
+     * play. Music keeps what it had while [keepsWhatItHad] is set.
      */
-    fun handOver(lined: List<Song>, from: Int = 0) {
+    fun handOver(lined: List<Song>) {
         stop()
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
@@ -268,8 +271,24 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             wasPutNext.clear()
             songs = lined
             isOnAppleMusic = lined.firstOrNull()?.fromCatalog == true
-            beginsAt = from
         }
+    }
+
+    /**
+     * Goes straight to the track `places` further on in what is lined up, as Music does for one
+     * of its remotes, and says whether it came to that one. What follows the track stays lined
+     * up behind it. While [strays] is set Music goes to the track beside it.
+     */
+    fun goOn(places: Int): Boolean {
+        settle()
+        val meant = (index ?: return false) + places
+        val reached = if (!strays) meant else if (meant + 1 < songs.size) meant + 1 else meant - 1
+        if (reached in songs.indices) {
+            index = reached
+            position = 0.0
+        }
+        settle()
+        return index == meant
     }
 
     /**
@@ -342,8 +361,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         // Music does not start an empty playlist.
         if (songs.isEmpty()) return
         if (index == null) {
-            index = beginsAt.coerceIn(0, songs.size - 1)
-            beginsAt = 0
+            index = 0
             position = 0.0
         }
         player = Player.Playing
