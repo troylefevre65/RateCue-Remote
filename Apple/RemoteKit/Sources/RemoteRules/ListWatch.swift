@@ -3,14 +3,15 @@
 /// A list that comes a page at a time: a list of the library, or a playlist's tracks. It says when to
 /// ask for a page, and which answer still counts.
 ///
-/// The first page is asked for when the list is opened, and the next when the listener nears the end
-/// of what has come. A library of tens of thousands of tracks is so never asked for whole.
+/// A line is known by its place in the whole list, counted from 0. The list is shown whole from its
+/// first page on, with as many places as the helper counts lines, and a place whose line has not come
+/// is empty. So nothing on show moves when a page comes, and a letter is gone to at once.
 ///
-/// A list of the library says with its first page where each letter begins. A letter that is not
-/// among the lines that have come is gone to by asking for the page at its place: the lines on show
-/// are then that page's, and no longer the list from its top. The pages before and after are asked
-/// for as the listener nears either end of what has come, so the lines on show are always one run of
-/// the list with nothing left out of its middle.
+/// The first page is asked for when the list is opened. From then on the places the listener has in
+/// sight say what is asked for: the page after or before what has come as they near either end of it,
+/// and for a place far from it the page around that place. What has come is one run of the list: the
+/// lines far from where the listener went are let go, and come again when the listener goes back. A
+/// library of tens of thousands of tracks is so never asked for whole.
 ///
 /// The helper may read the library from Music again between two pages. A page then tells of another
 /// list than the one on show, by its `revision` or by how many lines it counts, and the list is begun
@@ -20,8 +21,8 @@
 /// the helper or Music is back.
 public final class ListWatch {
     /// Which page one asking is for: the list's top, the page after or before what has come, or the
-    /// page at a letter.
-    enum Way: Sendable { case top, after, before, to }
+    /// page around a place far from it.
+    enum Way: Sendable { case top, after, before, around }
 
     /// One page asked of the helper: the lines after `offset`, and `fresh` when Music is to be asked
     /// anew.
@@ -41,6 +42,9 @@ public final class ListWatch {
         case dropped
         /// It told of another list than the one on show, which is being asked for again from its top.
         case begunAgain
+        /// It told of another list once more, after the list was begun again as often as it is unasked.
+        /// It is not shown, and nothing more is asked for until the listener asks.
+        case unfit
     }
 
     /// One page among the lines on show: where it begins in the helper's list, where it begins among
@@ -62,20 +66,12 @@ public final class ListWatch {
     /// Where each letter begins in the whole list, as the list's first page said. Empty for a list that
     /// has none.
     public private(set) var letters: [Letter] = []
-    /// Goes up by one each time the lines on show are put in the place of others: when the top of the
-    /// list has come, and when the page at a letter has. A screen that sees another number shows the
-    /// lines from their first.
-    public private(set) var run = 0
-    /// How many lines were put before the first on show since the run began. A screen that sees the
-    /// number grow moves its place down by as many, so that the listener's line stays put.
-    public private(set) var before = 0
 
     private var turn = 0
-    /// How many of the helper's lines come before the first on show. It is more than 0 once a letter
-    /// far down was gone to.
+    /// The place of the first line that has come. It is more than 0 once the listener went far down.
     private var first = 0
-    /// How many of the helper's lines come before the end of what is on show, with those this build
-    /// could not read. The next page begins after them.
+    /// The place after the last that has come, with those this build could not read. The next page begins
+    /// there.
     private var reached = 0
     private var pages: [Page] = []
     /// What says that two pages are of one list: the library's revision, and how many lines the list
@@ -86,8 +82,8 @@ public final class ListWatch {
     private var held = false
     /// How many times in a row a page did not fit.
     private var misfits = 0
-    /// True when the top of the list was last asked for and did not come, and whether it was asked for
-    /// fresh.
+    /// True when what is asked for next is the top of the list, and whether it is asked for fresh: it
+    /// did not come, or no page fits what is on show any more.
     private var topless = false
     private var topFresh = false
 
@@ -96,8 +92,15 @@ public final class ListWatch {
     /// True when the list's last line has come.
     public var complete: Bool { total.map { reached >= $0 } ?? false }
 
-    /// True when the list's first line is on show, as it is until a letter far down was gone to.
-    public var topped: Bool { first == 0 }
+    /// True when the page a place is on has come.
+    public func has(_ place: Int) -> Bool { place >= first && place < reached }
+
+    /// The line at a place. Nil where it has not come. A page may hold lines this build could not read:
+    /// it then has as many empty places at its end.
+    public func line(at place: Int) -> Entry? {
+        guard has(place), let page = pages.last(where: { $0.offset <= place }), place - page.offset < page.lines else { return nil }
+        return lines[page.index + place - page.offset]
+    }
 
     /// Asks for the list from its top. What is on show stays until the answer has come. With `fresh`
     /// the helper reads the library from Music again.
@@ -119,57 +122,27 @@ public final class ListWatch {
         send(Asking(offset: offset, limit: limit, fresh: fresh, turn: turn, way: way))
     }
 
-    /// The listener has the line at `position` in sight. When that is near the end of what has come,
-    /// the next page is asked for.
-    public func near(_ position: Int) {
-        guard !held, position >= lines.count - Self.ahead else { return }
-        more()
+    /// The listener has a place in sight. What is missing there, or soon will be as the listener goes on,
+    /// is asked for: one page at a time, so a screen says again what is in sight when a page has come.
+    public func sees(_ place: Int) {
+        guard !held, !asking, let total, place >= 0, place < total else { return }
+        if !complete, place >= reached - Self.ahead, place < reached + Wire.page {
+            ask(.after, offset: reached)
+        } else if first > 0, place < first + Self.ahead, place >= first - Wire.page {
+            let from = max(0, first - Wire.page)
+            ask(.before, offset: from, limit: first - from)
+        } else if !has(place) {
+            // The lines just before it come too, for the listener may go up from there as well as down.
+            ask(.around, offset: max(0, place - Self.ahead))
+        }
     }
 
-    /// The listener has the line at `position` in sight. When that is near the first of what has come,
-    /// the page before it is asked for.
-    public func nearTop(_ position: Int) {
-        guard !held, position < Self.ahead else { return }
-        earlier()
-    }
-
-    /// Asks for what did not come: the top of the list, or the page after what is on show.
-    public func again() {
+    /// Asks for what did not come: the top of the list, or what is missing where the listener is. Where
+    /// the pages do not fit together, it is the top.
+    public func again(seeing place: Int) {
         guard !asking else { return }
         held = false
-        if total == nil || topless { begin(fresh: topFresh) } else { more() }
-    }
-
-    private func more() {
-        guard !asking, total != nil, !complete else { return }
-        ask(.after, offset: reached)
-    }
-
-    private func earlier() {
-        guard !asking, total != nil, first > 0 else { return }
-        let from = max(0, first - Wire.page)
-        ask(.before, offset: from, limit: first - from)
-    }
-
-    /// Where among the lines on show the helper's line after `offset` others is. Nil when it is not
-    /// among them.
-    public func index(of offset: Int) -> Int? {
-        guard offset >= first, offset < reached, let page = pages.last(where: { $0.offset <= offset }), page.lines > 0 else { return nil }
-        // A page may hold lines this build could not read. The place is then the nearest it has.
-        return page.index + min(offset - page.offset, page.lines - 1)
-    }
-
-    /// The listener chose the letter that begins after `offset` lines. When that line is not on show,
-    /// the page at it is asked for, and whatever page was on its way is no longer wanted. False when
-    /// the list has no such line, or when the line is on show already.
-    @discardableResult
-    public func to(_ offset: Int) -> Bool {
-        guard let total, offset >= 0, offset < total, index(of: offset) == nil else { return false }
-        turn += 1
-        held = false
-        topless = false
-        ask(.to, offset: offset)
-        return true
+        if total == nil || topless { begin(fresh: topFresh) } else { sees(place) }
     }
 
     /// A page has come.
@@ -188,25 +161,26 @@ public final class ListWatch {
         // The page before what is on show has to reach it, or a line would be left out between the two.
         let short = asking.way == .before && page.count != asking.limit
         guard told == mark, page.offset == asking.offset, !short else {
-            // It is not a page of the list on show. When the list was begun again for that twice
-            // running, the helper's pages do not fit together at all.
+            // It is not a page of the list on show. Three times running, and the helper's pages do not
+            // fit together at all.
             misfits += 1
             if misfits > Self.mostMisfits {
                 held = true
-                return .shown
+                topless = true
+                topFresh = false
+                return .unfit
             }
             top(fresh: false)
             return .begunAgain
         }
         misfits = 0
         switch asking.way {
-        case .to: show(page, from: asking.offset)
+        case .around: show(page, from: asking.offset)
         case .before:
             for place in pages.indices { pages[place].index += page.lines.count }
             pages.insert(Page(offset: asking.offset, index: 0, lines: page.lines.count), at: 0)
             lines = page.lines + lines
             first = asking.offset
-            before += page.lines.count
         case .after, .top:
             pages.append(Page(offset: reached, index: lines.count, lines: page.lines.count))
             lines += page.lines
@@ -223,8 +197,6 @@ public final class ListWatch {
         first = offset
         reached = offset + page.count
         pages = [Page(offset: offset, index: 0, lines: page.lines.count)]
-        run += 1
-        before = 0
     }
 
     /// A page did not come. True when it was one that still counted. What is on show stays.
@@ -252,11 +224,9 @@ public final class ListWatch {
         pages = []
         mark = nil
         misfits = 0
-        run += 1
-        before = 0
     }
 
-    /// How many lines before the end of what has come the next page is asked for.
+    /// How many lines before either end of what has come the next page is asked for.
     public static let ahead = 30
 
     /// How many times in a row a list is begun again because a page did not fit, before no more is

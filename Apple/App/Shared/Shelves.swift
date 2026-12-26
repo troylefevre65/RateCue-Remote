@@ -16,74 +16,44 @@ struct AppleMusicShelf: View {
                     Text("Artists").tag(SearchKind.artists)
                 }
                 .pickerStyle(.segmented)
-                if controller.atHome { Reason(words: Says.toSearch(.catalog)) } else { SearchWords() }
+                ShelfWords()
             }
-            .listRowBackground(Color.clear)
-            if controller.atHome { StartRows() } else { found }
+            .besideTheLines()
+            if controller.atHome {
+                ForEach(Array(controller.startPage.enumerated()), id: \.offset) { _, row in StartLine(row: row) }
+            } else if let found = controller.found, !found.isEmpty {
+                let covers = found.contains { $0.artwork != nil }
+                ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
+            }
         }
         .remoteList()
         .searchField("Search Apple Music")
         .navigationTitle("Apple Music")
-    }
-
-    @ViewBuilder private var found: some View {
-        if let found = controller.found, !found.isEmpty {
-            let covers = found.contains { $0.artwork != nil }
-            Section {
-                ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }
-            }
-        }
+        .shelf()
     }
 }
 
-/// What the start page has: Home's sections, the playlists, and at its end why there is no Home.
-private struct StartRows: View {
+/// A row of the start page: a heading, a line of Home, one of the listener's own playlists, or words.
+private struct StartLine: View {
+    let row: StartRow
     @EnvironmentObject private var controller: Controller
 
-    private struct Block: Identifiable {
-        let id: Int
-        var title: String?
-        var reason: String?
-        var rows: [StartRow] = []
-    }
-
-    /// The page's rows, each under its heading.
-    private var blocks: [Block] {
-        var blocks: [Block] = []
-        for row in controller.startPage {
-            if case let .title(title, reason) = row {
-                blocks.append(Block(id: blocks.count, title: title, reason: reason))
-            } else {
-                if blocks.isEmpty { blocks.append(Block(id: 0)) }
-                if case .last = row { blocks.append(Block(id: blocks.count)) }
-                blocks[blocks.count - 1].rows.append(row)
-            }
-        }
-        return blocks
-    }
-
     var body: some View {
-        ForEach(blocks) { block in
-            Section {
-                ForEach(Array(block.rows.enumerated()), id: \.offset) { _, row in
-                    switch row {
-                    case let .note(words): Reason(words: words)
-                    case let .line(line): HomeRow(line: line)
-                    case let .own(playlist): EntryRow(entry: playlist)
-                    case let .last(words, asks): Reason(words: words, again: asks ? { controller.again() } : nil)
-                    case .title: EmptyView()
-                    }
-                }
-            } header: {
-                if let title = block.title {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                        if let reason = block.reason { Text(reason).font(.footnote).foregroundColor(Look.dim) }
-                    }
-                }
+        switch row {
+        case let .note(words): Text(words).font(.footnote).foregroundColor(Look.dim).besideTheLines()
+        case let .title(title, reason): Heading(title: title, reason: reason).besideTheLines()
+        case let .line(line): HomeRow(line: line).lines()
+        case let .own(playlist): EntryRow(entry: playlist).lines()
+        case let .last(words, asks):
+            Button { controller.again() } label: {
+                Text(words).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .lineStyle()
+            .disabled(!asks)
+            .accessibilityHint(asks ? "Asks whether there is a Home now." : "")
+            .padding(.top, 14)
+            .besideTheLines()
         }
-        if controller.homeAsking, controller.home == nil { Section { Reason(words: Says.asking) }.listRowBackground(Color.clear) }
     }
 }
 
@@ -94,35 +64,34 @@ struct LibraryShelf: View {
     var body: some View {
         List {
             if controller.sought.allSatisfy(\.isWhitespace) {
-                Section {
-                    ForEach(LibraryList.allCases, id: \.self) { list in
-                        NavigationLink { ListScreen(list: list, controller: controller) } label: {
-                            Label { Text(Says.called(list)).foregroundColor(Look.text) } icon: { Image(systemName: mark(list)).foregroundColor(Look.accent) }
-                        }
+                ForEach(LibraryList.allCases, id: \.self) { list in
+                    NavigationLink { ListScreen(list: list, controller: controller) } label: {
+                        Label { Text(Says.called(list)).foregroundColor(Look.text) } icon: { Image(systemName: mark(list)).foregroundColor(Look.accent).frame(width: Measure.mark) }
+                            .padding(.vertical, 6)
                     }
-                } footer: {
-                    Text(Says.toSearch(.library))
                 }
+                .lines()
             } else {
-                Section { SearchWords() }.listRowBackground(Color.clear)
+                ShelfWords().besideTheLines()
+                // The short groups come first, so that none is under a long list of songs. Songs alone need no heading: an older
+                // helper finds nothing else.
+                let named = !(controller.foundArtists ?? []).isEmpty || !(controller.foundAlbums ?? []).isEmpty
                 group("Artists", controller.foundArtists)
                 group("Albums", controller.foundAlbums)
-                // Of a helper that searches for songs alone, they are one list with no name over it.
-                group(controller.foundAlbums == nil && controller.foundArtists == nil ? nil : "Songs", controller.found)
+                group(named ? "Songs" : nil, controller.found)
             }
         }
         .remoteList()
         .searchField("Search the library")
         .navigationTitle("Library")
+        .shelf()
     }
 
     @ViewBuilder private func group(_ title: String?, _ entries: [Entry]?) -> some View {
         if let entries, !entries.isEmpty {
-            Section {
-                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry) }
-            } header: {
-                if let title { Text(title) }
-            }
+            if let title { Heading(title: title).besideTheLines() }
+            let covers = entries.contains { $0.artwork != nil }
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers) }.lines()
         }
     }
 
@@ -143,39 +112,39 @@ struct PlaylistsShelf: View {
 
     var body: some View {
         List {
-            if let said = controller.playlistsSaid {
-                Section { Reason(words: said, failed: controller.playlistsFailed) { controller.again() } }.listRowBackground(Color.clear)
-            } else if controller.playlistsAsking, controller.playlists == nil {
-                Section { Reason(words: Says.asking) }.listRowBackground(Color.clear)
-            }
-            if let playlists = controller.playlists, !playlists.isEmpty {
-                Section { ForEach(Array(playlists.enumerated()), id: \.offset) { _, playlist in EntryRow(entry: playlist) } }
-            }
+            ShelfWords().besideTheLines()
+            ForEach(Array((controller.playlists ?? []).enumerated()), id: \.offset) { _, playlist in EntryRow(entry: playlist) }.lines()
         }
         .remoteList()
         #if os(iOS)
         .refreshable { controller.again() }
         #endif
         .navigationTitle("Playlists")
+        .shelf()
     }
 }
 
-/// What a search says of itself: that it is under way, that it found nothing, or why it did not come.
-private struct SearchWords: View {
+/// What stands over a list: how to search, that something is on its way, or why it did not come.
+private struct ShelfWords: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        if let said = controller.searchSaid {
-            Reason(words: said, failed: controller.searchFailed, again: controller.searchFailed ? { controller.again() } : nil)
-        } else if controller.searching {
-            Reason(words: Says.searching)
-        }
+        if let said = controller.shelfSaid { Reason(words: said.words, failed: said.failed, again: said.failed ? { controller.again() } : nil) }
     }
 }
 
 extension View {
     /// The search field of a list, with the words the two searched lists share.
     func searchField(_ prompt: String) -> some View { modifier(SearchField(prompt: prompt)) }
+
+    /// One of the three lists. The controller is told while it is on show.
+    fileprivate func shelf() -> some View { modifier(Shelf()) }
+}
+
+private struct Shelf: ViewModifier {
+    @EnvironmentObject private var controller: Controller
+
+    func body(content: Content) -> some View { content.onAppear { controller.shelvesShown() }.onDisappear { controller.shelvesHidden() } }
 }
 
 private struct SearchField: ViewModifier {

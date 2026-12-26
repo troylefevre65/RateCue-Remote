@@ -4,92 +4,114 @@ import RemoteModel
 import SwiftUI
 
 /// The playing track on an iPhone and on an iPad: its picture as large as the room allows, the position, the format, the
-/// names, and the controls.
+/// names, and the controls. It is arranged after Apple's Remote app.
 struct NowPlayingScreen: View {
-    /// Leads back to the library. Nil where the library is beside this.
-    var toLibrary: (() -> Void)?
+    /// True where the library is beside this. The line over the two then has the connection and the way to Settings, the
+    /// ground is the window's, and the library says what is becoming of a choice.
+    var beside = false
+    /// True for a room with little height, which has the picture beside the names.
+    var sideways = false
+    /// False while the library lies over this.
+    var seen = true
+    var toLibrary: () -> Void = {}
+    var toSettings: () -> Void = {}
     @EnvironmentObject private var controller: Controller
-    @State private var settings = false
+    @Environment(\.scenePhase) private var phase
     @State private var pairing = false
-    /// The list of what comes is in the picture's place.
+    /// The listener opened the list of what comes, which is then in the picture's place.
     @State private var upNext = false
     /// The star and Add to playlist are in the controls' place.
     @State private var accessories = false
     @State private var format = false
     @State private var swept: CGFloat = 0
+    /// When this last went from sight.
+    @State private var left: Date?
     @State private var id = UUID()
+
+    /// How long after this went from sight Up Next is still open when it is come back to. From the library it is come back to
+    /// as it was left. A phone taken up again after a while shows the picture.
+    private static let upNextKept = 60.0
+
+    private var onShow: Bool { seen && phase != .background }
+    private var track: RemoteState.Track? { controller.state?.track }
+    private var listed: Bool { upNext && track != nil && controller.upNextKnown }
 
     var body: some View {
         VStack(spacing: 0) {
-            top
-            if controller.pairing == nil { notPaired } else { content }
+            if !beside { top }
+            if controller.hasHelper { content } else { NoHelper { pairing = true } }
         }
-        .background(Ground())
-        .sheet(isPresented: $settings) { SettingsScreen() }
+        .background { if !beside { Ground() } }
         .sheet(isPresented: $pairing) { PairScreen(controller: controller) }
-        .onAppear { controller.upNextShown(by: id) }
-        .onDisappear { controller.upNextHidden(by: id) }
+        .onAppear { if onShow { shown() } }
+        .onDisappear { if onShow { hidden() } }
+        .onChange(of: onShow) { $0 ? shown() : hidden() }
+        .onChange(of: track == nil) { if $0 { accessories = false } }
     }
 
+    private func shown() {
+        if let left, Date().timeIntervalSince(left) > Self.upNextKept, !controller.passcodeUnderWay { upNext = false }
+        left = nil
+        controller.upNextShown(by: id)
+    }
+
+    /// The controls are what this has when it is come back to, and a playlist is not chosen unseen.
+    private func hidden() {
+        left = Date()
+        accessories = false
+        controller.upNextHidden(by: id)
+    }
+
+    /// The way to the library, the state of the connection, and the way to Settings.
     private var top: some View {
         HStack(spacing: 8) {
-            if let toLibrary {
-                Button(action: toLibrary) { Label("Library", systemImage: "chevron.backward").labelStyle(.titleAndIcon) }
-                    .accessibilityHint("Search, artists, albums and playlists")
-            }
-            LinkWords().font(.footnote).lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            Button { settings = true } label: { Image(systemName: "gearshape").frame(width: 44, height: 44) }.accessibilityLabel("Settings")
+            Button(action: toLibrary) { Label("Library", systemImage: "chevron.backward").labelStyle(.titleAndIcon).frame(minHeight: 44) }
+                .accessibilityLabel("Library: search, artists, albums and playlists")
+                // With no helper there is nothing to choose from.
+                .opacity(controller.hasHelper ? 1 : 0).disabled(!controller.hasHelper)
+            // It keeps its room where there is nothing to say.
+            ZStack { LinkWords().font(.footnote).lineLimit(2).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
+            SettingsButton(act: toSettings)
         }
         .padding(.leading, 16).padding(.trailing, 6)
-        .frame(minHeight: 44)
-    }
-
-    private var notPaired: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "hifispeaker.and.homepod").font(.system(size: 56)).foregroundColor(Look.dim)
-            Text("This remote is not paired").font(.title2.bold()).foregroundColor(Look.text)
-            Text("RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin.")
-                .foregroundColor(Look.dim).multilineTextAlignment(.center)
-            Button("Pair with the helper") { pairing = true }.buttonStyle(RemoteButton(main: true)).frame(maxWidth: 340)
-            Spacer()
-        }
-        .padding(24)
     }
 
     private var content: some View {
         GeometryReader { room in
-            // With the phone on its side, and on a small iPad's half, the picture is beside the names.
-            if room.size.width > room.size.height * 1.15 {
+            if sideways {
                 HStack(spacing: 24) {
                     pane.frame(width: min(room.size.height, room.size.width * 0.5))
-                    ScrollView(showsIndicators: false) { below.padding(.vertical, 8).frame(minHeight: room.size.height) }
+                    ScrollView(showsIndicators: false) { below(low: true).padding(.vertical, 8).frame(minHeight: room.size.height) }
                 }
                 .padding(.horizontal, 24)
             } else {
-                VStack(spacing: 12) {
-                    pane.padding(.horizontal, upNext ? 0 : 24)
-                    below.padding(.horizontal, 24)
+                VStack(spacing: 10) {
+                    pane.padding(.horizontal, listed ? 0 : 24)
+                    below(low: room.size.height < 620).padding(.horizontal, 24)
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, 10)
                 .frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
         }
     }
 
-    /// The picture, or what comes after its track.
+    /// The picture, why there is none, or what comes after the track.
     @ViewBuilder private var pane: some View {
-        if upNext {
+        if listed {
             UpNextView().transition(.opacity)
+        } else if let why = controller.state.flatMap(Says.noTrack) {
+            Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
+                .frame(maxWidth: 420, maxHeight: .infinity).frame(maxWidth: .infinity)
         } else {
             TrackPicture()
                 .offset(x: swept)
                 .opacity(1 - min(Double(abs(swept)) / 400, 0.6))
                 .contentShape(Rectangle())
-                .onTapGesture { if controller.state?.track != nil { withAnimation(.easeInOut(duration: 0.2)) { accessories.toggle() } } }
+                .onTapGesture { if track != nil { withAnimation(.easeInOut(duration: 0.16)) { accessories.toggle() } } }
                 .gesture(sweep)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint(accessories ? "Brings the controls back." : "Shows the star and Add to playlist in place of the controls.")
+                .accessibilityHint(accessories ? "A tap brings the controls back." : "A tap shows the star and Add to playlist in place of the controls.")
+                .accessibilityHidden(track == nil)
                 .transition(.opacity)
         }
     }
@@ -98,86 +120,97 @@ struct NowPlayingScreen: View {
     /// for nothing.
     private var sweep: some Gesture {
         DragGesture(minimumDistance: 16)
-            .onChanged { if abs($0.translation.width) > abs($0.translation.height) * 2 { swept = $0.translation.width * 0.6 } }
+            .onChanged { if controller.canAct, abs($0.translation.width) > abs($0.translation.height) * 2 { swept = $0.translation.width * 0.6 } }
             .onEnded { drag in
                 let across = drag.translation.width
                 let quick = abs(drag.predictedEndTranslation.width) > abs(across) * 1.3
-                if abs(across) >= 56, abs(across) >= abs(drag.translation.height) * 2, quick {
+                if controller.canAct, track != nil, abs(across) >= 56, abs(across) >= abs(drag.translation.height) * 2, quick {
                     controller.transport(across < 0 ? .next : .previous)
                 }
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { swept = 0 }
             }
     }
 
-    @ViewBuilder private var below: some View {
-        VStack(spacing: 14) {
-            if let state = controller.state {
-                if state.track != nil { PositionBar() }
-                HStack(alignment: .top) {
+    /// Everything under the picture, or beside it. The controls keep their place while there is no connection.
+    private func below(low: Bool) -> some View {
+        VStack(spacing: low ? 8 : 12) {
+            PositionBar().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
+            VStack(spacing: 4) {
+                HStack {
                     SettingMark(which: .shuffle)
                     Spacer(minLength: 4)
-                    FormatPlace(opened: $format)
+                    FormatPill(opened: $format)
                     Spacer(minLength: 4)
                     SettingMark(which: .repeats)
                 }
-                names(state)
-                NoticeList()
-                Group {
-                    if accessories, state.track != nil { Accessories() } else { Transport() }
-                }
-                .frame(minHeight: 84)
-            } else {
-                Reason(words: Says.link(controller.link, helper: controller.pairing?.helper)).multilineTextAlignment(.center)
+                FormatRest(opened: format)
             }
-            if controller.upNextKnown, controller.state?.track != nil { comes }
+            names.frame(minHeight: low ? 52 : 72)
+            NoticeList()
+            SaidLines(choice: !beside)
+            Group {
+                if accessories, track != nil { Accessories().transition(.opacity) } else { Transport().transition(.opacity) }
+            }
+            .frame(minHeight: 84)
+            if track != nil, controller.upNextKnown { comes }
         }
-        .onChange(of: controller.state?.track == nil) { if $0 { accessories = false } }
     }
 
-    private func names(_ state: RemoteState) -> some View {
+    private var names: some View {
         VStack(spacing: 4) {
-            if let track = state.track {
-                Text(track.title.isEmpty ? Says.noTitle : track.title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(2).minimumScaleFactor(0.8)
-                Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ")).font(.subheadline).foregroundColor(Look.dim).lineLimit(2)
-            } else if let why = Says.noTrack(state) {
-                Text(why).foregroundColor(Look.dim)
+            if let track {
+                Text(Says.named(track)).font(.title2.bold()).foregroundColor(Look.text).lineLimit(2).minimumScaleFactor(0.75)
+                if !Says.under(track).isEmpty { Text(Says.under(track)).font(.subheadline).foregroundColor(Look.dim).lineLimit(2) }
             }
         }
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
     }
 
-    /// The track that comes after this one. A tap opens the list of what is queued.
+    /// The track that comes after this one. A tap opens the list of what is queued, in the picture's place.
     private var comes: some View {
-        Button { withAnimation(.easeInOut(duration: 0.2)) { upNext.toggle() } } label: {
+        Button {
+            withAnimation(.easeInOut(duration: 0.16)) {
+                upNext.toggle()
+                // With the picture gone there is nothing to tap for the controls, so they come back.
+                if upNext { accessories = false }
+            }
+        } label: {
             HStack(spacing: 6) {
                 Text("Up Next:").foregroundColor(Look.dim)
                 Text(controller.comes).foregroundColor(Look.text).lineLimit(1)
-                Image(systemName: upNext ? "chevron.down" : "chevron.up").font(.caption2).foregroundColor(Look.dim)
+                Image(systemName: listed ? "chevron.down" : "chevron.up").font(.caption2).foregroundColor(Look.dim)
             }
             .font(.footnote)
-            .frame(minHeight: 36)
+            .frame(maxWidth: .infinity, minHeight: 40)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Up Next: \(controller.comes)")
-        .accessibilityHint(upNext ? "Puts the list away." : "Shows what comes after this track.")
+        .lineStyle()
+        .accessibilityLabel("Up Next: \(controller.comes). \(listed ? "A tap puts the list away." : "A tap shows what comes after this track.")")
     }
 }
 
-/// Back, play or pause, and next.
+/// The gear that leads to Settings.
+struct SettingsButton: View {
+    let act: () -> Void
+
+    var body: some View { Button(action: act) { Image(systemName: "gearshape").frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Settings") }
+}
+
+/// Back, play or pause, and next. Play and pause are asked for outright, by what is on show.
 struct Transport: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        let playing = controller.state?.music.player == .playing
+        let playing = controller.isPlaying
         HStack(spacing: 0) {
             mark("backward.fill", 30, "Back: to the start of the track, or to the track before") { controller.transport(.back) }
             mark(playing ? "pause.fill" : "play.fill", 46, playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
             mark("forward.fill", 30, "Next track") { controller.transport(.next) }
         }
         .foregroundColor(Look.text)
-        .disabled(!controller.link.isConnected)
+        .frame(maxWidth: 420)
+        .closed(!controller.canAct)
     }
 
     private func mark(_ name: String, _ size: CGFloat, _ spoken: String, _ act: @escaping () -> Void) -> some View {
@@ -187,7 +220,7 @@ struct Transport: View {
         } label: {
             Image(systemName: name).font(.system(size: size)).frame(maxWidth: .infinity, minHeight: 72).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .lineStyle()
         .accessibilityLabel(spoken)
     }
 }
@@ -199,8 +232,8 @@ struct PositionBar: View {
     @State private var held: Double?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-            let duration = controller.state?.track?.duration
+        let duration = controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil }
+        TimelineView(.animation(minimumInterval: 0.5, paused: !controller.isPlaying)) { _ in
             let at = held ?? controller.position
             VStack(spacing: 2) {
                 GeometryReader { room in
@@ -212,7 +245,9 @@ struct PositionBar: View {
                     .frame(height: 28)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 4)
-                        .onChanged { drag in if let duration { held = min(max(Double(drag.location.x / room.size.width), 0), 1) * duration } }
+                        .onChanged { drag in
+                            if let duration, controller.canAct { held = min(max(Double(drag.location.x / room.size.width), 0), 1) * duration }
+                        }
                         .onEnded { _ in
                             if let held { controller.seek(to: held) }
                             held = nil
@@ -223,7 +258,7 @@ struct PositionBar: View {
                 HStack {
                     Text(at.map(FormatWords.time) ?? "")
                     Spacer()
-                    if let duration, let at { Text("-" + FormatWords.time(max(0, duration - at))) }
+                    Text(FormatWords.left(at, of: duration))
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundColor(Look.dim)
@@ -233,7 +268,7 @@ struct PositionBar: View {
         .accessibilityLabel("Position in the track")
         .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
         .accessibilityAdjustableAction { direction in
-            guard let at = controller.position else { return }
+            guard controller.canAct, let at = controller.position else { return }
             controller.seek(to: max(0, at + (direction == .increment ? 15 : -15)))
         }
     }

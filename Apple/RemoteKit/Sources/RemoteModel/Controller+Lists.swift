@@ -24,6 +24,9 @@ public final class OpenList {
     public internal(set) var listing: PlaylistListing?
     var onShow = 0
     fileprivate(set) var watch: ListWatch!
+    /// The places of the lines in sight, and the one that came into sight last.
+    fileprivate var sight: Set<Int> = []
+    fileprivate var latest = 0
 
     fileprivate init(of: Entry?, offers: [LibraryList], list: LibraryList, catalog: Bool) {
         self.of = of
@@ -36,21 +39,19 @@ public final class OpenList {
     public var isPlaylist: Bool { of?.kind == .playlist }
     /// True for the songs of one album of the library, each of which plays by itself.
     public var isAlbum: Bool { of?.kind == .album }
-    /// The lines that have come.
-    public var lines: [Entry] { watch.lines }
     /// How many lines the list has. Nil until the helper has said.
     public var total: Int? { watch.total }
+    /// The line at a place of the list, counted from 0. Nil where it has not come.
+    public func line(at place: Int) -> Entry? { watch.line(at: place) }
+    /// The lines that have come, which are one run of the list and not always its first.
+    public var lines: [Entry] { watch.lines }
     public var asking: Bool { watch.asking }
-    /// True when the list's last line has come.
-    public var complete: Bool { watch.complete }
-    /// True when the list's first line is among those that have come. It is not once a letter far down was gone to.
-    public var topped: Bool { watch.topped }
     /// Where each letter begins in the list. Empty for a list that has none.
     public var letters: [Letter] { watch.letters }
-    /// Another number when the lines are others than before, and are to be shown from their first.
-    public var run: Int { watch.run }
-    /// How many lines were put before the first since then.
-    public var before: Int { watch.before }
+
+    /// Where the listener is: at the line in sight that has not come and is nearest to the one that came into sight last,
+    /// or at that one.
+    fileprivate var place: Int { sight.filter { !watch.has($0) }.min { abs($0 - latest) < abs($1 - latest) } ?? latest }
 
     /// What the screen is called.
     public var title: String {
@@ -105,7 +106,7 @@ extension Controller {
     public func shown(_ list: OpenList) {
         choosing += 1
         list.onShow += 1
-        if isOpen(list), list.total == nil || list.failed { again(list, unasked: true) }
+        if looking, isOpen(list), list.total == nil || list.failed { again(list, unasked: true) }
     }
 
     public func hidden(_ list: OpenList) {
@@ -119,6 +120,8 @@ extension Controller {
     public func choose(_ list: LibraryList, on opened: OpenList) {
         guard list != opened.list, opened.offers.contains(list) else { return }
         opened.list = list
+        opened.sight = []
+        opened.latest = 0
         opened.watch.forget()
         opened.says(nil)
         opened.watch.begin()
@@ -130,24 +133,15 @@ extension Controller {
         list.watch.begin(fresh: true)
     }
 
-    /// The listener has the line at `position` in sight. Near the end of what has come the page after it is asked
-    /// for, and near the first the page before it.
-    public func near(_ list: OpenList, _ position: Int) {
-        list.watch.near(position)
-        list.watch.nearTop(position)
+    /// The line at a place of a list has come into sight. What is missing there, or soon will be, is asked for.
+    public func sees(_ list: OpenList, _ place: Int) {
+        list.sight.insert(place)
+        list.latest = place
+        list.watch.sees(place)
     }
 
-    /// The listener has a finger on a letter at a list's edge. Gives where the letter's first line is among the lines
-    /// on show. Nil when it is not among them: with `ask`, which is when the finger was lifted, the page at the letter
-    /// is then asked for, and its lines take the place of those on show when they have come.
-    public func place(of letter: Letter, in list: OpenList, ask: Bool) -> Int? {
-        if let place = list.watch.index(of: letter.offset) { return place }
-        if ask, isOpen(list) {
-            list.says(nil)
-            _ = list.watch.to(letter.offset)
-        }
-        return nil
-    }
+    /// The line at a place of a list has gone from sight.
+    public func loses(_ list: OpenList, _ place: Int) { list.sight.remove(place) }
 
     /// Asks again for what did not come of a list: the listener tapped what says so.
     public func again(_ list: OpenList) { again(list, unasked: false) }
@@ -155,7 +149,7 @@ extension Controller {
     func again(_ list: OpenList, unasked: Bool) {
         guard !list.asking, unasked || list.failed else { return }
         list.says(nil)
-        list.watch.again()
+        list.watch.again(seeing: list.place)
         tell()
     }
 
@@ -184,9 +178,12 @@ extension Controller {
                 let playlist = reply.playlist
                 let page = list.catalog ? reply.artist.map { ListPage(lines: $0.albums, total: $0.albums.count, offset: 0) } : playlist?.page ?? reply.library?.page
                 if let page {
-                    if list.watch.answered(asking, page) == .shown {
+                    switch list.watch.answered(asking, page) {
+                    case .shown:
                         if list.isPlaylist { list.listing = playlist }
                         list.says(list.total == 0 ? nothing(list) : nil)
+                    case .unfit: list.says(Says.listChanged, failed: true)
+                    case .dropped, .begunAgain: break
                     }
                 } else if list.watch.failed(asking) {
                     list.says(Says.noList, failed: true)
@@ -202,7 +199,10 @@ extension Controller {
                 }
             case let .lost(connected): if list.watch.failed(asking) { list.says(Says.unanswered(connected: connected), failed: true) }
             }
-            if isOpen(list) { tell() }
+            guard isOpen(list) else { return }
+            // The listener may have gone on while the page was on its way.
+            if !list.failed { list.watch.sees(list.place) }
+            tell()
         }
         if isOpen(list) { tell() }
     }

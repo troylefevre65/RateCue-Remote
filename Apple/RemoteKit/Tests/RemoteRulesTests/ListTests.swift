@@ -39,25 +39,25 @@ import Testing
         #expect(!watch.complete)
 
         // Far from the end of what has come, nothing is asked for.
-        watch.near(10)
+        watch.sees(10)
         #expect(asked.count == 1)
-        watch.near(100 - ListWatch.ahead)
+        watch.sees(100 - ListWatch.ahead)
         #expect(asked.count == 2)
         #expect(asked[1].offset == 100)
         // One page at a time.
-        watch.near(99)
+        watch.sees(99)
         #expect(asked.count == 2)
 
         #expect(watch.answered(asked[1], page(100, 100, 250)) == .shown)
         #expect(watch.lines.count == 200)
-        watch.near(199)
+        watch.sees(199)
         #expect(asked[2].offset == 200)
         watch.answered(asked[2], page(200, 50, 250))
         #expect(places == Array(0..<250))
         #expect(watch.complete)
 
-        watch.near(249)
-        watch.again()
+        watch.sees(249)
+        watch.again(seeing: 249)
         #expect(asked.count == 3, "A list that has all come is not asked for more.")
     }
 
@@ -66,140 +66,127 @@ import Testing
     /// A page as the helper's first of a list of 1,000: its letters say that B begins after 400 lines and Z after 990.
     private func lettered(_ from: Int, _ count: Int) -> ListPage { page(from, count, 1_000, letters: from == 0 ? aToZ : []) }
 
-    @Test func aLetterWhoseLinesHaveComeIsGoneToWithNothingAsked() {
+    @Test func aPlaceThatHasComeHasItsLineAndNothingIsAskedFor() {
+        #expect(watch.line(at: 0) == nil, "Nothing has come yet.")
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
         #expect(watch.letters == aToZ)
-        #expect(watch.index(of: 0) == 0)
-        #expect(watch.index(of: 57) == 57)
-        #expect(watch.index(of: 400) == nil, "The lines under B have not come.")
-        #expect(!watch.to(0), "A is on show, so nothing is asked for.")
+        #expect(watch.line(at: 0) == song(0) && watch.line(at: 57) == song(57))
+        #expect(watch.has(99) && !watch.has(100) && !watch.has(-1))
+        #expect(watch.line(at: 400) == nil, "The lines under B have not come.")
+        #expect(watch.line(at: -1) == nil && watch.line(at: 1_000) == nil)
+        watch.sees(0)
         #expect(asked.count == 1)
         // The letters stay when a later page comes without them, as every later page does.
-        watch.near(99)
+        watch.sees(99)
         watch.answered(asked[1], lettered(100, 100))
         #expect(watch.letters.count == 3)
-        #expect(watch.index(of: 150) == 150)
+        #expect(watch.line(at: 150) == song(150))
     }
 
-    @Test func aLetterFarDownIsGoneToByAskingForThePageAtIt() {
+    @Test func aPlaceFarDownIsGoneToByAskingForThePageAroundIt() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        let run = watch.run
-        #expect(watch.to(400))
-        #expect(asked[1].offset == 400)
+        watch.sees(400)
+        #expect(asked[1].offset == 400 - ListWatch.ahead, "With the lines just before it, for the listener may go up from there.")
         #expect(asked[1].limit == Wire.page)
         #expect(watch.asking)
         #expect(places == Array(0..<100), "What is on show stays until the page has come.")
-        #expect(watch.run == run)
 
-        #expect(watch.answered(asked[1], lettered(400, 100)) == .shown)
-        #expect(places == Array(400..<500))
-        #expect(watch.run == run + 1, "Other lines: the screen shows them from their first.")
-        #expect(watch.before == 0)
-        #expect(!watch.topped)
+        #expect(watch.answered(asked[1], lettered(370, 100)) == .shown)
+        #expect(places == Array(370..<470))
+        #expect(watch.line(at: 400) == song(400) && watch.line(at: 370) == song(370) && watch.line(at: 469) == song(469))
+        #expect(watch.line(at: 369) == nil && watch.line(at: 470) == nil && watch.line(at: 0) == nil)
         #expect(!watch.complete)
-        #expect(watch.index(of: 400) == 0)
-        #expect(watch.index(of: 499) == 99)
-        #expect(watch.index(of: 399) == nil)
-        #expect(watch.index(of: 500) == nil)
         #expect(watch.total == 1_000)
         #expect(watch.letters.count == 3)
 
-        // The page after comes as the listener nears the end, as before.
-        watch.near(99)
-        #expect(asked[2].offset == 500)
-        watch.answered(asked[2], lettered(500, 100))
-        #expect(places == Array(400..<600))
-        #expect(watch.before == 0)
+        // A screen of lines at the letter asks for nothing more. The page after comes as the listener nears the end, as before.
+        for place in 400..<440 { watch.sees(place) }
+        #expect(asked.count == 2)
+        watch.sees(440)
+        #expect(asked[2].offset == 470)
+        watch.answered(asked[2], lettered(470, 100))
+        #expect(places == Array(370..<570))
+        #expect(watch.line(at: 400) == song(400) && watch.line(at: 500) == song(500))
     }
 
-    @Test func theLinesBeforeALetterComeAsTheListenerGoesUp() {
+    @Test func theLinesBeforeAPlaceComeAsTheListenerGoesUpAndNothingMoves() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.to(400)
-        watch.answered(asked[1], lettered(400, 100))
-        let run = watch.run
+        watch.sees(400)
+        watch.answered(asked[1], lettered(370, 100))
 
-        // Far from the first line, nothing is asked for.
-        watch.nearTop(ListWatch.ahead)
+        // Far from the first line that has come, nothing is asked for.
+        watch.sees(370 + ListWatch.ahead)
         #expect(asked.count == 2)
-        watch.nearTop(ListWatch.ahead - 1)
-        #expect(asked[2].offset == 300)
+        watch.sees(370 + ListWatch.ahead - 1)
+        #expect(asked[2].offset == 270)
         #expect(asked[2].limit == 100)
-        #expect(watch.answered(asked[2], lettered(300, 100)) == .shown)
-        #expect(places == Array(300..<500))
-        #expect(watch.before == 100, "The screen moves its place down by as many lines.")
-        #expect(watch.run == run)
-        #expect(watch.index(of: 400) == 100)
-        #expect(watch.index(of: 300) == 0)
+        #expect(watch.answered(asked[2], lettered(270, 100)) == .shown)
+        #expect(places == Array(270..<470))
+        #expect(watch.line(at: 400) == song(400) && watch.line(at: 270) == song(270) && watch.line(at: 369) == song(369))
 
         // And on up to the top, where the last page before is as long as what is missing.
-        watch.nearTop(0)
-        watch.answered(asked[3], lettered(200, 100))
-        watch.nearTop(0)
-        watch.answered(asked[4], lettered(100, 100))
-        watch.nearTop(0)
+        watch.sees(270)
+        watch.answered(asked[3], lettered(170, 100))
+        watch.sees(170)
+        watch.answered(asked[4], lettered(70, 100))
+        watch.sees(70)
         #expect(asked[5].offset == 0)
-        watch.answered(asked[5], lettered(0, 100))
-        #expect(places == Array(0..<500))
-        #expect(watch.before == 400)
-        #expect(watch.topped)
-        watch.nearTop(0)
-        #expect(asked.count == 6, "With the first line on show there is no page before it.")
-        #expect(watch.index(of: 400) == 400)
+        #expect(asked[5].limit == 70, "No line is asked for twice.")
+        watch.answered(asked[5], lettered(0, 70))
+        #expect(places == Array(0..<470))
+        #expect(watch.line(at: 0) == song(0) && watch.line(at: 400) == song(400))
+        watch.sees(0)
+        #expect(asked.count == 6, "With the first line there, no page is before it.")
     }
 
-    @Test func aLetterNearTheTopLeavesAShortPageBeforeIt() {
-        watch.begin()
-        watch.answered(asked[0], page(0, 100, 1_000, letters: [Letter("A", offset: 0), Letter("C", offset: 140)]))
-        watch.to(140)
-        watch.answered(asked[1], page(140, 100, 1_000))
-        watch.nearTop(0)
-        #expect(asked[2].offset == 40)
-        #expect(asked[2].limit == 100)
-        watch.answered(asked[2], page(40, 100, 1_000))
-        watch.nearTop(0)
-        #expect(asked[3].offset == 0)
-        #expect(asked[3].limit == 40, "No line is asked for twice.")
-        watch.answered(asked[3], page(0, 40, 1_000))
-        #expect(places == Array(0..<240))
-    }
-
-    @Test func aLetterAtTheEndShowsTheLastLinesAndNothingIsAskedForAfterThem() {
+    @Test func aListenerWhoGoesFastIsKeptUpWithOnePageAtATime() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.to(990)
-        watch.answered(asked[1], lettered(990, 10))
-        #expect(places == Array(990..<1_000))
-        #expect(watch.complete)
-        watch.near(9)
+        // Less than a page past the end, the next page has it.
+        watch.sees(199)
+        #expect(asked[1].offset == 100)
+        // While it is on its way nothing else is asked for, however far the listener goes.
+        watch.sees(700)
+        watch.sees(300)
         #expect(asked.count == 2)
-        watch.nearTop(0)
-        #expect(asked[2].offset == 890)
+        watch.answered(asked[1], lettered(100, 100))
+        // The screen then says again what is in sight.
+        watch.sees(300)
+        #expect(asked[2].offset == 300 - ListWatch.ahead)
+        watch.answered(asked[2], lettered(270, 100))
+        // Less than a page before the first, the page before has it.
+        watch.sees(170)
+        #expect(asked[3].offset == 170 && asked[3].limit == 100)
+        watch.answered(asked[3], lettered(170, 100))
+        watch.sees(69)
+        #expect(asked[4].offset == 69 - ListWatch.ahead)
+        watch.answered(asked[4], lettered(39, 100))
+        #expect(places == Array(39..<139))
     }
 
-    @Test func aLetterGoneToDropsThePageThatWasOnItsWay() {
+    @Test func aPlaceAtTheEndShowsTheLastLinesAndNothingIsAskedForAfterThem() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.near(99)
-        watch.to(990)
-        // The page after the top comes late, and is no longer wanted.
-        #expect(watch.answered(asked[1], lettered(100, 100)) == .dropped)
-        #expect(watch.asking)
-        // Another letter chosen before the first has come: only the last counts.
-        watch.to(400)
-        #expect(watch.answered(asked[2], lettered(990, 10)) == .dropped)
-        #expect(watch.answered(asked[3], lettered(400, 100)) == .shown)
-        #expect(places == Array(400..<500))
+        watch.sees(990)
+        #expect(asked[1].offset == 960)
+        watch.answered(asked[1], lettered(960, 40))
+        #expect(places == Array(960..<1_000))
+        #expect(watch.complete)
+        watch.sees(999)
+        #expect(asked.count == 2)
+        watch.sees(989)
+        #expect(asked[2].offset == 860)
     }
 
-    @Test func aPageAtALetterOfALibraryReadAgainBeginsTheListAgain() {
+    @Test func aPageAroundAPlaceOfALibraryReadAgainBeginsTheListAgain() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.to(400)
+        watch.sees(400)
         // A track was added meanwhile: the letter may begin elsewhere now.
-        #expect(watch.answered(asked[1], page(400, 100, 1_001, revision: "r2")) == .begunAgain)
+        #expect(watch.answered(asked[1], page(370, 100, 1_001, revision: "r2")) == .begunAgain)
         #expect(asked[2].offset == 0)
         #expect(places == Array(0..<100))
         let moved = [Letter("A", offset: 0), Letter("B", offset: 401)]
@@ -207,32 +194,34 @@ import Testing
         #expect(watch.letters == moved)
 
         // A page before that is shorter than was asked for would leave lines out, and is not shown.
-        watch.to(401)
-        watch.answered(asked[3], page(401, 100, 1_001, revision: "r2"))
-        watch.nearTop(0)
-        #expect(watch.answered(asked[4], page(301, 60, 1_001, revision: "r2")) == .begunAgain)
+        watch.sees(401)
+        watch.answered(asked[3], page(371, 100, 1_001, revision: "r2"))
+        watch.sees(371)
+        #expect(asked[4].offset == 271)
+        #expect(watch.answered(asked[4], page(271, 60, 1_001, revision: "r2")) == .begunAgain)
     }
 
-    @Test func aPageAtALetterThatDidNotComeLeavesWhatWasOnShow() {
+    @Test func aPageAroundAPlaceThatDidNotComeLeavesWhatWasOnShow() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.to(400)
+        watch.sees(400)
         #expect(watch.failed(asked[1]))
         #expect(!watch.asking)
         #expect(places == Array(0..<100))
-        // Asked again, the list goes on from what is on show. The letter is the listener's to choose again.
-        watch.again()
-        #expect(asked[2].offset == 100)
-        #expect(watch.to(400))
-        #expect(asked[3].offset == 400)
+        watch.sees(400)
+        #expect(asked.count == 2, "It is not asked for again at every move.")
+        // Asked again, it is for the place the listener has in sight by then.
+        watch.again(seeing: 700)
+        #expect(asked[2].offset == 670)
     }
 
-    @Test func aLetterIsNotGoneToInAListThatHasNoSuchLine() {
-        #expect(!watch.to(5), "Nothing has come yet.")
+    @Test func aPlaceTheListDoesNotHaveIsNotAskedFor() {
+        watch.sees(5)
+        #expect(asked.isEmpty, "Nothing has come yet.")
         watch.begin()
         watch.answered(asked[0], page(0, 3, 3))
-        #expect(!watch.to(3))
-        #expect(!watch.to(-1))
+        watch.sees(3)
+        watch.sees(-1)
         #expect(asked.count == 1)
     }
 
@@ -266,7 +255,7 @@ import Testing
         watch.answered(asked[0], page(0, 0, 0))
         #expect(watch.total == 0)
         #expect(watch.complete)
-        watch.near(0)
+        watch.sees(0)
         #expect(asked.count == 1)
     }
 
@@ -292,7 +281,7 @@ import Testing
     @Test func aLibraryReadAgainBetweenTwoPagesBeginsTheListAgain() {
         watch.begin()
         watch.answered(asked[0], page(0, 100, 250, revision: "r1"))
-        watch.near(99)
+        watch.sees(99)
         // Music was asked again meanwhile, and a track had been added: this is a page of another list.
         #expect(watch.answered(asked[1], page(100, 100, 251, revision: "r2")) == .begunAgain)
         #expect(watch.lines.count == 100, "What is on show stays until the new top has come.")
@@ -302,7 +291,7 @@ import Testing
 
         watch.answered(asked[2], page(0, 100, 251, revision: "r2"))
         #expect(watch.total == 251)
-        watch.near(99)
+        watch.sees(99)
         #expect(watch.answered(asked[3], page(100, 100, 251, revision: "r2")) == .shown)
         #expect(watch.lines.count == 200)
     }
@@ -311,10 +300,10 @@ import Testing
         // A playlist has no revision. How many tracks it counts is what its pages share.
         watch.begin()
         watch.answered(asked[0], page(0, 100, 129, revision: nil))
-        watch.near(99)
+        watch.sees(99)
         #expect(watch.answered(asked[1], page(100, 28, 128, revision: nil)) == .begunAgain)
         watch.answered(asked[2], page(0, 100, 128, revision: nil))
-        watch.near(99)
+        watch.sees(99)
         #expect(watch.answered(asked[3], page(100, 28, 128, revision: nil)) == .shown)
         #expect(watch.complete)
     }
@@ -325,41 +314,46 @@ import Testing
         var revision = 1
         for _ in 0..<ListWatch.mostMisfits {
             watch.answered(asked.last!, page(0, 100, 300, revision: "r\(revision)"))
-            watch.near(99)
+            watch.sees(99)
             revision += 1
             #expect(watch.answered(asked.last!, page(100, 100, 300, revision: "r\(revision)")) == .begunAgain)
         }
         watch.answered(asked.last!, page(0, 100, 300, revision: "r\(revision)"))
-        watch.near(99)
+        watch.sees(99)
         let before = asked.count
-        #expect(watch.answered(asked.last!, page(100, 100, 300, revision: "another")) == .shown)
+        #expect(watch.answered(asked.last!, page(100, 100, 300, revision: "another")) == .unfit)
         #expect(asked.count == before, "It is not begun a third time.")
-        #expect(watch.lines.count == 100)
-        watch.near(99)
+        #expect(watch.lines.count == 100 && !watch.asking)
+        watch.sees(99)
         #expect(asked.count == before, "And no more is asked for unasked.")
-        // The listener may still ask.
-        watch.again()
+        // The listener may still ask. The list is then read from its top, for no page fits what is on show.
+        watch.again(seeing: 99)
         #expect(asked.count == before + 1)
+        #expect(asked.last!.offset == 0 && !asked.last!.fresh)
+        watch.answered(asked.last!, page(0, 100, 300, revision: "another"))
+        watch.sees(99)
+        #expect(asked.last!.offset == 100)
+        #expect(watch.answered(asked.last!, page(100, 100, 300, revision: "another")) == .shown)
     }
 
     @Test func aPageThatDidNotComeIsAskedForAgainOnlyWhenAsked() {
         watch.begin()
         watch.answered(asked[0], page(0, 100, 250))
-        watch.near(99)
+        watch.sees(99)
         #expect(watch.failed(asked[1]))
         #expect(!watch.asking)
         #expect(watch.lines.count == 100)
         // The list is still under the listener's finger, and the helper is not asked at every move of it.
-        watch.near(99)
-        watch.near(99)
+        watch.sees(99)
+        watch.sees(99)
         #expect(asked.count == 2)
 
-        watch.again()
+        watch.again(seeing: 99)
         #expect(asked.count == 3)
         #expect(asked[2].offset == 100)
         watch.answered(asked[2], page(100, 100, 250))
         // Once a page has come, the next is asked for as before.
-        watch.near(199)
+        watch.sees(199)
         #expect(asked[3].offset == 200)
     }
 
@@ -367,9 +361,9 @@ import Testing
         watch.begin()
         #expect(watch.failed(asked[0]))
         #expect(watch.total == nil)
-        watch.near(0)
+        watch.sees(0)
         #expect(asked.count == 1)
-        watch.again()
+        watch.again(seeing: 0)
         #expect(asked[1].offset == 0)
         watch.answered(asked[1], page(0, 3, 3))
         #expect(watch.complete)
@@ -378,12 +372,12 @@ import Testing
         watch.begin(fresh: true)
         #expect(watch.failed(asked[2]))
         #expect(watch.lines.count == 3)
-        watch.again()
+        watch.again(seeing: 0)
         #expect(asked.count == 4)
         #expect(asked[3].offset == 0)
         #expect(asked[3].fresh)
         // While it is on its way, asking again sends nothing more.
-        watch.again()
+        watch.again(seeing: 0)
         #expect(asked.count == 4)
     }
 
@@ -392,7 +386,7 @@ import Testing
         // The helper sent 100 lines, two of a kind of a later version.
         watch.answered(asked[0], ListPage(lines: (0..<98).map(song), count: 100, total: 150, offset: 0, revision: "r1"))
         #expect(watch.lines.count == 98)
-        watch.near(97)
+        watch.sees(97)
         #expect(asked[1].offset == 100)
         watch.answered(asked[1], page(100, 50, 150))
         #expect(watch.lines.count == 148)
@@ -402,31 +396,33 @@ import Testing
     @Test func aHelperThatCountsMoreLinesThanItSendsIsNotAskedOverAndOver() {
         watch.begin()
         watch.answered(asked[0], page(0, 100, 300))
-        watch.near(99)
+        watch.sees(99)
         #expect(watch.answered(asked[1], page(100, 0, 300)) == .shown)
         #expect(!watch.complete)
-        watch.near(99)
+        watch.sees(99)
         #expect(asked.count == 2)
     }
 
-    @Test func aLineThisBuildCannotReadHasTheNearestPlaceOnItsPage() {
+    @Test func linesThisBuildCannotReadLeaveAsManyEmptyPlacesOnTheirPage() {
         watch.begin()
         watch.answered(asked[0], page(0, 100, 300))
-        watch.near(99)
+        watch.sees(99)
         // The last two of these hundred are of a kind of a later version.
         watch.answered(asked[1], ListPage(lines: (100..<198).map(song), count: 100, total: 300, offset: 100, revision: "r1"))
-        watch.near(197)
+        watch.sees(197)
         #expect(asked[2].offset == 200)
         watch.answered(asked[2], page(200, 100, 300))
-        #expect(watch.index(of: 197) == 197)
-        #expect(watch.index(of: 199) == 197, "The last line that can be read before it.")
-        #expect(watch.index(of: 200) == 198)
+        #expect(watch.line(at: 197) == song(197) && watch.line(at: 200) == song(200))
+        #expect(watch.has(199) && watch.line(at: 199) == nil)
+        // An empty place on a page that has come asks for nothing.
+        watch.sees(199)
+        #expect(asked.count == 3)
     }
 
     @Test func aPageFromAnotherPlaceThanWasAskedForIsNotShown() {
         watch.begin()
         watch.answered(asked[0], page(0, 100, 300))
-        watch.near(99)
+        watch.sees(99)
         // It is of the same list. Shown, it would leave out a hundred lines before it.
         #expect(watch.answered(asked[1], page(200, 100, 300)) == .begunAgain)
         #expect(places == Array(0..<100))
@@ -437,9 +433,9 @@ import Testing
         // More of them in all than are borne in a row.
         for round in 0...ListWatch.mostMisfits {
             watch.answered(asked.last!, page(0, 100, 300, revision: "r\(round)"))
-            watch.near(99)
+            watch.sees(99)
             #expect(watch.answered(asked.last!, page(100, 100, 300, revision: "r\(round)")) == .shown)
-            watch.near(199)
+            watch.sees(199)
             #expect(watch.answered(asked.last!, page(200, 100, 300, revision: "r\(round + 1)")) == .begunAgain)
         }
     }
@@ -447,17 +443,15 @@ import Testing
     @Test func aPageBeforeTheFirstLineThatDidNotComeIsNotAskedForAtEveryMove() {
         watch.begin()
         watch.answered(asked[0], lettered(0, 100))
-        watch.to(990)
-        watch.answered(asked[1], lettered(990, 10))
-        watch.nearTop(0)
+        watch.sees(990)
+        watch.answered(asked[1], lettered(960, 40))
+        watch.sees(960)
         #expect(watch.failed(asked[2]))
-        watch.nearTop(0)
+        watch.sees(960)
         #expect(asked.count == 3)
-        // No page comes after these lines. Once the listener has asked again, the next move asks for the one before.
-        watch.again()
-        watch.nearTop(0)
+        watch.again(seeing: 960)
         #expect(asked.count == 4)
-        #expect(asked[3].offset == 890)
+        #expect(asked[3].offset == 860)
     }
 
     // MARK: How the two answers are read

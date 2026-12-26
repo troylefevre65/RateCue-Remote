@@ -79,6 +79,8 @@ public final class Controller: ObservableObject, SessionListener {
     public private(set) var saidDone = false
     /// Where the helper was last looked for.
     public private(set) var address: String?
+    /// True while there is a helper to choose from: this remote is paired, and was not removed at the Mac.
+    public var hasHelper: Bool { pairing != nil && link != .removed }
     /// The helpers Bonjour shows on this network now.
     public var helpers: [Sighting] { surroundings.finder.seen }
 
@@ -157,13 +159,20 @@ public final class Controller: ObservableObject, SessionListener {
     var playlistsCame: Int?
     var startAsking: (any Pending)?
 
-    /// The albums that are open, by the reference each was opened with.
+    /// How many of the screens with the three lists are on show: one at most, but for the moment one gives way to
+    /// the next.
+    var shelvesOnShow = 0
+    /// The albums that are open.
     var albums: [OpenAlbum] = []
     /// The lists that are open.
     var lists: [OpenList] = []
-    /// How many of the screens that choose what to play are on show. Nothing is searched for behind Now
-    /// Playing.
+    /// How many of the screens that choose what to play are on show.
     var choosing = 0
+    /// True while Now Playing lies over them, where there is room for one of the two alone.
+    public private(set) var covered = false
+    /// True while the listener has something to choose from in sight. Nothing is searched for behind Now
+    /// Playing.
+    var looking: Bool { choosing > 0 && !covered }
     /// True while a play sequence was under way when something was last said of one.
     var sequenceUnderWay = false
 
@@ -224,6 +233,17 @@ public final class Controller: ObservableObject, SessionListener {
         session.stop()
         surroundings.finder.stop()
         network.stop()
+    }
+
+    /// Now Playing has come to lie over the library, where one of the two is seen at a time, or has gone from over
+    /// it. What the library's front screen never got is then asked for, as when that screen comes on show.
+    public func library(covered: Bool) {
+        guard covered != self.covered else { return }
+        self.covered = covered
+        guard looking else { return }
+        if shelvesOnShow > 0 { lookAtTheShelf() }
+        for album in albums where album.onShow > 0 && album.listing == nil { again(album) }
+        for list in lists where list.onShow > 0 && (list.total == nil || list.failed) { again(list, unasked: true) }
     }
 
     // MARK: The pairing
@@ -292,6 +312,10 @@ public final class Controller: ObservableObject, SessionListener {
     }
 
     // MARK: The transport
+
+    /// True while Music can be told what to do: it is open, and macOS lets the helper control it.
+    public var canAct: Bool { state.map { $0.music.running && $0.music.allowed } ?? false }
+    public var isPlaying: Bool { state?.music.player == .playing }
 
     public func transport(_ action: TransportAction) { ask(.transport(action)) }
     /// A place that is no number, which is what a track with no length would give, is not asked for.

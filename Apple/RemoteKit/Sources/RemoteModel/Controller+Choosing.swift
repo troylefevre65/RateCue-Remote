@@ -14,6 +14,7 @@ public final class OpenAlbum {
     /// True when `said` tells of something that went wrong.
     public internal(set) var failed = false
     var again: (any Pending)?
+    var onShow = 0
 
     init(_ entry: Entry) { self.entry = entry }
 }
@@ -25,28 +26,39 @@ extension Controller {
 
     // MARK: Which screen is on show
 
-    /// The screen with the three lists has come on show. The playlists may have changed at the Mac, so they are
+    /// A screen with one of the three lists has come on show. The playlists may have changed at the Mac, so they are
     /// asked for again.
     public func shelvesShown() {
         choosing += 1
-        if shelf == .playlists { wantPlaylists() } else { look(submitted: true) }
+        shelvesOnShow += 1
+        if looking { lookAtTheShelf() }
     }
+
+    public func shelvesHidden() {
+        choosing -= 1
+        shelvesOnShow -= 1
+    }
+
+    func lookAtTheShelf() { if shelf == .playlists { wantPlaylists() } else { look(submitted: true) } }
 
     /// A screen of an album has come on show. Tracks that never came are asked for again.
     public func shown(_ album: OpenAlbum) {
         choosing += 1
-        if album.listing == nil { list(album) }
+        album.onShow += 1
+        if looking, album.listing == nil { list(album) }
     }
 
-    /// The screen with the three lists, or one of an album, has gone from sight.
-    public func choosingHidden() { choosing -= 1 }
+    public func hidden(_ album: OpenAlbum) {
+        choosing -= 1
+        album.onShow -= 1
+    }
 
     /// The listener chose one of the three lists.
     public func go(to shelf: Shelf) {
         guard shelf != self.shelf else { return }
         byName = false
         self.shelf = shelf
-        if shelf == .playlists { wantPlaylists() } else { look(submitted: true) }
+        lookAtTheShelf()
         tell()
     }
 
@@ -110,7 +122,7 @@ extension Controller {
             if shown != nil { searchSays(nil) }
         }
         // With nothing searched for, the Apple Music list is the start page: Home, and the playlists under it.
-        if atHome, choosing > 0 {
+        if atHome, looking {
             homes.wanted()
             wantPlaylistsForTheStart()
         }
@@ -218,10 +230,37 @@ extension Controller {
     public var home: HomeListing? { homes.listing }
     public var homeAsking: Bool { homes.asking }
 
-    /// What the start page has on it, in its order.
+    /// What the start page has on it, in its order. Why there is no Home stands at its end, where that is no fault.
     public var startPage: [StartRow] {
-        // Only what went wrong stands with the words for searching. A Home there is none of is said at the end.
-        StartPage.rows(home: homes.listing, playlists: playlists ?? [], playlistsTitle: "Playlists", why: homes.failed ? homes.said : homes.why, asks: homes.failed || homes.why != nil)
+        StartPage.rows(
+            home: homes.listing, playlists: playlists ?? [], playlistsTitle: "Playlists", why: homes.failed ? nil : homes.why,
+            asks: homes.notAllowed || homes.unavailable || homes.listing?.note != nil
+        )
+    }
+
+    /// Words that stand over a list. With `failed` they tell of something that went wrong, and a tap on them asks again.
+    public struct Said: Equatable {
+        public let words: String
+        public let failed: Bool
+    }
+
+    /// What stands over the list in front: how to search, that something is on its way, or why it did not come.
+    public var shelfSaid: Said? {
+        if shelf == .playlists {
+            // The playlists on show stay while they are asked for again.
+            return (playlistsSaid ?? (playlistsAsking && playlists == nil ? Says.asking : nil)).map { Said(words: $0, failed: playlistsFailed) }
+        }
+        if atHome {
+            // Without a Home the place says how to search, and nothing else: why there is none is said at the end of the page. Only
+            // a fault is said here.
+            if homes.failed { return homes.said.map { Said(words: $0, failed: true) } }
+            if homes.listing?.sections.isEmpty == false { return nil }
+            return Said(words: homes.asking && homes.why == nil ? Says.asking : Says.toSearch(.catalog), failed: false)
+        }
+        // With nothing searched for, the library has its own lists, which need no words.
+        if sought.allSatisfy(\.isWhitespace) { return nil }
+        let words = searchSaid ?? (searching ? Says.searching : found == nil ? Says.toSearch(query.scope) : nil)
+        return words.map { Said(words: $0, failed: searchFailed) }
     }
 
     func askForHome(_ asking: HomeWatch.Asking) {
@@ -248,7 +287,7 @@ extension Controller {
         startAsking = clock.after(wait) { [weak self] in
             guard let self else { return }
             startAsking = nil
-            if atHome, choosing > 0 { wantPlaylistsForTheStart() }
+            if atHome, looking { wantPlaylistsForTheStart() }
         }
     }
 
@@ -482,7 +521,7 @@ extension Controller {
 
     /// Connected again: what a screen on show asked for and never got is asked for again.
     func resume() {
-        guard choosing > 0 else { return }
+        guard looking else { return }
         if shelf == .playlists {
             if playlists == nil { wantPlaylists() }
         } else if found == nil, !searching {
@@ -495,7 +534,7 @@ extension Controller {
     /// Music was not there to ask, and now is. The library and the playlists are Music's to give, so one of them that
     /// was refused is asked for again. Apple Music is searched without Music.
     func musicIsBack() {
-        guard choosing > 0 else { return }
+        guard looking else { return }
         switch shelf {
         case .playlists: if playlistsFailed { wantPlaylists() }
         case .library: if searchFailed { look(submitted: true) }

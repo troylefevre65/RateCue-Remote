@@ -26,8 +26,8 @@ struct TrackPicture: View {
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // The picture draws back a little while its track does not play.
-            .scaleEffect(controller.state?.music.player == .playing ? 1 : 0.92)
-            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: controller.state?.music.player == .playing)
+            .scaleEffect(controller.isPlaying ? 1 : 0.86)
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: controller.isPlaying)
             .animation(.easeInOut(duration: 0.3), value: controller.artwork)
             .onAppear { tell(side) }
             .onChange(of: side) { tell($0) }
@@ -54,85 +54,113 @@ struct Ground: View {
     }
 }
 
-/// The format, as RateCue gives it: green where RateCue confirms it and amber where it is an estimate.
-struct FormatPlace: View {
+/// The format in its small place, as RateCue gives it: green where RateCue confirms it and amber where it is an estimate.
+/// A tap opens the rest of what RateCue says.
+struct FormatPill: View {
     @Binding var opened: Bool
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        if let state = controller.state, state.track != nil || state.format.text != nil {
-            VStack(spacing: 6) {
-                #if os(tvOS)
-                pill(state)
-                #else
-                Button { withAnimation(.easeOut(duration: 0.2)) { opened.toggle() } } label: { pill(state) }
-                    .buttonStyle(.plain)
-                    .disabled(state.format.text == nil)
-                    .accessibilityLabel(FormatWords.spoken(state.format).map { "RateCue: \($0)" } ?? "No format")
-                #endif
-                if opened, state.format.text != nil { rest(state) }
-                // Why there is no format is not behind a tap.
-                if let why = Says.noFormat(state) ?? Says.idleFormat(state) {
-                    Text(why).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-            }
+        if let state = controller.state {
+            let rest = FormatRest.lines(state)
+            #if os(tvOS)
+            face(state).accessibilityLabel(spoken(state, rest))
+            #else
+            Button { withAnimation(.easeOut(duration: 0.2)) { opened.toggle() } } label: { face(state) }
+                .lineStyle()
+                .disabled(Says.noFormat(state) != nil || rest.isEmpty)
+                .accessibilityLabel(spoken(state, rest))
+            #endif
         }
     }
 
-    private func pill(_ state: RemoteState) -> some View {
-        let color = state.format.text == nil ? Look.dim : Look.format(state.format)
-        return Text(state.format.text ?? "No format")
+    private func face(_ state: RemoteState) -> some View {
+        let text = Says.noFormat(state) == nil ? state.format.text : nil
+        let color = text == nil ? Look.dim : Look.format(state.format)
+        return Text(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"))
             .font(.footnote.weight(.semibold).monospacedDigit())
             .foregroundColor(color)
+            .lineLimit(1)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(color.opacity(0.14)))
-            .lineLimit(1)
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
     }
 
-    private func rest(_ state: RemoteState) -> some View {
-        VStack(spacing: 2) {
-            if let certainty = state.format.certainty { Text(certainty) }
-            if let next = state.next.flatMap(FormatWords.upNext) { Text("Next: \(next)") }
-            if let device = state.device { Text("Device: \(FormatWords.device(device))") }
+    /// Read out as RateCue reads it: the format, then how sure it is.
+    private func spoken(_ state: RemoteState, _ rest: [String]) -> String {
+        Spoken.parts(["RateCue: \(Says.noFormat(state) == nil ? state.format.text ?? "No format" : "No format")"] + rest)
+    }
+}
+
+/// The rest of what RateCue says: how sure the format is, the next track's and the device's. With no format it says why, and
+/// that is not behind a tap.
+struct FormatRest: View {
+    let opened: Bool
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        if let state = controller.state, opened || Says.noFormat(state) != nil {
+            VStack(spacing: 2) { ForEach(Self.lines(state), id: \.self) { Text($0) } }
+                .font(.footnote)
+                .foregroundColor(Look.dim)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
         }
-        .font(.footnote)
-        .foregroundColor(Look.dim)
-        .multilineTextAlignment(.center)
+    }
+
+    static func lines(_ state: RemoteState) -> [String] {
+        if let why = Says.noFormat(state) { return [why] }
+        // While Music does not play RateCue has no format, and that is said in place of its word for one it could not find.
+        return [
+            Says.idleFormat(state) ?? state.format.certainty, state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
+            state.device.map { "Device: \(FormatWords.device($0))" }
+        ]
+        .compactMap { $0?.isEmpty == false ? $0 : nil }
     }
 }
 
 /// Music's own shuffle and its repeat. Each shows what the helper says of Music, and changes when Music has, and not at the
-/// tap. A helper that does not say the one or the other has no mark for it.
+/// tap. One the helper does not say has no mark, and its room is kept, so that the format stays in the middle.
 struct SettingMark: View {
     enum Which { case shuffle, repeats }
     let which: Which
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        switch which {
-        case .shuffle:
-            if let on = controller.state?.music.shuffle {
-                mark("shuffle", on: on, spoken: on ? "Shuffle is on. A tap turns it off." : "Shuffle is off. A tap turns it on.") { controller.shuffle(!on) }
-            }
-        case .repeats:
-            if let mode = controller.state?.music.repeats {
-                mark(mode == .one ? "repeat.1" : "repeat", on: mode != .off, spoken: spoken(mode)) { controller.repeats(mode.next) }
+        Group {
+            switch which {
+            case .shuffle:
+                if let on = controller.state?.music.shuffle {
+                    mark("shuffle", on: on, spoken: on ? "Shuffle is on. A tap turns it off." : "Shuffle is off. A tap turns it on.") { controller.shuffle(!on) }
+                }
+            case .repeats:
+                if let mode = controller.state?.music.repeats {
+                    mark(mode == .one ? "repeat.1" : "repeat", on: mode != .off, spoken: spoken(mode)) { controller.repeats(mode.next) }
+                }
             }
         }
+        .frame(minWidth: 44, minHeight: 44)
     }
 
     private func mark(_ name: String, on: Bool, spoken: String, _ act: @escaping () -> Void) -> some View {
+        #if os(tvOS)
+        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).closed(!controller.canAct).accessibilityLabel(spoken)
+        #else
         Button(action: act) {
             Image(systemName: name)
                 .font(.body.weight(.semibold))
                 .foregroundColor(on ? Look.accent : Look.dim)
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(Look.accent.opacity(on ? 0.16 : 0)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
-        #if os(iOS)
-        .buttonStyle(.plain)
-        #endif
+        .lineStyle()
+        .closed(!controller.canAct)
         .accessibilityLabel(spoken)
+        #endif
     }
 
     private func spoken(_ mode: MusicRepeat) -> String {
@@ -142,6 +170,11 @@ struct SettingMark: View {
         case .one: "The one track repeats. A tap turns repeat off."
         }
     }
+}
+
+extension View {
+    /// A control that is there and cannot be used now.
+    func closed(_ closed: Bool) -> some View { disabled(closed).opacity(closed ? 0.35 : 1) }
 }
 
 /// What the helper notes: a volume below 100%, an alert in Music, and what else keeps the sound from being right.
@@ -172,50 +205,74 @@ struct NoticeList: View {
     }
 }
 
-/// The star and Add to playlist: what the app may change in the listener's library.
+/// The star and Add to playlist: the two things the app may change in the listener's library.
 struct Accessories: View {
     @EnvironmentObject private var controller: Controller
-    /// The track the playlists were offered for, by the name of its picture.
+    /// The track the playlists were offered for, by the name of its picture. A choice made after Music has gone on adds
+    /// nothing, and the list goes when the track does.
     @State private var adding: String?
+    #if os(tvOS)
+    private static let alignment = VerticalAlignment.center
+    private static let room: CGFloat? = nil
+    #else
+    private static let alignment = VerticalAlignment.top
+    private static let room: CGFloat? = .infinity
+    #endif
+
+    private var track: RemoteState.Track? { controller.state?.track }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            star.frame(maxWidth: .infinity)
-            add.frame(maxWidth: .infinity)
+        HStack(alignment: Self.alignment, spacing: 24) {
+            star.frame(maxWidth: Self.room)
+            add.frame(maxWidth: Self.room)
         }
         .onAppear { controller.accessoriesShown() }
-        .onChange(of: controller.state?.track?.artwork) { if $0 != adding { adding = nil } }
+        .onChange(of: track?.artwork) { if $0 != adding { adding = nil } }
+        .sheet(isPresented: Binding { adding != nil } set: { if !$0 { adding = nil } }) {
+            if let ref = adding { Takers(ref: ref, title: track?.title ?? "") { adding = nil } }
+        }
     }
 
+    /// The star is as the helper last said Music has it, and not as it was tapped.
     @ViewBuilder private var star: some View {
-        if controller.starAsked {
-            function("star", Look.dim, "Asking Music…") {}.disabled(true)
-        } else if let on = controller.state?.track?.favorite {
-            function(on ? "star.fill" : "star", on ? Look.accent : Look.dim, on ? "Favorite" : "Not a favorite") { controller.favorite(!on) }
-                .accessibilityHint(on ? "Takes the star off in Music." : "Marks the track as a favorite in Music.")
+        if let on = track?.favorite {
+            let asked = controller.starAsked
+            function(on ? "star.fill" : "star", on ? Look.accent : Look.dim, asked ? "Asking Music…" : on ? "Favorite" : "Not a favorite") { controller.favorite(!on) }
+                // The helper is told which track by the name of its picture, so one with no such name cannot be marked.
+                .closed(asked || !controller.canAct || track?.artwork == nil)
+                .accessibilityLabel(on ? "A favorite in Music. A tap takes the star off." : "Not a favorite. A tap marks the track as one in Music.")
         } else {
-            Text(Says.noStar).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.center)
+            words(Says.noStar)
         }
     }
 
     @ViewBuilder private var add: some View {
-        if controller.addAsked {
-            function("text.badge.plus", Look.dim, "Asking Music…") {}.disabled(true)
-        } else if let takers = controller.takers {
-            if takers.isEmpty {
-                Text(Says.noPlaylistTakes).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.center)
-            } else {
-                function("text.badge.plus", Look.accent, "Add to a playlist") { adding = controller.state?.track?.artwork }
-                    .sheet(isPresented: Binding { adding != nil } set: { if !$0 { adding = nil } }) {
-                        if let ref = adding { Takers(ref: ref, takers: takers) { adding = nil } }
-                    }
-            }
+        let takers = controller.takers
+        if let takers, takers.isEmpty {
+            words(Says.noPlaylistTakes)
+        } else if takers == nil, !controller.playlistsAsking, let said = controller.playlistsSaid {
+            words(said)
         } else {
-            function("text.badge.plus", Look.dim, Says.asking) {}.disabled(true)
+            function("text.badge.plus", Look.accent, controller.addAsked ? "Asking Music…" : "Add to a playlist") { adding = track?.artwork }
+                .closed(controller.addAsked || takers == nil || !controller.canAct || track?.artwork == nil)
+                .accessibilityLabel("Add this track to a playlist")
         }
     }
 
+    private func words(_ words: String) -> some View {
+        Text(words).font(.footnote).foregroundColor(Look.dim).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+    }
+
     private func function(_ mark: String, _ color: Color, _ words: String, _ act: @escaping () -> Void) -> some View {
+        #if os(tvOS)
+        Button(action: act) {
+            HStack(spacing: 14) {
+                Image(systemName: mark)
+                Text(words).font(.callout).lineLimit(1).fixedSize()
+            }
+        }
+        .buttonStyle(MarkStyle(on: mark == "star.fill", wide: true))
+        #else
         Button(action: act) {
             VStack(spacing: 8) {
                 Image(systemName: mark).font(.system(size: 30)).foregroundColor(color).frame(height: 40)
@@ -224,48 +281,106 @@ struct Accessories: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        #if os(iOS)
-        .buttonStyle(.plain)
+        .lineStyle()
         #endif
     }
 
     private struct Takers: View {
         let ref: String
-        let takers: [Entry]
+        let title: String
         let done: () -> Void
         @EnvironmentObject private var controller: Controller
 
         var body: some View {
             NavigationView {
-                List(Array(takers.enumerated()), id: \.offset) { _, playlist in
-                    Button {
-                        controller.add(ref, to: playlist)
-                        done()
-                    } label: {
-                        EntryLine(entry: playlist)
+                List {
+                    Text("Add \"\(title)\" to a playlist").font(.headline).foregroundColor(Look.text).besideTheLines()
+                    ForEach(Array((controller.takers ?? []).enumerated()), id: \.offset) { _, playlist in
+                        Button {
+                            controller.add(ref, to: playlist)
+                            done()
+                        } label: {
+                            EntryLine(entry: playlist)
+                        }
+                        .lineStyle()
                     }
+                    .lines()
                 }
                 .remoteList()
-                .navigationTitle("Add \"\(controller.state?.track?.title ?? "")\"")
                 .smallTitle()
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done) } }
             }
+            #if os(iOS)
             .navigationViewStyle(.stack)
+            #endif
         }
     }
 }
 
-/// How the connection stands, or what was last said, in a line.
+/// What stands in Now Playing's place while there is no helper: which of the two it is, and the one thing to do.
+struct NoHelper: View {
+    let pair: () -> Void
+    @EnvironmentObject private var controller: Controller
+    #if os(tvOS)
+    private static let width: CGFloat = 960
+    #else
+    private static let width: CGFloat = 520
+    #endif
+
+    var body: some View {
+        let removed = controller.link == .removed
+        ScrollView {
+            VStack(spacing: Measure.margin) {
+                Image(systemName: "hifispeaker.and.homepod").font(.system(size: Measure.touch * 1.1)).foregroundColor(Look.dim).accessibilityHidden(true)
+                Text(removed ? "This remote was removed" : "This remote is not paired").font(.title2.bold()).foregroundColor(Look.text)
+                Text(
+                    removed ? Says.link(.removed, helper: controller.pairing?.helper)
+                        : "RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin."
+                )
+                .foregroundColor(Look.dim)
+                .fixedSize(horizontal: false, vertical: true)
+                Button(removed ? "Pair again" : "Pair with the helper", action: pair).buttonStyle(RemoteButton(main: true)).frame(maxWidth: Self.width * 0.65).padding(.top, 8)
+            }
+            .multilineTextAlignment(.center)
+            .padding(24).padding(.top, 72)
+            .frame(maxWidth: Self.width).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// How the connection stands, in a line: dim while there is one, and in the warning's color otherwise.
 struct LinkWords: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        if let said = controller.said {
-            Text(said).foregroundColor(controller.saidDone ? Look.text : Look.warning)
-        } else if let progress = controller.progress {
-            Text("\(progress.title): \(progress.words)").foregroundColor(progress.failed ? Look.warning : Look.text)
-        } else {
-            Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.dim)
+        // With no helper the place under this line says so.
+        if controller.hasHelper {
+            Text(Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(controller.link.isConnected ? Look.dim : Look.warning)
         }
+    }
+}
+
+/// What the helper would not do or has done, and what is becoming of a choice. A tap on a choice that has ended puts it away.
+struct SaidLines: View {
+    /// False where the library is beside this, which says what is becoming of a choice.
+    var choice = true
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let said = controller.said { words(said, controller.saidDone ? Look.text : Look.warning) }
+            if choice, let progress = controller.progress {
+                let color = progress.failed ? Look.warning : progress.underWay ? Look.text : Look.dim
+                #if os(tvOS)
+                words("\(progress.title): \(progress.words)", color)
+                #else
+                Button { controller.putAway() } label: { words("\(progress.title): \(progress.words)", color) }.lineStyle()
+                #endif
+            }
+        }
+    }
+
+    private func words(_ words: String, _ color: Color) -> some View {
+        Text(words).font(.footnote).foregroundColor(color).multilineTextAlignment(.center).lineLimit(4).fixedSize(horizontal: false, vertical: true)
     }
 }

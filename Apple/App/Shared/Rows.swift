@@ -3,50 +3,65 @@ import RemoteModel
 import SwiftUI
 
 /// One line of a list: its cover where the list has covers, its title, whose it is, and its length or how many
-/// tracks it has.
+/// tracks it has. It carries no format: RateCue has one for what plays and for nothing else.
 struct EntryLine: View {
     let entry: Entry
     /// True where some line of the list names a cover. Each line then keeps the place of one.
     var covers = false
-    /// Before the title, for a track of an album: its number.
-    var number: Int?
-    /// Under the title in place of whose it is, where the screen says that already.
-    var plain = false
+    /// For a track of an album: the album's artist. The track has its number then, and its own artist only where
+    /// that is another.
+    var albumBy: String?
+    /// True where the album has more than one disc and no headings for them. The disc's number is then before the
+    /// track's.
+    var discs = false
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
         HStack(spacing: 12) {
             if covers { CoverView(name: entry.artwork) }
-            if let number {
-                Text("\(number)").font(.callout.monospacedDigit()).foregroundColor(Look.dim).frame(minWidth: 28, alignment: .trailing)
-            }
+            if let number { Text(number).font(.callout.monospacedDigit()).foregroundColor(Look.dim).frame(minWidth: discs ? 38 : 26, alignment: .trailing) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(Says.named(entry)).font(.body).foregroundColor(playing ? Look.accent : Look.text).lineLimit(2)
-                if let under { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(1) }
+                Text(Says.named(entry)).foregroundColor(playing ? Look.accent : Look.text).lineLimit(2)
+                if !under.isEmpty { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent).accessibilityHidden(true) }
+            if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent) }
             Text(Says.beside(entry)).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).fixedSize()
         }
-        .opacity(entry.playable ? 1 : 0.45)
+        // One that is not to be tapped is dimmed, and so is one that Music goes past in a list.
+        .opacity(entry.playable && Says.goesPast(entry) == nil ? 1 : 0.5)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(spoken)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.beside(entry)))
     }
 
-    private var under: String? {
-        let words = Says.unplayable(entry) ?? Says.goesPast(entry) ?? (plain ? "" : Says.under(entry))
-        return words.isEmpty ? nil : words
+    private var number: String? { albumBy == nil ? nil : entry.trackNumber.map { discs ? "\(entry.discNumber ?? 1)-\($0)" : "\($0)" } ?? "" }
+
+    private var under: String {
+        if let why = Says.unplayable(entry) ?? Says.goesPast(entry) { return why }
+        guard let albumBy else { return Says.under(entry) }
+        return entry.artist == albumBy ? "" : entry.artist
     }
 
-    private var spoken: String {
-        (playing ? "Playing: " : "") + [Says.named(entry), under, Says.beside(entry)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
-    }
-
-    /// True for the track Music has.
+    /// True for the track Music has, by its title and its album as the helper gave both. It is a mark on a list and no
+    /// more: where the two spell a name differently, the line is not marked.
     private var playing: Bool {
         guard entry.kind == .song, let track = controller.state?.track, !entry.title.isEmpty else { return false }
-        return track.title == entry.title && track.artist == entry.artist && (entry.album == nil || entry.album == track.album)
+        return track.title == entry.title && track.album == entry.album ?? ""
+    }
+}
+
+/// What VoiceOver reads for a line that has several parts: one after another, as sentences.
+enum Spoken {
+    static func parts(_ parts: String?...) -> String { self.parts(parts) }
+
+    static func parts(_ parts: [String?]) -> String {
+        parts.compactMap { part in
+            var words = part ?? ""
+            while let last = words.last, last == "." || last.isWhitespace { words.removeLast() }
+            return words.isEmpty ? nil : words
+        }
+        .joined(separator: ". ")
     }
 }
 
@@ -54,20 +69,18 @@ struct EntryLine: View {
 struct SongRow: View {
     let entry: Entry
     var covers = false
-    var number: Int?
-    var plain = false
+    var albumBy: String?
+    var discs = false
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
         #if os(tvOS)
-        Button(action: play) { EntryLine(entry: entry, covers: covers, number: number, plain: plain) }
+        Button(action: play) { line }
             .disabled(!entry.playable)
             .contextMenu { ways }
         #else
         HStack(spacing: 4) {
-            Button(action: play) { EntryLine(entry: entry, covers: covers, number: number, plain: plain) }
-                .buttonStyle(.plain)
-                .disabled(!entry.playable)
+            Button(action: play) { line }.lineStyle().disabled(!entry.playable)
             if entry.canPlayNext {
                 Menu { ways } label: {
                     Image(systemName: "ellipsis").foregroundColor(Look.dim).frame(width: 36, height: 44).contentShape(Rectangle())
@@ -77,17 +90,33 @@ struct SongRow: View {
         }
         .contextMenu { ways }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if entry.canPlayNext { Button { controller.playNext(entry) } label: { Label("Play next", systemImage: "text.insert") }.tint(Look.accent) }
+            if entry.canPlayNext { Button(action: playNext) { Label("Play next", systemImage: "text.insert") }.tint(Look.accent) }
         }
         #endif
     }
 
+    private var line: some View { EntryLine(entry: entry, covers: covers, albumBy: albumBy, discs: discs) }
+
     @ViewBuilder private var ways: some View {
-        if entry.canPlayNext { Button { controller.playNext(entry) } label: { Label("Play next", systemImage: "text.insert") } }
-        if entry.playable { Button(action: play) { Label("Play now", systemImage: "play") } }
+        if entry.canPlayNext {
+            Button(action: playNext) { Label("Play next", systemImage: "text.insert") }
+            Button(action: play) { Label("Play now", systemImage: "play") }
+        }
     }
 
-    private func play() { controller.play(entry) }
+    private func play() {
+        #if os(iOS)
+        Keyboard.hide()
+        #endif
+        controller.play(entry)
+    }
+
+    private func playNext() {
+        #if os(iOS)
+        Keyboard.hide()
+        #endif
+        controller.playNext(entry)
+    }
 }
 
 /// Any line of a list: a song plays, and everything else opens.
@@ -118,26 +147,32 @@ struct HomeRow: View {
         if let album = line.album {
             NavigationLink { AlbumScreen(entry: album, controller: controller) } label: { face }
         } else {
-            Button { controller.play(line) } label: { face }.disabled(!line.offered)
-            #if os(iOS)
-                .buttonStyle(.plain)
-            #endif
+            Button {
+                #if os(iOS)
+                Keyboard.hide()
+                #endif
+                controller.play(line)
+            } label: { face }
+                .lineStyle()
+                .disabled(!line.offered)
         }
     }
 
     private var face: some View {
-        HStack(spacing: 12) {
+        let count = line.trackCount.map(Says.tracks) ?? ""
+        return HStack(spacing: 12) {
             Image(systemName: line.kind == .station ? "dot.radiowaves.left.and.right" : line.kind == .playlist ? "music.note.list" : "square.stack")
-                .foregroundColor(Look.accent).frame(width: 28).accessibilityHidden(true)
+                .foregroundColor(Look.accent).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.title).foregroundColor(Look.text).lineLimit(2)
-                Text(line.offered ? Says.under(line) : Says.homeNotPlayed).font(.subheadline).foregroundColor(Look.dim).lineLimit(1)
+                Text(Says.under(line)).font(.subheadline).foregroundColor(Look.dim).lineLimit(1)
             }
             Spacer(minLength: 8)
-            if let count = line.trackCount { Text(Says.tracks(count)).font(.subheadline).foregroundColor(Look.dim).fixedSize() }
+            Text(count).font(.subheadline).foregroundColor(Look.dim).fixedSize()
         }
-        .opacity(line.offered ? 1 : 0.45)
+        .opacity(line.offered ? 1 : 0.5)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Spoken.parts(line.title, Says.under(line), count, line.offered ? nil : Says.homeNotPlayed))
     }
 }

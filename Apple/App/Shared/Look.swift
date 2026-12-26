@@ -15,6 +15,8 @@ final class Options: ObservableObject {
 enum Look {
     static let background = color(light: 0xF6F7F9, dark: 0x07090C)
     static let surface = color(light: 0xFFFFFF, dark: 0x171B21)
+    /// What the library is on in an iPad's window. The ground's color comes through it.
+    static let panel = background.opacity(0.65)
     static let text = color(light: 0x14181D, dark: 0xF2F4F7)
     static let dim = color(light: 0x525C68, dark: 0xA3ACB8)
     static let accent = color(light: 0x0B5CBF, dark: 0x6CB8FF)
@@ -60,6 +62,28 @@ struct Reason: View {
     }
 }
 
+/// What a list's lines stand under, and what is to be said of them.
+struct Heading: View {
+    let title: String
+    var reason: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline).foregroundColor(Look.text)
+            if let reason { Text(reason).font(.footnote).foregroundColor(Look.dim) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 14)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A line that is tapped dims under the finger.
+struct LineStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.45 : 1) }
+}
+
 /// A plain button in the look of the app: filled for the one that leads on, quiet for the others.
 struct RemoteButton: ButtonStyle {
     var main = false
@@ -81,13 +105,13 @@ struct RemoteButton: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.headline)
-                .foregroundColor(focused || main ? Look.onAccent : grave ? Look.warning : Look.accent)
+                .foregroundColor(focused ? Look.background : main ? Look.onAccent : grave ? Look.warning : Look.accent)
                 .padding(.horizontal, 20)
                 .frame(minHeight: Measure.touch)
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused || main ? Look.accent : Look.surface))
+                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.surface))
                 .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
-                .scaleEffect(focused ? 1.04 : 1)
+                .scaleEffect(focused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
     }
@@ -100,10 +124,96 @@ enum Measure {
     static let corner: CGFloat = 16
     static let cover: CGFloat = 92
     static let margin: CGFloat = 48
+    static let mark: CGFloat? = 56
+    /// True where no bar over a list has its name.
+    static let namesEveryList = true
     #else
     static let touch: CGFloat = 50
     static let corner: CGFloat = 12
     static let cover: CGFloat = 48
     static let margin: CGFloat = 16
+    static let mark: CGFloat? = nil
+    static let namesEveryList = false
     #endif
 }
+
+/// The ground a list is on: the look's own, or that of the panel the library is on in an iPad's window.
+private struct ListGround: EnvironmentKey { static let defaultValue = Look.background }
+
+extension EnvironmentValues {
+    var listGround: Color {
+        get { self[ListGround.self] }
+        set { self[ListGround.self] = newValue }
+    }
+}
+
+extension View {
+    /// A list on the app's own ground and as wide as its room. The keyboard goes when the list is moved.
+    func remoteList() -> some View { modifier(RemoteList()) }
+
+    /// What is written in a list and is no line of it.
+    func besideTheLines() -> some View {
+        #if os(tvOS)
+        listRowBackground(Color.clear)
+        #else
+        listRowBackground(Color.clear).listRowSeparator(.hidden)
+        #endif
+    }
+
+    /// The lines of a list, on the list's ground.
+    func lines() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        listRowBackground(Color.clear).listRowSeparatorTint(Look.dim.opacity(0.22))
+        #endif
+    }
+
+    @ViewBuilder func smallTitle() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    /// The button for a line of a list.
+    @ViewBuilder func lineStyle() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        buttonStyle(LineStyle())
+        #endif
+    }
+}
+
+private struct RemoteList: ViewModifier {
+    @Environment(\.listGround) private var ground
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.listStyle(.grouped)
+        #else
+        if #available(iOS 16, *) {
+            content.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately).background(ground.ignoresSafeArea())
+        } else {
+            content.listStyle(.plain).background(ground.ignoresSafeArea())
+        }
+        #endif
+    }
+}
+
+#if os(iOS)
+/// The keyboard lies over the foot of a list. It goes when something in the list is chosen.
+enum Keyboard {
+    static func hide() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+
+    /// Before iOS 16 a list is a table, which has a ground of its own and is told of the keyboard here.
+    static func prepare() {
+        if #unavailable(iOS 16) {
+            UITableView.appearance().backgroundColor = .clear
+            UITableView.appearance().keyboardDismissMode = .onDrag
+        }
+    }
+}
+#endif

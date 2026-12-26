@@ -10,6 +10,10 @@ struct RemoteApp: App {
     @StateObject private var options = Options()
     @Environment(\.scenePhase) private var phase
 
+    #if os(iOS)
+    init() { Keyboard.prepare() }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             RootView()

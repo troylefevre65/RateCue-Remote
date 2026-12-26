@@ -24,6 +24,8 @@ struct AlbumScreen: View {
     @EnvironmentObject private var controller: Controller
     @StateObject private var opened: Opened<OpenAlbum>
     @Environment(\.goToArtist) private var goToArtist
+    /// The names at the head are in sight. The bar over the tracks has the title once they are not.
+    @State private var headInSight = true
 
     init(entry: Entry, controller: Controller) {
         self.entry = entry
@@ -32,53 +34,55 @@ struct AlbumScreen: View {
 
     private var album: OpenAlbum? { opened.what }
     private var listing: AlbumListing? { album?.listing }
+    private var title: String { listing?.title ?? Says.named(entry) }
+    private var artist: String { listing?.artist ?? entry.artist }
 
     var body: some View {
         List {
             Section {
                 head
-                if let said = album?.said { Reason(words: said, failed: album?.failed ?? false) { if let album { controller.again(album) } } }
-                if album?.asking == true, listing == nil { Reason(words: Says.asking) }
+                Button { if let listing { controller.play(listing) } } label: { Label("Play album", systemImage: "play.fill") }
+                    .buttonStyle(RemoteButton(main: true))
+                    .disabled(listing?.tracks.contains(where: \.playable) != true)
+                if let album, let said = album.said {
+                    Reason(words: said, failed: album.failed, again: album.failed ? { controller.again(album) } : nil)
+                } else if album?.asking == true, listing == nil {
+                    Reason(words: Says.asking)
+                }
             }
-            .listRowBackground(Color.clear)
+            .besideTheLines()
             if let listing {
                 ForEach(discs(listing), id: \.number) { disc in
-                    Section {
-                        ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in
-                            SongRow(entry: track, number: track.trackNumber, plain: track.artist == listing.artist)
-                        }
-                    } header: {
-                        if listing.discs { Text("Disc \(disc.number)") }
-                    }
+                    if listing.discs { Heading(title: "Disc \(disc.number)").besideTheLines() }
+                    ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in SongRow(entry: track, albumBy: artist) }.lines()
                 }
-                if !listing.artist.isEmpty {
-                    Section { Button("More by this artist") { goToArtist(listing.artist) } }
-                }
+            }
+            if !artist.isEmpty {
+                // An album names its artist and gives no reference for one. The artist is searched for by name.
+                Button("More by this artist") { goToArtist(artist) }.foregroundColor(Look.accent).padding(.vertical, 6).besideTheLines()
             }
         }
         .remoteList()
-        .navigationTitle(listing?.title ?? Says.named(entry))
+        .navigationTitle(headInSight ? "" : title)
         .smallTitle()
         .onAppear { if let album { controller.shown(album) } }
-        .onDisappear { controller.choosingHidden() }
+        .onDisappear { if let album { controller.hidden(album) } }
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 16) {
-                CoverView(name: listing?.artwork ?? entry.artwork, side: Measure.cover * 2.4)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(listing?.title ?? Says.named(entry)).font(.title3.bold()).foregroundColor(Look.text).lineLimit(3)
-                    Text(listing?.artist ?? entry.artist).font(.subheadline).foregroundColor(Look.dim).lineLimit(2)
-                    if let count = listing?.tracks.count ?? entry.trackCount { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
-                }
-                Spacer(minLength: 0)
+        HStack(alignment: .center, spacing: 16) {
+            // An album of Apple Music's names its cover, from a helper that names covers.
+            if let cover = listing?.artwork ?? entry.artwork { CoverView(name: cover, side: Measure.cover * 2.5) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(4).minimumScaleFactor(0.8)
+                if !artist.isEmpty { Text(artist).foregroundColor(Look.dim).lineLimit(2) }
+                if let count = listing?.tracks.count ?? entry.trackCount { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
             }
-            Button { if let listing { controller.play(listing) } } label: { Label("Play album", systemImage: "play.fill") }
-                .buttonStyle(RemoteButton(main: true))
-                .disabled(listing?.tracks.contains(where: \.playable) != true)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 8)
+        .onAppear { headInSight = true }
+        .onDisappear { headInSight = false }
     }
 
     private func discs(_ listing: AlbumListing) -> [(number: Int, tracks: [Entry])] {
@@ -94,28 +98,5 @@ extension EnvironmentValues {
     var goToArtist: (String) -> Void {
         get { self[GoToArtist.self] }
         set { self[GoToArtist.self] = newValue }
-    }
-}
-
-extension View {
-    /// A list on the app's own ground.
-    @ViewBuilder func remoteList() -> some View {
-        #if os(tvOS)
-        listStyle(.grouped)
-        #else
-        if #available(iOS 16, *) {
-            listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Look.background.ignoresSafeArea())
-        } else {
-            listStyle(.insetGrouped)
-        }
-        #endif
-    }
-
-    @ViewBuilder func smallTitle() -> some View {
-        #if os(tvOS)
-        self
-        #else
-        navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 }

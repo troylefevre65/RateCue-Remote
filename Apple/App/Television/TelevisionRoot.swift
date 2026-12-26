@@ -9,7 +9,6 @@ struct RootView: View {
     enum Tab: Hashable { case playing, shelf(Controller.Shelf), settings }
 
     @EnvironmentObject private var controller: Controller
-    @EnvironmentObject private var options: Options
     @State private var tab = Tab.playing
     @State private var link: OpenedLink?
     /// Another number has the Apple Music shelf begin from its first screen.
@@ -22,10 +21,13 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: choose)) {
-            TelevisionPlaying(pair: { link = OpenedLink(text: "") }).tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
-            shelf(.appleMusic, "Apple Music", "magnifyingglass") { AppleMusicShelf() }.id(run)
-            shelf(.library, "Library", "books.vertical") { LibraryShelf() }
-            shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
+            TelevisionPlaying { link = OpenedLink(text: "") }.tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
+            // With no helper there is nothing to choose from.
+            if controller.hasHelper {
+                shelf(.appleMusic, "Apple Music", "magnifyingglass") { AppleMusicShelf() }.id(run)
+                shelf(.library, "Library", "books.vertical") { LibraryShelf() }
+                shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
+            }
             SettingsScreen().tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
         .background(Look.background.ignoresSafeArea())
@@ -40,6 +42,8 @@ struct RootView: View {
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
         .onAppear { keepOn() }
         .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
+        // A removed remote has only the way back to its pairing.
+        .onChange(of: controller.hasHelper) { if !$0, case .shelf = tab { tab = .playing } }
     }
 
     private func choose(_ next: Tab) {
@@ -49,9 +53,7 @@ struct RootView: View {
 
     private func shelf(_ shelf: Controller.Shelf, _ title: String, _ mark: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
         NavigationView { content() }
-            .overlay(alignment: .bottom) { Said().padding(.bottom, 24) }
-            .onAppear { controller.shelvesShown() }
-            .onDisappear { controller.choosingHidden() }
+            .overlay(alignment: .bottom) { Becoming().padding(.bottom, 24) }
             .tabItem { Label(title, systemImage: mark) }
             .tag(Tab.shelf(shelf))
     }
@@ -60,134 +62,190 @@ struct RootView: View {
     private func keepOn() { UIApplication.shared.isIdleTimerDisabled = controller.passcodeUnderWay }
 
     /// What becomes of a choice, over the list it was made in.
-    private struct Said: View {
+    private struct Becoming: View {
         @EnvironmentObject private var controller: Controller
 
         var body: some View {
             if controller.said != nil || controller.progress != nil {
-                LinkWords().font(.callout).padding(.horizontal, 32).padding(.vertical, 16)
-                    .background(.regularMaterial, in: Capsule())
-                    .transition(.opacity)
+                SaidLines().padding(.horizontal, 40).padding(.vertical, 18).background(.regularMaterial, in: Capsule()).transition(.opacity)
             }
         }
     }
 }
 
-/// Now Playing across the room: the picture at the left, large, and beside it the names, the position, the format and the
+/// Now Playing across the room: the picture at the left, large, and beside it the names, the format, the position and the
 /// controls.
 struct TelevisionPlaying: View {
     let pair: () -> Void
     @EnvironmentObject private var controller: Controller
+    /// The list of what comes is in the picture's place.
     @State private var upNext = false
     @State private var accessories = false
     @State private var id = UUID()
 
+    private var track: RemoteState.Track? { controller.state?.track }
+    private var listed: Bool { upNext && track != nil && controller.upNextKnown }
+
     var body: some View {
         Group {
-            if controller.pairing == nil { notPaired } else { content }
+            if controller.hasHelper { content } else { NoHelper(pair: pair) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
         .onAppear { controller.upNextShown(by: id) }
-        .onDisappear { controller.upNextHidden(by: id) }
-    }
-
-    private var notPaired: some View {
-        VStack(spacing: 32) {
-            Text("This remote is not paired").font(.title2.bold()).foregroundColor(Look.text)
-            Text("RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin.")
-                .foregroundColor(Look.dim).multilineTextAlignment(.center).frame(maxWidth: 900)
-            Button("Pair with the helper", action: pair).buttonStyle(RemoteButton(main: true)).frame(maxWidth: 560)
+        .onDisappear {
+            accessories = false
+            controller.upNextHidden(by: id)
         }
+        .onChange(of: track == nil) { if $0 { accessories = false } }
     }
 
     private var content: some View {
-        HStack(alignment: .center, spacing: 80) {
+        HStack(alignment: .center, spacing: 90) {
             Group {
-                if upNext { UpNextView() } else { TrackPicture() }
-            }
-            .frame(width: 720, height: 720)
-            VStack(alignment: .leading, spacing: 28) {
-                LinkWords().font(.callout).lineLimit(3)
-                if let state = controller.state {
-                    names(state)
-                    if state.track != nil { position }
-                    HStack(spacing: 24) {
-                        FormatPlace(opened: .constant(true))
-                        Spacer(minLength: 0)
-                    }
-                    NoticeList()
-                    controls(state)
-                    if accessories, state.track != nil { Accessories() }
+                if listed {
+                    UpNextView()
+                } else if let why = controller.state.flatMap(Says.noTrack) {
+                    Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
+                } else {
+                    TrackPicture()
                 }
-                Spacer(minLength: 0)
+            }
+            .frame(width: 700, height: 700)
+            VStack(alignment: .leading, spacing: 30) {
+                LinkWords().font(.callout).lineLimit(3)
+                names
+                if let state = controller.state { format(state) }
+                TelevisionPosition().opacity(track == nil ? 0 : 1).accessibilityHidden(track == nil)
+                controls
+                VStack(alignment: .leading, spacing: 16) {
+                    NoticeList()
+                    SaidLines()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 760)
         }
-        .padding(.horizontal, 40)
+        .frame(maxHeight: .infinity)
     }
 
-    private func names(_ state: RemoteState) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let track = state.track {
-                Text(track.title.isEmpty ? Says.noTitle : track.title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(2)
-                Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ")).foregroundColor(Look.dim).lineLimit(2)
-            } else if let why = Says.noTrack(state) {
-                Text(why).foregroundColor(Look.dim)
+    @ViewBuilder private var names: some View {
+        if let track {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(Says.named(track)).font(.title2.bold()).foregroundColor(Look.text).lineLimit(2).minimumScaleFactor(0.75)
+                if !Says.under(track).isEmpty { Text(Says.under(track)).foregroundColor(Look.dim).lineLimit(2) }
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
-    private var position: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-            if let at = controller.position {
-                VStack(spacing: 8) {
-                    if let duration = controller.state?.track?.duration {
-                        ProgressView(value: min(at, duration), total: duration).tint(Look.text)
-                        HStack {
-                            Text(FormatWords.time(at))
-                            Spacer()
-                            Text("-" + FormatWords.time(max(0, duration - at)))
+    /// The format, and beside it the rest of what RateCue says. There is room for all of it here, so none of it is behind a
+    /// click.
+    private func format(_ state: RemoteState) -> some View {
+        HStack(alignment: .center, spacing: 28) {
+            FormatPill(opened: .constant(true))
+            VStack(alignment: .leading, spacing: 4) { ForEach(FormatRest.lines(state), id: \.self) { Text($0) } }
+                .font(.caption).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            HStack(spacing: 26) {
+                mark("backward.fill", "Back: to the start of the track, or to the track before") { controller.transport(.back) }
+                let playing = controller.isPlaying
+                mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
+                mark("forward.fill", "Next track") { controller.transport(.next) }
+                // There is no finger to draw along the position here, so it is moved by fifteen seconds.
+                mark("gobackward.15", "Fifteen seconds back") { move(by: -15) }.closed(controller.position == nil)
+                mark("goforward.15", "Fifteen seconds on") { move(by: 15) }.closed(controller.position == nil)
+            }
+            .closed(!controller.canAct)
+            HStack(spacing: 26) {
+                SettingMark(which: .shuffle)
+                SettingMark(which: .repeats)
+                if track != nil {
+                    mark("star.circle", accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist", on: accessories) { accessories.toggle() }
+                    if controller.upNextKnown {
+                        Button { upNext.toggle() } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "list.bullet")
+                                Text("Up Next: \(controller.comes)").font(.callout).lineLimit(1)
+                            }
                         }
-                    } else {
-                        Text(FormatWords.time(at))
+                        .buttonStyle(MarkStyle(on: listed, wide: true))
+                        .accessibilityHint(listed ? "Puts the list away." : "Shows what comes after this track.")
                     }
+                }
+            }
+            if accessories, track != nil { Accessories() }
+        }
+        .focusSection()
+    }
+
+    private func move(by seconds: Double) { if let at = controller.position { controller.seek(to: max(0, at + seconds)) } }
+
+    private func mark(_ name: String, _ spoken: String, on: Bool = false, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).accessibilityLabel(spoken)
+    }
+}
+
+/// Where the track is, as a bar with the time gone at one end and the time left at the other.
+private struct TelevisionPosition: View {
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        let duration = controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil }
+        TimelineView(.animation(minimumInterval: 0.5, paused: !controller.isPlaying)) { _ in
+            let at = controller.position
+            VStack(spacing: 10) {
+                GeometryReader { room in
+                    let part = duration.flatMap { all in at.map { min(max($0 / all, 0), 1) } } ?? 0
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Look.dim.opacity(0.28))
+                        Capsule().fill(Look.text).frame(width: room.size.width * part)
+                    }
+                }
+                .frame(height: 8)
+                HStack {
+                    Text(at.map(FormatWords.time) ?? "")
+                    Spacer()
+                    Text(FormatWords.left(at, of: duration))
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundColor(Look.dim)
             }
         }
+        .accessibilityElement()
+        .accessibilityLabel("Position in the track")
+        .accessibilityValue(controller.position.map(FormatWords.time) ?? "")
     }
+}
 
-    private func controls(_ state: RemoteState) -> some View {
-        let playing = state.music.player == .playing
-        return VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 24) {
-                mark("backward.fill", "Back: to the start of the track, or to the track before") { controller.transport(.back) }
-                mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
-                mark("forward.fill", "Next track") { controller.transport(.next) }
-                // There is no finger to draw along the position here, so it is moved by fifteen seconds.
-                mark("gobackward.15", "Fifteen seconds back") { if let at = controller.position { controller.seek(to: max(0, at - 15)) } }
-                mark("goforward.15", "Fifteen seconds on") { if let at = controller.position { controller.seek(to: at + 15) } }
-            }
-            HStack(spacing: 24) {
-                SettingMark(which: .shuffle)
-                SettingMark(which: .repeats)
-                if state.track != nil {
-                    mark(accessories ? "star.circle.fill" : "star.circle", accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist") { accessories.toggle() }
-                }
-                if controller.upNextKnown, state.track != nil {
-                    Button { upNext.toggle() } label: { Text("Up Next: \(controller.comes)").lineLimit(1) }
-                        .accessibilityHint(upNext ? "Puts the list away." : "Shows what comes after this track.")
-                }
-            }
+/// A round button of Now Playing, or with `wide` a long one with words. The one that is chosen is bright, and one that
+/// stands for something that is on has the accent.
+struct MarkStyle: ButtonStyle {
+    var on = false
+    var wide = false
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, wide: wide) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let on: Bool
+        let wide: Bool
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 36, weight: .semibold))
+                .foregroundColor(focused ? Look.background : on ? Look.accent : Look.text)
+                .padding(.horizontal, wide ? 32 : 0)
+                .frame(width: wide ? nil : 92, height: 92)
+                .background(Capsule().fill(focused ? Look.text : on ? Look.accent.opacity(0.18) : Look.dim.opacity(0.16)))
+                .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.08 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
         }
-        .disabled(!controller.link.isConnected)
-    }
-
-    private func mark(_ name: String, _ spoken: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: name).frame(width: 60) }.accessibilityLabel(spoken)
     }
 }
 #endif

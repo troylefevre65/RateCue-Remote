@@ -130,7 +130,11 @@ struct PairScreen: View {
     }
 
     private func message(@ViewBuilder _ content: () -> some View) -> some View {
+        #if os(tvOS)
+        VStack(spacing: 32, content: content).padding(24).frame(maxWidth: 900)
+        #else
         VStack(spacing: 18, content: content).padding(24).frame(maxWidth: 480)
+        #endif
     }
 }
 
