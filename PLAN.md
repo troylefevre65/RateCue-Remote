@@ -256,6 +256,12 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Changed: one that an earlier helper left is made anew** at the next start, and the log says so. That is for this fault alone, since no remote can have been paired with a helper that never started. A certificate that cannot be read for another reason is left as it is, because with another one every remote has to be paired again. The changed helper was started with the same folder as 0.3.9 before it, made another, and kept that at its next start.
 - **Checked:** four tests, with a key made up to begin with a zero byte. With each of the three rules taken out in a copy, a test fails.
 
+**Covers for a list's lines are fetched by four workers,** where they had one concurrent queue and four slots. The Hi-Fi Mac's session found it on Dec 25, over a run of the check that failed because two requests for a cover had no answer in 30 seconds.
+
+- **A concurrent queue borrows its threads from a pool,** and gets none while other work of the program blocks as many as the Mac has cores. The tests do that to each other. The helper has no such work, so nothing of this was seen in it: its covers came in 0.04 to 0.93 seconds.
+- **Each worker is a serial queue, which has a thread of its own,** and takes the next cover as soon as it is free. So a cover that is slow to come holds up no other. And a list that asks for many covers at once holds four threads and not one for each line.
+- **Checked:** three tests, and with each of three rules taken out in a copy one of them fails. With `main` and the change run side by side at the development Mac, six tests that ask for covers ended after 10.6 to 11.1 seconds as it was, and after 5.4 to 7.4 with the change.
+
 ### M4. The Hi-Fi
 
 The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.

@@ -208,8 +208,7 @@ public final class HelperRuntime: RemoteBackend {
     private let coverLock = NSLock()
     /// Covers for the lines of a list are fetched here, four at a time at most, so that a screenful
     /// of them neither waits behind a search nor opens a connection for every line at once.
-    private let coverQueue = DispatchQueue(label: "org.ratecue.remote.covers", attributes: .concurrent)
-    private let coverSlots = DispatchSemaphore(value: 4)
+    private let coverFetches = FewAtATime(label: "org.ratecue.remote.covers", most: 4)
     private var lastCoverNotGiven = ""
     private var knownCovers = KnownCovers()
     /// The playing tracks of the catalog that Apple's search service was asked for by their words
@@ -1644,9 +1643,7 @@ public final class HelperRuntime: RemoteBackend {
                 none("the search service named no cover for the album")
                 return
             }
-            self.coverQueue.async {
-                self.coverSlots.wait()
-                defer { self.coverSlots.signal() }
+            self.coverFetches.run {
                 do {
                     let jpeg = try self.cover(at: address, side: size)
                     reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
