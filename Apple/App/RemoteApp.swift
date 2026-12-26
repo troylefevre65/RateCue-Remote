@@ -8,6 +8,7 @@ import SwiftUI
 struct RemoteApp: App {
     @StateObject private var controller = Controller(.device(app: About.version, screen: Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))))
     @StateObject private var options = Options()
+    @UIApplicationDelegateAdaptor(Windows.self) private var windows
     @Environment(\.scenePhase) private var phase
 
     #if os(iOS)

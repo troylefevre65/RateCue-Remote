@@ -15,9 +15,10 @@ private struct GoesOn<Front: Codable>: ViewModifier {
     @Binding var front: Front
     @EnvironmentObject private var controller: Controller
     @Environment(\.scenePhase) private var phase
-    /// What was in front as the app was left. It is there only while the app is out of sight. So one that fell on show begins anew,
-    /// and cannot fall at the same thing at every start.
     @AppStorage("left") private var left: Data?
+    /// The window what was left was in. It is there only while the app is out of sight. So one that fell on show begins anew, and
+    /// cannot fall at the same thing at every start.
+    @AppStorage(Windows.left) private var window: String?
 
     private struct Left: Codable {
         let front: Front
@@ -27,12 +28,31 @@ private struct GoesOn<Front: Codable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear {
-                guard controller.hasHelper, let was = left.flatMap({ try? JSONDecoder().decode(Left.self, from: $0) }) else { return }
+                guard controller.hasHelper, let window, window == Windows.current,
+                      let was = left.flatMap({ try? JSONDecoder().decode(Left.self, from: $0) }) else { return }
                 front = was.front
                 controller.goOn(with: was.library)
             }
-            .onChange(of: phase) { left = $0 == .active ? nil : try? JSONEncoder().encode(Left(front: front, library: controller.front)) }
-            // Whoever puts the app away in the app switcher wants it to begin anew. An app that is asleep by then is not told of it.
-            .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { _ in left = nil }
+            .onChange(of: phase) {
+                left = try? JSONEncoder().encode(Left(front: front, library: controller.front))
+                window = $0 == .active ? nil : Windows.current
+            }
     }
+}
+
+/// The app's window, as the system counts them. Whoever puts the app away in the app switcher wants it to begin anew. An app that
+/// still runs is told that it ends, and one the system ends out of sight is not. One that was asleep as it was put away is told
+/// nothing either. An iPhone gives it another window at its next start. An iPad and an Apple TV can give it the one it had, and then
+/// it goes on.
+///
+/// What else the system says of a window is no sign of it. It disconnects one by itself, to have the memory. And once the app was put
+/// away from the front, iOS 27.3 says at every start that the window it is about to open was discarded.
+final class Windows: NSObject, UIApplicationDelegate {
+    static let left = "leftIn"
+
+    static var current: String? {
+        UIApplication.shared.connectedScenes.first { $0.session.role == .windowApplication }?.session.persistentIdentifier
+    }
+
+    func applicationWillTerminate(_: UIApplication) { UserDefaults.standard.removeObject(forKey: Self.left) }
 }
