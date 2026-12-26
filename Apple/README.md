@@ -19,6 +19,7 @@ One Xcode project with one target makes one app, in SwiftUI, from **iOS 15 and t
 - **The window's size decides** how the library and Now Playing share an iPad, and not the kind of device. The rule is the Android tablet's, in `Arrangement`.
 - **The words and the colors are the Android app's,** so that two remotes of one Mac say and show the same.
 - **On an Apple TV the position in the track is moved by fifteen seconds,** back or on, since there is no finger to draw it with. Clicks that follow one another are gathered, and the place is asked for once.
+- **Let go at its far end, the position's bar goes on to the next track,** as Music does there, and after the last one the music ends. It is the same on Android, and two tests in each app hold it.
 - **It is connected only while it is on the screen.** When the app is left the connection ends, and when it is opened again it is made anew.
 - **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
 
@@ -71,7 +72,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the evening of Dec 25, 2026.
 
-- **The tests pass,** 612 of them, at two Macs.
+- **The tests pass,** 614 of them, and all but the newest two at two Macs.
 - **In simulators of an iPhone, an iPhone SE, an iPad mini, a 13-inch iPad and an Apple TV,** all with version 27.3, the app was gone through against a helper with a made-up Music: pairing by a link and by the typed code, Now Playing, the star and Add to playlist, Up Next, the start page, a search, an album, the library's lists, and what it says when Music is closed, RateCue is not running or the helper refuses.
 - **With a made-up library of 30,036 songs** the list of them opens within a second, and a letter takes about one.
 - **Apple's accessibility audit** was run on each of the iPhone's screens, in the dark and in the light look, and on the Apple TV's tabs. Every control has a name and room for a finger. What is read stands out from its ground by 4.4 to 1 at the least, measured on pictures of the screens. The hint in a search field and the headings of a form are the system's own and stand out less.

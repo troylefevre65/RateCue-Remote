@@ -81,6 +81,27 @@ import Testing
         #expect(controller.position == 12)
     }
 
+    /// The bar's far end is the track's whole length, and Music goes on to the next track from there.
+    @Test func letGoAtTheFarEndTheNextTrackIsShownFromItsBeginningAndAfterTheLastThereIsNone() {
+        remote.connect(Playing(position: 12, duration: 300))
+        controller.seek(to: 300, in: "track-1")
+        #expect(places == [300])
+        remote.answer("transport")
+        #expect(controller.position == 300)
+        // No time has gone by since the answer, and the bar is at the new track's beginning all the same.
+        remote.tell(Playing(title: "Second Song", picture: "track-2", position: 0.1, duration: 200))
+        #expect(controller.position == 0.1)
+
+        controller.seek(to: 200, in: "track-2")
+        #expect(places == [200])
+        remote.answer("transport")
+        // The track is said to be at its very end once more, and then there is none.
+        remote.tell(Playing(title: "Second Song", picture: "track-2", position: 200, duration: 200))
+        #expect(controller.position == 200)
+        remote.tell(.nothing)
+        #expect(controller.position == nil)
+    }
+
     @Test func aPlaceTakenHoldOfInTheTrackBeforeIsNotAskedFor() {
         remote.connect(Playing(position: 290, duration: 300))
         remote.tell(Playing(title: "Second Song", picture: "track-2", position: 0, duration: 200))

@@ -34,6 +34,21 @@ import Testing
         #expect(watch.shown(12, in: "track-1", now: 700) == 12)
     }
 
+    /// Music goes on to the next track from there, and after the last one it ends. The times are those of a
+    /// trial with the real Music, Dec 25, 2026.
+    @Test func atTheFarEndTheTrackThatComesIsShownFromItsBeginning() {
+        watch.answered(watch.letGo(at: 324, in: "track-1", now: 0), taken: true, now: 60)
+        #expect(watch.shown(13, in: "track-1", now: 500) == 324)
+        #expect(watch.shown(0.1, in: "track-2", now: 860) == 0.1)
+        // After the last one a state has that track at its very end first, and the next has no track.
+        watch.answered(watch.letGo(at: 260, in: "track-7", now: 10_000), taken: true, now: 10_060)
+        #expect(watch.shown(260, in: "track-7", now: 10_900) == 260)
+        #expect(watch.shown(nil, in: nil, now: 11_000) == nil)
+        // The same without the state between them.
+        watch.answered(watch.letGo(at: 260, in: "track-7", now: 20_000), taken: true, now: 20_060)
+        #expect(watch.shown(nil, in: nil, now: 20_900) == nil)
+    }
+
     @Test func aMusicThatWentSomewhereElseIsShownThereAfterTwoSeconds() {
         let turn = watch.letGo(at: 180, in: "track-1", now: 0)
         // Without an answer it is held for as long as the session waits for one.
