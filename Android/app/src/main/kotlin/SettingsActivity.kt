@@ -73,7 +73,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
         val paired = controller.pairing ?: return
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.forget_title)
-            .setMessage(getString(R.string.forget_text, paired.helper.ifBlank { getString(R.string.settings_helper) }, paired.handsetId))
+            .setMessage(getString(R.string.forget_text, paired.helper.ifBlank { getString(R.string.settings_helper) }))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
             .create()
