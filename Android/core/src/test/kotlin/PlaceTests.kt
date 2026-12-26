@@ -41,6 +41,30 @@ class PlaceTests {
         assertFalse(HomeNetwork.allows("8.8.8.8"))
     }
 
+    @Test
+    fun anAddressWithMoreAfterItIsAName() {
+        assertEquals(HomeNetwork.Scope.Home, HomeNetwork.scope("fe80::1%en0"))
+        // Only an address of IPv6 has a zone, and a zone is one word. Undone as a link's escapes are,
+        // the first of these is a name of the internet's.
+        for (text in listOf(
+            "192.168.1.5%2eevil.example", "192.168.1.5%x.evil.example", "192.168.1.5%en0", "fe80::1%x.evil.example", "fe80::1%2eevil.example",
+            "fe80::1%", "fe80::1%en0/x", "%en0",
+        )) {
+            assertNull(HomeNetwork.scope(text), text)
+            assertFalse(HomeNetwork.allows(text), text)
+        }
+        // Some read a number with a zero before it by eights, and it is then another address.
+        for (text in listOf("010.0.0.7", "192.168.01.5", "192.168.1.00", "::ffff:010.0.0.7")) assertNull(HomeNetwork.scope(text), text)
+        assertEquals(HomeNetwork.Scope.Home, HomeNetwork.scope("10.0.0.0"))
+        // An address of IPv6 has three to eight parts.
+        assertNull(HomeNetwork.scope("fe80:1"))
+        assertEquals(HomeNetwork.Scope.Home, HomeNetwork.scope("fe80:1:2:3:4:5:6:7"))
+        assertNull(HomeNetwork.scope("fe80:1:2:3:4:5:6:7:8"))
+        // A digit with a mark on it is no digit.
+        assertNull(HomeNetwork.scope("fe80::b\u0301"))
+        assertNull(HomeNetwork.scope("192.168.1.2\u0301"))
+    }
+
     private val helper = Fingerprint.parse("0123456789abcdef" + "0".repeat(48))!!
 
     private fun place(host: String, port: Int = 47_826) = Whereabouts.Place(host, port)
@@ -73,6 +97,52 @@ class PlaceTests {
         assertEquals(place("192.168.1.77"), where.kept, "The address that answered replaces the one from pairing.")
         assertEquals(listOf(place("192.168.1.77")), where.places(emptyList()))
         assertEquals(place("192.168.1.77"), where.next(emptyList()))
+    }
+
+    @Test
+    fun eachPlaceIsTriedOnceARoundAndTheNextSearchStartsFromTheTop() {
+        val where = Whereabouts(helper, "192.168.1.77", 47_826)
+        val seen = listOf(
+            Sighting("Hi-Fi Mac", "192.168.1.77", 47_826, helper.id),
+            Sighting("A Mac whose id was not passed on", "192.168.1.40", 47_826, null),
+        )
+        assertEquals(listOf(place("192.168.1.77"), place("192.168.1.40")), where.places(seen), "Found where it was kept, it is one place.")
+        assertEquals(place("192.168.1.77"), where.next(seen))
+        where.reached()
+        assertEquals(place("192.168.1.77"), where.next(seen))
+    }
+
+    @Test
+    fun aHelperSeenAtANewAddressIsTriedThereNext() {
+        val where = Whereabouts(helper, "192.168.1.20", 47_826)
+        assertEquals(place("192.168.1.20"), where.next(emptyList()))
+        // Bonjour shows it, elsewhere than it was at pairing. The old address has had its try.
+        val found = listOf(Sighting("Hi-Fi Mac", "192.168.1.77", 47_826, helper.id))
+        assertEquals(place("192.168.1.77"), where.next(found))
+        // And elsewhere again, in the middle of a round.
+        val moved = listOf(Sighting("Hi-Fi Mac", "192.168.1.78", 47_826, helper.id))
+        assertEquals(place("192.168.1.78"), where.next(moved))
+        assertEquals(place("192.168.1.78"), where.next(moved), "Every place has had its try, and the round begins anew.")
+        assertEquals(place("192.168.1.20"), where.next(moved))
+    }
+
+    @Test
+    fun aHelperThatCannotBeReachedIsLookedForAnewAtEveryEighthTry() {
+        val where = Whereabouts(helper, "192.168.1.20", 47_826)
+        // The Mac has another address since it was seen, and Bonjour does not say so.
+        val seen = listOf(Sighting("Hi-Fi Mac", "192.168.1.77", 47_826, helper.id))
+        assertFalse(where.worthLookingAnew, "Nothing was tried yet.")
+        val anew = (1..24).filter {
+            where.next(seen)
+            where.worthLookingAnew
+        }
+        assertEquals(listOf(8, 16, 24), anew)
+
+        // One answer, and the tries are counted from there.
+        where.next(seen)
+        where.reached()
+        assertFalse(where.worthLookingAnew)
+        assertEquals(listOf(8), (1..15).filter { where.next(seen); where.worthLookingAnew })
     }
 
     @Test

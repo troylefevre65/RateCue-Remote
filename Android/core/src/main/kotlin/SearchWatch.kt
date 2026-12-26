@@ -7,7 +7,8 @@ package org.ratecue.remote.core
  * The protocol asks that a search is not sent for every key pressed: one is sent when the listener
  * submits, or when typing has paused for 400 ms. The helper passes a search of the catalog on to
  * Apple's search service, which allows about twenty a minute, so a search already asked is not
- * asked again, and when the helper says to wait, the search is sent once the wait is over.
+ * asked again, and when the helper says to wait, the search is sent once the wait is over. The
+ * library is searched meanwhile: the limit is Apple's, and holds for the catalog alone.
  *
  * An answer counts while its search is the last one sent. What comes for an earlier one is dropped.
  *
@@ -24,10 +25,13 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
 
     /** The search last sent, while its answer is the one on show or on its way. */
     private var sent: Query? = null
+
+    /** The search that waits to be sent, and what it waits on. */
+    private var next: Query? = null
     private var pending: Timer.Pending? = null
 
-    /** When the helper's limit has passed, by the timer's clock. */
-    private var notBefore = 0L
+    /** When the helper's limit has passed, by the timer's clock, for the place where a search was told to wait. */
+    private val notBefore = HashMap<SearchScope, Long>()
 
     /** True while a search waits to be sent: for the pause in typing, or for the helper's limit to pass. */
     val waiting: Boolean get() = pending != null
@@ -44,23 +48,25 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
     private fun want(query: Query, wait: Long, shortest: Int): Boolean {
         pending?.cancel()
         pending = null
-        val text = query.text.trim().take(LONGEST)
+        val text = query.text.trim().cutTo(LONGEST)
         if (text.length < shortest) {
             forget()
             return false
         }
         val wanted = query.copy(text = text)
         if (wanted == sent) return true
-        val delay = maxOf(wait, notBefore - timer.tick())
-        if (delay <= 0) {
-            go(wanted)
-        } else {
-            pending = timer.after(delay) {
-                pending = null
-                go(wanted)
-            }
-        }
+        val delay = maxOf(wait, (notBefore[wanted.scope] ?: 0L) - timer.tick())
+        if (delay <= 0) go(wanted) else later(wanted, delay)
         return true
+    }
+
+    private fun later(query: Query, wait: Long) {
+        pending?.cancel()
+        next = query
+        pending = timer.after(wait) {
+            pending = null
+            go(query)
+        }
     }
 
     private fun go(query: Query) {
@@ -74,18 +80,16 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
 
     /**
      * The helper said to wait so many seconds. The same search is sent again when they have
-     * passed, unless the listener has asked for another by then, which then waits as long.
+     * passed, unless the listener has asked for another by then. That one waits as long, also when
+     * it was only waiting for a pause in the typing, and does not wait when it is for another place.
      */
     fun limited(asking: Asking, seconds: Int?) {
         if (!counts(asking)) return
         val wait = (seconds ?: USUAL_WAIT).coerceIn(1, LONGEST_WAIT) * 1_000L
-        notBefore = timer.tick() + wait
+        notBefore[asking.query.scope] = timer.tick() + wait
         sent = null
-        if (pending != null) return
-        pending = timer.after(wait) {
-            pending = null
-            go(asking.query)
-        }
+        val typed = next.takeIf { pending != null }
+        if (typed == null || typed.scope == asking.query.scope) later(typed ?: asking.query, wait)
     }
 
     /** The search came to nothing for a reason that may pass. Asked for again, it is sent again. */

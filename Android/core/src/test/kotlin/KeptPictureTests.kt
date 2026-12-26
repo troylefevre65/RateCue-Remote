@@ -16,6 +16,15 @@ class KeptPictureTests {
     private val kept = KeptPicture(helper, "track-1", 1234, picture.contentHashCode(), picture)
 
     @Test
+    fun aFileOfAnotherFormOrLargerThanAnyCoverIsNotRead() {
+        val later = kept.written()
+        later[3] = (later[3] + 1).toByte()
+        assertNull(KeptPicture.read(later, helper))
+        val large = ByteArray(KeptPicture.MOST)
+        assertNull(KeptPicture.read(KeptPicture(helper, "track-1", 1234, large.contentHashCode(), large).written(), helper))
+    }
+
+    @Test
     fun whatWasWrittenIsReadBackAsItWas() {
         val read = assertNotNull(KeptPicture.read(kept.written(), helper))
         assertEquals("track-1", read.ref)

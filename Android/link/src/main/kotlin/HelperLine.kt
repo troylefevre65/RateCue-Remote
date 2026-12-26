@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -8,8 +9,11 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.HomeNetwork
 import org.ratecue.remote.core.Line
 import org.ratecue.remote.core.Wire
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
@@ -46,14 +50,14 @@ class HelperLine(
 
     override fun open(events: Line.Events) {
         close()
-        val to = endpoint()
-        if (to == null) {
-            onSession { events.closed(ADDRESS_NOT_KNOWN) }
-            return
-        }
+        // What a pairing code or an advertisement gave is gone to only where it is an address of the home network.
+        val to = endpoint()?.takeIf { HomeNetwork.allows(it.host) }
         val url = try {
-            HttpUrl.Builder().scheme("https").host(to.host).port(to.port).build()
+            to?.let { HttpUrl.Builder().scheme("https").host(it.host).port(it.port).build() }
         } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (to == null || url == null) {
             onSession { events.closed(ADDRESS_NOT_KNOWN) }
             return
         }
@@ -116,6 +120,7 @@ class HelperLine(
             // A helper that has gone without a word is noticed by the pings it no longer answers.
             .pingInterval(PING_EVERY, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
+            .dns(NoNames)
             .build()
             .also { shared = it }
         val judge = if (certificate != null) PinnedTrust(certificate) else UnprovenTrust()
@@ -129,13 +134,18 @@ class HelperLine(
         return made
     }
 
+    /** No name is looked up, whatever came as an address. An address in numbers is never asked of this. */
+    private object NoNames : Dns {
+        override fun lookup(hostname: String): List<InetAddress> = throw UnknownHostException("No name is looked up.")
+    }
+
     companion object {
         const val CONNECT_WITHIN = 4_000L
         const val PING_EVERY = 5_000L
 
         const val ADDRESS_NOT_KNOWN = "The helper's address is not known."
         const val CANNOT_BE_REACHED = "The helper cannot be reached."
-        const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this handset is paired with."
+        const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this remote is paired with."
         const val NOT_SECURE = "No encrypted connection to the helper could be made."
         const val REFUSED_THE_CONNECTION = "The helper refused the connection."
         const val NOT_THE_PROTOCOL = "What answered does not speak this app's protocol."

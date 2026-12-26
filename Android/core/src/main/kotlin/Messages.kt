@@ -229,7 +229,8 @@ sealed class Request {
             is Seek -> {
                 put("type", "transport")
                 put("action", "seek")
-                put("position", request.position)
+                // JSON has no way to write what is no number.
+                put("position", request.position.takeIf { it.isFinite() })
             }
             is Search -> {
                 put("type", "search")
@@ -319,12 +320,7 @@ sealed class Request {
         const val LONGEST_NAME = 60
 
         /** `name` cut to the longest the helper keeps, and never through the middle of a character. */
-        internal fun shortened(name: String): String {
-            val one = name.trim()
-            if (one.length <= LONGEST_NAME) return one
-            val cut = if (Character.isHighSurrogate(one[LONGEST_NAME - 1])) LONGEST_NAME - 1 else LONGEST_NAME
-            return one.substring(0, cut)
-        }
+        internal fun shortened(name: String): String = name.trim().cutTo(LONGEST_NAME)
     }
 }
 

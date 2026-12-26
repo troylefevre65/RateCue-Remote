@@ -27,6 +27,17 @@ class PlayTests {
     private fun shown() = assertNotNull(watch.progress)
 
     @Test
+    fun whatIsToldOfAChoiceThatWasReplacedIsDropped() {
+        val first = watch.choose("Take Five")
+        chosen("So What", 8)
+        watch.sent(first, 7)
+        watch.answered(first, Outcome.Refused(RemoteError(Errors.BAD_REQUEST, "play needs an item.")))
+        assertEquals(PlayWatch.Progress("So What", "Asking the helper…", failed = false, underWay = true), shown())
+        watch.event(PlayEvent(8, PlayStage.Starting))
+        assertEquals(PlayWatch.Progress("So What", "Starting…", failed = false, underWay = true), shown())
+    }
+
+    @Test
     fun eachStageIsSaidWhileItHappens() {
         chosen("Take Five", 7)
         assertEquals(PlayWatch.Progress("Take Five", "Asking the helper…", failed = false, underWay = true), shown())

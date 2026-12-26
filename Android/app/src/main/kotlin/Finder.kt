@@ -26,12 +26,43 @@ class Finder(context: Context, private val changed: () -> Unit) {
     private val waiting = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
 
+    /** True from [start] to [stop]. */
+    private var running = false
+
+    /** The names seen by the look before this one, which this one has not found again yet. */
+    private val before = HashSet<String>()
+    private val settle = Runnable {
+        // What the new look has not found again is gone.
+        val gone = seen.keys.removeAll(before)
+        before.clear()
+        if (gone) changed()
+    }
+
     /** The helpers seen now, by the name each advertises. */
     val seen = LinkedHashMap<String, Sighting>()
 
     fun start() {
+        if (running) return
+        running = true
+        look()
+    }
+
+    /**
+     * Looks from the beginning. Android tells of a helper once, and its address is asked for then,
+     * so one whose address has changed is seen at the old one until it is asked for again. What was
+     * seen stays while the new look finds it again, so that nobody's list of helpers empties.
+     */
+    fun again() {
+        if (!running) return
+        end()
+        before.addAll(seen.keys)
+        look()
+        main.removeCallbacks(settle)
+        main.postDelayed(settle, SETTLES)
+    }
+
+    private fun look() {
         val nsd = nsd ?: return
-        if (discovery != null) return
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
 
@@ -46,6 +77,7 @@ class Finder(context: Context, private val changed: () -> Unit) {
             override fun onServiceFound(service: NsdServiceInfo) {
                 main.post {
                     if (discovery !== this) return@post
+                    before.remove(service.serviceName)
                     waiting.addLast(service)
                     resolveNext()
                 }
@@ -53,7 +85,9 @@ class Finder(context: Context, private val changed: () -> Unit) {
 
             override fun onServiceLost(service: NsdServiceInfo) {
                 main.post {
-                    if (discovery === this && seen.remove(service.serviceName) != null) changed()
+                    if (discovery !== this) return@post
+                    before.remove(service.serviceName)
+                    if (seen.remove(service.serviceName) != null) changed()
                 }
             }
         }
@@ -66,6 +100,19 @@ class Finder(context: Context, private val changed: () -> Unit) {
     }
 
     fun stop() {
+        if (!running) return
+        running = false
+        main.removeCallbacks(settle)
+        before.clear()
+        end()
+        if (seen.isNotEmpty()) {
+            seen.clear()
+            changed()
+        }
+    }
+
+    /** Ends the present look, if there is one. */
+    private fun end() {
         val listener = discovery ?: return
         discovery = null
         waiting.clear()
@@ -74,10 +121,6 @@ class Finder(context: Context, private val changed: () -> Unit) {
             nsd?.stopServiceDiscovery(listener)
         } catch (_: Exception) {
             // It had not started, or had stopped already.
-        }
-        if (seen.isNotEmpty()) {
-            seen.clear()
-            changed()
         }
     }
 
@@ -92,15 +135,24 @@ class Finder(context: Context, private val changed: () -> Unit) {
         val listener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(service: NsdServiceInfo, errorCode: Int) {
                 main.post {
+                    if (discovery !== during) return@post
                     resolving = false
-                    resolveNext()
+                    if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) {
+                        // One that the look before asked about has no answer yet. This one waits for it.
+                        waiting.addFirst(service)
+                        main.postDelayed({ if (discovery === during) resolveNext() }, BUSY)
+                    } else {
+                        resolveNext()
+                    }
                 }
             }
 
             override fun onServiceResolved(service: NsdServiceInfo) {
                 main.post {
+                    // An answer to a look that has ended says nothing of the one after it.
+                    if (discovery !== during) return@post
                     resolving = false
-                    if (discovery === during) keep(service)
+                    keep(service)
                     resolveNext()
                 }
             }
@@ -128,5 +180,13 @@ class Finder(context: Context, private val changed: () -> Unit) {
         }
         val sighting = Sighting(service.serviceName ?: return, host, service.port, id)
         if (seen.put(sighting.name, sighting) != sighting) changed()
+    }
+
+    private companion object {
+        /** How long a new look has to find again what the one before had seen, in milliseconds. */
+        const val SETTLES = 10_000L
+
+        /** How long until an address is asked for again when Android was busy with another, in milliseconds. */
+        const val BUSY = 1_000L
     }
 }

@@ -15,6 +15,11 @@ data class Sighting(val name: String, val host: String, val port: Int, val id: S
  *
  * Nothing here decides whether what answers is the helper. The connection does, by the whole
  * certificate. A wrong place costs one failed try and no more.
+ *
+ * Bonjour tells of a helper once, and its address is asked for then. A Mac that has another address
+ * since goes on being seen, at the old one, for as long as the app is on show, and on a tablet left
+ * on its stand that is for days. So [worthLookingAnew] says when enough tries in a row have reached
+ * nobody that the network is worth asking again.
  */
 class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: Int) {
     data class Place(val host: String, val port: Int)
@@ -23,8 +28,18 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
     var kept = Place(keptHost, keptPort)
         private set
 
+    /** The tries since the helper last answered. */
     private var tries = 0
+
+    /** The places tried in this round. A round is over when every place there is has had its try. */
+    private val tried = HashSet<Place>()
     private var last: Place? = null
+
+    /**
+     * True at every [LOOKS_ANEW]th try in a row that is made with nobody reached. What Bonjour
+     * showed is then to be forgotten and looked for from the beginning.
+     */
+    val worthLookingAnew: Boolean get() = tries > 0 && tries % LOOKS_ANEW == 0
 
     /**
      * The places worth a try, the likeliest first: a helper advertising this helper's `id`, then
@@ -39,11 +54,16 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
             .distinct()
     }
 
-    /** The place to try now. Each call moves on to the next, and round again. Null when there is none. */
+    /**
+     * The place to try now: the likeliest that has had no try in this round, and round again. So a
+     * helper that Bonjour shows at a new address is tried there next, whatever was tried before.
+     * Null when there is none.
+     */
     fun next(seen: Collection<Sighting>): Place? {
         val all = places(seen)
         if (all.isEmpty()) return null
-        val place = all[tries % all.size]
+        val place = all.firstOrNull { it !in tried } ?: all.first().also { tried.clear() }
+        tried.add(place)
         tries += 1
         last = place
         return place
@@ -52,7 +72,16 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
     /** The place last tried answered as the helper. It is kept, and the next search starts from the top. */
     fun reached(): Place? {
         tries = 0
+        tried.clear()
         last?.let { kept = it }
         return last
+    }
+
+    companion object {
+        /**
+         * By the session's waits the eighth try comes after half a minute or so, and every eight
+         * after it take about one. A helper that was only started again is back before that.
+         */
+        const val LOOKS_ANEW = 8
     }
 }

@@ -586,7 +586,10 @@ class Controller(private val context: Context) : Session.Listener {
 
     fun transport(action: TransportAction) = ask(Request.Transport(action))
 
-    fun seek(position: Double) = ask(Request.Seek(position))
+    /** A place that is no number, which is what a track with no length would give, is not asked for. */
+    fun seek(position: Double) {
+        if (position.isFinite() && position >= 0) ask(Request.Seek(position))
+    }
 
     /** Sets Music's own volume to 100%, the one volume the app sets. */
     fun fullVolume() = ask(Request.MusicVolume(100))
@@ -1184,12 +1187,14 @@ class Controller(private val context: Context) : Session.Listener {
                         part.playlist -> listing?.page
                         else -> outcome.reply.library?.page
                     }
-                    when {
-                        page == null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
-                        part.watch.answered(asking, page) == ListWatch.Then.SHOWN -> {
+                    when (if (page == null) null else part.watch.answered(asking, page)) {
+                        ListWatch.Then.SHOWN -> {
                             if (part.playlist) part.listing = listing
                             part.says(if (part.total == 0) nothing(part) else null)
                         }
+                        ListWatch.Then.UNFIT -> part.says(Says.LIST_CHANGED, failed = true)
+                        ListWatch.Then.DROPPED, ListWatch.Then.BEGUN_AGAIN -> Unit
+                        null -> if (part.watch.failed(asking)) part.says(Says.NO_LIST, failed = true)
                     }
                 }
                 // A helper built before the lists does not know the request, and the app says that in its own words.
@@ -1677,6 +1682,13 @@ class Controller(private val context: Context) : Session.Listener {
     private fun endpoint(): Endpoint? {
         val paired = pairing ?: return null
         val place = whereabouts?.next(finder.seen.values)
+        if (whereabouts?.worthLookingAnew == true) {
+            // In its turn, and not from within the try: what is found has the session try at once.
+            timer.post {
+                note { "link: nobody was reached, so helpers are looked for anew" }
+                finder.again()
+            }
+        }
         address = place?.let { "${it.host}:${it.port}" }
         return place?.let { Endpoint(it.host, it.port, paired.certificate) }
     }

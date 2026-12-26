@@ -462,11 +462,6 @@ public final class FakeMusic: MusicControlling, Pacing {
         }
     }
 
-    public func searchLibrary(_ text: String, limit: Int) throws -> [LibraryEntry] {
-        try note("search library")
-        return Array(library.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(limit))
-    }
-
     public func userPlaylists() throws -> [LibraryEntry] {
         try note("playlists")
         if playlistsHoldFor > 0 { Thread.sleep(forTimeInterval: playlistsHoldFor) }

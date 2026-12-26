@@ -32,6 +32,16 @@ class StartTests {
         }
     }
 
+    /** The example of `Protocol/fixtures` with the stations kept at the Mac, and why there is no more. */
+    @Test
+    fun theProtocolsExampleOfKeptStationsAloneHasItsNoteAtItsEnd() {
+        val alone = home(Fixtures.read("replies.json").getValue("homeWithKeptStationsAlone").toString())
+        val page = StartPage.rows(alone, emptyList(), "Playlists", alone.note, asks = true)
+        assertEquals(4, page.size)
+        assertEquals(StartRow.Title("Your stations"), page.first())
+        assertEquals(StartRow.Last(assertNotNull(alone.note), asks = true), page.last())
+    }
+
     @Test
     fun withNoHomeThePageHasThePlaylistsAndSaysWhyThereIsNoHomeAtItsEnd() {
         val rows = StartPage.rows(null, listOf(evening, sunday), "Playlists", words, asks = true)

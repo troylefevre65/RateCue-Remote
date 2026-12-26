@@ -31,6 +31,32 @@ class HomeTests {
     private fun refused(code: String, message: String) = Outcome.Refused(RemoteError(code, message))
 
     @Test
+    fun anAnswerToAnEarlierAskingDoesNotCountWhileTheNextIsOnItsWay() {
+        watch.wanted()
+        watch.forget()
+        watch.wanted()
+        assertFalse(watch.answered(sent[0], done()))
+        assertTrue(watch.asking)
+        assertNull(watch.listing)
+        assertTrue(watch.answered(sent[1], done()))
+    }
+
+    @Test
+    fun aHomeThatCouldNotBeReadAgainIsAskedForTheNextTimeItIsInFront() {
+        for (outcome in listOf(Outcome.Lost(connected = true), done("""{"id":4,"ok":true}"""))) {
+            watch.again()
+            watch.answered(sent.last(), done())
+            watch.again()
+            watch.answered(sent.last(), outcome)
+            assertNotNull(watch.listing, "What came before stays on show, and no longer counts as new.")
+            val before = sent.size
+            watch.wanted()
+            assertEquals(before + 1, sent.size)
+            watch.answered(sent.last(), done())
+        }
+    }
+
+    @Test
     fun theRequestIsItsTypeAndNothingElse() {
         val written = Json.parseToJsonElement(Request.Home.text(7))
         val wanted = buildJsonObject {

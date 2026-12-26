@@ -51,6 +51,57 @@ class UpNextTests {
 
     private fun titles() = watch.listing?.lines?.map { it.title }
 
+    @Test
+    fun anAnswerAskedForWhileTheTrackBeforePlayedIsDroppedWheneverItComes() {
+        begun("Two", "Three", "Four", "Five")
+        watch.state(state("Two"))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.state(state("Three"))
+        watch.answered(sent[1], list("Elsewhere"))
+        assertEquals(listOf("Four", "Five"), titles())
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.state(state("Four"))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        assertEquals(4, sent.size)
+        // The list has been asked for again by now, and that answer is still to come.
+        watch.answered(sent[2], list("Elsewhere"))
+        assertEquals(listOf("Five"), titles())
+        assertTrue(watch.asking)
+        watch.answered(sent[3], list("Five", "Six"))
+        assertEquals(listOf("Five", "Six"), titles())
+    }
+
+    @Test
+    fun aSecondAskingThatWasDueOutOfSightIsMadeWhenNowPlayingIsBack() {
+        begun("Two", "Three")
+        watch.state(state("Two"))
+        timer.pass(UpNextWatch.AFTER_CHANGE)
+        watch.answered(sent[1], list("Two", "Three"))
+        watch.hidden(screen)
+        timer.pass(UpNextWatch.ONCE_MORE)
+        assertEquals(2, sent.size)
+        // The last answer is seconds old, and Music had not moved its list on in it.
+        watch.shown(screen)
+        assertEquals(3, sent.size)
+    }
+
+    /** The example of `Protocol/fixtures`, as far as the page. */
+    @Test
+    fun theListOfTheProtocolsExampleIsShownInItsParts() {
+        val replies = Fixtures.read("replies.json")
+        val listing = assertNotNull(reply(replies.getValue("upNext").toString()).upNext)
+        assertEquals("Take Five", Says.comes(listing, null))
+        assertEquals(
+            listOf(
+                UpNextRow.Title("Put next"), UpNextRow.Line(listing.lines[0]), UpNextRow.Title("Then"), UpNextRow.Line(listing.lines[1]),
+                UpNextRow.Title("Autoplay", Says.AUTOPLAY_WHY), UpNextRow.Line(listing.lines[2]), UpNextRow.Last(Says.MORE_UP_NEXT),
+            ),
+            UpNextPage.rows(listing),
+        )
+        val nothing = assertNotNull(reply(replies.getValue("upNextWithNothing").toString()).upNext)
+        assertEquals(UpNextInstead("Nothing comes after this track."), UpNextPage.instead(nothing, null))
+    }
+
     // MARK: The messages
 
     @Test
@@ -114,6 +165,8 @@ class UpNextTests {
         assertNull(came.place("So What", "Somebody Else"))
         assertEquals(3, came.place("Blue Train", "John Coltrane"))
         assertNull(came.place("Blue Rondo", ""))
+        // An accent that came as a character of its own is the same accent.
+        assertEquals(1, UpNextListing(listOf(UpNextLine("Caf\u00e9"))).place("Cafe\u0301", ""))
     }
 
     // MARK: When it is asked for

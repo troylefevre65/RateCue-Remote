@@ -348,6 +348,9 @@ object Says {
     /** Why a list of the library or a playlist's tracks did not come, in the helper's words, or in the app's for a helper that has no such list. */
     fun unlisted(error: RemoteError): String = if (error.unknownRequest) OLDER_HELPER else error.message
 
+    /** Said where a list was begun again and again and its pages still told of another list each time. */
+    const val LIST_CHANGED = "The list changed on the Mac while it was being read."
+
     const val NO_PLAYLISTS = "The library has no playlists of the listener's own."
 
     // MARK: Adding the track that plays to a playlist

@@ -16,6 +16,9 @@ class FakeTimer : Timer {
     var now = 1_000_000L
     private val jobs = ArrayList<Job>()
 
+    /** How many things are still to be done later. */
+    val waiting: Int get() = jobs.count { !it.cancelled }
+
     override fun tick(): Long = now
 
     override fun after(millis: Long, action: () -> Unit): Timer.Pending {

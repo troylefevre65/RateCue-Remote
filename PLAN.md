@@ -325,7 +325,7 @@ Not done, and why the milestone is open:
 
 - **The real helper in use.** The phone has paired with it and shown a track playing with its format. The owner tapped play there and the Mac played. Pause, next, back and a new position watched from the phone to the Mac, the notices, and the helper stopped and found again have met the stand-in only.
 - **The typed code with the real helper.** The phone paired with it by the QR code, as the owner said afterwards. The typed code and its check number have met the stand-in only, on emulators.
-- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair.
+- **The helper found again by Bonjour at a new address.** The phone has found it once, to pair. Since the evening of Dec 25, 2026 the app looks for it anew after every eighth try in vain, which a Mac whose address changes while the app is open needs. No Mac has had another address since.
 - **The week of listening.**
 
 **For the protocol, from writing its second client:**
@@ -364,7 +364,7 @@ Seen from the phone on Dec 22, between 9:30 and 9:50, in the app's own log of wh
 - **App 0.1.2 (build 3) is released, since 13:56 that day,** as `app-0.1.2-3c60d53`, at the owner's word, from `main` at `3c60d53`. Pull request 21 brought the app's branch there. It brings the new mark and nothing else. **On the owner's phone since 13:57,** at the owner's word, installed over the released 0.1.1 over USB, with the phone asleep and nothing tapped: the first update of a released app there. The installed file has the checksum of the released one, and Android has it as an update of the app installed at 13:01. **The pairing of 13:02 held:** the helper's log at the Hi-Fi Mac has the app's `hello` as 0.1.2 (3) at 13:59:25, with nothing paired anew. **Not seen yet:** the icon on the phone.
 - **The app is made for a tablet as well, since that afternoon,** at the owner's word: "Port the Android mobile OS Remote app to a Andriod tablet app. I do not have an Android tablet to test on, however." It is the same app, and a phone keeps its screens. A tablet has the library and Now Playing on the screen together: side by side on its side, the one over the other when a large one is held upright, and one at a time where there is too little room. [The app's README](Android/README.md#on-a-tablet) has the sizes and what it does. A picture is asked for as large as it is drawn, up to 1200 pixels, on a phone too. **Checked:** 296 tests, lint, the script's fourteen checks on the emulator of Android 6, and two emulated tablets, of 10 inches with Android 17 and of 7 inches with Android 6, against the stand-in. **Not seen:** a real tablet, of which there is none here, and any of it with the real helper. It needs nothing of the helper. It is released since 18:01 that day, in App 0.2.0.
 - **App 0.2.0 (build 4) is released, since 18:01 that day,** as `app-0.2.0-c85908b`, at the owner's word, from `main` at `c85908b`. Pull request 28 brought the app's branch there. It has the tablet's screens and [Up Next](#up-next-in-the-app), which no released app had before it. **On the owner's phone since the same minute,** at the owner's word, over USB, with the phone asleep and nothing tapped. The installed file has the checksum of the released one, and Android has it as an update of the app installed at 13:01.
-- **A small tablet keeps its layout with everything set a step larger, since 18:50 that day,** and on its side a tablet of 7 to 9 inches has a larger picture. This comes with App 0.2.1, for which the owner gave the word that evening. App 0.2.0 has the tablet's layout from 600 dp on, which such a tablet has exactly at the usual display size. [The app's README](Android/README.md#on-a-tablet) has the rule and what was seen, all of it on emulated tablets.
+- **A small tablet keeps its layout with everything set a step larger, since 18:50 that day,** and on its side a tablet of 7 to 9 inches has a larger picture. **App 0.2.1 (build 5) has it, released since 19:07 that day,** as `app-0.2.1-76c565f`, at the owner's word, from `main` at `76c565f`, where pull request 33 brought it. App 0.2.0 has the tablet's layout from 600 dp on, which such a tablet has exactly at the usual display size. [The app's README](Android/README.md#on-a-tablet) has the rule and what was seen, all of it on emulated tablets.
 
 ### M6. The Android app: search and play
 
@@ -1586,6 +1586,17 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 
 **Not seen:** any of Apple's devices. More than three clients at once at a helper with the real Music. And a remote that stays connected for hours, as a television's does: the longest in the Hi-Fi Mac's log is 6 minutes, of 138 connections in five days.
 
+**The apps' own connection was tried against 0.3.10 at 7:33 PM the same evening,** at the Hi-Fi Mac, with the real Music: `RemoteLink` as the development Mac had it by then, at `e0bafd5`, in a program on that Mac. It found both helpers of the network within 25 ms, paired by the typed code and by the link in about a second each, and was connected in 30 ms. Nothing of what an app asks for was left unread. It stayed for 50 seconds with nothing asked, went and came back, and was told 45 ms after it was removed at the Mac. Nothing failed.
+
+**That trial showed a slow search, and the songs of the library are found in the helper's own list since.** Music took 4.9 seconds over a search that found 40 songs. It was asked for each value of each song by itself, at about 17 ms a value, and whatever else a remote asked of Music waited. The app asks for songs, albums and artists together, and the other two came from the list the helper holds already.
+
+- **It finds what Music's own search finds.** The two were held against each other on the Hi-Fi Mac's library, which has 40 songs, with 193 texts made of its names: words, parts of words, accents and punctuation put in or left out. 188 found the same songs. The other five had the round apostrophe that an iPhone writes by itself, by which Music finds nothing and the helper now finds the song. Music also looks in a track's comment and in its kind of file, so a text of two letters could find every song. The helper leaves those two out.
+- **The songs with every word in the title come first.** Albums and artists are found by the words of their name in any order, where it had to be the text as one piece.
+- **For 10,000 made-up songs a search takes 0.02 to 0.11 seconds** on that Mac, and the list takes 0.1 seconds longer to make ready each time it is read.
+- **The lists had every capital before every small letter.** A test of this showed it: an artist written in small letters came after Z, and "Blue Rondo" before "Blue in Green". Capitals make no difference to the order now.
+- **A name that begins with a letter such as Ł or Ø stands under L or O.** It was in the right place, and its letter was "#", which so came between two letters down the edge of the list. The development Mac's session found this as it read the change.
+- **Checked:** the helper's 457 tests, six of them new and one gone with the old search. With each of eleven rules taken out in a copy, a test fails. **Not seen:** a real library of many thousand songs, and the search in a released helper.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.
@@ -1689,6 +1700,7 @@ The sessions that wrote this plan run on the development Mac and cannot reach th
 
 - **Tests from records.** Music's replies and the search service's answers are saved as they came and replayed. The play sequence, the search results, the protocol and the reading of RateCue's status are tested this way, with no Music and no network. These run in the check script and in CI.
 - **Contract tests.** The helper and the app both read the example messages in `Protocol/fixtures/`.
+- **Examples of the apps' rules,** since Dec 25, 2026. The app for Android and the apps for iPhone, iPad and Apple TV have the same rules, the one in Kotlin and the others in Swift. `Protocol/rules/` says what goes into a rule and what has to come out. The Android app's tests read it since that evening, and the other apps' tests are to read it too, so that a rule changed on one side alone fails a test.
 - **Live tests.** They need Music and make sound, so they run only when asked for, and each says what it leaves behind. Every live test counts the tracks, streams and playlists in the library before and after.
 - **Listening tests.** On the Hi-Fi Mac, by the owner. The record is what was heard.
 

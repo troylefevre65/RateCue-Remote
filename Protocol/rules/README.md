@@ -1,0 +1,31 @@
+# Examples of the rules the apps share
+
+The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPhone, iPad and Apple TV have the same rules in Swift, in `Apple/RemoteKit`. Each rule here is written as examples: what goes in, and what has to come out. The tests of both read these files, so a rule that is changed in one and not in the other fails a test.
+
+`fixtures`, beside this folder, has the messages between the helper and an app. These are about what an app does with them. The helper's tests do not read them.
+
+| File | What it is about |
+| --- | --- |
+| `says.json` | What an app says in words, and the sentences that never change |
+| `format-words.json` | A format as RateCue writes it, a position and a length |
+| `up-next-page.json` | The opened list of Up Next, what stands in its place, and a track's place in it |
+| `start-page.json` | The start page, and when it asks for the playlists |
+| `arrangement.json` | How the library and Now Playing share a window |
+| `backdrop.json` | The colour behind Now Playing |
+| `home-network.json` | Which addresses an app goes to |
+
+## How a file is read
+
+- **`cases`** has one example to a line. `of` names what is asked of the rule, `given` has what goes in, and `gives` what has to come out. `why` is there where an example does not explain itself.
+- **What the helper sends is written as the helper sends it,** with only the parts that matter to the example. It is to be read by the code that reads the helper's messages.
+- **Null is nothing:** no words, no colour, no address. A field that is not there and one that is null are the same.
+- **`about`** says what else there is to know of a file, such as how close a colour has to come.
+- **Every kind of example in a file is to be known to the tests that read it.** One that a test does not know is a rule that was added, and fails there until it is carried over.
+
+## How a rule is changed
+
+1. Change it on one side, with its test.
+2. On the Kotlin side, `./gradlew :core:test --tests '*RuleExamplesTests*' -PwriteRules` in `Android` writes what the rules give now into these files. Read what has changed there before it is committed: an example says what is right, and not merely what is. From the Swift side, change `gives` by hand.
+3. Say so on the page the sessions share. The other side's test fails until it follows.
+
+Every title, name and address in these files is made up or kept for examples.

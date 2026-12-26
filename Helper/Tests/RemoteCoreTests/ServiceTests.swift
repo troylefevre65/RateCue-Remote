@@ -1050,14 +1050,6 @@ import Testing
         }
         #expect(MusicService.error(for: PlayOutcome()) == nil)
     }
-
-    @Test func aLibrarySearchGivesReferencesThatPlay() throws {
-        let music = music()
-        let service = MusicService(music: music, pacing: music)
-        let found = try service.searchLibrary("blue", limit: 10)
-        #expect(found.count == 1)
-        #expect(found[0].item == .library(persistentID: "D1713CFD2CF13A31"))
-    }
 }
 
 @Suite struct SearchLimitTests {
