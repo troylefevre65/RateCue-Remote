@@ -1617,7 +1617,7 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **For a remote nothing changes:** no request, field or code. `skipping` comes less often.
 
-**Checked:** the helper's 514 tests, 33 of them new. With each of 47 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
+**Checked:** the helper's 514 tests, 33 of them new. With each of 46 rules taken out in a copy, a test fails. **Not seen:** the helper doing it with the real Music, a track sent for before the first is heard, a place more than 24 further on, and what Music does with tracks that were put next before the choice. That waits for a helper that has it and a time when nobody is listening.
 
 #### The helper for iPhone, iPad and Apple TV
 
