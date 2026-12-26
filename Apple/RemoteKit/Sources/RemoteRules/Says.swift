@@ -300,8 +300,11 @@ public enum Says {
     public static let noAlbum = "No album"
     public static let noTitle = "No title"
 
-    /// How many of something, in words: `1 track`, `7 tracks`.
-    private static func count(_ count: Int, _ one: String) -> String { count == 1 ? "1 \(one)" : "\(count) \(one)s" }
+    /// How many of something, in words: `1 track`, `7 tracks`, `30,036 songs`. The words are English wherever the
+    /// device is, and so is the comma.
+    private static func count(_ count: Int, _ one: String) -> String {
+        count == 1 ? "1 \(one)" : "\(count.formatted(.number.locale(Locale(identifier: "en_US")))) \(one)s"
+    }
     public static func albums(_ count: Int) -> String { self.count(count, "album") }
     public static func tracks(_ count: Int) -> String { self.count(count, "track") }
 
