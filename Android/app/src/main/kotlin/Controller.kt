@@ -1677,6 +1677,13 @@ class Controller(private val context: Context) : Session.Listener {
     private fun endpoint(): Endpoint? {
         val paired = pairing ?: return null
         val place = whereabouts?.next(finder.seen.values)
+        if (whereabouts?.worthLookingAnew == true) {
+            // In its turn, and not from within the try: what is found has the session try at once.
+            timer.post {
+                note { "link: nobody was reached, so helpers are looked for anew" }
+                finder.again()
+            }
+        }
         address = place?.let { "${it.host}:${it.port}" }
         return place?.let { Endpoint(it.host, it.port, paired.certificate) }
     }

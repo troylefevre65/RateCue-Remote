@@ -14,6 +14,7 @@ As written on Dec 22, 2026, the app builds, its tests pass, and it has been run 
 - **Home network only.** It connects to private addresses and to nothing else, and a pairing link that names any other address is refused.
 - **Nothing without pairing.** The helper is known by its certificate, kept at pairing, and no other certificate is accepted afterwards. The token is sealed with a key in the phone's key store and is left out of backups.
 - **It is quiet when it is not looked at.** The connection is held only while one of its screens is on show.
+- **It finds the helper again by itself** for as long: after half a second, then after longer waits up to five seconds, and at once when the network is back. Since the evening of Dec 25, 2026 it also asks the network anew after every eighth try in a row that reached nobody. Bonjour tells of a helper once, with the address it had then, so a Mac that was given another address was looked for at the old one until the app was put away and opened again. A tablet on its stand is not put away. `Whereabouts`, in `core`, has the rule, and the apps for Apple's devices are to have it too.
 - **No analytics, no Google services, no account.** Its permissions are the network and, for the QR code alone, the camera.
 
 ## How it looks
@@ -769,7 +770,7 @@ Not tried yet. Since 13:01 on Dec 25, 2026 the phone has the released App 0.1.1 
 - **The typed code with the real helper.** The phone paired with it by the QR code. The typed code with the check number has met the stand-in only, on emulators.
 - **A code read with the phone on its side.** The scanner's arrangement for that was seen on the phone with the camera's picture in it. Nobody noted how the phone was held for the pairing after it.
 - **The QR code with glare, in poor light or from far off** on a phone. How near the phone has to be was measured on the emulator alone.
-- **Bonjour:** finding the helper again at a new address. The phone has found it for the pairing screen's list.
+- **Bonjour:** finding the helper again at a new address. The phone has found it for the pairing screen's list. The app asks the network anew since the evening of Dec 25, 2026, which was seen on the emulators of Android 6 and Android 17: the stand-in was ended, the eighth try in vain came after 40 seconds or so, the app looked anew and went on trying, and it was connected when the stand-in was back. An emulator is shown no helper by Bonjour, so what a new look finds was not seen there.
 - **Hours of use, sleep and wake, Wi-Fi lost and back** on a phone. The reconnecting is tested with a clock the tests move.
 - **TalkBack.** Every control has its words, and nobody has listened to them. A line of a list is read as one thing, and the track Music has is said to be playing.
 
