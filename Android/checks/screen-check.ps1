@@ -392,8 +392,8 @@ try {
                 Assert-Safe "any"
                 Sh "input keyevent KEYCODE_HOME" | Out-Null
                 Set-Mine
-                # It can be ended this way only once it is out of sight, which takes it a moment.
-                for ($i = 0; $i -lt 8 -and (Get-AppProcess); $i++) { Start-Sleep -Milliseconds 500; Sh "am kill $app" | Out-Null; Start-Sleep -Milliseconds 300 }
+                # It can be ended this way only once it is out of sight, which takes it a moment. Android 7.0 does it only where the user is named.
+                for ($i = 0; $i -lt 8 -and (Get-AppProcess); $i++) { Start-Sleep -Milliseconds 500; Sh "am kill --user current $app" | Out-Null; Start-Sleep -Milliseconds 300 }
                 $kept = Get-AppProcess
                 Assert-Safe $null
                 Start-App

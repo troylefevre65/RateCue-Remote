@@ -13,7 +13,12 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
-    <!-- Nothing is backed up: the token is this handset's alone, and its key does not leave the phone. -->
+    <!--
+        Nothing is backed up: the token is this handset's alone, and its key does not leave the phone.
+        And the screens are laid out from the left on every device, as the app's words are English. A
+        device whose language is read from the right would turn them about, and with them Back's mark,
+        the transport's order and the way the position runs.
+    -->
     <application
         android:name=".RemoteApp"
         android:allowBackup="false"
@@ -21,7 +26,7 @@
         android:fullBackupContent="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
-        android:supportsRtl="true"
+        android:supportsRtl="false"
         android:theme="@style/Theme.Remote.Dark"
         android:usesCleartextTraffic="false">
 
