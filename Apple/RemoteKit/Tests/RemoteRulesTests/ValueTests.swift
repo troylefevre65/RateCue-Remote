@@ -181,7 +181,7 @@ import Testing
     @Test func theHelpersCommitIsReadFromItsHelloWhenItIsOneWordOfFortyCharactersAtTheMost() throws {
         func read(_ commit: String) throws -> String? {
             let text = #"{"id":1,"ok":true,"helper":"0.2.0"\#(commit),"protocols":[0]}"#
-            guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+            guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
             return reply.commit
         }
         let forty = String(repeating: "a", count: 40)
@@ -199,7 +199,7 @@ import Testing
     @Test func musicsRepeatIsReadInItsThreeWordsAndWrittenInThem() throws {
         func read(_ more: String) throws -> MusicRepeat? {
             let text = #"{"type":"state","music":{"running":true,"allowed":true,"player":"playing"\#(more)}}"#
-            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
             return state.music.repeats
         }
         for (mode, word) in [(MusicRepeat.off, "off"), (.one, "one"), (.all, "all")] {
@@ -213,7 +213,7 @@ import Testing
 
     @Test func aMessageOfALaterVersionIsReadAsFarAsItIsUnderstood() throws {
         func state(_ text: String) throws -> RemoteState {
-            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
             return state
         }
         var later = try #require(try Fixtures.read("events.json")["state"])
@@ -320,6 +320,11 @@ import Testing
         #expect(!Proof.isSecret("0\u{301}" + secret.dropFirst()))
         #expect(HomeNetwork.scope("fe80::b") == .home)
         #expect(HomeNetwork.scope("fe80::b\u{301}") == nil)
+        // Not in the Kotlin of Dec 25, 2026. With anything but an interface after the mark the whole is a name to the system.
+        #expect(HomeNetwork.scope("fe80::1%en0") == .home)
+        for text in ["192.168.1.5%x.evil.example", "192.168.1.5%en0", "fe80::1%x.evil.example", "fe80::1%", "fe80::1%en0/x", "%en0"] {
+            #expect(HomeNetwork.scope(text) == nil, "\(text)")
+        }
         #expect(HomeNetwork.scope("192.168.1.2\u{301}") == nil)
         #expect(Releases.day("202\u{301}6-12-25") == nil)
         #expect(PairingLink(parsing: "ratecue-remote://pair?host=h%2F%CC%81x&port=1&cert=\(hex)&secret=\(secret)") == nil)

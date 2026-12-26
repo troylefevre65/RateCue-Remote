@@ -245,11 +245,12 @@ public final class Session {
         guard token != nil else { return }
         end()
         failures += 1
-        show(.looking(failures: failures, why: why))
+        // The next try is there before anybody is told, so that one who then stops the session has stopped it.
         retry = clockwork.after(Self.retryAfter[min(failures, Self.retryAfter.count) - 1]) { [weak self] in
             self?.retry = nil
             self?.connect(why)
         }
+        show(.looking(failures: failures, why: why))
     }
 
     /// The helper has said something that trying again will not change.

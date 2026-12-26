@@ -11,10 +11,15 @@ public enum HomeNetwork {
 
     /// Nil when `address` is not an address written in numbers.
     public static func scope(_ address: String) -> Scope? {
-        // An IPv6 address may carry a zone ("fe80::1%en0"), and an IPv4 one may be mapped into IPv6.
+        // An IPv6 address may carry a zone ("fe80::1%en0"), and an IPv4 one may be mapped into IPv6. Anything else after
+        // the mark makes the whole a name to the system, which it would look up.
         var text = address.trimmed.lowercased()
         if text.hasPrefix("["), text.hasSuffix("]") { text = String(text.dropFirst().dropLast()) }
-        if let zone = text.firstIndex(of: "%") { text = String(text[..<zone]) }
+        if let mark = text.firstIndex(of: "%") {
+            let zone = text[text.index(after: mark)...].unicodeScalars
+            guard text[..<mark].contains(":"), !zone.isEmpty, zone.allSatisfy({ ("0"..."9").contains($0) || ("a"..."z").contains($0) }) else { return nil }
+            text = String(text[..<mark])
+        }
         if text.hasPrefix("::ffff:"), text.contains(".") { text = String(text.dropFirst(7)) }
 
         guard text.contains(":") else {

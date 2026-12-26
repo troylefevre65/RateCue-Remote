@@ -381,6 +381,32 @@ import Testing
         #expect(clock.waiting == 0)
     }
 
+    /// Not in the Kotlin of Dec 25, 2026: a try was left behind that opened a connection after the stop.
+    @Test func whoStopsOrStartsItAsItTellsOfALossIsHeard() throws {
+        final class Acting: SessionListener {
+            var act: (() -> Void)?
+            func linkChanged(_ link: Link) {
+                guard case .looking(failures: 1, why: _) = link, let act else { return }
+                self.act = nil
+                act()
+            }
+            func stateChanged(_ state: RemoteState?) {}
+            func played(_ event: PlayEvent) {}
+        }
+        for starts in [false, true] {
+            let (line, clock, acting) = (HandLine(), HandClock(), Acting())
+            let session = Session(line: line, clock: clock, app: "0.1.0 (1)", listener: acting)
+            acting.act = { [unowned session] in if starts { session.start(token: "another") } else { session.stop() } }
+            session.start(token: "token")
+            let before = line.opened
+            line.hear(.closed(nil))
+            // A connection that is not greeted is given up after five seconds, and another is made.
+            clock.pass(starts ? 4_000 : 60_000)
+            #expect(line.opened == before + (starts ? 1 : 0))
+            #expect(session.link == (starts ? .looking(failures: 0, why: nil) : .idle))
+        }
+    }
+
     @Test func stoppingWhileItLooksClosesTheConnectionBeingMade() {
         session.start(token: "token")
         session.stop()

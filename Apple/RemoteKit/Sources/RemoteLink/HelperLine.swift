@@ -21,9 +21,10 @@ public struct Endpoint: Equatable, Sendable {
     }
 
     /// The address as a `wss` link, which Apple's WebSocket client wants: it makes no handshake for a
-    /// bare host and port. Nil for what is no address of the home network.
+    /// bare host and port. Nil for what is no address of the home network, and for what the system would take for a
+    /// name: no name is looked up.
     var url: URL? {
-        guard HomeNetwork.allows(host), (1...65_535).contains(port) else { return nil }
+        guard HomeNetwork.allows(host), IPv4Address(host) != nil || IPv6Address(host) != nil, (1...65_535).contains(port) else { return nil }
         var parts = URLComponents()
         parts.scheme = "wss"
         parts.host = host.contains(":") ? "[\(host)]" : host

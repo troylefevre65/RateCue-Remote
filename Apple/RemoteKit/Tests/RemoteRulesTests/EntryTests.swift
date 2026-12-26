@@ -8,7 +8,7 @@ import Testing
     private func entry(_ text: String) throws -> Entry { try #require(Entry(try fields(text)), "\(text)") }
 
     private func reply(_ text: String) throws -> Reply {
-        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
         return reply
     }
 

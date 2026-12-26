@@ -237,7 +237,7 @@ import Testing
     }
 
     private func reply(_ text: String) throws -> Reply {
-        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
         return reply
     }
 

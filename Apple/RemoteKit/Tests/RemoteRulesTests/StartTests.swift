@@ -10,7 +10,7 @@ import Testing
     private let words = "Apple does not know this helper yet. Whoever released it mends that at Apple's developer site, not at the Mac."
 
     private func reply(_ text: String) throws -> Reply {
-        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotAReply(name: text) }
+        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
         return reply
     }
 
