@@ -162,7 +162,7 @@ final class HandDevice {
         #expect(controller.state?.track?.title == "Second Song")
     }
 
-    /// One look at Music that gets no answer, and the next that has it.
+    /// One look at Music that comes to nothing, and the next that has the track.
     @Test func aLookAtMusicThatFailedOnceIsNotShown() {
         remote.connect()
         remote.answer("artwork", Drawn.sent(0xCC2222))

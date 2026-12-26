@@ -298,6 +298,16 @@ import Testing
         ])
     }
 
+    @Test func whatStaysOnShow() throws {
+        try holds("state-watch", [
+            "stays": {
+                .flag(StateWatch.stays(
+                    $0.part("shown").flatMap(RemoteState.init), though: $0.part("came").flatMap(RemoteState.init), since: try whole($0, "since")
+                ))
+            }
+        ])
+    }
+
     @Test func whichLineOfAListPlays() throws {
         try holds("playing-line", ["isPlaying": { .flag(try entry($0).isPlaying(try state($0).track)) }])
     }

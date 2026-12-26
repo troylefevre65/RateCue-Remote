@@ -93,7 +93,7 @@ As of the early morning of Dec 26, 2026.
 - **The tests pass,** 629 of them.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
-  - One look at Music that gets no answer emptied the screen for a moment and closed the star. Now nothing moves for four seconds, which is more than the helper needs to ask again. After that it says that Music is not answering.
+  - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
   - The list of playlists and the question about Music's volume went when the device was turned. Now they stay.
   - On the Apple TV the focus was lost at a click on the star, on the mark that has a list read again, and on "Look for updates now". Now it stays there while the Mac is asked, and a playlist that cannot be played can be gone past.
   - After pairing again with an album open, the album was a page that asked for nothing. Now the library begins from its start.
