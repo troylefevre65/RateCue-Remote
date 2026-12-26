@@ -152,6 +152,8 @@ public final class FakeMusic: MusicControlling, Pacing {
     public var shuffleIsTheLibrarysAlone = false
     /// False for a Music that does not say how its shuffle stands.
     public var saysItsShuffle = true
+    /// For how long after a track has begun this Music goes on saying "off", whatever its shuffle is.
+    public var saysItsShuffleAfter = 0.0
     /// True for a Music that lets every setting of its shuffle go by.
     public var keepsItsShuffle = false
     /// The same for its repeat.
@@ -166,6 +168,7 @@ public final class FakeMusic: MusicControlling, Pacing {
     private var playsShuffled: Bool { shuffle && !(shuffleIsTheLibrarysAlone && isOnTheCatalog) }
     private var shuffleSaid: Bool? {
         guard saysItsShuffle else { return nil }
+        if let current, clock - current.since < saysItsShuffleAfter { return false }
         if let shuffleBefore, clock < shuffleBefore.until { return shuffleBefore.on }
         return playsShuffled
     }
