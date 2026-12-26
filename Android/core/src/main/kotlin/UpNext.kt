@@ -109,6 +109,8 @@ data class UpNextInstead(
     val words: String,
     /** What is to be typed in Music, under the words and large. */
     val digits: String? = null,
+    /** Under the digits: what not to do in Music once they are typed, and how long they count. */
+    val after: String? = null,
     /** What a button under the words says. It asks for such digits. */
     val offer: String? = null,
 )
@@ -151,7 +153,11 @@ object UpNextPage {
             null -> UpNextInstead(said ?: Says.ASKING)
             PasscodeWatch.Shown.None -> UpNextInstead(Says.MUSIC_DOES_NOT_KNOW, offer = Says.SHOW_PASSCODE)
             PasscodeWatch.Shown.Asked -> UpNextInstead(Says.ASKING)
-            is PasscodeWatch.Shown.Digits -> UpNextInstead(Says.typeIt(passcode.name, passcode.minutes), digits = passcode.digits)
+            is PasscodeWatch.Shown.Digits -> UpNextInstead(
+                Says.typeIt(passcode.name),
+                digits = passcode.digits,
+                after = Says.onceTyped(passcode.minutes),
+            )
             PasscodeWatch.Shown.RanOut -> UpNextInstead(Says.PASSCODE_RAN_OUT, offer = Says.SHOW_ANOTHER_PASSCODE)
             is PasscodeWatch.Shown.Failed -> UpNextInstead(passcode.words, offer = Says.SHOW_PASSCODE)
         }
