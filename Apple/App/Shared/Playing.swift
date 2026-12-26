@@ -242,7 +242,7 @@ struct Accessories: View {
                 .closed(asked || !controller.canAct || track?.artwork == nil)
                 .accessibilityLabel(on ? "A favorite in Music. A tap takes the star off." : "Not a favorite. A tap marks the track as one in Music.")
         } else {
-            words(Says.noStar)
+            words("The helper on the Mac did not say whether this track is a favorite.")
         }
     }
 

@@ -354,9 +354,6 @@ public enum Says {
     /// A request to add that got no answer may have been taken. The app does not know which.
     public static let addUnanswered = "The helper did not answer. The playlist itself says whether the track was added."
 
-    /// Under the star's place for a track the helper says nothing of.
-    public static let noStar = "The helper on the Mac did not say whether this track is a favorite."
-
     // MARK: The check for updates
 
     /// A build in words: its version, then its build's number and its commit where they are said.

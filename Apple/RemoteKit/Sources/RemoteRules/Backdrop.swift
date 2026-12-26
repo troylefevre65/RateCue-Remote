@@ -5,7 +5,7 @@ import Foundation
 /// whole, made deep enough for the dark look or pale enough for the light one that the words over it
 /// read as they do over the plain ground.
 ///
-/// Colors are whole numbers of the form 0xRRGGBB.
+/// Colors are whole numbers of the form 0xAARRGGBB, and the alpha comes first.
 public enum Backdrop {
     /// The dark look's color is no lighter than this. Its dim words then stand off it as 4.5 to 1 or
     /// more.
@@ -14,20 +14,20 @@ public enum Backdrop {
     /// The light look's color is no darker than this, for the same reason.
     public static let palestDark = 0.65
 
-    /// The color for a picture, from some of its points. Nil with no points. One that is more than half
-    /// clear is not to be among them: a color here does not say how clear it is, so whoever takes the
-    /// points from the picture passes over such a one.
+    /// The color for a picture, from some of its points. Nil for a picture with nothing to see: no points,
+    /// or all of them clear. Points that are more than half clear are passed over.
     public static func tint(_ points: [Int], light: Bool) -> Int? {
-        guard !points.isEmpty else { return nil }
+        let seen = points.filter { $0 >> 24 & 0xFF >= 128 }
+        guard !seen.isEmpty else { return nil }
         var (red, green, blue) = (0.0, 0.0, 0.0)
-        for point in points {
+        for point in seen {
             red += linear(point >> 16 & 0xFF)
             green += linear(point >> 8 & 0xFF)
             blue += linear(point & 0xFF)
         }
-        red /= Double(points.count)
-        green /= Double(points.count)
-        blue /= Double(points.count)
+        red /= Double(seen.count)
+        green /= Double(seen.count)
+        blue /= Double(seen.count)
 
         let lightness = lightness(red, green, blue)
         if light {
@@ -45,7 +45,7 @@ public enum Backdrop {
             green *= by
             blue *= by
         }
-        return shown(red) << 16 | shown(green) << 8 | shown(blue)
+        return 0xFF << 24 | shown(red) << 16 | shown(green) << 8 | shown(blue)
     }
 
     /// How light a color is to the eye, from 0 for black to 1 for white.
@@ -60,7 +60,7 @@ public enum Backdrop {
             let (a, b) = (from >> shift & 0xFF, to >> shift & 0xFF)
             return Int((Double(a) + Double(b - a) * share).rounded())
         }
-        return mixed(16) << 16 | mixed(8) << 8 | mixed(0)
+        return mixed(24) << 24 | mixed(16) << 16 | mixed(8) << 8 | mixed(0)
     }
 
     private static func lightness(_ red: Double, _ green: Double, _ blue: Double) -> Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }

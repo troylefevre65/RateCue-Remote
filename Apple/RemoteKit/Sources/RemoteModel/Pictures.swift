@@ -23,21 +23,26 @@ public struct Picture: Equatable {
 
     public static func == (one: Picture, other: Picture) -> Bool { one.mark == other.mark && one.bytes.count == other.bytes.count }
 
-    /// Some points of the picture, spread over it, each as 0xRRGGBB: what the ground's color is made of.
+    /// Some points of the picture, spread over it, each as 0xAARRGGBB: what the ground's color is made of.
     public var points: [Int] {
         let side = 16
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let drawn = pixels.withUnsafeMutableBytes { memory -> Bool in
             guard let context = CGContext(
                 data: memory.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return false }
             context.interpolationQuality = .medium
             context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
         guard drawn else { return [] }
-        return stride(from: 0, to: pixels.count, by: 4).map { Int(pixels[$0]) << 16 | Int(pixels[$0 + 1]) << 8 | Int(pixels[$0 + 2]) }
+        return stride(from: 0, to: pixels.count, by: 4).map { at in
+            let alpha = Int(pixels[at + 3])
+            // Each part was drawn times the alpha.
+            func part(_ index: Int) -> Int { alpha == 0 ? 0 : min(255, Int(pixels[at + index]) * 255 / alpha) }
+            return alpha << 24 | part(0) << 16 | part(1) << 8 | part(2)
+        }
     }
 }
 

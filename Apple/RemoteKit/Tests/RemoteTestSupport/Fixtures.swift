@@ -2,16 +2,25 @@
 import Foundation
 @testable import RemoteRules
 
-/// The example messages in `Protocol/fixtures`, which the helper's tests and those of the app for
-/// Android read too, so that the sides cannot drift apart unnoticed.
+/// What `Protocol` has for the tests of every side, so that the sides cannot drift apart unnoticed:
+/// in `fixtures` the example messages, which the helper's tests and those of the app for Android read
+/// too, and in `rules` the examples of the rules this package shares with that app.
 public enum Fixtures {
-    static let folder = URL(fileURLWithPath: #filePath)
+    public static let folder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Protocol/fixtures")
+        .appendingPathComponent("Protocol")
 
+    /// The example messages of one file, each by its name.
     public static func read(_ name: String) throws -> [String: JSONObject] {
-        guard let all = JSON(parsing: try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8))?.asObject else { throw NotThere(name: name) }
-        return all.compactMapValues(\.asObject)
+        try whole("fixtures/\(name)").compactMapValues(\.asObject)
+    }
+
+    /// The examples of one rule.
+    public static func rule(_ name: String) throws -> JSONObject { try whole("rules/\(name).json") }
+
+    private static func whole(_ path: String) throws -> JSONObject {
+        guard let all = JSON(parsing: try String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8))?.asObject else { throw NotThere(name: path) }
+        return all
     }
 
     public static func reply(_ name: String, in replies: [String: JSONObject]) throws -> Reply {
