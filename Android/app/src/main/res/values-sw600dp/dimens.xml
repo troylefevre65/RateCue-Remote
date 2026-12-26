@@ -17,6 +17,8 @@
     <dimen name="up_next_title">18sp</dimen>
     <dimen name="up_next_under">15sp</dimen>
     <dimen name="up_next_digits">64sp</dimen>
+    <!-- For a small tablet on its side. Its window is 600dp high, and from Android 15 on 72dp of that are under the system's bars. -->
+    <dimen name="camera_high">280dp</dimen>
     <dimen name="part_title">24sp</dimen>
     <dimen name="part_byline">18sp</dimen>
     <dimen name="album_cover">112dp</dimen>
