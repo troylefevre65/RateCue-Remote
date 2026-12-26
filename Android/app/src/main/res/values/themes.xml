@@ -95,6 +95,12 @@
         <item name="android:paddingEnd">6dp</item>
     </style>
 
+    <!-- The same in a row as high as one choice is to touch. What is filled when taken is 4dp
+         lower at either edge, which is the room around it that the row had before. -->
+    <style name="Remote.Choice.Low">
+        <item name="android:background">@drawable/bg_choice_low</item>
+    </style>
+
     <!-- One of the lists along the foot of the library: its mark over its name, both in the
          accent color when it is the one shown. It is a radio button with no mark of its own. -->
     <style name="Remote.Tab" parent="android:Widget.Material.CompoundButton.RadioButton">
