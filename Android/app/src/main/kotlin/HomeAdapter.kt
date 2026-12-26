@@ -86,7 +86,11 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         is StartRow.Title -> title(row, convertView, parent)
         is StartRow.Line -> line(row.line, convertView, parent)
         is StartRow.Own -> own(row.playlist, convertView, parent)
-        is StartRow.Last -> ((convertView ?: LayoutInflater.from(context).inflate(R.layout.row_last, parent, false)) as TextView).apply { text = row.words }
+        is StartRow.Last -> ((convertView ?: LayoutInflater.from(context).inflate(R.layout.row_last, parent, false)) as TextView).apply {
+            text = row.words
+            // Where a tap asks the helper again, the row has the mark for that.
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (row.asks) R.drawable.ic_refresh else 0, 0)
+        }
     }
 
     private fun title(row: StartRow.Title, convertView: View?, parent: ViewGroup): View {

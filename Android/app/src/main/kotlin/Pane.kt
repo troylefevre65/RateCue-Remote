@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import kotlin.math.roundToInt
 
@@ -83,17 +84,36 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     protected fun color(attribute: Int): Int = context.color(attribute)
 
     /**
-     * Has a line of words be one to tap, or words alone. As one to tap it is as high as a finger
-     * needs, with its words in the middle. It is no higher than its words otherwise.
+     * Has a line of words be one to tap, which asks again for what did not come, or words alone. As
+     * one to tap it is as high as a finger needs, with its words in the middle, and has the mark
+     * for asking again at its end. It is no higher than its words otherwise.
      */
-    protected fun TextView.tapped(can: Boolean) {
+    protected fun TextView.asksAgain(can: Boolean) {
+        val density = resources.displayMetrics.density
+        val least = if (can) (TAPPED * density).roundToInt() else 0
+        // The state comes once a second, and the line is made anew only where something is another.
+        if (isClickable == can && minHeight == least) return
         isClickable = can
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
-        minHeight = if (can) (TAPPED * resources.displayMetrics.density).roundToInt() else 0
+        minHeight = least
+        compoundDrawablePadding = (GAP * density).roundToInt()
+        setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (can) R.drawable.ic_refresh else 0, 0)
+        accessibilityDelegate = if (can) AsksAgain else null
+    }
+
+    /** Tells a screen reader what a tap on such a line does. */
+    private object AsksAgain : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, host.context.getString(R.string.ask_again)))
+        }
     }
 
     private companion object {
         /** The least height of what is tapped, in dp, as Android asks for it. */
         const val TAPPED = 48
+
+        /** The room between such a line's words and its mark, in dp. */
+        const val GAP = 12
     }
 }

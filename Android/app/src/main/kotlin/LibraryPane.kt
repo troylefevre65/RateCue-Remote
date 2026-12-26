@@ -310,7 +310,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         // Where a list did not come, a tap on what says so asks for it again.
-        status.tapped(failed)
+        status.asksAgain(failed)
         val wanted = when {
             listing -> lists
             start -> home

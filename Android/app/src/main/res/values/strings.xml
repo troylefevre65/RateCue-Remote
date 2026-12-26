@@ -82,6 +82,8 @@
     <string name="browse_title">The library\'s lists</string>
     <string name="browse_back">Back</string>
     <string name="browse_refresh">Have this list read from Music again</string>
+    <!-- What a tap does on the words that say why a list did not come. A screen reader says it after "Double-tap to". -->
+    <string name="ask_again">ask again</string>
     <string name="playlist_play">Play playlist</string>
     <!-- The same button with the phone on its side, where it is narrow and the playlist's name is above it. It is spoken in full. -->
     <string name="playlist_play_short">Play</string>
