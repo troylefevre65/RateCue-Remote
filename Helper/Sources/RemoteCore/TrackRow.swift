@@ -47,6 +47,11 @@ public struct FoundRow: Equatable, Sendable {
 /// Andante cantabile con moto (Live)", and its row has "II. Andante cantabile con moto". On Dec 26,
 /// 2026 that was so on Apple's pages for each of the 1,057 tracks that 33 albums list under a work
 /// with a shorter name, and Play Next had not found the one it was tried with.
+///
+/// After the name of a track that Apple marks as clean or as explicit, the row has a space and the
+/// mark, as a picture in the same text. That was seen the same day in Apple's own list, filled with
+/// made-up tracks. The helper had taken the two characters for a part of the name, so it had refused
+/// each such track. `Titles` sets the picture aside.
 public struct TrackRow: Equatable, Sendable {
     /// The whole title, as Apple's search or Music's scripting has it.
     public let title: String
@@ -90,13 +95,20 @@ public struct TrackRow: Equatable, Sendable {
         return times.contains { abs($0 - duration) <= 1 }
     }
 
+    /// How many characters a text has beside the track's title, when it holds all of that.
+    private func moreThanTheTitle(_ texts: [String]) -> Int? {
+        let title = Titles.normalized(title)
+        return texts.map(Titles.normalized).first { $0.contains(title) }.map { $0.count - title.count }
+    }
+
     /// For the helper's log, when none of the selected rows is the track's: what they have of it, and
     /// how long their texts are. None of their words is said.
     public func account(of rows: [SelectedRow]) -> String {
         guard !rows.isEmpty else { return "no list has one row selected" }
         return rows.map { row in
             let texts = row.texts.isEmpty ? "no text" : "texts of " + row.texts.map { String($0.count) }.joined(separator: ", ") + " characters"
-            let name = hasTheName(row.texts) ? "what follows the work's name" : "another name"
+            let name = hasTheTitle(row.texts) ? "the title" : hasTheName(row.texts) ? "what follows the work's name"
+                : moreThanTheTitle(row.texts).map { "the title with \($0) more" } ?? "another name"
             let time = hasTheTime(row.texts).map { $0 ? "the track's time" : "another time" } ?? "no time to go by"
             let found = row.found?.isStillShown(by: row.texts) == true ? ", and was found for another track" : ""
             return "a row \(row.before == nil ? "" : "selected before ")with \(texts) has \(name) and \(time)\(found)"

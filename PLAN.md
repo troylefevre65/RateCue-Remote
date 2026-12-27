@@ -884,6 +884,21 @@ Not done:
 - **When no row is the track's, the helper's log says what the selected rows had:** how long their texts are, whether one was the name or the time, and whether the row was found for another track. It has none of their words.
 - **Checked:** the helper's 532 tests, twelve of them new. With each of 33 rules taken out in a copy, a test fails. **Not seen:** the row itself. No session has read Music's window for it, because that can bring up a question of macOS's over the listener's music. That the row has a time goes by two things. The selected row of another album had two texts on Dec 22, one of them the title. And the list's program has a formatter for durations. So the first such track put next by a helper that has this is its trial.
 
+**A clean or an explicit track was not found in Music's window either.** The owner met that on the phone in the evening of Dec 26, 2026, with helper 0.3.13 and App 0.2.7. One track of Apple Music was refused seven times between 7:04 and 7:11 PM. Another one of the same name, on another artist's album, was put next at the first tap.
+
+- **The log's account showed where to look.** The row Music had selected had the track's time, and texts of 7, 7, 4, 16, 4 and 4 characters. The title has 14. Apple's search has the refused track as `cleaned`, and the one that was taken as `notExplicit`.
+- **The mark is a part of the text with the name.** Apple's own list of an album's tracks, which Music's window is made with, was filled with made-up tracks in a program of the Hi-Fi Mac's session. A track without a rating has its name there. One with a rating has its name, a space and the mark as a picture, which a text holds as one character, U+FFFC. So no track with either mark could be put next, on whichever album, by any helper up to 0.3.13.
+- **Pictures are set aside now** where titles are compared, as accents and the kind of quotation mark are. Nothing else is cut from a name.
+- **The log says more from now on,** when no row is the track's: that a row has the title, or the title with so many characters more. It has none of the words, as before.
+- **Checked:** the helper's 557 tests, three of them new. With each of the four parts of the change taken out in a copy, a test fails. **Not seen:** such a track put next by the helper, with the real Music. The next helper is the first that can.
+
+**What plays can get louder as a track is put next, and that is Music's own doing.** The owner heard it that evening, at the track that was taken. Music's log has it in full:
+
+- **Music levels the tracks of a station,** with Sound Check off in its settings, as it is there. It multiplies each sample by a factor of its own for each track. In two spans of that day the factors were from 0.40 to 1.29 with a station. With a playlist and with albums it was 1 each time.
+- **A track put next is none of the station's.** As Music makes it ready it switches the levelling off, and it does so for the track that is playing too. That one went from 0.579 to 1 within a second of the insertion, which is 4.7 dB louder. When the station goes on, the levelling comes back, again some way into a track.
+- **It is so without the helper.** A track put next by hand, in Music's own window seven minutes later, turned up what was playing by 2.7 dB.
+- **Nothing is changed for it here.** The helper has no part in it, and Music's scripting has no word for it. It means as well that most of what a station plays does not leave Music as it was recorded, also with that setting off.
+
 #### Shuffle for a playlist
 
 Asked for by the owner on Dec 22, 2026, after Play next: a playlist is to have a second way to be played, shuffled.
