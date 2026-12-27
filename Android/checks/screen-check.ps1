@@ -486,8 +486,10 @@ try {
                 elseif (-not $by) { Add-Result "more" "SKIP" "the album that was opened names no artist that can be read" }
                 elseif (-not (Set-Wide (-not $wide))) { Add-Result "more" "SKIP" "the device did not turn its screen" }
                 else {
-                    $way = Get-Box (Find-Id (Read-Screen) "more")
-                    if (-not $way) { Add-Result "more" "SKIP" "with the device turned, the way to more by the artist is not in sight" }
+                    $xml = Read-Screen
+                    $way = Get-Box (Find-Id $xml "more")
+                    if (-not $xml) { Add-Result "more" "SKIP" "with the device turned a track plays beside the album, and Android gives no words of such a screen" }
+                    elseif (-not $way) { Add-Result "more" "SKIP" "with the device turned, the way to more by the artist is not in sight" }
                     else {
                         Send-Tap $way "any" 1
                         # The field has the artist's name now, which is not kept.

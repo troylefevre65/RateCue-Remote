@@ -11,7 +11,7 @@ As of Dec 26, 2026, App 0.2.6 is released. It is on the owner's phone, which has
 - **It works no format out and remembers none.** The format on the screen is the text the helper sent from RateCue's status, with RateCue's own words for how sure it is. When the connection is lost the track, the format and the notices go, and the line at the top says what is happening.
 - **It plays nothing, and changes two things in the library: the star, and a playlist that the listener adds the playing track to.** It sends the transport commands, a position, Music's volume set to 100% after asking, the words of a search, and what the listener chose to play: now, after the track that plays, or, for a playlist, shuffled. Since Dec 24, 2026 it also sends the star of the track that plays, set or taken off, which the owner asked for knowing that it changes the library, and the playlist that this track is to be added to, which the owner asked for the same day. It has no volume slider.
 - **It sends no tap again by itself.** A choice goes out when it is tapped and at no other time, as the [protocol](../PROTOCOL.md) asks: a Music that was slow may still act on what it was sent. What the app asks for again by itself are lists, which change nothing Music does.
-- **It has Music opened when it is asked for just that, and at no other tap.** While Music is closed on the Mac a tap on a song is refused, as before, and opens nothing. Beside the words that say so is a button, **Open Music**. The helper opens Music for it, and plays nothing. The owner asked for the button on Dec 26, 2026, and App 0.2.6 of that evening has it. It wants a helper that opens Music, of which none is released yet. [When Music is not open](#when-music-is-not-open) has how it goes.
+- **It has Music opened when it is asked for just that, and at no other tap.** While Music is closed on the Mac a tap on a song is refused, as before, and opens nothing. Beside the words that say so is a button, **Open Music**. The helper opens Music for it, and plays nothing. The owner asked for the button on Dec 26, 2026. App 0.2.6 of that evening has it, and it wants helper 0.3.13, of the same evening, or a later one. [When Music is not open](#when-music-is-not-open) has how it goes.
 - **Home network only.** It connects to private addresses and to nothing else, and a pairing link that names any other address is refused. An address is one written in numbers, and no name is looked up. Until the evening of Dec 25, 2026 `192.168.1.5%x.example` passed for a home address with a zone, and the phone would have looked it up. The session on the development Mac found that as it carried the rule over. The connection has a second lock on it since: it goes to no address the rule refuses, and has nothing to look a name up with.
 - **Nothing without pairing.** The helper is known by its certificate, kept at pairing, and no other certificate is accepted afterwards. The token is sealed with a key in the phone's key store and is left out of backups.
 - **It is quiet when it is not looked at.** The connection is held only while one of its screens is on show.
@@ -44,7 +44,7 @@ Now Playing is arranged after Apple's Remote app for iOS, which this is to be us
 - **What the app asks stays open when the device is turned,** since Dec 26, 2026: how to play a song, which playlist to add a track to, whether Music's volume is to go to 100%, and whether the helper is to be forgotten. Such a question goes when its screen goes behind another or the device sleeps, since an answer would then be given unseen, and the list of playlists goes with its track.
 - **An alert in Music is said as a notice,** in the helper's words: "Music is showing a message on the Mac's screen, and plays nothing until it is answered there." The app has the words since Dec 24, 2026, ahead of the helper that gives the notice, which is in the development Mac's pull request 52. A choice or a tap on the transport that such a helper refuses is said in the helper's words, as every refusal is. A build before this one says of that notice that it does not know it, by its name. No helper has sent the notice to the app, and the stand-in does not.
 
-Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners. Since Dec 26, 2026 Settings comes back where it was left: after another app or a page in the browser, with the other look, and when the device is turned.
+Settings is a list in groups, each group a card under its heading, and pairing has the same flat buttons and fields with rounded corners. Since Dec 26, 2026 Settings comes back where it was left: after another app or a page in the browser, with the other look, and when the device is turned. Since that evening both have the library's arrow at the top left, which leads where Android's own Back does and stays where it is while the page moves. A device that is set to swipes shows no Back, and until then nothing on these two led out of them.
 
 Settings says which helper the phone is connected to: its version, and under it the commit the helper was built from, since the evening of Dec 23, 2026. Every build of a version says that version, so the commit is what tells one build from the next. The helper says it at `hello` when its build wrote it down. For one whose build did not, as every helper made before that evening, the line is "Not said by this helper".
 
@@ -126,6 +126,7 @@ Apple's Remote also has Play Next for a track, of which the app has its half and
 - **The helper's answer says that macOS was asked, and its state says that Music is open.** Where no state has said so 20 seconds after the answer, the app says "Music has not opened on the Mac yet.", and the button can be tapped again. A second tap takes those words away, and so does a Music that comes a moment later. A refusal is said in the helper's words, such as "macOS did not open Music. It has to be opened at the Mac." The app asks no second time by itself.
 - **It plays nothing.** Once Music is open the screen says "Nothing is playing.", and what is tapped next plays. A song that was tapped while Music was closed is not sent again.
 - **A Music that was closed a moment ago is said to be starting.** On the Hi-Fi Mac one answered nothing for 66 seconds and another for 71, by that Mac's session, and [the plan](../PLAN.md#opening-music-from-a-remote) has what the second of them waited for. So for three minutes after Music was last closed, by the helper's state, the app says "Music is starting on the Mac. That can take a minute or more.", where it says otherwise that Music is not answering. It does so whoever opened Music, and also where Music had been closed for hours. [The examples](../Protocol/rules) have it, for the apps for Apple's devices too.
+- **It was first used with a real Music that evening,** from the owner's phone. Music had been closed for half an hour, and answered 70.9 seconds after the tap, by the helper's log, so well within the three minutes.
 - **The words and the button are whole with the largest letters too.** A phone on its side has little room for both. The words are written smaller there where they have to be, and in the narrow bar the heading gives way to the button.
 
 ### On a tablet
@@ -146,7 +147,7 @@ A tablet has room for the library and Now Playing together, and shows both. That
 - **What is becoming of a choice is said at the foot of the library,** beside the choice, and is gone when it has ended. The bar with the playing track is not there: Now Playing is.
 - **What is open stays open** when the tablet is turned, when the window is made smaller or larger, and when a phone is opened out: the album, the list and how far it was moved, the search. Where Android ended the app while it was out of sight, the search is there again and the others are not, as on a phone.
 - **A second tap that was meant for the line before does nothing.** One list takes another's place at once, and for as long as Android waits for a second tap the new one takes none, since it would play something.
-- **Settings and pairing are a column in the middle.**
+- **Settings and pairing are a column in the middle,** with the arrow that leads out of them in the corner.
 
 `Arrangement`, in `core`, says how a window is shared, by its size alone. In the app a `Pane` is a screen apart from its window. A phone has one of them to a window, and `TabletPane` has two in one.
 
@@ -357,7 +358,7 @@ pwsh checks/remote-check.ps1 -Target phone                         # on the phon
 
 ### The app as it is released, by its screens
 
-[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, and on Now Playing only the way to the library, the way to Settings and Up Next. A run takes about two minutes, and three with `-Turn`.
+[`checks/screen-check.ps1`](checks/screen-check.ps1), of Dec 26, 2026, goes through the app's screens and says of each whether it came with what belongs on it. A released app writes no log, so this one goes by the screens alone, on a phone and on a tablet. It plays nothing and changes nothing at the Mac: in a list it taps only a line that opens, in an album only the way to its artist, on Now Playing only the way to the library, the way to Settings and Up Next, and in Settings only the arrow. On an emulator it opens the pairing screen too, and pairs nothing. A run takes about two minutes, and three with `-Turn`.
 
 ```sh
 pwsh checks/screen-check.ps1 -Target emulator           # against the stand-in on this computer
@@ -380,6 +381,7 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 | `turned` | With `-Turn`: a playlist that is open stays open, with its lines, when the screen is turned and when it is turned back. |
 | `up-next`, `controls` | As above. |
 | `settings` | Settings is moved to its end, and the app is sent out of sight for three seconds. Opened again, it has Settings in front, at its end still. Where all of Settings is in sight at once, there is nothing to move, and it is a skip. |
+| `leaves` | A tap on the arrow at the top left of Settings leads back to Now Playing. On an emulator the pairing screen is opened from Settings first, and its arrow leads back to Settings. On a real device that one is not opened, since the way to it is beside "Forget this helper". |
 | `crashes` | The app is one process from the start of the run to its end, but for the one time that `ended` ends it, and Android has noted neither a fault nor a hang of it. A run that had to stop looks for that too. |
 
 - **It knows a tablet's window,** with the library and Now Playing together or one at a time, and says at the start which it found. A phone and a tablet can both be on USB: they are told apart by their size, and no serial number is written.
@@ -400,7 +402,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 ## What was seen working, and what was not
 
-[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the afternoon of Dec 26, 2026.
+[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the evening of Dec 26, 2026.
 
 **On the owner's phone,** with Android 7.0, against the real helper on the Hi-Fi Mac:
 
@@ -410,6 +412,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - The library's lists and the playlists. The owner began a playlist, and had one shuffled.
 - A song put next. The line of Up Next named it, and it was the next to play.
 - A station that is kept at the Mac, started from the start page.
+- Music opened on the Mac with **Open Music**, by App 0.2.6 and helper 0.3.13, at 18:36 on Dec 26, 2026. That is read from the helper's log. What the phone's screen said meanwhile was not looked at.
 - The star, set for a track of Apple Music.
 - The helper found again by itself, after the connection was lost for five seconds, and in less than five seconds after the phone was woken from sleep.
 
@@ -417,12 +420,12 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has nearly all that Apps 0.2.3 to 0.2.6 add. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-503 tests pass: 408 of the rules in `core`, 86 of the connection, 80 of them over a real encrypted one, and 9 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+504 tests pass: 408 of the rules in `core`, 86 of the connection, 80 of them over a real encrypted one, and 10 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
 - **The rest of it on a real tablet:** the library and Now Playing side by side, a search, the lists, and the tablet turned. Nor any of it on another phone than the owner's.
-- **Open Music, with a real helper and a real Music.** [Against the stand-in](TRIALS.md#dec-26-2026) it opened, was refused, and took its time.
+- **What the app says while the real Music opens, and a macOS that refuses to open it.** [Against the stand-in](TRIALS.md#dec-26-2026) it opened, was refused, and took its time.
 - **The app's own question for the helpers on a device that is not emulated,** and the words for a Wi-Fi that lets nothing out. App 0.2.5 has both. The owner's phone, whose Android wants them, was asleep when it was put there and has not been looked at since.
 - **On the owner's phone:** Add to playlist, "Updates" in Settings, the marks for shuffle and repeat, a search of the library, a second tap on a station that is on already, the letters at the edge of a long list, and the opened list of Up Next with a track under "Put next".
 - **Pause, next, back and a new position,** each watched from the phone to the Mac.
