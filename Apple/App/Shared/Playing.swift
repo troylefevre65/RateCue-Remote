@@ -58,7 +58,8 @@ struct NoTrack: View {
 /// the app opens Music, and nothing is played by it. From the tap until Music is there it reads `asked`, and `style` has how it looks
 /// then and before.
 struct OpenMusic<Style: ButtonStyle>: View {
-    var asked = "Opening Music…"
+    private static var opening: String { "Opening Music…" }
+    var asked = Self.opening
     let style: (_ opening: Bool) -> Style
     @EnvironmentObject private var controller: Controller
 
@@ -68,8 +69,8 @@ struct OpenMusic<Style: ButtonStyle>: View {
             Button(opening ? asked : "Open Music") {
                 guard !opening else { return }
                 controller.openMusic()
-                // The words under the finger are others now, which is not said by itself.
-                Aloud.say(asked)
+                // The words under the finger are others now, which is not said by itself. What is only heard needs no short form.
+                Aloud.say(Self.opening)
             }
             .buttonStyle(style(opening))
             .notYet(opening, faint: false)
