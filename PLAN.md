@@ -1790,6 +1790,16 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+#### Whether the DAC has the track's own format
+
+The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to say what RateCue's menu says in its **Status** line, "Device matches the track format" or "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit". Until then a remote had the device's format behind a tap, and the comparing was the listener's.
+
+- **RateCue alone knows it.** The device can be in another format with nothing wrong: where RateCue holds it for a stream that Music set aside, where Music dropped the track to a lossy stream, or where RateCue gives Music's changes of level more bits to work with. So RateCue says it in its status from 0.11.1 on, as `deviceMatch` with `deviceMatchText`, and nobody works it out from the two formats.
+- **The helper passes both on,** as `device.match` and `device.matchText`. [The protocol](PROTOCOL.md#6-events) has them. No new notice comes with it: the apps that are out say of a notice they do not know that it needs a newer app.
+- **A trial with `remotectl` goes by RateCue's word too,** and says "NOT the track's format" only where RateCue says `differs`. With a RateCue up to 0.11.0 it compares the two formats, as before.
+- **Checked:** the helper's 642 tests, two of them new. With each of eight rules taken out in a copy, a test fails. The tests of the apps for Apple's devices read the new examples as they are.
+- **Not seen yet:** a RateCue that gives the two. The apps' half is the PC's, with its rule and examples in [`Protocol/rules`](Protocol/rules), and the apps for Apple's devices take it from there.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

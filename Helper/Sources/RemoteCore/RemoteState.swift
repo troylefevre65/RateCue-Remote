@@ -52,6 +52,10 @@ public struct RemoteState: Equatable, Sendable {
         public var rateHz: Int
         public var bitDepth: Int?
         public var switching: Bool
+        /// Whether it is as the track wants it, by RateCue's word, and RateCue's sentence for it.
+        /// Nothing here works that out: the two formats can differ with nothing wrong.
+        public var match: String?
+        public var matchText: String?
     }
 
     public var at: Date
@@ -122,6 +126,8 @@ public struct RemoteState: Equatable, Sendable {
         if let device {
             var fields: [String: Any] = ["rateHz": device.rateHz, "switching": device.switching]
             if let bitDepth = device.bitDepth { fields["bitDepth"] = bitDepth }
+            if let match = device.match { fields["match"] = match }
+            if let matchText = device.matchText { fields["matchText"] = matchText }
             state["device"] = fields
         }
         return state
@@ -175,7 +181,10 @@ public enum StateBuilder {
                 confirmed: rateCue.confirmed, certainty: rateCue.certainty
             )
             if let rateHz = rateCue.deviceRateHz {
-                device = RemoteState.Device(rateHz: rateHz, bitDepth: rateCue.deviceBitDepth, switching: rateCue.switchesDevice)
+                device = RemoteState.Device(
+                    rateHz: rateHz, bitDepth: rateCue.deviceBitDepth, switching: rateCue.switchesDevice,
+                    match: rateCue.deviceMatch, matchText: rateCue.deviceMatchText
+                )
             }
             if track != nil { musicState.soundCheckLevel = rateCue.soundCheckLevel }
             if rateCue.switchesDevice, !rateCue.otherRateSwitchers.isEmpty { notices.append("otherRateSwitcher") }
