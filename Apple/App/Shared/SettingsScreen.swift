@@ -41,12 +41,12 @@ struct SettingsScreen: View {
         List {
             // Which app this is, is what is asked first when something is amiss, and what tells an update that was installed from
             // one that was not.
-            Section("This remote") {
+            part("This remote") {
                 Fact("App's version", About.version)
                 Fact("App's commit", About.commit)
                 Fact("Protocol", String(Wire.version))
             }
-            Section("The connection") {
+            part("The connection") {
                 Text(controller.pairing == nil ? "This remote is not paired" : Says.link(controller.link, helper: controller.pairing?.helper)).foregroundColor(Look.text)
                 Button(controller.pairing == nil ? "Pair with the helper" : "Pair with another helper") { pairing = true }.foregroundColor(Look.accent)
                 if controller.pairing != nil {
@@ -59,7 +59,7 @@ struct SettingsScreen: View {
                         }
                 }
             }
-            Section("Options") {
+            part("Options") {
                 #if os(tvOS)
                 // The system's picker opens a page of its own there, and there is no room for one here. A click changes it.
                 Button { options.light.toggle() } label: {
@@ -86,18 +86,18 @@ struct SettingsScreen: View {
                 Way("When the device and the track do not match", $options.deviceDiffers)
                 Way("When RateCue means them not to match", $options.deviceOnPurpose)
             } header: {
-                Text("Notice on Now Playing")
+                name("Notice on Now Playing")
             } footer: {
                 Text(Self.ofTheNotice).foregroundColor(Look.dim)
             }
-            Section("The helper") { helper }
+            part("The helper") { helper }
             updates
-            Section("Music") { music }
-            Section("RateCue") { rateCue }
+            part("Music") { music }
+            part("RateCue") { rateCue }
             if let state = lines {
                 let noted = state.notices.compactMap { Says.notice($0, state) }
                 if !noted.isEmpty {
-                    Section("What the helper notes") {
+                    part("What the helper notes") {
                         ForEach(noted, id: \.self) { note in
                             let lost = controller.state == nil
                             Line { Words(note, instead: lost ? (note == noted.first ? Self.unknown : Self.none) : nil).foregroundColor(lost ? Look.text : Look.warning) }
@@ -119,6 +119,17 @@ struct SettingsScreen: View {
         }
         .onChange(of: controller.state) { if let state = $0 { last = state } }
         .onDisappear { controller.settings(shown: false) }
+    }
+
+    private func part<Lines: View>(_ words: String, @ViewBuilder _ lines: () -> Lines) -> some View { Section { lines() } header: { name(words) } }
+
+    /// What a part of the page is called. The system's own color for that is too faint on a TV.
+    private func name(_ words: String) -> Text {
+        #if os(tvOS)
+        Text(words).foregroundColor(Look.dim)
+        #else
+        Text(words)
+        #endif
     }
 
     /// What there are lines for.
@@ -149,7 +160,7 @@ struct SettingsScreen: View {
         // A helper built before the check has no such lines, and no row that looks now.
         if controller.pairing != nil, controller.link.isConnected || lines != nil, !controller.releasesUnknown {
             let waits = controller.releasesAsking || !controller.link.isConnected
-            Section("Updates") {
+            part("Updates") {
                 if let releases = controller.releases {
                     Fact("Helper", Says.helperRelease(releases))
                     if let looked = Stamp.millis(releases.lookedAt) {
