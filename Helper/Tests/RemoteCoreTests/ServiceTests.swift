@@ -99,6 +99,69 @@ import Testing
         }
     }
 
+    /// How loud the track was mastered, which no level of Music's changes.
+    @Test func howTheTrackWasMasteredIsRateCuesAndIsThereWithTheTrackAlone() throws {
+        let fields = #""certaintyLevel": "unknown", "soundCheckLevel": 32, "masterLoudness": -6, "masterLoudestPassage": -2.5, "masterTruePeak": 0.84375"#
+        let status = try Self.rateCue(fields)
+        #expect(status.master == RateCueStatus.Master(loudness: -6, loudestPassage: -2.5, truePeak: 0.84375))
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100)
+        let loud = StateBuilder.make(music: .success(playing), rateCue: status, now: Self.now)
+        #expect(loud.master == status.master)
+        // Beside `music`, since it is the track's own and nothing that Music does. As Music has it, not rounded.
+        let sent = try #require(loud.json["master"] as? [String: Any])
+        #expect(sent.count == 3)
+        #expect(sent["loudness"] as? Double == -6)
+        #expect(sent["loudestPassage"] as? Double == -2.5)
+        #expect(sent["truePeak"] as? Double == 0.84375)
+        // It is no notice: most tracks of a station have it, the good ones too.
+        #expect(loud.notices.isEmpty)
+        // An older RateCue gives none, and without RateCue, without a track or without Music there is none.
+        for without in [
+            StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(#""certaintyLevel": "unknown", "soundCheckLevel": 32"#), now: Self.now),
+            StateBuilder.make(music: .success(playing), rateCue: nil, now: Self.now),
+            StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100)), rateCue: status, now: Self.now),
+            StateBuilder.make(music: .failure(.timedOut), rateCue: status, now: Self.now)
+        ] {
+            #expect(without.master == nil)
+            #expect(without.json["master"] == nil)
+        }
+    }
+
+    /// RateCue leaves out what Music's log did not give, and so does the state.
+    @Test func aNumberOfTheMasterThatRateCueLeavesOutIsLeftOutHere() throws {
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100)
+        func sent(_ fields: String) throws -> [String: Any]? {
+            StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(#""certaintyLevel": "unknown", "# + fields), now: Self.now).json["master"] as? [String: Any]
+        }
+        let alone = try #require(try sent(#""masterLoudness": -16.25"#))
+        #expect(alone.count == 1)
+        #expect(alone["loudness"] as? Double == -16.25)
+        let withThePeak = try #require(try sent(#""masterLoudness": -16.25, "masterTruePeak": -1.125"#))
+        #expect(Set(withThePeak.keys) == ["loudness", "truePeak"])
+        let withThePassage = try #require(try sent(#""masterLoudness": -16.25, "masterLoudestPassage": -11.5"#))
+        #expect(Set(withThePassage.keys) == ["loudness", "loudestPassage"])
+        // The two are measured against the loudness of the whole track, and say nothing without it.
+        #expect(try sent(#""masterLoudestPassage": -11.5, "masterTruePeak": -1.125"#) == nil)
+    }
+
+    /// Music can give the next track the level of the last one, with nothing else to tell the two apart.
+    @Test func aChangeOfTheMasterAloneIsAChangeOfTheState() throws {
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100)
+        func state(_ fields: String) throws -> RemoteState {
+            StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(#""certaintyLevel": "unknown""# + fields), now: Self.now)
+        }
+        let loud = try state(#", "masterLoudness": -6, "masterLoudestPassage": -2.5, "masterTruePeak": 0.84375"#)
+        #expect(loud.looksTheSame(as: try state(#", "masterLoudness": -6.0, "masterLoudestPassage": -2.5, "masterTruePeak": 0.84375"#)))
+        for other in [
+            #", "masterLoudness": -6.25, "masterLoudestPassage": -2.5, "masterTruePeak": 0.84375"#,
+            #", "masterLoudness": -6, "masterLoudestPassage": -2.25, "masterTruePeak": 0.84375"#,
+            #", "masterLoudness": -6, "masterLoudestPassage": -2.5, "masterTruePeak": 0.8125"#,
+            ""
+        ] {
+            #expect(!loud.looksTheSame(as: try state(other)))
+        }
+    }
+
     /// Whether the DAC has the track's own format is RateCue's to say, in its own words.
     @Test(arguments: [
         ("matches", "Device matches the track format"),
