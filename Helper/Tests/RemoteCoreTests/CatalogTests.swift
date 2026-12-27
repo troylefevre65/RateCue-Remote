@@ -116,6 +116,15 @@ import Testing
         #expect(Titles.compare("Take Five", "Take Four") == .different)
     }
 
+    /// Music's lists end the name of a clean or an explicit track with a space and a picture.
+    @Test func aPictureInATextIsNoPartOfIt() {
+        #expect(Titles.compare("Take Five \u{FFFC}", "Take Five") == .normalized)
+        #expect(Titles.compare("\u{FFFC}Take Five \u{FFFC}\u{FFFC}", "Take Five") == .normalized)
+        #expect(Titles.compare("Take Five (Live) \u{FFFC}", "Take Five") == .different)
+        #expect(Titles.compare("\u{FFFC}", "Take Five") == .different)
+        #expect(Titles.followsTheWork("I. Allegro \u{FFFC}", in: "Sonata No. 1 in C Major: I. Allegro (Live)"))
+    }
+
     /// Titles of Apple's search, and what Apple's pages list for them under the name of the work.
     @Test func whatFollowsTheNameOfAWorkIsKnownInItsTitle() {
         let first = "Symphony No. 1 in C Major, Op. 21: II. Andante cantabile con moto"
@@ -169,6 +178,22 @@ import Testing
         #expect(!track.isShown(by: Self.new("Three to Get Ready", "5:24")))
         #expect(!track.isShown(by: Self.new("Take Five (Live)", "5:24")))
         #expect(!track.isShown(by: Self.new()))
+    }
+
+    /// The rows as Apple's own list of an album's tracks gave them for made-up ones on Dec 26, 2026.
+    @Test func aCleanOrAnExplicitTrackIsKnownWithThePictureAfterItsName() {
+        let track = TrackRow(title: "Take Five", duration: 324)
+        #expect(track.isShown(by: Self.new("popular", "popular", "Play", "Take Five \u{FFFC}", "5:24", "More")))
+        #expect(track.isShown(by: Self.old("Take Five \u{FFFC}", "7:00")))
+        #expect(!track.isShown(by: Self.new("Take Five (Live) \u{FFFC}", "5:24")))
+        #expect(!track.isShown(by: Self.new("Three to Get Ready \u{FFFC}", "5:24")))
+        #expect(!track.isShown(by: Self.new("\u{FFFC}", "5:24")))
+        // A track of a work needs its second mark with the picture too.
+        #expect(Self.movement.isShown(by: Self.new("II. Andante cantabile con moto \u{FFFC}", "8:08")))
+        #expect(!Self.movement.isShown(by: Self.new("II. Andante cantabile con moto \u{FFFC}", "7:45")))
+        // It stays the row it was found for, and is not taken for its twin.
+        #expect(!TrackRow(title: "Take Five", duration: 442).isShown(by: Self.last(for: track, "Take Five \u{FFFC}", "5:24")))
+        #expect(track.isShown(by: Self.last(for: track, "Take Five \u{FFFC}", "5:24", again: true)))
     }
 
     @Test func aTrackOfAWorkIsKnownByWhatFollowsTheWorksNameAndItsTime() {
@@ -261,6 +286,12 @@ import Testing
             == "a row with texts of 30, 4 characters has what follows the work's name and another time")
         #expect(Self.movement.account(of: [Self.new("Allegretto", "8:08"), Self.new()])
             == "a row with texts of 10, 4 characters has another name and the track's time; a row with no text has another name and no time to go by")
+        // A name that holds the whole title says how much more it has, which tells an unknown mark from another track.
+        #expect(TrackRow(title: "Take Five", duration: 324).account(of: [Self.new("Take Five (Live) \u{FFFC}", "5:24"), Self.new("Take Four", "5:24")])
+            == "a row with texts of 18, 4 characters has the title with 7 more and the track's time; a row with texts of 9, 4 characters has another name and the track's time")
+        let interlude = TrackRow(title: "Interlude", duration: 62), other = TrackRow(title: "Interlude", duration: 95)
+        #expect(other.account(of: [Self.last(for: interlude, "Interlude \u{FFFC}", "1:02")])
+            == "a row selected before with texts of 11, 4 characters has the title and another time, and was found for another track")
         let twin = TrackRow(title: "Symphony No. 2: II. Andante cantabile con moto", duration: 488)
         #expect(Self.movement.account(of: [Self.last(for: twin, "II. Andante cantabile con moto", "8:08")])
             == "a row selected before with texts of 30, 4 characters has what follows the work's name and the track's time, and was found for another track")
