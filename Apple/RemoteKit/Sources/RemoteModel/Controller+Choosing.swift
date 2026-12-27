@@ -297,8 +297,10 @@ extension Controller {
 
     /// A search of Apple Music that was sent again by itself has brought this. The list takes it when it is at its top, where the new
     /// lines come in. Whoever reads further down has nothing change under the eyes or the finger, and finds them on the way back up.
-    /// Where nothing had been found nothing can move, and what came is shown wherever the list is.
+    /// Where nothing had been found nothing can move, and what came is shown wherever the list is. It is there to bring more, and takes
+    /// nothing away: where it found nothing and there were lines, they stay.
     private func came(_ now: Finding) {
+        if now.brought == nil, finding(in: .catalog).brought != nil { return }
         guard takesLines || finding(in: .catalog).brought == nil else { return late = now }
         late = nil
         // By then something else may have been searched for.

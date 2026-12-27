@@ -528,6 +528,22 @@ import Testing
         }
     }
 
+    @Test func aSearchSentAgainTakesNothingAway() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished("The Clean One"))
+        remote.pass(3_000)
+        let told = remote.told
+        remote.answer("search", unfinished())
+        #expect(found == ["The Clean One"], "Apple's search gave nothing this time.")
+        #expect(controller.searchSaid == nil)
+        #expect(remote.told == told)
+        // There may still be more to come.
+        remote.pass(3_000)
+        remote.answer("search", finished("The Original", "The Clean One"))
+        #expect(found == ["The Original", "The Clean One"])
+    }
+
     @Test func aHandsetLockedWhileASearchIsSentAgainStillGetsWhatWasMissing() {
         begin()
         controller.submitted("made")

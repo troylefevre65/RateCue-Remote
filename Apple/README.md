@@ -113,7 +113,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the evening of Dec 26, 2026.
 
-- **The tests pass,** 705 of them, in a debug build and in a release build.
+- **The tests pass,** 706 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
