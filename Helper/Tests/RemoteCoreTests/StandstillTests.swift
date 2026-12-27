@@ -24,6 +24,7 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
 
         func aRemoteActs() { standstill.aRemoteActs() }
         func forget() { standstill.forget() }
+        func wentOn(clock: Double) { standstill.wentOn(at: clock) }
         func didNotGoOn(_ now: NowPlaying, clock: Double) { standstill.didNotGoOn(now, at: clock) }
     }
 
@@ -161,6 +162,31 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
         #expect(looks.standstill.told(at: 30) == nil)
         looks.didNotGoOn(music(.paused, 3, at: 40), clock: 40)
         #expect(looks.standstill.told(at: 40) == nil)
+    }
+
+    // MARK: The helper had it go on
+
+    @Test func thatMusicWentOnIsToldForTwentySeconds() {
+        looks.wentOn(clock: 100)
+        #expect(looks.told(.playing, 3, at: 1, clock: 101) == Standstill.wentOnWords)
+        #expect(looks.standstill.told(at: 101)?.over == true)
+        #expect(looks.told(.playing, 3, at: 19.9, clock: 119.9) == Standstill.wentOnWords)
+        #expect(looks.told(.playing, 3, at: 20, clock: 120) == nil)
+    }
+
+    /// Music may stand still at a later track within that time, and that is what counts then.
+    @Test func aMusicThatStandsStillAgainIsToldInstead() {
+        looks.wentOn(clock: 100)
+        looks.told(.playing, 3, at: 199, clock: 110)
+        looks.told(.paused, 4, clock: 111)
+        #expect(looks.told(.paused, 4, clock: 113) == Standstill.standsWords)
+        #expect(looks.standstill.told(at: 113)?.over == false)
+    }
+
+    @Test func aChoiceTakesItBack() {
+        looks.wentOn(clock: 100)
+        looks.forget()
+        #expect(looks.told(.playing, 3, at: 1, clock: 101) == nil)
     }
 }
 
