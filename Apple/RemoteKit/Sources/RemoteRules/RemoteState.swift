@@ -204,9 +204,27 @@ public struct RemoteState: Equatable, Sendable {
         }
     }
 
+    /// How the playing track was mastered, as Music's log has it and RateCue reads it there.
+    public struct Master: Equatable, Sendable {
+        /// How loud it is over its whole length, in LUFS: -6 for one of the loudest, -16 and less for one with room for its peaks.
+        public var loudness: Double
+        /// Its highest true peak, in decibels from full scale. That of a loud master stands above it at times. Nil where it is not known.
+        public var truePeak: Double?
+        /// How loud its loudest three seconds are, in LUFS. Nil where that is not known.
+        public var loudestPassage: Double?
+
+        public init(loudness: Double, truePeak: Double? = nil, loudestPassage: Double? = nil) {
+            self.loudness = loudness
+            self.truePeak = truePeak
+            self.loudestPassage = loudestPassage
+        }
+    }
+
     /// When the helper made this state, by the helper's clock.
     public var atMillis: Int?
     public var music: Music
+    /// Nil with no track, and from a helper or a RateCue that does not say, as RateCue up to 0.11.3.
+    public var master: Master?
     /// Nil when Music has no current track.
     public var track: Track?
     public var format: Format
@@ -220,11 +238,12 @@ public struct RemoteState: Equatable, Sendable {
     public var standstill: Standstill?
 
     public init(
-        atMillis: Int? = nil, music: Music, track: Track? = nil, format: Format = .none, next: Upcoming? = nil, device: Device? = nil,
-        notices: [String] = [], standstill: Standstill? = nil
+        atMillis: Int? = nil, music: Music, master: Master? = nil, track: Track? = nil, format: Format = .none, next: Upcoming? = nil,
+        device: Device? = nil, notices: [String] = [], standstill: Standstill? = nil
     ) {
         self.atMillis = atMillis
         self.music = music
+        self.master = master
         self.track = track
         self.format = format
         self.next = next
@@ -238,6 +257,9 @@ public struct RemoteState: Equatable, Sendable {
     /// What Music turns the playing track down or up to by itself, in percent. Nil where it leaves the track alone and where nobody
     /// says. Nil too while Music does not play: RateCue gives no format then, and this stands beside the format.
     public var turnedTo: Int? { music.player == .playing && music.soundCheckLevel != 100 ? music.soundCheckLevel : nil }
+
+    /// How the playing track was mastered. Nil while Music does not play, for the same reason.
+    public var mastered: Master? { music.player == .playing ? master : nil }
 }
 
 extension RemoteState {
@@ -256,6 +278,7 @@ extension RemoteState {
                 repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:)),
                 canOpen: music.flag("canOpen") ?? false
             ),
+            master: fields.part("master").flatMap(Master.init),
             track: fields.part("track").map(Track.init),
             format: fields.part("format").map(Format.init) ?? .none,
             next: fields.part("next").flatMap(Upcoming.init),
@@ -271,6 +294,14 @@ extension RemoteState.Standstill {
     init?(_ fields: JSONObject) {
         guard let text = fields.text("text"), !text.isBlank else { return nil }
         self.init(text: text, over: fields.flag("over") ?? false)
+    }
+}
+
+extension RemoteState.Master {
+    /// Nil where the loudness is none that a track can have. The way it is measured counts nothing below -70 LUFS.
+    init?(_ fields: JSONObject) {
+        guard let loudness = fields.number("loudness"), loudness > -70, loudness < 0 else { return nil }
+        self.init(loudness: loudness, truePeak: fields.number("truePeak"), loudestPassage: fields.number("loudestPassage"))
     }
 }
 

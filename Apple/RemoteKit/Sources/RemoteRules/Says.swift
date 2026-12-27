@@ -75,10 +75,30 @@ public enum Says {
     /// What Music does to the level of the playing track by itself, which its volume does not show. Nil while it does nothing. It is no
     /// fault and no notice: with a station it is so for nearly every track, no setting of Music's is known that stops it, and the way
     /// around it is to play the album or a playlist. So the words name stations, and the app offers nothing to set.
+    ///
+    /// How the track was mastered comes before that, where it is known, since no player brings back what a loud master took. It is said of a
+    /// track that Music leaves alone too. What the level costs of the track's bits comes last.
     public static func level(_ state: RemoteState) -> String? {
-        state.turnedTo.map {
-            "Music turns this track \($0 < 100 ? "down" : "up") to \($0)% to even out its loudness. With Sound Check off, it does this with stations only."
+        let master = master(state)
+        guard let to = state.turnedTo else { return master }
+        let bits = Loudness.bits(state).map { ", so \($0.kept) of its \($0.of) bits reach the device" } ?? ""
+        let turns = "\(to < 100 ? "down" : "up") to \(to)%"
+        let what = master.map { "\($0) Music turns it \(turns)\(bits)." } ?? "Music turns this track \(turns) to even out its loudness\(bits)."
+        return what + " With Sound Check off, Music does this with stations only."
+    }
+
+    /// How the playing track was mastered. Without RateCue's two numbers only one of the loudest is known, and that by its level.
+    private static func master(_ state: RemoteState) -> String? {
+        let war = Loudness.war(state)
+        guard let master = state.mastered else {
+            return war.map { "Loudness war: mastered at about \u{2212}\($0) LUFS, with its peaks only about \($0) dB above its average." }
         }
+        let named = war != nil ? "Loudness war: mastered" : Loudness.praises(state) ? "Dynamic master: mastered" : "Mastered"
+        let peaks = Loudness.peaks(state).map { peaks in
+            let passage = peaks.overPassage.map { " and \(Loudness.written($0)) dB above its loudest passage" } ?? ""
+            return ", with its peaks \(war != nil ? "only " : "")\(Loudness.written(peaks.overAll)) dB above its average\(passage)"
+        }
+        return "\(named) at \(Loudness.written(Loudness.tenths(master.loudness))) LUFS\(peaks ?? "")."
     }
 
     /// True for a notice that is about Music's own volume, which the app offers to set to 100%.

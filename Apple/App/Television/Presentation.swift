@@ -194,7 +194,11 @@ private struct TelevisionAlone: View {
                         }
                     }
                     FormatPill(opened: .constant(true), voice: $voice, large: true)
-                    TelevisionPosition()
+                        // The room under it is there with every track, so that nothing moves when this comes, a moment after the names.
+                        .overlay(alignment: .bottomLeading) {
+                            ZStack { if let state = controller.state { CallOut(state: state, large: true).fixedSize() } }.alignmentGuide(.bottom) { $0[.top] - 10 }
+                        }
+                    TelevisionPosition().padding(.top, 36)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Under all of it, which stays where it is when a notice comes or goes.

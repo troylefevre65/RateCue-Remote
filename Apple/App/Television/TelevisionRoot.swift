@@ -146,7 +146,8 @@ struct TelevisionPlaying: View {
             }
             .frame(width: 700)
             .focusSection()
-            VStack(alignment: .leading, spacing: 30) {
+            // Closer together with a row more, so that the names need not get smaller.
+            VStack(alignment: .leading, spacing: accessories ? 24 : 30) {
                 LinkWords().font(.callout).lineLimit(3)
                 names
                 if let state = controller.state { format(state) }
@@ -158,6 +159,7 @@ struct TelevisionPlaying: View {
         }
         .frame(maxHeight: .infinity)
         .overlay(alignment: .top) { way }
+        .safeAreaInset(edge: .bottom, spacing: 16) { mastering }
     }
 
     /// The focus comes from the tabs to the nearest mark, which is the way back to the track's start. So it meets this first, which
@@ -183,16 +185,34 @@ struct TelevisionPlaying: View {
     }
 
     /// The format, and beside it the rest of what RateCue says. There is room for all of it here, so none of it is behind a
-    /// click.
+    /// click. What is called out has its line with every track: it is known a moment after one has begun, and the controls are to stay
+    /// where they are.
     private func format(_ state: RemoteState) -> some View {
-        HStack(alignment: .center, spacing: 28) {
-            FormatPill(opened: .constant(true), voice: $voice)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 28) {
+                FormatPill(opened: .constant(true), voice: $voice)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil, level: false), id: \.self) { Text(letters.holding($0)) }
+                }
                 .font(.caption).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
+            }
+            if track != nil {
+                Text(" ").font(.footnote).hidden().frame(maxWidth: .infinity)
+                    .overlay(alignment: .leading) { CallOut(state: state).lineLimit(1).minimumScaleFactor(0.6) }
+            }
         }
+    }
+
+    /// How the track was mastered and what Music does to its level, in whole sentences, at the foot of the page. There are two lines for it
+    /// with every track, for the same reason.
+    private var mastering: some View {
+        Text(" \n ").hidden().fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                if track != nil, let words = controller.state.flatMap(Says.level) { Text(letters.holding(words)).minimumScaleFactor(0.7) }
+            }
+            .font(.caption).foregroundColor(Look.dim)
+            .accessibilityHidden(true)
     }
 
     private var controls: some View {

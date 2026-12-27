@@ -20,6 +20,7 @@ struct NowPlayingScreen: View {
     var toPairing: () -> Void = {}
     @EnvironmentObject private var controller: Controller
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var letters
     /// The listener opened the list of what comes, which is then in the picture's place.
     @State private var upNext = false
     /// The star and Add to playlist are in the controls' place.
@@ -49,7 +50,7 @@ struct NowPlayingScreen: View {
     private struct Fit {
         let gap: CGFloat, names: CGFloat, controls: CGFloat
         var noticeOver = false
-        static let ample = Fit(gap: 12, names: 72, controls: 84)
+        static let ample = Fit(gap: 12, names: 60, controls: 84)
         static let low = Fit(gap: 8, names: 52, controls: 84)
         static let sideways = Fit(gap: 4, names: 52, controls: 64, noticeOver: true)
     }
@@ -222,10 +223,12 @@ struct NowPlayingScreen: View {
                     SettingMark(which: .repeats)
                 }
                 FormatRest(opened: $format)
+                if !format, !letters.isAccessibilitySize { CallOutLine(opened: $format) }
             }
             .place(.format)
             if fit.noticeOver { NoticeList(which: .track, questions: $questions, voice: $voice) }
             names.frame(minHeight: fit.names)
+            if letters.isAccessibilitySize, !format { CallOutLine(opened: $format) }
             NoticeList(which: fit.noticeOver ? .rest : .all, questions: $questions, voice: $voice)
             SaidLines(choice: !beside)
         }
@@ -347,6 +350,26 @@ private struct Movable<Content: View>: View {
         guard let to else { return }
         // The point that far down the page comes to the point that far down the room.
         withAnimation(.easeInOut(duration: 0.3)) { reader.scrollTo(PagePart.page, anchor: UnitPoint(x: 0.5, y: page.watch.share(to))) }
+    }
+}
+
+/// What is called out of the playing track, with the rest of what RateCue says behind a tap on it. It stands under the format, and has its
+/// room there with every track: what Music does to one is known a moment after it has begun, and the picture would get smaller then. In
+/// large letters it stands under the names, which come first, and has no room where there is nothing to call out.
+private struct CallOutLine: View {
+    @Binding var opened: Bool
+    @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
+
+    var body: some View {
+        if let state = controller.state, state.track != nil, Says.noFormat(state) == nil {
+            let said = CallOut(state: state).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { opened = true } }
+            if !letters.isAccessibilitySize {
+                Text(" ").font(.footnote).hidden().frame(maxWidth: .infinity).overlay { said.lineLimit(1).minimumScaleFactor(0.6) }
+            } else if Loudness.callOut(state) != nil {
+                said.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

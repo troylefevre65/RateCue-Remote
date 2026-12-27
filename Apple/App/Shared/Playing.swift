@@ -199,16 +199,35 @@ struct FormatRest: View {
         }
     }
 
-    /// `noticed` is true while what RateCue says of the device stands in plain view.
-    static func lines(_ state: RemoteState, noticed: Bool) -> [String] {
+    /// `noticed` is true while what RateCue says of the device stands in plain view, and `level` is false where what Music does to the
+    /// track's level stands in another place.
+    static func lines(_ state: RemoteState, noticed: Bool, level: Bool = true) -> [String] {
         if let why = Says.noFormat(state) { return [why] }
         let device = DeviceWatch.behindTheTap(state, noticed: noticed)
         // While Music does not play RateCue has no format, and that is said in place of its word for one it could not find.
         return [
-            Says.idleFormat(state) ?? state.format.certainty, Says.level(state), state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
+            Says.idleFormat(state) ?? state.format.certainty, level ? Says.level(state) : nil, state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
             device?.format.map { "Device: \($0)" }, device?.match
         ]
         .compactMap { $0?.isEmpty == false ? $0 : nil }
+    }
+}
+
+/// How the playing track was mastered, where that is to be called out, and how many of its bits get through where Music turns it down. A
+/// loud master and lost bits have the color of the arrow, and a dynamic master is good news and has that of the names. It is for the eyes
+/// alone. Whoever has the format read out has it in the words that belong to the format.
+struct CallOut: View {
+    let state: RemoteState
+    /// To be read across the room.
+    var large = false
+
+    var body: some View {
+        if Says.noFormat(state) == nil, let words = Loudness.callOut(state) {
+            Text(words)
+                .font((large ? Font.system(size: 34) : .footnote).weight(.semibold).monospacedDigit())
+                .foregroundColor(Loudness.praises(state) ? Look.text : Look.level)
+                .accessibilityHidden(true)
+        }
     }
 }
 

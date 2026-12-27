@@ -278,6 +278,30 @@ import Testing
         }
     }
 
+    /// A RateCue up to 0.11.3 does not say it, and a helper up to 0.3.17 does not pass it on.
+    @Test func howATrackWasMasteredIsReadAndSaidWhileItPlays() throws {
+        func read(_ fields: String, _ player: String = "playing") throws -> RemoteState {
+            let text = #"{"type":"state","music":{"player":"\#(player)"}\#(fields)}"#
+            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
+            return state
+        }
+        let all = #","master":{"loudness":-6,"truePeak":0.84375,"loudestPassage":-2.5}"#
+        #expect(try read(all).master == .init(loudness: -6, truePeak: 0.84375, loudestPassage: -2.5))
+        #expect(try read(all).mastered == read(all).master)
+        // It stands beside the format, and there is none of a track that does not play.
+        for player in ["paused", "stopped", "rewinding"] {
+            #expect(try read(all, player).master != nil, "\(player)")
+            #expect(try read(all, player).mastered == nil, "\(player)")
+        }
+        #expect(try read(#","master":{"loudness":-16.25}"#).master == .init(loudness: -16.25))
+        #expect(try read(#","master":{"loudness":-16.25,"truePeak":"high","loudestPassage":null}"#).master == .init(loudness: -16.25))
+        #expect(try read("").master == nil)
+        // Without a loudness that a track can have nothing is known of its master.
+        for none in ["{}", #"{"truePeak":0.5}"#, #"{"loudness":"-6"}"#, #"{"loudness":0}"#, #"{"loudness":3.5}"#, #"{"loudness":-70}"#, "-6", "null"] {
+            #expect(try read(#","master":\#(none)"#).master == nil, "\(none)")
+        }
+    }
+
     @Test func aMessageOfALaterVersionIsReadAsFarAsItIsUnderstood() throws {
         func state(_ text: String) throws -> RemoteState {
             guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }

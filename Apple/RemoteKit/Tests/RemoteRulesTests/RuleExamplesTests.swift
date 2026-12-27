@@ -125,6 +125,10 @@ import Testing
         ])
     }
 
+    @Test func howATrackWasMasteredAndWhatItCostsThatMusicTurnsItDown() throws {
+        try holds("loudness", ["callOut": { words(Loudness.callOut(try state($0))) }, "praises": { .flag(Loudness.praises(try state($0))) }])
+    }
+
     @Test func whatTheAppSaysOfTheMacAndOfWhatPlays() throws {
         try holds("says", saysOfTheMac.merging(saysOfUpNext) { $1 }.merging(saysOfRefusals) { $1 }.merging(saysOfLists) { $1 })
     }
