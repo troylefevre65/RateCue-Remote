@@ -699,7 +699,7 @@ The signed file built at `5273251`, which has it and calls itself 0.2.8, build 1
 
 The mark had the colour of its words at first, which is nearer to orange than to red in the dark look. Since 22:01, `40e8753`, it has the red that RateCue is to have, and it was looked at again on all three.
 
-**By TalkBack,** with Android 15 at 22:14 and the released App 0.2.8, the format is read with how sure it is, and then "Music turns this track down to 58% to even out its loudness. With Sound Check off, it does this with stations only.", before the next track's format and the device's. At 129 it says "up", and at 100 nothing of it. A double tap brought the same words onto the screen. **Not seen:** a level from a real RateCue, since none that gives it is released.
+**By TalkBack,** with Android 15 at 22:14 and the released App 0.2.8, the format is read with how sure it is, and then "Music turns this track down to 58% to even out its loudness. With Sound Check off, it does this with stations only.", before the next track's format and the device's. At 129 it says "up", and at 100 nothing of it. A double tap brought the same words onto the screen. **Not seen then:** a level from a real RateCue, since none that gave it was released. One was seen on the owner's tablet at 22:44, as below.
 
 **The covers of Up Next, by the names the helper is going to give,** from 21:48 to 22:01, at the stand-in, which names them so since the same commit:
 
@@ -713,6 +713,16 @@ The signed file built at `a4bff10`, which has all of this and calls itself 0.2.8
 **App 0.2.8 is released,** since 22:08 that evening, at the owner's word, from `main` at `fbcc346`, with the code of that file. It went onto the owner's tablet at 22:09:02 and onto the owner's phone at 22:09:22, at the owner's word, over the released 0.2.7, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the one before on the same three emulated devices, all at once, and passed the 19 checks from 22:09 to 22:12. The owner opened the app on the phone two minutes after the update. It was connected by the pairing it had, with the track, its cover, the format and the line of Up Next.
 
 **A cover in Up Next from the real helper, on the owner's phone,** at 22:19 that evening, at the owner's word, with helper 0.3.14 on the Hi-Fi Mac since 22:06. A station played, and behind a station's track Music lines up one. One tap from the PC opened the list. The picture of the screen taken one to two seconds later had that one line, with the cover of its album beside the title, the artist, the album and the length. The position and the format went on under it. The track that played had begun while the phone was asleep, so the line was new to the app, and most likely that tap had its cover asked for. The phone went to sleep by itself a minute later, and nothing else was touched. **Not seen:** a longer list there, as an album or a playlist has it, with covers that come one after the other and one that is put off. Nor a line of the library.
+
+**The level from the real RateCue, on the owner's tablet,** from 22:44 that evening, with App 0.2.8, helper 0.3.14 and RateCue 0.11.0, which had been released at 22:42 and was on the Hi-Fi Mac by then. The owner had opened the app. The screen was looked at through two changes of track, in 58 pictures, and nothing was touched. A station played:
+
+- **`↓65%` stood in violet after the green `44.1 kHz / 16-bit`,** in one line, to the track's end. With the next track it was `↓53%`, and with the one after that `↓67%`, after `44.1 kHz / 24-bit`.
+- **At the second change everything came at once,** the track, its format and its level, within half a second.
+- **At the first one the app said for some five seconds that Music was paused.** It had the button for play, the position at 0:00 and no level, in pictures at 22:47:42 and 22:47:44. At 22:47:46 it played, at six seconds, so the track had been playing all the while. The level of the new track had stood beside the old one's title for a moment before that.
+
+The app showed what it was told. The helper looks at Music once a second while Music plays, and every five seconds while it does not. Between two tracks of a station Music says for a moment that it is paused. A look that falls into that moment is the last one for five seconds, and every remote has a track that seems to stand still. It was found by reading the helper after these pictures, and was put to the sessions that have the helper on the common page. A tap on the button for play does no harm meanwhile: the app sends play, and Music plays already.
+
+**Not seen:** an arrow up from a real RateCue, the words after a tap on the format there, and the phone.
 
 ## The tests
 
