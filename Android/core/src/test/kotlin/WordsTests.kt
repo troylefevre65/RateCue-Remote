@@ -17,6 +17,13 @@ class WordsTests {
     }
 
     @Test
+    fun helpersThatGaveNoAnswerAreNamed() {
+        assertEquals("Hi-Fi Mac cannot be reached.", Says.away(listOf("Hi-Fi Mac")))
+        assertEquals("Hi-Fi Mac and Study cannot be reached.", Says.away(listOf("Study", "Hi-Fi Mac")))
+        assertEquals("Attic, Hi-Fi Mac and Study cannot be reached.", Says.away(listOf("Study", "Hi-Fi Mac", "Attic")))
+    }
+
+    @Test
     fun anAccentIsTheSameWrittenAsOneCharacterOrAsTwo() {
         assertEquals(plainWords("Caf\u00e9"), plainWords("Cafe\u0301"))
         assertEquals(plainWords("\u00c5sa"), plainWords("a\u030asa"))

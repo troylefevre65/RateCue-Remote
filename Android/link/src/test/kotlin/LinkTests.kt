@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import okhttp3.tls.HandshakeCertificates
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.DeviceMatch
@@ -58,6 +59,7 @@ import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -3173,7 +3175,7 @@ class LinkTests {
         val timer = SerialTimer()
         try {
             val came = ArrayBlockingQueue<PairingRound.Ended>(1)
-            val tried = places.map { it.copy(certificate = null, typed = typed) }
+            val tried = places.map { PairingRound.Place(it.copy(certificate = null, typed = typed)) }
             timer.run { PairingRound(tried, { to -> HelperLine({ to }, timer::run) }, timer, Proof.Code(typed.code), "Test remote") { came.put(it) }.start() }
             return came.poll(15, TimeUnit.SECONDS) ?: fail("The pairing never ended.")
         } finally {
@@ -3228,22 +3230,71 @@ class LinkTests {
         val pairing = second.openPairing()
         val ended = typed(pairing.digits, nobody(), endpoint(first), endpoint(second))
         assertIs<PairingAttempt.Result.Paired>(ended.result)
-        assertEquals(second.port, ended.to.port)
+        assertEquals(second.port, ended.with.at.port)
         assertEquals(second.fingerprint, ended.shown)
         assertEquals(emptyList(), first.handsets())
-        // What the named one answers is the end, and the next is not asked.
-        val again = typed(pairing.digits, endpoint(second), endpoint(first))
+        // What the named one answers is the end, whatever the others say.
+        val again = typed(pairing.digits, endpoint(second), endpoint(first), nobody())
         assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), again.result)
-        assertEquals(second.port, again.to.port)
+        assertEquals(second.port, again.with.at.port)
+        assertEquals(emptyList(), again.away)
     }
 
     @Test
-    fun whereTheNamedHelperIsNotAmongThemItIsSaidOfOneThatAnswered() {
+    fun aHelperThatGivesNoAnswerCostsNoTime() {
+        val helper = helper()
+        // As a Mac that sleeps: the connection is made, and nothing is said over it.
+        java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { sleeper ->
+            val silent = Endpoint("127.0.0.1", sleeper.localPort, null)
+            val pairing = helper.openPairing()
+            val before = System.nanoTime()
+            val ended = typed(pairing.digits, silent, silent, silent, endpoint(helper))
+            assertIs<PairingAttempt.Result.Paired>(ended.result)
+            assertTrue(System.nanoTime() - before < HelperLine.CONNECT_WITHIN * 1_000_000, "The three that do not answer were not waited for.")
+        }
+    }
+
+    @Test
+    fun aHelperThatWasFoundTwiceIsSentTheCodeOnce() {
+        val helper = helper()
+        repeat(8) {
+            val pairing = helper.openPairing()
+            assertIs<PairingAttempt.Result.Paired>(typed(pairing.digits, endpoint(helper), endpoint(helper), endpoint(helper)).result)
+        }
+        assertEquals(8, helper.handsets().size)
+        assertEquals(0, said.count { it == "A pairing was refused." }, "The code came a second time.")
+    }
+
+    @Test
+    fun whereTheNamedHelperIsNotAmongThemItIsSaidOfOneThatAnsweredAndWhichDidNot() {
         val another = helper()
+        val away = nobody()
         val digits = TypedCode("123456", Fingerprint.of(StandInHelper.newIdentity().certificate.encoded)).digits
-        assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(digits, endpoint(another), nobody()).result)
-        assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(digits, nobody(), endpoint(another)).result)
-        assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, nobody(), nobody()).result)
+        for (places in listOf(arrayOf(endpoint(another), away), arrayOf(away, endpoint(another)))) {
+            val ended = typed(digits, *places)
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), ended.result)
+            assertEquals(listOf(away.port), ended.away.map { it.at.port })
+        }
+        assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, away, nobody()).result)
+    }
+
+    @Test
+    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+        val identity = StandInHelper.newIdentity()
+        val digits = TypedCode("123456", Fingerprint.of(identity.certificate.encoded)).digits
+        val tls = HandshakeCertificates.Builder().heldCertificate(identity).build().sslContext().serverSocketFactory
+        tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { full ->
+            thread(isDaemon = true) {
+                full.accept().use {
+                    val asked = it.getInputStream().bufferedReader()
+                    while (!asked.readLine().isNullOrEmpty()) Unit
+                    it.getOutputStream().write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                }
+            }
+            val ended = typed(digits, endpoint(helper()), Endpoint("127.0.0.1", full.localPort, null))
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.REFUSED_THE_CONNECTION), ended.result)
+            assertEquals(full.localPort, ended.with.at.port)
+        }
     }
 
     @Test

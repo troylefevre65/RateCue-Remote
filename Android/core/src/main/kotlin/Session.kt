@@ -379,6 +379,8 @@ class PairingAttempt(
     private val proof: Proof,
     /** What the Mac's list of handsets calls this one. */
     private val name: String,
+    /** Called once the connection is made, before anything is sent over it. */
+    private val connected: () -> Unit = {},
     private val done: (Result) -> Unit,
 ) {
     sealed class Result {
@@ -396,10 +398,13 @@ class PairingAttempt(
     private var timeout: Timer.Pending? = null
 
     fun start() {
+        if (finished) return
         timeout = timer.after(Session.ANSWER_WITHIN) { end(Result.Failed("The helper did not answer.")) }
         line.open(object : Line.Events {
             override fun opened() {
-                if (!finished && !line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
+                if (finished) return
+                connected()
+                if (!line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
             }
 
             override fun text(message: String) {

@@ -1010,6 +1010,7 @@ class StandInHelper(
                 open.wrongTries += 1
                 if (!open.isOpen(now)) log("The pairing was ended by wrong tries.")
             }
+            log("A pairing was refused.")
             refuse(client, id, "unauthorized", "No pairing is open for this.")
             return
         }

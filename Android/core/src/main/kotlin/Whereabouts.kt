@@ -86,10 +86,10 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
             if (chosen == null) seen.singleOrNull() else seen.firstOrNull { it.name == chosen }
 
         /**
-         * The helpers that typed digits are tried with, one after the other. The code alone goes to
-         * the one that is [picked] and to no other. Digits that name the helper are tried with each
-         * there is, the picked one first: whoever has another certificate is sent nothing, so nobody
-         * needs to choose, and one chosen by mistake is no hindrance.
+         * The helpers that typed digits are tried with. The code alone goes to the one that is
+         * [picked] and to no other. Digits that name the helper are tried with all there are, and
+         * the picked one is always among them: whoever has another certificate is sent nothing, so
+         * nobody needs to choose, and one chosen by mistake is no hindrance.
          */
         fun tried(seen: List<Sighting>, chosen: String?, digits: TypedCode): List<Sighting> {
             val first = listOfNotNull(picked(seen, chosen))

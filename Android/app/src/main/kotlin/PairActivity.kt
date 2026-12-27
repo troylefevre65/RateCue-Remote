@@ -30,6 +30,7 @@ import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.PairingLink
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.Request
+import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Sighting
 import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.Whereabouts
@@ -91,8 +92,8 @@ class PairActivity : Activity(), Controller.Watcher {
     /** The helper the person tapped, by its name. Null until one is. */
     private var chosen: String? = null
 
-    /** A pairing that is under way, with what is needed to make something of its result. `found` is the helper it is with, where Bonjour found it and it is the only one tried. */
-    private class Making(val found: Sighting?, val called: String) {
+    /** A pairing that is under way, and what this remote is called in it. */
+    private class Making(val called: String) {
         lateinit var round: PairingRound
 
         /** Told what became of it: by the screen that is on show, which is another one once the device is turned. */
@@ -387,7 +388,7 @@ class PairActivity : Activity(), Controller.Watcher {
                 lacks(getString(R.string.pair_address_needed))
                 return
             }
-            pair(listOf(Endpoint(host, number, null, digits)), Proof.Code(digits.code), found = null)
+            pair(listOf(PairingRound.Place(Endpoint(host, number, null, digits))), Proof.Code(digits.code))
             return
         }
         val tried = Whereabouts.tried(shownHelpers, chosen, digits)
@@ -400,7 +401,7 @@ class PairActivity : Activity(), Controller.Watcher {
             )
             return
         }
-        pair(tried.map { Endpoint(it.host, it.port, null, digits) }, Proof.Code(digits.code), found = tried.singleOrNull())
+        pair(tried.map { PairingRound.Place(Endpoint(it.host, it.port, null, digits), it) }, Proof.Code(digits.code))
     }
 
     /** Says what the fields lack. */
@@ -411,13 +412,13 @@ class PairActivity : Activity(), Controller.Watcher {
 
     // MARK: The pairing itself
 
-    private fun pair(link: PairingLink) = pair(listOf(Endpoint(link.host, link.port, link.certificate)), Proof.Secret(link.secret), found = null)
+    private fun pair(link: PairingLink) = pair(listOf(PairingRound.Place(Endpoint(link.host, link.port, link.certificate))), Proof.Secret(link.secret))
 
-    private fun pair(places: List<Endpoint>, proof: Proof, found: Sighting?) {
+    private fun pair(places: List<PairingRound.Place>, proof: Proof) {
         abandon()
         say(null)
         val called = name.text.toString().trim().ifEmpty { Build.MODEL.orEmpty() }
-        val made = Making(found, called)
+        val made = Making(called)
         made.round = PairingRound(places, controller::pairingLine, controller.timer, proof, called) { made.came(it) }
         follow(made)
         made.round.start()
@@ -433,21 +434,29 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun came(made: Making, ended: PairingRound.Ended) {
         making = null
         when (val result = ended.result) {
-            is PairingAttempt.Result.Paired -> paired(made, result, ended.to, ended.shown)
+            is PairingAttempt.Result.Paired -> paired(made, result, ended.with, ended.shown)
             // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
             is PairingAttempt.Result.Refused -> {
-                val hint = if (ended.to.typed?.namesTheHelper == true) R.string.pair_refused_named else R.string.pair_refused_hint
+                val hint = if (ended.with.at.typed?.namesTheHelper == true) R.string.pair_refused_named else R.string.pair_refused_hint
                 goBack(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(hint)}" else result.message)
             }
-            is PairingAttempt.Result.Failed -> {
-                val why = result.why ?: HelperLine.CANNOT_BE_REACHED
-                // Where nothing more is known, the network is the first thing to look at.
-                goBack(if (why == HelperLine.CANNOT_BE_REACHED) "$why ${getString(R.string.pair_same_network)}" else why)
-            }
+            is PairingAttempt.Result.Failed -> goBack(
+                when (val why = result.why ?: HelperLine.CANNOT_BE_REACHED) {
+                    // Where nothing more is known, the network is the first thing to look at.
+                    HelperLine.CANNOT_BE_REACHED -> "$why ${getString(R.string.pair_same_network)}"
+                    HelperLine.NOT_THE_NAMED_HELPER -> {
+                        val away = ended.away.mapNotNull { it.found?.name }
+                        if (away.isEmpty()) why else "$why ${Says.away(away)}"
+                    }
+                    HelperLine.NOT_THE_PAIRED_HELPER -> getString(R.string.pair_not_the_shown)
+                    else -> why
+                },
+            )
         }
     }
 
-    private fun paired(made: Making, result: PairingAttempt.Result.Paired, to: Endpoint, shown: Fingerprint?) {
+    private fun paired(made: Making, result: PairingAttempt.Result.Paired, with: PairingRound.Place, shown: Fingerprint?) {
+        val to = with.at
         // The helper has taken the code, so it pairs nobody any more, whatever comes of this.
         code.text = null
         val certificate = to.certificate ?: shown.takeIf { to.typed?.namesTheHelper == true }
@@ -461,8 +470,8 @@ class PairActivity : Activity(), Controller.Watcher {
             goBack(getString(R.string.pair_no_certificate))
             return
         }
-        val found = made.found
-        if (found?.id != null && !found.id.equals(shown.id, ignoreCase = true)) {
+        val id = with.found?.id
+        if (id != null && !id.equals(shown.id, ignoreCase = true)) {
             goBack(getString(R.string.pair_not_the_found))
             return
         }

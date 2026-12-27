@@ -4,18 +4,22 @@ package org.ratecue.remote.link
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.Proof
+import org.ratecue.remote.core.Sighting
 import org.ratecue.remote.core.Timer
 
 /**
  * A pairing with the helper at one place. Where the typed digits say which helper is meant it may be
- * at any of several: they are connected to one after the other, until one has the certificate that
- * the digits name. That one is sent the code, and what comes of it is the end. The others are sent
- * nothing.
+ * at any of several. They are all connected to at once, so that one that sleeps costs no time, and
+ * each connection ends by itself where the certificate is not the one that the digits name.
+ *
+ * The first connection to be made is the only one that anything is sent over. The others are let go
+ * of then, so a helper that was found under two names is sent the code once. What comes of that one
+ * is the end.
  *
  * Everything here runs on the thread of `timer`, as a session does, and `done` is called there.
  */
 class PairingRound(
-    private val places: List<Endpoint>,
+    places: List<Place>,
     /** Makes a connection of its own to each of them. */
     private val lineTo: (Endpoint) -> HelperLine,
     private val timer: Timer,
@@ -24,42 +28,49 @@ class PairingRound(
     private val name: String,
     private val done: (Ended) -> Unit,
 ) {
-    /** What became of it, with which of the places, and the certificate that was taken there. */
-    class Ended(val result: PairingAttempt.Result, val to: Endpoint, val shown: Fingerprint?)
+    /** Where a helper may be, and what Bonjour said of it where it was found there. */
+    class Place(val at: Endpoint, val found: Sighting? = null)
 
-    private var at = 0
-    private var line: HelperLine? = null
-    private var attempt: PairingAttempt? = null
+    /** What became of it, with which of the places, and the certificate that was taken there. Where none was the helper that is meant, `away` are those that did not say what they are. */
+    class Ended(val result: PairingAttempt.Result, val with: Place, val shown: Fingerprint?, val away: List<Place>)
 
-    /** What the first of them came to that answered and is not the one. It says more than that another could not be reached. */
-    private var anotherAnswered: Ended? = null
+    private inner class Try(val place: Place) {
+        val line = lineTo(place.at)
+        val attempt = PairingAttempt(line, timer, proof, name, connected = { goOnWith(this) }) { came(this, it) }
 
-    fun start() {
-        val to = places[at]
-        val line = lineTo(to)
-        this.line = line
-        attempt = PairingAttempt(line, timer, proof, name) { came(it, to, line) }.also { it.start() }
+        /** Why no connection to it was made. */
+        var failed: PairingAttempt.Result.Failed? = null
+
+        fun letGo() {
+            attempt.cancel()
+            line.shutDown()
+        }
     }
 
-    /** Lets go of the connection, made or not. Nothing more is told. */
-    fun cancel() {
-        attempt?.cancel()
-        letGo()
+    private val tries = places.map(::Try)
+
+    fun start() = tries.forEach { it.attempt.start() }
+
+    /** Lets go of the connections, made or not. Nothing more is told. */
+    fun cancel() = tries.forEach(Try::letGo)
+
+    private fun goOnWith(one: Try) {
+        for (other in tries) if (other !== one) other.letGo()
     }
 
-    private fun came(result: PairingAttempt.Result, to: Endpoint, line: HelperLine) {
+    private fun came(one: Try, result: PairingAttempt.Result) {
         // The line forgets the certificate as it is let go of.
-        val ended = Ended(result, to, line.shown)
-        letGo()
-        if (result !is PairingAttempt.Result.Failed || ended.shown != null) return done(ended)
-        if (result.why == HelperLine.NOT_THE_NAMED_HELPER && anotherAnswered == null) anotherAnswered = ended
-        at += 1
-        if (at < places.size) start() else done(anotherAnswered ?: ended)
-    }
-
-    private fun letGo() {
-        attempt = null
-        line?.shutDown()
-        line = null
+        val shown = one.line.shown
+        one.letGo()
+        if (result !is PairingAttempt.Result.Failed || shown != null) {
+            goOnWith(one)
+            return done(Ended(result, one.place, shown, emptyList()))
+        }
+        one.failed = result
+        if (tries.any { it.failed == null }) return
+        // That another one answered says more than that one could not be reached.
+        val (others, away) = tries.partition { it.failed?.why == HelperLine.NOT_THE_NAMED_HELPER }
+        val told = others.firstOrNull() ?: one
+        done(Ended(told.failed ?: result, told.place, null, away.map { it.place }))
     }
 }

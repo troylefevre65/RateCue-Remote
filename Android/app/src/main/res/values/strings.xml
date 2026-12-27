@@ -160,6 +160,7 @@
     <string name="pair_refused_hint">The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac.</string>
     <!-- Of twelve digits, which named the helper that refused. So none of them is mistyped. -->
     <string name="pair_refused_named">These digits were used already, or are more than two minutes old. Start a new pairing at the Mac.</string>
+    <string name="pair_not_the_shown">What answered is not the Mac that shows this QR code. Nothing was sent to it.</string>
     <string name="pair_not_the_found">What answered is not the helper that was found on the network. Nothing was kept.</string>
     <string name="pair_no_certificate">The helper showed no certificate, so there is nothing to compare. Nothing was kept.</string>
     <string name="pair_helper_entry">%1$s, at %2$s</string>
