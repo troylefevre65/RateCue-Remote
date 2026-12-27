@@ -1689,6 +1689,8 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **Helper 0.3.14 has four things,** which came into `main` on the evening of Dec 26. A track that Music marks explicit can be [put next](#play-next). A search gives [the originals that Apple's search leaves out](#the-originals-a-search-leaves-out). Every line of Up Next has [its cover](#a-cover-for-every-line-of-up-next). And a remote is told [the level Music gives a track](#the-level-music-gives-a-track), where RateCue gives it, which it does from 0.11.0 on. It is build 582, `helper-0.3.14-078e3fa`, released at 10:05 PM that evening at the owner's word, from `main` at `078e3fa`. All 640 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.13. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** a track with such a mark put next by the helper, and a track of the library in Music's list.
 
+**Helper 0.3.15 has two things,** which came into `main` late that evening. A station's next track no longer [looks paused for five seconds](#a-change-of-track-that-looked-like-a-pause) on a remote. And a remote is told [whether the DAC has the track's own format](#whether-the-dac-has-the-tracks-own-format), where RateCue says it, which it does from 0.11.1 on. It is build 609, `helper-0.3.15-1ecd0c2`, released at 11:52 PM on Dec 26 at the owner's word, from `main` at `1ecd0c2`. All 660 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.14. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** either of the two.
+
 #### The helper for iPhone, iPad and Apple TV
 
 The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
@@ -1802,7 +1804,8 @@ Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, b
 - **Music is looked at every second for ten seconds after it last played,** so that whatever else it says in passing does not stand for five.
 - **`remotectl direct changes`** is new, for a trial. It looks at Music ten times a second near a change of track and prints what Music says of its state and the position, and when. It names no track and sends Music nothing.
 - **Checked:** the helper's 660 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
-- **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused.
+- **Two seconds are enough by RateCue's own record,** which the Hi-Fi Mac's session went through. In the 453 such pauses it has since Dec 4, Music said `playing` again 0.60 seconds after RateCue had paused it, in the middle of them all. In 99 of 100 it was 1.32 seconds at most, and the longest took 1.79.
+- **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused. Helper 0.3.15 is the first that waits.
 
 #### Whether the DAC has the track's own format
 
@@ -1812,7 +1815,7 @@ The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to 
 - **The helper passes both on,** as `device.match` and `device.matchText`. [The protocol](PROTOCOL.md#6-events) has them. No new notice comes with it: the apps that are out say of a notice they do not know that it needs a newer app.
 - **A trial with `remotectl` goes by RateCue's word too,** and says "NOT the track's format" only where RateCue says `differs`. With a RateCue up to 0.11.0 it compares the two formats, as before.
 - **Checked:** the helper's 642 tests, two of them new. With each of eight rules taken out in a copy, a test fails. The tests of the apps for Apple's devices read the new examples as they are.
-- **Not seen yet:** a RateCue that gives the two. The apps' half is the PC's, with its rule and examples in [`Protocol/rules`](Protocol/rules), and the apps for Apple's devices take it from there.
+- **Not seen when helper 0.3.15 was released with this:** a real RateCue that gives the two. RateCue 0.11.1 is the first that does. The apps' half is the PC's, with its rule and examples in [`Protocol/rules`](Protocol/rules), and the apps for Apple's devices take it from there.
 - **The Android app has it in its source since 23:18 that evening.** `device-watch.json` has 20 examples of the rule: what is said without a tap of a DAC that differs, and what stands behind the tap on the format. `format-words.json` has four of a format that no line is broken in.
 
 ### M7. First release
