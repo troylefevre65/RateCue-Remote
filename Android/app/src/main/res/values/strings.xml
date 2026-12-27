@@ -121,7 +121,7 @@
     <!-- Pairing -->
     <string name="pair_title">Pair with the helper</string>
     <!-- Named as RateCue's menu has them. The helper's own command is no word that Terminal knows, and INSTALL.md has it in full. -->
-    <string name="pair_step">On the Mac, choose RateCue Remote in RateCue\'s menu, then “Pair a Handset…”. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote.</string>
+    <string name="pair_step">On the Mac, choose RateCue Remote in RateCue\'s menu, then “Pair a Remote…”. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote.</string>
     <string name="pair_name_label">This remote is called</string>
     <string name="pair_scan">Scan the QR code</string>
     <string name="pair_or_type">Or type the code</string>
@@ -225,7 +225,7 @@
     <string name="pair_other">Pair with another helper</string>
     <string name="forget">Forget this helper</string>
     <string name="forget_title">Forget this helper?</string>
-    <string name="forget_text">This remote will no longer control %1$s. The Mac lists it until it is removed there: choose RateCue Remote in RateCue\'s menu, then “Remove Handset”.</string>
+    <string name="forget_text">This remote will no longer control %1$s. The Mac lists it until it is removed there: choose RateCue Remote in RateCue\'s menu, then “Remove a Remote”.</string>
     <string name="forget_do">Forget</string>
     <!-- The port the helper listens on unless its owner chose another. -->
     <string name="pair_port_usual" translatable="false">47826</string>

@@ -114,7 +114,7 @@ if [ -n "$setup" ]; then
 else
     printf 'To set it up, with somebody at the Mac for macOS to ask:  "%s" setup\n' "$helper"
 fi
-printf 'To pair a handset:    "%s" pair\n' "$helper"
+printf 'To pair a remote:     "%s" pair\n' "$helper"
 printf 'To see how it runs:   "%s" status\n' "$helper"
 printf 'Its log:              %s/helper.log\n' "$logs"
 printf '                      (what is printed before the helper can write there: %s/launch.log)\n' "$logs"

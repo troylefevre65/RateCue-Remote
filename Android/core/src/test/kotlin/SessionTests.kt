@@ -77,7 +77,7 @@ class SessionTests {
     fun aHandsetTheHelperDoesNotKnowIsToldSoAndDoesNotTryAgain() {
         session.start("an old token")
         line.events!!.opened()
-        line.events!!.text("""{"id":${line.last().whole("id")},"ok":false,"error":"unauthorized","message":"The helper does not know this handset."}""")
+        line.events!!.text("""{"id":${line.last().whole("id")},"ok":false,"error":"unauthorized","message":"The helper does not know this remote."}""")
         assertEquals(Link.Removed, session.link)
         timer.pass(60_000)
         assertEquals(1, line.opens)

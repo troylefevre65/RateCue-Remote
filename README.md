@@ -2,7 +2,7 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a handset you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
+RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a phone, a tablet or an Apple TV you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
 ## Getting it
 
@@ -31,11 +31,11 @@ RateCue Remote is one remote for all three: iTunes Remote's controls, a search o
 | --- | --- | --- | --- |
 | **Music** | Apple's player. It does all the playing. | The Hi-Fi Mac | Apple's |
 | **RateCue** | Reads the format Music plays and sets the DAC. The helper changes nothing of it. Its menu can show the helper and manage it. | The Hi-Fi Mac | Its own repository |
-| **The helper** | A small program beside Music and RateCue. It controls Music, searches, reads RateCue's status and serves the handsets. | The Hi-Fi Mac, in the account that runs Music | `Helper/` |
-| **`remotectl`** | A command-line client of the helper, for development and tests. It does everything a handset can. | Any Mac on the home network | `Helper/`, in the same Swift package |
+| **The helper** | A small program beside Music and RateCue. It controls Music, searches, reads RateCue's status and serves the remotes. | The Hi-Fi Mac, in the account that runs Music | `Helper/` |
+| **`remotectl`** | A command-line client of the helper, for development and tests. It does everything a remote can. | Any Mac on the home network | `Helper/`, in the same Swift package |
 | **The Android app** | The remote itself, a native app for an old phone kept as a dedicated remote. | An Android phone | `Android/` |
 | **The app for iPhone, iPad and Apple TV** | The same remote on Apple's own devices, over the same protocol. [It is being made](Apple/README.md) since Dec 25, 2026, and is not released. | iOS 15.2 or tvOS 15.2, or later | `Apple/` |
-| **The protocol** | The contract between the helper and any handset: discovery, pairing, requests and events. | | [PROTOCOL.md](PROTOCOL.md) and `Protocol/fixtures/` |
+| **The protocol** | The contract between the helper and any remote: discovery, pairing, requests and events. | | [PROTOCOL.md](PROTOCOL.md) and `Protocol/fixtures/` |
 | **The rules the apps share** | What an app does with the helper's messages, as examples that both apps' tests read. | | [`Protocol/rules/`](Protocol/rules/README.md) |
 
 Two Macs are involved. The **Hi-Fi Mac** is the Mac mini with the DAC, where the helper is installed for use. The **development Mac** is the MacBook Air, which has Music and RateCue and no DAC: the helper is written and first tested there.
@@ -46,7 +46,7 @@ Two Macs are involved. The **Hi-Fi Mac** is the Mac mini with the DAC, where the
 RateCue-Remote/
   README.md            this page
   SPECIFICATION.md     what the product must do, and what it must never do
-  PROTOCOL.md          the contract between the helper and a handset
+  PROTOCOL.md          the contract between the helper and a remote
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
   CLAUDE.md            for the sessions that work here: what is not asked of the owner
@@ -88,7 +88,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 ## Documents
 
 - [Specification](SPECIFICATION.md): what a listener can observe, the boundaries, and the acceptance criteria.
-- [Protocol](PROTOCOL.md): how a handset finds, pairs with and talks to the helper.
+- [Protocol](PROTOCOL.md): how a remote finds, pairs with and talks to the helper.
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
 

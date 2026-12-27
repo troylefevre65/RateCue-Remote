@@ -193,7 +193,7 @@ public struct HandsetList: Codable, Equatable, Sendable {
         guard handsets.count < Self.most else { return nil }
         let hash = Fingerprint.sha256(token)
         let cleaned = String(name.trimmingCharacters(in: .whitespacesAndNewlines).filter { !$0.isNewline }.prefix(60))
-        let handset = Handset(id: String(hash.prefix(8)), name: cleaned.isEmpty ? "A handset" : cleaned, tokenHash: hash, pairedAt: date)
+        let handset = Handset(id: String(hash.prefix(8)), name: cleaned.isEmpty ? "A remote" : cleaned, tokenHash: hash, pairedAt: date)
         handsets.append(handset)
         return handset
     }
@@ -256,7 +256,7 @@ public struct Gatekeeper: Sendable {
         window = open
         guard accepted else { return .failure(refusal) }
         guard let handset = handsets.add(name: name, token: token, at: date) else {
-            return .failure(RemoteError(.tooManyHandsets, "The helper has \(HandsetList.most) handsets paired already. Remove one at the Mac."))
+            return .failure(RemoteError(.tooManyHandsets, "The helper has \(HandsetList.most) remotes paired already. Remove one at the Mac."))
         }
         lastPaired = handset
         return .success(handset)

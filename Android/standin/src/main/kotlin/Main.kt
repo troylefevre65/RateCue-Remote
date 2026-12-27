@@ -37,14 +37,14 @@ Options:
   --announce        as --network, and tell the network of it by Bonjour, as the helper does of
                     itself, so that an app lists it among the helpers found. The system's own
                     dns-sd does the telling: a Mac has it, and so has Windows with Apple's Bonjour.
-  --home DIR        where the certificate and the list of handsets are kept. Default build/standin-home.
+  --home DIR        where the certificate and the list of remotes are kept. Default build/standin-home.
   --name NAME       the name the app is told at pairing. Default "Stand-in Mac".
   --commands FILE   also follow this file, and do each line added to it as a command.
   --no-window       do not open the pairing's QR code in the system's picture viewer.
 
 Commands, one a line:
   pair [HOST]       open a pairing: shows the QR code, the six-digit code and the check number
-  handsets          list the paired handsets
+  handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
@@ -55,13 +55,13 @@ Commands, one a line:
   shuffle on|off    set Music's own shuffle, as a person at the Mac would. Music says that it
                     is off while a station or an album of Apple Music is on
   repeat off|one|all  set Music's own repeat, as a person at the Mac would
-  repeat kept|taken  whether Music lets every repeat a handset sends go by
+  repeat kept|taken  whether Music lets every repeat a remote sends go by
   star on|off       mark the track that plays as a favorite, or take the mark off, as a person
                     at the Mac would
   star unsaid|said  whether Music says if a track is a favorite
-  star slow|quick   whether Music takes four and a half seconds to make a mark a handset asked
+  star slow|quick   whether Music takes four and a half seconds to make a mark a remote asked
                     for, after the helper has answered, as it did for a track of the catalog
-  adding refused|taken  whether Music will add a track to a playlist when a handset asks
+  adding refused|taken  whether Music will add a track to a playlist when a remote asks
   adding late       Music takes fourteen seconds to have a track from outside the library in
                     it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
@@ -69,9 +69,9 @@ Commands, one a line:
                     milliseconds, 250 unless told
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
   music strays|arrives  whether Music goes to another track than the one it is told to go straight to
-  music opens [N [M]]  a handset that asks for it has Music open after N seconds, and Music
+  music opens [N [M]]  a remote that asks for it has Music open after N seconds, and Music
                     answers M seconds after that: 1.5 and 0 unless told
-  music shut        macOS does not open Music when a handset asks for it, until music opens
+  music shut        macOS does not open Music when a remote asks for it, until music opens
   music mixed       Music plays sixty made-up tracks of the library, each of another album, as from
                     a long playlist that is shuffled
   music radio       the same sixty as if they were Apple Music's, as from a station: their covers are
@@ -111,15 +111,15 @@ Commands, one a line:
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
                     list a chosen track is gone to in one step, and a playlist goes on after it
-  passcode DIGITS   type the passcode a handset shows in the made-up Music, which then knows the helper
+  passcode DIGITS   type the passcode a remote shows in the made-up Music, which then knows the helper
   upnext late|prompt  whether Music's list is without a track for some 600 ms after it was put next
   autoplay on|off   whether Music goes on by itself after the last track, with an album it picked
   updates none|helper|app|both|off|down|limited  what the check for updates finds: no newer
                     helper and no app, a newer helper, a released app, or both. Or why it finds
                     nothing: turned off at the Mac, the place not answering, or asked too often
   updates app|both VERSION COMMIT  which app is released, as one whose page is there to be opened
-  commit WORD|none  the commit the helper says it was built from when a handset says hello, or
-                    none, for a helper whose build does not say. A handset that is connected
+  commit WORD|none  the commit the helper says it was built from when a remote says hello, or
+                    none, for a helper whose build does not say. A remote that is connected
                     keeps what it was told
   home given|all|off|refused|unregistered|down|empty  how Apple Music's Home is answered
                     by a helper that has it: the lines it plays, those and the ones it does not
@@ -141,7 +141,7 @@ Commands, one a line:
   slider on|off     whether a volume other than 100 may be asked for
   lag MILLISECONDS  how long after a command the changed state is sent
   state             say what the made-up Mac is doing
-  quit              tell the handsets the helper is stopping, and stop
+  quit              tell the remotes the helper is stopping, and stop
 """
 
 fun main(arguments: Array<String>) {
@@ -269,11 +269,11 @@ private class Console(
                 "pair" -> pair(argument)
                 "handsets" -> {
                     val list = helper.handsets()
-                    if (list.isEmpty()) println("No handset is paired.")
+                    if (list.isEmpty()) println("No remote is paired.")
                     for (one in list) println("${one.id}  ${one.name}  paired ${World.stamp(one.pairedAt)}")
                     println("${helper.connected()} connected.")
                 }
-                "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No handset has that identifier.")
+                "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No remote has that identifier.")
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
                 "volume" -> {
@@ -414,7 +414,7 @@ private class Console(
                 "commit" -> {
                     val word = argument ?: return say("commit takes the commit to say, or none.")
                     helper.commit = word.takeUnless { it == "none" }
-                    println(helper.commit?.let { "A handset that says hello is told that the helper is from the commit $it." } ?: "A handset that says hello is not told which commit the helper is from.")
+                    println(helper.commit?.let { "A remote that says hello is told that the helper is from the commit $it." } ?: "A remote that says hello is not told which commit the helper is from.")
                 }
                 "home" -> helper.home = when (argument) {
                     "given" -> StandInHelper.Home.Given
@@ -497,7 +497,7 @@ private class Console(
     private fun pair(host: String?) {
         val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
         val pairing = helper.openPairing()
-        println("A pairing is open for two minutes, for one handset.")
+        println("A pairing is open for two minutes, for one remote.")
         println("  Code:          ${pairing.code}")
         println("  Check number:  ${pairing.check}")
         if (to == null) {
@@ -590,7 +590,7 @@ private fun readHandsets(home: File): List<StandInHelper.Handset> {
             StandInHelper.Handset(word("id"), word("name"), word("tokenHash"), (one.getValue("pairedAt") as JsonPrimitive).longOrNull ?: 0L)
         }
     } catch (_: Exception) {
-        println("The kept list of handsets could not be read, so it starts empty.")
+        println("The kept list of remotes could not be read, so it starts empty.")
         emptyList()
     }
 }

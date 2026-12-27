@@ -46,7 +46,7 @@ The leave can be taken back afterwards, at the same switch. The app goes on work
 
 The app opens on "This remote is not paired".
 
-1. On the Mac, open the pairing. Where RateCue's menu there has a **RateCue Remote** row, it is in that row: **Pair a Handset…**. Otherwise run this in Terminal, in full, since the helper is not a command the Mac knows by a short name:
+1. On the Mac, open the pairing. Where RateCue's menu there has a **RateCue Remote** row, it is in that row: **Pair a Remote…**, or **Pair a Handset…** in an older RateCue. Otherwise run this in Terminal, in full, since the helper is not a command the Mac knows by a short name:
 
    ```sh
    "$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
@@ -110,7 +110,7 @@ Or download the file on a computer, and copy it into the phone's Downloads folde
 
 On the phone: Settings, Apps, RateCue Remote, **Uninstall**. That takes the app and its pairing off the phone.
 
-The Mac still lists the remote. Where RateCue's menu there has a **RateCue Remote** row, it lists the paired remotes, and **Remove Handset** removes one. In Terminal the same command as for pairing, with `handsets` in the place of `pair`, shows each with its identifier, and with `forget` and that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
+The Mac still lists the remote. Where RateCue's menu there has a **RateCue Remote** row, it lists the paired remotes, and **Remove a Remote** removes one, or **Remove Handset** in an older RateCue. In Terminal the same command as for pairing, with `handsets` in the place of `pair`, shows each with its identifier, and with `forget` and that identifier removes it, as [the helper's page](../INSTALL.md#5-pair-a-remote) has it.
 
 ## What the app is allowed
 
