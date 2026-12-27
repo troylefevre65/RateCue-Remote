@@ -6,10 +6,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.text.Editable
 import android.text.InputFilter
+import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextWatcher
 import android.text.style.ReplacementSpan
+import android.text.style.TtsSpan
 import android.util.AttributeSet
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import kotlin.math.roundToInt
 
@@ -30,6 +33,16 @@ class DigitsField(context: Context, attributes: AttributeSet?) : EditText(contex
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         fitting.into(widthSpec, listOf(WIDEST))
         super.onMeasure(widthSpec, heightSpec)
+    }
+
+    /** Twelve digits in a row are read out as one number, of billions. So each is given as a digit by itself. */
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        val digits = text.toString()
+        if (digits.isEmpty()) return
+        info.text = SpannableString(digits).apply {
+            for ((at, digit) in digits.withIndex()) setSpan(TtsSpan.DigitsBuilder(digit.toString()).build(), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     private object OnlyDigits : InputFilter {
