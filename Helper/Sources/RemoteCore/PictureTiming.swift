@@ -32,6 +32,9 @@ import Foundation
 /// the track has played, and not where it stands: one that was moved along, or paused and taken up
 /// again, has a position far from its start and has only just begun for Music.
 ///
+/// Since that night such a track has its album's cover from Apple, by the number that the album has
+/// in Apple's store, and Music is asked for its picture only where that gives none.
+///
 /// Nor is the picture asked for when the track is about to end. The question would reach Music
 /// with the next track begun.
 public enum PictureTiming {

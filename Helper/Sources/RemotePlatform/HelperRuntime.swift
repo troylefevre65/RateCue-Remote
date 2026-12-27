@@ -89,9 +89,9 @@ public final class HelperRuntime: RemoteBackend {
         /// are asked on one queue.
         public var playingPicture: (any PlayingPictureReading)?
         /// What reads the numbers the library's albums have in Apple's store, by the same service, for
-        /// the covers of the library's tracks in Up Next. Nil for a helper with no way to it, which
-        /// names no cover for them. It may be the same object as `upNext` too, although it is asked on
-        /// a queue of its own.
+        /// the covers of the library's tracks in Up Next, and of a playing one that streams from the
+        /// cloud library. Nil for a helper with no way to it, which names no cover for them. It may be
+        /// the same object as `upNext` too, although it is asked on a queue of its own.
         public var libraryNumbers: (any LibraryNumbering)?
         /// How long those numbers are good, unless the list has a track of the library that is not
         /// among them. All of them come in one answer, which is long for a large library.
@@ -364,6 +364,8 @@ public final class HelperRuntime: RemoteBackend {
     /// The numbers the library's albums have in Apple's store as Music last gave them, when it was
     /// asked for those, and the lines it was asked for them for.
     private var libraryNumbers: (value: LibraryNumbers, at: Double, askedFor: [UpNext.Line])?
+    /// How many tracks that Music did not list are remembered as asked for.
+    static let unlistedKept = 200
     /// The asking for them that is under way, and when Music was last asked.
     private var libraryAsking: LibraryAsking?
     private var libraryNumbersAskedAt: Double?
@@ -677,7 +679,7 @@ public final class HelperRuntime: RemoteBackend {
             }
         case let .artwork(ref, size):
             if let albumID = CoverName.albumID(inRef: ref) {
-                lineCover(size: size, id: id, reply, known: { $0.address(albumID: albumID) }, find: { try self.coverAddress(ofAlbum: albumID) })
+                lineCover(size: size, id: id, reply, known: { $0.address(albumID: albumID) }, find: { try self.searchQueue.sync { try self.askForCover(ofAlbum: albumID) } })
             } else if CoverName.isOfWords(ref) {
                 lineCover(size: size, id: id, reply, known: { $0.address(named: ref) }, find: { try self.coverAddress(ofLineNamed: ref) })
             } else {
@@ -959,7 +961,9 @@ public final class HelperRuntime: RemoteBackend {
         let isLeftAlone = libraryNumbersAskedAt.map { now - $0 < pause } ?? false
         guard !areGood, !isLeftAlone, libraryAsking == nil, !list.lines.isEmpty, let reader = parts.libraryNumbers else { return libraryNumbers?.value }
         libraryNumbersAskedAt = now
-        let asking = LibraryAsking(at: now, lines: list.lines)
+        // What Music did not list before is not asked for again on account of another list either.
+        let unlisted = libraryNumbers.map { known in known.askedFor.filter { !known.value.lists($0) } } ?? []
+        let asking = LibraryAsking(at: now, lines: list.lines + unlisted.suffix(Self.unlistedKept))
         libraryAsking = asking
         libraryQueue.async { asking.end(with: Result { try reader.libraryNumbers() }) }
         takeLibraryNumbers(within: parts.libraryNumbersWaitedFor)
@@ -1276,6 +1280,9 @@ public final class HelperRuntime: RemoteBackend {
     ///
     /// A command that waits in the queue has its turn before Music is asked for any picture.
     ///
+    /// A track of the cloud library has its album's cover from Apple, at once, where Music has given the
+    /// number the album has in Apple's store. The scripting is then not asked for its picture at all.
+    ///
     /// For a track of the catalog Music's scripting is not asked, since what it gives can be the
     /// picture of the track before. Such a track has its cover from Apple, and where that is not to
     /// be had, the picture Music's own Remote service gives, or none.
@@ -1334,6 +1341,21 @@ public final class HelperRuntime: RemoteBackend {
             let kept = self.musicsPicture(of: track)
             let before = kept.flatMap { Self.picture($0.data, of: size) }.map { ["mime": "image/jpeg", "data": $0.base64EncodedString()] }
             if let kept, let before, Clocks.continuous() - kept.at < self.parts.pictureGoodFor { return before }
+            // A track of the cloud library has its album's cover from Apple, by the album's number, and
+            // Music's scripting is not asked for its picture: that is the kind of track Music has
+            // stopped answering everybody over. Where that gives no cover, it is asked as before.
+            if fromTheCloud, !track.fromCatalog, !lookedFor, self.parts.covers != nil, self.parts.libraryNumbers != nil {
+                self.coverByItsNumber(of: track, size: size) { jpeg in
+                    if let jpeg {
+                        reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                    } else {
+                        self.musicQueue.async {
+                            self.picture(ref, size: size, id: id, reply, since: since, lastAt: lastAt, lookedFor: true)
+                        }
+                    }
+                }
+                return nil
+            }
             if let stopped = self.stoppedOver, stopped.databaseID == track.databaseID,
                Clocks.continuous() - stopped.at < self.parts.pictureNotAskedAgainFor {
                 if let before { return before }
@@ -1394,13 +1416,55 @@ public final class HelperRuntime: RemoteBackend {
                 guard Clocks.continuous() - since + wait <= self.parts.pictureKeptFor else {
                     throw self.noPicture(ref, "its track is \(whereItIs), and the request would have waited too long")
                 }
+                // By then Music may have given the album's number, so that is looked for once more.
+                let isStillLookedFor = lookedFor && !fromTheCloud
                 self.musicQueue.asyncAfter(deadline: .now() + wait) {
-                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position, lookedFor: lookedFor)
+                    self.picture(ref, size: size, id: id, reply, since: since, lastAt: position, lookedFor: isStillLookedFor)
                 }
                 return nil
             case .ending:
                 if let before { return before }
                 throw self.noPicture(ref, "its track is about to end")
+            }
+        }
+    }
+
+    /// The cover of a playing track of the cloud library, by the number its album has in Apple's store.
+    /// Music's own Remote service gives that number, and Apple's search service the address of the
+    /// album's cover: the number is all that goes there. It waits for the searches under way, and
+    /// behind no list's covers. `done` has nil where Music gave no number or was late with it, and
+    /// where Apple gave no cover. From any queue.
+    private func coverByItsNumber(of track: TrackInfo, size: Int, _ done: @escaping (Data?) -> Void) {
+        let end: (Data?, String) -> Void = { jpeg, said in
+            self.musicQueue.async {
+                // Once for each track and finding: a handset asks up to three times for a picture.
+                let line = "The cover of track-\(track.databaseID) \(said)."
+                if line != self.lastCoverByNumber { self.log(line) }
+                self.lastCoverByNumber = line
+            }
+            done(jpeg)
+        }
+        let asBefore = "Music is asked for its picture"
+        upNextQueue.async {
+            let line = LibraryNumbers.line(ofTheLibrary: track)
+            guard let albumID = self.numbersOfTheLibrary(for: UpNext(lines: [line]))?.albumID(of: line) else {
+                return end(nil, "has no number to ask Apple for it by. \(asBefore)")
+            }
+            let fetch: (String) -> Void = { address in
+                self.playingCoverQueue.async {
+                    do {
+                        end(try self.cover(at: address, side: size), "came from Apple, by the number of its album. Music was not asked for its picture")
+                    } catch {
+                        end(nil, "did not come from Apple's image host: \(Self.words(for: error)). \(asBefore)")
+                    }
+                }
+            }
+            let known = { self.underCoverLock { self.knownCovers.address(albumID: albumID) } }
+            if let address = known() { return fetch(address) }
+            self.searchQueue.async {
+                // One that waited behind another for the same track finds its answer here.
+                if let address = known() ?? (try? self.askForCover(ofAlbum: albumID)) { return fetch(address) }
+                end(nil, "was not named by Apple's search service, asked by the number of its album. \(asBefore)")
             }
         }
     }
@@ -1484,6 +1548,8 @@ public final class HelperRuntime: RemoteBackend {
 
     /// The last picture not given that the log has, by its track and the reason. On the Music queue.
     private var lastPictureNotGiven = ""
+    /// The last thing the log has about a cover looked for by its album's number. On the Music queue.
+    private var lastCoverByNumber = ""
 
     /// What a client is told when there is no picture to give, with `why` written to the log. On
     /// the Music queue.
@@ -2325,18 +2391,16 @@ public final class HelperRuntime: RemoteBackend {
 
     /// The address of an album's cover, asked of the search service by the album's number. One
     /// question has the other albums that are wanted as well, so that a playlist whose every track is
-    /// of another album takes one and not fifty. Nil for an album the service does not have. Not from
-    /// the search queue.
-    private func coverAddress(ofAlbum albumID: Int) throws -> String? {
+    /// of another album takes one and not fifty. Nil for an album the service does not have. On the
+    /// search queue.
+    private func askForCover(ofAlbum albumID: Int) throws -> String? {
         let together: [Int] = underCoverLock {
             guard !albumsNotFound.contains(albumID) else { return [] }
             return [albumID] + albumsWanted.reversed().filter { $0 != albumID }.prefix(Self.albumsAtOnce - 1)
         }
         guard !together.isEmpty else { return nil }
-        let albums = try searchQueue.sync {
-            try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
-            return try parts.catalog.albums(numbered: together)
-        }
+        try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
+        let albums = try parts.catalog.albums(numbered: together)
         rememberCovers(ofAlbums: albums)
         return underCoverLock {
             albumsWanted.removeAll { together.contains($0) }

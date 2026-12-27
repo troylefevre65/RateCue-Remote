@@ -75,6 +75,13 @@ public struct LibraryNumbers: Equatable, Sendable {
         entry(of: line).flatMap { $0 > 0 ? $0 : nil }
     }
 
+    /// The playing track, one of the library, as a line to look its album's number up by. Music's
+    /// scripting has other numbers for a track than the service that gave these, so the line is of a
+    /// database that has none, and is found by its words.
+    public static func line(ofTheLibrary track: TrackInfo) -> UpNext.Line {
+        UpNext.Line(title: track.title, artist: track.artist, album: track.album, duration: track.duration, origin: .library(database: 0, item: 0))
+    }
+
     /// What was listed for the line's track, by its number and else by its words. The number holds only
     /// with the title it was listed with: nothing says that Music counts its tracks the same way when
     /// it is opened again, and a wrong number would be a wrong cover.
