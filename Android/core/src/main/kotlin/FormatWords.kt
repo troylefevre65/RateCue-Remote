@@ -39,7 +39,7 @@ object FormatWords {
 
     fun device(device: RemoteState.Device): String = format(device.rateHz, device.bitDepth)
 
-    private val formats = Regex("[0-9.]+ kHz( / \\S+)?")
+    private val formats = Regex("[0-9.]+ kHz( / ($DOLBY_ATMOS|\\S+))?")
 
     /** The same words with each format in them held together, by spaces that no line is broken at. */
     fun unbroken(words: String): String = formats.replace(words) { it.value.replace(' ', '\u00A0') }

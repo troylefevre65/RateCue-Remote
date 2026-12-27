@@ -169,6 +169,7 @@ class ValueTests {
         )
         assertEquals("Next: ≈192${gap}kHz$gap/${gap}24-bit (queued)", FormatWords.unbroken("Next: ≈192 kHz / 24-bit (queued)"))
         assertEquals("Device is at 48${gap}kHz; track is 44.1${gap}kHz$gap/${gap}lossy", FormatWords.unbroken("Device is at 48 kHz; track is 44.1 kHz / lossy"))
+        assertEquals("track is 48${gap}kHz$gap/${gap}Dolby${gap}Atmos", FormatWords.unbroken("track is 48 kHz / Dolby Atmos"))
         assertEquals("Device matches the track format", FormatWords.unbroken("Device matches the track format"))
     }
 

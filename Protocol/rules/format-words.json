@@ -26,6 +26,7 @@
     {"of": "device", "given": {"state": {"music": {}, "device": {"rateHz": 44100}}}, "gives": "44.1 kHz"},
     {"of": "unbroken", "given": {"words": "Device is at 44.1 kHz / 16-bit; track is 96 kHz / 24-bit"}, "gives": "Device is at 44.1\u00a0kHz\u00a0/\u00a016-bit; track is 96\u00a0kHz\u00a0/\u00a024-bit"},
     {"of": "unbroken", "given": {"words": "Device is at 48 kHz; track is 44.1 kHz / lossy"}, "gives": "Device is at 48\u00a0kHz; track is 44.1\u00a0kHz\u00a0/\u00a0lossy"},
+    {"of": "unbroken", "given": {"words": "Device is at 44.1 kHz / 16-bit; track is 48 kHz / Dolby Atmos"}, "gives": "Device is at 44.1\u00a0kHz\u00a0/\u00a016-bit; track is 48\u00a0kHz\u00a0/\u00a0Dolby\u00a0Atmos"},
     {"of": "unbroken", "given": {"words": "Device matches the track format"}, "gives": "Device matches the track format"},
     {"of": "level", "given": {"state": {"music": {"player": "playing", "soundCheckLevel": 58}}}, "gives": "↓58%", "why": "It stands after the format, and the words for it are in says.json."},
     {"of": "level", "given": {"state": {"music": {"player": "playing", "soundCheckLevel": 129}}}, "gives": "↑129%"},
