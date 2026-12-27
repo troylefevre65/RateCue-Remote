@@ -757,7 +757,7 @@ The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of th
 
 **Not seen:** "Device matches the track format" from the real RateCue, since the format was not tapped open once the DAC matched. Nor a DAC at another rate than the track's, nor any of it on the phone.
 
-**How a DAC that differs is shown, as the listener chooses it,** from 00:44 to 01:20 that night, against the stand-in, on four emulated devices: a phone with Android 7.0, one with Android 17, a twin of the owner's tablet with Android 16, and a small tablet with Android 15 and TalkBack. The owner had asked for the choice at 00:22. The builds were of `5022ca1` and of the three commits after it:
+**How a DAC that differs is shown, as the listener chooses it,** from 00:44 to 01:32 that night, against the stand-in, on four emulated devices: a phone with Android 7.0, one with Android 17, a twin of the owner's tablet with Android 16, and a small tablet with Android 15 and TalkBack. A phone with Android 6.0 came to them at 01:24. The owner had asked for the choice at 00:22. The builds were of `5022ca1` and of the three commits after it:
 
 - **The notice that slides away** was not there three seconds after the track had begun, was there at six and a half, and slid out to the right at thirteen. The mark stayed, and the picture was at its full size again.
 - **Slid by a finger,** a quarter of its width and slowly, it came back, and at half the width it was gone. A tap put it away as well. It did not come again after a pause, and did when RateCue had other words. No slide skipped a track.
@@ -768,6 +768,7 @@ The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of th
 - **Read out by TalkBack:** each row with what it is about and what is chosen, the chosen way in the list as "checked", and the notice as it came, once.
 - **Five things were amiss, and are mended.** In large letters the mark took its room from every line of the format, which was cut to "48 kHz …" beside the library. Android 7.0 ended a line with "24-" and began the next with "bit". A line narrower than a format was broken inside a word, "44.1 kH" and "z", which App 0.2.9 does too. On the side the notice stood under the track's names, out of sight. And a double tap that put it away sent TalkBack to the picture, the first thing on the screen.
 - **The second script passed all of its 19 checks** on three of them, with the last of these builds.
+- **The signed file of App 0.3.0,** built at `f6e017a`, went over the released App 0.2.9 at 01:24 on three devices, with Android 6.0, 16 and 17. Each opened connected with the pairing it had, and all 19 checks passed on each by 01:27. Where the choice had never been made, Settings had the two ways an app begins with. Android 6.0 was looked at in its own largest letters too, which it takes up when it is started. Its letters have the hyphen that no line is broken at.
 
 **Not seen:** any of it on a real device, or with a real RateCue.
 

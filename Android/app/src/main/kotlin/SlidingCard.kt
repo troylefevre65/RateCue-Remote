@@ -14,9 +14,8 @@ import kotlin.math.abs
  * A card with a notice on it that the listener can put away: with a tap, or by sliding it out
  * sideways with a finger, as Android's own notices go. By itself it goes the same way.
  *
- * It lies in the page, under the track's names, and never over the picture or the position. A
- * sweep across the picture skips a track, so a slide that missed a card there would change what
- * plays.
+ * It lies in the page with the track's names, and never over the picture or the position. A sweep
+ * across the picture skips a track, so a slide that missed a card there would change what plays.
  *
  * A slide is one that has gone a third of the card's width, or a quick one. After any other the
  * card comes back.
@@ -130,7 +129,6 @@ class SlidingCard(context: Context, attributes: AttributeSet?) : LinearLayout(co
         }
         tracker?.recycle()
     }
-
 
     private companion object {
         /** How fast a finger goes that means it, in dp a second. */
