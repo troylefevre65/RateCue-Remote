@@ -3,6 +3,7 @@ package org.ratecue.remote.link
 
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
+import org.ratecue.remote.core.Edition
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -497,6 +498,50 @@ class LinkTests {
         val none = assertIs<Outcome.Refused>(remote.ask(Request.Artist(unknown)))
         assertEquals(listOf(Errors.BAD_REQUEST, "Apple Music has no such artist."), listOf(none.error.code, none.error.message))
         assertFalse(none.error.unknownRequest)
+    }
+
+    /**
+     * Apple's public search leaves out every explicit song and album, and has the clean edition
+     * where there is one. A helper that looks for the originals by themselves has them too.
+     */
+    @Test
+    fun theOriginalIsFoundWhereAppleMusicHasASongInTwoEditions() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun songs(text: String) = assertIs<Outcome.Done>(remote.ask(Request.Search(text, SearchScope.Catalog, SearchKind.Songs, 25))).reply
+
+        // The original is where the clean one was found, and the clean one is still there, at the end.
+        assertEquals(listOf(Edition.Explicit, Edition.Clean), remote.search("say it plain").map { it.edition })
+        assertEquals(listOf("Say It Plain", "Kettle Song", "No Manners", "Last Orders", "Kettle Song", "Say It Plain", "No Manners"), remote.search("plain spoken").map { it.title })
+        // A song that has no explicit words is marked in neither, and one that has no clean edition is found as well.
+        assertEquals(listOf(null, null), remote.search("kettle song").map { it.edition })
+        assertEquals(listOf(Edition.Explicit), remote.search("rude awakening").map { it.edition })
+        assertTrue(songs("rude awakening").originals)
+
+        // Two albums of one name are told apart by it, in a search and in the list of the artist's albums.
+        val albums = remote.search("plain spoken", kind = SearchKind.Albums)
+        assertEquals(listOf(Edition.Explicit to 4, Edition.Clean to 3), albums.map { it.edition to it.trackCount })
+        val artist = remote.search("tin lanterns", kind = SearchKind.Artists).single()
+        fun listed() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Artist(artist.item))).reply.artist).albums
+        // The artist has a single too, which is marked in neither.
+        assertEquals(listOf("Slow Tide - Single" to null, "Plain Spoken" to Edition.Explicit, "Plain Spoken" to Edition.Clean), listed().map { it.title to it.edition })
+        assertEquals(albums, listed().drop(1))
+        for (album in albums) {
+            val listing = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Album(album.item))).reply.album)
+            assertEquals(album.edition, listing.edition)
+            assertEquals(setOf(album.edition, null), listing.tracks.map { it.edition }.toSet())
+        }
+
+        // Where it could not look for them just then, it does not say so of the search. What is clean is still marked.
+        helper.findsOriginals = false
+        assertEquals(listOf(Edition.Clean), remote.search("say it plain").map { it.edition })
+        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+
+        // A helper up to 0.3.13 does not look for them, and says of nothing which edition it is.
+        helper.answerAs(StandInHelper.Built.Opens)
+        assertEquals(listOf("Say It Plain" to null), remote.search("say it plain").map { it.title to it.edition })
+        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+        assertEquals(listOf<Edition?>(null, null, null), listed().map { it.edition })
     }
 
     @Test

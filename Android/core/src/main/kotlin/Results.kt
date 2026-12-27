@@ -28,6 +28,21 @@ enum class PassedOver {
 }
 
 /**
+ * Which of two editions a song or an album of Apple Music's is, as Apple marks them: the original
+ * with explicit words in it, or the clean one that they were taken out of. The two have one name.
+ * Most of what Apple Music has is neither.
+ */
+enum class Edition(val wire: String) {
+    Explicit("explicit"),
+    Clean("clean");
+
+    companion object {
+        /** Null for a word this build does not know, and for none. */
+        fun of(word: String?): Edition? = entries.firstOrNull { it.wire == word }
+    }
+}
+
+/**
  * One line of a search's results, of an album's tracks, of the list of playlists, or of a list of
  * the library, as the helper gives it: what the screen shows, and the reference that is handed back
  * to open it or to play it.
@@ -57,6 +72,8 @@ data class Entry(
     val streamable: Boolean = true,
     /** Set for a track of the library or of a playlist that Music goes past when it plays the list. */
     val passedOver: PassedOver? = null,
+    /** Set for a song or an album of Apple Music's catalog that Apple marks as one of two editions. An older helper says it of none. */
+    val edition: Edition? = null,
     /**
      * The helper's name for the line's cover, which `artwork` gives by that name. A song and an
      * album of Apple Music's catalog have one, from a helper built since Dec 24, 2026, and an
@@ -125,6 +142,7 @@ data class Entry(
                 duration = fields.number("duration")?.takeIf { it > 0 },
                 streamable = fields.flag("streamable") ?: true,
                 passedOver = PassedOver.of(fields.text("passedOver")),
+                edition = Edition.of(fields.text("edition")),
                 artwork = coverName(fields),
                 takesTracks = kind == EntryKind.Playlist && fields.flag("takesTracks") == true,
                 item = ItemReference(item),
@@ -146,7 +164,14 @@ data class Entry(
  * An album as the helper lists it: its names, the reference that plays it from the top, and its
  * tracks in order. `artwork` is the helper's name for its cover, as a line has one.
  */
-data class AlbumListing(val title: String, val artist: String, val item: ItemReference, val tracks: List<Entry>, val artwork: String? = null) {
+data class AlbumListing(
+    val title: String,
+    val artist: String,
+    val item: ItemReference,
+    val tracks: List<Entry>,
+    val artwork: String? = null,
+    val edition: Edition? = null,
+) {
     /** True when the album has tracks on more than one disc, and a track's number alone does not place it. */
     val discs: Boolean get() = tracks.mapNotNull { it.discNumber }.distinct().size > 1
 
@@ -159,6 +184,7 @@ data class AlbumListing(val title: String, val artist: String, val item: ItemRef
                 item = ItemReference(item),
                 tracks = Entry.list(fields, "tracks").orEmpty(),
                 artwork = Entry.coverName(fields),
+                edition = Edition.of(fields.text("edition")),
             )
         }
     }

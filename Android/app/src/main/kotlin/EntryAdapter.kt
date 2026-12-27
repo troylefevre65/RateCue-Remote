@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
+import org.ratecue.remote.core.Edition
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.RemoteState
@@ -64,6 +65,9 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
     private var ofAlbumBy: String? = null
     private var discs = false
 
+    /** Which of two editions that album is, where it is one: its head says so, and a track says it only where it is another. */
+    private var edition: Edition? = null
+
     /** The longest number of the album's tracks. The place of the numbers is as wide as this one needs, so that the titles stand in one column. */
     private var longest = ""
     private var playing: RemoteState.Track? = null
@@ -72,25 +76,25 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
     private var pictured = false
 
     /**
-     * Shows these lines. `ofAlbumBy` is the album's artist when they are an album's tracks, and
-     * `discs` is true when that album has more than one disc. `playing` is the track Music has,
-     * which is marked where it is among the lines.
+     * Shows these lines. `ofAlbumBy` is the album's artist when they are an album's tracks,
+     * `discs` is true when that album has more than one disc, and `edition` is the album's.
+     * `playing` is the track Music has, which is marked where it is among the lines.
      */
-    fun show(entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String? = null, discs: Boolean = false) =
-        show(entries, entries, playing, ofAlbumBy, discs)
+    fun show(entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String? = null, discs: Boolean = false, edition: Edition? = null) =
+        show(entries, entries, playing, ofAlbumBy, discs, edition)
 
     /** Shows lines in groups, each under its heading. A group that has no lines is left out, heading and all. */
     fun show(groups: List<Pair<String, List<Entry>>>, playing: RemoteState.Track?) {
         val rows = groups.filter { it.second.isNotEmpty() }.flatMap { (heading, lines) -> listOf<Any>(heading) + lines }
-        show(rows, groups.flatMap { it.second }, playing, null, false)
+        show(rows, groups.flatMap { it.second }, playing, null, false, null)
     }
 
-    private fun show(rows: List<Any>, entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String?, discs: Boolean) {
+    private fun show(rows: List<Any>, entries: List<Entry>, playing: RemoteState.Track?, ofAlbumBy: String?, discs: Boolean, edition: Edition?) {
         // The state comes once a second while Music plays, and a list is not drawn again for the same lines.
         val mark = playing?.takeIf { now -> entries.any { it.isPlaying(now) } }
         val marked = this.playing?.takeIf { now -> this.entries.any { it.isPlaying(now) } }
         val sameMark = mark?.title == marked?.title && mark?.artist == marked?.artist && mark?.album == marked?.album
-        if ((rows === this.rows || rows == this.rows) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && sameMark) {
+        if ((rows === this.rows || rows == this.rows) && ofAlbumBy == this.ofAlbumBy && discs == this.discs && edition == this.edition && sameMark) {
             this.playing = playing
             return
         }
@@ -98,6 +102,7 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         this.entries = entries
         this.ofAlbumBy = ofAlbumBy
         this.discs = discs
+        this.edition = edition
         this.longest = if (ofAlbumBy == null) "" else entries.map(::number).maxByOrNull { it.length }.orEmpty()
         this.playing = playing
         this.pictured = covers != null && ofAlbumBy == null && entries.any { it.artwork != null }
@@ -150,12 +155,12 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         val under = when {
             why != null -> why
             past != null -> past
-            // On its own album a track's artist is said only where it is not the album's.
-            albumArtist != null -> entry.artist.takeIf { it.isNotBlank() && it != albumArtist }.orEmpty()
+            // On its own album a track's artist is said only where it is not the album's, and that it is the clean version only where the album's head does not say it.
+            albumArtist != null -> Says.whose(entry.artist.takeIf { it != albumArtist }.orEmpty(), entry.edition.takeIf { it != edition })
             else -> Says.under(entry)
         }
         val beside = Says.beside(entry)
-        row.name(title, under, beside)
+        row.name(EditionMark.named(context, title, entry.edition), under, beside)
         row.opens.visibility = if (entry.opens) View.VISIBLE else View.GONE
         // A song that can be played can be played now or next. The mark at its end offers both, and reaches the line's end.
         val offers = more != null && entry.canPlayNext
@@ -172,7 +177,8 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         row.opens.alpha = stands
 
         // Read out as one thing, and as the playing track where it is that.
-        val spoken = listOf(number, title, under, beside).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        val explicit = if (entry.edition == Edition.Explicit) Says.EXPLICIT else ""
+        val spoken = listOf(number, title, explicit, under, beside).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         view.contentDescription = if (now != null) context.getString(R.string.row_playing, spoken) else spoken
         return view
     }

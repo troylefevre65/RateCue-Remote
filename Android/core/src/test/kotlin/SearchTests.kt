@@ -220,9 +220,18 @@ class SearchTests {
 
     @Test
     fun whatIsSaidOfASearch() {
-        assertEquals("No songs were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs))
-        assertEquals("No albums were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums))
+        assertEquals("No songs were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs, originals = true))
+        assertEquals("No albums were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums, originals = true))
         assertEquals("No artists were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Artists))
+        // Where the explicit ones were not looked for, Apple Music may well have what was typed. An artist is found with them or without.
+        assertEquals(
+            "No songs were found in Apple Music for \"zzz\". Explicit songs are left out of this search. Look for the artist to find them.",
+            Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs),
+        )
+        assertEquals(
+            "No albums were found in Apple Music for \"zzz\". Explicit albums are left out of this search. Look for the artist to find them.",
+            Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums),
+        )
         assertEquals("No songs were found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs))
         // A helper that searched the library for artists and albums too found none of the three.
         assertEquals("Nothing was found in the library for \"zzz\".", Says.nothingFound("zzz", SearchScope.Library, SearchKind.Songs, everyKind = true))

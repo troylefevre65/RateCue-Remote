@@ -43,7 +43,7 @@ open class Names(line: View) {
     }
 
     /** Fills the three. Any but the title may be empty. */
-    fun name(title: String, under: String, beside: String) {
+    fun name(title: CharSequence, under: String, beside: String) {
         this.title.text = title
         this.under.text = under
         this.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE

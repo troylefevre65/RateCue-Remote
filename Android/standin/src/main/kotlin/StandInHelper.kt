@@ -170,6 +170,21 @@ class StandInHelper(
     @Volatile
     var knowsCovers = true
 
+    /**
+     * False to answer as a helper up to 0.3.13: a search of the catalog leaves out what is explicit,
+     * as Apple's public search does, and no line says which edition it is.
+     */
+    @Volatile
+    var knowsEditions = true
+
+    /**
+     * False while the helper cannot ask for the artists' lists, which have what Apple's public
+     * search leaves out, as with too many searches in a minute. A search is then without the
+     * originals, and its answer does not say that they were looked for.
+     */
+    @Volatile
+    var findsOriginals = true
+
     /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
     @Volatile
     var hostGivesCovers = true
@@ -334,8 +349,14 @@ class StandInHelper(
         /** Goes straight to a chosen track, and has a playlist go on after it. None was released with it either. */
         Straight("straight"),
 
-        /** Opens Music when a handset asks for it. None was released with it when this was written. */
+        /** 0.3.13, of Dec 26, 2026: opens Music when a handset asks for it. */
         Opens("opens"),
+
+        /**
+         * Finds the explicit songs that Apple's public search leaves out, and says of a song and of
+         * an album which edition it is. None was released with it when this was written.
+         */
+        Editions("editions"),
     }
 
     /** Answers from now on as that helper did. */
@@ -357,6 +378,9 @@ class StandInHelper(
         saysWhatGoesBy = built >= Built.GoesBy
         goesStraight = built >= Built.Straight
         opensMusic = built >= Built.Opens
+        knowsEditions = built >= Built.Editions
+        // It has none of the answers that the one before it kept.
+        ask { kept.clear() }
     }
 
     /** Where a helper that has Up Next takes it from. */
@@ -1485,7 +1509,8 @@ class StandInHelper(
             }
             return
         }
-        val key = "$kind|$limit|${text.lowercase()}"
+        val originals = knowsEditions && findsOriginals && kind != "artists"
+        val key = "$kind|$limit|$knowsEditions|$originals|${text.lowercase()}"
         val results = recent(key) ?: run {
             val refusal = admit()
             if (refusal != null) {
@@ -1495,8 +1520,8 @@ class StandInHelper(
             }
             val found = buildJsonArray {
                 when (kind) {
-                    "songs" -> for ((album, track) in Shelf.songs(text, limit)) add(line(album, track))
-                    "albums" -> for (album in Shelf.albums(text, limit)) add(line(album))
+                    "songs" -> for ((album, track) in Shelf.songs(text, limit, originals)) add(line(album, track))
+                    "albums" -> for (album in Shelf.albums(text, limit, originals)) add(line(album))
                     else -> for (artist in Shelf.artists(text, limit)) add(line(artist))
                 }
             }
@@ -1504,7 +1529,12 @@ class StandInHelper(
             log("Searched the catalog for $kind matching \"${text.take(40)}\": ${found.size} found. ${searched.size} of the $MOST_SEARCHES searches a minute are used.")
             found
         }
-        later(lag) { reply(client, id) { put("results", results) } }
+        later(lag) {
+            reply(client, id) {
+                put("results", results)
+                if (originals) put("originals", true)
+            }
+        }
     }
 
     /** An artist of the catalog's albums, as the helper has them from Apple's search service. An artist is listed and not played. */
@@ -1725,6 +1755,7 @@ class StandInHelper(
         put("discNumber", track.disc)
         put("duration", track.duration)
         if (!track.streamable) put("streamable", false)
+        track.edition?.takeIf { knowsEditions }?.let { put("edition", it) }
         // A track has its album's name for the cover, so that an album's screen asks for one picture.
         cover(album)?.let { put("artwork", it) }
         put("item", buildJsonObject {
@@ -1757,6 +1788,7 @@ class StandInHelper(
         put("title", album.title)
         put("artist", album.artist)
         put("trackCount", Shelf.counted(album))
+        album.edition?.takeIf { knowsEditions }?.let { put("edition", it) }
         cover(album)?.let { put("artwork", it) }
         put("item", reference(album))
     }
@@ -1842,6 +1874,7 @@ class StandInHelper(
     private fun listing(album: Shelf.Album) = buildJsonObject {
         put("title", album.title)
         put("artist", album.artist)
+        album.edition?.takeIf { knowsEditions }?.let { put("edition", it) }
         cover(album)?.let { put("artwork", it) }
         put("item", reference(album))
         put("tracks", buildJsonArray { for (track in album.tracks) add(line(album, track)) })

@@ -1537,7 +1537,8 @@ class Controller(private val context: Context) : Session.Listener {
                 } else {
                     val nothing = results.isEmpty() && foundAlbums.isNullOrEmpty() && foundArtists.isNullOrEmpty()
                     val everyKind = foundAlbums != null && foundArtists != null
-                    finding.found(asking, results, foundAlbums, foundArtists, if (nothing) Says.nothingFound(query.text, query.scope, query.kind, everyKind) else null)
+                    val words = if (nothing) Says.nothingFound(query.text, query.scope, query.kind, everyKind, outcome.reply.originals) else null
+                    finding.found(asking, results, foundAlbums, foundArtists, words)
                 }
             }
             is Outcome.Refused -> {
