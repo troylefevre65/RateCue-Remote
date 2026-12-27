@@ -8,7 +8,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | --- | --- |
 | `says.json` | What an app says in words, on the screen and to whoever has it read out, and the sentences that never change |
 | `format-words.json` | A format as RateCue writes it, a position and a length, as they are written and as they are read out |
-| `loudness.json` | What it costs a track that Music turns it down: the loudness war, and the bits that reach the device |
+| `loudness.json` | How a track was mastered, where that is to be called out, and how many of its bits reach the device |
 | `up-next-page.json` | The opened list of Up Next, what stands in its place, and a track's place in it |
 | `start-page.json` | The start page, and when it asks for the playlists |
 | `arrangement.json` | How the library and Now Playing share a window |
