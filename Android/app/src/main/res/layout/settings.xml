@@ -169,6 +169,44 @@
                     </RadioGroup>
                 </LinearLayout>
 
+                <!-- What Now Playing shows of a device that does not have the track's format: once for one that differs, and once for one that does so on purpose. -->
+                <LinearLayout
+                    android:id="@+id/ways"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="16dp"
+                        android:text="@string/ways_title"
+                        android:textColor="?attr/remoteTextDim"
+                        android:textSize="14sp" />
+
+                    <include
+                        android:id="@+id/way_differs"
+                        layout="@layout/row_way" />
+
+                    <include
+                        android:id="@+id/way_on_purpose"
+                        layout="@layout/row_way" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/ways_note"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="13sp" />
+
                 <Button
                     android:id="@+id/pair"
                     style="@style/Remote.Button"

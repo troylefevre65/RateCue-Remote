@@ -55,6 +55,8 @@
     <string name="format_dash">—</string>
     <string name="format_next">Next: %1$s</string>
     <string name="format_device">Device: %1$s</string>
+    <!-- What a tap does on the notice of a device that does not have the track's format. A screen reader says it after "Double-tap to". -->
+    <string name="device_put_away">put it away</string>
     <!-- How the format is spoken, as RateCue speaks it: its name, the format, the certainty. -->
     <string name="format_spoken">RateCue: %1$s</string>
     <!-- Neither is a pattern: each is shown as it is written. -->
@@ -210,6 +212,16 @@
     <string name="look">Look</string>
     <string name="look_dark">Dark</string>
     <string name="look_light">Light</string>
+    <!-- What is seen on Now Playing of a device that does not have the track's format, without a tap on the format. The apps for Apple's devices have the same words. -->
+    <string name="ways_title">Notice on Now Playing</string>
+    <string name="way_differs">When the device and the track do not match</string>
+    <string name="way_on_purpose">When RateCue means them not to match</string>
+    <string name="way_stays">Stays until they match</string>
+    <string name="way_passes">Slides away after a few seconds</string>
+    <string name="way_mark">Only a mark at the format</string>
+    <string name="way_nothing">Nothing</string>
+    <string name="way_choose">choose</string>
+    <string name="ways_note">The notice comes once it has been so for five seconds, and leaves a mark at the format. You can also slide it away with a finger. With RateCue\'s option for at least 24 bits, for example, the two are not meant to match. A tap on the format always shows RateCue\'s words.</string>
     <string name="pair_other">Pair with another helper</string>
     <string name="forget">Forget this helper</string>
     <string name="forget_title">Forget this helper?</string>

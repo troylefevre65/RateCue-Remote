@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ListView
 import android.widget.TextView
@@ -28,10 +30,15 @@ fun TextView.say(words: String, news: Boolean) {
     text = words
 }
 
+
 /** Says whether a line is among what is read out. One that only says again what the mark over it says is not. */
 fun View.readOut(isRead: Boolean) {
     importantForAccessibility = if (isRead) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO
 }
+
+/** Whether a screen reader has the touches, and reads out what is on the screen. */
+val Context.isReadOut: Boolean
+    get() = (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
 
 /** Has words read out for what the screen shows without any, such as that a list has opened. */
 fun View.tell(words: String) {
@@ -56,6 +63,19 @@ object Begins : View.AccessibilityDelegate() {
         super.onInitializeAccessibilityNodeInfo(host, info)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) info.setRequestInitialAccessibilityFocus(true)
     }
+}
+
+/**
+ * Gives `then` what is on a view that is about to go: a screen reader, which reads out where it
+ * comes to, and the focus of a device with keys. The reader would else go on from the first thing
+ * on the screen. True where one was on the view.
+ *
+ * Android's lint asks an app to leave a reader's place to the reader. Here that place is going.
+ */
+@SuppressLint("AccessibilityFocus")
+fun View.givesWay(then: View): Boolean {
+    if (isFocused) then.requestFocus()
+    return isAccessibilityFocused && then.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
 }
 
 /** Says that a view is a heading, by which a screen can be gone through. Android has headings since its version 9. */

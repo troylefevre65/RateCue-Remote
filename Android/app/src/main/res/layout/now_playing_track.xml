@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The track in words, the rest of what RateCue says of its format when that is asked for, and
-     the notices: each in the middle, under the picture and the position. The format itself is in
-     its small place under the position. layout-land has it here, under the words. -->
+<!-- The track in words, the rest of what RateCue says of its format when that is asked for, a
+     device that does not have that format, and the notices: each in the middle, under the picture
+     and the position. The format itself is in its small place under the position. layout-land has
+     it here, under the words, and what is said of the device over them. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
@@ -31,6 +32,8 @@
     <include layout="@layout/now_playing_up_next_under" />
 
     <include layout="@layout/now_playing_format_details" />
+
+    <include layout="@layout/now_playing_device" />
 
     <LinearLayout
         android:id="@+id/notices"

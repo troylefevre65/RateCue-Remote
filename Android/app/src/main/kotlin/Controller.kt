@@ -8,13 +8,16 @@ import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkRequest
+import android.os.Build
 import android.util.Base64
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import org.ratecue.remote.core.AlbumListing
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWatch
+import org.ratecue.remote.core.DeviceWays
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -596,6 +599,7 @@ class Controller(private val context: Context) : Session.Listener {
             running = false
             session.stop()
             finder.stop()
+            deviceWatch.left()
             try {
                 connectivity?.unregisterNetworkCallback(network)
             } catch (_: Exception) {
@@ -692,14 +696,48 @@ class Controller(private val context: Context) : Session.Listener {
         say(Says.MUSIC_NOT_OPENED_YET)
     }, changed = ::tell)
 
-    /** How long the device has not had the playing track's format, as RateCue says it. */
-    private val deviceWatch = DeviceWatch(timer) {
-        note { "device: it has differed for ${DeviceWatch.WAITS} ms, and that is said" }
+    /** What is seen of a device that does not have the playing track's format, and when. */
+    private val deviceWatch = DeviceWatch(timer, ways = { options.deviceWays }, lasts = ::noticeLasts) {
+        note { "device: now with " + (deviceShown?.let { if (it.notice == null) "the mark for ${it.mark.wire}" else "a notice, and the mark for ${it.mark.wire}" } ?: "nothing") }
         tell()
     }
 
-    /** What is said without a tap of a device that does not have the track's format, in RateCue's words. Null while there is nothing to say. */
-    val deviceNotice: String? get() = deviceWatch.notice
+    /** What is seen on Now Playing of a device that does not have the track's format, without a tap. Null while there is nothing. */
+    val deviceShown: DeviceWatch.Shown? get() = deviceWatch.shown
+
+    /** What the listener chose to see of such a device. What is so now is shown by a new choice at once. */
+    var deviceWays: DeviceWays
+        get() = options.deviceWays
+        set(value) {
+            if (value == options.deviceWays) return
+            options.deviceWays = value
+            note { "device: chosen are ${value.differs.wire} where it differs, and ${value.onPurpose.wire} where it does so on purpose" }
+            deviceWatch.chosen()
+            tell()
+        }
+
+    /** The screens that have Now Playing on show, each with whether the rest of what RateCue says of the format is open there. */
+    private val formatsSeen = HashMap<Any, Boolean>()
+
+    /** Now Playing is on show on this screen, with the rest of what RateCue says of the format open or not. With null it has gone from sight. */
+    fun formatSeen(by: Any, open: Boolean?) {
+        if (open == null) formatsSeen.remove(by) else formatsSeen[by] = open
+        deviceWatch.seen(onShow = formatsSeen.isNotEmpty(), open = formatsSeen.containsValue(true))
+    }
+
+    /** The listener put the notice of such a device away. */
+    fun putDeviceAway() {
+        note { "device: its notice was put away" }
+        deviceWatch.putAway()
+        tell()
+    }
+
+    /** How long a notice that goes by itself is on show. Since its version 10 Android has a setting for whoever needs longer to read one. */
+    private fun noticeLasts(): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return DeviceWatch.LASTS
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return DeviceWatch.LASTS
+        return manager.getRecommendedTimeoutMillis(DeviceWatch.LASTS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+    }
 
     /** Why there is no track to show, in words. Null where there is one, and with no state. */
     val noTrack: String? get() = state?.let { Says.noTrack(it, opens.sinceClosed) }

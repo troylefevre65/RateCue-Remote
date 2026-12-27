@@ -41,8 +41,18 @@ object FormatWords {
 
     private val formats = Regex("[0-9.]+ kHz( / ($DOLBY_ATMOS|\\S+))?")
 
-    /** The same words with each format in them held together, by spaces that no line is broken at. */
-    fun unbroken(words: String): String = formats.replace(words) { it.value.replace(' ', '\u00A0') }
+    /**
+     * The same words with each format in them held together, by spaces and a hyphen that no line
+     * is broken at. After an ordinary hyphen a line is broken as it is at a space, and "24-" stood
+     * at the end of one with its "bit" on the next.
+     */
+    fun unbroken(words: String): String = formats.replace(words) { it.value.replace(' ', '\u00A0').replace('-', '\u2011') }
+
+    /** The same for a line that has no room for the whole of one, which then goes on after its stroke and nowhere else. */
+    fun parted(words: String): String = unbroken(words).replace("/\u00A0", "/ ")
+
+    /** The words as they can stand, from the way that holds the most of a format together to the one that holds nothing. The first that has room is the one to take. */
+    fun ways(words: String): List<String> = listOf(unbroken(words), parted(words), words)
 
     /**
      * What stands after the format while Music turns the playing track down or up by itself:

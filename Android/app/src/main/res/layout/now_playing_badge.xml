@@ -3,21 +3,21 @@
 <!-- The format, as RateCue gives it, in a small place of its own. A tap shows the rest of what
      RateCue says of it. It is spoken as one thing, with its certainty, whether the rest is shown
      or not. It is not read out when it changes: with another track it does so more than once, and
-     the track's title is what is read then. What does not go into one line, as what Music turns
-     the track to with large letters or beside the library, goes into a second. -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+     the track's title is what is read then. A device that does not have the format has a mark
+     before it, and what Music turns the track to stands after it. What does not go into one line,
+     as with large letters or beside the library, goes on in the next, and none of it is cut. -->
+<org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/format"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_badge"
     android:breakStrategy="simple"
     android:clickable="true"
-    android:ellipsize="end"
     android:focusable="true"
     android:fontFamily="sans-serif-medium"
     android:gravity="center"
     android:hyphenationFrequency="none"
-    android:maxLines="2"
+
     android:minWidth="64dp"
     android:minHeight="48dp"
     android:paddingStart="14dp"

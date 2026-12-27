@@ -62,9 +62,9 @@ class RuleExamplesTests {
     private fun line(value: JsonElement): String = when (value) {
         is JsonObject -> value.entries.joinToString(", ", "{", "}") { "${JsonPrimitive(it.key)}: ${line(it.value)}" }
         is JsonArray -> value.joinToString(", ", "[", "]", transform = ::line)
-        // An accent that is a character of its own is written by its number, and so is a space that no line is broken at.
-        // As they are, they could not be told from an accent that is not, and from any other space.
-        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK || it == '\u00A0') "\\u%04x".format(it.code) else "$it" }.joinToString("")
+        // An accent that is a character of its own is written by its number, and so are a space and a hyphen that no line
+        // is broken at. As they are, they could not be told from an accent that is not, and from any other space and hyphen.
+        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK || it in "\u00A0\u2011") "\\u%04x".format(it.code) else "$it" }.joinToString("")
     }
 
     private fun words(text: String?): JsonElement = text?.let(::JsonPrimitive) ?: JsonNull
@@ -96,6 +96,7 @@ class RuleExamplesTests {
         "upNext" to { given -> words(FormatWords.upNext(given.state().next!!)) },
         "device" to { given -> words(FormatWords.device(given.state().device!!)) },
         "unbroken" to { given -> words(FormatWords.unbroken(given.text("words")!!)) },
+        "parted" to { given -> words(FormatWords.parted(given.text("words")!!)) },
         "level" to { given -> words(FormatWords.level(given.state())) },
         "spoken" to { given -> words(FormatWords.spoken(given.state().format)) },
         "time" to { given -> words(FormatWords.time(given.number("seconds")!!)) },
@@ -303,7 +304,25 @@ class RuleExamplesTests {
     @Test
     fun aDeviceThatDoesNotHaveTheTracksFormat() = holds(
         "device-watch", emptyMap(),
-        "notice" to { given -> words(DeviceWatch.notice(given.part("state")?.let(RemoteState::read), given.whole("since")!!.toLong())) },
+        "shown" to { given ->
+            val since = given.whole("since")!!.toLong()
+            DeviceWatch.shown(
+                given.part("state")?.let(RemoteState::read),
+                DeviceWays.read(given.part("ways")?.text("differs"), given.part("ways")?.text("onPurpose")),
+                since,
+                stood = given.whole("stood")?.toLong() ?: since,
+                up = given.whole("up")?.toLong(),
+                away = given.text("away"),
+                open = given.flag("open") ?: false,
+                lasts = given.whole("lasts")?.toLong() ?: DeviceWatch.LASTS,
+            )?.let { shown ->
+                buildJsonObject {
+                    put("mark", shown.mark.wire)
+                    shown.notice?.let { put("notice", it) }
+                }
+            } ?: JsonNull
+        },
+        "staysAway" to { given -> JsonPrimitive(DeviceWatch.staysAway(given.part("state")?.let(RemoteState::read), DeviceMatch.read(given.text("of"))!!)) },
         "behindTheTap" to { given ->
             DeviceWatch.behindTheTap(given.state(), given.flag("noticed")!!)?.let { said ->
                 buildJsonObject {
