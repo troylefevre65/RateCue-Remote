@@ -1735,7 +1735,7 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 - **Nothing else opens Music.** A play, a skip or a choice sent to a closed Music is refused as before. So a tap meant for a Music that has just quit does not bring it back.
 - **macOS opens it, behind what is in front and with no dialog.** Whatever goes wrong comes back to the helper as an error, and not as a window on a screen that nobody looks at.
 - **A remote is told in two steps:** that Music is open, by macOS's word, and later that Music answers. In between it can say that Music is starting.
-- **While Music is being opened it is looked for every second,** where a closed Music is looked for every five, for 20 seconds. Several taps, or several remotes, make one asking.
+- **While Music is being opened it is looked for every second,** where a closed Music is looked for every five, for 20 seconds. Several taps, or several remotes, make one asking. A Music that is gone again before it answered, because it fell as it started or was quit, can be asked for at once. The development Mac's session found, reading the change, that a second tap did nothing then.
 - **`remotectl open-music`** asks for it and waits until Music answers.
 
 **What was seen at the Hi-Fi Mac that day.** The helper's own code for it ran in a small program with no window.
@@ -1743,9 +1743,9 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 - **Another application in place of Music** was open after 0.2 seconds, by macOS's word, and its window came up second, behind the one in front.
 - **Music,** closed for 20 minutes, was open after 0.3 seconds, by macOS's word, and answered the released helper after 71. What it does to the application in front was not seen then.
 - **Music waited for Apple's keeper of its pictures.** That is a program of its own, `AMPArtworkAgent`. Music asks it for its pictures as it opens, and waits. The keeper went through its database twice before it answered, for 38 seconds and then for 29. Both programs' logs have it. That database has 3.85 GB on that Mac, and most likely a smaller one takes less.
-- **The keeper ends about ten minutes after its last use,** so a Music opened again sooner should not have to wait for it. That was not tried. The 66 seconds [of Dec 21](Trials/Hardening/README.md#a-music-that-took-a-minute-to-open) came after Music had been closed for a moment only, and macOS's log of that day is gone: whether they had the same cause is not known.
+- **The keeper ends about thirteen minutes after Music is closed,** and a Music opened again sooner does not wait for it. Closed and opened again three minutes later, by hand, Music answered the released helper's first question, which came 4 seconds after the opening. The 66 seconds [of Dec 21](Trials/Hardening/README.md#a-music-that-took-a-minute-to-open) came after Music had been closed for a moment only, and macOS's log of that day is gone: whether they had the same cause is not known.
 
-**Checked:** the helper's 553 tests, 21 of them new. With each of 19 rules taken out in a copy, a test fails.
+**Checked:** the helper's 554 tests, 22 of them new. With each of 24 rules taken out in a copy, a test fails. The development Mac's session tried the Apple apps against this code in simulators, with a made-up Music that answered after 4 seconds, after 71, was refused by macOS, and never came: the app said the right thing each time.
 
 **Not seen:** a remote that has a helper open the real Music, a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
 
