@@ -237,13 +237,13 @@ extension Controller {
         now.albums = results(albums)
         now.artists = results(artists)
         switch outcome {
-        case .done:
-            if let songs = results(outcome) {
+        case let .done(reply):
+            if let songs = reply.results {
                 now.lines = songs
                 now.query = query
                 let nothing = songs.isEmpty && now.albums?.isEmpty ?? true && now.artists?.isEmpty ?? true
                 let everyKind = now.albums != nil && now.artists != nil
-                now.says(nothing ? Says.nothingFound(query.text, query.scope, query.kind, everyKind: everyKind) : nil)
+                now.says(nothing ? Says.nothingFound(query.text, query.scope, query.kind, everyKind: everyKind, originals: reply.originals) : nil)
             } else {
                 watch.failed(asking)
                 now.says(Says.noList, failed: true)

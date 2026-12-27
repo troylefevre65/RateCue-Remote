@@ -312,6 +312,11 @@ public struct Reply: Equatable, Sendable {
     /// What a `search` found. An empty list is a search that found nothing, and nil a reply with no list.
     public var results: [Entry]? { Entry.list(fields, "results") }
 
+    /// True where a search of Apple Music for songs or for albums looked for the explicit ones as well, which
+    /// Apple's public search leaves out. An older helper does not look for them, and a newer one does not say so of a
+    /// search in which it could not.
+    public var originals: Bool { fields.flag("originals") == true }
+
     /// The listener's own playlists, in the reply to `playlists`.
     public var playlists: [Entry]? { Entry.list(fields, "playlists") }
 

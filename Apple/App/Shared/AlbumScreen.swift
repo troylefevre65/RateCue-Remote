@@ -37,6 +37,7 @@ struct AlbumScreen: View {
     private var waits: Bool { album?.asking == true && listing == nil }
     private var title: String { listing?.title ?? Says.named(entry) }
     private var artist: String { listing?.artist ?? entry.artist }
+    private var edition: Edition? { listing?.edition ?? entry.edition }
     /// Apple's search service gives the first 200 tracks of an album. What its line counted is then the truer number.
     private var count: Int? { [listing?.tracks.count, entry.trackCount].compactMap { $0 }.max() }
 
@@ -56,7 +57,7 @@ struct AlbumScreen: View {
             }
             .besideTheLines()
             if let listing {
-                let numbered = Numbered(by: artist, tracks: listing.tracks)
+                let numbered = Numbered(by: artist, edition: edition, tracks: listing.tracks)
                 ForEach(discs(listing), id: \.number) { disc in
                     if listing.discs { Heading(title: "Disc \(disc.number)").besideTheLines() }
                     ForEach(Array(disc.tracks.enumerated()), id: \.offset) { _, track in SongRow(entry: track, album: numbered) }.lines()
@@ -84,8 +85,11 @@ struct AlbumScreen: View {
             // An album of Apple Music's names its cover, from a helper that names covers.
             if let cover = listing?.artwork ?? entry.artwork { CoverView(name: cover, side: Measure.cover * 2.5) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(4).minimumScaleFactor(0.8)
-                if !artist.isEmpty { Text(artist).foregroundColor(Look.dim).lineLimit(2) }
+                Marked(explicit: edition == .explicit) {
+                    Text(title).font(.title2.bold()).foregroundColor(Look.text).lineLimit(4).minimumScaleFactor(0.8)
+                }
+                let whose = Says.whose(artist, edition)
+                if !whose.isEmpty { Text(whose).foregroundColor(Look.dim).lineLimit(2) }
                 if let count { Text(Says.tracks(count)).font(.footnote).foregroundColor(Look.dim) }
             }
             .accessibilityElement(children: .combine)

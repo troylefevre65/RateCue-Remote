@@ -21,6 +21,11 @@ public enum PassedOver: String, Sendable {
     case noFile
 }
 
+/// Which of two editions a song or an album of Apple Music's is, as Apple marks them: the original with explicit
+/// words in it, or the clean one that they were taken out of. The two have one name. Most of what Apple Music has
+/// is neither, and so is a word this build does not know.
+public enum Edition: String, Sendable { case explicit, clean }
+
 /// One line of a search's results, of an album's tracks, of the list of playlists, or of a list of
 /// the library, as the helper gives it: what the screen shows, and the reference that is handed back
 /// to open it or to play it.
@@ -49,6 +54,9 @@ public struct Entry: Hashable, Sendable {
     public var streamable: Bool
     /// Set for a track of the library or of a playlist that Music goes past when it plays the list.
     public var passedOver: PassedOver?
+    /// Set for a song or an album of Apple Music's catalog that Apple marks as one of two editions. An older helper
+    /// says it of none.
+    public var edition: Edition?
     /// The helper's name for the line's cover, which `artwork` gives by that name. A song and an album
     /// of Apple Music's catalog have one. It is handed back unchanged.
     public var artwork: String?
@@ -60,7 +68,8 @@ public struct Entry: Hashable, Sendable {
     public init(
         kind: EntryKind, title: String, artist: String = "", album: String? = nil, trackNumber: Int? = nil, discNumber: Int? = nil,
         trackCount: Int? = nil, albumCount: Int? = nil, year: Int? = nil, genre: String? = nil, duration: Double? = nil,
-        streamable: Bool = true, passedOver: PassedOver? = nil, artwork: String? = nil, takesTracks: Bool = false, item: ItemReference
+        streamable: Bool = true, passedOver: PassedOver? = nil, edition: Edition? = nil, artwork: String? = nil, takesTracks: Bool = false,
+        item: ItemReference
     ) {
         self.kind = kind
         self.title = title
@@ -75,6 +84,7 @@ public struct Entry: Hashable, Sendable {
         self.duration = duration
         self.streamable = streamable
         self.passedOver = passedOver
+        self.edition = edition
         self.artwork = artwork
         self.takesTracks = takesTracks
         self.item = item
@@ -125,6 +135,7 @@ extension Entry {
             duration: fields.number("duration").flatMap { $0 > 0 ? $0 : nil },
             streamable: fields.flag("streamable") ?? true,
             passedOver: fields.text("passedOver").flatMap(PassedOver.init(rawValue:)),
+            edition: fields.text("edition").flatMap(Edition.init(rawValue:)),
             artwork: Self.coverName(fields),
             takesTracks: kind == .playlist && fields.flag("takesTracks") == true,
             item: ItemReference(item)
@@ -144,13 +155,14 @@ extension Entry {
 }
 
 /// An album as the helper lists it: its names, the reference that plays it from the top, and its
-/// tracks in order. `artwork` is the helper's name for its cover, as a line has one.
+/// tracks in order. `artwork` is the helper's name for its cover, as a line has one, and so is `edition`.
 public struct AlbumListing: Equatable, Sendable {
     public var title: String
     public var artist: String
     public var item: ItemReference
     public var tracks: [Entry]
     public var artwork: String?
+    public var edition: Edition?
 
     /// True when the album has tracks on more than one disc, and a track's number alone does not place
     /// it.
@@ -163,6 +175,7 @@ public struct AlbumListing: Equatable, Sendable {
         self.item = ItemReference(item)
         tracks = Entry.list(fields, "tracks") ?? []
         artwork = Entry.coverName(fields)
+        edition = fields.text("edition").flatMap(Edition.init(rawValue:))
     }
 }
 

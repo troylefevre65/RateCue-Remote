@@ -25,37 +25,43 @@ struct EntryLine: View {
                 .font(.callout.monospacedDigit()).lineLimit(1).fixedSize().foregroundColor(Look.dim)
                 .frame(minWidth: album.discs ? 38 : 26, alignment: .trailing).standsBack(back)
             }
-            NamesAndEnd(title: Says.named(entry), under: under, end: Says.beside(entry), back: back, playing: playing)
+            NamesAndEnd(title: Says.named(entry), explicit: explicit, under: under, end: Says.beside(entry), back: back, playing: playing)
         }
         .lineRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), under, Says.besideSaid(entry)))
+        .accessibilityLabel(
+            (playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), explicit ? Says.explicit : nil, under, Says.besideSaid(entry))
+        )
     }
 
     private var number: String? { album.map { $0.number(entry) } }
 
+    private var explicit: Bool { entry.edition == .explicit }
+
     private var under: String {
         if let why = Says.unplayable(entry) ?? Says.goesPast(entry) { return why }
         guard let album else { return Says.under(entry) }
-        return entry.artist == album.by ? "" : entry.artist
+        return Says.whose(entry.artist == album.by ? "" : entry.artist, entry.edition == album.edition ? nil : entry.edition)
     }
 
     private var playing: Bool { entry.isPlaying(controller.state?.track) }
 }
 
 /// How the tracks of an album stand in its list: each with its number, and with its own artist only where that is another than the
-/// album's.
+/// album's. That a track is the clean version is said only where the album is not, since the album's head says it.
 struct Numbered {
     let by: String
+    let edition: Edition?
     /// True where the album has more than one disc and no headings for them. The disc's number is then before the track's.
     let discs: Bool
     /// As long as the longest number there is. Every line keeps that much room, so that the titles stand under one another, with large
     /// letters too.
     private(set) var room = ""
 
-    init(by: String, discs: Bool = false, tracks: [Entry]) {
+    init(by: String, edition: Edition? = nil, discs: Bool = false, tracks: [Entry]) {
         self.by = by
+        self.edition = edition
         self.discs = discs
         room = tracks.map { number($0).map { $0 == "-" ? "-" : "0" } }.max { $0.count < $1.count }.map { String($0) } ?? ""
     }
@@ -67,6 +73,7 @@ struct Numbered {
 /// the end goes under the names, which then have the width of the line.
 struct NamesAndEnd: View {
     let title: String
+    var explicit = false
     var under = ""
     let end: String
     /// The line is not to be tapped, or Music goes past it.
@@ -78,13 +85,32 @@ struct NamesAndEnd: View {
         let large = letters.isAccessibilitySize
         let last = Text(end).font(.subheadline.monospacedDigit()).foregroundColor(Look.dim).lineLimit(1).standsBack(back)
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).foregroundColor(playing ? Look.accent : Look.text).lineLimit(large ? 4 : 2).standsBack(back)
+            Marked(explicit: explicit) { Text(title).foregroundColor(playing ? Look.accent : Look.text).lineLimit(large ? 4 : 2) }.standsBack(back)
             if !under.isEmpty { Text(under).font(.subheadline).foregroundColor(Look.dim).lineLimit(large ? 3 : 1) }
             if large, !end.isEmpty { last }
         }
         Spacer(minLength: 8)
         if playing { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundColor(Look.accent) }
         if !large { last.fixedSize() }
+    }
+}
+
+/// A title with the mark of an explicit song or album after it: a letter in a small frame, in the color of the lesser words. It
+/// stands beside the title and not in it, so a title that is too long for its lines is cut and the mark is there still.
+struct Marked<Title: View>: View {
+    let explicit: Bool
+    @ViewBuilder let title: Title
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 6) {
+            title
+            if explicit {
+                Text(Says.explicitMark).font(.caption2.bold()).foregroundColor(Look.dim).fixedSize()
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Look.dim, lineWidth: 1))
+                    .accessibilityLabel(Says.explicit)
+            }
+        }
     }
 }
 

@@ -161,7 +161,9 @@ import Testing
             "toSearch": { words(Says.toSearch(try scope($0))) },
             "nothingFound": {
                 let kind = try #require(SearchKind(rawValue: try text($0, "kind")))
-                return words(Says.nothingFound(try text($0, "text"), try scope($0), kind, everyKind: try flag($0, "everyKind")))
+                return words(Says.nothingFound(
+                    try text($0, "text"), try scope($0), kind, everyKind: try flag($0, "everyKind"), originals: $0.flag("originals") == true
+                ))
             },
             "searchFound": {
                 // The library is searched for all three at once, and is asked for no kind.
@@ -172,6 +174,7 @@ import Testing
             },
             "named": { words(Says.named(try entry($0))) },
             "under": { words(Says.under(try entry($0))) },
+            "whose": { words(Says.whose(try text($0, "artist"), $0.text("edition").flatMap(Edition.init)).nonEmpty) },
             "beside": { words(Says.beside(try entry($0))) },
             "unplayable": { words(Says.unplayable(try entry($0))) },
             "goesPast": { words(Says.goesPast(try entry($0))) },
@@ -189,6 +192,7 @@ import Testing
             "addUnanswered": Says.addUnanswered, "afterThose": Says.afterThose, "artistsOlderHelper": Says.artistsOlderHelper,
             "artistOlderHelper": Says.artistOlderHelper, "asking": Says.asking, "askingAgain": Says.askingAgain,
             "autoplay": Says.autoplay, "autoplayWhy": Says.autoplayWhy, "beforeFullVolume": Says.beforeFullVolume,
+            "cleanVersion": Says.cleanVersion, "explicit": Says.explicit, "explicitMark": Says.explicitMark,
             "emptyPlaylist": Says.emptyPlaylist, "helpersAccount": Says.helpersAccount, "homeEmpty": Says.homeEmpty,
             "homeNotAll": Says.homeNotAll, "homeNotPlayed": Says.homeNotPlayed, "homeOlderHelper": Says.homeOlderHelper,
             "listChanged": Says.listChanged, "moreUpNext": Says.moreUpNext, "musicDoesNotKnow": Says.musicDoesNotKnow,

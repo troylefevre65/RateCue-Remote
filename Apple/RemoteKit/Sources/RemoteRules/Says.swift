@@ -296,9 +296,16 @@ public enum Says {
 
     /// What a search that found nothing says: what was looked for, and where. `everyKind` is true for a
     /// search of the library that the helper answered for artists and albums as well as for songs.
-    public static func nothingFound(_ text: String, _ scope: SearchScope, _ kind: SearchKind, everyKind: Bool = false) -> String {
+    ///
+    /// Apple's public search leaves out every explicit song and album. `originals` is true where the helper
+    /// looked for them by themselves. Where it did not, that is said too, with the way to them: an artist's
+    /// list of albums has them all.
+    public static func nothingFound(
+        _ text: String, _ scope: SearchScope, _ kind: SearchKind, everyKind: Bool = false, originals: Bool = false
+    ) -> String {
         switch scope {
         case .catalog: "No \(kind.rawValue) were found in Apple Music for \"\(text)\"."
+            + (originals || kind == .artists ? "" : " Explicit \(kind.rawValue) are left out of this search. Look for the artist to find them.")
         case .library: everyKind ? "Nothing was found in the library for \"\(text)\"." : "No songs were found in the library for \"\(text)\"."
         }
     }
@@ -463,12 +470,22 @@ public enum Says {
     /// Apple Music's catalog has its genre there, where the helper gave one.
     public static func under(_ entry: Entry) -> String {
         switch entry.kind {
-        case .song: joined(entry.artist, entry.album)
-        case .album: joined(entry.artist, entry.year.map(String.init))
+        case .song: joined(whose(entry.artist, entry.edition), entry.album)
+        case .album: joined(whose(entry.artist, entry.edition), entry.year.map(String.init))
         case .playlist: ""
         case .artist, .genre, .composer: entry.albumCount.map(albums) ?? entry.genre ?? ""
         }
     }
+
+    /// Whose a song or an album is, and before that that it is the clean version, where it is one. The original
+    /// of the same name has its mark after the name, and nothing here.
+    public static func whose(_ artist: String, _ edition: Edition?) -> String { joined(edition == .clean ? cleanVersion : nil, artist) }
+
+    /// Said of a song or an album of Apple Music's that its explicit words were taken out of.
+    public static let cleanVersion = "Clean version"
+    /// The mark after the name of a song or an album that has explicit words in it, and that mark as it is read out.
+    public static let explicitMark = "E"
+    public static let explicit = "Explicit"
 
     /// What is at the end of a result's line: a song's length, or how many tracks anything else has.
     public static func beside(_ entry: Entry) -> String {

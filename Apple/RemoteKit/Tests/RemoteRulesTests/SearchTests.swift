@@ -197,8 +197,13 @@ import Testing
     }
 
     @Test func whatIsSaidOfASearch() {
-        #expect(Says.nothingFound("zzz", .catalog, .songs) == "No songs were found in Apple Music for \"zzz\".")
-        #expect(Says.nothingFound("zzz", .catalog, .albums) == "No albums were found in Apple Music for \"zzz\".")
+        #expect(Says.nothingFound("zzz", .catalog, .songs, originals: true) == "No songs were found in Apple Music for \"zzz\".")
+        #expect(Says.nothingFound("zzz", .catalog, .albums, originals: true) == "No albums were found in Apple Music for \"zzz\".")
+        // A search of songs or albums that did not look for the explicit ones says so, and where they are.
+        #expect(Says.nothingFound("zzz", .catalog, .songs) == "No songs were found in Apple Music for \"zzz\". "
+            + "Explicit songs are left out of this search. Look for the artist to find them.")
+        #expect(Says.nothingFound("zzz", .catalog, .albums) == "No albums were found in Apple Music for \"zzz\". "
+            + "Explicit albums are left out of this search. Look for the artist to find them.")
         #expect(Says.nothingFound("zzz", .catalog, .artists) == "No artists were found in Apple Music for \"zzz\".")
         #expect(Says.nothingFound("zzz", .library, .songs) == "No songs were found in the library for \"zzz\".")
         // A helper that searched the library for artists and albums too found none of the three.

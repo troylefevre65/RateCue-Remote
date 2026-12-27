@@ -71,9 +71,13 @@ import Testing
     @Test func aSearchThatFindsNothingSaysSoAndIsNoFault() {
         begin()
         controller.submitted("nothing like it")
-        remote.answer("search", results())
+        remote.answer("search", results().merging(["originals": true]) { $1 })
         #expect(controller.searchSaid == "No songs were found in Apple Music for \"nothing like it\".")
         #expect(!controller.searchFailed)
+        controller.submitted("nor this")
+        remote.answer("search", results())
+        #expect(controller.searchSaid == Says.nothingFound("nor this", .catalog, .songs), "The helper did not say that it looked for the explicit ones.")
+        #expect(controller.searchSaid?.hasSuffix("Look for the artist to find them.") == true)
         controller.submitted("something")
         #expect(controller.searchSaid == nil, "The words of the last search go with the next one.")
     }
