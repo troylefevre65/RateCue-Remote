@@ -479,6 +479,12 @@ sealed class Incoming {
          */
         val originals: Boolean get() = fields.flag("originals") == true
 
+        /**
+         * Beside the results of a `search` that has no [originals]: how many seconds later the same
+         * search may have them. Null from an older helper, and wherever there is nothing to wait for.
+         */
+        val retryAfter: Int? get() = fields.whole("retryAfter")
+
         /** The listener's own playlists, in the reply to `playlists`. */
         val playlists: List<Entry>? get() = Entry.list(fields, "playlists")
 

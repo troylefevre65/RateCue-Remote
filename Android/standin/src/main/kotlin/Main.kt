@@ -77,6 +77,8 @@ Commands, one a line:
   search limit N    tell every search of the catalog to wait, for N seconds from now
   originals on|off  whether a search of the catalog has the explicit songs and albums, which
                     Apple's own search leaves out and the helper finds in the artists' lists
+  originals late N  the artists' lists come in N seconds, 60 at most. A search before then has no
+                    explicit song, and says how many seconds later it may have them
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
@@ -352,7 +354,12 @@ private class Console(
                     "limit" -> helper.limitSearches(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..600 } ?: return say("search limit needs a number of seconds, 600 at most."))
                     else -> return say("search takes down, up or limit and a number of seconds.")
                 }
-                "originals" -> helper.findsOriginals = flag(argument) ?: return say("originals takes on or off.")
+                "originals" -> when (argument) {
+                    "late" -> helper.originalsLate(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..60 } ?: return say("originals late needs a number of seconds, 60 at most."))
+                    "on" -> helper.originalsLate(0)
+                    "off" -> helper.findsOriginals = false
+                    else -> return say("originals takes on, off or late and a number of seconds.")
+                }
                 "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
                 "library" -> when (argument) {
                     "large" -> {
