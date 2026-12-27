@@ -39,8 +39,10 @@ public enum FormatWords {
         var held = Set<Int>()
         for at in parts.indices.dropLast() where parts[at + 1].hasPrefix("kHz") && parts[at].last.map({ $0.isASCII && $0.isNumber || $0 == "." }) == true {
             held.insert(at)
-            // The depth that follows, or the word in its place.
-            if parts[at + 1] == "kHz", at + 3 < parts.count, parts[at + 2] == "/", !parts[at + 3].isEmpty { held.formUnion([at + 1, at + 2]) }
+            // The depth that follows, or the word or the two in its place.
+            guard parts[at + 1] == "kHz", at + 3 < parts.count, parts[at + 2] == "/", !parts[at + 3].isEmpty else { continue }
+            held.formUnion([at + 1, at + 2])
+            if parts[(at + 3)...].prefix(2).joined(separator: " ").hasPrefix(dolbyAtmos) { held.insert(at + 3) }
         }
         return parts.indices.map { at in parts[at] + (at == parts.count - 1 ? "" : held.contains(at) ? "\u{A0}" : " ") }.joined()
     }
