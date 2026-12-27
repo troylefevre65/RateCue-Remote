@@ -699,9 +699,10 @@ class Controller(private val context: Context) : Session.Listener {
      * is said in its own words.
      */
     fun openMusic() {
-        if (opens.opening) return
-        // That a song could not be played has been read, and is no longer all there is to say.
+        if (opens.opening || !canOpenMusic) return
+        // That a song could not be played, and that Music did not open before, has been read, and is no longer all there is to say.
         putAway()
+        unsay()
         opens.asked()
         note { "music: asking the helper to open it" }
         val began = timer.tick()
@@ -1778,6 +1779,12 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
+    /** Takes away what is said before its time: it is no longer so. */
+    private fun unsay() {
+        unsaying?.cancel()
+        said = null
+    }
+
     private fun endpoint(): Endpoint? {
         val paired = pairing ?: return null
         val place = whereabouts?.next(finder.seen)
@@ -1858,6 +1865,8 @@ class Controller(private val context: Context) : Session.Listener {
     private fun show(state: RemoteState?) {
         this.state = state
         opens.state(state)
+        // A Music that took longer than that is there now, and may have a track to show beside those words.
+        if (said == Says.MUSIC_NOT_OPENED_YET && state?.music?.running == true) unsay()
         val there = state?.let {
             when {
                 !it.music.running -> if (it.music.canOpen) "it is not open, and the helper opens it when it is asked" else "it is not open"

@@ -12,8 +12,8 @@ package org.ratecue.remote.core
  *
  * A Music that has just been opened runs before it answers. On the Hi-Fi Mac one that was opened
  * again after a week's running answered nothing for 66 seconds. That is no fault, so for a while
- * after a state last had Music closed it is said to be starting, whoever opened it. The time goes
- * on without a connection: a phone that is put away after the tap has none.
+ * after a state had Music closed it is said to be starting, whoever opened it. The time goes on
+ * without a connection: a phone that is put away after the tap has none.
  *
  * `late` is called when Music has not come in time, and `changed` when a Music that was starting
  * is so no longer without a state that says it.
@@ -24,12 +24,15 @@ class OpenWatch(private val timer: Timer, private val late: () -> Unit, private 
         private set
     private var waiting: Timer.Pending? = null
 
-    /** When a state last had Music closed, by the timer's clock. Null once Music has answered after it. */
+    /** True while the state on show has Music closed. */
+    private var isClosed = false
+
+    /** When the last state that had Music closed went from show, by the timer's clock. Null once Music has answered after it. */
     private var closedAt: Long? = null
     private var starting: Timer.Pending? = null
 
-    /** How long ago a state last had Music closed, in milliseconds. Null when Music has answered since. */
-    val sinceClosed: Long? get() = closedAt?.let { timer.tick() - it }
+    /** How long ago a state last had Music closed, in milliseconds. Null when Music has answered since, and when none had. */
+    val sinceClosed: Long? get() = if (isClosed) 0 else closedAt?.let { timer.tick() - it }
 
     /** The button was tapped, and the helper is asked. */
     fun asked() {
@@ -51,23 +54,23 @@ class OpenWatch(private val timer: Timer, private val late: () -> Unit, private 
     fun state(state: RemoteState?) {
         starting?.cancel()
         starting = null
-        when {
-            state == null -> stop()
-            !state.music.running -> closedAt = timer.tick()
-            else -> {
-                stop()
-                val since = sinceClosed
-                if (!state.says(Notices.MUSIC_NOT_ANSWERING) || !isStarting(since)) {
-                    closedAt = null
-                } else if (since != null) {
-                    // A Music that goes on not answering sends no state by which the words would change.
-                    starting = timer.after(STARTS - since) {
-                        starting = null
-                        closedAt = null
-                        changed()
-                    }
-                }
-            }
+        // The helper sends a state when something is another than it was. So Music was closed for as
+        // long as the one that had it so was on show, which may be an hour, and not only as that came.
+        if (isClosed) closedAt = timer.tick()
+        isClosed = state != null && !state.music.running
+        if (isClosed) return
+        stop()
+        if (state == null) return
+        val since = sinceClosed
+        if (since == null || !state.says(Notices.MUSIC_NOT_ANSWERING) || !isStarting(since)) {
+            closedAt = null
+            return
+        }
+        // A Music that goes on not answering has the helper send no state by which the words would change.
+        starting = timer.after(STARTS - since) {
+            starting = null
+            closedAt = null
+            changed()
         }
     }
 
@@ -76,6 +79,7 @@ class OpenWatch(private val timer: Timer, private val late: () -> Unit, private 
         stop()
         starting?.cancel()
         starting = null
+        isClosed = false
         closedAt = null
     }
 

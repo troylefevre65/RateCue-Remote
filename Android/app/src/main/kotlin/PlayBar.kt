@@ -39,7 +39,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     private val play: ImageButton = bar.findViewById(R.id.bar_play)
     private val next: ImageButton = bar.findViewById(R.id.bar_next)
     private val open: Button = bar.findViewById(R.id.bar_open)
-    private val opener = MusicOpener(open, activity.controller, asked = R.string.open_music_asked_short)
+    private val opener = MusicOpener(open, then = bar, activity.controller, asked = R.string.open_music_asked_short)
 
     /** False where the bar is too narrow for the mark for the next track beside the track's name. */
     private val roomForNext = context.resources.getBoolean(R.bool.bar_next)
@@ -148,14 +148,20 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         next.visibility = if (roomForNext) marks else View.GONE
         // Music can be opened from here also while the bar says that a song was refused for want of it. Beside Now Playing the button is there.
         val offered = !beside && controller.canOpenMusic && progress?.underWay != true
-        opener.show(offered)
+        val passed = opener.show(offered)
         // The button is as high as two lines, and a phone on its side has no room under the bar. The words say enough without "Now Playing" over them.
         title.visibility = if (offered && opensUnder && progress == null) View.GONE else View.VISIBLE
 
-        val spoken = listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        // Android tells of the bar as one when two things in it change at once, so what the button reads from the tap is said by the bar.
+        val spoken = if (offered && controller.musicOpening) {
+            context.getString(R.string.open_music_asked)
+        } else {
+            listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        }
         // Set only when it differs: it is read out each time it is set.
         if (spoken != bar.contentDescription?.toString()) {
-            bar.accessibilityLiveRegion = if (news || progress != null) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
+            val isRead = (news || progress != null) && !passed
+            bar.accessibilityLiveRegion = if (isRead) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
             bar.contentDescription = spoken
         }
 

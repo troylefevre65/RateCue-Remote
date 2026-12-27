@@ -32,14 +32,18 @@
         android:padding="12dp"
         android:visibility="gone">
 
+        <!-- They can hold the focus, and have it once the button under them goes. -->
         <TextView
             android:id="@+id/nothing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:accessibilityLiveRegion="polite"
+            android:defaultFocusHighlightEnabled="false"
+            android:focusable="true"
             android:gravity="center"
             android:textColor="?attr/remoteTextDim"
-            android:textSize="20sp" />
+            android:textSize="20sp"
+            tools:targetApi="o" />
 
         <Button
             android:id="@+id/open_music"

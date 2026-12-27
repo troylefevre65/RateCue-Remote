@@ -89,7 +89,7 @@ class NowPlayingPane(
     private val artwork: ImageView = findViewById(R.id.artwork)
     private val noTrack: View = findViewById(R.id.no_track)
     private val nothing: TextView = findViewById(R.id.nothing)
-    private val opener = MusicOpener(findViewById(R.id.open_music), controller)
+    private val opener = MusicOpener(findViewById(R.id.open_music), then = nothing, controller)
     private val title: TextView = findViewById(R.id.title)
     private val byline: TextView = findViewById(R.id.byline)
     private val position: SeekBar = findViewById(R.id.position)
@@ -419,9 +419,9 @@ class NowPlayingPane(
 
         // With no track, the place of its picture says why there is none.
         val why = if (state == null) "" else controller.noTrack
-        nothing.say(why.orEmpty(), news)
+        val passed = opener.show(offered = controller.canOpenMusic)
+        nothing.say(why.orEmpty(), news = news && !passed)
         noTrack.visibility = if (why == null) View.GONE else View.VISIBLE
-        opener.show(offered = controller.canOpenMusic)
         artwork.visibility = if (why == null && !upNext.open) View.VISIBLE else View.INVISIBLE
         // A track the helper has no picture for has a mark that says so, and not an empty place.
         val picture: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
