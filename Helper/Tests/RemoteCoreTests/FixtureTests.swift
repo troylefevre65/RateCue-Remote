@@ -200,6 +200,7 @@ import Testing
                 "how": MusicPairingWords.how(name: "RateCue Remote", passcode: "4821")
             ] as [String: Any]])),
             "musicPairingAdded": fields(Messages.reply(id: 46, ["musicPairing": ["open": false, "added": true]])),
+            "refusedMusicNotOpened": fields(Messages.failure(id: 49, .musicNotOpened)),
             "refusedUpdatesOff": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.turnedOff))),
             "refusedUpdatesUnavailable": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.limited(retryAfter: 1_200)))),
             "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))
@@ -214,6 +215,10 @@ import Testing
             "state": fields(Messages.event("state", state.json)),
             "stateWithoutRateCue": fields(Messages.event("state", StateBuilder.make(music: .success(paused), rateCue: nil, now: at).json)),
             "stateMusicNotRunning": fields(Messages.event("state", StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: at).json)),
+            // The same from a helper that opens Music when a remote asks.
+            "stateMusicCanBeOpened": fields(Messages.event("state", StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: at, opensMusic: true).json)),
+            // Music's process is there, and Music has yet to answer: also what comes first once it was opened.
+            "stateMusicNotAnswering": fields(Messages.event("state", StateBuilder.make(music: .failure(.timedOut), rateCue: nil, now: at, opensMusic: true).json)),
             "stateMusicNotAllowed": fields(Messages.event("state", StateBuilder.make(music: .failure(.notAllowed), rateCue: nil, now: at).json)),
             "playOpening": fields(Messages.playEvent(request: 7, stage: .opening)),
             "playStarting": fields(Messages.playEvent(request: 7, stage: .starting)),
@@ -264,7 +269,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 48)
+        #expect(requests.count >= 53)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {

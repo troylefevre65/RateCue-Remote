@@ -2148,7 +2148,7 @@ class StandInHelper(
             }
             !macOpensMusic -> {
                 log("A handset asked for Music to be opened, and macOS did not open it.")
-                fail(client, id, "musicNotOpened", "macOS did not open Music.")
+                fail(client, id, "musicNotOpened", "macOS did not open Music. It has to be opened at the Mac.")
             }
             else -> {
                 log("A handset asked for Music to be opened. ${if (isOpening) "It is being opened already." else "macOS was asked."}")

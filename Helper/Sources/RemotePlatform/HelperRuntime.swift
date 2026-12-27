@@ -91,6 +91,17 @@ public final class HelperRuntime: RemoteBackend {
         public var musicPairingOpenFor = 300.0
         /// How long Music has, once it was given the helper's key, to let the helper in by it.
         public var musicLetsInWithin = 20.0
+        /// Has macOS open Music when it is not open. `done` is called once, from any thread: with nil
+        /// when Music is open, and with the reason, for the log, when macOS did not open it. It is
+        /// called on a queue of its own. Nil for a helper with no way to it, which says so when asked
+        /// and offers it to no remote.
+        public var openMusic: ((_ done: @escaping (_ whyNot: String?) -> Void) -> Void)?
+        /// The longest a remote that asked for Music to be opened waits for macOS's word on it. After
+        /// it the remote is told that macOS was asked, and the state says the rest.
+        public var musicOpenedWithin = 5.0
+        /// How long Music is looked for each second once a remote asked for it, and has to be there.
+        /// After it macOS is asked anew when a remote asks again.
+        public var musicComesWithin = 20.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -159,6 +170,8 @@ public final class HelperRuntime: RemoteBackend {
     /// and for the playing track's picture. Music is not asked through its scripting, so this waits
     /// for nothing on the Music queue, and nothing there waits for it.
     private let upNextQueue = DispatchQueue(label: "org.ratecue.remote.upnext")
+    /// macOS is asked to open Music here, so that no connection waits for that.
+    private let openingQueue = DispatchQueue(label: "org.ratecue.remote.opening")
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
@@ -172,6 +185,15 @@ public final class HelperRuntime: RemoteBackend {
     private var lookQueuedForHello = false
     /// When the first question Music left unanswered was put to it, while it still does not answer.
     private var unansweredSince: Double?
+    /// Music being opened because a remote asked for it, until it answers a look.
+    private var opening: Opening?
+
+    /// Music being opened. Owned by the server's queue.
+    private struct Opening {
+        let asked: Double
+        /// The requests that wait for macOS's word.
+        var waiting: [(id: Int, reply: (String) -> Void)]
+    }
 
     /// A client that has said hello and has yet to be told the state. Owned by the server's queue.
     private final class Greeting {
@@ -554,6 +576,8 @@ public final class HelperRuntime: RemoteBackend {
             upNextQueue.async { reply(self.upNext(id: id)) }
         case let .musicPairing(open):
             upNextQueue.async { reply(self.musicPairing(open: open, id: id)) }
+        case .openMusic:
+            openMusic(id: id, reply)
         case let .updatesSwitch(on):
             // The server hands this on only from this Mac's own client.
             updatesSwitch(on: on, id: id, reply)
@@ -561,6 +585,73 @@ public final class HelperRuntime: RemoteBackend {
             // Read at the Mac, and asks Music nothing. Also only from this Mac's own client.
             reply(Messages.reply(id: id, ["allowed": parts.music.windowAllowed]))
         }
+    }
+
+    // MARK: Opening Music, on the server's queue
+
+    /// Answers `openMusic`: has macOS open Music, behind what is in front. It is the one request that
+    /// starts Music, and Music is told nothing by it.
+    ///
+    /// The answer is macOS's word, or that macOS was asked. Music takes seconds more before it
+    /// answers anybody, and is looked for at every tick until it does. Nothing here waits for the
+    /// Music queue, which the first question to a Music that is starting can hold for ten seconds.
+    private func openMusic(id: Int, _ reply: @escaping (String) -> Void) {
+        guard let open = parts.openMusic else {
+            return reply(Messages.failure(id: id, RemoteError(.musicNotOpened, "This helper has no way to open Music.")))
+        }
+        // One asking of macOS serves every tap, and every remote, that comes while Music is opened.
+        if let under = opening {
+            if under.waiting.isEmpty { reply(Messages.reply(id: id)) } else { opening?.waiting.append((id, reply)) }
+            return
+        }
+        let asked = Clocks.continuous()
+        opening = Opening(asked: asked, waiting: [(id, reply)])
+        openingQueue.async { open { whyNot in self.serverQueue.async { self.macOSOpenedMusic(whyNot: whyNot, asked: asked) } } }
+        serverQueue.asyncAfter(deadline: .now() + parts.musicOpenedWithin) {
+            // macOS has been asked and has not refused. More than that the answer does not say.
+            if self.opening?.asked == asked { self.answerWhoeverAsked() }
+        }
+    }
+
+    /// macOS has opened Music, asked for it at `asked`, or did not and says why.
+    private func macOSOpenedMusic(whyNot: String?, asked: Double) {
+        guard opening?.asked == asked else { return }
+        if let whyNot {
+            server.log("A remote asked for Music to be opened, and macOS did not open it: \(whyNot).")
+            answerWhoeverAsked(.musicNotOpened)
+            opening = nil
+            return
+        }
+        // Music's process is there, and a remote is told so before Music has answered a look: what a
+        // look finds that Music leaves unanswered.
+        if lastState?.music.running == false {
+            tell(StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.clock()), greeted: 0)
+        }
+        answerWhoeverAsked()
+    }
+
+    private func answerWhoeverAsked(_ error: RemoteError? = nil) {
+        let waiting = opening?.waiting ?? []
+        opening?.waiting = []
+        for (id, reply) in waiting { reply(error.map { Messages.failure(id: id, $0) } ?? Messages.reply(id: id)) }
+    }
+
+    /// A look at Music has come back with `state`. It ends the opening when it found a Music that
+    /// answers, or when Music has had its time and is not there.
+    private func noteTheOpening(_ state: RemoteState) {
+        guard let opening else { return }
+        let since = Clocks.continuous() - opening.asked
+        // The first question to a Music that is starting can go unanswered, and more after it.
+        if state.music.running, !state.notices.contains("musicNotAnswering") {
+            server.log("Music was seen to answer \(String(format: "%.1f", since)) seconds after a remote asked for it to be opened.")
+        } else if !state.music.running, since > parts.musicComesWithin {
+            server.log("Music was not there \(Int(since)) seconds after a remote asked for it to be opened.")
+        } else {
+            return
+        }
+        // Whoever still waits for macOS's word waits no longer.
+        answerWhoeverAsked()
+        self.opening = nil
     }
 
     // MARK: Up Next
@@ -1499,12 +1590,13 @@ public final class HelperRuntime: RemoteBackend {
     /// Music is asked once a second while it plays and once every five seconds while it does not.
     /// After a look that failed it is asked again at the next tick: a Music that left the question
     /// unanswered, so that requests are let through as soon as it answers, and one that answered
-    /// with an error, so that the remotes have their track back.
+    /// with an error, so that the remotes have their track back. And one that is being opened for a
+    /// remote is looked for at every tick.
     private func tick() {
         ticksSincePoll += 1
-        guard lastPlayer == .playing || music.leftUnanswered || ticksSincePoll >= 5 else { return }
+        let due = lastPlayer == .playing || music.leftUnanswered || ticksSincePoll >= 5
         serverQueue.async {
-            guard self.clients > 0 else { return }
+            guard self.clients > 0, due || self.opening != nil else { return }
             self.queueLook()
         }
     }
@@ -1539,6 +1631,7 @@ public final class HelperRuntime: RemoteBackend {
     private func took(_ state: RemoteState, asked: Double) {
         lastStateAt = Clocks.continuous()
         noteWhetherMusicAnswers(state, asked: asked)
+        noteTheOpening(state)
         // Whoever has said hello and waits is answered with it. The others are told when it differs
         // from what they were last told, as a client told that Music was not answering then is.
         let waiting = greetings
@@ -1594,7 +1687,8 @@ public final class HelperRuntime: RemoteBackend {
             stuckSince = nil
         }
         return StateBuilder.make(
-            music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert
+            music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
+            opensMusic: parts.openMusic != nil
         )
     }
 

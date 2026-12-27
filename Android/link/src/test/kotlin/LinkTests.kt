@@ -2261,7 +2261,7 @@ class LinkTests {
         remote.await("the state should have Music closed") { remote.state?.music?.running == false }
         val refused = assertIs<Outcome.Refused>(remote.ask(Request.OpenMusic)).error
         assertEquals(Errors.MUSIC_NOT_OPENED, refused.code)
-        assertEquals("macOS did not open Music.", refused.message)
+        assertEquals("macOS did not open Music. It has to be opened at the Mac.", refused.message)
         assertEquals(false, helper.change { musicRunning })
 
         // A helper built before the request has nothing of it in its state, which is how the app knows.

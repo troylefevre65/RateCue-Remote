@@ -10,8 +10,8 @@ package org.ratecue.remote.core
  * answer, that is said and the button is open again. A second request does no harm: the helper
  * does nothing about a Music that is open.
  *
- * A Music that has just been opened runs before it answers. On the Hi-Fi Mac one that was opened
- * again after a week's running answered nothing for 66 seconds. That is no fault, so for a while
+ * A Music that has just been opened runs before it answers. On the Hi-Fi Mac one answered nothing
+ * for 66 seconds and another nothing for 71. That is no fault, so for a while
  * after a state had Music closed it is said to be starting, whoever opened it. The time goes on
  * without a connection: a phone that is put away after the tap has none.
  *
@@ -93,7 +93,7 @@ class OpenWatch(private val timer: Timer, private val late: () -> Unit, private 
         /** How long after the helper's answer a state with Music open is waited for, in milliseconds. */
         const val WAITS = 20_000L
 
-        /** How long a Music that was closed may go without answering and is said to be starting, in milliseconds: nearly three times the longest that was seen. */
+        /** How long a Music that was closed may go without answering and is said to be starting, in milliseconds: two and a half times the longest that was seen. */
         const val STARTS = 180_000L
 
         /** True for a Music that does not answer and was closed `sinceClosed` milliseconds ago. */
