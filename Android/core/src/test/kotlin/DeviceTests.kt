@@ -29,6 +29,14 @@ class DeviceTests {
     private val meant = state("onPurpose", held)
     private val paused = state(null, player = "paused")
 
+    /** What a helper sends that finds no RateCue. One up to 0.3.15 did so for one look now and then, while it ran. */
+    private val without = assertIs<Incoming.State>(
+        Messages.read(
+            """{"type":"state","at":"2026-12-27T00:00:00.000Z","music":{"running":true,"allowed":true,"player":"playing"},""" +
+                """"format":{"available":false},"notices":["ratecueNotRunning"]}""",
+        ),
+    ).state
+
     private fun stays(notice: String?, of: DeviceMatch = DeviceMatch.Differs) = DeviceWatch.Shown(of, notice, passes = false)
 
     private fun passes(notice: String?, of: DeviceMatch = DeviceMatch.Differs) = DeviceWatch.Shown(of, notice, passes = true)
@@ -113,7 +121,7 @@ class DeviceTests {
 
     @Test
     fun aPauseAndALostConnectionHaveItBeginAnew() {
-        for (between in listOf(paused, state("differs", words, player = "paused"), null)) {
+        for (between in listOf(paused, state("differs", words, player = "paused"), without, null)) {
             watch.state(other)
             timer.pass(4_000)
             watch.state(between)
@@ -128,7 +136,7 @@ class DeviceTests {
             watch.state(between)
             assertNull(watch.shown)
         }
-        assertEquals(3, changes)
+        assertEquals(4, changes)
         assertEquals(0, timer.waiting)
     }
 
@@ -144,11 +152,12 @@ class DeviceTests {
         assertEquals(2, changes)
         assertEquals(0, timer.waiting)
 
-        // The same is not said a second time while it goes on, nor after a pause or a lost connection.
-        for (between in listOf(other, paused, null)) {
+        // The same is not said a second time while it goes on, nor after a pause, a look without RateCue or a lost connection.
+        for (between in listOf(other, paused, without, null)) {
             watch.state(between)
             timer.pass(20_000)
             differs()
+            assertEquals(passes(null), watch.shown)
             timer.pass(20_000)
             assertEquals(passes(null), watch.shown)
         }
@@ -156,6 +165,30 @@ class DeviceTests {
         watch.state(same)
         differs()
         assertEquals(passes(words), watch.shown)
+    }
+
+    @Test
+    fun aNoticeThatWasCutShortComesAgainForItsWholeTime() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        for (between in listOf(paused, without, null)) {
+            differs()
+            timer.pass(3_000)
+            assertEquals(passes(words), watch.shown)
+            // It did not go by itself, and has not had its time.
+            watch.state(between)
+            assertNull(watch.shown)
+            timer.pass(1_000)
+            watch.state(other)
+            timer.pass(DeviceWatch.WAITS - 1)
+            assertNull(watch.shown)
+            timer.pass(1)
+            assertEquals(passes(words), watch.shown)
+            timer.pass(DeviceWatch.LASTS - 1)
+            assertEquals(passes(words), watch.shown)
+            timer.pass(1)
+            assertEquals(passes(null), watch.shown)
+            watch.state(same)
+        }
     }
 
     @Test
@@ -191,7 +224,7 @@ class DeviceTests {
         watch.putAway()
         assertEquals(stays(null), watch.shown)
         timer.pass(600_000)
-        for (between in listOf(paused, null)) {
+        for (between in listOf(paused, without, null)) {
             watch.state(between)
             differs()
             timer.pass(600_000)
