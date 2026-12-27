@@ -191,6 +191,8 @@ public final class HelperRuntime: RemoteBackend {
     /// Music being opened. Owned by the server's queue.
     private struct Opening {
         let asked: Double
+        /// True once macOS has said that Music is open.
+        var macOSOpenedIt = false
         /// The requests that wait for macOS's word.
         var waiting: [(id: Int, reply: (String) -> Void)]
     }
@@ -599,10 +601,16 @@ public final class HelperRuntime: RemoteBackend {
         guard let open = parts.openMusic else {
             return reply(Messages.failure(id: id, RemoteError(.musicNotOpened, "This helper has no way to open Music.")))
         }
-        // One asking of macOS serves every tap, and every remote, that comes while Music is opened.
+        // One asking of macOS serves every tap, and every remote, that comes while Music is opened. A
+        // Music that macOS opened and a look since did not find is gone again: it fell as it started,
+        // or was quit. The remotes are told that it can be opened, and so it is.
         if let under = opening {
-            if under.waiting.isEmpty { reply(Messages.reply(id: id)) } else { opening?.waiting.append((id, reply)) }
-            return
+            guard under.macOSOpenedIt, lastState?.music.running == false else {
+                if under.waiting.isEmpty { reply(Messages.reply(id: id)) } else { opening?.waiting.append((id, reply)) }
+                return
+            }
+            let since = String(format: "%.1f", Clocks.continuous() - under.asked)
+            server.log("Music was not there \(since) seconds after a remote asked for it to be opened. A remote asks for it again.")
         }
         let asked = Clocks.continuous()
         opening = Opening(asked: asked, waiting: [(id, reply)])
@@ -622,6 +630,7 @@ public final class HelperRuntime: RemoteBackend {
             opening = nil
             return
         }
+        opening?.macOSOpenedIt = true
         // Music's process is there, and a remote is told so before Music has answered a look: what a
         // look finds that Music leaves unanswered.
         if lastState?.music.running == false {

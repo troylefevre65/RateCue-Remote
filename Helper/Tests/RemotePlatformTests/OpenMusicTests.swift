@@ -142,7 +142,8 @@ final class Door: @unchecked Sendable {
         // macOS has opened Music, and Music holds the first question put to it for two seconds.
         let music = closed()
         music.holdsEachReadFor = 2
-        let rig = try Rig(music: music, door: Door(musicComesAfter: 0))
+        let door = Door(musicComesAfter: 0)
+        let rig = try Rig(music: music, door: door)
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
@@ -154,6 +155,9 @@ final class Door: @unchecked Sendable {
         #expect(told.last?["running"] as? Bool == true)
         #expect(told.last?["volume"] == nil)
         #expect((try client.request(["type": "state"])["state"] as? [String: Any])?["notices"] as? [String] == ["musicNotAnswering", "ratecueNotRunning"])
+        // Another tap is answered at once, and macOS is asked nothing more.
+        try client.request(["type": "openMusic"], timeout: 2)
+        #expect(door.asked == 1)
     }
 
     @Test func theLogSaysThatMusicAnswersOnceItDoes() throws {
@@ -191,16 +195,12 @@ final class Door: @unchecked Sendable {
     }
 
     @Test func oneAskingServesEveryRemote() throws {
-        // Music takes longer to come than this test does.
         let door = Door(after: 0.6, musicComesAfter: nil)
         let rig = try Rig(music: closed(), door: door)
         defer { rig.stop() }
         let clients = try (0..<3).map { _ in try rig.client() }
         defer { clients.forEach { $0.close() } }
         #expect(askedAtOnce(clients) == [nil, nil, nil])
-        #expect(door.asked == 1)
-        // While Music has still to come, another tap is answered at once and asks macOS nothing.
-        try clients[0].request(["type": "openMusic"], timeout: 2)
         #expect(door.asked == 1)
     }
 
@@ -256,11 +256,15 @@ final class Door: @unchecked Sendable {
     }
 
     @Test func aMacOSThatSaysNothingKeepsNobodyWaiting() throws {
-        let rig = try Rig(music: closed(), door: Door(says: .nothing, musicComesAfter: nil), musicOpenedWithin: 0.3)
+        let door = Door(says: .nothing, musicComesAfter: nil)
+        let rig = try Rig(music: closed(), door: door, musicOpenedWithin: 0.3)
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
         #expect(try client.request(["type": "openMusic"], timeout: 2)["ok"] as? Bool == true)
+        // macOS is at it still, for all anybody knows. Another tap is answered, and asks it nothing.
+        #expect(try client.request(["type": "openMusic"], timeout: 2)["ok"] as? Bool == true)
+        #expect(door.asked == 1)
     }
 
     @Test func aMusicThatIsThereAnswersForAMacOSThatSaysNothing() throws {
@@ -285,8 +289,9 @@ final class Door: @unchecked Sendable {
     }
 
     @Test func aMusicThatDoesNotComeCanBeAskedForAgain() throws {
-        let door = Door(musicComesAfter: nil)
-        let rig = try Rig(music: closed(), door: door, musicComesWithin: 1)
+        // macOS says nothing of it, so that the time alone ends the first asking.
+        let door = Door(says: .nothing, musicComesAfter: nil)
+        let rig = try Rig(music: closed(), door: door, musicOpenedWithin: 0.3, musicComesWithin: 1)
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
@@ -296,6 +301,24 @@ final class Door: @unchecked Sendable {
         #expect(music(try client.request(["type": "state"])["state"] as? [String: Any])["canOpen"] as? Bool == true)
         try client.request(["type": "openMusic"])
         #expect(door.asked == 2)
+    }
+
+    @Test func aMusicThatIsGoneBeforeItAnsweredCanBeOpenedAgain() throws {
+        // macOS gives its word, and the next look finds no Music: it fell as it started, or was quit.
+        let door = Door(musicComesAfter: nil)
+        let rig = try Rig(music: closed(), door: door)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        var told: [[String: Any]] = []
+        try client.request(["type": "openMusic"], onEvent: { told.append(self.music($0)) })
+        if told.last?["canOpen"] == nil { told += events(client, until: { $0["canOpen"] as? Bool == true }) }
+        #expect(told.last?["canOpen"] as? Bool == true)
+        #expect(try client.request(["type": "openMusic"])["ok"] as? Bool == true)
+        #expect(door.asked == 2)
+        #expect(rig.serverQueue.sync { log.filter { $0.hasPrefix("Music was not there") }.count } == 1)
     }
 
     @Test func aMusicThatKeepsItsFirstQuestionWaitingKeepsNoRemoteWaiting() throws {
