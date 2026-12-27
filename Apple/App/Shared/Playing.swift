@@ -341,6 +341,9 @@ enum OnDevice { case format, notice }
 /// What keeps the sound from being right, or may: RateCue's words on a device that does not have the track's format, and under them what
 /// the helper notes, as a volume below 100% or an alert in Music. The volume alone is something the app can put right, and has a button.
 struct NoticeList: View {
+    /// What of it is here: RateCue's words on the device, the rest, or all.
+    enum Which { case device, rest, all }
+    var which = Which.all
     @Binding var questions: Questions
     let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
@@ -351,10 +354,10 @@ struct NoticeList: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if let device, let words = device.notice {
+            if which != .rest, let device, let words = device.notice {
                 DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
-            if let state = controller.state {
+            if which != .device, let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
                         (Look.amiss + Text("\u{A0}") + Text(letters.holding(words)).foregroundColor(Look.warning))

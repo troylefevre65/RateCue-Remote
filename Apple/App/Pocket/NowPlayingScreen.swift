@@ -44,12 +44,14 @@ struct NowPlayingScreen: View {
     /// The least height a picture is worth showing at.
     private static let least: CGFloat = 132
 
-    /// How close together it all is, and the least height of the names and of the controls.
+    /// How close together it all is, and the least height of the names and of the controls. With little height the notice of the device
+    /// is over the names, as on Android: under them it would come out of sight.
     private struct Fit {
         let gap: CGFloat, names: CGFloat, controls: CGFloat
+        var noticeOver = false
         static let ample = Fit(gap: 12, names: 72, controls: 84)
         static let low = Fit(gap: 8, names: 52, controls: 84)
-        static let sideways = Fit(gap: 4, names: 52, controls: 64)
+        static let sideways = Fit(gap: 4, names: 52, controls: 64, noticeOver: true)
     }
 
     private var onShow: Bool { seen && phase != .background }
@@ -222,8 +224,9 @@ struct NowPlayingScreen: View {
                 FormatRest(opened: $format)
             }
             .place(.format)
+            if fit.noticeOver { NoticeList(which: .device, questions: $questions, voice: $voice) }
             names.frame(minHeight: fit.names)
-            NoticeList(questions: $questions, voice: $voice)
+            NoticeList(which: fit.noticeOver ? .rest : .all, questions: $questions, voice: $voice)
             SaidLines(choice: !beside)
         }
         .fixedSize(horizontal: false, vertical: true)
