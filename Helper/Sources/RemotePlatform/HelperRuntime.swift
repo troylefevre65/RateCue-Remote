@@ -39,6 +39,10 @@ public final class HelperRuntime: RemoteBackend {
         /// The longest a command waits for its turn with Music. One that has waited longer is not
         /// sent: whoever tapped has seen nothing happen and has tapped again, or has moved on.
         public var commandWithin = 5.0
+        /// For how long Music is still looked at once a second after a look last found it playing.
+        /// What it says as one track gives way to the next is over in a moment, and no remote is to
+        /// show that until a look five seconds later.
+        public var looksOnFor = 10.0
         /// How long what was read of the library, or of a playlist, answers for it before Music is
         /// asked again. A handset pages through a list and goes from list to list in that time.
         public var libraryKeptFor = 60.0
@@ -236,6 +240,11 @@ public final class HelperRuntime: RemoteBackend {
     private var timer: DispatchSourceTimer?
     private var ticksSincePoll = 0
     private var lastPlayer = PlayerState.stopped
+    /// When a look last found Music playing, by the continuous clock.
+    private var lastPlayedAt = -Double.infinity
+    private var between = BetweenTracks()
+    /// How soon Music is looked at again after a look that fell between two tracks.
+    static let looksAgainAfter = 0.4
     /// When Music was first seen "paused" with nothing loaded, if it still is.
     private var stuckSince: Double?
     static let stuckAfter = 3.0
@@ -462,11 +471,10 @@ public final class HelperRuntime: RemoteBackend {
         guard !lookQueuedForHello else { return }
         lookQueuedForHello = true
         musicQueue.async {
-            let asked = Clocks.continuous()
-            let state = self.readState()
+            let look = self.look()
             self.serverQueue.async {
                 self.lookQueuedForHello = false
-                self.took(state, asked: asked)
+                self.took(look)
             }
         }
     }
@@ -526,7 +534,11 @@ public final class HelperRuntime: RemoteBackend {
             reply(Messages.reply(id: id, ["state": lastStateAsOfNow()?.json ?? [:]]))
         case let .transport(action):
             newGeneration()
-            onMusic(id, reply, command: Self.words(for: action)) { try self.service.transport(action); return [:] }
+            onMusic(id, reply, command: Self.words(for: action)) {
+                try self.service.transport(action)
+                if action == .pause || action == .playpause { self.between.standsStill() }
+                return [:]
+            }
         case let .musicVolume(percent):
             onMusic(id, reply, command: "a new volume") { try self.service.setVolume(percent); return [:] }
         case let .addToPlaylist(databaseID, playlistID):
@@ -1555,6 +1567,8 @@ public final class HelperRuntime: RemoteBackend {
                 } catch {
                     failed(RemoteError(.playFailed, "\(error)"))
                 }
+                // The sequence has watched Music itself, so what it left is told as it is found.
+                self.between.standsStill()
                 self.lookNowAndAgain()
             }
         }
@@ -1831,14 +1845,15 @@ public final class HelperRuntime: RemoteBackend {
         musicQueue.asyncAfter(deadline: .now() + 1.0) { self.queueLook() }
     }
 
-    /// Music is asked once a second while it plays and once every five seconds while it does not.
+    /// Music is asked once a second while it plays and for a moment after, and once every five
+    /// seconds while it does not.
     /// After a look that failed it is asked again at the next tick: a Music that left the question
     /// unanswered, so that requests are let through as soon as it answers, and one that answered
     /// with an error, so that the remotes have their track back. And one that is being opened for a
     /// remote is looked for at every tick.
     private func tick() {
         ticksSincePoll += 1
-        let due = lastPlayer == .playing || music.leftUnanswered || ticksSincePoll >= 5
+        let due = lastPlayer == .playing || Clocks.continuous() - lastPlayedAt <= parts.looksOnFor || music.leftUnanswered || ticksSincePoll >= 5
         serverQueue.async {
             guard self.clients > 0, due || self.opening != nil else { return }
             self.queueLook()
@@ -1866,20 +1881,42 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     private func poll() {
-        let asked = Clocks.continuous()
-        let state = readState()
-        serverQueue.async { self.took(state, asked: asked) }
+        let look = look()
+        serverQueue.async { self.took(look) }
     }
 
-    /// A look at Music, begun at `asked`, has come back. On the server's queue.
-    private func took(_ state: RemoteState, asked: Double) {
-        lastStateAt = Clocks.continuous()
-        noteWhetherMusicAnswers(state, asked: asked)
+    /// What a look at Music found, and when it was begun.
+    private struct Look {
+        let state: RemoteState
+        let asked: Double
+        /// True when it seems to have fallen between two tracks, as `BetweenTracks` has it.
+        let isBetweenTracks: Bool
+    }
+
+    /// Looks at Music, and again soon when the look fell between two tracks. On the Music queue.
+    private func look() -> Look {
+        let asked = Clocks.continuous()
+        let (state, isBetweenTracks) = readState()
+        if isBetweenTracks { musicQueue.asyncAfter(deadline: .now() + Self.looksAgainAfter) { self.queueLook() } }
+        return Look(state: state, asked: asked, isBetweenTracks: isBetweenTracks)
+    }
+
+    /// A look at Music has come back. On the server's queue.
+    private func took(_ look: Look) {
+        let state = look.state
+        noteWhetherMusicAnswers(state, asked: look.asked)
         noteTheOpening(state)
         // Whoever has said hello and waits is answered with it. The others are told when it differs
         // from what they were last told, as a client told that Music was not answering then is.
         let waiting = greetings
         greetings = []
+        if look.isBetweenTracks {
+            // The others are told nothing of it, and whoever waits is told what they were last told.
+            let last = lastStateAsOfNow() ?? state
+            waiting.forEach { $0.answer(last.json) }
+            return
+        }
+        lastStateAt = Clocks.continuous()
         waiting.forEach { $0.answer(state.json) }
         tell(state, greeted: waiting.count)
     }
@@ -1897,13 +1934,17 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
-    /// Asks Music what is playing and reads RateCue's status. On the Music queue.
-    private func readState() -> RemoteState {
+    /// Asks Music what is playing and reads RateCue's status. The second value is true when it seems
+    /// that Music was asked between two tracks. On the Music queue.
+    private func readState() -> (RemoteState, isBetweenTracks: Bool) {
         ticksSincePoll = 0
         let music: Result<NowPlaying, MusicError>
+        var isBetweenTracks = false
         do {
             let now = try self.music.nowPlaying()
             noteWhatPlays(now)
+            isBetweenTracks = between.take(now, at: Clocks.continuous())
+            if now.state == .playing { lastPlayedAt = Clocks.continuous() }
             music = .success(now)
         } catch let error as MusicError {
             music = .failure(error)
@@ -1912,7 +1953,10 @@ public final class HelperRuntime: RemoteBackend {
         }
         switch music {
         case let .success(now): lastPlayer = now.state
-        case .failure(.notRunning), .failure(.notAllowed): lastPlayer = .stopped
+        case .failure(.notRunning), .failure(.notAllowed):
+            lastPlayer = .stopped
+            lastPlayedAt = -.infinity
+            between.standsStill()
         // A look that failed says nothing of what Music does, and the state has no track until one
         // succeeds. Until Dec 26, 2026 a Music that answered with an error was taken for one that
         // had stopped, and the next look came at the fifth tick.
@@ -1930,10 +1974,11 @@ public final class HelperRuntime: RemoteBackend {
         } else {
             stuckSince = nil
         }
-        return StateBuilder.make(
+        let state = StateBuilder.make(
             music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
             opensMusic: parts.openMusic != nil
         )
+        return (state, isBetweenTracks)
     }
 
     // MARK: The catalog, on the search queue

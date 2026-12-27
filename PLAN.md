@@ -1790,6 +1790,19 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+#### A change of track that looked like a pause
+
+Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, by the PC's session: a station went to its next track, and the tablet had that track at 0:00 with the button for play. Four seconds later it played, at 0:06, so it had been playing all the while. At the next change of track there was nothing of the kind.
+
+- **RateCue had paused Music,** as the Hi-Fi Mac's session found in its log. The DAC had to change its format between the two tracks, and with **Pause Music While the Device Switches** on, RateCue does that in a pause of its own. This one took 0.79 seconds. At the next change of track the DAC needed none.
+- **The helper made five seconds of it.** It looks at Music once a second while Music plays, and every five seconds while it does not. The look that fell into the pause, or just after it, was sent to every remote, and the next one came five seconds later.
+- **Such a look is sent to nobody now.** When Music is found paused in the last second of the track that played up to four seconds ago, or on another track than that one, the helper looks again every 0.4 seconds. It sends the pause once it has stood for two seconds. So a Music that somebody did pause just there is shown two seconds late.
+- **Everything else is sent at once, as before:** a pause anywhere else in the track, one that a remote asked for, a Music that has stopped, and what a play of a remote's has left.
+- **Music is looked at every second for ten seconds after it last played,** so that whatever else it says in passing does not stand for five.
+- **`remotectl direct changes`** is new, for a trial. It looks at Music ten times a second near a change of track and prints what Music says of its state and the position, and when. It names no track and sends Music nothing.
+- **Checked:** the helper's 660 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
+- **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused.
+
 #### Whether the DAC has the track's own format
 
 The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to say what RateCue's menu says in its **Status** line, "Device matches the track format" or "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit". Until then a remote had the device's format behind a tap, and the comparing was the listener's.
