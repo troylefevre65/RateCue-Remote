@@ -312,6 +312,20 @@ import Testing
         for ref in ["cover-", "cover-0", "cover--5", "cover-12x", "cover-007", "track-12", ""] { #expect(CoverName.albumID(inRef: ref) == nil, "\(ref)") }
     }
 
+    @Test func anAlbumWithNoNumberIsNamedByItsArtistAndItsNameAndTheNameTellsNeither() throws {
+        let name = try #require(CoverName.name(artist: "The Dave Brubeck Quartet", album: "Time Out"))
+        // It is the same whenever it is made, so that a handset may keep a picture under it.
+        #expect(name == "words-e14b4de02d4b4b94")
+        #expect(CoverName.isOfWords(name))
+        #expect(CoverName.albumID(inRef: name) == nil)
+        #expect(CoverName.name(artist: "THE DAVE BRUBECK  QUARTET", album: "time out") == name)
+        // Another album, another artist, and words that only stand differently are other names.
+        let others = [("The Dave Brubeck Quartet", "Time Further Out"), ("Somebody Else", "Time Out"), ("The Dave Brubeck", "Quartet Time Out")]
+        for (artist, album) in others { #expect(CoverName.name(artist: artist, album: album) != name) }
+        for (artist, album) in [("", "Time Out"), ("The Dave Brubeck Quartet", ""), (" ", "Time Out")] { #expect(CoverName.name(artist: artist, album: album) == nil) }
+        for ref in ["words-", "words-c1d1", name + "0", name.uppercased(), String(name.dropLast()) + "g", "cover-193085545", ""] { #expect(!CoverName.isOfWords(ref), "\(ref)") }
+    }
+
     @Test func albumsInASearchAnswerAreRead() throws {
         let answer = #"{"results": [{"wrapperType": "collection", "collectionType": "Album", "collectionId": 193085545, "collectionName": "Time Out", "artistName": "The Dave Brubeck Quartet", "trackCount": 7}, {"wrapperType": "track", "kind": "song"}]}"#
         let albums = try CatalogParser.albums(fromSearch: Data(answer.utf8))

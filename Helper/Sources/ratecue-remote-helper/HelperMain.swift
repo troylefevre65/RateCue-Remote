@@ -193,6 +193,8 @@ enum HelperMain {
         parts.playingPicture = musicsRemoteService
         // And it goes straight to a track further on, which the scripting only skips to one by one.
         parts.straight = musicsRemoteService
+        // And it has the numbers of the library's albums in Apple's store, for their covers.
+        parts.libraryNumbers = musicsRemoteService
         parts.musicPairing = { try MusicRemotePairing() }
         // A remote can have Music opened when it is not, which the owner asked for on Dec 26, 2026.
         // Nothing else a remote asks for opens it. Whether Music is open is looked at apart from what

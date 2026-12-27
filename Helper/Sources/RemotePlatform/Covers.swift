@@ -101,6 +101,10 @@ public struct KnownCovers: Sendable {
     /// The same addresses by the album's number, for the covers a list asks for.
     private var albumAddresses: [Int: String] = [:]
     private var albumOrder: [Int] = []
+    /// The addresses of the covers found for lines of Up Next, by the name made of the artist and the
+    /// album, and whether the artist has no other album of that name.
+    private var named: [String: (address: String, isTheOnlyOne: Bool)] = [:]
+    private var namedOrder: [String] = []
 
     public init() {}
 
@@ -139,6 +143,25 @@ public struct KnownCovers: Sendable {
         if addresses[key] == nil { order.append(key) }
         addresses[key] = (address, albumID)
         while order.count > Self.most { addresses[order.removeFirst()] = nil }
+    }
+
+    /// Remembers the cover found for the lines of Up Next with this name made of words. False for an
+    /// address that is not of a cover of Apple's, of which nothing is remembered.
+    public mutating func remember(named name: String, address: String, isTheOnlyOne: Bool) -> Bool {
+        guard CoverAddress.sized(address, side: 600) != nil else { return false }
+        if named[name] == nil { namedOrder.append(name) }
+        named[name] = (address, isTheOnlyOne)
+        while namedOrder.count > Self.most { named[namedOrder.removeFirst()] = nil }
+        return true
+    }
+
+    /// The address of the cover for the lines of that name, or nil when none was found.
+    public func address(named name: String) -> String? { named[name]?.address }
+
+    /// The same, where the artist has no other album of that name. For the playing track, which is
+    /// asked for by its title as well where the artist has two.
+    public func addressOfTheOnlyOne(named name: String) -> String? {
+        named[name].flatMap { $0.isTheOnlyOne ? $0.address : nil }
     }
 
     /// The address of the cover for a track Music names so, or nil when the helper has looked up

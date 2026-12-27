@@ -155,6 +155,18 @@ import Testing
 }
 
 @Suite struct TitlesTests {
+    /// A text of ASCII alone takes a shorter way, which is to come to the same.
+    @Test func aPlainTextIsReadAsOneWithAnAccentIs() {
+        for byte in UInt8(0)...0x7F {
+            let one = String(UnicodeScalar(byte))
+            // The accent has a text take the long way.
+            for text in ["A\(one)B \(one)", "\(one)\(one) C", " \(one)"] { #expect(Titles.normalized(text + "E") == Titles.normalized(text + "\u{C9}"), "\(byte)") }
+        }
+        #expect(Titles.normalized(" \t Take\r\n\r\nFIVE  ") == "take five")
+        #expect(Titles.normalized("") == "")
+        #expect(Titles.normalized(" \n") == "")
+    }
+
     @Test func theSameTextIsExact() {
         #expect(Titles.compare("Take Five", "Take Five") == .exact)
     }

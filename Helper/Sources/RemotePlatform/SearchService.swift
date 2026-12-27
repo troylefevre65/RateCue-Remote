@@ -7,6 +7,8 @@ public protocol CatalogSearching {
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
     func album(_ albumID: Int) throws -> CatalogAlbum
+    /// These albums without their tracks, in one question. One the catalog does not have is left out.
+    func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary]
     /// Given up as soon as `wanted` says no, as the three below are.
     func artists(matching text: String, limit: Int, while wanted: () -> Bool) throws -> [CatalogArtistSummary]
     func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums
@@ -87,6 +89,12 @@ public struct SearchService: CatalogSearching {
         try CatalogParser.album(fromLookup: fetch("lookup", [
             URLQueryItem(name: "id", value: String(albumID)), URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "country", value: country)
+        ]))
+    }
+
+    public func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {
+        try CatalogParser.albums(fromSearch: fetch("lookup", [
+            URLQueryItem(name: "id", value: albumIDs.map(String.init).joined(separator: ",")), URLQueryItem(name: "country", value: country)
         ]))
     }
 

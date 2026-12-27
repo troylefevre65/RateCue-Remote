@@ -56,6 +56,23 @@ import Testing
         #expect(known.address(title: "All Blues", album: "Kind of Blue") == nil)
     }
 
+    @Test func aLinesCoverIsRememberedByTheLinesNameAndForThePlayingTrackOnlyWhereThereIsOneAlbum() {
+        var known = KnownCovers()
+        #expect(known.address(named: "words-0123456789abcdef") == nil)
+        var isKept = known.remember(named: "words-0123456789abcdef", address: Self.cover, isTheOnlyOne: true)
+        #expect(isKept)
+        #expect(known.address(named: "words-0123456789abcdef") == Self.cover)
+        #expect(known.addressOfTheOnlyOne(named: "words-0123456789abcdef") == Self.cover)
+        isKept = known.remember(named: "words-fedcba9876543210", address: Self.cover, isTheOnlyOne: false)
+        #expect(isKept)
+        #expect(known.address(named: "words-fedcba9876543210") == Self.cover)
+        #expect(known.addressOfTheOnlyOne(named: "words-fedcba9876543210") == nil)
+        // An address that is not of a cover of Apple's is not remembered.
+        isKept = known.remember(named: "words-00000000000000aa", address: "https://example.com/x/100x100bb.jpg", isTheOnlyOne: true)
+        #expect(!isKept)
+        #expect(known.address(named: "words-00000000000000aa") == nil)
+    }
+
     // MARK: The playing track, found by its words
 
     static func song(_ title: String, _ artist: String, _ album: String, _ id: Int, length: Double? = nil, cover: String? = CoversTests.cover) -> CatalogTrack {
@@ -137,10 +154,28 @@ import Testing
             Self.album("Kind of Blue", "Miles Davis", 5)
         ]
         #expect(PlayingTrackSearch.album(of: track, among: found)?.albumID == 4)
+        // The artist has it twice here, and once where the second is left out. Somebody else's of that
+        // name, and another edition by its name, are no matter.
+        #expect(PlayingTrackSearch.hasNamesake(found[3], among: found))
+        #expect(!PlayingTrackSearch.hasNamesake(found[3], among: [found[0], found[1], found[3]]))
         // An album of the same name by somebody else is another album, with another cover.
         #expect(PlayingTrackSearch.album(of: track, among: Array(found.prefix(3))) == nil)
         #expect(PlayingTrackSearch.album(of: track, among: []) == nil)
         #expect(PlayingTrackSearch.album(of: TrackInfo(title: "So What", artist: "", album: "Kind of Blue", databaseID: 1), among: found) == nil)
+    }
+
+    @Test func anAlbumByAnybodyIsTheTracksWhenItHasTheSongByTheTracksArtist() {
+        let found = [
+            Self.album("Hits", "Various Artists", 1), Self.album("More Hits", "Various Artists", 2), Self.album("HITS ", "Somebody", 3)
+        ] + (4...9).map { Self.album("Hits", "Artist \($0)", $0) }
+        #expect(PlayingTrackSearch.albumsByAnybody(named: "hits", among: found) == [1, 3, 4, 5, 6])
+        #expect(PlayingTrackSearch.albumsByAnybody(named: "Other Hits", among: found) == [])
+        #expect(PlayingTrackSearch.albumsByAnybody(named: " ", among: [Self.album("", "Somebody", 1)]) == [])
+        let track = TrackInfo(title: "So What", artist: "Miles Davis", album: "Hits", databaseID: 1)
+        let songs = [Self.song("So What", "A Tribute Band", "Hits", 1), Self.song("All Blues", "Miles Davis", "Hits", 3), Self.song("SO WHAT", "miles  davis", "Hits", 4)]
+        #expect(PlayingTrackSearch.song(track, on: songs)?.trackID == 4)
+        #expect(PlayingTrackSearch.song(track, on: Array(songs.prefix(2))) == nil)
+        #expect(PlayingTrackSearch.song(TrackInfo(title: "So What", artist: "", album: "Hits", databaseID: 1), on: [Self.song("So What", "", "Hits", 1)]) == nil)
     }
 
     @Test func aTrackByTwoIsLookedForOnTheAlbumOfOneOfThem() {

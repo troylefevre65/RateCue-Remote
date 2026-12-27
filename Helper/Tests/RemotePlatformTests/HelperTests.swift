@@ -145,10 +145,34 @@ final class FakeCatalog: CatalogSearching {
         return Self.album
     }
 
+    func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {
+        count()
+        guard albumIDs.contains(Self.album.albumID) else { return [] }
+        return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)]
+    }
+
     // Its songs and albums carry no number of an artist, so nobody's list is asked for with them.
     func songs(ofArtists artistIDs: [Int], limit: Int, while wanted: () -> Bool) throws -> [Int: [CatalogTrack]] { count(); return [:] }
     func albums(ofArtists artistIDs: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]] { count(); return [:] }
     func songs(ofAlbums albumIDs: [Int], while wanted: () -> Bool) throws -> [CatalogTrack] { count(); return [] }
+}
+
+/// RateCue's status as a RateCue writes it that knows the level Music gives the track.
+final class SaidByRateCue: @unchecked Sendable {
+    private let lock = NSLock()
+    private var level: Int
+
+    init(level: Int) { self.level = level }
+
+    func set(level: Int) { lock.withLock { self.level = level } }
+
+    var status: RateCueStatus? {
+        let level = lock.withLock { self.level }
+        return try? RateCueStatus.parse(Data("""
+            {"schemaVersion": 2, "snapshotAt": "2026-12-26T12:00:00Z", "processIdentifier": 1, "musicVolume": 100,
+             "soundCheckLevel": \(level), "switchesDevice": true, "deviceRateHz": 44100, "deviceBitDepth": 24}
+            """.utf8))
+    }
 }
 
 /// A helper with a stand-in for Music, listening on a port of its own on this Mac.
@@ -254,7 +278,9 @@ final class Rig {
         updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
         straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil,
         door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
-        search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil
+        search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
+        libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
+        libraryNumbersNotAskedAgainFor: Double? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -276,7 +302,7 @@ final class Rig {
         ]
         server = RemoteServer(identity: Self.identity, gatekeeper: Gatekeeper(localToken: Self.token, handsets: handsets), queue: serverQueue)
         var parts = HelperRuntime.Parts(
-            music: music, pacing: music, rateCue: { nil }, catalog: search ?? catalog,
+            music: music, pacing: music, rateCue: rateCue, catalog: search ?? catalog,
             artwork: { try music.artwork(ofTrack: $0) }
         )
         if let originalsWithin { parts.originalsWithin = originalsWithin }
@@ -303,6 +329,10 @@ final class Rig {
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
         parts.upNext = upNext
+        parts.libraryNumbers = libraryNumbers
+        if let libraryNumbersWaitedFor { parts.libraryNumbersWaitedFor = libraryNumbersWaitedFor }
+        if let libraryNumbersKeptFor { parts.libraryNumbersKeptFor = libraryNumbersKeptFor }
+        if let libraryNumbersNotAskedAgainFor { parts.libraryNumbersNotAskedAgainFor = libraryNumbersNotAskedAgainFor }
         parts.playingPicture = playingPicture
         parts.straight = straight
         parts.musicPairing = musicPairing
@@ -1976,6 +2006,31 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(told)
         #expect(code { try client.request(["type": "shuffle"]) } == "badRequest")
         #expect(code { try client.request(["type": "shuffle", "on": 1]) } == "badRequest")
+    }
+
+    /// Music levels the tracks of a station, and leaves off in the middle of one when a track is put next.
+    @Test func everyHandsetIsToldWhenNothingButTheLevelOfTheTrackChanges() throws {
+        let said = SaidByRateCue(level: 58)
+        let rig = try Rig(rateCue: { said.status })
+        defer { rig.stop() }
+        rig.music.begin(FakeMusic.Album(title: "Wicks", tracks: ["Lamp Light"], artist: "The Tin Lanterns"), at: 60, length: 200)
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        let before = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect((before["music"] as? [String: Any])?["soundCheckLevel"] as? Int == 58)
+        #expect((before["device"] as? [String: Any])?["switching"] as? Bool == true)
+
+        said.set(level: 100)
+        for handset in [client, other] {
+            var told: [String: Any]?
+            while told == nil, let event = handset.nextEvent(timeout: 5) {
+                if event["type"] as? String == "state", (event["music"] as? [String: Any])?["soundCheckLevel"] as? Int == 100 { told = event }
+            }
+            #expect((told?["track"] as? [String: Any])?["title"] as? String == "Lamp Light")
+        }
+        #expect(rig.sent.isEmpty)
     }
 
     @Test func aPlaylistIsPlayedShuffledAndTheChoiceAfterItKeepsItsOrder() throws {
