@@ -639,7 +639,15 @@ The signed file built at `b0d0b03`, which calls itself 0.2.6, build 10, passed t
 - **By TalkBack,** with Android 15, Settings came as "Settings" and "Back. Button". A double tap on that led to Now Playing, and the reader stood on the mark for Settings again. The pairing screen came in the same way, and its step with the camera still begins at Stop scanning.
 - **The second script's check for it, `leaves`,** failed with App 0.2.6, as it should.
 
-The signed file built at `3439b90`, which calls itself 0.2.7, build 11, passed the 19 checks of the second script, with a turned screen, on six emulated devices from 18:40 to 18:49, three at a time: phones with Android 6, 7.0 and 17, and small tablets with Android 11, 14 and 16. On the tablets with Android 14 and 16 `more` was a skip at first and passed in a run of its own. A track had been playing beside the album there, and Android gives no words of such a screen. The check says that now, where it had said that the way to the artist was not in sight.
+The signed file built at `3439b90`, which calls itself 0.2.7, build 11, passed the 19 checks of the second script, with a turned screen, on six emulated devices from 18:40 to 18:49, three at a time: phones with Android 6, 7.0 and 17, and small tablets with Android 11, 14 and 16. On the tablets with Android 14 and 16 `more` was a skip at first and passed in a run of its own. A track had been playing beside the album there, and Android gives no words of such a screen. The check says that now, where it had said that the way to the artist was not in sight. From 18:49 to 18:54 the arrow was looked at on devices of other sizes, and led out of both there: a phone with Android 17 on its side, a 10-inch tablet with Android 17 upright, and a small one with Android 11 on its side, and both ways up with the display size set a step larger.
+
+**App 0.2.7 is released,** since 19:00 that evening, at the owner's word, from `main` at `bb60d6a`, with the code of that file. It went onto the owner's tablet at 19:00:56 and onto the owner's phone at 19:01:15, at the owner's word, over the released 0.2.6, with nothing tapped from the PC, and each installed file has the checksum of the released one. Both were awake, with their own home screens in front. The released file went over the one before on emulated devices with Android 6, 7.0 and 16, all three at once, and passed the 19 checks from 19:02 to 19:06.
+
+**Seen on both at 19:02,** with nothing tapped from the PC:
+
+- **Each was connected** to the helper on the Hi-Fi Mac by the pairing it had. For the phone it is the first look from the PC since App 0.2.4, with which it had lost its network a second after the app connected. The helper's log had it connected with App 0.2.6 at 18:36, as above. This time its screen said so ten seconds and more after the app was opened.
+- **They told the same.** Two pictures, taken within a second of one another, had the same track at the same second, with its cover on both, the same format and the same line of Up Next.
+- **The arrow led out of Settings on the tablet,** at 19:01:55, by the owner's tap. That is read from Android's own log there: the page was closed at the app's own request, with no swipe before it, where a swipe eight seconds later is in the log. It is the first use of the arrow on a device that is not emulated.
 
 ## The tests
 
