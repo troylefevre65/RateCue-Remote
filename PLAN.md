@@ -1807,7 +1807,7 @@ Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, b
 - **Checked:** the helper's 660 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
 - **Two seconds are enough by RateCue's own record,** which the Hi-Fi Mac's session went through. In the 453 such pauses it has since Dec 4, Music said `playing` again 0.60 seconds after RateCue had paused it, in the middle of them all. In 99 of 100 it was 1.32 seconds at most, and the longest took 1.79.
 - **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused. Helper 0.3.15 is the first that waits.
-- **Seen with it on the owner's tablet,** at 00:09 on Dec 27, 2026, by the PC's session: at a change of track for which the DAC went from 24 to 16 bits, the button was the one for pause in every one of 54 pictures, about two in a second. It is one change, and [the app's record](Android/TRIALS.md#dec-27-2026) has it.
+- **Seen with it on the owner's tablet,** at 00:09 on Dec 27, 2026, by the PC's session: at a change of track for which the DAC went from 24 to 16 bits, the button was the one for pause in every one of 54 pictures, about two in a second. So it was at 00:18, from 96 kHz / 24-bit to 44.1 kHz / 16-bit, in 53 pictures. [The app's record](Android/TRIALS.md#dec-27-2026) has both.
 
 #### Whether the DAC has the track's own format
 

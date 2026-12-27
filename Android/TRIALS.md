@@ -753,6 +753,8 @@ The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of th
 - **Nothing looked paused at that change,** at which the DAC did switch. The button was the one for pause in each of the 54 pictures from 00:09:28 to 00:09:58, and the position went from the old track's end to 0:00. So it was at the change before, at which the DAC had nothing to do. With helper 0.3.14 such a change had looked paused for some five seconds.
 - **The new track's level is there before its title.** At 00:06 it stood beside the old title for 0.6 seconds, and at 00:09 for 1.6. RateCue tells it as soon as Music has set it.
 
+**A change of rate looked like no pause either,** at 00:18, in 53 more pictures from 00:18:24 to 00:18:52: after a track at 96 kHz / 24-bit came one at 44.1 kHz / 16-bit. The title, the format and the level were new in one picture, and the cover came 1.7 seconds later. The button was the one for pause all the while. No notice came in the fourteen seconds after the change, so the DAC had followed.
+
 **Not seen:** "Device matches the track format" from the real RateCue, since the format was not tapped open once the DAC matched. Nor a DAC at another rate than the track's, nor any of it on the phone.
 
 ## The tests
