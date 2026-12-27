@@ -70,6 +70,29 @@ public enum PlayingTrackSearch {
             ?? same.first { stands(Titles.normalized($0.artist), in: artist) }
     }
 
+    /// The albums of a name whoever they are by, as the service gave them, and five at most: their
+    /// songs are asked for in one question, which gives 200.
+    public static func albumsByAnybody(named name: String, among found: [CatalogAlbumSummary]) -> [Int] {
+        let name = Titles.normalized(name)
+        guard !name.isEmpty else { return [] }
+        return Array(found.lazy.filter { Titles.normalized($0.title) == name }.map(\.albumID).prefix(5))
+    }
+
+    /// The song that is the track among those of such albums: one of the same title by the same artist.
+    /// One by anybody else may be on an album that only has the other's name.
+    public static func song(_ track: TrackInfo, on albums: [CatalogTrack]) -> CatalogTrack? {
+        let artist = Titles.normalized(track.artist)
+        guard !artist.isEmpty else { return nil }
+        return match(track, among: albums.filter { Titles.normalized($0.artist) == artist })
+    }
+
+    /// Whether the service gave another album of that name by the same artist. Which of the two has a
+    /// track is then not to be told from the artist and the album.
+    public static func hasNamesake(_ album: CatalogAlbumSummary, among found: [CatalogAlbumSummary]) -> Bool {
+        let (title, artist) = (Titles.normalized(album.title), Titles.normalized(album.artist))
+        return found.contains { $0.albumID != album.albumID && Titles.normalized($0.title) == title && Titles.normalized($0.artist) == artist }
+    }
+
     /// The artist of the track among those the service found for the artist's name, whose own list
     /// of albums has the album where no search gives it. The service leaves out of its searches
     /// some albums that it has. On Dec 25, 2026 it gave eleven songs for a track with its artist and

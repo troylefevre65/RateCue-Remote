@@ -82,6 +82,7 @@
       "repeat" : "off",
       "running" : true,
       "shuffle" : false,
+      "soundCheckLevel" : 58,
       "volume" : 100
     },
     "next" : {

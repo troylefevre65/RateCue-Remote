@@ -18,6 +18,10 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     public let deviceRateHz: Int?
     public let deviceBitDepth: Int?
     public let musicVolume: Int?
+    /// The level that Music's Sound Check gives the track, in percent as `musicVolume` is: 58 where
+    /// every sample is multiplied by 0.58, 129 where a quiet track is turned up. RateCue reads it in
+    /// Music's log. Nil when it has none, as in every release up to 0.10.2.
+    public let soundCheckLevel: Int?
     /// What Music has prepared to play next, when RateCue has it.
     public let next: Upcoming?
     /// True while RateCue is set to change the device's format itself.
@@ -77,7 +81,7 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
             lossy: root["displayLossy"] as? Bool ?? false, dolbyAtmos: root["displayDolbyAtmos"] as? Bool ?? false,
             level: root["certaintyLevel"] as? String, certainty: root["certainty"] as? String,
             deviceRateHz: root["deviceRateHz"] as? Int, deviceBitDepth: root["deviceBitDepth"] as? Int,
-            musicVolume: root["musicVolume"] as? Int, next: upcoming(root),
+            musicVolume: root["musicVolume"] as? Int, soundCheckLevel: root["soundCheckLevel"] as? Int, next: upcoming(root),
             switchesDevice: root["switchesDevice"] as? Bool ?? false,
             otherRateSwitchers: root["otherRateSwitchers"] as? [String] ?? [],
             logHelperRunning: root["logHelper"] as? String != "notRunning"

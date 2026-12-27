@@ -172,6 +172,8 @@ class Session(
             is Request.Updates -> UPDATES_WITHIN
             // A track from outside the library goes into the library first, and the helper waits for Music to have it there.
             is Request.AddToPlaylist -> ADD_WITHIN
+            // A cover may have to be looked for first, behind others.
+            is Request.Artwork -> ARTWORK_WITHIN
             else -> ANSWER_WITHIN
         }
         val timeout = timer.after(within) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
@@ -345,6 +347,13 @@ class Session(
          * answer is the one to show.
          */
         const val ADD_WITHIN = 17_000L
+
+        /**
+         * The same for `artwork`. The cover of a line of Up Next may take the helper four
+         * questions to Apple's search service, some two or three seconds, and it looks for one
+         * after the other: for those of this handset, three at a time, and for those of another.
+         */
+        const val ARTWORK_WITHIN = 30_000L
 
         /**
          * How long to wait before each new try, in milliseconds. The last is repeated, so that a

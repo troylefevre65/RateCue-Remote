@@ -60,6 +60,25 @@ import Testing
         #expect(!list.more)
     }
 
+    @Test func whereATrackIsFromIsReadFromMusicsFourNumbers() throws {
+        func origin(_ four: [Int32]) throws -> UpNext.Origin? {
+            let fields = DMAP.item("ceQs", MusicsQueue.numbers(four)) + DMAP.item("ceQn", "Take Five") + DMAP.item("ceQI", Int32(2))
+            let list = UpNext(playQueueContents: DMAP.item("ceQR", DMAP.item("mlcl", DMAP.item("mlit", fields))))
+            return try #require(list?.lines.first).origin
+        }
+        #expect(try origin([0, 0, 0, 1_234]) == .catalog)
+        #expect(try origin([61, 7, 3, 13_106]) == .library(database: 61, item: 13_106))
+        #expect(try origin([61, 0, 0, 13_106]) == .library(database: 61, item: 13_106))
+        // Of no database and yet with a list or a place in one, or with no number of its own: nobody can say.
+        for four: [Int32] in [[0, 7, 0, 1_234], [0, 0, 3, 1_234], [0, 0, 0, 0], [61, 7, 3, 0]] { #expect(try origin(four) == nil, "\(four)") }
+        // Neither can anybody where they are missing, or are not four.
+        let none = DMAP.item("ceQn", "Take Five") + DMAP.item("ceQI", Int32(2))
+        for fields in [none, DMAP.item("ceQs", MusicsQueue.numbers([0, 0, 0])) + none, DMAP.item("ceQs", MusicsQueue.numbers([0, 0, 0, 1_234, 7])) + none] {
+            let list = try #require(UpNext(playQueueContents: DMAP.item("ceQR", DMAP.item("mlcl", DMAP.item("mlit", fields)))))
+            #expect(list.lines.map(\.origin) == [nil])
+        }
+    }
+
     /// The answer of Music 1.7.3 at the Hi-Fi Mac on Dec 25, 2026, with one track lined up. The words
     /// in it were changed for others of the same length, and so were two numbers.
     @Test func anAnswerOfMusicsOwnIsRead() throws {
@@ -72,7 +91,7 @@ import Testing
             bQAAAAEA
             """, options: .ignoreUnknownCharacters))
         #expect(answer.count == 381)
-        let next = UpNext.Line(title: "Second Track", artist: "The Artist", album: "Record", duration: 200)
+        let next = UpNext.Line(title: "Second Track", artist: "The Artist", album: "Record", duration: 200, origin: .catalog)
         #expect(UpNext(playQueueContents: answer) == UpNext(lines: [next]))
 
         // The same track in a part of its own is marked by that part, and the part's one track is all of it.
@@ -115,7 +134,8 @@ import Testing
         #expect(list.lines.map(\.title) == (1...8).map { "Track \($0)" })
         #expect(list.lines.map(\.putNext) == [true, true, false, false, false, false, false, false])
         #expect(list.lines.allSatisfy { !$0.autoplay })
-        #expect(list.lines[0] == UpNext.Line(title: "Track 1", artist: "Artist 1", album: "Record 1", duration: 324, putNext: true))
+        #expect(list.lines[0] == UpNext.Line(title: "Track 1", artist: "Artist 1", album: "Record 1", duration: 324, origin: .catalog, putNext: true))
+        #expect(list.lines.allSatisfy { $0.origin == .catalog })
         #expect(list.lines[1].duration == 548.047)
         #expect(!list.more)
 
@@ -143,11 +163,11 @@ import Testing
         // Where a part has its place it is a track that comes, and is given with no title.
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
             parts: [("curr", 0, 1), ("main", 1, 1)], tracks: [(1, "", "", ""), (2, "", "", "")]
-        ))).lines == [UpNext.Line(title: "", duration: 324.5)])
+        ))).lines == [UpNext.Line(title: "", duration: 324.5, origin: .catalog)])
         // And so is one that has an artist and no part.
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
             parts: [("curr", 0, 1)], tracks: [(1, "", "Somebody", "")]
-        ))).lines == [UpNext.Line(title: "", artist: "Somebody", duration: 324.5)])
+        ))).lines == [UpNext.Line(title: "", artist: "Somebody", duration: 324.5, origin: .catalog)])
     }
 
     @Test func aPartWithMoreThanWasGivenSaysThatThereIsMore() throws {
@@ -163,7 +183,9 @@ import Testing
         // A track with no title has its place in the order, and is given with none.
         #expect(try #require(UpNext(playQueueContents: MusicsQueue.answer(
             parts: [("main", 1, 2)], tracks: [(1, "", "Somebody", ""), (2, "Take Five", "", "")]
-        ))).lines == [UpNext.Line(title: "", artist: "Somebody", duration: 324.5), UpNext.Line(title: "Take Five", duration: 324.5)])
+        ))).lines == [
+            UpNext.Line(title: "", artist: "Somebody", duration: 324.5, origin: .catalog), UpNext.Line(title: "Take Five", duration: 324.5, origin: .catalog)
+        ])
         #expect(UpNext(playQueueContents: Data()) == nil)
         #expect(UpNext(playQueueContents: DMAP.item("mlog", DMAP.item("mstt", Int32(200)))) == nil)
         #expect(UpNext(playQueueContents: Data("Not Found".utf8)) == nil)
@@ -175,9 +197,13 @@ import Testing
         #expect(long.more)
         #expect(!UpNext(lines: long.lines).more)
 
+        // Where a track is from is the helper's to know, and is not sent.
         let list = UpNext(lines: [
-            UpNext.Line(title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324, artwork: "cover-193085545", putNext: true),
-            UpNext.Line(title: "So What", autoplay: true)
+            UpNext.Line(
+                title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324, artwork: "cover-193085545",
+                origin: .library(database: 61, item: 13_106), putNext: true
+            ),
+            UpNext.Line(title: "So What", origin: .catalog, autoplay: true)
         ], more: true)
         let sent = try #require(try JSONSerialization.jsonObject(with: Data(Messages.reply(id: 41, ["upNext": list.json]).utf8)) as? NSDictionary)
         #expect(sent == ["id": 41, "ok": true, "upNext": ["from": "music", "more": true, "tracks": [

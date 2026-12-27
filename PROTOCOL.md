@@ -152,7 +152,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `library` | `list`: `artists`, `albums`, `songs`, `genres` or `composers`; `within`, a reference from an earlier `library` reply; `offset`; `limit`, at most 200; `fresh` | `library` with its `items` | Lists the listener's library, or the part of it that `within` names. [The library](#the-library) has the rest. |
 | `play` | `item`, a reference from a result, an album's track, a playlist, a playlist's track or a line of Home | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. [A station](#a-station) has what is different for one. |
 | `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
-| `artwork` | `ref`, from the state or from a result; `size` in pixels, from 32 to 1200, and 600 where there is none | `mime`, `data` in base64 | Returns a picture as a JPEG, no larger than `size` pixels on its longer side: the current track's, by the `ref` the state gives, or the cover of an album of the catalog, by the `artwork` a result gives. For a picture that is Music's, of a track that has just begun, the answer waits until the track has played for five seconds, and for some tracks there is none before 15. [The picture](#the-picture) has the rest. |
+| `artwork` | `ref`, from the state or from a result; `size` in pixels, from 32 to 1200, and 600 where there is none | `mime`, `data` in base64 | Returns a picture as a JPEG, no larger than `size` pixels on its longer side: the current track's, by the `ref` the state gives, or the cover of an album, by the `artwork` that a result or a line of [Up Next](#up-next) gives. For a picture that is Music's, of a track that has just begun, the answer waits until the track has played for five seconds, and for some tracks there is none before 15. [The picture](#the-picture) has the rest. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
@@ -309,7 +309,7 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **No picture is made larger than it is.** Some covers are smaller at Apple than what is asked for, and come so.
 - **What one weighs,** from the covers of thirteen well-known albums that day: 24 to 246 KB at 600 pixels with 110 in the middle, and 67 to 735 KB at 1200 with 344 in the middle. In base64 it is a third more, in one message. Of a hundred covers asked for at 1200 pixels at the Hi-Fi Mac that evening, the messages had 82 KB to 1.15 MB, with 489 KB in the middle. Three were over the 1 MiB at which Apple's `URLSession` ends a connection unless it is told to take more. Its Network.framework took them all.
 
-**The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog.
+**The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog. The lines of [Up Next](#up-next) have theirs so as well, [each of them](#the-covers-of-up-next) in a helper that is not released yet.
 
 ```json
 {"kind": "album", "title": "Time Out", "artist": "The Dave Brubeck Quartet", "trackCount": 7,
@@ -322,9 +322,10 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **A handset hands the name back as the `ref` of `artwork`,** unchanged, with the `size` it wants. 200 pixels does for a line on any phone. The cover comes from Apple's image host, as the playing track's does, with nothing playing and Music asked nothing.
 - **The helper keeps the covers it fetched,** 160 of them and 16 MB together at most, and fetches four at a time at most. One it has in a larger size does for a smaller one. A handset asks for the pictures of the lines on show, and not for a whole list at once: a connection that sends more than forty requests in two seconds is closed, pictures among them.
 - **A name stays good.** After the helper was started again it has no address for a name it gave before. It then looks the album up, which counts among the twenty searches a minute, and fetches the cover.
+- **A cover whose address the helper knows waits behind no search,** in that helper, and neither does the playing track's.
 - **When there is no cover to give,** the answer is `badRequest`, "There is no picture for that.": an album the catalog does not have, a host that gave none, or a helper with no way to that host. The handset shows the line without a picture.
+- **When the album has to be looked up and a minute's searches are used up,** the answer is `searchLimited` with `retryAfter`, in that helper. Covers stop at twelve searches in the last minute, whoever made them, so that eight are left to whoever types. The handset asks for that cover again after so many seconds. The helpers released before it take all twenty for such a cover, and then answer `badRequest`.
 - **A helper built before Dec 24, 2026 gives no `artwork` on a result,** and answers `badRequest` to a name of this kind.
-- **No handset asks for these yet.**
 
 - **For a picture that is Music's, Music is asked only when the track has played for five seconds,** and not within two seconds of the track's end. Asked for the picture of a track it had only just begun, Music stopped answering every program for a minute, twice on the Hi-Fi Mac. [The plan](PLAN.md#hardening-for-a-mac-with-nobody-at-it) has what was seen. Since Dec 25, 2026 it is how long the track has played without a break that counts, and not where it stands: one that was moved along, or paused and taken up again, starts from nothing.
 - **For a track that Music streams from the account's cloud library it is 15 seconds,** since that day. That is a track of the library which Music's scripting calls a `shared track`. With the five seconds in place Music stopped answering twice more, each time for such a track, and [the plan](PLAN.md#a-station-to-begin-with-and-the-pictures-that-stop-music) has the counts. Music is asked for nothing of its picture while it does not play, nor within five seconds of a handset's hello or of a command.
@@ -458,14 +459,15 @@ What Music has lined up after the track that plays, the next one first. It is Mu
 {"id": 45, "ok": true, "upNext": {"from": "music", "more": true, "tracks": [
     {"title": "Take Five", "artist": "The Dave Brubeck Quartet", "album": "Time Out",
      "duration": 324.5, "artwork": "cover-193085545", "putNext": true},
-    {"title": "So What", "artist": "Miles Davis", "album": "Kind of Blue", "duration": 562},
+    {"title": "So What", "artist": "Miles Davis", "album": "Kind of Blue", "duration": 562,
+     "artwork": "words-a095e9867329d74a"},
     {"title": "Moanin'", "artist": "Art Blakey", "autoplay": true}
 ]}}
 ```
 
 - **`tracks` has the next one first,** and 50 at most. `more` is true when Music has others after them. The track that plays is not among them. An empty list says that nothing comes after it.
 - **Of a line only `title` is sure to be there.** It is in Music's own words, and empty for a track Music gives no title. `artist`, `album` and `duration`, in seconds, are there when Music gives them. Music gives the length in whole seconds at first, and more closely some seconds later. A track with no words at all, at a place that no part of Music's queue has, is left out since helper 0.3.9: Music gives one such for a moment while it lines up what was chosen.
-- **`artwork` is the name of the line's cover,** to ask [`artwork`](#the-picture) for, as on a result. It is there for a track of an album the helper has looked up, to list it, to play from it or to put a track of it next. For any other line it is absent, and the helper asks nobody for one.
+- **`artwork` is the name of the line's cover,** to ask [`artwork`](#the-picture) for, as on a result. It is one name for all the lines of an album. [The covers of Up Next](#the-covers-of-up-next) has which lines have one, and what the helper does when it is asked for. In the helpers released before that change it is there only for a track of an album the helper has looked up, to list it, to play from it or to put a track of it next.
 - **`putNext` is true for a track that somebody put in Music's queue by itself,** from a remote or at the Mac. Music does not say who did. Of several, the one put there last is first, as Music plays them.
 - **`autoplay` is true for a track that Music picked itself,** to go on with when what was chosen has ended.
 - **`from` is `music`,** which says whose list it is. A helper that had only its own account to give, of what it had Music line up, would say `helper`. None does.
@@ -475,7 +477,26 @@ What Music has lined up after the track that plays, the next one first. It is Mu
 - **Paused or stopped, Music gives the same list.**
 - **Refused** with `musicNotRunning` when Music is not open, with `musicNotPaired` when Music does not know the helper yet, and with `upNextUnavailable` when Music did not say. A helper built before Dec 25, 2026 answers `badRequest`.
 
-**How it is done.** Music's scripting has no queue. Music has a service of its own for remotes, which Apple's Remote app controls it by, and which is known in public as DACP. Apple has not published it. The helper asks that service, on the Mac's own loopback, for the list, and for [the playing track's picture](#the-picture) where Apple has no cover for it. Since Dec 26, 2026 it also has that service go straight to a track that a remote chose, in what it has just had Music line up: a [track of an album](#6-events) or [of a playlist](#what-plays-from-these-lists). That is the one thing it changes by it, and it asks it for nothing else. Music's window is not touched, and Music does not come to the front.
+**How it is done.** Music's scripting has no queue. Music has a service of its own for remotes, which Apple's Remote app controls it by, and which is known in public as DACP. Apple has not published it. The helper asks that service, on the Mac's own loopback, for the list, and for [the playing track's picture](#the-picture) where Apple has no cover for it. Since Dec 26, 2026 it also has that service go straight to a track that a remote chose, in what it has just had Music line up: a [track of an album](#6-events) or [of a playlist](#what-plays-from-these-lists). That is the one thing it changes by it. For [the covers](#the-covers-of-up-next) it also asks it for the tracks of the library, and otherwise for nothing. Music's window is not touched, and Music does not come to the front.
+
+#### The covers of Up Next
+
+The owner asked on Dec 26, 2026 for a cover on every line, and said yes the same evening to what goes to Apple for them: the artist and the album of a track of Apple Music, and for a track of the library its album's number in Apple's store. This is how the helper has them, in no release yet.
+
+- **Music's list has no cover and no number of Apple's for a line.** It has the title, the artist and the album, and a count of its own for each line.
+- **A line of Apple Music is named by its words:** `words-` and sixteen digits, 0 to 9 and a to f, made of the artist and the album. They cannot be read back out of it. The same album has the same name after the helper was started again, so that a handset may keep a cover under it. A line with no artist or no album has no name.
+- **A track of the listener's library is named by its album's number in Apple's store,** as a search's results are: `cover-193085545`. Music's Remote service gives that number with each track of the library, for 252 of the 255 at the Hi-Fi Mac, all in one answer within 7 milliseconds. The helper asks for it with the first list that has a line, and keeps it for an hour. Before that it asks again for a track of the library that was not there at the last asking, once a minute at most, and more seldom while Music gives none.
+- **A list waits a second for that at most.** The numbers come for the whole library at once, and a large one may take Music long. When they are late, the list comes without the names that need them, and the next list has them.
+- **A track of the library whose album has no number there has no name,** and neither has any line while Music has not said what is in the library: it may be one of the listener's own. A line that a station plays, and that the listener has, is taken for the library's by its title, artist and album.
+- **Nobody is asked for a cover before a handset asks for it.** The list itself comes as before.
+- **For a name of words the helper then asks Apple's search service,** in up to three ways, each when the one before gave nothing:
+    1. for the artist and the album, as [for the playing track](#the-picture).
+    2. for the album by its name alone, and for the songs of the albums of that name, five at most. The one that has the song by that artist is the line's. A film's music is mostly by "Various Artists", and no search has it by one of them.
+    3. for the artist, and the list of the artist's albums.
+- **The title is not sent.** It is held against the songs that come in the second way, at the Mac.
+- **For a name by number it asks for the album by that number,** and for the others of the list whose covers it does not know in the same question, up to a hundred. So a playlist whose every track is of another album costs one search and not fifty.
+- **What was found is kept, and so is that a way gave nothing.** A cover that was put off half way is looked for from there on. When the track comes to play, its cover is there at once, unless the artist has two albums of that name: then the playing track is asked for by its title too, as before.
+- **After the helper was started again** it does not know what a name of words stands for. It asks Music for its list once more, and has the line from there. For a line that is no longer in it the answer is `badRequest`.
 
 **Music tells the list to the remotes it knows, and has to be told of the helper once.** `musicPairing` is for that. A remote may send it as well as the Mac, so that a handset can show the passcode, as Apple's Remote app does.
 
@@ -635,7 +656,7 @@ The values below are made up to show the shape.
 {
   "type": "state",
   "at": "2026-12-21T16:22:05.120Z",
-  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "shuffle": false, "repeat": "off"},
+  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "soundCheckLevel": 58, "shuffle": false, "repeat": "off"},
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
@@ -656,6 +677,7 @@ The values below are made up to show the shape.
 - `at` is the helper's time as the state is sent, and `positionAt` is when the position was read, both by the Mac's clock. A handset takes `at` for the helper's time at the moment the state arrives, and never holds a stamp against its own time of day, which may be wrong. The answers to `hello` and to `state` can have the state of the last change in them, which is minutes old when another handset has been connected for as long. Its `at` is the time of the answer all the same. A helper up to 0.3.10 left the time of the last change there, so a handset that joined another had the track where it was then, until something changed.
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `music.canOpen` is true while Music is not open and the helper opens it when asked. It is absent otherwise. [Opening Music](#opening-music) has the rest.
+- `music.soundCheckLevel` is the level that Music gives the track by itself, in whole percent: 58 where it multiplies every sample by 0.58, 129 where it turns a quiet track up, and 100 where it leaves the samples alone. Music calls this Sound Check, and `music.volume` does not show it. The number is RateCue's `soundCheckLevel`, which RateCue reads in Music's log. It is absent when there is no track, and when RateCue gives none: a RateCue up to 0.10.2 never gives it, and a helper up to 0.3.13 does not pass it on. **It is no notice,** because Music does this to nearly every track of a station, with Sound Check off in its settings too. The level can change inside a track: when a track is put next while a station plays, the one that is playing goes to 100 in the same second.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.

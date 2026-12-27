@@ -180,10 +180,21 @@ class StandInHelper(
     /**
      * False while the helper cannot ask for the artists' lists, which have what Apple's public
      * search leaves out, as with too many searches in a minute. A search is then without the
-     * originals, and its answer does not say that they were looked for.
+     * originals. Its answer does not say that they were looked for, and gives three seconds as the
+     * time after which it may have them, again and again.
      */
     @Volatile
     var findsOriginals = true
+
+    /** When the artists' lists are there, by the stand-in's clock. A search before then is without the originals too, and its answer says how long that still is. */
+    @Volatile
+    private var originalsFrom = 0L
+
+    /** Has the artists' lists come so many seconds from now. */
+    fun originalsLate(seconds: Int) {
+        findsOriginals = true
+        originalsFrom = tick() + seconds * 1_000L
+    }
 
     /**
      * False to answer as a helper that names a cover in Up Next for a track of an album it has
@@ -194,6 +205,10 @@ class StandInHelper(
      */
     @Volatile
     var namesEveryCover = true
+
+    /** False to answer as a helper up to 0.3.13, whose state does not have what Music turns the track to by itself. */
+    @Volatile
+    var passesTheLevelOn = true
 
     /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
     @Volatile
@@ -370,6 +385,9 @@ class StandInHelper(
 
         /** Names a cover for every line of Up Next. None was released with it either. */
         EveryLine("everyline"),
+
+        /** Passes on what Music turns the track to by itself, as RateCue reads it. None was released with it either. */
+        Levels("levels"),
     }
 
     /** Answers from now on as that helper did. */
@@ -393,11 +411,14 @@ class StandInHelper(
         opensMusic = built >= Built.Opens
         knowsEditions = built >= Built.Editions
         namesEveryCover = built >= Built.EveryLine
+        passesTheLevelOn = built >= Built.Levels
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
             namedByWords.clear()
             foundByWords.clear()
+            namedByNumber.clear()
+            foundByNumber.clear()
         }
     }
 
@@ -612,6 +633,12 @@ class StandInHelper(
 
     /** Those of them that the search service was asked for: true where it has the album, and false where it does not. */
     private val foundByWords = HashMap<String, Boolean>()
+
+    /** The covers named by the numbers that albums of the library have in Apple's store, each with the artist and the album. */
+    private val namedByNumber = HashMap<Int, kotlin.Pair<String, String>>()
+
+    /** Those of them that the search service was asked for. */
+    private val foundByNumber = HashSet<Int>()
 
     /** The port, once started. */
     val port: Int get() = server.port
@@ -948,8 +975,11 @@ class StandInHelper(
                     fail(client, id, "badRequest", "artwork needs a ref and a size.")
                 } else if (ref.startsWith(COVER)) {
                     // The cover of a line of a list, by the name the line gave. Music is asked nothing, and nothing need play.
-                    val album = ref.removePrefix(COVER).toIntOrNull()?.let(Shelf::album)
-                    if (!knowsCovers || !hostGivesCovers || album == null || album.albumId in Shelf.noCoverAtTheHost) {
+                    val number = ref.removePrefix(COVER).toIntOrNull()
+                    val album = number?.let(Shelf::album)
+                    if (namesEveryCover && album == null && number != null && isNumbered(number)) {
+                        coverByNumber(client, id, number, size)
+                    } else if (!knowsCovers || !hostGivesCovers || album == null || album.albumId in Shelf.noCoverAtTheHost + Shelf.noCoverNamed) {
                         log("A handset asked for the cover $ref, and there is none to give.")
                         fail(client, id, "badRequest", "There is no picture for that.")
                     } else {
@@ -1430,15 +1460,73 @@ class StandInHelper(
                                     put("duration", one.song.duration)
                                     if (one.part == World.Coming.Part.PutNext) put("putNext", true)
                                     if (one.part == World.Coming.Part.Autoplay) put("autoplay", true)
-                                    // By its number for an album of the catalog, all of which this helper has looked up, and by its words for another.
-                                    val known = if (one.song.fromCatalog) Shelf.catalog.firstOrNull { it.title == one.song.album && it.artist == one.song.artist } else null
-                                    (known?.let(::cover) ?: nameByWords(one.song.artist, one.song.album))?.let { put("artwork", it) }
+                                    coverOf(one.song)?.let { put("artwork", it) }
                                 },
                             )
                         }
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * The name of a line's cover in Up Next. An album of Apple Music that this helper has looked up,
+     * which is every one on the shelf, has it by its number. Any other has it by its words, as the
+     * tracks of a station do. A track of the library has it by its album's number in Apple's store,
+     * and none where the album has no such number.
+     */
+    private fun coverOf(song: World.Song): String? {
+        if (song.fromCatalog) {
+            val known = Shelf.catalog.firstOrNull { it.title == song.album && it.artist == song.artist }
+            return known?.let(::cover) ?: nameByWords(song.artist, song.album)
+        }
+        if (!knowsCovers || !namesEveryCover) return null
+        val number = Shelf.numberInTheStore(song.artist, song.album) ?: return null
+        namedByNumber[number] = song.artist to song.album
+        return "$COVER$number"
+    }
+
+    /** True for a number that a line of Up Next named. A helper that was started again reads Music's list once more. */
+    private fun isNumbered(number: Int): Boolean {
+        if (number !in namedByNumber) world.upNext().forEach { coverOf(it.song) }
+        return number in namedByNumber
+    }
+
+    /**
+     * Gives a cover that was named by its album's number. The first time the search service is asked
+     * for the album, and in the same question for all the others that were named and not asked for,
+     * so that a long playlist takes one search of the twelve that covers may take in a minute.
+     */
+    private fun coverByNumber(client: Client, id: Int, number: Int, size: Int) {
+        val (artist, album) = namedByNumber.getValue(number)
+        var took = 0L
+        if (number !in foundByNumber) {
+            admit(leaving = LEFT_TO_TYPING)?.let { return putOff(client, id, artist, album, it) }
+            val together = (listOf(number) + namedByNumber.keys.filter { it !in foundByNumber && it != number }).take(ALBUMS_AT_ONCE)
+            foundByNumber.addAll(together)
+            coversLooked = maxOf(coversLooked, tick()) + coverTakes
+            log("Looked for the covers of ${together.size} albums by their numbers at the search service, in one question. ${searched.size} of the $MOST_SEARCHES searches a minute are used.")
+        }
+        if (coversLooked > tick()) took = coversLooked - tick()
+        later(took) { giveCover(client, id, number, artist, album, size, isThere = true) }
+    }
+
+    /** A cover that would take a search too many is told to wait, which does not say that there is none. */
+    private fun putOff(client: Client, id: Int, artist: String, album: String, limited: Looked.Refused) {
+        log("A handset asked for the cover of \"$album\" by $artist, and was told to wait ${limited.retryAfter ?: 0} seconds, or that the service does not answer.")
+        fail(client, id, limited.refusal.code, limited.refusal.message) { limited.retryAfter?.let { put("retryAfter", it) } }
+    }
+
+    private fun giveCover(client: Client, id: Int, number: Int, artist: String, album: String, size: Int, isThere: Boolean) {
+        if (!isThere || !hostGivesCovers) {
+            log("A handset asked for the cover of \"$album\" by $artist, and there is none to give.")
+            return fail(client, id, "badRequest", "There is no picture for that.")
+        }
+        val picture = Pictures.albumCover(number, album, artist, size.coerceIn(32, Wire.LARGEST_ARTWORK))
+        reply(client, id) {
+            put("mime", "image/jpeg")
+            put("data", Base64.getEncoder().encodeToString(picture))
         }
     }
 
@@ -1464,28 +1552,13 @@ class StandInHelper(
         val (artist, album) = namedByWords.getValue(name)
         var took = 0L
         if (name !in foundByWords) {
-            admit(leaving = LEFT_TO_TYPING)?.let { limited ->
-                log("A handset asked for the cover of \"$album\" by $artist, and was told to wait ${limited.retryAfter ?: 0} seconds, or that the service does not answer.")
-                return fail(client, id, limited.refusal.code, limited.refusal.message) { limited.retryAfter?.let { put("retryAfter", it) } }
-            }
-            // What the listener recorded is in no catalog.
+            admit(leaving = LEFT_TO_TYPING)?.let { return putOff(client, id, artist, album, it) }
             foundByWords[name] = album !in Shelf.inNoCatalog
             coversLooked = maxOf(coversLooked, tick()) + coverTakes
             took = coversLooked - tick()
             log("Looked for the cover of \"$album\" by $artist at the search service. ${searched.size} of the $MOST_SEARCHES searches a minute are used.")
         }
-        later(took) {
-            if (foundByWords[name] != true || !hostGivesCovers) {
-                log("A handset asked for the cover of \"$album\" by $artist, and there is none to give.")
-                fail(client, id, "badRequest", "There is no picture for that.")
-            } else {
-                val picture = Pictures.albumCover(name.hashCode(), album, artist, size.coerceIn(32, Wire.LARGEST_ARTWORK))
-                reply(client, id) {
-                    put("mime", "image/jpeg")
-                    put("data", Base64.getEncoder().encodeToString(picture))
-                }
-            }
-        }
+        later(took) { giveCover(client, id, name.hashCode(), artist, album, size, isThere = foundByWords[name] == true) }
     }
 
     /**
@@ -1592,7 +1665,14 @@ class StandInHelper(
             }
             return
         }
-        val originals = knowsEditions && findsOriginals && kind != "artists"
+        // How many seconds later the same search may have the originals, where it is made before their lists are there.
+        val late = when {
+            !knowsEditions || kind == "artists" -> 0
+            !findsOriginals -> LISTS_LATE
+            else -> maxOf(0L, (originalsFrom - tick() + 999) / 1_000).toInt()
+        }
+        if (late > 0) log("A search of the catalog for \"${text.take(40)}\" goes without the originals, which it may have in $late seconds.")
+        val originals = knowsEditions && kind != "artists" && late == 0
         val key = "$kind|$limit|$knowsEditions|$originals|${text.lowercase()}"
         val results = recent(key) ?: run {
             val refusal = admit()
@@ -1616,6 +1696,7 @@ class StandInHelper(
             reply(client, id) {
                 put("results", results)
                 if (originals) put("originals", true)
+                if (late > 0) put("retryAfter", late)
             }
         }
     }
@@ -2042,7 +2123,7 @@ class StandInHelper(
             }
             return@step
         }
-        world.handOver(World.lined(plays))
+        world.handOver(World.lined(plays), station = true)
         world.transport("play", null)
         stationOn = id
         announce()
@@ -2251,7 +2332,8 @@ class StandInHelper(
     }
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
-    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar, opens = opensMusic)
+    private fun state(): JsonObject =
+        world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar, opens = opensMusic, levelSaid = passesTheLevelOn)
 
     /**
      * Opens Music behind what is in front, and plays nothing. The answer says that macOS was
@@ -2433,6 +2515,12 @@ class StandInHelper(
 
         /** How long the service takes to find a cover by its words, in milliseconds: the middle of nineteen askings on Dec 26, 2026. */
         const val COVER_TAKES = 500L
+
+        /** How many albums one question has at most, where they are asked for by their numbers. */
+        const val ALBUMS_AT_ONCE = 100
+
+        /** How many seconds later a search may have the originals whose lists did not come in time. The protocol's figure. */
+        const val LISTS_LATE = 3
 
         /** What Music lists the helper as, below Devices in its sidebar. */
         const val REMOTE = "RateCue Remote"

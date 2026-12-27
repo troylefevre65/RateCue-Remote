@@ -7,6 +7,7 @@ import org.ratecue.remote.core.Edition
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
+import org.ratecue.remote.core.Finding
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.HomeKind
 import org.ratecue.remote.core.HomeListing
@@ -33,6 +34,7 @@ import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.StarWatch
@@ -533,16 +535,42 @@ class LinkTests {
             assertEquals(setOf(album.edition, null), listing.tracks.map { it.edition }.toSet())
         }
 
-        // Where it could not look for them just then, it does not say so of the search. What is clean is still marked.
+        // Where it could not look for them just then, it does not say so of the search, and says when to ask again. What is clean is still marked.
         helper.findsOriginals = false
         assertEquals(listOf(Edition.Clean), remote.search("say it plain").map { it.edition })
-        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+        assertEquals(listOf(emptyList<Entry>(), false, 3), songs("rude awakening").let { listOf(it.results, it.originals, it.retryAfter) })
+        // Artists are found with them or without.
+        val artists = assertIs<Outcome.Done>(remote.ask(Request.Search("tin lanterns", SearchScope.Catalog, SearchKind.Artists, 25))).reply
+        assertEquals(false to null, artists.originals to artists.retryAfter)
 
         // A helper up to 0.3.13 does not look for them, and says of nothing which edition it is.
         helper.answerAs(StandInHelper.Built.Opens)
         assertEquals(listOf("Say It Plain" to null), remote.search("say it plain").map { it.title to it.edition })
-        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+        assertEquals(listOf(emptyList<Entry>(), false, null), songs("rude awakening").let { listOf(it.results, it.originals, it.retryAfter) })
         assertEquals(listOf<Edition?>(null, null, null), listed().map { it.edition })
+    }
+
+    /** The artists' lists may be late. The app sends the same search once more by itself, at the time the answer gives. */
+    @Test
+    fun aSearchThatLackedTheOriginalsHasThemTheNextTime() {
+        val helper = helper()
+        val remote = connected(helper)
+        val shown = java.util.concurrent.LinkedBlockingQueue<Pair<Boolean, List<Edition?>>>()
+        lateinit var finding: Finding
+        finding = Finding(remote.timer) { asking ->
+            remote.request(Request.Search(asking.query.text, asking.query.scope, asking.query.kind, 25)) { outcome ->
+                val reply = (outcome as? Outcome.Done)?.reply
+                finding.found(asking, reply?.results.orEmpty())
+                reply?.retryAfter?.let { finding.lacks(asking, it) }
+                shown.put(asking.byItself to finding.lines.orEmpty().map { it.edition })
+            }
+        }
+
+        helper.originalsLate(1)
+        remote.timer.run { finding.look(SearchWatch.Query("say it plain", SearchScope.Catalog, SearchKind.Songs), submitted = true) }
+        assertEquals(false to listOf<Edition?>(Edition.Clean), shown.poll(10, TimeUnit.SECONDS))
+        assertEquals(true to listOf<Edition?>(Edition.Explicit, Edition.Clean), shown.poll(10, TimeUnit.SECONDS))
+        assertNull(shown.poll(1_500, TimeUnit.MILLISECONDS), "There is nothing more to ask for.")
     }
 
     @Test
@@ -1698,12 +1726,13 @@ class LinkTests {
         fun came(outcome: Outcome) = CoverWatch.came(outcome, (outcome as? Outcome.Done)?.reply?.artworkData != null)
         fun looked() = said.count { it.startsWith("Looked for the cover of") }
 
-        // Tracks of the library, each of another album. Every line names a cover of its own, and giving the list looks for none.
-        helper.change { handOver(World.lined(Shelf.mixed())) }
+        // Tracks of Apple Music, each of another album, as of a station. Every line names a cover of its own, and giving the list looks for none.
+        helper.change { handOver(World.lined(Shelf.mixed(), fromCatalog = true)) }
         assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
         val lines = remote.upNext().lines
         assertEquals(UpNextListing.MOST, lines.size)
         assertEquals(lines.size, lines.map { assertNotNull(it.artwork) }.toSet().size)
+        assertTrue(lines.all { Regex("words-[0-9a-f]{16}").matches(it.artwork!!) })
         assertEquals(0, looked())
 
         // Twelve are looked for within a minute. The next is told how long to wait, and not that there is none.
@@ -1719,21 +1748,61 @@ class LinkTests {
     }
 
     @Test
+    fun oneQuestionHasTheCoversOfAllTheLibrarysAlbumsInUpNext() {
+        val helper = helper()
+        helper.coverTakes = 0L
+        val remote = connected(helper)
+        fun hand(tracks: List<Shelf.Owned>): List<UpNextLine> {
+            helper.change { handOver(World.lined(tracks)) }
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+            return remote.upNext().lines
+        }
+        fun ask(name: String?) = remote.ask(Request.Artwork(assertNotNull(name), CoverWatch.LINE))
+
+        // Each line has the number of its album in Apple's store, which Music gives with a track of the library.
+        val lines = hand(Shelf.mixed())
+        assertEquals(UpNextListing.MOST, lines.size)
+        assertEquals(lines.size, lines.map { assertNotNull(it.artwork) }.toSet().size)
+        assertTrue(lines.all { Regex("cover-[0-9]+").matches(it.artwork!!) })
+        for (line in lines) assertNotNull(assertIs<Outcome.Done>(ask(line.artwork)).reply.artworkData)
+        assertEquals(1, said.count { it.startsWith("Looked for the cover") })
+
+        // A helper that was started again gives it the same number, and has the picture for it.
+        helper.answerAs(StandInHelper.Built.entries.last())
+        assertIs<Outcome.Done>(ask(lines[0].artwork))
+
+        // The tracks of a compilation have one cover, whoever they are by, and it is the album's in the catalog where that is there.
+        assertEquals(1, hand(Shelf.library.filter { it.album == "Songs from the Quay" && it.passedOver == null } + Shelf.library.filter { it.album == "Songs from the Quay" }).map { it.artwork }.toSet().size)
+        val blue = Shelf.catalog.first { it.title == "Kind of Blue" }
+        assertEquals(setOf<String?>("cover-${blue.albumId}"), hand(Shelf.library.filter { it.album == blue.title }).map { it.artwork }.toSet())
+
+        // What the listener recorded has no number there, and names no cover.
+        assertTrue(hand(Shelf.library.filter { it.album == "Live at the Boathouse" }).all { it.artwork == null })
+
+        // A helper built before that names none for a track of the library, and has no picture for such a number.
+        helper.answerAs(StandInHelper.Built.Editions)
+        assertTrue(hand(Shelf.mixed()).all { it.artwork == null })
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(ask(lines[0].artwork)).error.code)
+    }
+
+    @Test
     fun theLinesOfAnAlbumNameOneCoverAndOneThatNoCatalogHasIsRefused() {
         val helper = helper()
         helper.coverTakes = 0L
         val remote = connected(helper)
         fun ask(name: String?) = remote.ask(Request.Artwork(assertNotNull(name), CoverWatch.LINE))
-        fun hand(album: String): List<UpNextLine> {
-            helper.change { handOver(World.lined(Shelf.library.filter { it.album == album })) }
+        // The tracks of an album as a station would play them: Apple Music's, and of an album the helper never looked up.
+        fun hand(tracks: List<Shelf.Owned>): List<UpNextLine> {
+            helper.change { handOver(World.lined(tracks, fromCatalog = true)) }
             assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
             return remote.upNext().lines
         }
         fun looked() = said.count { it.startsWith("Looked for the cover of") }
 
-        val blue = hand("Kind of Blue")
-        assertTrue(blue.size > 1)
-        val name = blue.map { assertNotNull(it.artwork) }.toSet().single()
+        val whole = Shelf.large().take(8)
+        val lines = hand(whole)
+        assertTrue(lines.size > 1)
+        val name = lines.map { assertNotNull(it.artwork) }.toSet().single()
         assertIs<Outcome.Done>(ask(name))
 
         // A helper that was started again gives the album the same name, and knows whose it is from Music's list.
@@ -1741,8 +1810,8 @@ class LinkTests {
         assertIs<Outcome.Done>(ask(name))
         assertEquals(name, remote.upNext().lines[0].artwork)
 
-        // What the listener recorded is in no catalog. The helper looks for it once, and has no picture then.
-        val own = hand("Live at the Boathouse")
+        // The service does not have every album. The helper looks for one once, and has no picture then.
+        val own = hand(Shelf.library.filter { it.album == "Live at the Boathouse" })
         val before = looked()
         repeat(2) {
             val refused = assertIs<Outcome.Refused>(ask(own[0].artwork))
@@ -1751,9 +1820,9 @@ class LinkTests {
         }
         assertEquals(before + 1, looked())
 
-        // A helper built before that names none for a track of the library, and has no picture for such a name.
+        // A helper built before that names none for such a track, and has no picture for such a name.
         helper.answerAs(StandInHelper.Built.Editions)
-        assertTrue(hand("Kind of Blue").all { it.artwork == null })
+        assertTrue(hand(whole).all { it.artwork == null })
         assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(ask(name)).error.code)
     }
 
@@ -2565,6 +2634,61 @@ class LinkTests {
         assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
         helper.home = StandInHelper.Home.Given
         assertEquals(4, assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home).sections.size)
+    }
+
+    @Test
+    fun whatMusicTurnsATrackToByItselfComesWithTheStateAndIsAStationsAlone() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+        fun level(): Int? = remote.state?.music?.soundCheckLevel
+        // The stand-in begins with an album, whose tracks Music leaves alone.
+        assertEquals(100, level())
+        assertNull(remote.state?.turnedTo)
+
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(home.sections[0].lines.single().item)).last().stage)
+        // Each track of a station has a number of its own.
+        val levels = ArrayList<Int?>()
+        for (track in Shelf.stations.getValue(Shelf.KEPT_STATION).tracks) {
+            remote.await("the station should play \"${track.title}\"") { remote.state?.track?.title == track.title }
+            levels.add(level())
+            assertEquals(level().takeIf { it != 100 }, remote.state?.turnedTo)
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+        assertTrue(levels.all { it != null } && levels.toSet().size > 2, "$levels")
+
+        // A track put next has Music leave the one that plays alone, at once.
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(home.sections[4].lines[0].item)).last().stage)
+        remote.await("the other station should be playing") { remote.state?.track?.album == "Blue Train" }
+        while (level() == 100) {
+            val before = remote.state?.track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the station should go on") { remote.state?.track.let { it != null && it.title != before } }
+        }
+        val title = remote.state?.track?.title
+        val found = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Search("take five", SearchScope.Catalog, SearchKind.Songs, 25))).reply.results)
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(assertNotNull(found.first().item))))
+        remote.await("the track should be left alone") { level() == 100 }
+        assertEquals(title, remote.state?.track?.title)
+
+        // While nothing plays there is no format, and nothing beside it.
+        helper.change { levelOfAll = 58 }
+        remote.await("the level should be the one that was set") { remote.state?.turnedTo == 58 }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Pause)))
+        remote.await("Music should be paused") { remote.state?.music?.player == Player.Paused }
+        assertEquals(58, level())
+        assertNull(remote.state?.turnedTo)
+
+        // A RateCue up to 0.10.2 does not say it, and a helper up to 0.3.13 does not pass it on. Neither is a level of 100.
+        helper.change { saysLevel = false }
+        remote.await("RateCue should not say it") { level() == null }
+        helper.change { saysLevel = true }
+        remote.await("RateCue should say it") { level() == 58 }
+        helper.answerAs(StandInHelper.Built.EveryLine)
+        helper.change { volume = 90 }
+        remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
+        assertNull(level())
     }
 
     @Test

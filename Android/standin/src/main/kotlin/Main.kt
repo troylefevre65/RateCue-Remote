@@ -48,6 +48,10 @@ Commands, one a line:
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
+  level N|own       what Music turns every track down or up to by itself, in percent. With own, as
+                    it begins, each track of a station has a level of its own, and the tracks of an
+                    album or a playlist are left alone
+  level said|unsaid whether RateCue says that level, which it does not up to its 0.10.2
   shuffle on|off    set Music's own shuffle, as a person at the Mac would. Music says that it
                     is off while a station or an album of Apple Music is on
   repeat off|one|all  set Music's own repeat, as a person at the Mac would
@@ -70,6 +74,8 @@ Commands, one a line:
   music shut        macOS does not open Music when a handset asks for it, until music opens
   music mixed       Music plays sixty made-up tracks of the library, each of another album, as from
                     a long playlist that is shuffled
+  music radio       the same sixty as if they were Apple Music's, as from a station: their covers are
+                    looked for one by one, and past the twelfth in a minute they are put off
   pictures on|off   whether Music has a picture for the track
   pictures carried|own  whether a track put next has the picture of what played as it was put in
   covers on|off     whether Apple's image host gives the covers that the lines of Apple Music name
@@ -77,11 +83,13 @@ Commands, one a line:
   search limit N    tell every search of the catalog to wait, for N seconds from now
   originals on|off  whether a search of the catalog has the explicit songs and albums, which
                     Apple's own search leaves out and the helper finds in the artists' lists
+  originals late N  the artists' lists come in N seconds, 60 at most. A search before then has no
+                    explicit song, and says how many seconds later it may have them
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -95,7 +103,9 @@ Commands, one a line:
                     an album however far down it is, as one that goes straight to it and never opens
                     Music, as one that opens it and finds no explicit song of Apple Music, as one
                     that finds them and has covers in Up Next for the albums it has looked up alone,
-                    or as one with everything. The last fourteen say which commit they were built from
+                    as one with a cover for every line there that does not say what Music turns a
+                    track to, or as one with everything. The last fifteen say which commit they were
+                    built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -264,6 +274,15 @@ private class Console(
                     val percent = argument?.toIntOrNull()?.takeIf { it in 0..100 } ?: return say("volume needs a number from 0 to 100.")
                     helper.change { volume = percent }
                 }
+                "level" -> when (argument) {
+                    "own" -> helper.change { levelOfAll = null }
+                    "said" -> helper.change { saysLevel = true }
+                    "unsaid" -> helper.change { saysLevel = false }
+                    else -> {
+                        val percent = argument?.toIntOrNull()?.takeIf { it in 1..400 } ?: return say("level takes a number of percent, 1 to 400, own, said or unsaid.")
+                        helper.change { levelOfAll = percent }
+                    }
+                }
                 "shuffle" -> {
                     val on = flag(argument) ?: return say("shuffle takes on or off.")
                     helper.change { shuffle = on }
@@ -331,11 +350,11 @@ private class Console(
                         helper.macOpensMusic = true
                     }
                     "shut" -> helper.macOpensMusic = false
-                    "mixed" -> helper.change {
-                        handOver(World.lined(Shelf.mixed()))
+                    "mixed", "radio" -> helper.change {
+                        handOver(World.lined(Shelf.mixed(), fromCatalog = argument == "radio"), station = argument == "radio")
                         transport("play", null)
                     }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays, arrives, opens, shut or mixed.")
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays, arrives, opens, shut, mixed or radio.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }
@@ -352,7 +371,12 @@ private class Console(
                     "limit" -> helper.limitSearches(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..600 } ?: return say("search limit needs a number of seconds, 600 at most."))
                     else -> return say("search takes down, up or limit and a number of seconds.")
                 }
-                "originals" -> helper.findsOriginals = flag(argument) ?: return say("originals takes on or off.")
+                "originals" -> when (argument) {
+                    "late" -> helper.originalsLate(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..60 } ?: return say("originals late needs a number of seconds, 60 at most."))
+                    "on" -> helper.originalsLate(0)
+                    "off" -> helper.findsOriginals = false
+                    else -> return say("originals takes on, off or late and a number of seconds.")
+                }
                 "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
                 "library" -> when (argument) {
                     "large" -> {
@@ -501,6 +525,7 @@ private class Console(
                 else -> "Music is ${music?.word("player")}, volume ${music?.word("volume") ?: "unknown"}"
             },
         )
+        music?.word("soundCheckLevel")?.let { line.append(", Sound Check's level $it%") }
         if (music?.word("shuffle") == "true") line.append(", shuffle on")
         music?.word("repeat")?.takeIf { it != "off" }?.let { line.append(", repeat $it") }
         if (track != null) {

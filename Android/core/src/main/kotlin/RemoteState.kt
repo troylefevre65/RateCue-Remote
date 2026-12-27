@@ -79,6 +79,13 @@ data class RemoteState(
         val player: Player,
         val volume: Int?,
         /**
+         * What Music's Sound Check turns the track to, in percent, as RateCue reads it in Music's
+         * log: 58 where every sample is multiplied by 0.58, 129 where a quiet track is turned up,
+         * and 100 where the samples are left alone. [volume] does not show it. Null with no track,
+         * from a helper up to 0.3.13, and where RateCue does not say, as up to its 0.10.2.
+         */
+        val soundCheckLevel: Int? = null,
+        /**
          * Music's own shuffle, on or off: a setting that stays as it was last set. Null when Music
          * was not read, and from a helper built before the state said it. Null is not off.
          */
@@ -146,6 +153,13 @@ data class RemoteState(
 
     fun says(notice: String): Boolean = notice in notices
 
+    /**
+     * What Music turns the playing track down or up to by itself, in percent. Null where it leaves
+     * the track alone and where nobody says. Null too while Music does not play: RateCue gives no
+     * format then, and this stands beside the format.
+     */
+    val turnedTo: Int? get() = music.soundCheckLevel?.takeIf { it != 100 && music.player == Player.Playing }
+
     companion object {
         private val noFormat = Format(false, null, null, null, false, false, null, false, null)
 
@@ -164,6 +178,7 @@ data class RemoteState(
                         else -> Player.Other
                     },
                     volume = music.whole("volume"),
+                    soundCheckLevel = music.whole("soundCheckLevel"),
                     shuffle = music.flag("shuffle"),
                     repeat = MusicRepeat.read(music.text("repeat")),
                     canOpen = music.flag("canOpen") ?: false,

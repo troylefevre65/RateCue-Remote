@@ -182,6 +182,9 @@ class FixtureTests {
         val before = reply("searchSongsBeforeTheOriginals", replies)
         assertEquals(listOf<Edition?>(Edition.Clean), before.results?.map { it.edition })
         assertFalse(before.originals)
+        // It says in how many seconds the same search may have it.
+        assertEquals(12, before.retryAfter)
+        assertNull(both.retryAfter)
         assertTrue(reply("searchSongs", replies).originals)
         assertTrue(reply("searchAlbums", replies).originals)
         assertFalse(reply("searchLibrary", replies).originals)
@@ -539,7 +542,7 @@ class FixtureTests {
     private fun checkThePlayingState(state: RemoteState) {
         assertEquals(Stamp.millis("2026-12-21T16:42:05.120Z"), state.atMillis)
         assertEquals(
-            RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, shuffle = false, repeat = MusicRepeat.Off),
+            RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, soundCheckLevel = 58, shuffle = false, repeat = MusicRepeat.Off),
             state.music,
         )
         val track = assertNotNull(state.track)

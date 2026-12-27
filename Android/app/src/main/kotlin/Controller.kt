@@ -502,8 +502,11 @@ class Controller(private val context: Context) : Session.Listener {
     /** The one of [parts] that is on show, when one is. */
     private var inFront: Part? = null
 
-    /** How many of the screens that choose what to play are on show. Nothing is searched for behind Now Playing. */
+    /** How many of the screens that choose what to play are on show. */
     private var choosing = 0
+
+    /** How many of those are the library itself: one, and two for the moment in which one screen of it takes the place of another. Nothing is searched for behind an album or Now Playing. */
+    private var libraries = 0
 
     /** True once the library has been on show since the app's process began. What is in front there is the listener's from then on. */
     private var begun = false
@@ -929,7 +932,15 @@ class Controller(private val context: Context) : Session.Listener {
     fun libraryShown() {
         begun = true
         choosing += 1
+        libraries += 1
         if (place == Place.Playlists) wantPlaylists() else look(submitted = true)
+    }
+
+    /** The library screen has gone. What waits to be searched for does so until it is back. */
+    fun libraryHidden() {
+        choosing -= 1
+        libraries -= 1
+        if (libraries == 0) finding.left()
     }
 
     /** The album screen has come on show. Tracks that never came are asked for again. */
@@ -938,8 +949,8 @@ class Controller(private val context: Context) : Session.Listener {
         listAgain()
     }
 
-    /** The library screen or the album screen has gone. */
-    fun choosingHidden() {
+    /** The album screen has gone. */
+    fun albumHidden() {
         choosing -= 1
     }
 
@@ -1499,7 +1510,8 @@ class Controller(private val context: Context) : Session.Listener {
      */
     private fun search(asking: SearchWatch.Asking) {
         val query = asking.query
-        finding(query.scope).sent()
+        finding(query.scope).sent(asking)
+        if (asking.byItself) note { "search: sent once more, for what its answer lacked" }
         if (query.scope == SearchScope.Library) {
             val answers = arrayOfNulls<Outcome>(LIBRARY_KINDS.size)
             LIBRARY_KINDS.forEachIndexed { at, kind ->
@@ -1539,6 +1551,14 @@ class Controller(private val context: Context) : Session.Listener {
                     val everyKind = foundAlbums != null && foundArtists != null
                     val words = if (nothing) Says.nothingFound(query.text, query.scope, query.kind, everyKind, outcome.reply.originals) else null
                     finding.found(asking, results, foundAlbums, foundArtists, words)
+                    // A helper that did not come to look for the explicit ones says when the same search may have them.
+                    val wait = outcome.reply.retryAfter
+                    if (wait != null && !outcome.reply.originals) {
+                        note { "search: ${results.size} found without the explicit ones, which it may have in $wait seconds" }
+                        finding.lacks(asking, wait)
+                    } else if (asking.byItself) {
+                        note { "search: ${results.size} found with the explicit ones" }
+                    }
                 }
             }
             is Outcome.Refused -> {
@@ -1557,7 +1577,7 @@ class Controller(private val context: Context) : Session.Listener {
                     }
                 } else if (outcome.error.code == Errors.SEARCH_LIMITED) {
                     // Told to wait, the search is sent again when the wait is over.
-                    finding.limited(asking, outcome.error.retryAfter, Says.refused(outcome.error), inFront = query.scope == scope && place != Place.Playlists)
+                    finding.limited(asking, outcome.error.retryAfter, Says.refused(outcome.error))
                 } else {
                     finding.failed(asking, Says.refused(outcome.error), foundAlbums, foundArtists)
                 }
@@ -1810,6 +1830,7 @@ class Controller(private val context: Context) : Session.Listener {
         this.link = link
         note { "link: ${link::class.simpleName}" }
         mindTheFinder()
+        for (finding in listOf(ofAppleMusic, ofTheLibrary)) finding.connected(link is Link.Connected)
         if (link is Link.Connected) {
             wayOut.anew()
             note {

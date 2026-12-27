@@ -101,6 +101,19 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(throws: Loopback.Failure.noConnection) { try Loopback.get(port: program.port, path: "/slow") }
     }
 
+    /// The answer with a library's tracks is long, and Music gives it in one piece.
+    @Test func aLongAnswerIsReadForTheLibrarysTracksAlone() throws {
+        let size = Loopback.mostBytes + 1_000_000
+        let long = LoopbackProgram.http(200, Data(count: size))
+        let program = try LoopbackProgram { _ in [long] }
+        defer { program.stop() }
+        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/any") }
+        #expect(try Loopback.get(port: program.port, path: "/any", most: size).body.count == size)
+        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/any", most: size - 1) }
+        #expect(throws: Loopback.Failure.unreadable) { try MusicsRemoteService.ask(port: program.port, path: "/ctrl-int/1/playqueue-contents?span=50") }
+        #expect(try MusicsRemoteService.ask(port: program.port, path: "/databases/61/items?type=music").body.count == size)
+    }
+
     @Test func theKernelSaysWhichPortsAProcessListensOn() throws {
         let program = try LoopbackProgram { _ in [] }
         defer { program.stop() }
@@ -164,6 +177,103 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(ends.music.paths.last == "/ctrl-int/1/playqueue-contents?span=50&session-id=1000")
     }
 
+    @Test func theNumbersOfTheLibrarysAlbumsComeInTheSameSession() throws {
+        let ends = Ends()
+        ends.music.set { $0.library = [(101, "Say It Plain", "The Tin Lanterns", "Plain Spoken", 11), (103, "A Recording", "Somebody", "At Home", nil)] }
+        let numbers = try ends.service.libraryNumbers()
+        #expect((numbers.database, numbers.tracks, numbers.numbered) == (61, 2, 1))
+        #expect(numbers.albumID(of: UpNext.Line(title: "Say It Plain", origin: .library(database: 61, item: 101))) == 11)
+        #expect(ends.music.paths == [
+            "/server-info", "/login?pairing-guid=0x00000000DECAFBAD", "/databases?session-id=1000",
+            "/databases/61/items?type=music&meta=dmap.itemid,dmap.itemname,daap.songartist,daap.songalbum,com.apple.itunes.itms-playlistid&session-id=1000"
+        ])
+        // A session that ended is opened again for it as for the list.
+        ends.music.endSessions()
+        #expect(try ends.service.libraryNumbers() == numbers)
+
+        func failure() -> UpNextFailure? {
+            do {
+                _ = try ends.service.libraryNumbers()
+                return nil
+            } catch {
+                return error as? UpNextFailure
+            }
+        }
+        ends.music.set { $0.libraryAnswersWith = (500, Data()) }
+        #expect(failure() == .noAnswer("Music answered 500 when asked for the library's tracks"))
+        ends.music.set { $0.libraryAnswersWith = (200, Data("Not Found".utf8)) }
+        #expect(failure() == .noAnswer("Music's answer of 9 bytes could not be read"))
+        ends.music.set { $0.knows = [] }
+        ends.music.endSessions()
+        #expect(failure() == .notPaired)
+        ends.process = nil
+        #expect(failure() == .musicNotOpen)
+    }
+
+    /// A large library can take Music long, and what Music has lined up is asked for meanwhile.
+    @Test func anotherQuestionIsAnsweredWhileTheLibrarysIsUnderWayAndInTheSameSession() throws {
+        let music = FakeRemoteService()
+        music.set {
+            $0.knows = ["0x00000000DECAFBAD"]
+            $0.library = [(101, "Say It Plain", "The Tin Lanterns", "Plain Spoken", 11)]
+        }
+        let isAsked = DispatchSemaphore(value: 0), mayAnswer = DispatchSemaphore(value: 0), hasEnded = DispatchSemaphore(value: 0)
+        let service = MusicsRemoteService(ways: .init(process: { 400 }, key: { Self.key }, ports: { _ in [49_202] }, get: { _, path in
+            if path.hasPrefix("/databases/") {
+                isAsked.signal()
+                _ = mayAnswer.wait(timeout: .now() + 10)
+            }
+            let (status, body) = music.answer(path)
+            return Loopback.Answer(status: status, body: body)
+        }))
+        nonisolated(unsafe) var numbered: Int?
+        Thread.detachNewThread {
+            numbered = try? service.libraryNumbers().numbered
+            hasEnded.signal()
+        }
+        #expect(isAsked.wait(timeout: .now() + 10) == .success)
+        #expect(try service.upNext().lines.isEmpty)
+        mayAnswer.signal()
+        #expect(hasEnded.wait(timeout: .now() + 10) == .success)
+        #expect(numbered == 1)
+        #expect(music.paths.filter { $0.hasPrefix("/login") }.count == 1)
+    }
+
+    /// Music has one session for each of its remotes, so a login too many would end the other question's.
+    @Test func aSessionThatOneQuestionOpenedAgainServesTheOtherAsWell() throws {
+        let music = FakeRemoteService()
+        music.set {
+            $0.knows = ["0x00000000DECAFBAD"]
+            $0.library = [(101, "Say It Plain", "The Tin Lanterns", "Plain Spoken", 11)]
+        }
+        let isAnswered = DispatchSemaphore(value: 0), mayArrive = DispatchSemaphore(value: 0), hasEnded = DispatchSemaphore(value: 0)
+        // Used by the library's question alone.
+        nonisolated(unsafe) var isFirst = true
+        let service = MusicsRemoteService(ways: .init(process: { 400 }, key: { Self.key }, ports: { _ in [49_202] }, get: { _, path in
+            let (status, body) = music.answer(path)
+            if path.hasPrefix("/databases"), isFirst {
+                isFirst = false
+                isAnswered.signal()
+                _ = mayArrive.wait(timeout: .now() + 10)
+            }
+            return Loopback.Answer(status: status, body: body)
+        }))
+        _ = try service.upNext()
+        music.endSessions()
+        nonisolated(unsafe) var numbered: Int?
+        Thread.detachNewThread {
+            numbered = try? service.libraryNumbers().numbered
+            hasEnded.signal()
+        }
+        // The library's question was refused for want of a session, and does not know it yet.
+        #expect(isAnswered.wait(timeout: .now() + 10) == .success)
+        #expect(try service.upNext().lines.isEmpty)
+        mayArrive.signal()
+        #expect(hasEnded.wait(timeout: .now() + 10) == .success)
+        #expect(numbered == 1)
+        #expect(music.paths.filter { $0.hasPrefix("/login") }.count == 2)
+    }
+
     @Test func aSessionThatHasEndedIsOpenedAgainAndSoIsOneOfAMusicThatWasOpenedAgain() throws {
         let ends = Ends()
         _ = try ends.service.upNext()
@@ -182,6 +292,19 @@ final class LoopbackProgram: @unchecked Sendable {
         let before = ends.music.paths.count
         _ = try ends.service.upNext()
         #expect(ends.music.paths.dropFirst(before).map { $0.prefix(7) } == ["/server", "/login?", "/ctrl-i"])
+        #expect(ends.asked.suffix(3) == [50_100, 50_100, 50_100])
+    }
+
+    /// What is at the port can go while Music stays open.
+    @Test func aServiceThatIsGoneFromItsPortIsLookedForAgain() throws {
+        let ends = Ends()
+        _ = try ends.service.upNext()
+        ends.silent = true
+        #expect(ends.failure() == .noAnswer("Music's Remote service did not answer"))
+        ends.silent = false
+        ends.ports = [50_100]
+        ends.place = 50_100
+        _ = try ends.service.upNext()
         #expect(ends.asked.suffix(3) == [50_100, 50_100, 50_100])
     }
 
@@ -369,12 +492,17 @@ final class LoopbackProgram: @unchecked Sendable {
             process: { getpid() }, key: { Self.key }, ports: { Loopback.portsListenedOn(by: $0).filter { $0 == program.port } }
         ))
         #expect(try service.upNext().lines == [
-            UpNext.Line(title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324.5)
+            UpNext.Line(title: "Strange Meadow Lark", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 324.5, origin: .catalog)
         ])
         // A picture as large as a PNG of 1200 by 1200 pixels can be comes whole.
         let large = Data(repeating: 0x5A, count: 5_800_000)
         music.set { $0.picture = large }
         #expect(try service.playingPicture(of: playing()) == .picture(large))
+        // And so do the tracks of the library.
+        music.set { $0.library = (1...3_000).map { (Int32($0), "Track \($0)", "The Tin Lanterns", "Volume \($0 / 10)", UInt32(1_000_000 + $0 / 10)) } }
+        let numbers = try service.libraryNumbers()
+        #expect((numbers.tracks, numbers.numbered) == (3_000, 3_000))
+        #expect(numbers.albumID(of: UpNext.Line(title: "Track 1237", origin: .library(database: 61, item: 1_237))) == 1_000_123)
     }
 }
 

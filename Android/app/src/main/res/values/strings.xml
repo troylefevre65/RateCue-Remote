@@ -179,6 +179,7 @@
     <string name="row_certificate">Certificate</string>
     <string name="row_music">Music</string>
     <string name="row_volume">Music\'s volume</string>
+    <string name="row_level">Sound Check\'s level</string>
     <string name="row_track">Track</string>
     <string name="row_ratecue">Status</string>
     <string name="row_format">Format</string>
