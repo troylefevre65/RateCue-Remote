@@ -163,6 +163,38 @@ import Testing
         #expect(Fingerprint.checkNumber(forCertificate: "000000ff" + String(repeating: "0", count: 56)) == "000255")
     }
 
+    /// The apps' tests read the same examples: `Protocol/rules/typed-code.json`.
+    @Test func theTwelveTypedDigitsNameTheHelperAsTheAppsHaveIt() throws {
+        let file = FixtureTests.folder.deletingLastPathComponent().appendingPathComponent("rules/typed-code.json")
+        let whole = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let examples = try #require(whole["cases"] as? [[String: Any]])
+        var seen: Set<String> = []
+        for one in examples {
+            let of = try #require(one["of"] as? String), given = try #require(one["given"] as? [String: String])
+            seen.insert(of)
+            switch of {
+            case "digits":
+                let shown = TypedCode(code: try #require(given["code"]), certificate: try #require(given["certificate"]))
+                #expect(shown.digits == one["gives"] as? String)
+                #expect(shown.namesTheHelper)
+                #expect(TypedCode(typed: shown.spaced) == shown, "As it is shown, it can be typed.")
+            case "typed":
+                let typed = TypedCode(typed: try #require(given["text"])), gives = one["gives"] as? [String: Any]
+                #expect(typed?.code == gives?["code"] as? String, "\(given)")
+                #expect(typed?.namesTheHelper == gives?["namesTheHelper"] as? Bool, "\(given)")
+            case "fits":
+                #expect(TypedCode(typed: try #require(given["text"]))?.fits(try #require(given["certificate"])) == one["gives"] as? Bool, "\(given)")
+            default: Issue.record("No rule is known for \(of).")
+            }
+        }
+        #expect(seen == ["digits", "typed", "fits"])
+    }
+
+    @Test func theTypedDigitsAreShownInGroupsOfThree() {
+        #expect(TypedCode(typed: "123456399055")?.spaced == "123 456 399 055")
+        #expect(TypedCode(typed: "123456")?.spaced == "123 456")
+    }
+
     @Test func twoStringsAreComparedWholeAndEmptyOnesAreNeverTheSame() {
         #expect(Fingerprint.same("abc", "abc"))
         #expect(!Fingerprint.same("abc", "abd"))
@@ -187,16 +219,16 @@ import Testing
         #expect(!Request.state.isForTheMacOnly && !Request.pair(offered: "123456", name: "").isForTheMacOnly && !Request.playlists.isForTheMacOnly)
     }
 
-    @Test func thePersonAtTheMacIsToldWhatADeviceWithNoCameraTakes() {
+    @Test func thePersonAtTheMacIsToldWhatADeviceWithNoCameraTakes() throws {
         #expect(PairingWords.before(seconds: 120, hasPicture: true) == [
             "A pairing is open for 120 seconds, for one remote.", "In the app on a phone or a tablet, read this with the camera:"
         ])
         #expect(PairingWords.before(seconds: 90, hasPicture: false) == [
             "A pairing is open for 90 seconds, for one remote.", "This Mac has no address on a home network, so there is no QR code to show."
         ])
-        #expect(PairingWords.after(code: "123456", check: "000255") == [
-            "Or type this code in the app, as on a device with no camera:  123456",
-            "A remote that pairs by the typed code shows a check number. It must read:  000255"
+        #expect(PairingWords.after(typed: try #require(TypedCode(typed: "123456399055")), check: "000255") == [
+            "Or type these digits in the app, as on a device with no camera:  123 456 399 055",
+            "An app that takes only the first six then shows a check number. It must read:  000255"
         ])
     }
 }
