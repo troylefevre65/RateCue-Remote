@@ -61,6 +61,14 @@ import Testing
         LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)
     ])
 
+    /// A song of a made-up artist, on an album that comes in both editions.
+    static func plainSpoken(_ number: Int, _ edition: Edition) -> CatalogTrack {
+        CatalogTrack(
+            trackID: 100_100 + number, albumID: 1_000 + number, title: "Say It Plain", artist: "The Tin Lanterns", album: "Plain Spoken",
+            trackNumber: 4, duration: 214.5, artworkURL: cover, edition: edition
+        )
+    }
+
     /// Apple Music's Home as the plan's example has it. The names are made up, and so are the
     /// numbers: the second album's is one that Apple Music would give for an album of the catalog,
     /// and the third's is of the kind it gives for an album of the listener's own library.
@@ -102,10 +110,16 @@ import Testing
                 "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "helper": "Hi-Fi Mac", "handset": "5a1b2c3d"
             ])),
             "refusedPairing": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "No pairing is open for this."))),
-            "searchSongs": fields(Messages.reply(id: 4, ["results": [ResultItem(track: takeFive).json]])),
+            "searchSongs": fields(Messages.reply(id: 4, ["results": [ResultItem(track: takeFive).json], "originals": true])),
+            // An original with explicit words, its clean edition, and a song that is neither.
+            "searchSongsOfBothEditions": fields(Messages.reply(id: 50, [
+                "results": [plainSpoken(1, .explicit), plainSpoken(2, .clean), takeFive].map { ResultItem(track: $0).json }, "originals": true
+            ])),
+            // The clean edition alone: the originals were not looked for, and may be in so many seconds.
+            "searchSongsBeforeTheOriginals": fields(Messages.reply(id: 52, ["results": [ResultItem(track: plainSpoken(2, .clean)).json], "retryAfter": 12])),
             "searchAlbums": fields(Messages.reply(id: 5, ["results": [
                 ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7, artworkURL: cover)).json
-            ]])),
+            ], "originals": true])),
             "searchLibrary": fields(Messages.reply(id: 6, ["results": [
                 ResultItem(libraryTrack: LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", duration: 337)).json
             ]])),
@@ -122,6 +136,11 @@ import Testing
                 "title": "Time Out", "artist": "The Dave Brubeck Quartet",
                 "item": ItemReference.catalog(albumID: 193085545, trackID: nil).json, "artwork": CoverName.name(albumID: 193085545),
                 "tracks": [ResultItem(track: takeFive).json]
+            ] as [String: Any]])),
+            "albumOfTheCleanEdition": fields(Messages.reply(id: 51, ["album": [
+                "title": "Plain Spoken", "artist": "The Tin Lanterns", "edition": Edition.clean.rawValue,
+                "item": ItemReference.catalog(albumID: 1002, trackID: nil).json, "artwork": CoverName.name(albumID: 1002),
+                "tracks": [ResultItem(track: plainSpoken(2, .clean)).json]
             ] as [String: Any]])),
             "playlists": fields(Messages.reply(id: 8, ["playlists": [
                 ResultItem(playlist: LibraryEntry(persistentID: "00000000000000AB", title: "Evening", trackCount: 12)).json

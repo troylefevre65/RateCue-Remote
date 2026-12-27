@@ -2030,8 +2030,11 @@ class Controller(private val context: Context) : Session.Listener {
      * Asks the helper for the cover of a list's line, by the name the line gave. [CoverWatch] says
      * when to. The log has how many bytes came and how long it took, and the name, which is the
      * helper's and not a title.
+     *
+     * A helper that would have to look for it at Apple's search service, and has made too many
+     * searches a moment ago, says how long to wait. That is no word that there is no picture.
      */
-    private fun askForCover(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came) -> Unit) {
+    private fun askForCover(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came, Int?) -> Unit) {
         val began = timer.tick()
         session.request(Request.Artwork(of.name, of.size)) { outcome ->
             val bytes = try {
@@ -2047,14 +2050,7 @@ class Controller(private val context: Context) : Session.Listener {
                 }
                 "cover: ${of.name} at ${of.size}: $came, after ${timer.tick() - began} ms"
             }
-            answered(
-                bytes,
-                when {
-                    bytes != null -> CoverWatch.Came.PICTURE
-                    outcome is Outcome.Lost -> CoverWatch.Came.LOST
-                    else -> CoverWatch.Came.NONE
-                },
-            )
+            answered(bytes, CoverWatch.came(outcome, bytes != null), (outcome as? Outcome.Refused)?.error?.retryAfter)
         }
     }
 

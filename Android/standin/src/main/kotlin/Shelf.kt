@@ -270,6 +270,12 @@ object Shelf {
         return made.take(tracks)
     }
 
+    /** Sixty made-up tracks, each of another album: what Music lines up from a long playlist that is shuffled. */
+    fun mixed(): List<Owned> = large().chunked(8).withIndex().map { (at, album) -> album[at % album.size] }.let { each -> List(60) { each[it * 37 % each.size] } }
+
+    /** The albums of the library that no catalog has, so that no search finds their covers. */
+    val inNoCatalog = setOf("Live at the Boathouse")
+
     /** How many tracks the large library has more than the small one, unless another number is asked for. */
     const val LARGE = 720
 

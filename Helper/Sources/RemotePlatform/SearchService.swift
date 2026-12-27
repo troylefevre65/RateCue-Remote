@@ -7,8 +7,20 @@ public protocol CatalogSearching {
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
     func album(_ albumID: Int) throws -> CatalogAlbum
-    func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary]
+    /// Given up as soon as `wanted` says no, as the three below are.
+    func artists(matching text: String, limit: Int, while wanted: () -> Bool) throws -> [CatalogArtistSummary]
     func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums
+    /// The songs in the list of each of these artists, up to `limit` of each. This and the two after
+    /// it are one question each.
+    func songs(ofArtists artistIDs: [Int], limit: Int, while wanted: () -> Bool) throws -> [Int: [CatalogTrack]]
+    /// The albums in the list of each of these artists.
+    func albums(ofArtists artistIDs: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]]
+    /// The songs of these albums.
+    func songs(ofAlbums albumIDs: [Int], while wanted: () -> Bool) throws -> [CatalogTrack]
+}
+
+extension CatalogSearching {
+    public func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] { try artists(matching: text, limit: limit) { true } }
 }
 
 /// Apple's public search service, `itunes.apple.com`. It needs no key and no account. A request
@@ -19,12 +31,14 @@ public struct SearchService: CatalogSearching {
         case badCountry
         case noAnswer(String)
         case status(Int)
+        case givenUp
 
         public var description: String {
             switch self {
             case .badCountry: "The store's country must be a two-letter code."
             case let .noAnswer(reason): "Apple's search service did not answer: \(reason)"
             case let .status(code): "Apple's search service answered with status \(code)."
+            case .givenUp: "Apple's search service was not waited for any longer."
             }
         }
     }
@@ -54,12 +68,12 @@ public struct SearchService: CatalogSearching {
         ]))
     }
 
-    public func artists(matching text: String, limit: Int = 25) throws -> [CatalogArtistSummary] {
+    public func artists(matching text: String, limit: Int, while wanted: () -> Bool) throws -> [CatalogArtistSummary] {
         try CatalogParser.artists(fromSearch: fetch("search", [
             URLQueryItem(name: "term", value: text), URLQueryItem(name: "media", value: "music"),
             URLQueryItem(name: "entity", value: "musicArtist"), URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50))),
             URLQueryItem(name: "country", value: country)
-        ]))
+        ], while: wanted))
     }
 
     public func albums(ofArtist artistID: Int) throws -> CatalogArtistAlbums {
@@ -76,7 +90,27 @@ public struct SearchService: CatalogSearching {
         ]))
     }
 
-    private func fetch(_ path: String, _ query: [URLQueryItem]) throws -> Data {
+    public func songs(ofArtists artistIDs: [Int], limit: Int, while wanted: () -> Bool) throws -> [Int: [CatalogTrack]] {
+        try CatalogParser.songs(fromArtistsLookup: lookup(artistIDs, for: "song", limit: limit, while: wanted))
+    }
+
+    public func albums(ofArtists artistIDs: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]] {
+        try CatalogParser.albums(fromArtistsLookup: lookup(artistIDs, for: "album", limit: 200, while: wanted))
+    }
+
+    public func songs(ofAlbums albumIDs: [Int], while wanted: () -> Bool) throws -> [CatalogTrack] {
+        try CatalogParser.tracks(fromSearch: lookup(albumIDs, for: "song", limit: 200, while: wanted))
+    }
+
+    private func lookup(_ numbers: [Int], for entity: String, limit: Int, while wanted: () -> Bool) throws -> Data {
+        try fetch("lookup", [
+            URLQueryItem(name: "id", value: numbers.map(String.init).joined(separator: ",")), URLQueryItem(name: "entity", value: entity),
+            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 200))), URLQueryItem(name: "country", value: country)
+        ], while: wanted)
+    }
+
+    /// Asks the service and waits for its answer, for as long as `wanted` says so.
+    private func fetch(_ path: String, _ query: [URLQueryItem], while wanted: () -> Bool = { true }) throws -> Data {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "itunes.apple.com"
@@ -108,7 +142,9 @@ public struct SearchService: CatalogSearching {
             }
             done.signal()
         }.resume()
-        done.wait()
+        while done.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+            guard wanted() else { throw Failure.givenUp }
+        }
         return try box.result.get()
     }
 }

@@ -109,15 +109,15 @@ class FixtureTests {
         val replies = Fixtures.read("replies.json")
         assertEquals(
             setOf(
-                "accepted", "addedToAPlaylistAndTheLibrary", "album", "artist", "artwork", "hello", "home",
+                "accepted", "addedToAPlaylistAndTheLibrary", "album", "albumOfTheCleanEdition", "artist", "artwork", "hello", "home",
                 "homeWithKeptStations", "homeWithKeptStationsAlone", "homeWithWhatIsNotPlayed",
                 "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "musicPairing", "musicPairingAdded",
                 "paired", "playlist", "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
                 "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedMusicNotOpened", "refusedMusicNotPaired", "refusedNotAdded",
                 "refusedPairing", "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
                 "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
-                "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs", "state",
-                "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
+                "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs",
+                "searchSongsBeforeTheOriginals", "searchSongsOfBothEditions", "state", "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
             ),
             replies.keys,
         )
@@ -173,6 +173,22 @@ class FixtureTests {
             AlbumListing("Time Out", "The Dave Brubeck Quartet", timeOut, listOf(takeFive), artwork = "cover-193085545"),
             reply("album", replies).album,
         )
+        // The original of a song, its clean edition, and a song that is neither. The helper looked for originals.
+        val both = reply("searchSongsOfBothEditions", replies)
+        assertEquals(listOf(Edition.Explicit, Edition.Clean, null), both.results?.map { it.edition })
+        assertEquals(takeFive, both.results?.last())
+        assertTrue(both.originals)
+        // The clean edition alone, from a search that did not come to look for the original.
+        val before = reply("searchSongsBeforeTheOriginals", replies)
+        assertEquals(listOf<Edition?>(Edition.Clean), before.results?.map { it.edition })
+        assertFalse(before.originals)
+        assertTrue(reply("searchSongs", replies).originals)
+        assertTrue(reply("searchAlbums", replies).originals)
+        assertFalse(reply("searchLibrary", replies).originals)
+        // An album says it of itself, and of each of its tracks.
+        val clean = assertNotNull(reply("albumOfTheCleanEdition", replies).album)
+        assertEquals(Edition.Clean, clean.edition)
+        assertEquals(listOf<Edition?>(Edition.Clean), clean.tracks.map { it.edition })
         assertEquals(
             listOf(
                 Entry(

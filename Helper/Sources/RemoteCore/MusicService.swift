@@ -354,12 +354,18 @@ public struct SearchLimiter: Sendable {
     /// One that can be done without goes out only where `spare` more could go out after it.
     public mutating func admit(at now: Double, leaving spare: Int = 0) -> Int? {
         times.removeAll { now - $0 >= window }
-        let most = max(1, limit - spare)
-        if times.count < most {
-            times.append(now)
-            return nil
-        }
-        return max(1, Int((window - (now - times[times.count - most])).rounded(.up)))
+        if let wait = wait(for: 1, at: now, leaving: spare) { return wait }
+        times.append(now)
+        return nil
+    }
+
+    /// Nil when `searches` that can be done without may go out now, one after another. Otherwise the
+    /// seconds until they may. Nothing is counted.
+    public func wait(for searches: Int, at now: Double, leaving spare: Int = 0) -> Int? {
+        let counted = times.filter { now - $0 < window }
+        let tooMany = counted.count + searches - max(searches, limit - spare)
+        guard tooMany > 0 else { return nil }
+        return max(1, Int((window - (now - counted[tooMany - 1])).rounded(.up)))
     }
 }
 
