@@ -138,6 +138,123 @@ import Testing
         }
     }
 
+    @Test func aCoverTheHelperPutsOffIsAskedForAgainByItselfAndTheOthersGoOnMeanwhile() {
+        for number in 1...4 { watch.want(cover(number)) }
+        // The helper would have to look for the first, and has made too many searches. The next has its turn at once.
+        watch.answered(asked[0], .later(seconds: 30))
+        #expect(names == ["cover-1", "cover-2", "cover-3", "cover-4"])
+        #expect(watch.asks(cover(1)), "It is still waited for.")
+        for index in 1...3 { watch.answered(asked[index], .picture) }
+
+        // Another line comes on show, and is not kept waiting by the one put off.
+        clock.pass(10_000)
+        watch.want(cover(5))
+        #expect(names.last == "cover-5")
+        watch.answered(asked[4], .picture)
+
+        clock.pass(19_999)
+        #expect(asked.count == 5)
+        clock.pass(1)
+        #expect(names == ["cover-1", "cover-2", "cover-3", "cover-4", "cover-5", "cover-1"])
+        watch.answered(asked[5], .picture)
+        #expect(!watch.asks(cover(1)))
+        clock.pass(120_000)
+        #expect(asked.count == 6)
+    }
+
+    @Test func aCoverPutOffWhoseLineHasGoneIsNotAskedForUntilItsLineIsBackAndTheWaitIsOver() {
+        watch.want(cover(1))
+        // Its line went out of sight while the helper was asked.
+        watch.leave(cover(1))
+        watch.answered(asked[0], .later(seconds: 20))
+        #expect(!watch.asks(cover(1)))
+        clock.pass(5_000)
+        // Back in sight it waits for the rest of the time.
+        #expect(watch.want(cover(1)))
+        #expect(asked.count == 1)
+        clock.pass(14_999)
+        #expect(asked.count == 1)
+        clock.pass(1)
+        #expect(asked.count == 2)
+
+        // Put off while its line is on show, it is let go when the line goes.
+        watch.answered(asked[1], .later(seconds: 20))
+        #expect(watch.asks(cover(1)))
+        watch.leave(cover(1))
+        clock.pass(60_000)
+        #expect(asked.count == 2)
+        // By then the wait is over, and it is asked for at once.
+        watch.want(cover(1))
+        #expect(asked.count == 3)
+
+        // A line that went and came back while the helper was asked is one on show.
+        watch.leave(cover(1))
+        watch.want(cover(1))
+        watch.answered(asked[2], .later(seconds: 20))
+        clock.pass(20_000)
+        #expect(asked.count == 4)
+    }
+
+    @Test func aCoverIsPutOffForNoLongerThanAMinuteAndForAFewSecondsWhereTheHelperDoesNotSay() {
+        for (said, waits) in [(nil, SearchWatch.usualWait), (0, 1), (7, 7), (4_000, SearchWatch.longestWait)] {
+            sent.askings = []
+            watch.want(cover(1))
+            watch.answered(asked[0], .later(seconds: said))
+            clock.pass(waits * 1_000 - 1)
+            #expect(asked.count == 1, "\(said ?? -1)")
+            clock.pass(1)
+            #expect(asked.count == 2, "\(said ?? -1)")
+            watch.answered(asked[1], .picture)
+        }
+    }
+
+    @Test func aNewConnectionAsksAtOnceForWhatWasPutOffOnTheOneBefore() {
+        watch.want(cover(1))
+        watch.answered(asked[0], .later(seconds: 40))
+        clock.pass(1_000)
+        watch.anew()
+        #expect(asked.count == 2)
+        // The wait of the one before asks for nothing twice.
+        watch.answered(asked[1], .picture)
+        clock.pass(60_000)
+        #expect(asked.count == 2)
+    }
+
+    @Test func aWaitThatIsLongDoesNotHoldUpTheNextSecondsShare() {
+        watch.want(cover(100))
+        watch.answered(asked[0], .later(seconds: 50))
+        // More than a second's share is wanted, each answered at once.
+        for number in 1...12 { watch.want(cover(number)) }
+        var answered = 1
+        func answerAll() {
+            while answered < asked.count {
+                watch.answered(asked[answered], .picture)
+                answered += 1
+            }
+        }
+        answerAll()
+        #expect(asked.count == CoverWatch.inASecond)
+        clock.pass(1_000)
+        answerAll()
+        #expect(asked.count == 13)
+        clock.pass(49_000)
+        #expect(names.last == "cover-100")
+        #expect(asked.count == 14)
+    }
+
+    @Test func onlyARefusalThatSpeaksOfTheSearchesPutsACoverOff() {
+        func refused(_ code: String, _ wait: Int? = nil) -> Outcome {
+            .refused(RemoteError(code: code, message: "There is no picture for that.", retryAfter: wait))
+        }
+        #expect(CoverWatch.came(refused(Errors.searchLimited, 20), picture: false) == .later(seconds: 20))
+        #expect(CoverWatch.came(refused(Errors.searchLimited), picture: false) == .later(seconds: nil))
+        // Any other refusal is the helper's word that it has none, and so is an answer with no picture in it.
+        #expect(CoverWatch.came(refused(Errors.badRequest), picture: false) == .none)
+        #expect(CoverWatch.came(.done(Reply(id: 1)), picture: false) == .none)
+        #expect(CoverWatch.came(.done(Reply(id: 1)), picture: true) == .picture)
+        for connected in [true, false] { #expect(CoverWatch.came(.lost(connected: connected), picture: false) == .lost) }
+    }
+
     @Test func anAskingWithNoAnswerIsMadeAgainWhenTheCoverIsWantedAgain() {
         watch.want(cover(1))
         watch.answered(asked[0], .lost)

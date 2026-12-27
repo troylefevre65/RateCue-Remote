@@ -115,18 +115,16 @@ extension Controller {
         keeper.write(kept.written(), to: Self.playingFile)
     }
 
-    /// Asks the helper for the cover of a list's line, by the name the line gave. `CoverWatch` says when to.
+    /// Asks the helper for the cover of a list's line, by the name the line gave. `CoverWatch` says when to, and what the outcome
+    /// comes to.
     func askForCover(_ of: CoverWatch.Of, _ answered: @escaping (Data?, CoverWatch.Came) -> Void) {
         session.request(.artwork(ref: of.name, size: of.size)) { [weak self] outcome in
-            switch outcome {
-            case let .done(reply):
-                guard let sent = reply.artworkData, let self else { return answered(nil, .none) }
-                keeper.then {
-                    let data = Data(base64Encoded: sent, options: .ignoreUnknownCharacters)
-                    DispatchQueue.main.async { answered(data, data == nil ? .none : .picture) }
-                }
-            case .refused: answered(nil, .none)
-            case .lost: answered(nil, .lost)
+            guard case let .done(reply) = outcome, let sent = reply.artworkData, let self else {
+                return answered(nil, CoverWatch.came(outcome, picture: false))
+            }
+            keeper.then {
+                let data = Data(base64Encoded: sent, options: .ignoreUnknownCharacters)
+                DispatchQueue.main.async { answered(data, CoverWatch.came(outcome, picture: data != nil)) }
             }
         }
     }

@@ -9,7 +9,8 @@
 /// - only for the lines on show, which is the screen's to say with `want` and `leave`;
 /// - the line that came on show last is asked about first, since that is where the listener is;
 /// - a few at a time, and no more than a few in a second;
-/// - no name twice on one connection once the helper has said that it has no picture for it.
+/// - no name twice on one connection once the helper has said that it has no picture for it;
+/// - one the helper cannot look for just now again after the wait it gives, and the rest meanwhile.
 ///
 /// What comes is the screen's to keep. This holds no picture, and asks for one again only when it is
 /// wanted again.
@@ -32,11 +33,14 @@ public final class CoverWatch {
     }
 
     /// What became of an asking.
-    public enum Came: Sendable {
+    public enum Came: Equatable, Sendable {
         /// A picture came.
         case picture
         /// The helper has none to give for that name. It is not asked again on this connection.
         case none
+        /// The helper would have to look for it, and has made too many searches a moment ago. It is asked again by itself after
+        /// so many seconds, if a line with this cover is on show then.
+        case later(seconds: Int?)
         /// No answer, or no connection. It is asked again when it is wanted again.
         case lost
     }
@@ -49,9 +53,15 @@ public final class CoverWatch {
     /// What is asked for and not yet answered.
     private var flying: Set<Of> = []
     private var none: Set<Of> = []
+    /// The covers being asked for whose lines have gone out of sight meanwhile.
+    private var left: Set<Of> = []
+    /// The covers the helper put off, each with the time from which it is asked for again.
+    private var putOff: [Of: Int] = [:]
     /// When each asking of the last second was made.
     private var sent: [Int] = []
+    /// What goes on with those that wait, and when it does.
     private var later: (any Pending)?
+    private var laterAt = 0
     private var turn = 0
 
     public init(clock: any RunningClock, ask: @escaping (Asking) -> Void) {
@@ -64,8 +74,11 @@ public final class CoverWatch {
     @discardableResult
     public func want(_ of: Of) -> Bool {
         if none.contains(of) { return false }
-        if flying.contains(of) { return true }
-        leave(of)
+        if flying.contains(of) {
+            left.remove(of)
+            return true
+        }
+        waiting.removeAll { $0 == of }
         waiting.insert(of, at: 0)
         // What was wanted longest ago and never asked for is let go: its line has long gone by.
         if waiting.count > Self.held { waiting.removeLast() }
@@ -74,14 +87,26 @@ public final class CoverWatch {
     }
 
     /// No line with this cover is on show any more. One not yet asked for is not asked for.
-    public func leave(_ of: Of) { waiting.removeAll { $0 == of } }
+    public func leave(_ of: Of) {
+        waiting.removeAll { $0 == of }
+        if flying.contains(of) { left.insert(of) }
+    }
 
     /// The helper's answer to an asking, or none. An answer to an asking of a connection before is
     /// passed over.
     public func answered(_ asking: Asking, _ came: Came) {
         guard asking.turn == turn else { return }
-        flying.remove(asking.of)
-        if came == .none { none.insert(asking.of) }
+        let of = asking.of
+        flying.remove(of)
+        let gone = left.remove(of) != nil
+        switch came {
+        case .none: none.insert(of)
+        case let .later(seconds):
+            putOff[of] = clock.tick() + min(max(seconds ?? SearchWatch.usualWait, 1), SearchWatch.longestWait) * Self.second
+            // It goes behind those that wait for their first asking.
+            if !gone { waiting.append(of) }
+        case .picture, .lost: break
+        }
         next()
     }
 
@@ -92,6 +117,8 @@ public final class CoverWatch {
         turn += 1
         flying = []
         none = []
+        left = []
+        putOff = [:]
         next()
     }
 
@@ -101,21 +128,38 @@ public final class CoverWatch {
     private func next() {
         while !waiting.isEmpty, flying.count < Self.atOnce {
             let now = clock.tick()
-            sent.removeAll { now - $0 >= Self.second }
-            guard sent.count < Self.inASecond else {
-                // The second's share is used. The rest goes when the oldest asking is a second old.
-                if later == nil {
-                    later = clock.after(Self.second - (now - sent[0])) { [weak self] in
-                        self?.later = nil
-                        self?.next()
-                    }
-                }
-                return
+            putOff = putOff.filter { $0.value > now }
+            // What was put off does not keep the others waiting: the helper may have those already.
+            guard let place = waiting.firstIndex(where: { putOff[$0] == nil }) else {
+                return goOn(at: waiting.compactMap { putOff[$0] }.min() ?? now, now)
             }
-            let of = waiting.removeFirst()
+            sent.removeAll { now - $0 >= Self.second }
+            // When the second's share is used, the rest goes when the oldest asking is a second old.
+            guard sent.count < Self.inASecond else { return goOn(at: sent[0] + Self.second, now) }
+            let of = waiting.remove(at: place)
             flying.insert(of)
             sent.append(now)
             ask(Asking(of: of, turn: turn))
+        }
+    }
+
+    /// Goes on with those that wait at that time, or sooner where it is to go on sooner already.
+    private func goOn(at time: Int, _ now: Int) {
+        if later != nil, laterAt <= time { return }
+        later?.cancel()
+        laterAt = time
+        later = clock.after(time - now) { [weak self] in
+            self?.later = nil
+            self?.next()
+        }
+    }
+
+    /// What the outcome of an asking comes to. `picture` is whether there was one in the answer.
+    public static func came(_ outcome: Outcome, picture: Bool) -> Came {
+        switch outcome {
+        case .done: picture ? .picture : .none
+        case let .refused(error): error.code == Errors.searchLimited ? .later(seconds: error.retryAfter) : .none
+        case .lost: .lost
         }
     }
 

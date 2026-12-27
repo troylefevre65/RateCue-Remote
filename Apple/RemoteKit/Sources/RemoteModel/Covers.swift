@@ -174,7 +174,8 @@ public final class Covers {
                     }
                 }
             case .none: none(of)
-            case .lost: break
+            // One that was put off is asked for again by the watch, and its place stays plain until then.
+            case .later, .lost: break
             }
         }
     }

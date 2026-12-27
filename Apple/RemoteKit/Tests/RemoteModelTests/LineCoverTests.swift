@@ -199,6 +199,30 @@ import Testing
         #expect(await soon { place.image != nil })
     }
 
+    @Test func aCoverTheHelperPutsOffComesByItselfAndItsPlaceIsPlainUntilThen() async {
+        remote.connect(.nothing)
+        let place = Covers.Slot()
+        covers.show("cover-1", in: place)
+        #expect(await soon { asked == ["cover-1"] })
+        remote.refuse("artwork", Errors.searchLimited, "Too many searches in a short time.", retryAfter: 20)
+        #expect(!place.isWithout, "It is no word that there is none.")
+        remote.pass(19_999)
+        #expect(asked.isEmpty)
+        remote.pass(1)
+        #expect(asked == ["cover-1"])
+        await give("cover-1")
+        #expect(await soon { place.image != nil })
+
+        // One whose line has gone by then is not asked for.
+        let next = Covers.Slot()
+        covers.show("cover-2", in: next)
+        #expect(await soon { asked == ["cover-2"] })
+        remote.refuse("artwork", Errors.searchLimited, "Too many searches in a short time.", retryAfter: 20)
+        covers.leave(next)
+        remote.pass(60_000)
+        #expect(asked.isEmpty)
+    }
+
     @Test func withNoConnectionNothingIsAskedAndOnTheNextItIs() async {
         let place = Covers.Slot()
         covers.show("cover-1", in: place)
