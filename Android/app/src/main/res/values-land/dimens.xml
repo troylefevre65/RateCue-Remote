@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- With the phone on its side an album's cover is at the narrow side, over its buttons. -->
+<!-- With the phone on its side an album's cover is at the narrow side, over its buttons, and the way out of Settings is beside them. -->
 <resources>
     <dimen name="album_cover">64dp</dimen>
+    <dimen name="leave_top">0dp</dimen>
+    <dimen name="leave_side">48dp</dimen>
 </resources>

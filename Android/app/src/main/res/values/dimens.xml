@@ -22,6 +22,13 @@
     <!-- The widest that Now Playing and the screens of words are drawn. It is more than any phone has. -->
     <dimen name="column">2000dp</dimen>
 
+    <!--
+      What Settings and pairing leave free over them, or beside them, for the way out: the place to
+      tap is 48dp. A phone on its side has little height, and there it is beside them.
+    -->
+    <dimen name="leave_top">48dp</dimen>
+    <dimen name="leave_side">0dp</dimen>
+
     <!-- The state of the connection. -->
     <dimen name="link">14sp</dimen>
 
@@ -50,9 +57,10 @@
 
     <!--
       The height of the camera's picture while it looks for a pairing's QR code, on a screen held
-      upright. The words over it and the button under it are in sight with it.
+      upright. The words over it and the button under it are in sight with it. On a phone 360dp
+      wide and 640dp high it is as high as it is wide, and a code is as wide as it is high.
     -->
-    <dimen name="camera_high">360dp</dimen>
+    <dimen name="camera_high">320dp</dimen>
 
     <!-- The names over a list or an album, and the album's cover. -->
     <dimen name="part_title">22sp</dimen>

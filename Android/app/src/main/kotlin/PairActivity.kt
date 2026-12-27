@@ -111,6 +111,7 @@ class PairActivity : Activity(), Controller.Watcher {
         val views = if (onTablet) layoutInflater.cloneInContext(roomed(windowRoom)) else layoutInflater
         page = views.inflate(R.layout.pair, findViewById<ViewGroup>(android.R.id.content), false)
         setContentView(page)
+        findViewById<View>(R.id.leave).setOnClickListener { finish() }
         status = findViewById(R.id.status)
         choose = findViewById(R.id.choose)
         scanning = findViewById(R.id.scanning)

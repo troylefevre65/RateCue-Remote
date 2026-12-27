@@ -6,15 +6,17 @@
 # the playlists with one opened, and Up Next. The songs that were found are moved, left and come
 # back to, and have to be where they were left. The app is then ended while it is out of sight, as
 # Android does when it wants the room, and has to have the search still when it is opened again.
-# Settings is moved to its end, left and come back to, and has to be there still.
+# Settings is moved to its end, left and come back to, and has to be there still. Then it is left by
+# the arrow it has on it, and on an emulator the pairing screen is too.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
 #   screen-check.ps1 -Target tablet       the tablet on USB
 #
 # IT PLAYS NOTHING, AND CHANGES NOTHING at the helper's Mac. In a list it taps only a line that
-# opens, in an album only the way to its artist, and on Now Playing only the way to the library,
-# the way to Settings and Up Next.
+# opens, in an album only the way to its artist, on Now Playing only the way to the library, the way
+# to Settings and Up Next, and in Settings only the arrow that leads out of it. On an emulator it
+# opens the pairing screen as well, and pairs nothing.
 #
 # It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
 # other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
@@ -47,7 +49,7 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "leaves", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
@@ -116,6 +118,29 @@ function Test-Spot($one, $other) { $one -and $other -and [Math]::Abs($one.From -
 
 # How far down Settings is, by where its last button stands. Nothing while that is not in sight.
 function Get-End { (Get-Box (Find-Id (Get-Xml) "forget")).T }
+
+# Moves Settings to its end. Gives back where its last button came to rest, and how many moves that took: one, where it was all in sight.
+function Move-SettingsToEnd {
+    $end = Get-End
+    $moves = 0
+    do {
+        $before = $end
+        Assert-Safe "SettingsActivity"
+        Send-SwipeUp
+        Set-Mine
+        Start-Sleep -Milliseconds 900
+        $end = Get-End
+    } while (++$moves -lt 10 -and (-not $end -or $end -ne $before))
+    [pscustomobject]@{ End = $end; Moves = $moves }
+}
+
+# Taps the arrow that leads out of the screen in front, and says whether it led to this other one.
+function Test-Leaves([string]$from, [string]$to) {
+    $arrow = Find-View (Get-Views) "leave"
+    if (-not $arrow) { return $false }
+    Send-Tap $arrow $from 1.5
+    (Get-Front) -eq $to
+}
 
 # A finger drawn up the list on the screen. It moves the list by about half of what is in sight of it, and taps nothing.
 function Move-List {
@@ -597,19 +622,11 @@ try {
     # 8. Settings, moved to its end. Out of sight the app lets the connection go, and makes the lines anew when it is back.
     if (Wanted "settings") {
         Open-Settings
-        $end = Get-End
-        $moved = 0
-        do {
-            $before = $end
-            Assert-Safe "SettingsActivity"
-            Send-SwipeUp
-            Set-Mine
-            Start-Sleep -Milliseconds 900
-            $end = Get-End
-        } while (++$moved -lt 10 -and (-not $end -or $end -ne $before))
+        $came = Move-SettingsToEnd
+        $end = $came.End
         Save-Shot "settings"
         if (-not $end) { Add-Result "settings" "FAIL" "Settings has no end that ten moves come to" }
-        elseif ($moved -eq 1) { Add-Result "settings" "SKIP" "Settings is all in sight, so there was nothing to move" }
+        elseif ($came.Moves -eq 1) { Add-Result "settings" "SKIP" "Settings is all in sight, so there was nothing to move" }
         else {
             Assert-Safe "SettingsActivity"
             Sh "input keyevent KEYCODE_HOME" | Out-Null
@@ -625,13 +642,34 @@ try {
         }
     }
 
-    # 9. What a finger has to hit, by the screens the run has read.
+    # 9. The arrow that leads out of Settings, and that of the pairing screen. A device that is set to swipes shows no Back of its own.
+    # The way to the pairing screen is beside "Forget this helper", so on a device of the owner's it is not tapped.
+    if (Wanted "leaves") {
+        Open-Settings
+        $amiss = $null
+        if (-not $real) {
+            Move-SettingsToEnd | Out-Null
+            # Its place is read from the screen: the listing of the views does not know how far a page has been moved.
+            Send-Tap (Get-Box (Find-Id (Get-Xml) "pair")) "SettingsActivity" 1.5
+            if ((Get-Front) -ne "PairActivity") { $amiss = "the pairing screen did not open from Settings" }
+            else {
+                # Read for what a finger has to hit. No picture of it is kept: it lists the helpers on the network.
+                Get-Xml | Out-Null
+                if (-not (Test-Leaves "PairActivity" "SettingsActivity")) { $amiss = "no arrow on the pairing screen led back to Settings" }
+            }
+        }
+        if (-not $amiss -and -not (Test-Leaves "SettingsActivity" "NowPlayingActivity")) { $amiss = "no arrow in Settings led back to Now Playing" }
+        if ($amiss) { Add-Result "leaves" "FAIL" $amiss }
+        else { Add-Result "leaves" "PASS" "$(if (-not $real) { 'the arrow on the pairing screen led back to Settings, and ' })the arrow in Settings led back to Now Playing" }
+    }
+
+    # 10. What a finger has to hit, by the screens the run has read.
     if (Wanted "controls") { Add-Controls }
 } catch {
     $state.stopped = $_.Exception.Message
     Add-Result "run" "STOP" $state.stopped
 } finally {
-    # 10. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
+    # 11. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
     try {
         if ((Wanted "crashes") -and $state.process) {
             Assert-There

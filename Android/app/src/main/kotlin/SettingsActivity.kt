@@ -59,6 +59,7 @@ class SettingsActivity : Activity(), Controller.Watcher {
         dress()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
+        findViewById<View>(R.id.leave).setOnClickListener { finish() }
         link = findViewById(R.id.link)
         scroll = findViewById(R.id.scroll)
         place = savedInstanceState?.getInt(PLACE)
