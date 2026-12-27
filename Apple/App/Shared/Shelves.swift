@@ -9,32 +9,55 @@ struct AppleMusicShelf: View {
 
     var body: some View {
         Held(Shelved(.appleMusic, controller)) { shown in
+            #if os(tvOS)
+            // The letters stand over the list, so the start page is at its top whenever somebody types.
             List {
-                Section {
-                    Picker("Search for", selection: Binding { controller.kind } set: { controller.choose($0) }) {
-                        Text("Songs").tag(SearchKind.songs)
-                        Text("Albums").tag(SearchKind.albums)
-                        Text("Artists").tag(SearchKind.artists)
-                    }
-                    .pickerStyle(.segmented)
-                    .id(Top.ofTheList)
-                    ShelfWords(said: shown.said)
-                }
-                .besideTheLines()
-                if shown.nothingSought {
-                    ForEach(Array(shown.start.enumerated()), id: \.offset) { _, row in StartLine(row: row) }
-                } else if let found = shown.found.lines, !found.isEmpty {
-                    let covers = found.contains { $0.artwork != nil }
-                    ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
-                }
+                head(shown)
+                if shown.nothingSought { start(shown) } else { found(shown) }
             }
-            .beginsAtItsTop(shown.found.query, Top.ofTheList)
+            #else
+            // What was found lies over the start page, which is where it was left once the words are gone again.
+            List {
+                head(shown)
+                start(shown)
+            }
+            .liesUnder(!shown.nothingSought) {
+                List {
+                    head(shown)
+                    found(shown)
+                }
+                .beginsAtItsTop(shown.found.query, Top.ofTheList)
+            }
+            #endif
         }
         .remoteList()
         .searchField("Search Apple Music")
         .placeTitle("Apple Music")
         .smallTitle()
         .shelf()
+    }
+
+    private func head(_ shown: Shelved) -> some View {
+        Section {
+            Picker("Search for", selection: Binding { controller.kind } set: { controller.choose($0) }) {
+                Text("Songs").tag(SearchKind.songs)
+                Text("Albums").tag(SearchKind.albums)
+                Text("Artists").tag(SearchKind.artists)
+            }
+            .pickerStyle(.segmented)
+            .id(Top.ofTheList)
+            ShelfWords(said: shown.said)
+        }
+        .besideTheLines()
+    }
+
+    private func start(_ shown: Shelved) -> some View { ForEach(Array(shown.start.enumerated()), id: \.offset) { _, row in StartLine(row: row) } }
+
+    @ViewBuilder private func found(_ shown: Shelved) -> some View {
+        if let found = shown.found.lines, !found.isEmpty {
+            let covers = found.contains { $0.artwork != nil }
+            ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
+        }
     }
 }
 
@@ -158,7 +181,7 @@ struct PlaylistsShelf: View {
 private struct Shelved {
     let said: Controller.Said?
     let nothingSought: Bool
-    /// The start page, which is there while nothing is searched for.
+    /// The start page, which is on show while nothing is searched for.
     let start: [StartRow]
     let found: Finding
     let playlists: [Entry]
@@ -166,7 +189,7 @@ private struct Shelved {
     init(_ shelf: Controller.Shelf, _ controller: Controller) {
         said = controller.said(on: shelf)
         nothingSought = controller.sought.allSatisfy(\.isWhitespace)
-        start = shelf == .appleMusic && nothingSought ? controller.startPage : []
+        start = shelf == .appleMusic ? controller.startPage : []
         found = shelf == .playlists ? Finding() : controller.finding(in: shelf == .library ? .library : .catalog)
         playlists = shelf == .playlists ? controller.playlists ?? [] : []
     }
@@ -210,6 +233,15 @@ extension View {
         #else
         ScrollViewReader { reader in onChange(of: found) { _ in reader.scrollTo(top, anchor: .top) } }
         #endif
+    }
+
+    /// Another list lies over this one for a while. This one stays as it is meanwhile, the place it was left at with it, and nobody is
+    /// led to it.
+    fileprivate func liesUnder(_ covered: Bool, @ViewBuilder _ other: () -> some View) -> some View {
+        ZStack {
+            opacity(covered ? 0 : 1).disabled(covered).accessibilityElement(children: .contain).accessibilityHidden(covered)
+            if covered { other() }
+        }
     }
 
     /// The search field of a list, with the words the two searched lists share.
