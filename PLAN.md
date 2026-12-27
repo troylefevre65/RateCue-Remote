@@ -1813,6 +1813,17 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+#### How loud a track was mastered
+
+The owner asked for it on the afternoon of Dec 27, 2026, after a track that Music had turned down to 32%: the apps are to call out the loudness war, and what it costs. A track mastered with care is worth more to them than more samples and bits.
+
+- **The number was there already.** Beside the level, Music's log gives how loud the track is as a whole, how loud in its loudest three seconds, and how high its highest peak goes. RateCue reads them after 0.11.3. [Its pages](https://github.com/troylefevre65/RateCue/blob/main/MUSIC-BEHAVIOR.md#11-musics-own-volume) have the evidence, and why the lines are where they are.
+- **The helper passes the three on,** as `master` in the state, and calls no track loud. [The protocol](PROTOCOL.md#6-events) has what they are.
+- **What a remote says of them is one rule for all the apps,** in [`Protocol/rules`](Protocol/rules). A master at -9 LUFS or louder is the loudness war. One is dynamic when its highest peak stands 14 dB or more above the loudness of the whole, and 8 dB or more above that of its loudest passage. Of all others nothing is said.
+- **What was seen at the Hi-Fi Mac that day,** from noon to 4:09 PM, for 86 different tracks of a station: 9 were the loudness war, at -9.0 to -6.0 LUFS, and Music turned each of them down, to between 45% and 32%. 23 were dynamic by this rule, at -17.75 to -13.75 LUFS.
+- **Checked:** the helper's 744 tests, 4 of them new, against a stand-in for RateCue.
+- **Not seen yet:** the numbers from a real RateCue, on a real remote. No released RateCue gives them.
+
 #### A change of track that looked like a pause
 
 Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, by the PC's session: a station went to its next track, and the tablet had that track at 0:00 with the button for play. Four seconds later it played, at 0:06, so it had been playing all the while. At the next change of track there was nothing of the kind.

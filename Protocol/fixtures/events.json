@@ -78,6 +78,11 @@
       "rateHz" : 96000,
       "text" : "96 kHz / 24-bit"
     },
+    "master" : {
+      "loudestPassage" : -8.5,
+      "loudness" : -11.25,
+      "truePeak" : 0.25
+    },
     "music" : {
       "allowed" : true,
       "player" : "playing",

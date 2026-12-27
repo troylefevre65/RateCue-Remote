@@ -28,6 +28,9 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     /// every sample is multiplied by 0.58, 129 where a quiet track is turned up. RateCue reads it in
     /// Music's log. Nil when it has none, as in every release up to 0.10.2.
     public let soundCheckLevel: Int?
+    /// How the track that plays was mastered. Nil when RateCue has no measure of it, as in every release up
+    /// to 0.11.3.
+    public let master: Master?
     /// What Music has prepared to play next, when RateCue has it.
     public let next: Upcoming?
     /// True while RateCue is set to change the device's format itself.
@@ -40,6 +43,24 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     /// stands there. RateCue has it from Music's log, in whole seconds. Nil otherwise, and in every release
     /// up to 0.11.2.
     public let pausedForErrorAt: Date?
+
+    /// How loud a track is as it left its mastering, before Music's own level: `soundCheckLevel` is not in
+    /// these numbers. Music measures them over the whole track, and RateCue reads them in Music's log.
+    public struct Master: Codable, Equatable, Sendable {
+        /// Of the whole track, in LUFS, in Music's steps of a quarter.
+        public let loudness: Double
+        /// Of its loudest three seconds, in LUFS. Nil when Music gave none.
+        public let loudestPassage: Double?
+        /// Its highest peak, between the samples too, in decibels against full scale: above 0 it is over it.
+        /// It need not lie in the loudest three seconds. Nil when Music gave none.
+        public let truePeak: Double?
+
+        public init(loudness: Double, loudestPassage: Double? = nil, truePeak: Double? = nil) {
+            self.loudness = loudness
+            self.loudestPassage = loudestPassage
+            self.truePeak = truePeak
+        }
+    }
 
     public struct Upcoming: Codable, Equatable, Sendable {
         public let stage: String
@@ -93,12 +114,19 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
             deviceRateHz: root["deviceRateHz"] as? Int, deviceBitDepth: root["deviceBitDepth"] as? Int,
             deviceMatch: root["deviceMatch"] as? String,
             deviceMatchText: root["deviceMatch"] is String ? root["deviceMatchText"] as? String : nil,
-            musicVolume: root["musicVolume"] as? Int, soundCheckLevel: root["soundCheckLevel"] as? Int, next: upcoming(root),
+            musicVolume: root["musicVolume"] as? Int, soundCheckLevel: root["soundCheckLevel"] as? Int, master: master(root), next: upcoming(root),
             switchesDevice: root["switchesDevice"] as? Bool ?? false,
             otherRateSwitchers: root["otherRateSwitchers"] as? [String] ?? [],
             logHelperRunning: root["logHelper"] as? String != "notRunning",
             pausedForErrorAt: (root["pausedForErrorAt"] as? String).flatMap(date)
         )
+    }
+
+    /// RateCue's three numbers of the master. The peak and the loudest passage are measured against the
+    /// loudness of the whole, so without that there is none.
+    private static func master(_ root: [String: Any]) -> Master? {
+        guard let loudness = root["masterLoudness"] as? Double else { return nil }
+        return Master(loudness: loudness, loudestPassage: root["masterLoudestPassage"] as? Double, truePeak: root["masterTruePeak"] as? Double)
     }
 
     /// RateCue's `upcoming`, or its `upcomingDolbyAtmos` when the next item is a Dolby Atmos stream.
