@@ -48,7 +48,7 @@ public enum Loudness {
     /// that is not known.
     static func peaks(_ state: RemoteState) -> (overAll: Int, overPassage: Int?)? {
         guard let master = state.mastered, let peak = master.truePeak, peak > master.loudness else { return nil }
-        return (tenths(peak - master.loudness), master.loudestPassage.flatMap { peak > $0 ? tenths(peak - $0) : nil })
+        return (tenths(peak - master.loudness), master.loudestPassage.map { tenths(peak - $0) })
     }
 
     /// The loudness of a dynamic master: 16 for -16 LUFS. Nil for every other track, and where nobody knows.

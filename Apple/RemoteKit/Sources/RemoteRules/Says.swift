@@ -95,7 +95,7 @@ public enum Says {
         }
         let named = war != nil ? "Loudness war: mastered" : Loudness.praises(state) ? "Dynamic master: mastered" : "Mastered"
         let peaks = Loudness.peaks(state).map { peaks in
-            let passage = peaks.overPassage.map { " and \(Loudness.written($0)) dB above its loudest passage" } ?? ""
+            let passage = peaks.overPassage.map { $0 > 0 ? " and \(Loudness.written($0)) dB above its loudest passage" : "" } ?? ""
             return ", with its peaks \(war != nil ? "only " : "")\(Loudness.written(peaks.overAll)) dB above its average\(passage)"
         }
         return "\(named) at \(Loudness.written(Loudness.tenths(master.loudness))) LUFS\(peaks ?? "")."
