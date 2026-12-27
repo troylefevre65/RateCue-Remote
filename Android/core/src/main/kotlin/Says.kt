@@ -71,20 +71,34 @@ object Says {
      * every track, no setting of Music's is known that stops it, and the way around it is to play
      * the album or a playlist. So the words name stations, and the app offers nothing to set.
      *
-     * What it costs is said where it is known, and before that how loud the track was mastered,
-     * where it was very loud. [Loudness] has the rule. How far the peaks stand above the average is
-     * all that such a level tells of the dynamics: the quiet passages may lie far below it.
+     * How the track was mastered comes before that where it is known, for no player brings back what
+     * a loud master took, and it is said of a track that Music leaves alone too. What the level costs
+     * of the track's bits comes last. [Loudness] has the rule of both.
      */
     fun level(state: RemoteState): String? {
-        val to = state.turnedTo ?: return null
-        val master = Loudness.master(state)
-        val does = if (master == null) "Music turns this track ${if (to < 100) "down" else "up"} to $to% to even out its loudness" else "Music turns it down to $to%"
+        val master = master(state)
+        val to = state.turnedTo ?: return master
+        val turned = "${if (to < 100) "down" else "up"} to $to%"
+        val does = if (master == null) "Music turns this track $turned to even out its loudness" else "$master Music turns it $turned"
         val cost = Loudness.kept(state)?.let { ", so ${it.text} of its ${it.of} bits reach the device" }.orEmpty()
-        return listOfNotNull(
-            master?.let { "Loudness war: mastered at about −$it LUFS, with its peaks only about $it dB above its average." },
-            "$does$cost.",
-            "With Sound Check off, Music does this with stations only.",
-        ).joinToString(" ")
+        return "$does$cost. With Sound Check off, Music does this with stations only."
+    }
+
+    /**
+     * How the playing track was mastered. Where RateCue does not say, only one of the loudest is
+     * known, and that by what Music turns it down to. The peaks of so loud a master go to full scale
+     * and little further. How far its quiet passages lie below its average is another matter, and
+     * nothing is said of that.
+     */
+    private fun master(state: RemoteState): String? {
+        val war = Loudness.war(state)
+        val master = state.mastered ?: return war?.let { "Loudness war: mastered at about −$it LUFS, with its peaks only about $it dB above its average." }
+        val named = if (war != null) "Loudness war: mastered" else if (Loudness.praises(state)) "Dynamic master: mastered" else "Mastered"
+        val peaks = Loudness.peaks(state)?.let {
+            val loudest = it.aboveLoudest?.let { above -> " and ${Loudness.written(above)} dB above its loudest passage" }.orEmpty()
+            ", with its peaks ${if (war != null) "only " else ""}${Loudness.written(it.above)} dB above its average$loudest"
+        }.orEmpty()
+        return "$named at ${Loudness.written(Loudness.tenths(master.loudness))} LUFS$peaks."
     }
 
     /** True for a notice that is about Music's own volume, which the app offers to set to 100%. */

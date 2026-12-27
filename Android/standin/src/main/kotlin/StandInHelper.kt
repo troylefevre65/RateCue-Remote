@@ -219,15 +219,23 @@ class StandInHelper(
     @Volatile
     var passesTheMatchOn = true
 
+    /** False to answer as a helper up to 0.3.17, whose state does not have how the track was mastered. */
+    @Volatile
+    var passesTheMasterOn = true
+
     /**
      * False to answer as a helper up to 0.3.16, which says nothing of a Music that came to a track
      * and does not play it, and sends it a play as to any other. A later one says so in its state,
-     * and a play or a skip from a remote goes past that track. It starts nothing by itself.
+     * and a play or a skip from a remote goes past that track.
      */
     @Volatile
     var goesPast = true
 
-    /** True to go past such a track with nobody asking. No helper does. The protocol has `over` for one that would. */
+    /**
+     * True to go past such a track with nobody asking, as a helper from 0.3.17 on does after five
+     * seconds where RateCue says that Music paused for an error. This one leaves it to the person
+     * at the app unless it is told to.
+     */
     @Volatile
     var goesOnByItself = false
 
@@ -430,8 +438,11 @@ class StandInHelper(
         /** 0.3.15 and 0.3.16, of the night to Dec 27, 2026: passes on whether the device has the track's format, in RateCue's words. */
         Matches("matches"),
 
-        /** Says that Music came to a track and does not play it, and goes past that track at a play or a skip. None was released with it when this was written. */
+        /** 0.3.17, of the afternoon of Dec 27, 2026: says that Music came to a track and does not play it, and goes past that track at a play or a skip. */
         GoesPast("goespast"),
+
+        /** Passes on how the track was mastered, as RateCue reads it in Music's log. None was released with it when this was written. */
+        Masters("masters"),
     }
 
     /** Answers from now on as that helper did. */
@@ -458,6 +469,7 @@ class StandInHelper(
         passesTheLevelOn = built >= Built.Levels
         passesTheMatchOn = built >= Built.Matches
         goesPast = built >= Built.GoesPast
+        passesTheMasterOn = built >= Built.Masters
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -2438,7 +2450,7 @@ class StandInHelper(
     private fun state(): JsonObject {
         val state = world.state(
             shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar,
-            opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn,
+            opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn, masterSaid = passesTheMasterOn,
         )
         val (text, over) = standstill()?.takeIf { goesPast } ?: return state
         return JsonObject(

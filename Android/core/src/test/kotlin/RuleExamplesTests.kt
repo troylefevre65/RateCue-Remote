@@ -104,7 +104,11 @@ class RuleExamplesTests {
     )
 
     @Test
-    fun whatItCostsATrackThatMusicTurnsItDown() = holds("loudness", emptyMap(), "callOut" to { given -> words(Loudness.callOut(given.state())) })
+    fun howATrackWasMasteredAndWhatIsLeftOfItsBits() = holds(
+        "loudness", emptyMap(),
+        "callOut" to { given -> words(Loudness.callOut(given.state())) },
+        "praises" to { given -> JsonPrimitive(Loudness.praises(given.state())) },
+    )
 
     private fun link(link: JsonObject): Link = when (link.text("is")) {
         "idle" -> Link.Idle
