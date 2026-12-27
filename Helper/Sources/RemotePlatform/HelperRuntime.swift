@@ -86,12 +86,16 @@ public final class HelperRuntime: RemoteBackend {
         public var playingPicture: (any PlayingPictureReading)?
         /// What reads the numbers the library's albums have in Apple's store, by the same service, for
         /// the covers of the library's tracks in Up Next. Nil for a helper with no way to it, which
-        /// names no cover for them. It may be the same object as `upNext` too.
+        /// names no cover for them. It may be the same object as `upNext` too, although it is asked on
+        /// a queue of its own.
         public var libraryNumbers: (any LibraryNumbering)?
         /// How long those numbers are good, unless the list has a track of the library that is not
         /// among them. All of them come in one answer, which is long for a large library.
         public var libraryNumbersKeptFor = 3_600.0
-        /// How long Music is left alone with that question after it was asked, whatever it answered.
+        /// How long the list waits for them. When it goes out without them, the next one has them.
+        public var libraryNumbersWaitedFor = 1.0
+        /// How long Music is left alone with that question after it was asked, whatever it answered. When
+        /// it gave none several times in a row, it is twice as long after each further one, up to 64 times.
         public var libraryNumbersNotAskedAgainFor = 60.0
         /// What has Music go straight to a chosen track, by the same service. Nil for a helper with no
         /// way to it: a track of an album is then skipped to, and a track further down a playlist
@@ -181,10 +185,12 @@ public final class HelperRuntime: RemoteBackend {
     /// The releases are asked for here, one request at a time, and wait for nothing else.
     private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
     /// Music's own Remote service is asked here, one request at a time: for what Music has lined up,
-    /// for the numbers of the library's albums, and for the playing track's picture. Music is not
-    /// asked through its scripting, so this waits for nothing on the Music queue, and nothing there
-    /// waits for it.
+    /// and for the playing track's picture. Music is not asked through its scripting, so this waits
+    /// for nothing on the Music queue, and nothing there waits for it.
     private let upNextQueue = DispatchQueue(label: "org.ratecue.remote.upnext")
+    /// The same service is asked here for the numbers of the library's albums. They come for the whole
+    /// library at once, which can take Music long, and neither a list nor a tap is to wait for that.
+    private let libraryQueue = DispatchQueue(label: "org.ratecue.remote.library-numbers")
     /// macOS is asked to open Music here, so that no connection waits for that.
     private let openingQueue = DispatchQueue(label: "org.ratecue.remote.opening")
 
@@ -346,10 +352,14 @@ public final class HelperRuntime: RemoteBackend {
     // Owned by the queue Music is asked for its list on.
     /// The last thing the log has about Music's list.
     private var lastUpNextLogged = ""
-    /// The numbers the library's albums have in Apple's store as Music last gave them, when that was,
-    /// and when it was last asked for them.
-    private var libraryNumbers: (value: LibraryNumbers, at: Double)?
+    /// The numbers the library's albums have in Apple's store as Music last gave them, when it was
+    /// asked for those, and the lines it was asked for them for.
+    private var libraryNumbers: (value: LibraryNumbers, at: Double, askedFor: [UpNext.Line])?
+    /// The asking for them that is under way, and when Music was last asked.
+    private var libraryAsking: LibraryAsking?
     private var libraryNumbersAskedAt: Double?
+    /// How often in a row Music gave none.
+    private var libraryAskingsInVain = 0
     private var lastNumbersLogged = ""
     /// What pairs the helper with Music, once it was needed. It is the same one each time: one that
     /// was taken back may stand in Music's sidebar a while longer, and Music would list a second one
@@ -921,25 +931,71 @@ public final class HelperRuntime: RemoteBackend {
 
     /// The numbers the library's albums have in Apple's store, for the lines of a list. Music gives
     /// them for the whole library at once, so they are kept, and asked for again when they are old,
-    /// or when the list has a track of the library that is not among them. Nil where Music gave none.
-    /// On the queue Music is asked for its list on.
+    /// or when the list has a track of the library that was not there at the last asking. One that
+    /// Music did not list then, as it may be with a video, is not asked for again. A library with no
+    /// track in it may be one that Music has yet to read, so that is not kept. Nil where Music gave
+    /// none, or has yet to. On the queue Music is asked for its list on.
     private func numbersOfTheLibrary(for list: UpNext) -> LibraryNumbers? {
+        takeLibraryNumbers(within: 0)
         let now = Clocks.continuous()
-        let areGood = libraryNumbers.map { now - $0.at < parts.libraryNumbersKeptFor && list.lines.allSatisfy($0.value.lists) } ?? false
-        let isLeftAlone = libraryNumbersAskedAt.map { now - $0 < parts.libraryNumbersNotAskedAgainFor } ?? false
-        guard !areGood, !isLeftAlone, !list.lines.isEmpty, let reader = parts.libraryNumbers else { return libraryNumbers?.value }
+        let areGood = libraryNumbers.map { known in
+            known.value.tracks > 0 && now - known.at < parts.libraryNumbersKeptFor && list.lines.allSatisfy { line in
+                known.value.lists(line) || known.askedFor.contains { $0.origin == line.origin && $0.title == line.title }
+            }
+        } ?? false
+        let pause = parts.libraryNumbersNotAskedAgainFor * Double(1 << min(max(0, libraryAskingsInVain - 1), 6))
+        let isLeftAlone = libraryNumbersAskedAt.map { now - $0 < pause } ?? false
+        guard !areGood, !isLeftAlone, libraryAsking == nil, !list.lines.isEmpty, let reader = parts.libraryNumbers else { return libraryNumbers?.value }
         libraryNumbersAskedAt = now
+        let asking = LibraryAsking(at: now, lines: list.lines)
+        libraryAsking = asking
+        libraryQueue.async { asking.end(with: Result { try reader.libraryNumbers() }) }
+        takeLibraryNumbers(within: parts.libraryNumbersWaitedFor)
+        return libraryNumbers?.value
+    }
+
+    /// Takes what came of the asking that is under way, and waits so many seconds for it. On the queue
+    /// Music is asked for its list on.
+    private func takeLibraryNumbers(within seconds: Double) {
+        guard let asking = libraryAsking, let result = asking.result(within: seconds) else { return }
+        libraryAsking = nil
         let said: String
-        do {
-            let numbers = try reader.libraryNumbers()
-            libraryNumbers = (numbers, now)
+        switch result {
+        case let .success(numbers):
+            libraryAskingsInVain = 0
+            libraryNumbers = (numbers, asking.at, asking.lines)
             said = "Music gave the numbers in Apple's store of \(numbers.numbered) of the library's \(numbers.tracks) tracks, for their covers."
-        } catch {
+        case let .failure(error):
+            libraryAskingsInVain += 1
             said = "The numbers of the library's tracks in Apple's store were not to be had: \(Self.why(error as? UpNextFailure ?? .noAnswer("an error of the kind \(type(of: error))")))."
         }
         if said != lastNumbersLogged { log(said) }
         lastNumbersLogged = said
-        return libraryNumbers?.value
+    }
+
+    /// One asking for the numbers of the library's albums. It is made on one queue and taken on another.
+    private final class LibraryAsking {
+        let at: Double
+        /// The list they were asked for.
+        let lines: [UpNext.Line]
+        private let hasEnded = DispatchSemaphore(value: 0)
+        private var result: Result<LibraryNumbers, any Error>?
+
+        init(at: Double, lines: [UpNext.Line]) {
+            self.at = at
+            self.lines = lines
+        }
+
+        /// Once.
+        func end(with result: Result<LibraryNumbers, any Error>) {
+            self.result = result
+            hasEnded.signal()
+        }
+
+        /// What came of it, or nil when it has not ended within so many seconds. Given once.
+        func result(within seconds: Double) -> Result<LibraryNumbers, any Error>? {
+            hasEnded.wait(timeout: .now() + seconds) == .success ? result : nil
+        }
     }
 
     // MARK: The check for updates

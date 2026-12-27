@@ -19,13 +19,15 @@ public enum Loopback {
         case unreadable
     }
 
-    /// The most that is read of an answer. A picture of 1200 by 1200 pixels comes from Music as a
-    /// PNG, which can have nearly 6 MB.
-    static let mostBytes = 8 * 1_024 * 1_024
+    /// The most that is read of an answer, unless more is asked for. A picture of 1200 by 1200 pixels
+    /// comes from Music as a PNG, which can have nearly 6 MB.
+    public static let mostBytes = 8 * 1_024 * 1_024
 
     /// Asks the program that listens on `port` of this Mac for `path`, and waits `within` seconds at
-    /// most for all of the answer.
-    public static func get(port: UInt16, path: String, headers: [String: String] = [:], within: Double = 3) throws -> Answer {
+    /// most for all of the answer, of which it reads `most` bytes at most.
+    public static func get(
+        port: UInt16, path: String, headers: [String: String] = [:], within: Double = 3, most: Int = Loopback.mostBytes
+    ) throws -> Answer {
         let deadline = ProcessInfo.processInfo.systemUptime + within
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw Failure.noConnection }
@@ -59,14 +61,14 @@ public enum Loopback {
         var buffer = [UInt8](repeating: 0, count: 64 * 1_024)
         while true {
             // The connection may stay open after the answer, so its length says when it is whole.
-            if let answer = try answer(in: received, ended: false) { return answer }
-            guard received.count <= mostBytes else { throw Failure.unreadable }
+            if let answer = try answer(in: received, ended: false, most: most) { return answer }
+            guard received.count <= most else { throw Failure.unreadable }
             try wait(for: descriptor, toWrite: false, until: deadline)
             let count = read(descriptor, &buffer, buffer.count)
             if count > 0 {
                 received.append(contentsOf: buffer[..<count])
             } else if count == 0 {
-                guard let answer = try answer(in: received, ended: true) else { throw Failure.noAnswer }
+                guard let answer = try answer(in: received, ended: true, most: most) else { throw Failure.noAnswer }
                 return answer
             } else if errno != EINTR && errno != EAGAIN {
                 throw Failure.noAnswer
@@ -87,7 +89,7 @@ public enum Loopback {
 
     /// The answer in what was received, once it is whole. Nil while more is to come. `ended` says
     /// that nothing more will.
-    static func answer(in received: Data, ended: Bool) throws -> Answer? {
+    static func answer(in received: Data, ended: Bool, most: Int = Loopback.mostBytes) throws -> Answer? {
         guard let split = received.range(of: Data("\r\n\r\n".utf8)) else {
             if ended && !received.isEmpty { throw Failure.unreadable }
             return nil
@@ -103,7 +105,7 @@ public enum Loopback {
             length = given
         }
         if let length {
-            guard length <= mostBytes else { throw Failure.unreadable }
+            guard length <= most else { throw Failure.unreadable }
             guard body.count >= length else {
                 if ended { throw Failure.noAnswer }
                 return nil

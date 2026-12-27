@@ -97,7 +97,8 @@ public struct LibraryNumbers: Equatable, Sendable {
 /// What reads those numbers.
 ///
 /// Music's scripting has none, so this is asked of the service that has Music's list of what comes
-/// next, on the queue that service is asked on. It is a question, and changes nothing.
+/// next. A large library can take Music long, so it is asked on a queue of its own. It is a question,
+/// and changes nothing.
 public protocol LibraryNumbering {
     func libraryNumbers() throws -> LibraryNumbers
 }

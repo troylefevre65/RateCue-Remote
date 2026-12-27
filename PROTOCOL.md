@@ -481,11 +481,12 @@ What Music has lined up after the track that plays, the next one first. It is Mu
 
 #### The covers of Up Next
 
-The owner asked on Dec 26, 2026 for a cover on every line. This is how the helper has them, in no release yet. **What it sends Apple for them is the owner's to allow, and no helper is released with this before the answer is there.**
+The owner asked on Dec 26, 2026 for a cover on every line, and said yes the same evening to what goes to Apple for them: the artist and the album of a track of Apple Music, and for a track of the library its album's number in Apple's store. This is how the helper has them, in no release yet.
 
 - **Music's list has no cover and no number of Apple's for a line.** It has the title, the artist and the album, and a count of its own for each line.
 - **A line of Apple Music is named by its words:** `words-` and sixteen digits, 0 to 9 and a to f, made of the artist and the album. They cannot be read back out of it. The same album has the same name after the helper was started again, so that a handset may keep a cover under it. A line with no artist or no album has no name.
-- **A track of the listener's library is named by its album's number in Apple's store,** as a search's results are: `cover-193085545`. Music's Remote service gives that number with each track of the library, for 252 of the 255 at the Hi-Fi Mac, all in one answer within 7 milliseconds. The helper asks for it with the first list that has a line, keeps it for an hour, and asks again before that for a track it does not have, once a minute at most.
+- **A track of the listener's library is named by its album's number in Apple's store,** as a search's results are: `cover-193085545`. Music's Remote service gives that number with each track of the library, for 252 of the 255 at the Hi-Fi Mac, all in one answer within 7 milliseconds. The helper asks for it with the first list that has a line, and keeps it for an hour. Before that it asks again for a track of the library that was not there at the last asking, once a minute at most, and more seldom while Music gives none.
+- **A list waits a second for that at most.** The numbers come for the whole library at once, and a large one may take Music long. When they are late, the list comes without the names that need them, and the next list has them.
 - **A track of the library whose album has no number there has no name,** and neither has any line while Music has not said what is in the library: it may be one of the listener's own. A line that a station plays, and that the listener has, is taken for the library's by its title, artist and album.
 - **Nobody is asked for a cover before a handset asks for it.** The list itself comes as before.
 - **For a name of words the helper then asks Apple's search service,** in up to three ways, each when the one before gave nothing:

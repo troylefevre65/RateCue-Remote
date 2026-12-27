@@ -97,6 +97,7 @@ final class FakeLibrary: LibraryNumbering, @unchecked Sendable {
     private let lock = NSLock()
     private var gives: Result<[MusicsLibrary.Track], UpNextFailure>
     private var askings = 0
+    private var gate: DispatchSemaphore?
 
     init(_ tracks: [MusicsLibrary.Track] = []) { gives = .success(tracks) }
 
@@ -104,11 +105,16 @@ final class FakeLibrary: LibraryNumbering, @unchecked Sendable {
 
     var asked: Int { lock.withLock { askings } }
 
+    /// Each answer from now on waits until this is signalled.
+    func hold(until gate: DispatchSemaphore) { lock.withLock { self.gate = gate } }
+
     func libraryNumbers() throws -> LibraryNumbers {
-        let tracks = try lock.withLock {
+        let held = lock.withLock {
             askings += 1
-            return try gives.get()
+            return gate
         }
+        _ = held?.wait(timeout: .now() + 10)
+        let tracks = try lock.withLock { try gives.get() }
         return try #require(LibraryNumbers(database: 61, items: MusicsLibrary.items(tracks)))
     }
 }
@@ -349,17 +355,74 @@ final class FakeLibrary: LibraryNumbering, @unchecked Sendable {
         #expect(library.asked == 2)
     }
 
+    /// Music may list a video in no answer about the library's tracks, and the list has it all the same.
+    @Test func aLineThatMusicDidNotListIsNoReasonToAskAgain() throws {
+        let video = line("New Here", "Somebody", on: "Since", .library(database: 61, item: 105))
+        let library = FakeLibrary([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)])
+        let reader = FakeUpNext(.success(UpNext(lines: [video])))
+        let rig = try Rig(covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library, libraryNumbersNotAskedAgainFor: 0)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        for _ in 0..<3 { #expect(try names(client) == [nil]) }
+        #expect(library.asked == 1)
+        // Another in its place, by the number or by the title, is one it was not asked for.
+        reader.set(.success(UpNext(lines: [video, line("Newer Still", "Somebody", on: "Since", .library(database: 61, item: 106))])))
+        for _ in 0..<3 { #expect(try names(client) == [nil, nil]) }
+        #expect(library.asked == 2)
+        reader.set(.success(UpNext(lines: [line("Another", "Somebody", on: "Since", .library(database: 61, item: 105))])))
+        for _ in 0..<3 { #expect(try names(client) == [nil]) }
+        #expect(library.asked == 3)
+        reader.set(.success(UpNext(lines: [line("Another", "Somebody", on: "Since", .library(database: 61, item: 107))])))
+        for _ in 0..<3 { #expect(try names(client) == [nil]) }
+        #expect(library.asked == 4)
+    }
+
+    /// Neither the list nor a tap waits for a library that takes Music long.
+    @Test func theListGoesOutWithoutTheNamesThatAreLateAndTheNextOneHasThem() throws {
+        let gate = DispatchSemaphore(value: 0)
+        let library = FakeLibrary([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)])
+        library.hold(until: gate)
+        let reader = FakeUpNext(.success(UpNext(lines: [line("Say It Plain", on: "Plain Spoken", .library(database: 61, item: 101)), line("Lamp Light", on: "Wicks")])))
+        let rig = try Rig(
+            covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library, libraryNumbersWaitedFor: 0.05, libraryNumbersNotAskedAgainFor: 0
+        )
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let began = Date()
+        for _ in 0..<3 { #expect(try names(client) == [nil, nil]) }
+        #expect(Date().timeIntervalSince(began) < 5)
+        // It is one asking, however often the list is asked for meanwhile.
+        #expect(library.asked == 1)
+        gate.signal()
+        let until = Date().addingTimeInterval(5)
+        var given = try names(client)
+        while given == [nil, nil], Date() < until {
+            usleep(2_000)
+            given = try names(client)
+        }
+        #expect(given == ["cover-11", words("Wicks")])
+        #expect(library.asked == 1)
+    }
+
     /// The list is asked for each time a handset looks, and the library can be long.
     @Test func musicIsLeftAloneWithThatQuestionForAWhileWhateverItAnswers() throws {
-        let reader = FakeUpNext(.success(UpNext(lines: [line("New Here", "Somebody", on: "Since", .library(database: 61, item: 105))])))
-        for library in [FakeLibrary(), FakeLibrary([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)])] {
+        let refusing = FakeLibrary()
+        refusing.set(.failure(.noAnswer("Music answered 500 when asked for the library's tracks")))
+        for library in [refusing, FakeLibrary([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)])] {
+            let reader = FakeUpNext()
             let rig = try Rig(covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library)
             defer { rig.stop() }
             let client = try rig.client()
             defer { client.close() }
-            for _ in 0..<3 { #expect(try names(client) == [nil]) }
+            for new in 105..<108 {
+                reader.set(.success(UpNext(lines: [line("New Here", "Somebody", on: "Since", .library(database: 61, item: Int64(new)))])))
+                #expect(try names(client) == [nil])
+            }
             #expect(library.asked == 1)
         }
+        let reader = FakeUpNext(.success(UpNext(lines: [line("New Here", "Somebody", on: "Since", .library(database: 61, item: 105))])))
         // And it is asked again when what it said is old.
         let library = FakeLibrary([(105, "New Here", "Somebody", "Since", 41)])
         let rig = try Rig(covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library, libraryNumbersKeptFor: 0, libraryNumbersNotAskedAgainFor: 0)
@@ -367,6 +430,49 @@ final class FakeLibrary: LibraryNumbering, @unchecked Sendable {
         let client = try rig.client()
         defer { client.close() }
         for _ in 0..<2 { #expect(try names(client) == ["cover-41"]) }
+        #expect(library.asked == 2)
+    }
+
+    /// A very large library may be more than Music can give in time, however often it is asked.
+    @Test func aMusicThatGivesNoneIsLeftAloneLongerEachTime() throws {
+        let library = FakeLibrary()
+        library.set(.failure(.noAnswer("Music's Remote service did not answer")))
+        let reader = FakeUpNext(.success(UpNext(lines: [line("Lamp Light", on: "Wicks")])))
+        let rig = try Rig(covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library, libraryNumbersNotAskedAgainFor: 0.02)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        // A list every 0.07 seconds, since the helper takes twenty requests a second from a client. With
+        // the same pause each time each of them would have the library asked for.
+        for _ in 0..<14 {
+            #expect(try names(client) == [nil])
+            usleep(70_000)
+        }
+        #expect((2...7).contains(library.asked))
+        // One answer ends it: the next line that is new is asked for at once.
+        library.set(.success([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)]))
+        let until = Date().addingTimeInterval(10)
+        while try names(client) == [nil], Date() < until { usleep(70_000) }
+        #expect(try names(client) == [words("Wicks")])
+        let asked = library.asked
+        reader.set(.success(UpNext(lines: [line("New Here", "Somebody", on: "Since", .library(database: 61, item: 105))])))
+        usleep(70_000)
+        #expect(try names(client) == [nil])
+        #expect(library.asked == asked + 1)
+    }
+
+    /// Music may be asked before it has read its library.
+    @Test func aLibraryWithNothingInItIsAskedForAgain() throws {
+        let library = FakeLibrary()
+        let reader = FakeUpNext(.success(UpNext(lines: [line("Say It Plain", on: "Plain Spoken")])))
+        let rig = try Rig(covers: FakeCovers(), upNext: reader, search: Shelf([]), libraryNumbers: library, libraryNumbersNotAskedAgainFor: 0)
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(try names(client) == [words("Plain Spoken")])
+        // The station's track is one the listener has, as it turns out.
+        library.set(.success([(101, "Say It Plain", Self.lanterns, "Plain Spoken", 11)]))
+        for _ in 0..<3 { #expect(try names(client) == ["cover-11"]) }
         #expect(library.asked == 2)
     }
 
