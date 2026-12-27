@@ -1800,8 +1800,18 @@ Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, b
 - **Everything else is sent at once, as before:** a pause anywhere else in the track, one that a remote asked for, a Music that has stopped, and what a play of a remote's has left.
 - **Music is looked at every second for ten seconds after it last played,** so that whatever else it says in passing does not stand for five.
 - **`remotectl direct changes`** is new, for a trial. It looks at Music ten times a second near a change of track and prints what Music says of its state and the position, and when. It names no track and sends Music nothing.
-- **Checked:** the helper's 658 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
+- **Checked:** the helper's 660 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
 - **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused.
+
+#### Whether the DAC has the track's own format
+
+The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to say what RateCue's menu says in its **Status** line, "Device matches the track format" or "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit". Until then a remote had the device's format behind a tap, and the comparing was the listener's.
+
+- **RateCue alone knows it.** The device can be in another format with nothing wrong: where RateCue holds it for a stream that Music set aside, where Music dropped the track to a lossy stream, or where RateCue gives Music's changes of level more bits to work with. So RateCue says it in its status from 0.11.1 on, as `deviceMatch` with `deviceMatchText`, and nobody works it out from the two formats.
+- **The helper passes both on,** as `device.match` and `device.matchText`. [The protocol](PROTOCOL.md#6-events) has them. No new notice comes with it: the apps that are out say of a notice they do not know that it needs a newer app.
+- **A trial with `remotectl` goes by RateCue's word too,** and says "NOT the track's format" only where RateCue says `differs`. With a RateCue up to 0.11.0 it compares the two formats, as before.
+- **Checked:** the helper's 642 tests, two of them new. With each of eight rules taken out in a copy, a test fails. The tests of the apps for Apple's devices read the new examples as they are.
+- **Not seen yet:** a RateCue that gives the two. The apps' half is the PC's, with its rule and examples in [`Protocol/rules`](Protocol/rules), and the apps for Apple's devices take it from there.
 
 ### M7. First release
 
