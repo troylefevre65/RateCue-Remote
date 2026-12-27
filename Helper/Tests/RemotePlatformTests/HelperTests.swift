@@ -247,7 +247,8 @@ final class Rig {
         covers: (any CoverFetching)? = nil,
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
         updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
-        straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil
+        straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil,
+        door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -299,6 +300,13 @@ final class Rig {
         parts.musicPairing = musicPairing
         if let musicPairingOpenFor { parts.musicPairingOpenFor = musicPairingOpenFor }
         if let musicLetsInWithin { parts.musicLetsInWithin = musicLetsInWithin }
+        // macOS, for a helper that can have it open Music.
+        if let door {
+            door.opens(music, on: musicQueue)
+            parts.openMusic = { door.open($0) }
+        }
+        if let musicOpenedWithin { parts.musicOpenedWithin = musicOpenedWithin }
+        if let musicComesWithin { parts.musicComesWithin = musicComesWithin }
         // The switch the person at the Mac turns, kept here in memory where the helper keeps a file.
         let homeSwitch = self.homeSwitch
         homeSwitch.set(homeOn)

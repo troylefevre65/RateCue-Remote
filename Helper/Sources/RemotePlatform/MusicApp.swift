@@ -6,6 +6,7 @@ import RemoteCore
 
 /// Music, through its scripting interface. Every command sent is one of Music's scripting
 /// dictionary. Music is never started from here: a command for a Music that is not running fails.
+/// `MusicOpener` starts it, when a remote asks for that and nothing else.
 ///
 /// `playNext` is the one thing done besides: Music's scripting has no command for its queue, so
 /// the track is shown in Music's window by the scripting, and Play Next is chosen for it there, by
