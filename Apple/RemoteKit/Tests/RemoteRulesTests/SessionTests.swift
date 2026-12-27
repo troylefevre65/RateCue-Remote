@@ -229,6 +229,26 @@ import Testing
         #expect(second == .lost(connected: true))
     }
 
+    @Test func aCoverThatTheHelperHasToLookForIsWaitedForLonger() throws {
+        try connect()
+        var outcome: Outcome?
+        session.request(.artwork(ref: "words-a095e9867329d74a", size: Wire.lineArtwork)) { outcome = $0 }
+        // It stood behind the covers that another handset asked for.
+        let id = line.lastID
+        clock.pass(20_000)
+        #expect(outcome == nil)
+        line.hear(.text(#"{"id":\#(id),"ok":true,"mime":"image/jpeg","data":"/9j/4AAQ"}"#))
+        guard case let .done(reply)? = outcome else { Issue.record("The cover was not taken: \(String(describing: outcome))"); return }
+        #expect(reply.artworkData == "/9j/4AAQ")
+
+        var second: Outcome?
+        session.request(.artwork(ref: "words-a095e9867329d74a", size: Wire.lineArtwork)) { second = $0 }
+        clock.pass(29_999)
+        #expect(second == nil)
+        clock.pass(1)
+        #expect(second == .lost(connected: true))
+    }
+
     @Test func aRequestIsNotSentWithoutAConnectionAndOneInFlightIsToldWhenItIsLost() throws {
         var outcome: Outcome?
         session.request(.state) { outcome = $0 }

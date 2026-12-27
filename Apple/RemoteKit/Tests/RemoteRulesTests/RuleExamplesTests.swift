@@ -104,6 +104,7 @@ import Testing
             "format": { words(FormatWords.format(try whole($0, "rateHz"), $0.whole("bitDepth"))) },
             "upNext": { words(FormatWords.upNext(try #require(try state($0).next))) },
             "device": { words(FormatWords.device(try #require(try state($0).device))) },
+            "level": { words(FormatWords.level(try state($0))) },
             "spoken": { words(FormatWords.spoken(try state($0).format)) },
             "time": { words(FormatWords.time(try #require($0.number("seconds")))) },
             "timeSaid": { words(FormatWords.timeSaid(try #require($0.number("seconds")))) }
@@ -121,6 +122,7 @@ import Testing
             "position": { words(Says.position($0.number("at"), of: $0.number("duration")).nonEmpty) },
             "noFormat": { words(Says.noFormat(try state($0))) },
             "idleFormat": { words(Says.idleFormat(try state($0))) },
+            "level": { words(Says.level(try state($0))) },
             "isAboutVolume": { .flag(Says.isAboutVolume(try text($0, "notice"))) },
             "notice": { words(Says.notice(try text($0, "notice"), try state($0))) },
             "player": { words(Says.player(try state($0))) },

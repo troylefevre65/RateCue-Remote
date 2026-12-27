@@ -106,7 +106,7 @@ import Testing
 
     private func checkThePlayingState(_ state: RemoteState) throws {
         #expect(state.atMillis == Stamp.millis("2026-12-21T16:42:05.120Z"))
-        #expect(state.music == RemoteState.Music(running: true, player: .playing, volume: 100, shuffle: false, repeats: .off))
+        #expect(state.music == RemoteState.Music(running: true, player: .playing, volume: 100, soundCheckLevel: 58, shuffle: false, repeats: .off))
         let track = try #require(state.track)
         #expect([track.title, track.artist, track.album] == ["Take Five", "The Dave Brubeck Quartet", "Time Out"])
         #expect(track.duration == 328.832)

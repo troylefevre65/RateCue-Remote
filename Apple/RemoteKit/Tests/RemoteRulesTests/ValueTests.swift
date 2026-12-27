@@ -236,6 +236,29 @@ import Testing
         #expect(JSON(parsing: Request.openMusic.text(id: 44)) == .object(["id": 44, "type": "openMusic"]))
     }
 
+    /// What Music turns a track to by itself. A helper or a RateCue that does not say leaves it out, and nothing is shown then.
+    @Test func whatMusicTurnsATrackToIsReadAndShownWhileItPlays() throws {
+        func read(_ more: String, _ player: String = "playing") throws -> RemoteState {
+            let text = #"{"type":"state","music":{"running":true,"allowed":true,"player":"\#(player)"\#(more)}}"#
+            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
+            return state
+        }
+        for level in [36, 99, 101, 129] {
+            let state = try read(#","soundCheckLevel":\#(level)"#)
+            #expect(state.music.soundCheckLevel == level)
+            #expect(state.turnedTo == level)
+        }
+        // Left alone, it is known and there is nothing to show.
+        #expect(try read(#","soundCheckLevel":100"#).music.soundCheckLevel == 100)
+        #expect(try read(#","soundCheckLevel":100"#).turnedTo == nil)
+        // RateCue has no format of a track that does not play, and this stands beside the format.
+        for player in ["paused", "stopped", "rewinding"] { #expect(try read(#","soundCheckLevel":58"#, player).turnedTo == nil, "\(player)") }
+        for more in ["", #","soundCheckLevel":"58""#, #","soundCheckLevel":true"#] {
+            #expect(try read(more).music.soundCheckLevel == nil, "\(more)")
+            #expect(try read(more).turnedTo == nil, "\(more)")
+        }
+    }
+
     @Test func aMessageOfALaterVersionIsReadAsFarAsItIsUnderstood() throws {
         func state(_ text: String) throws -> RemoteState {
             guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
@@ -249,7 +272,7 @@ import Testing
         let at = 1_797_871_325_120
         #expect(try state(JSON.object(later).written) == RemoteState(
             atMillis: at,
-            music: .init(running: true, player: .playing, volume: 100, shuffle: false, repeats: .off),
+            music: .init(running: true, player: .playing, volume: 100, soundCheckLevel: 58, shuffle: false, repeats: .off),
             track: .init(
                 title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, position: 12.5, positionAtMillis: at,
                 fromCatalog: true, artwork: "track-13976", favorite: false

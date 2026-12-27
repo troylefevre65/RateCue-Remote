@@ -95,9 +95,13 @@ struct Ground: View {
 
 /// The format in its small place, as RateCue gives it: green where RateCue confirms it and amber where it is an estimate.
 /// A tap opens the rest of what RateCue says.
+///
+/// Where Music turns the track down or up by itself, how far stands after the format, in a color of its own. It says nothing of
+/// how sure the format is, and it is not Music's volume slider, which is a notice with a button that puts it back.
 struct FormatPill: View {
     @Binding var opened: Bool
     @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         if let state = controller.state {
@@ -116,15 +120,34 @@ struct FormatPill: View {
     private func face(_ state: RemoteState) -> some View {
         let text = Says.noFormat(state) == nil ? state.format.text : nil
         let color = text == nil ? Look.dim : Look.format(state.format)
-        return Text(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"))
+        let level = Says.noFormat(state) == nil ? FormatWords.level(state) : nil
+        return words(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"), color, level)
             .font(.footnote.weight(.semibold).monospacedDigit())
-            .foregroundColor(color)
             // With large letters it is made smaller, and never cut: it is what this app is for.
-            .lineLimit(1).minimumScaleFactor(0.4)
+            .minimumScaleFactor(0.4)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(Capsule().fill(color.opacity(0.14)))
+            // As round as it can be with one line, and no rounder with two, so that no letter stands in a corner.
+            .background(RoundedRectangle(cornerRadius: 21, style: .circular).fill(color.opacity(0.14)))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+    }
+
+    /// The format, and the level after it in the same line. Where there is no room for both the level goes onto a second one: the format
+    /// itself is held together, and only the space between the two can break. The largest letters have two lines from the start, since
+    /// one line for both would make them small again.
+    @ViewBuilder private func words(_ format: String, _ color: Color, _ level: String?) -> some View {
+        let format = Text(format.replacingOccurrences(of: " ", with: "\u{A0}")).foregroundColor(color)
+        if let level {
+            let level = Text(level).foregroundColor(Look.level)
+            if letters.isAccessibilitySize {
+                VStack(spacing: 0) { format.lineLimit(1); level.lineLimit(1) }
+            } else {
+                (format + Text("  ") + level).lineLimit(2)
+            }
+        } else {
+            format.lineLimit(1)
+        }
     }
 
     /// Read out as RateCue reads it: the format, then how sure it is.
@@ -154,7 +177,7 @@ struct FormatRest: View {
         if let why = Says.noFormat(state) { return [why] }
         // While Music does not play RateCue has no format, and that is said in place of its word for one it could not find.
         return [
-            Says.idleFormat(state) ?? state.format.certainty, state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
+            Says.idleFormat(state) ?? state.format.certainty, Says.level(state), state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
             state.device.map { "Device: \(FormatWords.device($0))" }
         ]
         .compactMap { $0?.isEmpty == false ? $0 : nil }
@@ -297,7 +320,9 @@ struct NoticeList: View {
             VStack(spacing: 8) {
                 ForEach(notices, id: \.0) { name, words in
                     VStack(spacing: 6) {
-                        Text(words).font(.footnote).foregroundColor(Look.warning).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        (Text(Image(systemName: "exclamationmark.triangle")).foregroundColor(Look.alert) + Text("\u{A0}") + Text(words).foregroundColor(Look.warning))
+                            .font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(words)
                         if Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }

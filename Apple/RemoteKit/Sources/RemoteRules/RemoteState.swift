@@ -50,6 +50,11 @@ public struct RemoteState: Equatable, Sendable {
         public var allowed: Bool
         public var player: Player
         public var volume: Int?
+        /// What Music multiplies the playing track's samples by to even out its loudness, in percent, as RateCue reads it in Music's
+        /// log: 58 where every sample is multiplied by 0.58, 129 where a quiet track is turned up, and 100 where the samples are left
+        /// alone. `volume` does not show it. Nil with no track, from a helper up to 0.3.13, and where RateCue does not say, as up to
+        /// its 0.10.2.
+        public var soundCheckLevel: Int?
         /// Music's own shuffle, on or off: a setting that stays as it was last set. Nil when Music was
         /// not read, and from a helper built before the state said it. Nil is not off.
         public var shuffle: Bool?
@@ -61,13 +66,14 @@ public struct RemoteState: Equatable, Sendable {
         public var canOpen: Bool
 
         public init(
-            running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, shuffle: Bool? = nil, repeats: MusicRepeat? = nil,
-            canOpen: Bool = false
+            running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, soundCheckLevel: Int? = nil, shuffle: Bool? = nil,
+            repeats: MusicRepeat? = nil, canOpen: Bool = false
         ) {
             self.running = running
             self.allowed = allowed
             self.player = player
             self.volume = volume
+            self.soundCheckLevel = soundCheckLevel
             self.shuffle = shuffle
             self.repeats = repeats
             self.canOpen = canOpen
@@ -193,6 +199,10 @@ public struct RemoteState: Equatable, Sendable {
     }
 
     public func says(_ notice: String) -> Bool { notices.contains(notice) }
+
+    /// What Music turns the playing track down or up to by itself, in percent. Nil where it leaves the track alone and where nobody
+    /// says. Nil too while Music does not play: RateCue gives no format then, and this stands beside the format.
+    public var turnedTo: Int? { music.player == .playing && music.soundCheckLevel != 100 ? music.soundCheckLevel : nil }
 }
 
 extension RemoteState {
@@ -206,6 +216,7 @@ extension RemoteState {
                 allowed: music.flag("allowed") ?? true,
                 player: music.text("player").flatMap(Player.init(rawValue:)) ?? .other,
                 volume: music.whole("volume"),
+                soundCheckLevel: music.whole("soundCheckLevel"),
                 shuffle: music.flag("shuffle"),
                 repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:)),
                 canOpen: music.flag("canOpen") ?? false

@@ -152,6 +152,8 @@ struct SettingsScreen: View {
         if let state = lines {
             told("Music", Says.player(state), lost: Self.unknown)
             told("Music's volume", state.music.volume.map { "\($0)%" } ?? Self.none)
+            // At 100 too, where Now Playing has nothing of it. With a RateCue or a helper that does not say there is no such line.
+            if let level = state.music.soundCheckLevel { told("Sound Check's level", "\(level)%") }
             told("Track", state.track.map { [$0.title, $0.artist].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? "None")
         } else {
             Fact("Music", Self.unknown)

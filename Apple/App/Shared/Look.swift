@@ -25,6 +25,10 @@ enum Look {
     static let confirmed = color(light: 0x136C33, dark: 0x4ADE80)
     static let estimate = color(light: 0x8A4B00, dark: 0xFFB84D)
     static let warning = color(light: 0xB3261E, dark: 0xFF9E80)
+    /// What Music turns a track to by itself, and the mark before what the helper notes. They are RateCue's own two, so that each
+    /// means the same in the Mac's menu bar and here: there is nothing to put right about the first, and there is about the other.
+    static let level = color(light: 0x6B3FC9, dark: 0xC4A7FF)
+    static let alert = color(light: 0xD70015, dark: 0xFF453A)
 
     static func color(_ rgb: Int) -> Color { Color(ui(rgb)) }
 

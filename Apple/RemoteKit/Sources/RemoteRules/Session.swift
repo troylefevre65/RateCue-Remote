@@ -316,6 +316,9 @@ public final class Session {
         // A track from outside the library goes into the library first, which the helper waits some
         // fourteen seconds for in all.
         case .addToPlaylist: 17_000
+        // The cover of a line of Up Next may take the helper four questions to Apple's search service, some two or three seconds. It
+        // looks for one after the other, for those of this remote, three at a time, and for those of another.
+        case .artwork: 30_000
         default: usualAnswerWithin
         }
     }

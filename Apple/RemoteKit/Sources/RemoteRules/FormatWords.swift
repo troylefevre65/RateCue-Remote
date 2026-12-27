@@ -32,6 +32,10 @@ public enum FormatWords {
 
     public static func device(_ device: RemoteState.Device) -> String { format(device.rateHz, device.bitDepth) }
 
+    /// What stands after the format while Music turns the playing track down or up by itself: `↓58%`, or `↑129%`. Nil while it does
+    /// not. `Says.level` has it in words.
+    public static func level(_ state: RemoteState) -> String? { state.turnedTo.map { "\($0 < 100 ? "↓" : "↑")\($0)%" } }
+
     /// What VoiceOver says for the format: the format and how sure it is, as RateCue's menu bar item is
     /// read.
     public static func spoken(_ format: RemoteState.Format) -> String? {
