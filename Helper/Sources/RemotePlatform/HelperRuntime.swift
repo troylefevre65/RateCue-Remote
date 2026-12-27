@@ -3,7 +3,8 @@ import Foundation
 import RemoteCore
 
 /// The helper: it answers each request of the protocol, watches Music and RateCue's status while a
-/// handset is connected, and sends the state when it changes.
+/// handset is connected, and sends the state when it changes. Where Music has paused for an error of its
+/// own it is told to go on, whether a handset is connected or not: `AfterAnError` has when.
 ///
 /// Four queues share the work. The server's queue owns the connections and the last state sent.
 /// The Music queue is the only place Music is talked to, and a play sequence holds it until it ends
@@ -244,6 +245,7 @@ public final class HelperRuntime: RemoteBackend {
     private var lastPlayedAt = -Double.infinity
     private var between = BetweenTracks()
     private var standstill = Standstill()
+    private var afterAnError = AfterAnError()
     /// How soon Music is looked at again after a look that fell between two tracks.
     static let looksAgainAfter = 0.4
     /// When Music was first seen "paused" with nothing loaded, if it still is.
@@ -440,7 +442,8 @@ public final class HelperRuntime: RemoteBackend {
         server.backend = self
     }
 
-    /// Starts the once-a-second look at Music. It does nothing while no handset is connected.
+    /// Starts the once-a-second look at Music. While no handset is connected only RateCue's status is
+    /// looked at, for an error of Music's.
     public func start() {
         let timer = DispatchSource.makeTimerSource(queue: musicQueue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
@@ -539,6 +542,9 @@ public final class HelperRuntime: RemoteBackend {
         case let .transport(action):
             let mine = newGeneration()
             onMusicOrLater(id, reply, command: Self.words(for: action)) {
+                // A skip can be what brings Music to a track that it cannot play. Anything else is the
+                // remote's own word on what is to be heard.
+                if action != .next { self.afterAnError.aRemoteActs(at: self.parts.clock()) }
                 // Where Music stands at a track that it does not play, a play is for the music to go on.
                 // So is a skip, and Music may stand still at the track after it too.
                 let left = [.play, .playpause, .next].contains(action) ? self.standstill.standsAt(Clocks.continuous()) : nil
@@ -1647,6 +1653,8 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 // The sequence has watched Music itself, so what it left is told as it is found.
                 self.between.standsStill()
+                // And whoever chose what Music does not play has been told why. That is not gone past.
+                self.afterAnError.aRemoteActs(at: self.parts.clock())
                 self.lookNowAndAgain()
             }
         }
@@ -1662,9 +1670,34 @@ public final class HelperRuntime: RemoteBackend {
         }
     }
 
+    /// Has Music go on by itself where it paused for an error of its own and still stands there. On the
+    /// Music queue.
+    private func goOnAfterAnError(_ pausedAt: Date) {
+        // What a remote has asked for comes first, and may be about just this.
+        guard !doesACommandWait(), afterAnError.isDue(pausedAt, at: parts.clock()) else { return }
+        let mine = currentGeneration()
+        let databaseID: Int?
+        do {
+            databaseID = try service.standsAtTheBeginning()
+        } catch let error as RemoteError where error.code == .musicTimeout {
+            // Asked again at the next tick, for as long as it is due.
+            return
+        } catch {
+            afterAnError.isSeenTo(pausedAt)
+            log("Music paused for an error of its own, and the helper leaves it so: \((error as? RemoteError)?.message ?? "\(error)")")
+            return
+        }
+        afterAnError.isSeenTo(pausedAt)
+        // Somebody at the Mac was quicker.
+        guard let databaseID else { return }
+        afterAnError.goesOn(at: parts.clock())
+        goOn(past: databaseID, byItself: true, generation: mine)
+    }
+
     /// Has Music go on past a track that it came to and does not play, for a remote that has its answer
-    /// by now. It holds the Music queue meanwhile, and the state says what came of it. On that queue.
-    private func goOn(past databaseID: Int, generation mine: Int) {
+    /// by now, or by itself. It holds the Music queue meanwhile, and the state says what came of it. On
+    /// that queue.
+    private func goOn(past databaseID: Int, byItself: Bool = false, generation mine: Int) {
         setSequenceRunning(true)
         defer { setSequenceRunning(false) }
         nothingStandsAnyMore()
@@ -1674,8 +1707,12 @@ public final class HelperRuntime: RemoteBackend {
         } catch {
             why = (error as? RemoteError)?.code.rawValue ?? "\(error)"
         }
-        log("Music did not play track-\(databaseID), which it came to by itself. A remote had it go on: \(why ?? "it plays the next one").")
-        if why != nil, let now = try? music.nowPlaying() {
+        let who = byItself ? "It paused there for an error of its own, and the helper" : "A remote"
+        log("Music did not play track-\(databaseID), which it came to by itself. \(who) had it go on: \(why ?? "it plays the next one").")
+        if why == nil {
+            // Whoever tapped play knows.
+            if byItself { standstill.wentOn(at: Clocks.continuous()) }
+        } else if let now = try? music.nowPlaying() {
             // A second tap ends the first one's work. Where Music had got to the next track by then it is
             // about to play it, and that tap is not to go past this one as well.
             let isAnotherTrack = now.track.map { $0.databaseID != databaseID } ?? false
@@ -1964,10 +2001,17 @@ public final class HelperRuntime: RemoteBackend {
     /// unanswered, so that requests are let through as soon as it answers, and one that answered
     /// with an error, so that the remotes have their track back. And one that is being opened for a
     /// remote is looked for at every tick.
+    ///
+    /// With no client connected Music is left alone, but for one that paused for an error of its own.
+    /// RateCue's status says so, a small file that is read at every tick.
     private func tick() {
         ticksSincePoll += 1
         let due = lastPlayer == .playing || Clocks.continuous() - lastPlayedAt <= parts.looksOnFor || music.leftUnanswered || ticksSincePoll >= 5
+        let pausedAt = parts.rateCue()?.pausedForErrorAt.flatMap { afterAnError.isDue($0, at: parts.clock()) ? $0 : nil }
         serverQueue.async {
+            // A helper that knows no remote leaves Music alone. macOS might ask whether it may control
+            // Music, at a moment when nobody has asked for anything.
+            if let pausedAt, self.server.knowsARemote { self.musicQueue.async { self.goOnAfterAnError(pausedAt) } }
             guard self.clients > 0, due || self.opening != nil else { return }
             self.queueLook()
         }
