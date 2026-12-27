@@ -82,6 +82,7 @@ As the app comes, a DAC that differs has the second and one that does so on purp
 - **What went does not come again** until RateCue has other words or another answer, the listener chooses anew, or the app was left. A pause and a connection that was lost for a moment are no news. Words that were read behind the tap while their notice was there, or was about to come, count as put away.
 - **It has no button that changes the DAC,** since the app changes nothing there. Where RateCue is not set to switch the DAC, its format is the listener's own choice, and RateCue's words are behind the tap alone, whatever is chosen in Settings.
 - **It comes under the track's names, and over them with the device on its side.** There is little height there, and under them it came out of sight.
+- **On a small phone in large letters** what plays is longer than the screen has room for, and scrolls. It goes to a notice that goes by itself, and back once that has gone, unless the listener has moved it meanwhile. What a tap on the format opens is brought in sight the same way. For a screen reader nothing is moved, since it has the words read out.
 - **A screen reader reads the notice out as it comes,** and the format with RateCue's words at any time.
 
 ### The library
@@ -460,7 +461,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has nearly all that Apps 0.2.3 to 0.2.9 add, and [the choice of how a DAC that differs is shown](#how-a-dac-that-differs-is-shown). The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-559 tests pass: 456 of the rules in `core`, 93 of the connection, 87 of them over a real encrypted one, and 10 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+563 tests pass: 460 of the rules in `core`, 93 of the connection, 87 of them over a real encrypted one, and 10 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
