@@ -198,6 +198,7 @@ class NowPlayingPane(
             if (!detailsAsked && sight.back(formatDetails, slowly = true)) playing.postDelayed(::details, Sight.BACK_IN) else details()
         }
         format.setOnClickListener(showOrHide)
+        findViewById<View>(R.id.format_call_out).setOnClickListener(showOrHide)
         formatDetails.setOnClickListener(showOrHide)
         deviceCard.onAway = controller::putDeviceAway
         deviceCard.onOut = { if (sight.back(deviceCard, slowly = true)) Sight.BACK_IN else 0L }

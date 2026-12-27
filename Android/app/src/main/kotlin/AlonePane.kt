@@ -37,7 +37,7 @@ class AlonePane(activity: Activity, over: ViewGroup) : Pane(activity, activity.l
     private val elapsed: TextView = findViewById(R.id.elapsed)
     private val length: TextView = findViewById(R.id.length)
     private val notices: LinearLayout = findViewById(R.id.notices)
-    private val formatPlace = FormatPlace(root)
+    private val formatPlace = FormatPlace(root, standsOpen = true)
     private val ground = Ground(root, controller.options.light)
 
     /** What the picture's view was last given: a picture, or the mark for there being none. */

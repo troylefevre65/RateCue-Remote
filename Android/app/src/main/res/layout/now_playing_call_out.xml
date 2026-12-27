@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- What it costs the track that Music turns it down, right under the format: that it is one of the
+     loudness war, and how many of its bits reach the device. It is seen without a tap, for that is
+     what the owner asked for. A tap on it shows the rest, as one on the format does, and more words
+     of this are there. A screen reader has those from the format itself, and passes this by. -->
+<org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/format_call_out"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:breakStrategy="simple"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center_horizontal"
+    android:hyphenationFrequency="none"
+    android:importantForAccessibility="no"
+    android:paddingBottom="4dp"
+    android:textColor="?attr/remoteLevel"
+    android:textSize="@dimen/call_out"
+    android:visibility="gone" />

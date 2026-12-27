@@ -103,6 +103,9 @@ class RuleExamplesTests {
         "timeSaid" to { given -> words(FormatWords.timeSaid(given.number("seconds")!!)) },
     )
 
+    @Test
+    fun whatItCostsATrackThatMusicTurnsItDown() = holds("loudness", emptyMap(), "callOut" to { given -> words(Loudness.callOut(given.state())) })
+
     private fun link(link: JsonObject): Link = when (link.text("is")) {
         "idle" -> Link.Idle
         "looking" -> Link.Looking(link.whole("failures")!!, link.text("why"))

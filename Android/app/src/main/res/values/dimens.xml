@@ -32,11 +32,12 @@
     <!-- The state of the connection. -->
     <dimen name="link">14sp</dimen>
 
-    <!-- The track's words on Now Playing, its times and its format. -->
+    <!-- The track's words on Now Playing, its times, its format, and the line under that for what Music's turning it down costs. -->
     <dimen name="track_title">22sp</dimen>
     <dimen name="track_byline">17sp</dimen>
     <dimen name="track_times">13sp</dimen>
     <dimen name="badge">14sp</dimen>
+    <dimen name="call_out">14sp</dimen>
 
     <!-- What plays, shown alone: how far it is from the screen's edges, the room between the picture and the words, and the letters, which are read from further away. -->
     <dimen name="alone_margin">24dp</dimen>

@@ -83,6 +83,18 @@
                     android:textSize="@dimen/alone_format" />
             </LinearLayout>
 
+            <!-- What Music's turning the track down costs it. The words behind the tap say no more than that, and are not needed beside it. -->
+            <org.ratecue.remote.FormatLine
+                android:id="@+id/format_call_out"
+                style="@style/Alone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="?attr/remoteLevel"
+                android:textSize="@dimen/alone_words"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/format_details"
                 android:layout_width="match_parent"
@@ -98,7 +110,7 @@
                     android:textColor="?attr/remoteTextDim"
                     android:textSize="@dimen/alone_words" />
 
-                <TextView
+                <org.ratecue.remote.FormatLine
                     android:id="@+id/format_level"
                     style="@style/Alone"
                     android:layout_width="match_parent"

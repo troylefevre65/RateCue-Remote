@@ -70,10 +70,21 @@ object Says {
      * Null while it does nothing. It is no fault and no notice: with a station it is so for nearly
      * every track, no setting of Music's is known that stops it, and the way around it is to play
      * the album or a playlist. So the words name stations, and the app offers nothing to set.
+     *
+     * What it costs is said where it is known, and before that how loud the track was mastered,
+     * where it was very loud. [Loudness] has the rule. How far the peaks stand above the average is
+     * all that such a level tells of the dynamics: the quiet passages may lie far below it.
      */
-    fun level(state: RemoteState): String? = state.turnedTo?.let {
-        "Music turns this track ${if (it < 100) "down" else "up"} to $it% to even out its loudness. " +
-            "With Sound Check off, it does this with stations only."
+    fun level(state: RemoteState): String? {
+        val to = state.turnedTo ?: return null
+        val master = Loudness.master(state)
+        val does = if (master == null) "Music turns this track ${if (to < 100) "down" else "up"} to $to% to even out its loudness" else "Music turns it down to $to%"
+        val cost = Loudness.kept(state)?.let { ", so ${it.text} of its ${it.of} bits reach the device" }.orEmpty()
+        return listOfNotNull(
+            master?.let { "Loudness war: mastered at about −$it LUFS, with its peaks only about $it dB above its average." },
+            "$does$cost.",
+            "With Sound Check off, Music does this with stations only.",
+        ).joinToString(" ")
     }
 
     /** True for a notice that is about Music's own volume, which the app offers to set to 100%. */

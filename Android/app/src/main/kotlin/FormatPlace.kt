@@ -11,6 +11,7 @@ import android.widget.TextView
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.FormatWords
+import org.ratecue.remote.core.Loudness
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
 
@@ -39,16 +40,22 @@ fun marked(mark: Drawable?, words: String, gap: String): SpannableStringBuilder 
  * nobody takes it for Music's volume slider: that is a notice in the warning's color, with a button
  * that puts it back. Nor does it say how sure the format is.
  *
+ * What that costs the track stands right under the format in the same color, without a tap. The
+ * owner asked on Dec 27, 2026 for the loudness war to be called out, and the bits that it takes.
+ * The words behind the tap say the same and more, and the line gives way to them. Where everything
+ * stands open it is the other way about: that is read from further away.
+ *
  * The device stands among the rest too, with RateCue's words on whether it has the track's format.
  * Where it has not, there is a mark before the format, unless the listener chose none. What the
  * mark is for is said by those words, or by the notice while there is one.
  */
-class FormatPlace(root: View) {
+class FormatPlace(root: View, private val standsOpen: Boolean = false) {
     private val context = root.context
     private val format: FormatLine = root.findViewById(R.id.format)
+    private val callOut: FormatLine = root.findViewById(R.id.format_call_out)
     private val details: View = root.findViewById(R.id.format_details)
     private val certainty: TextView = root.findViewById(R.id.format_certainty)
-    private val level: TextView = root.findViewById(R.id.format_level)
+    private val level: FormatLine = root.findViewById(R.id.format_level)
     private val next: FormatLine = root.findViewById(R.id.format_next)
     private val device: FormatLine = root.findViewById(R.id.format_device)
     private val match: FormatLine = root.findViewById(R.id.format_match)
@@ -56,9 +63,15 @@ class FormatPlace(root: View) {
     /** What stands at the format: the mark before it, the format, and what stands after it. */
     private var given: Triple<DeviceMatch?, String, String?>? = null
 
+    /** What the line under the format says, and what the words behind the tap say of the same. */
+    private var called: String? = null
+    private var told: String? = null
+
     /** Shows what this state has. `seen` is what is seen of a device that does not have the format, and `open` whether the rest is to stand under it. */
     fun show(state: RemoteState?, seen: DeviceWatch.Shown?, open: Boolean) {
         val mark = seen?.mark
+        val call = state?.takeIf { Says.noFormat(it) == null }?.let(Loudness::callOut)
+        call(call.takeIf { standsOpen || !open })
         if (state == null) {
             format.visibility = View.GONE
             details.visibility = View.GONE
@@ -97,8 +110,9 @@ class FormatPlace(root: View) {
         certainty.text = sure.orEmpty()
         certainty.visibility = if (sure.isNullOrBlank()) View.GONE else View.VISIBLE
         val levelled = Says.level(state)
-        level.text = levelled
-        level.visibility = if (levelled == null) View.GONE else View.VISIBLE
+        if (levelled != told) level.put(Loudness.ways(levelled.orEmpty()))
+        told = levelled
+        level.visibility = if (levelled == null || standsOpen && call != null) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
         val then = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
@@ -131,6 +145,14 @@ class FormatPlace(root: View) {
         }
         val ways = FormatWords.ways(words)
         format.put(ways.dropLast(1).map { way(it, gap = "\u00A0\u00A0") } + ways.map { way(it, gap = "  ") })
+    }
+
+    /** What it costs the track that Music turns it down, or nothing. */
+    private fun call(words: String?) {
+        if (words == called) return
+        called = words
+        callOut.put(Loudness.ways(words.orEmpty()))
+        callOut.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
     /** A line with a format in it, or none. */
