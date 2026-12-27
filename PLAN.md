@@ -1777,6 +1777,14 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 
 **Not seen:** a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
 
+#### The level Music gives a track
+
+The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume is a serious concern to them. Music evens out how loud the tracks of a station are: it multiplies every sample of a track by a number of the track's own. Its volume stands at 100 meanwhile, and Sound Check, as Music calls this, is off in its settings.
+
+- **The helper passes on what RateCue reads of it,** as `music.soundCheckLevel`, so that a remote can show it with the format. [The protocol](PROTOCOL.md#6-events) has what the number is. RateCue reads it in Music's log, and no release of it up to 0.10.2 does. How a remote shows it is the app's half, which the PC's session has taken.
+- **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
+- **Not seen:** the number passed on from a real RateCue, since none that gives it is released.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

@@ -117,6 +117,7 @@ Music's volume slider is a digital control. Below 100% it makes every sample sma
 - **The app has no volume slider by default.** The Hi-Fi's own volume control is the one to use.
 - **The app shows when Music's volume is below 100%,** and offers one action, to set it to 100%. It asks before doing so, because the system may then play louder.
 - **At 0% it says more:** Music will not start playing until the volume is raised.
+- **Music also turns tracks down or up by itself,** by a number for each track, so that all are about as loud. It calls this Sound Check, and does it to a station's tracks with Sound Check off in its settings. The slider does not show it. The helper passes on the level that RateCue reads, and the app shows it with the format. Neither changes it, and no setting of Music's is known that would.
 - **A setting may add a slider** for a listener who wants one. It is off by default and says what it costs.
 - The phone's volume keys do not change Music's volume unless that setting is on.
 

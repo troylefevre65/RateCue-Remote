@@ -635,7 +635,7 @@ The values below are made up to show the shape.
 {
   "type": "state",
   "at": "2026-12-21T16:22:05.120Z",
-  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "shuffle": false, "repeat": "off"},
+  "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "soundCheckLevel": 58, "shuffle": false, "repeat": "off"},
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
@@ -656,6 +656,7 @@ The values below are made up to show the shape.
 - `at` is the helper's time as the state is sent, and `positionAt` is when the position was read, both by the Mac's clock. A handset takes `at` for the helper's time at the moment the state arrives, and never holds a stamp against its own time of day, which may be wrong. The answers to `hello` and to `state` can have the state of the last change in them, which is minutes old when another handset has been connected for as long. Its `at` is the time of the answer all the same. A helper up to 0.3.10 left the time of the last change there, so a handset that joined another had the track where it was then, until something changed.
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `music.canOpen` is true while Music is not open and the helper opens it when asked. It is absent otherwise. [Opening Music](#opening-music) has the rest.
+- `music.soundCheckLevel` is the level that Music gives the track by itself, in whole percent: 58 where it multiplies every sample by 0.58, 129 where it turns a quiet track up, and 100 where it leaves the samples alone. Music calls this Sound Check, and `music.volume` does not show it. The number is RateCue's `soundCheckLevel`, which RateCue reads in Music's log. It is absent when there is no track, and when RateCue gives none: a RateCue up to 0.10.2 never gives it, and a helper up to 0.3.13 does not pass it on. **It is no notice,** because Music does this to nearly every track of a station, with Sound Check off in its settings too. The level can change inside a track: when a track is put next while a station plays, the one that is playing goes to 100 in the same second.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.
