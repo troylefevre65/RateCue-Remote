@@ -2,7 +2,7 @@
 
 /// What a person at a terminal is told while a pairing is open. A remote is a phone or a tablet,
 /// which reads the code with its camera, or a device that has none, as a television's box is, and
-/// takes the six digits typed in its app.
+/// takes the digits typed in its app.
 public enum PairingWords {
     /// Above the QR code. `seconds` is how long the pairing stays open.
     public static func before(seconds: Int, hasPicture: Bool) -> [String] {
@@ -14,11 +14,12 @@ public enum PairingWords {
         ]
     }
 
-    /// Below it. `check` is what a remote shows that could not know the helper's certificate beforehand.
-    public static func after(code: String, check: String) -> [String] {
+    /// Below it. `check` is what an older app shows, which takes the first six digits alone and
+    /// could not know the helper by them.
+    public static func after(typed: TypedCode, check: String) -> [String] {
         [
-            "Or type this code in the app, as on a device with no camera:  \(code)",
-            "A remote that pairs by the typed code shows a check number. It must read:  \(check)"
+            "Or type these digits in the app, as on a device with no camera:  \(typed.spaced)",
+            "An app that takes only the first six then shows a check number. It must read:  \(check)"
         ]
     }
 }

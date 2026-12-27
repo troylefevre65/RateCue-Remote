@@ -26,6 +26,8 @@ The request `openMusic` was added on Dec 26, 2026, at the owner's asking, with `
 
 The marks `explicit` and `clean`, as `edition` on a song and on an album of the catalog, and `originals` in the reply to a `search`, were added on Dec 26, 2026, when Apple's public search was found to leave out whatever Apple marks explicit. The helper's tests run them against a stand-in for Apple's service that does the same. A build of the helper on the development Mac was also run against the service itself. No handset had asked by then. Helper 0.3.14 is the first released one that has them. [Explicit songs and clean ones](#explicit-songs-and-clean-ones) has them.
 
+The twelve digits of a pairing, as `digits` in what the helper gives its own Mac, were added on Dec 27, 2026, after the owner had noticed that the check number is the same for every remote. The helper's tests run them, by a client that sends nothing to a helper the digits do not name. No request of a remote is changed by them. [Pairing](#3-pairing) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -66,11 +68,11 @@ A paired handset connects only to a helper whose `id` matches the certificate it
 
 Pairing is started at the Mac and never by a handset.
 
-1. The person at the Mac runs `ratecue-remote-helper pair`. The helper shows a QR code, a six-digit code and a six-digit check number. The QR code and the code are good for 120 seconds and for one handset.
+1. The person at the Mac runs `ratecue-remote-helper pair`. The helper shows a QR code, and twelve digits to type. Both are good for 120 seconds and for one handset. For an older app it also shows a six-digit check number.
 2. **With the camera.** The handset reads the QR code, which holds the helper's address and port, the SHA-256 of its certificate, and a one-time secret of 128 bits as 32 hexadecimal digits:
    `ratecue-remote://pair?host=192.168.1.20&port=47826&cert=<64 digits>&secret=<32 digits>`
    The handset connects, accepts only that certificate, and sends the secret.
-3. **Without the camera.** The handset finds the helper by Bonjour, connects, takes whatever certificate it is shown, and sends the six-digit code. It then shows a check number made from that certificate. The person compares it with the one on the Mac and confirms on the handset. This comparison is what identifies the helper, so the handset does not keep the pairing until it is confirmed.
+3. **Without the camera.** The person types the twelve digits. The first six are the pairing's **code**. The last six say which certificate the helper has. The handset finds the helper by Bonjour, connects, and works the last six out for the certificate it is shown. Only when they are the same does it accept the certificate, and then it sends the code. Whatever else answers is sent nothing.
 4. The helper answers with a **token** of 256 random bits as 64 hexadecimal digits, made for this handset, and with its own name and the identifier it lists the handset under. The handset keeps the token and the certificate's SHA-256 in the phone's protected storage. The helper keeps the SHA-256 of the token, the handset's name and the time, and not the token.
 
 `pair` is the first message on its connection, in place of `hello`. It carries `secret` or `code`, and the `name` to list the handset under, of 60 characters at most.
@@ -82,7 +84,13 @@ Pairing is started at the Mac and never by a handset.
 
 After the reply the handset closes that connection and opens a new one, which begins with `hello` and the token.
 
-**The check number** is the first eight hexadecimal digits of the certificate's SHA-256, read as a number, modulo 1,000,000, written with six digits. A certificate whose SHA-256 begins `000000ff` gives `000255`.
+**The last six of the twelve digits** are the first eight hexadecimal digits of a SHA-256, read as a number, modulo 1,000,000, written with six digits. It is the SHA-256 of a text in ASCII: the certificate's own SHA-256, in 64 lowercase hexadecimal digits, followed by the code. The certificate `e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6` and the code `123456` give `123456399055`. [`Protocol/rules/typed-code.json`](Protocol/rules/typed-code.json) has more, and the tests of the helper and of the apps read it.
+
+- **Nobody can prepare for them.** The code is new for each pairing and is on the Mac's screen alone, so a certificate that fits cannot be made beforehand. Whoever stands between a handset and the helper has one chance in a million each time somebody types.
+- **A mistyped digit** gives a certificate that does not fit, and is found before anything is sent. So it is no wrong try, and the pairing stays open.
+- **They are shown in groups of three,** and are taken with spaces or without.
+
+**With an older helper or an older app.** A helper up to 0.3.16 shows the code alone, and an app of before Dec 27, 2026 takes it alone. Either way six digits are typed. The handset then takes whatever certificate it is shown, sends the code, and shows a **check number** made from that certificate: the first eight hexadecimal digits of the certificate's SHA-256, read as a number, modulo 1,000,000, with six digits. A certificate whose SHA-256 begins `000000ff` gives `000255`. The person compares it with the one on the Mac, and the handset does not keep the pairing until it is confirmed. This is weaker: the number is the same for every pairing, so a certificate with the same one can be made beforehand, in seconds, and by the time of the comparison the code is given away. An app goes this way when it is given six digits, and for no other reason: what the Mac's screen shows decides it, and nothing that comes over the network.
 
 **Refusals.** A wrong secret or code, a pairing that has run out or been used, and no pairing open at all are answered alike: `unauthorized`, "No pairing is open for this.", and the connection is closed. Five wrong tries end the pairing. A seventeenth handset is refused with `tooManyHandsets`.
 
@@ -125,7 +133,7 @@ Eight requests are answered for that token alone, because they are what the pers
 | --- | --- | --- |
 | `status --json` | `running`, `version` and `handsets`, the number paired. From an installed helper also `build`, a number that rises with every change to the source, and `commit`, the commit it was built from. With a helper running, also `port` and `processIdentifier`. It answers when no helper runs, from what the helper kept. | 0 |
 | `handsets --json` | `handsets`: for each one `id`, `name`, `pairedAt` and `connected`. | 0 |
-| `pair --json` | First `pairing`, with `code`, `check`, `seconds` and, when the Mac has an address on a home network, `link`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
+| `pair --json` | First `pairing`, with `digits`, all twelve that a person types, `code`, the first six of them, `check`, the check number of an older app, `seconds` and, when the Mac has an address on a home network, `link`. A helper up to 0.3.16 gives no `digits`. Then how it ended: `paired`, with the handset's `id` and `name`, or `closed`, which is `true`, when the pairing ran out. | 0 when a handset paired, 2 when none did |
 | `forget <id> --json` | `removed`, which is the identifier. | 0 |
 | `home --json` | `home`, with `on`, `leave` and `asking`, as `homeLeave` gives them. With `--allow` Home is turned on first, and where macOS then asks, the line is printed when the person at the Mac has answered, or after five minutes with the question still up. With `--off` it is turned off first. With `--check` there is `apple` as well: `known`, from `homeCheck`, and `says`, the helper's words when Apple does not know it. | 0. With `--allow`, 2 unless Home is on and macOS lets the helper use Apple Music. With `--check`, 2 unless Apple knows the helper |
 | `stations --json` | `stations`: for each station kept at the Mac for the remotes, in the order they show them, `number`, `title` and `id`, which is Apple Music's name for the station. With `--add <link>` one is kept first, under the name given with `--name`. With `--remove <number>` one is taken off the list first. It needs no running helper. The `id` of a listener's own station stands for that listener. | 0 |

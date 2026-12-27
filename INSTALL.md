@@ -195,9 +195,9 @@ On the Mac that plays the music:
 "$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
 ```
 
-Below, `helper` is that same command, by the short name [step 4](#4-allow-what-macos-asks) gives it. It shows a QR code, the same as a line of text, a six-digit code and a check number, for two minutes and for one remote.
+Below, `helper` is that same command, by the short name [step 4](#4-allow-what-macos-asks) gives it. It shows a QR code, the same as a line of text, and twelve digits, for two minutes and for one remote.
 
-The Android app reads the QR code with the phone's camera, or takes the six-digit code typed in. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
+The apps read the QR code with the camera, or take the twelve digits typed in, as an Apple TV does. By the last six of them an app knows that it is talking to this Mac, so there is nothing to compare. An app of before that takes the first six alone. It then shows a check number, which must be the one on this Mac. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
 ```sh
 cd RateCue-Remote/Helper
@@ -206,7 +206,7 @@ swift run remotectl --paired state
 swift run remotectl --paired search take five
 ```
 
-With the six-digit code in place of the link, `remotectl` finds the helper by itself and prints a check number. It must be the one the Hi-Fi Mac shows.
+With the twelve digits in place of the link, `remotectl` finds the helper by itself.
 
 To see the paired remotes, and to remove one:
 
@@ -217,7 +217,7 @@ helper forget <id>
 
 A removed remote's key stops working at once.
 
-**From RateCue's menu.** A RateCue that has a **RateCue Remote** row in its menu does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Remote…** opens the pairing in a window, with the QR code, the six-digit code and the check number. **Remove a Remote** removes one, after asking. Up to RateCue 0.11.2 the two are called **Pair a Handset…** and **Remove Handset**. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed. It needs a helper built from this version or a later one: of an older helper RateCue shows only whether it runs, and can start and stop it.
+**From RateCue's menu.** A RateCue that has a **RateCue Remote** row in its menu does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Remote…** opens the pairing in a window, with the QR code and what can be typed instead. **Remove a Remote** removes one, after asking. Up to RateCue 0.11.2 the two are called **Pair a Handset…** and **Remove Handset**. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed. It needs a helper built from this version or a later one: of an older helper RateCue shows only whether it runs, and can start and stop it.
 
 ## What it opens, and what it keeps
 

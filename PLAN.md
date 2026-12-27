@@ -334,7 +334,7 @@ Not done, and why the milestone is open:
 
 **For the protocol, from writing its second client:**
 
-- **The typed code's check number is short of what it guards.** It is six digits worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays a typed code to the real helper could make a certificate with the same check number in little time. The QR code carries the whole fingerprint and is not open to this.
+- **The typed code's check number is short of what it guards.** It is six digits worked out from the first eight hex digits of the certificate's fingerprint, and Bonjour announces sixteen. Somebody on the home network who relays a typed code to the real helper could make a certificate with the same check number in little time. The QR code carries the whole fingerprint and is not open to this. **[Mended on Dec 27, 2026](#the-typed-digits-name-the-helper)** in the helper's source.
 - **`otherRateSwitcher` names no program,** so a handset can only say that there is one.
 
 #### For the helper, from the phone's first morning with it
@@ -1910,6 +1910,16 @@ Built in the night of Dec 26, 2026, by the Hi-Fi Mac's session. The question the
 - **Checked:** the helper's 668 tests, eight of them new, against stand-ins for Music and for Apple. With each of twelve rules broken in turn a test fails.
 - **Helper 0.3.16 is the first that has it.**
 - **Not seen:** such a track played at the Hi-Fi Mac with this helper, with a remote connected. It waits for a time when nobody listens, or for the listener to play one.
+
+#### The typed digits name the helper
+
+Built on Dec 27, 2026, by the development Mac's session. The owner had just paired an iPhone, an iPad and an Apple TV, and noticed that the check number was the same on each.
+
+- **It was meant to be the same,** since it was made from the helper's certificate and from nothing else. That was also its weakness, on the list [of the Android app](#m5-the-android-app-transport-and-format) since Dec 22: a number that never changes and has six digits can be met by another certificate, which takes seconds to make. Whoever had one, and stood between a remote and the helper, was given the code before the person had anything to compare.
+- **What a person types has twelve digits now.** The first six are the pairing's code, as before. The last six are worked out from the certificate and the code together, and so are others each time. The app works them out for the certificate it is shown, and sends the code only when they are the same. [The protocol](PROTOCOL.md#3-pairing) has how.
+- **Nothing is left to compare.** The comparison went wrong once with the owner's tablet, on Dec 26, when the larger of two numbers with six digits was taken for the other.
+- **Old and new go together.** The request is the same. An app that is out takes the first six digits, since its field ends there, and asks for the check number as before. An app with the new way that is given six digits, by an older helper or an older RateCue, goes the old way too.
+- **Left for the apps and for RateCue:** each app's own half, and the twelve digits in RateCue's window, which shows the first six until then.
 
 #### Ahead of M7: RateCue shows the helper and manages it
 

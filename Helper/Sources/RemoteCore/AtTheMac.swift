@@ -34,9 +34,10 @@ public enum AtTheMac {
 
     /// The first line of `pair --json`, from the helper's reply to `pairingOpen`: what a handset
     /// reads or is typed, and for how long. There is no `link` when the Mac has no address on a home
-    /// network. The certificate and the port are in the link and are not given again.
+    /// network. The certificate and the port are in the link and are not given again. `digits` is what
+    /// a person types, of which `code` is the first half.
     public static func pairing(_ opened: [String: Any]) -> String {
-        line(["pairing": kept(opened, ["code", "check", "seconds", "link"])])
+        line(["pairing": kept(opened, ["digits", "code", "check", "seconds", "link"])])
     }
 
     /// The last line of `pair --json` when a handset paired.
