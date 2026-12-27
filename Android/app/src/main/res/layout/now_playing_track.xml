@@ -3,7 +3,7 @@
 <!-- The track in words, the rest of what RateCue says of its format when that is asked for, a
      device that does not have that format, and the notices: each in the middle, under the picture
      and the position. The format itself is in its small place under the position. layout-land has
-     it here, under the words. -->
+     it here, under the words, and what is said of the device over them. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView

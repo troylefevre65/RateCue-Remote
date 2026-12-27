@@ -148,8 +148,8 @@ class NowPlayingPane(
     /** What the card of the device was last given, while it is there. */
     private var deviceGiven: DeviceWatch.Shown? = null
 
-    /** The device whose mark is at the format. */
-    private var markGiven: DeviceMatch? = null
+    /** What stands at the format: the mark before it, the format, and what stands after it. */
+    private var badgeGiven: Triple<DeviceMatch?, String, String?>? = null
     private var artworkDrawnBack = false
 
     /** What the picture's view was last given: a picture, the mark for there being none, or nothing. */
@@ -694,7 +694,7 @@ class NowPlayingPane(
      * none. What the mark is for is said by those words, or by the notice while there is one.
      */
     private fun format(state: RemoteState?) {
-        mark(controller.deviceShown?.mark)
+        val mark = controller.deviceShown?.mark
         if (state == null) {
             format.visibility = View.GONE
             formatDetails.visibility = View.GONE
@@ -704,7 +704,7 @@ class NowPlayingPane(
         val given = state.format
         val why = Says.noFormat(state)
         if (why != null) {
-            format.setText(R.string.format_none)
+            badge(mark, context.getString(R.string.format_none), null)
             format.setTextColor(color(R.attr.remoteTextDim))
             formatCertainty.text = why
             formatCertainty.visibility = View.VISIBLE
@@ -717,10 +717,7 @@ class NowPlayingPane(
             return
         }
         val text = given.text
-        val words = text ?: context.getString(R.string.format_dash)
-        val level = FormatWords.level(state)
-        format.text = if (level == null) words else SpannableStringBuilder(words).append("  ")
-            .append(level, ForegroundColorSpan(color(R.attr.remoteLevel)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        badge(mark, text ?: context.getString(R.string.format_dash), FormatWords.level(state))
         format.setTextColor(
             color(
                 when {
@@ -754,12 +751,21 @@ class NowPlayingPane(
         format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
     }
 
-    /** Puts the mark for this device before the format, as high as the format's letters want it, or takes it away. */
-    private fun mark(of: DeviceMatch?) {
-        if (of == markGiven) return
-        markGiven = of
-        val side = (format.textSize * MARK_HIGH).roundToInt()
-        format.setCompoundDrawablesRelative(of?.let(::markOf)?.apply { setBounds(0, 0, side, side) }, null, null, null)
+    /**
+     * Puts the format in its small place, with the mark of a device that does not have it before
+     * it and what Music turns the track to after it. They are the words of one line, and in large
+     * letters or beside the library they go on in as many lines as they need. The mark is one of
+     * the words: beside them it took its room from every line, and the format was cut short.
+     */
+    private fun badge(mark: DeviceMatch?, words: String, level: String?) {
+        val given = Triple(mark, words, level)
+        if (given == badgeGiven) return
+        badgeGiven = given
+        format.text = SpannableStringBuilder().apply {
+            mark?.let(::markOf)?.let { append("\uFFFC", MarkSpan(it, MARK_HIGH), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append("  ") }
+            append(FormatWords.parted(words))
+            level?.let { append("  ").append(it, ForegroundColorSpan(color(R.attr.remoteLevel)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
     }
 
     /** RateCue's mark of a warning for a device that differs, and a quiet one for a device that does so on purpose. */
@@ -778,7 +784,7 @@ class NowPlayingPane(
         deviceGiven = now
         val words = now?.notice
         if (now == null || words == null) return if (settled && slides) deviceCard.go() else deviceCard.leave()
-        deviceWords.text = FormatWords.unbroken(words)
+        deviceWords.sayFormats(words)
         deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
         deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(markOf(now.mark), null, null, null)
         if (before != null) return
@@ -792,7 +798,7 @@ class NowPlayingPane(
 
     /** A line with a format in it, or none. */
     private fun formats(line: TextView, words: String?) {
-        line.text = words?.let(FormatWords::unbroken)
+        line.sayFormats(words.orEmpty())
         line.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
@@ -810,7 +816,7 @@ class NowPlayingPane(
         for ((text, isAboutVolume) in wanted) {
             val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false) as LinearLayout
             val said = row.findViewById<TextView>(R.id.notice_text)
-            said.text = FormatWords.unbroken(text)
+            said.sayFormats(text)
             if (isAboutVolume) {
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE

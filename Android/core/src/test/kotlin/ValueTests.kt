@@ -163,14 +163,24 @@ class ValueTests {
     @Test
     fun aFormatIsNotBrokenOverTwoLines() {
         val gap = "\u00A0"
+        val hyphen = "\u2011"
         assertEquals(
-            "Device is at 44.1${gap}kHz$gap/${gap}24-bit; track is 96${gap}kHz$gap/${gap}24-bit",
+            "Device is at 44.1${gap}kHz$gap/${gap}24${hyphen}bit; track is 96${gap}kHz$gap/${gap}24${hyphen}bit",
             FormatWords.unbroken("Device is at 44.1 kHz / 24-bit; track is 96 kHz / 24-bit"),
         )
-        assertEquals("Next: ≈192${gap}kHz$gap/${gap}24-bit (queued)", FormatWords.unbroken("Next: ≈192 kHz / 24-bit (queued)"))
+        assertEquals("Next: ≈192${gap}kHz$gap/${gap}24${hyphen}bit (queued)", FormatWords.unbroken("Next: ≈192 kHz / 24-bit (queued)"))
         assertEquals("Device is at 48${gap}kHz; track is 44.1${gap}kHz$gap/${gap}lossy", FormatWords.unbroken("Device is at 48 kHz; track is 44.1 kHz / lossy"))
         assertEquals("track is 48${gap}kHz$gap/${gap}Dolby${gap}Atmos", FormatWords.unbroken("track is 48 kHz / Dolby Atmos"))
         assertEquals("Device matches the track format", FormatWords.unbroken("Device matches the track format"))
+        assertEquals("The hyphen of a well-known word", FormatWords.unbroken("The hyphen of a well-known word"))
+    }
+
+    @Test
+    fun inANarrowPlaceAFormatGoesOnAfterItsStroke() {
+        assertEquals("≈44.1\u00A0kHz\u00A0/ 16\u2011bit", FormatWords.parted("≈44.1 kHz / 16-bit"))
+        assertEquals("48\u00A0kHz\u00A0/ Dolby\u00A0Atmos", FormatWords.parted("48 kHz / Dolby Atmos"))
+        assertEquals("96\u00A0kHz", FormatWords.parted("96 kHz"))
+        assertEquals("—", FormatWords.parted("—"))
     }
 
     @Test

@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ListView
 import android.widget.TextView
+import org.ratecue.remote.core.FormatWords
 
 // What a screen reader is told beyond the words on the screen. The app was gone through with TalkBack, Android's own, on
 // Dec 26, 2026, and each of these stands for something that was missed there, or was too much.
@@ -26,6 +27,16 @@ fun TextView.say(words: String, news: Boolean) {
     if (text?.toString() == words) return
     accessibilityLiveRegion = if (news) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
     text = words
+}
+
+/**
+ * Sets a line with formats in it, each of them held together on the screen. What is read out is
+ * the words as they came: the hyphen that no line is broken at is a letter of its own, which a
+ * voice may not know.
+ */
+fun TextView.sayFormats(words: String) {
+    text = FormatWords.unbroken(words)
+    contentDescription = words
 }
 
 /** Says whether a line is among what is read out. One that only says again what the mark over it says is not. */

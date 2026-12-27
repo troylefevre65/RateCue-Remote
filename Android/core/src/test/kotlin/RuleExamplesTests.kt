@@ -62,9 +62,9 @@ class RuleExamplesTests {
     private fun line(value: JsonElement): String = when (value) {
         is JsonObject -> value.entries.joinToString(", ", "{", "}") { "${JsonPrimitive(it.key)}: ${line(it.value)}" }
         is JsonArray -> value.joinToString(", ", "[", "]", transform = ::line)
-        // An accent that is a character of its own is written by its number, and so is a space that no line is broken at.
-        // As they are, they could not be told from an accent that is not, and from any other space.
-        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK || it == '\u00A0') "\\u%04x".format(it.code) else "$it" }.joinToString("")
+        // An accent that is a character of its own is written by its number, and so are a space and a hyphen that no line
+        // is broken at. As they are, they could not be told from an accent that is not, and from any other space and hyphen.
+        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK || it in "\u00A0\u2011") "\\u%04x".format(it.code) else "$it" }.joinToString("")
     }
 
     private fun words(text: String?): JsonElement = text?.let(::JsonPrimitive) ?: JsonNull
