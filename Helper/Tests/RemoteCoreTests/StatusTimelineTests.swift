@@ -46,6 +46,15 @@ import Testing
         #expect(try Self.status(track: (48_000, nil), device: (48_000, 24), more: #""displayDolbyAtmos": true"#).deviceMatchesTrack == nil)
     }
 
+    /// RateCue knows why it holds a device as it is, and the two formats do not show it.
+    @Test func rateCuesOwnWordOnTheMatchGoesBeforeTheTwoFormats() throws {
+        let more = { (word: String) in "\"deviceMatch\": \"\(word)\"" }
+        #expect(try Self.status(track: (44_100, 16), device: (44_100, 24), more: more("onPurpose")).deviceMatchesTrack == true)
+        #expect(try Self.status(track: (192_000, 24), device: (96_000, 24), more: more("matches")).deviceMatchesTrack == true)
+        #expect(try Self.status(track: (44_100, 16), device: (44_100, 16), more: more("differs")).deviceMatchesTrack == false)
+        #expect(try Self.status(track: (44_100, 16), device: (44_100, 24), more: more("aWordOfALaterVersion")).deviceMatchesTrack == false)
+    }
+
     @Test func onlyChangesAreKept() throws {
         var timeline = StatusTimeline()
         let before = try Self.status(track: (44_100, 16), device: (44_100, 16))

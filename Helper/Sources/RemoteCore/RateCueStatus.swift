@@ -17,6 +17,12 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     public let certainty: String?
     public let deviceRateHz: Int?
     public let deviceBitDepth: Int?
+    /// Whether the device is as the track wants it, by RateCue's own word: `matches`, `differs`, or
+    /// `onPurpose` where RateCue holds it otherwise with a reason. Nil when RateCue does not say, as
+    /// with an estimate or with nothing playing, and in every release up to 0.11.0.
+    public let deviceMatch: String?
+    /// The sentence that RateCue's menu has for it. Nil without the word.
+    public let deviceMatchText: String?
     public let musicVolume: Int?
     /// The level that Music's Sound Check gives the track, in percent as `musicVolume` is: 58 where
     /// every sample is multiplied by 0.58, 129 where a quiet track is turned up. RateCue reads it in
@@ -81,6 +87,8 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
             lossy: root["displayLossy"] as? Bool ?? false, dolbyAtmos: root["displayDolbyAtmos"] as? Bool ?? false,
             level: root["certaintyLevel"] as? String, certainty: root["certainty"] as? String,
             deviceRateHz: root["deviceRateHz"] as? Int, deviceBitDepth: root["deviceBitDepth"] as? Int,
+            deviceMatch: root["deviceMatch"] as? String,
+            deviceMatchText: root["deviceMatch"] is String ? root["deviceMatchText"] as? String : nil,
             musicVolume: root["musicVolume"] as? Int, soundCheckLevel: root["soundCheckLevel"] as? Int, next: upcoming(root),
             switchesDevice: root["switchesDevice"] as? Bool ?? false,
             otherRateSwitchers: root["otherRateSwitchers"] as? [String] ?? [],

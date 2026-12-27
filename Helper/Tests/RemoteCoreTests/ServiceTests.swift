@@ -99,6 +99,36 @@ import Testing
         }
     }
 
+    /// Whether the DAC has the track's own format is RateCue's to say, in its own words.
+    @Test(arguments: [
+        ("matches", "Device matches the track format"),
+        ("differs", "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit"),
+        ("onPurpose", "Device was left at 96 kHz / 24-bit; Music dropped the track to 44.1 kHz / lossy"),
+        ("aWordOfALaterVersion", "Some sentence")
+    ])
+    func whetherTheDeviceMatchesIsPassedOnAsRateCueSaysIt(_ match: String, _ text: String) throws {
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100)
+        // The two formats are the same here, and nothing is made of it.
+        let device = #""certaintyLevel": "decoderConfirmed", "displayRateHz": 44100, "displayBitDepth": 24, "deviceRateHz": 44100, "deviceBitDepth": 24"#
+        let status = try Self.rateCue("\(device), \"deviceMatch\": \"\(match)\", \"deviceMatchText\": \"\(text)\"")
+        let said = StateBuilder.make(music: .success(playing), rateCue: status, now: Self.now)
+        #expect((said.json["device"] as? [String: Any])?["match"] as? String == match)
+        #expect((said.json["device"] as? [String: Any])?["matchText"] as? String == text)
+        // The apps there are say of a notice they do not know that it needs a newer app.
+        #expect(said.notices.isEmpty)
+
+        // An older RateCue does not say, and a sentence without its word is worth nothing.
+        for silent in [device, "\(device), \"deviceMatchText\": \"\(text)\"", "\(device), \"deviceMatch\": 1, \"deviceMatchText\": \"\(text)\""] {
+            let without = StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(silent), now: Self.now)
+            #expect(Set(try #require(without.json["device"] as? [String: Any]).keys) == ["rateHz", "bitDepth", "switching"])
+            // A change of it alone is a change of the state.
+            #expect(!said.looksTheSame(as: without))
+        }
+        let alone = StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue("\(device), \"deviceMatch\": \"\(match)\""), now: Self.now)
+        #expect((alone.json["device"] as? [String: Any])?["match"] as? String == match)
+        #expect((alone.json["device"] as? [String: Any])?["matchText"] == nil)
+    }
+
     @Test func aMusicThatIsNotThereOrNotAllowedIsSaid() {
         let away = StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: Self.now)
         #expect(!away.music.running)

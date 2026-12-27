@@ -669,7 +669,7 @@ The values below are made up to show the shape.
     "level": "decoderConfirmed", "confirmed": true, "certainty": "Confirmed by Music's decoder"
   },
   "next": {"rateHz": 44100, "bitDepth": 16, "stage": "prebuffered"},
-  "device": {"rateHz": 96000, "bitDepth": 24, "switching": true},
+  "device": {"rateHz": 96000, "bitDepth": 24, "switching": true, "match": "matches", "matchText": "Device matches the track format"},
   "notices": []
 }
 ```
@@ -684,6 +684,7 @@ The values below are made up to show the shape.
 - `track.favorite` is whether the track is a favourite of the listener's, as Music says. It is absent when Music does not say. [The star](#the-star) has the rest.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
+- `device.match` is whether the device has the track's own format, by RateCue's word: `matches`, `differs`, or `onPurpose` where RateCue holds the device in another format with a reason. `device.matchText` is the sentence of RateCue's **Status** line for it. They are RateCue's `deviceMatch` and `deviceMatchText`. They are absent where RateCue does not say, as with nothing playing, with an estimate, or when Music plays to another device, and with every RateCue up to 0.11.0. A remote shows the sentence as it stands, takes a word it does not know for no answer, and does not work the match out from the two formats: they can differ with nothing wrong. At a change of track `differs` can stand for a moment, while the device follows.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
 - `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.
 - `musicNotAnswering` is given when Music left the helper's last look unanswered, in whole or in part, within its ten seconds. The state then has no track, `music.player` is `stopped`, and `music.volume`, `music.shuffle` and `music.repeat` are absent: nothing of Music was read. The first look Music answers takes the notice away and brings them back, so a handset that marks each change sees them set anew then, with nothing having changed at the Mac.
