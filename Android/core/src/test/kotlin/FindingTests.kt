@@ -250,6 +250,26 @@ class FindingTests {
     }
 
     @Test
+    fun withTheConnectionGoneWhatASearchLacksIsAskedForWhenThereIsOneAgain() {
+        submitted("made")
+        answerWithout("Made Clean")
+        timer.pass(3_000)
+        // It was under way as the connection went: the session answers for it first, and then tells of the connection.
+        catalog.failed(asked.removeAt(asked.lastIndex), "Not connected.")
+        catalog.connected(false)
+        timer.pass(600_000)
+        assertEquals(emptyList(), sentFor(catalog))
+        assertEquals(listOf("Made Clean"), titles())
+        assertNull(catalog.said)
+        assertFalse(catalog.searching)
+        catalog.connected(true)
+        timer.pass(0)
+        assertEquals(listOf("made"), sentFor(catalog))
+        answer(catalog, "Made Up", "Made Clean")
+        assertEquals(listOf("Made Up", "Made Clean"), titles())
+    }
+
+    @Test
     fun whatASearchLacksIsAskedForWhenItsListIsInFrontAgain() {
         submitted("made")
         answerWithout("Made Clean")

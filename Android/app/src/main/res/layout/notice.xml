@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- A notice in words, and beside it the one thing to do about it where there is one. With large letters that is under the words. -->
+<!-- A notice in words, with RateCue's mark of a warning before them, and beside it the one thing to do about it where there is one. With large letters that is under the words. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -18,6 +18,9 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:drawableStart="@drawable/ic_warning"
+        android:drawablePadding="10dp"
+        android:gravity="center_vertical"
         android:paddingTop="4dp"
         android:paddingBottom="4dp"
         android:textColor="?attr/remoteWarning"

@@ -217,6 +217,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
         } else {
             line(R.string.row_music, Says.player(state))
             line(R.string.row_volume, state.music.volume?.let { "$it%" } ?: dash)
+            // At 100 too, where Now Playing has nothing of it. With a RateCue or a helper that does not say there is no such line.
+            state.music.soundCheckLevel?.let { line(R.string.row_level, "$it%") }
             line(R.string.row_track, state.track?.let { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" — ") } ?: getString(R.string.value_none))
         }
 

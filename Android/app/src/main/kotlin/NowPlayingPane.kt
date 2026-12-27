@@ -9,6 +9,9 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -109,6 +112,7 @@ class NowPlayingPane(
     private val format: TextView = findViewById(R.id.format)
     private val formatDetails: View = findViewById(R.id.format_details)
     private val formatCertainty: TextView = findViewById(R.id.format_certainty)
+    private val formatLevel: TextView = findViewById(R.id.format_level)
     private val formatNext: TextView = findViewById(R.id.format_next)
     private val formatDevice: TextView = findViewById(R.id.format_device)
     private val notices: LinearLayout = findViewById(R.id.notices)
@@ -654,6 +658,11 @@ class NowPlayingPane(
      * The format is RateCue's. Its text and its certainty are shown as they came: the format in
      * its small place, and the rest when it is tapped. When RateCue gave none, none is shown, and
      * why is said without a tap.
+     *
+     * Where Music turns the track down or up by itself, how far stands after the format, and a tap
+     * has it in words. It has a color of its own, which the owner asked for on Dec 26, 2026, so
+     * that nobody takes it for Music's volume slider: that is a notice in the warning's color,
+     * with a button that puts it back. Nor does it say how sure the format is.
      */
     private fun format(state: RemoteState?) {
         if (state == null) {
@@ -669,6 +678,7 @@ class NowPlayingPane(
             format.setTextColor(color(R.attr.remoteTextDim))
             formatCertainty.text = why
             formatCertainty.visibility = View.VISIBLE
+            formatLevel.visibility = View.GONE
             formatNext.visibility = View.GONE
             formatDevice.visibility = View.GONE
             formatDetails.visibility = View.VISIBLE
@@ -676,7 +686,10 @@ class NowPlayingPane(
             return
         }
         val text = given.text
-        format.text = text ?: context.getString(R.string.format_dash)
+        val words = text ?: context.getString(R.string.format_dash)
+        val level = FormatWords.level(state)
+        format.text = if (level == null) words else SpannableStringBuilder(words).append("  ")
+            .append(level, ForegroundColorSpan(color(R.attr.remoteLevel)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         format.setTextColor(
             color(
                 when {
@@ -691,6 +704,9 @@ class NowPlayingPane(
         val certainty = Says.idleFormat(state) ?: given.certainty
         formatCertainty.text = certainty.orEmpty()
         formatCertainty.visibility = if (certainty.isNullOrBlank()) View.GONE else View.VISIBLE
+        val levelled = Says.level(state)
+        formatLevel.text = levelled
+        formatLevel.visibility = if (levelled == null) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
         val next = state.next?.let(FormatWords::upNext)
@@ -699,12 +715,12 @@ class NowPlayingPane(
         val device = state.device?.let(FormatWords::device)
         formatDevice.text = device?.let { context.getString(R.string.format_device, it) }
         formatDevice.visibility = if (device == null) View.GONE else View.VISIBLE
-        val more = !certainty.isNullOrBlank() || next != null || device != null
+        val more = !certainty.isNullOrBlank() || levelled != null || next != null || device != null
         formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
         val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
-        format.contentDescription = spoken(said, certainty, formatNext.text?.toString(), formatDevice.text?.toString())
+        format.contentDescription = spoken(said, certainty, levelled, formatNext.text?.toString(), formatDevice.text?.toString())
     }
 
     /** The parts as sentences, one after another, for a screen reader. */

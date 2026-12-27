@@ -98,6 +98,9 @@ class Finding(timer: Timer, send: (SearchWatch.Asking) -> Unit) {
     /** What was found lacks something that the same search may have in so many seconds. It is sent once more then, by itself. */
     fun lacks(asking: SearchWatch.Asking, seconds: Int) = watch.lacks(asking, seconds)
 
+    /** The connection to the helper has come, or has gone. What was found lacks something for as long as there is none. */
+    fun connected(there: Boolean) = watch.connected(there)
+
     /**
      * The search came to nothing for a reason that may pass, which `words` say. Asked for again, it
      * is sent again. Of the library the albums or the artists may have been found all the same.

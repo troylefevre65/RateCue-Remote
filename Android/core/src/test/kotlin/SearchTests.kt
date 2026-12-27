@@ -312,6 +312,74 @@ class SearchTests {
     }
 
     @Test
+    fun whatAnAnswerLacksWaitsForAConnectionAndUsesUpNoTryWithout() {
+        watch.submitted(songs("take five"))
+        watch.lacks(sent.last(), 3)
+        timer.pass(1_000)
+        watch.connected(false)
+        timer.pass(600_000)
+        assertEquals(1, sent.size)
+        // The connection is back, and the time of the answer has long passed.
+        watch.connected(true)
+        timer.pass(0)
+        assertEquals(2, sent.size)
+        assertTrue(sent.last().byItself)
+        // One that was under way as the connection went may have reached the helper, and is one of the three.
+        watch.lacks(sent.last(), 5)
+        watch.connected(false)
+        timer.pass(2_000)
+        watch.connected(true)
+        timer.pass(2_999)
+        assertEquals(2, sent.size)
+        timer.pass(1)
+        assertEquals(3, sent.size)
+        watch.lacks(sent.last(), 3)
+        timer.pass(3_000)
+        assertEquals(4, sent.size)
+        watch.lacks(sent.last(), 3)
+        watch.connected(false)
+        watch.connected(true)
+        timer.pass(60_000)
+        assertEquals(4, sent.size, "Three more were sent, however often the connection went.")
+    }
+
+    @Test
+    fun aConnectionThatComesBackHasNothingSentForAListThatIsNotInFrontNorWhileOtherWordsAreTyped() {
+        watch.submitted(songs("take five"))
+        watch.lacks(sent.last(), 3)
+        watch.rest()
+        watch.connected(false)
+        // The listener is back before the connection is, as when the app comes to the front.
+        watch.submitted(songs("take five"))
+        timer.pass(60_000)
+        assertEquals(1, sent.size)
+        watch.rest()
+        watch.connected(true)
+        timer.pass(60_000)
+        assertEquals(1, sent.size)
+        watch.submitted(songs("take five"))
+        watch.connected(false)
+        watch.typed(songs("take six"))
+        watch.connected(true)
+        timer.pass(0)
+        assertEquals(1, sent.size)
+        timer.pass(SearchWatch.PAUSE)
+        assertEquals(listOf("take five", "take six"), texts())
+        assertFalse(sent.last().byItself)
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun aSearchThatIsAskedForWithoutAConnectionIsSentAllTheSame() {
+        watch.connected(false)
+        assertTrue(watch.submitted(songs("take five")))
+        assertEquals(1, sent.size)
+        watch.typed(songs("take six"))
+        timer.pass(SearchWatch.PAUSE)
+        assertEquals(listOf("take five", "take six"), texts())
+    }
+
+    @Test
     fun whatAnAnswerToAnEarlierSearchLacksIsNobodysConcern() {
         watch.submitted(songs("take"))
         watch.submitted(songs("take five"))

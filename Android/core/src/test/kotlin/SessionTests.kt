@@ -252,6 +252,26 @@ class SessionTests {
     }
 
     @Test
+    fun aCoverThatTheHelperHasToLookForIsWaitedForLonger() {
+        connect()
+        var outcome: Outcome? = null
+        session.request(Request.Artwork("words-a095e9867329d74a", CoverWatch.LINE)) { outcome = it }
+        val id = line.last().whole("id")!!
+        // It stood behind the covers that another handset asked for.
+        timer.pass(20_000)
+        assertNull(outcome)
+        line.events!!.text("""{"id":$id,"ok":true,"mime":"image/jpeg","data":"/9j/4AAQ"}""")
+        assertEquals("/9j/4AAQ", assertIs<Outcome.Done>(outcome).reply.artworkData)
+
+        var second: Outcome? = null
+        session.request(Request.Artwork("words-a095e9867329d74a", CoverWatch.LINE)) { second = it }
+        timer.pass(Session.ARTWORK_WITHIN - 1)
+        assertNull(second)
+        timer.pass(1)
+        assertEquals(Outcome.Lost(connected = true), second)
+    }
+
+    @Test
     fun aRequestIsNotSentWithoutAConnectionAndOneInFlightIsToldWhenItIsLost() {
         var outcome: Outcome? = null
         session.request(Request.State) { outcome = it }

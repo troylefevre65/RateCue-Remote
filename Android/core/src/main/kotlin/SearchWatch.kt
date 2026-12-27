@@ -14,7 +14,7 @@ package org.ratecue.remote.core
  *
  * An answer may say that the same search has more in some seconds: the explicit songs, which Apple's
  * search leaves out and the helper did not come to look for. The search is sent once more then, by
- * itself, while its words are in the field and its list is in front.
+ * itself, while its words are in the field, its list is in front, and there is a connection.
  *
  * It holds no results. It says when to ask, and whether what came is to be shown.
  */
@@ -40,12 +40,15 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
     private var next: Query? = null
     private var pending: Timer.Pending? = null
 
-    /** What the last answer lacks, and the wait until it is asked for. There is no such wait while other words are in the field, or another list is in front. */
+    /** What the last answer lacks, and the wait until it is asked for. There is no such wait while other words are in the field, another list is in front, or there is no connection. */
     private var lack: Lack? = null
     private var asksAgain: Timer.Pending? = null
 
     /** True while another list is in front: from [rest] until something is wanted here again. */
     private var resting = false
+
+    /** False while there is no connection to the helper. */
+    private var reached = true
 
     /** When the helper's limit has passed, by the timer's clock, for the place where a search was told to wait. */
     private val notBefore = HashMap<SearchScope, Long>()
@@ -105,12 +108,25 @@ class SearchWatch(private val timer: Timer, private val send: (Asking) -> Unit) 
     fun lacks(asking: Asking, seconds: Int) {
         if (!counts(asking) || asking.repeats >= REPEATS) return
         lack = Lack(asking.query, asking.repeats + 1, timer.tick() + seconds.coerceIn(1, LONGEST_WAIT) * 1_000L)
-        // Where a search waits for its pause, other words are in the field.
-        if (!waiting && !resting) askAgain()
+        askAgain()
+    }
+
+    /**
+     * The connection to the helper has come, or has gone. What an answer lacks is asked for while
+     * there is one: without it a try, of the few there are, would reach nobody. A search that the
+     * listener asks for is sent all the same, and that it came to nothing is said.
+     */
+    fun connected(there: Boolean) {
+        reached = there
+        asksAgain?.cancel()
+        asksAgain = null
+        askAgain()
     }
 
     private fun askAgain() {
         val what = lack ?: return
+        // Where a search waits for its pause, other words are in the field.
+        if (waiting || resting || !reached) return
         asksAgain?.cancel()
         asksAgain = timer.after(maxOf(0L, what.from - timer.tick())) {
             asksAgain = null
