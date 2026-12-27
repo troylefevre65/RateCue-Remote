@@ -1814,6 +1814,14 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+**The loudness war is to be called out,** the owner said on the afternoon of Dec 27, 2026, after a track at 32%. So is what it costs: the fidelity, and bits that were paid for and do not arrive. The owner also said that a track mastered well is worth more to them than samples and bits. So the remotes say how a track was mastered first, the good ones too, and the bits after it.
+
+- **What it rests on.** Music's log has the loudness of each track, its true peak and the loudness of its loudest three seconds, less than two milliseconds before it sets the level, and has them of a track that it leaves alone too. The Hi-Fi Mac's session found that. A master of −9 LUFS or louder is of the loudness war. A dynamic one has its peaks 14 dB or more above its loudness, and 8 dB or more above its loudest passage. [The examples](Protocol/rules/loudness.json) have the rule.
+- **Held against what the Hi-Fi Mac's Music had played** since noon of that day, by the same session, 9 of 86 different tracks are of the loudness war, 23 are dynamic masters, and none is both. The peaks of the first stand from 3.3 to 6.4 dB above the loudest passage, and those of the second from 9.1 to 14.1.
+- **Without those numbers** the level alone tells of the loudest tracks of a station. Music brings each to −16 LUFS, so one at 32%, which is 10 dB down, was mastered at about −6.
+- **How many bits arrive** is worked out from the level: each 6 dB down cost one, counted from those of the DAC. A 16-bit track at 32% has 14.3 of its 16 with the DAC at 16 bits, and all 16 with the DAC at 24.
+- **How it stands:** the app for iPhone, iPad and Apple TV has all of it in its source, and [its page](Apple/README.md#one-app-for-the-three) has what is seen. RateCue's half and the helper's are the Hi-Fi Mac's, and Android's is the PC's. The helper is to pass the numbers on as `master`, beside `music`.
+
 #### A change of track that looked like a pause
 
 Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, by the PC's session: a station went to its next track, and the tablet had that track at 0:00 with the button for play. Four seconds later it played, at 0:06, so it had been playing all the while. At the next change of track there was nothing of the kind.
