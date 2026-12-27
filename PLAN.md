@@ -1752,7 +1752,9 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 
 **Checked:** the helper's 554 tests, 22 of them new. With each of 24 rules taken out in a copy, a test fails. The development Mac's session tried the Apple apps against this code in simulators, with a made-up Music that answered after 4 seconds, after 71, was refused by macOS, and never came: the app said the right thing each time.
 
-**Not seen:** the button on a phone or a tablet with the real Music, a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
+**The button opened the real Music from a phone at the Hi-Fi Mac,** at 6:36 PM that evening, with helper 0.3.13 and App 0.2.6, by the owner's tap. Music had been closed for half an hour, so the long wait was met. Music answered 70.9 seconds after the tap, by the helper's log, and had waited 66 of them for the keeper of its pictures. It came up behind what was in front, and played nothing. A tablet stayed connected throughout, and the phone, put away meanwhile, came back by itself.
+
+**Not seen:** a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
 
 ### M7. First release
 
