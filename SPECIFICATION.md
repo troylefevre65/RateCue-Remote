@@ -106,7 +106,7 @@ The format belongs to RateCue. The product shows it and does not interpret it.
 - **Never a format of its own.** The product does not work out a format from the catalog, from Music's track rate or from the device. When RateCue has none, the handset has none.
 - **Never stale.** When RateCue is not running or its status is older than five seconds, the handset shows no format and says why.
 - **The next track's format** is shown when RateCue has it, marked as what Music has prepared and not as what is playing.
-- **The device's format** is shown beside the track's when RateCue has a device chosen, so that a mismatch can be seen from the chair.
+- **The device's format** is shown beside the track's when RateCue has a device chosen, so that a mismatch can be seen from the chair. Whether the two match is RateCue's word, and no remote works it out. A device that has differed for five seconds while a track plays is spoken of without a tap.
 - **RateCue's warnings are passed on,** in RateCue's words: Music's volume below full scale, another rate switcher running, the log helper not running.
 - **No format in search results.** Apple's public search service does not give one. The format is known when the track plays.
 
