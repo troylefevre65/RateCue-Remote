@@ -361,8 +361,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
                 name.setTextColor(color(R.attr.remoteTextDim))
                 row.addView(name)
             }
-            val what = TextView(this)
-            what.text = FormatWords.unbroken(value)
+            val what = FormatLine(this)
+            what.words = value
             what.textSize = 17f
             what.setTextColor(color(if (label.isEmpty()) R.attr.remoteWarning else R.attr.remoteText))
             row.addView(what)

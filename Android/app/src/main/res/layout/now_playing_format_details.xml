@@ -36,7 +36,7 @@
         android:textSize="14sp"
         android:visibility="gone" />
 
-    <TextView
+    <org.ratecue.remote.FormatLine
         android:id="@+id/format_next"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -45,7 +45,7 @@
         android:textColor="?attr/remoteText"
         android:textSize="14sp" />
 
-    <TextView
+    <org.ratecue.remote.FormatLine
         android:id="@+id/format_device"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -53,7 +53,7 @@
         android:textColor="?attr/remoteText"
         android:textSize="14sp" />
 
-    <TextView
+    <org.ratecue.remote.FormatLine
         android:id="@+id/format_match"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -20,7 +20,7 @@
     android:paddingBottom="8dp"
     android:visibility="gone">
 
-    <TextView
+    <org.ratecue.remote.FormatLine
         android:id="@+id/device_words"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

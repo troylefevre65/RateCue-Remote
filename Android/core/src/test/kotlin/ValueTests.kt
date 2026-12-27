@@ -176,11 +176,15 @@ class ValueTests {
     }
 
     @Test
-    fun inANarrowPlaceAFormatGoesOnAfterItsStroke() {
+    fun aFormatThatHasNoRoomGoesOnAfterItsStroke() {
         assertEquals("≈44.1\u00A0kHz\u00A0/ 16\u2011bit", FormatWords.parted("≈44.1 kHz / 16-bit"))
         assertEquals("48\u00A0kHz\u00A0/ Dolby\u00A0Atmos", FormatWords.parted("48 kHz / Dolby Atmos"))
         assertEquals("96\u00A0kHz", FormatWords.parted("96 kHz"))
         assertEquals("—", FormatWords.parted("—"))
+        assertEquals(
+            listOf("Next: 96\u00A0kHz\u00A0/\u00A024\u2011bit", "Next: 96\u00A0kHz\u00A0/ 24\u2011bit", "Next: 96 kHz / 24-bit"),
+            FormatWords.ways("Next: 96 kHz / 24-bit"),
+        )
     }
 
     @Test

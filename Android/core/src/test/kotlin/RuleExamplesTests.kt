@@ -96,6 +96,7 @@ class RuleExamplesTests {
         "upNext" to { given -> words(FormatWords.upNext(given.state().next!!)) },
         "device" to { given -> words(FormatWords.device(given.state().device!!)) },
         "unbroken" to { given -> words(FormatWords.unbroken(given.text("words")!!)) },
+        "parted" to { given -> words(FormatWords.parted(given.text("words")!!)) },
         "level" to { given -> words(FormatWords.level(given.state())) },
         "spoken" to { given -> words(FormatWords.spoken(given.state().format)) },
         "time" to { given -> words(FormatWords.time(given.number("seconds")!!)) },

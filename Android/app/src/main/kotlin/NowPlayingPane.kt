@@ -117,15 +117,15 @@ class NowPlayingPane(
     private val starWords: TextView = findViewById(R.id.star_words)
     private val add: ImageButton = findViewById(R.id.add)
     private val addWords: TextView = findViewById(R.id.add_words)
-    private val format: TextView = findViewById(R.id.format)
+    private val format: FormatLine = findViewById(R.id.format)
     private val formatDetails: View = findViewById(R.id.format_details)
     private val formatCertainty: TextView = findViewById(R.id.format_certainty)
     private val formatLevel: TextView = findViewById(R.id.format_level)
-    private val formatNext: TextView = findViewById(R.id.format_next)
-    private val formatDevice: TextView = findViewById(R.id.format_device)
-    private val formatMatch: TextView = findViewById(R.id.format_match)
+    private val formatNext: FormatLine = findViewById(R.id.format_next)
+    private val formatDevice: FormatLine = findViewById(R.id.format_device)
+    private val formatMatch: FormatLine = findViewById(R.id.format_match)
     private val deviceCard: SlidingCard = findViewById(R.id.device_notice)
-    private val deviceWords: TextView = findViewById(R.id.device_words)
+    private val deviceWords: FormatLine = findViewById(R.id.device_words)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
     private val light = controller.options.light
@@ -755,17 +755,21 @@ class NowPlayingPane(
      * Puts the format in its small place, with the mark of a device that does not have it before
      * it and what Music turns the track to after it. They are the words of one line, and in large
      * letters or beside the library they go on in as many lines as they need. The mark is one of
-     * the words: beside them it took its room from every line, and the format was cut short.
+     * the words: beside them it took its room from every line, and the format was cut short. It
+     * stands in the format's first line, or over it where that line has no room for it.
      */
     private fun badge(mark: DeviceMatch?, words: String, level: String?) {
         val given = Triple(mark, words, level)
         if (given == badgeGiven) return
         badgeGiven = given
-        format.text = SpannableStringBuilder().apply {
-            mark?.let(::markOf)?.let { append("\uFFFC", MarkSpan(it, MARK_HIGH), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append("  ") }
-            append(FormatWords.parted(words))
+        val drawn = mark?.let(::markOf)
+        fun way(format: String, gap: String) = SpannableStringBuilder().apply {
+            drawn?.let { append("\uFFFC", MarkSpan(it, MARK_HIGH), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(gap) }
+            append(format)
             level?.let { append("  ").append(it, ForegroundColorSpan(color(R.attr.remoteLevel)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
+        val ways = FormatWords.ways(words)
+        format.put(ways.dropLast(1).map { way(it, gap = "\u00A0\u00A0") } + ways.map { way(it, gap = "  ") })
     }
 
     /** RateCue's mark of a warning for a device that differs, and a quiet one for a device that does so on purpose. */
@@ -784,7 +788,7 @@ class NowPlayingPane(
         deviceGiven = now
         val words = now?.notice
         if (now == null || words == null) return if (settled && slides) deviceCard.go() else deviceCard.leave()
-        deviceWords.sayFormats(words)
+        deviceWords.words = words
         deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
         deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(markOf(now.mark), null, null, null)
         if (before != null) return
@@ -797,8 +801,8 @@ class NowPlayingPane(
     }
 
     /** A line with a format in it, or none. */
-    private fun formats(line: TextView, words: String?) {
-        line.sayFormats(words.orEmpty())
+    private fun formats(line: FormatLine, words: String?) {
+        line.words = words.orEmpty()
         line.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
@@ -815,8 +819,8 @@ class NowPlayingPane(
         notices.removeAllViews()
         for ((text, isAboutVolume) in wanted) {
             val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false) as LinearLayout
-            val said = row.findViewById<TextView>(R.id.notice_text)
-            said.sayFormats(text)
+            val said = row.findViewById<FormatLine>(R.id.notice_text)
+            said.words = text
             if (isAboutVolume) {
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
