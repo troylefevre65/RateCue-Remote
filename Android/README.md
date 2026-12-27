@@ -448,6 +448,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 - Paired by the QR code. Each update since App 0.1.1 kept the pairing, and so did each newer helper at the Mac.
 - Now Playing, with the track, its own cover, the position and the format in RateCue's words. The owner tapped play, and the Mac played.
+- What Music turns a track down to by itself, `↓61%` after the format, by App 0.3.0, helper 0.3.16 and RateCue 0.11.2, at 12:01 on Dec 27, 2026. No mark for a DAC that differs stood there.
 - Apple Music searched for songs, whose covers came with them, and for artists, one of whom opened on 26 albums. The owner chose songs found there, and they played.
 - The library's lists and the playlists. The owner began a playlist, and had one shuffled.
 - A song put next. The line of Up Next named it, and it was the next to play.
