@@ -194,6 +194,9 @@ object Says {
     /** The line under such a title: whose it is, and its album. */
     fun under(line: UpNextLine): String = listOfNotNull(line.artist.takeIf { it.isNotBlank() }, line.album).joinToString(" — ")
 
+    /** What stands under the title of the track that plays: who it is by, and the album it is on. */
+    fun under(track: RemoteState.Track): String = listOf(track.artist, track.album).filter(String::isNotBlank).joinToString(" — ")
+
     /**
      * What Now Playing says after the words Up Next: the title of the track that comes, that none
      * does, or that it is not known, for which the opened list has the reason. Dots stand there

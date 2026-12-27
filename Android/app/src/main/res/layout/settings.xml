@@ -129,6 +129,35 @@
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:paddingStart="16dp"
+                    android:paddingEnd="12dp">
+
+                    <Switch
+                        android:id="@+id/presentation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/presentation"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="17sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/presentation_note"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
                     android:paddingTop="10dp"
                     android:paddingEnd="12dp"
                     android:paddingBottom="2dp">

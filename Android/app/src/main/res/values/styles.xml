@@ -5,4 +5,12 @@
     <style name="WordsBeside">
         <item name="android:gravity">top</item>
     </style>
+
+    <!-- The words of what plays where it is shown alone. Under its picture they are in the middle, and values-land has them begin beside it. -->
+    <style name="Alone">
+        <item name="android:gravity">center_horizontal</item>
+        <!-- Lines of about one length, and no last one with a single word. A name is never parted with a hyphen. -->
+        <item name="android:breakStrategy">balanced</item>
+        <item name="android:hyphenationFrequency">none</item>
+    </style>
 </resources>

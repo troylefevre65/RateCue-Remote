@@ -333,6 +333,34 @@ class RuleExamplesTests {
         },
     )
 
+    /** Each example is a run of things that happen, and what is so after them. */
+    @Test
+    fun whatPlaysShownAlone() = holds(
+        "presentation-watch", emptyMap(),
+        "after" to { given ->
+            val timer = FakeTimer()
+            var free = true
+            val watch = PresentationWatch(timer, mayBegin = { free }, changed = {})
+            for (step in given.list("steps")!!.map { it as JsonObject }) {
+                val (what, how) = step.entries.single()
+                when (what) {
+                    "on" -> watch.isOn = step.flag(what)!!
+                    "music" -> watch.music(plays = how.asText == "plays", hasTrack = how.asText != "none")
+                    "touched" -> watch.touched()
+                    "reads" -> watch.reads = step.flag(what)!!
+                    "held" -> watch.isHeld = step.flag(what)!!
+                    "free" -> free = step.flag(what)!!
+                    "pass" -> timer.pass(step.whole(what)!!.toLong())
+                    else -> error("No step is called $what.")
+                }
+            }
+            buildJsonObject {
+                put("keepsOn", watch.keepsOn)
+                put("isAlone", watch.isAlone)
+            }
+        },
+    )
+
     @Test
     fun whichLineIsTheOneThatPlays() = holds(
         "playing-line", emptyMap(),

@@ -38,6 +38,15 @@
     <dimen name="track_times">13sp</dimen>
     <dimen name="badge">14sp</dimen>
 
+    <!-- What plays, shown alone: how far it is from the screen's edges, the room between the picture and the words, and the letters, which are read from further away. -->
+    <dimen name="alone_margin">24dp</dimen>
+    <dimen name="alone_gap">20dp</dimen>
+    <dimen name="alone_title">26sp</dimen>
+    <dimen name="alone_byline">19sp</dimen>
+    <dimen name="alone_format">19sp</dimen>
+    <dimen name="alone_words">15sp</dimen>
+    <dimen name="alone_times">14sp</dimen>
+
     <!-- A line of a list. -->
     <dimen name="row_height">60dp</dimen>
     <dimen name="row_cover">44dp</dimen>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A notice where what plays is shown alone: words, with the mark of a warning among them where they are one. -->
+<org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Alone"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:textSize="@dimen/alone_words" />

@@ -223,6 +223,18 @@ class ValueTests {
     }
 
     @Test
+    fun theTimeGoneAndTheTimeLeftAddUpToTheTracksLength() {
+        assertEquals("−3:50", FormatWords.timeLeft(98.4, 328.832))
+        assertEquals("1:38", FormatWords.time(98.4))
+        assertEquals("5:28", FormatWords.time(328.832))
+        assertEquals("−0:00", FormatWords.timeLeft(330.0, 328.832))
+        // With no position it is the length, and nothing for a track with none.
+        assertEquals("5:28", FormatWords.timeLeft(null, 328.832))
+        assertEquals("", FormatWords.timeLeft(12.0, null))
+        assertEquals("", FormatWords.timeLeft(12.0, 0.0))
+    }
+
+    @Test
     fun timesAreSaidInHoursMinutesAndSeconds() {
         assertEquals("0 seconds", FormatWords.timeSaid(0.0))
         assertEquals("1 second", FormatWords.timeSaid(1.9))

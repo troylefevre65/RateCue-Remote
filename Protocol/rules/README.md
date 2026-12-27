@@ -18,6 +18,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `state-watch.json` | How long a track stays on show when a look at Music has failed |
 | `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |
 | `playing-line.json` | Which line of a list is the track that plays |
+| `presentation-watch.json` | Presentation Mode: how long the screen is kept on, and when what plays is shown alone |
 
 ## How a file is read
 

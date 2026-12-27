@@ -20,7 +20,7 @@ import org.ratecue.remote.core.Arrangement
  * phone that folds becomes a tablet when it is opened out, with such a screen in front. That screen
  * then gives way to the first, which finds what was open and shows it on the library's side.
  */
-abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
+abstract class PaneActivity : PresentingActivity(), Moves {
     private var light = false
 
     /** What the screen shows. Null for one that gives way to the first. */
@@ -105,7 +105,9 @@ abstract class PaneActivity : Activity(), Controller.Watcher, Moves {
         if (isFinishing && closes) pane?.closed()
     }
 
-    override fun changed() {
+    override val reads: Boolean get() = pane?.reads != false
+
+    override fun update() {
         pane?.update()
     }
 
@@ -266,9 +268,9 @@ class AlbumActivity : PaneActivity() {
 /**
  * Back, where a window has steps of its own to go back by. Android 16 is told beforehand that an
  * app wants Back, and leaves the app at it otherwise. It no longer calls an app's `onBackPressed`,
- * which has Back on every Android before.
+ * which has Back on every Android before. With `first` these steps come before any others.
  */
-private class BackSteps(private val activity: Activity, private val step: () -> Unit) {
+class BackSteps(private val activity: Activity, private val first: Boolean = false, private val step: () -> Unit) {
     /** What was given to Android to call, while it is with it. It is of a kind that Android has since its version 13. */
     private var given: Any? = null
 
@@ -278,7 +280,7 @@ private class BackSteps(private val activity: Activity, private val step: () -> 
         val dispatcher = activity.onBackInvokedDispatcher
         if (wanted) {
             val call = OnBackInvokedCallback { step() }
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, call)
+            dispatcher.registerOnBackInvokedCallback(if (first) OnBackInvokedDispatcher.PRIORITY_OVERLAY else OnBackInvokedDispatcher.PRIORITY_DEFAULT, call)
             given = call
         } else {
             (given as? OnBackInvokedCallback)?.let(dispatcher::unregisterOnBackInvokedCallback)

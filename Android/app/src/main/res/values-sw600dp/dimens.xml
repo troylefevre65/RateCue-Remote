@@ -8,6 +8,13 @@
     <dimen name="track_byline">18sp</dimen>
     <dimen name="track_times">14sp</dimen>
     <dimen name="badge">15sp</dimen>
+    <dimen name="alone_margin">40dp</dimen>
+    <dimen name="alone_gap">36dp</dimen>
+    <dimen name="alone_title">36sp</dimen>
+    <dimen name="alone_byline">24sp</dimen>
+    <dimen name="alone_format">24sp</dimen>
+    <dimen name="alone_words">18sp</dimen>
+    <dimen name="alone_times">17sp</dimen>
     <dimen name="row_height">68dp</dimen>
     <dimen name="row_cover">52dp</dimen>
     <dimen name="row_title">18sp</dimen>

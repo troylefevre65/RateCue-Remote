@@ -43,7 +43,9 @@ import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayWatch
+import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.PlaylistListing
+import org.ratecue.remote.core.PresentationWatch
 import org.ratecue.remote.core.Releases
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Request
@@ -87,6 +89,12 @@ class Controller(private val context: Context) : Session.Listener {
     fun interface Watcher {
         /** Something a screen shows has changed. */
         fun changed()
+    }
+
+    /** A screen that can show what plays alone, for Presentation Mode. */
+    interface Stage {
+        /** False while something lies over the screen, or a finger on it. */
+        val isFree: Boolean
     }
 
     /** The three lists the library screen has. */
@@ -240,6 +248,25 @@ class Controller(private val context: Context) : Session.Listener {
     private var unsaying: Timer.Pending? = null
     private val pictures = PictureWatch(timer, ::askForPicture)
 
+    /** The one of those screens that is in front. Null while none is. */
+    var stage: Stage? = null
+
+    /** Presentation Mode: whether the screen is kept on, and whether what plays is shown alone. */
+    val presentation = PresentationWatch(timer, mayBegin = { stage?.isFree == true }) { presents() }
+
+    /** Whether the listener has Presentation Mode on. It counts at once. */
+    var presentationOn: Boolean
+        get() = options.presentation
+        set(value) {
+            options.presentation = value
+            presentation.isOn = value
+        }
+
+    private fun presents() {
+        note { "presentation: the screen is ${if (presentation.keepsOn) "kept on" else "left to the device"}, and what plays is ${if (presentation.isAlone) "shown alone" else "shown with the rest"}" }
+        tell()
+    }
+
     /**
      * Where [chosen] is kept on the phone, with the helper it is of in the first line. It is in the
      * app's cache, which Android may empty: a track is then asked about by its own name.
@@ -269,6 +296,9 @@ class Controller(private val context: Context) : Session.Listener {
      */
     private var lastPicture: Bitmap? = null
 
+    /** The size that picture was asked for in, by its longer side in pixels. */
+    private var lastSize = 0
+
     /** That picture as it came from the helper, and its mark. It is what is kept on the phone once the picture is settled. */
     private var lastBytes: ByteArray? = null
     private var lastMark: Int? = null
@@ -294,6 +324,7 @@ class Controller(private val context: Context) : Session.Listener {
             val picture = kept?.let { BitmapFactory.decodeByteArray(it.picture, 0, it.picture.size) }
             if (kept != null && picture != null) {
                 lastPicture = picture
+                lastSize = maxOf(picture.width, picture.height)
                 lastBytes = kept.picture
                 lastMark = kept.mark
                 playingKept = kept
@@ -302,6 +333,7 @@ class Controller(private val context: Context) : Session.Listener {
         } catch (_: Exception) {
             // What cannot be read is done without.
         }
+        presentation.isOn = options.presentation
     }
 
     // What the listener is choosing from. It is kept here and not in a screen, so that it is still
@@ -1040,6 +1072,8 @@ class Controller(private val context: Context) : Session.Listener {
     /** The words in the search field changed. The search goes out when typing has paused. */
     fun typed(text: String) {
         if (text == sought) return
+        // The keyboard is no part of the app's screen, which is told of no touch on it.
+        presentation.touched()
         byName = false
         sought = text
         look(submitted = false)
@@ -2039,6 +2073,16 @@ class Controller(private val context: Context) : Session.Listener {
         if (side > pictureRoom) pictureRoom = side
     }
 
+    /**
+     * What plays is shown alone, with room for a picture this large. One that came for less room is
+     * asked for once more, since it would be blurred there for as long as its track plays. The next
+     * track's is asked for in this size from the start.
+     */
+    fun pictureStandsAlone(side: Int) {
+        pictureHasRoom(side)
+        if (artwork != null && Wire.artworkSize(pictureRoom) > lastSize) pictures.larger()
+    }
+
     /** Asks the helper for a picture, as large as the screen draws it. [PictureWatch] says when to, and whether what comes is shown. */
     private fun askForPicture(asking: PictureWatch.Asking) {
         val of = asking.of
@@ -2061,6 +2105,8 @@ class Controller(private val context: Context) : Session.Listener {
                 }
                 "picture: ${named(of)}, asking ${asking.attempt + 1} at $size: $came. ${if (show) "Shown." else "Not shown."}"
             }
+            // The same picture given again is known in this size too.
+            if (show || mark != null && mark == lastMark) lastSize = size
             if (show) {
                 artwork = picture
                 lastPicture = picture
@@ -2140,6 +2186,10 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     private fun tell() {
+        // What plays is not shown alone while the digits for Music are to be typed at the Mac, nor while Music does not
+        // play the track it came to: a tap gets it past that. The Apple TV's app has it so too.
+        presentation.isHeld = passcodeUnderWay || state?.standstill?.over == false
+        presentation.music(plays = state?.music?.player == Player.Playing, hasTrack = state?.track != null)
         for (watcher in watchers.toList()) watcher.changed()
     }
 

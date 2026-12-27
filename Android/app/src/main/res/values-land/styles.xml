@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- What plays, shown alone on a screen on its side: its words are beside the picture, and begin there. -->
+    <style name="Alone">
+        <item name="android:gravity">start</item>
+        <item name="android:breakStrategy">balanced</item>
+        <item name="android:hyphenationFrequency">none</item>
+    </style>
+</resources>
