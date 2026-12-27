@@ -25,6 +25,7 @@ One Xcode project with one target makes one app, in SwiftUI, from **iOS 15.2 and
 - **It goes on where it was left.** The system ends an app that is out of sight for a while. Opened again, the app has the same in front: Now Playing or the library, which of its lists, the words, and Songs, Albums or Artists. It searches for them anew. An album or a list that was open is to be opened again. An app that fell while it was on show begins with Now Playing, and so does one that was put away in the app switcher. An iPad or an Apple TV may go on all the same where the app was asleep by then, since it tells nobody.
 - **A Music that is closed on the Mac can be opened from here.** "Open Music" stands under the words that say Music is not open, and in the bar at the foot of the library, which says so to somebody who has just tapped a song. The owner asked for it on Dec 26, 2026: at a Mac with no screen nobody opens Music for a listener with a remote. It plays nothing, and a song that was refused is not sent again. It is there with a helper that says it can do it, and with an older one the words stand alone. For the first three minutes a Music that does not answer yet is said to be starting. The rule is `OpenWatch`, and both apps have it.
 - **It connects to the helper on the home network and to nothing else.** What Apple Music, Apple's search service or GitHub have to say comes from the helper.
+- **It says so when the device is not on Wi-Fi,** in the Android app's words, and does not read then as if the Mac were off. A phone on mobile data alone asks nobody for the helper. A cable counts as Wi-Fi does, which an Apple TV may have.
 
 ## What is where
 
@@ -107,7 +108,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 As of the evening of Dec 26, 2026.
 
-- **The tests pass,** 676 of them, in a debug build and in a release build.
+- **The tests pass,** 679 of them, in a debug build and in a release build.
 - **Somebody who had not written it read all of it,** the code and what Apple says of the parts it uses, and found 14 things. They are mended, and gone through again in simulators where one can show them:
   - What was open in the library closed when another tab was looked at, and the search was made anew. Now an album, its place and what was found are as they were left.
   - One look at Music that came to nothing emptied the screen for a moment and closed the star. Now nothing moves for six seconds, which is more than any helper needs to ask again. After that it says that Music is not answering.
@@ -142,4 +143,5 @@ As of the evening of Dec 26, 2026.
 - **With the released helpers 0.3.10 and 0.3.11 and the real Music,** all of `RemoteKit` was tried at the Hi-Fi Mac in a program with no screen, and nothing was amiss. [The plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what that covered.
 - **A track far down is gone to in one step** where the helper does so, which it does [since Dec 26](../PLAN.md#straight-to-a-chosen-track). In the iPhone simulator, with that helper and the made-up Music, the sixth track of an album played 1.5 seconds after the tap: "Opening the album…", "Starting…", "Playing.", with no skip between. The eighth of a playlist's twelve took half a second, and Up Next had the four after it. Where that Music went to another track, "Opening the album…" was said a second time, and then the chosen one played.
 - **Pictures made to look as such a camera sees RateCue's code** were read by two of Apple's readers at the Hi-Fi Mac, forty codes at each distance. On a MacBook's display they read 27 and 40 of them from 24 cm without a zoom, and 5 and 31 from 30 cm. With a zoom of 2 they read all of them from both. The figures for the lens were estimated.
+- **"This device is not on Wi-Fi" was seen** on an iPhone, with the largest letters too, in a build that was told so: a simulator has the Mac's own network, and that was left on. What the system says of Wi-Fi and of a cable was asked for on the Mac alone.
 - **Not seen:** a real helper opening a real Music for it. Any of it on a device, and so not the camera and what its zoom does, the question whether the app may use the local network, or a device's own keychain. A system older than 27.3, since Xcode 27.3 gave no older simulator at the command line. VoiceOver itself, which does not run in a simulator: nobody has listened to it, nor seen where it goes when a screen comes. An iPad's camera beside another app, which has words of its own.
