@@ -263,6 +263,8 @@ public struct ResultItem: Equatable, Sendable {
     /// For a song or an album of the catalog: the name to ask `artwork` for its cover by. One name
     /// for an album and for each of its tracks. Nil where the search service gave no cover.
     public var artwork: String?
+    /// For a song or an album of the catalog: which of its two editions it is, where Apple marks one.
+    public var edition: Edition?
     public var item: ItemReference
 
     public init(track: CatalogTrack) {
@@ -275,6 +277,7 @@ public struct ResultItem: Equatable, Sendable {
         duration = track.duration
         streamable = track.streamable
         artwork = track.artworkURL == nil ? nil : CoverName.name(albumID: track.albumID)
+        edition = track.edition
         item = .catalog(albumID: track.albumID, trackID: track.trackID)
     }
 
@@ -284,6 +287,7 @@ public struct ResultItem: Equatable, Sendable {
         artist = album.artist
         trackCount = album.trackCount
         artwork = album.artworkURL == nil ? nil : CoverName.name(albumID: album.albumID)
+        edition = album.edition
         item = .catalog(albumID: album.albumID, trackID: nil)
     }
 
@@ -361,6 +365,7 @@ public struct ResultItem: Equatable, Sendable {
         if takesTracks { fields["takesTracks"] = true }
         if let genre { fields["genre"] = genre }
         if let artwork { fields["artwork"] = artwork }
+        if let edition { fields["edition"] = edition.rawValue }
         return fields
     }
 }

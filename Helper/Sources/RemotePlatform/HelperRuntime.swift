@@ -27,6 +27,11 @@ public final class HelperRuntime: RemoteBackend {
         /// identifier, or why there is none.
         public var artwork: (_ databaseID: Int) throws -> PictureTiming.Answer
         public var country = "us"
+        /// The longest a search of the catalog waits for the originals that Apple's search leaves
+        /// out, for all it asks for them together, and how long after the request came it waits for
+        /// them at most. A handset gives an answer 13 seconds.
+        public var originalsWithin = 6.0
+        public var originalsUntil = 10.0
         public var clock: () -> Date = { Date() }
         /// The longest a client that has said hello waits for a fresh look at Music. After it the
         /// client is told that Music is not answering.
@@ -239,7 +244,39 @@ public final class HelperRuntime: RemoteBackend {
     /// cover no search finds takes four, and somebody who skips through a station would find them
     /// all gone. The cover can be had from Music as well, and an answer to a search cannot.
     static let searchesLeftToWhoeverTypes = 8
-    private var songAnswers = RecentAnswers<[CatalogTrack]>()
+    private var songAnswers = RecentAnswers<Found<CatalogTrack>>()
+    private var albumAnswers = RecentAnswers<Found<CatalogAlbumSummary>>()
+    /// What a search gave, and whether the originals the service leaves out were looked for. Where
+    /// they were not, `againAfter` has the seconds after which the same search may have them.
+    private struct Found<Line: Sendable>: Sendable {
+        var lines: [Line]
+        var hasOriginals = false
+        var againAfter: Int?
+    }
+    /// The seconds after which a search may be sent again whose originals did not come in time, or
+    /// were not waited for.
+    static let originalsAgainAfter = 3
+    /// The lists of artists the originals are taken from. An artist's list is the same an hour on,
+    /// and somebody who types on looks for the same artist.
+    private var artistsSongs = RecentAnswers<ArtistsSongs>(capacity: 40, lifetime: 3_600)
+    private var artistsAlbumLists = RecentAnswers<[CatalogAlbumSummary]>(capacity: 40, lifetime: 3_600)
+    /// An artist's songs as far as they were asked for: `whole` when there were no more.
+    private struct ArtistsSongs: Sendable {
+        let songs: [CatalogTrack]
+        let whole: Bool
+    }
+    /// How many songs are asked for of each artist: of one or two, and of three. Apple's service takes
+    /// a second for a hundred, and two or three for two hundred, which is the most it gives. They are
+    /// asked for where nothing else has what was typed.
+    static let songsOfEach = 100
+    static let songsOfEachOfThree = 50
+    static let mostSongsOfAnArtist = 200
+    /// The artists somebody has named in a search, by their numbers. Whoever types on for a song may
+    /// have nothing by its artist in the answer, and need not have the service asked who it is.
+    private var artistsNamed: [Int: String] = [:]
+    static let mostArtistsNamed = 200
+    /// Why the originals were last not looked for, for the log.
+    private var lastNoOriginals = ""
     /// The covers whose addresses the search service gave, and the pictures fetched of them. Both are
     /// behind `coverLock`: albums are looked up on the search queue, and a picture is asked for on
     /// Music's.
@@ -257,7 +294,6 @@ public final class HelperRuntime: RemoteBackend {
     private var lastNotLookedFor = ""
     /// One for a line of a list is some 25 KB, and one for a tablet's cover some 300.
     private var fetchedCovers = KeptPictures(most: 160, mostBytes: 16 * 1_024 * 1_024)
-    private var albumAnswers = RecentAnswers<[CatalogAlbumSummary]>()
     private var albums = RecentAnswers<CatalogAlbum>()
     private var artistAnswers = RecentAnswers<[CatalogArtistSummary]>()
     private var artistsAlbums = RecentAnswers<CatalogArtistAlbums>()
@@ -293,6 +329,17 @@ public final class HelperRuntime: RemoteBackend {
     /// number has moved on from its own.
     private let generationLock = NSLock()
     private var generation = 0
+    /// A search of the catalog as it came: whose it is, which of all, and when.
+    private struct AskedSearch: Sendable {
+        let client: Int
+        let number: Int
+        let at: Double
+    }
+    /// The number of the last search of the catalog each client sent. Under the generation's lock.
+    private var lastSearches: [Int: Int] = [:]
+    private var searchesCounted = 0
+    /// How many requests that came of a tap wait for their turn on the search queue. Under the same lock.
+    private var tapsWaiting = 0
     /// True while a play sequence holds the Music queue. Guarded by the same lock.
     private var sequenceRunning = false
     /// True while a track is being put next, which holds the Music queue for some seconds as well.
@@ -402,6 +449,11 @@ public final class HelperRuntime: RemoteBackend {
 
     public func clientsChanged(count: Int) {
         clients = count
+        if count == 0 {
+            generationLock.lock()
+            lastSearches = [:]
+            generationLock.unlock()
+        }
     }
 
     /// The last state told, with the time of now. A handset takes a state's stamp for the helper's time
@@ -497,9 +549,10 @@ public final class HelperRuntime: RemoteBackend {
                 answer: { ["results": $0.search(list, matching: text, limit: limit).map(\.json)] }
             )
         case let .search(text, .catalog, kind, limit):
-            searchQueue.async { reply(self.searchCatalog(id: id, text: text, kind: kind, limit: limit)) }
+            let asked = newSearch(of: client)
+            searchQueue.async { reply(self.searchCatalog(asked, id: id, text: text, kind: kind, limit: limit)) }
         case let .album(reference):
-            searchQueue.async {
+            tapped {
                 guard case let .catalog(albumID, _) = reference else { return }
                 switch self.album(albumID) {
                 case let .success(album):
@@ -510,12 +563,13 @@ public final class HelperRuntime: RemoteBackend {
                     ]
                     // The album's own cover, under the name its tracks have theirs by.
                     if let name = tracks.lazy.compactMap({ $0["artwork"] as? String }).first { listed["artwork"] = name }
+                    if let edition = album.edition { listed["edition"] = edition.rawValue }
                     reply(Messages.reply(id: id, ["album": listed]))
                 case let .failure(error): reply(Messages.failure(id: id, error))
                 }
             }
         case let .artist(reference):
-            searchQueue.async {
+            tapped {
                 guard case let .catalogArtist(artistID) = reference else { return }
                 switch self.albums(ofArtist: artistID) {
                 case let .success(artist):
@@ -549,7 +603,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
             }
             if case let .catalog(albumID, _) = reference {
-                searchQueue.async {
+                tapped {
                     switch self.album(albumID) {
                     case let .success(album): putNext(album)
                     case let .failure(error): reply(Messages.failure(id: id, error))
@@ -1361,7 +1415,7 @@ public final class HelperRuntime: RemoteBackend {
             }
         }
         if case let .catalog(albumID, _) = reference {
-            searchQueue.async {
+            tapped {
                 switch self.album(albumID) {
                 case let .success(album): onMusic(album)
                 case let .failure(error): failed(error)
@@ -1378,6 +1432,43 @@ public final class HelperRuntime: RemoteBackend {
         defer { generationLock.unlock() }
         generation += 1
         return generation
+    }
+
+    /// Counts a search of the catalog a client sent.
+    private func newSearch(of client: Int) -> AskedSearch {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        searchesCounted += 1
+        lastSearches[client] = searchesCounted
+        return AskedSearch(client: client, number: searchesCounted, at: Self.uptime)
+    }
+
+    /// Whether the client has sent no other search of the catalog since.
+    private func isNewest(_ search: AskedSearch) -> Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return lastSearches[search.client] == search.number
+    }
+
+    /// Has what somebody tapped its turn on the search queue: an album or an artist to open, or a
+    /// track of the catalog to play or to put next. Nobody who taps waits for the originals of a
+    /// search, their own or another's: what is still being asked for them is given up then.
+    private func tapped(_ work: @escaping @Sendable () -> Void) {
+        generationLock.lock()
+        tapsWaiting += 1
+        generationLock.unlock()
+        searchQueue.async {
+            self.generationLock.lock()
+            self.tapsWaiting -= 1
+            self.generationLock.unlock()
+            work()
+        }
+    }
+
+    private var somebodyTapped: Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return tapsWaiting > 0
     }
 
     private func currentGeneration() -> Int {
@@ -1703,31 +1794,32 @@ public final class HelperRuntime: RemoteBackend {
 
     // MARK: The catalog, on the search queue
 
-    private func searchCatalog(id: Int, text: String, kind: SearchKind, limit: Int) -> String {
+    private func searchCatalog(_ asked: AskedSearch, id: Int, text: String, kind: SearchKind, limit: Int) -> String {
         let key = "\(kind.rawValue)|\(limit)|\(text.lowercased())"
         let now = ProcessInfo.processInfo.systemUptime
+        func answer<Line>(_ found: Found<Line>, _ item: (Line) -> ResultItem) -> String {
+            var fields: [String: Any] = ["results": lines(found.lines.map(item))]
+            if found.hasOriginals { fields["originals"] = true } else if let wait = found.againAfter { fields["retryAfter"] = wait }
+            return Messages.reply(id: id, fields)
+        }
         do {
             switch kind {
             case .songs:
-                if let kept = songAnswers.value(for: key, at: now) {
-                    rememberCovers(ofTracks: kept)
-                    return Messages.reply(id: id, ["results": lines(kept.map(ResultItem.init(track:)))])
+                let found = try found(kept: \.songAnswers, under: key, at: now, asked) {
+                    try self.parts.catalog.songs(matching: text, limit: limit)
+                } withOriginals: {
+                    try self.songsWithOriginals($0, for: text, limit: limit, while: $1)
                 }
-                try admit(now)
-                let found = try parts.catalog.songs(matching: text, limit: limit)
-                songAnswers.keep(found, for: key, at: now)
-                rememberCovers(ofTracks: found)
-                return Messages.reply(id: id, ["results": lines(found.map(ResultItem.init(track:)))])
+                rememberCovers(ofTracks: found.lines)
+                return answer(found, ResultItem.init(track:))
             case .albums:
-                if let kept = albumAnswers.value(for: key, at: now) {
-                    rememberCovers(ofAlbums: kept)
-                    return Messages.reply(id: id, ["results": lines(kept.map(ResultItem.init(album:)))])
+                let found = try found(kept: \.albumAnswers, under: key, at: now, asked) {
+                    try self.parts.catalog.albums(matching: text, limit: limit)
+                } withOriginals: {
+                    try self.albumsWithOriginals($0, for: text, limit: limit, while: $1)
                 }
-                try admit(now)
-                let found = try parts.catalog.albums(matching: text, limit: limit)
-                albumAnswers.keep(found, for: key, at: now)
-                rememberCovers(ofAlbums: found)
-                return Messages.reply(id: id, ["results": lines(found.map(ResultItem.init(album:)))])
+                rememberCovers(ofAlbums: found.lines)
+                return answer(found, ResultItem.init(album:))
             case .artists:
                 if let kept = artistAnswers.value(for: key, at: now) {
                     return Messages.reply(id: id, ["results": kept.map { ResultItem(artist: $0).json }])
@@ -1743,6 +1835,181 @@ public final class HelperRuntime: RemoteBackend {
             return Messages.failure(id: id, RemoteError(.searchUnavailable, "Apple's search service did not answer."))
         }
     }
+
+    // MARK: The originals, which Apple's search leaves out
+
+    /// An answer with the originals that were found, and why not all were looked for that might be.
+    private typealias Looked<Line> = (lines: [Line], missed: (any Error)?)
+
+    /// What a search found, from what was kept or from the service, with the originals put in. The
+    /// search has its answer without them when their lists do not come in time, when too many
+    /// searches were made a moment ago, when somebody has tapped something, and when the client has
+    /// typed on: a newer search waits then, and what was being asked for this one is given up. They
+    /// are looked for the next time the same is searched for.
+    private func found<Line>(
+        kept: ReferenceWritableKeyPath<HelperRuntime, RecentAnswers<Found<Line>>>, under key: String, at now: Double, _ asked: AskedSearch,
+        search: () throws -> [Line], withOriginals: ([Line], @escaping () -> Bool) throws -> Looked<Line>
+    ) throws -> Found<Line> {
+        var found: Found<Line>
+        if let before = self[keyPath: kept].value(for: key, at: now) {
+            if before.hasOriginals { return before }
+            found = before
+        } else {
+            try admit(now)
+            found = Found(lines: try search())
+        }
+        let until = min(Self.uptime + parts.originalsWithin, asked.at + parts.originalsUntil)
+        found.againAfter = nil
+        do {
+            let looked = try withOriginals(found.lines) { self.isNewest(asked) && !self.somebodyTapped && Self.uptime < until }
+            found.lines = looked.lines
+            if let missed = looked.missed { throw missed }
+            found.hasOriginals = true
+            lastNoOriginals = ""
+        } catch {
+            // Whoever typed on does not look at this answer.
+            if isNewest(asked) { found.againAfter = noOriginals(because: error) }
+        }
+        self[keyPath: kept].keep(found, for: key, at: now)
+        return found
+    }
+
+    /// Writes to the log why a search was answered without the originals, once for each reason in a
+    /// row, and gives the seconds after which it may be sent again for them. The log holds no text
+    /// that was searched for, and no word of a search that somebody's tap ended.
+    private func noOriginals(because error: any Error) -> Int {
+        if somebodyTapped { return Self.originalsAgainAfter }
+        let limited = (error as? RemoteError)?.code == .searchLimited
+        let why = limited ? "too many searches were made a moment ago" : "Apple's search service did not give an artist's list in time"
+        if why != lastNoOriginals { log("A search was answered without the originals that Apple's search leaves out: \(why).") }
+        lastNoOriginals = why
+        // Two questions are what it mostly takes: who the artist is, and the artist's list.
+        let wait = limited ? limiter.wait(for: 2, at: Self.uptime, leaving: Self.searchesLeftToWhoeverTypes) : nil
+        return wait ?? Self.originalsAgainAfter
+    }
+
+    /// Lets a question for the originals out, or says why not.
+    private func admitForOriginals(while wanted: () -> Bool) throws {
+        guard wanted() else { throw SearchService.Failure.givenUp }
+        try admit(Self.uptime, leaving: Self.searchesLeftToWhoeverTypes)
+    }
+
+    /// The songs of an answer with the originals among them. One question goes out for the lists of
+    /// all the artists it takes, and none for lists that were had within the hour. Where a clean
+    /// edition near the top has no original in them, its artist's albums are asked for and then that
+    /// album's songs.
+    private func songsWithOriginals(_ found: [CatalogTrack], for text: String, limit: Int, while wanted: () -> Bool) throws -> Looked<CatalogTrack> {
+        let (named, credited) = try self.wanted(for: text, found, while: wanted)
+        let artists = Originals.artists(whoseListsHave: found, named: named)
+        let each = artists.count < 3 ? Self.songsOfEach : Self.songsOfEachOfThree
+        var lists: [Int: [CatalogTrack]] = [:]
+        for artist in artists {
+            if let kept = artistsSongs.value(for: String(artist), at: Self.uptime), kept.whole || kept.songs.count >= each { lists[artist] = kept.songs }
+        }
+        func ask(for artists: [Int], _ most: Int) throws {
+            try admitForOriginals(while: wanted)
+            let given = try parts.catalog.songs(ofArtists: artists, limit: most, while: wanted)
+            for artist in artists {
+                let songs = given[artist] ?? []
+                artistsSongs.keep(ArtistsSongs(songs: songs, whole: songs.count < most || most == Self.mostSongsOfAnArtist), for: String(artist), at: Self.uptime)
+                lists[artist] = songs
+            }
+        }
+        let missing = artists.filter { lists[$0] == nil }
+        if !missing.isEmpty { try ask(for: missing, each) }
+        // What follows is for a song far down in its artist's list, and the answer has what was found
+        // by then where it fails.
+        var more: [CatalogTrack] = [], missed: (any Error)?
+        do {
+            if let artist = named.first?.artistID, Originals.wantsMore(for: text, than: found, and: lists),
+               artistsSongs.value(for: String(artist), at: Self.uptime)?.whole == false {
+                try ask(for: [artist], Self.mostSongsOfAnArtist)
+            }
+            let lacking = Originals.lackingTheirs(in: found, from: lists, for: text)
+            if !lacking.isEmpty {
+                let albums = try albumLists(of: Originals.artists(whoseListsHave: lacking, named: []), while: wanted)
+                let numbers = Originals.albums(ofTheOriginalsOf: lacking, among: albums.values.flatMap { $0 })
+                if !numbers.isEmpty {
+                    try admitForOriginals(while: wanted)
+                    more = try parts.catalog.songs(ofAlbums: numbers, while: wanted)
+                }
+            }
+        } catch {
+            missed = error
+        }
+        return (Originals.placed(in: found, from: lists, and: more, for: text, credited: credited, limit: limit), missed)
+    }
+
+    private func albumsWithOriginals(
+        _ found: [CatalogAlbumSummary], for text: String, limit: Int, while wanted: () -> Bool
+    ) throws -> Looked<CatalogAlbumSummary> {
+        let (named, credited) = try self.wanted(for: text, found, while: wanted)
+        let lists = try albumLists(of: Originals.artists(whoseListsHave: found, named: named), while: wanted)
+        return (Originals.placed(in: found, from: lists, for: text, credited: credited, limit: limit), nil)
+    }
+
+    /// The artists an answer's originals are looked for by: whom the text names, and else the one whom
+    /// covers in the answer credit, whose number is given as well then.
+    ///
+    /// Whoever is named is mostly in the answer. Where nobody there is, it may be somebody whose every
+    /// song with these words is explicit: one who was named before, or one whom the service finds by
+    /// the whole text.
+    private func wanted<Line: CatalogLine>(
+        for text: String, _ found: [Line], while wanted: () -> Bool
+    ) throws -> (artists: [CatalogArtistSummary], credited: Int?) {
+        let here = Originals.artists(of: found), before = artistsNamed.sorted { $0.key < $1.key }.map { CatalogArtistSummary(artistID: $0.key, name: $0.value) }
+        for some in [here, before] {
+            let named = Originals.named(in: text, of: some)
+            if Originals.areMeant(named, by: text, in: found) { return (remember(named), nil) }
+        }
+        let credited = Originals.credited(in: found)
+        // The service is asked by the text, unless that is a song's title or names the one who is credited.
+        if Originals.mayNameAnother(text, than: found), credited.map({ !Originals.names(text, $0) }) ?? true {
+            let named = Originals.named(in: text, of: try artists(by: text, while: wanted))
+            if !named.isEmpty { return (remember(named), nil) }
+        }
+        guard let credited else { return ([], nil) }
+        var artist = (here + before).first { Originals.isNamed($0.name, credited) }
+        if artist == nil {
+            artist = try artists(by: credited, while: wanted).first { Originals.isNamed($0.name, credited) }
+        }
+        return (remember(artist.map { [$0] } ?? []), artist?.artistID)
+    }
+
+    /// The artists the service finds by a whole text, kept or asked for. It is the question of a
+    /// search for artists, and is kept as one: a search that is sent again for its originals does not
+    /// ask it twice.
+    private func artists(by text: String, while wanted: () -> Bool) throws -> [CatalogArtistSummary] {
+        let key = "\(SearchKind.artists.rawValue)|10|\(text.lowercased())"
+        if let kept = artistAnswers.value(for: key, at: Self.uptime) { return kept }
+        try admitForOriginals(while: wanted)
+        let found = try parts.catalog.artists(matching: text, limit: 10, while: wanted)
+        artistAnswers.keep(found, for: key, at: Self.uptime)
+        return found
+    }
+
+    private func remember(_ artists: [CatalogArtistSummary]) -> [CatalogArtistSummary] {
+        if artistsNamed.count > Self.mostArtistsNamed { artistsNamed = [:] }
+        for artist in artists { artistsNamed[artist.artistID] = artist.name }
+        return artists
+    }
+
+    /// The lists of these artists' albums, kept or asked for in one question.
+    private func albumLists(of artists: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]] {
+        var lists: [Int: [CatalogAlbumSummary]] = [:]
+        for artist in artists { lists[artist] = artistsAlbumLists.value(for: String(artist), at: Self.uptime) }
+        let missing = artists.filter { lists[$0] == nil }
+        guard !missing.isEmpty else { return lists }
+        try admitForOriginals(while: wanted)
+        let given = try parts.catalog.albums(ofArtists: missing, while: wanted)
+        for artist in missing {
+            artistsAlbumLists.keep(given[artist] ?? [], for: String(artist), at: Self.uptime)
+            lists[artist] = given[artist] ?? []
+        }
+        return lists
+    }
+
+    private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
 
     private func album(_ albumID: Int) -> Result<CatalogAlbum, RemoteError> {
         let now = ProcessInfo.processInfo.systemUptime

@@ -1611,6 +1611,20 @@ import Testing
         #expect(limiter.admit(at: 68, leaving: 8) == nil)
     }
 
+    @Test func howLongUntilSeveralSearchesMayGoIsSaidAndCountsNone() {
+        var limiter = SearchLimiter()
+        #expect(limiter.wait(for: 2, at: 0, leaving: 8) == nil)
+        for second in 0..<11 { #expect(limiter.admit(at: Double(second), leaving: 8) == nil) }
+        // One more may go out now, and two only once the first is a minute old.
+        #expect(limiter.wait(for: 1, at: 11, leaving: 8) == nil)
+        #expect(limiter.wait(for: 2, at: 11, leaving: 8) == 49)
+        #expect(limiter.admit(at: 11, leaving: 8) == nil)
+        // With twelve gone, two may once the second is that old.
+        #expect(limiter.wait(for: 2, at: 12, leaving: 8) == 49)
+        #expect(limiter.wait(for: 2, at: 61, leaving: 8) == nil)
+        #expect(limiter.admit(at: 61, leaving: 8) == nil)
+    }
+
     @Test func anAnswerIsKeptForFiveMinutes() {
         var answers = RecentAnswers<[Int]>(capacity: 2, lifetime: 300)
         answers.keep([1], for: "a", at: 0)
