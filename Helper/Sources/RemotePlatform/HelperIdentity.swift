@@ -172,7 +172,7 @@ public enum HandsetFile {
         }
         let aside = url.deletingLastPathComponent().appendingPathComponent("handsets.unreadable-\(Int(Date().timeIntervalSince1970)).json")
         try? FileManager.default.moveItem(at: url, to: aside)
-        return (HandsetList(), "The list of handsets could not be read. It was kept as \(aside.lastPathComponent), and every handset has to pair again.")
+        return (HandsetList(), "The list of remotes could not be read. It was kept as \(aside.lastPathComponent), and every remote has to pair again.")
     }
 
     public static func write(_ list: HandsetList, to url: URL = HandsetFile.url) throws {

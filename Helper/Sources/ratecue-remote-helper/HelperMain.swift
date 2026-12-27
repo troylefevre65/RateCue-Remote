@@ -18,9 +18,9 @@ enum HelperMain {
                               port \(defaultPort) unless told otherwise, and is found there by its name.
                               With --this-mac-only it listens on 127.0.0.1 alone.
           pair                Open a pairing for two minutes and show its QR code and its code.
-                              A handset pairs with either. Only this command starts a pairing.
-          handsets            List the paired handsets.
-          forget <id>         Remove a handset. Its token stops working at once.
+                              A remote pairs with either. Only this command starts a pairing.
+          handsets            List the paired remotes: phones, tablets and Apple TVs with the app.
+          forget <id>         Remove a remote. Its token stops working at once.
           status              Say whether the helper is running, how it is reached, and which
                               commit it was built from.
           setup [--no-home] [--no-up-next] [--no-open] [--wait <seconds>]
@@ -70,7 +70,7 @@ enum HelperMain {
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
-        keeps its certificate, its list of handsets and its port in a folder only this account can
+        keeps its certificate, its list of remotes and its port in a folder only this account can
         read. It needs Music running and macOS's consent to control it, which macOS asks for once.
 
         Home is the one thing the helper asks of Apple in the name of the account Music is signed in
@@ -156,7 +156,7 @@ enum HelperMain {
             exit(1)
         }
         server.handsetsChanged = { list in
-            do { try HandsetFile.write(list) } catch { log("The list of handsets could not be kept: \(error)") }
+            do { try HandsetFile.write(list) } catch { log("The list of remotes could not be kept: \(error)") }
         }
 
         // Music is talked to on the main thread only, which is where AppleScript must run.
@@ -219,7 +219,7 @@ enum HelperMain {
         let handsets = kept.list.handsets.count
         log("ratecue-remote-helper \(RemoteServer.helperVersion)\(RemoteServer.helperCommit.map { " (\($0))" } ?? "") is listening on port \(listening), "
             + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
-            + " \(handsets) handset\(handsets == 1 ? "" : "s") paired.")
+            + " \(handsets) remote\(handsets == 1 ? "" : "s") paired.")
 
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)
@@ -283,11 +283,11 @@ enum HelperMain {
             Thread.sleep(forTimeInterval: 1)
             let state = try client.request(["type": "pairingState"])
             if let paired = state["paired"] as? [String: Any] {
-                print(json ? AtTheMac.paired(paired) : "Paired: \(paired["name"] ?? "a handset") (\(paired["id"] ?? "?")).")
+                print(json ? AtTheMac.paired(paired) : "Paired: \(paired["name"] ?? "a remote") (\(paired["id"] ?? "?")).")
                 return
             }
             if state["open"] as? Bool != true {
-                print(json ? AtTheMac.closed : "The pairing closed with no handset paired.")
+                print(json ? AtTheMac.closed : "The pairing closed with no remote paired.")
                 client.close()
                 exit(2)
             }
@@ -302,7 +302,7 @@ enum HelperMain {
             print(AtTheMac.handsets(list))
             return
         }
-        if list.isEmpty { print("No handset is paired.") }
+        if list.isEmpty { print("No remote is paired.") }
         for handset in list {
             let connected = handset["connected"] as? Bool == true ? ", connected now" : ""
             print("\(handset["id"] ?? "?")  \(handset["name"] ?? "")  (paired \(handset["pairedAt"] ?? "?")\(connected))")
@@ -310,7 +310,7 @@ enum HelperMain {
     }
 
     static func forget(_ arguments: [String]) throws {
-        guard let id = arguments.first else { throw Problem("forget needs a handset's identifier, from: ratecue-remote-helper handsets") }
+        guard let id = arguments.first else { throw Problem("forget needs a remote's identifier, from: ratecue-remote-helper handsets") }
         let client = try local()
         defer { client.close() }
         try client.request(["type": "forget", "handset": id])
@@ -337,7 +337,7 @@ enum HelperMain {
         )
         print("Its certificate's SHA-256: \(file.certificate)")
         print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
-        print("Handsets paired: \(HandsetFile.read().handsets.count)")
+        print("Remotes paired: \(HandsetFile.read().handsets.count)")
     }
 
     /// How long `home --allow` waits for the person at the Mac to answer macOS, in seconds. The

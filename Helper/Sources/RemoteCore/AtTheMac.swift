@@ -44,7 +44,7 @@ public enum AtTheMac {
         line(["paired": kept(handset, ["id", "name"])])
     }
 
-    /// The last line of `pair --json` when the pairing ran out with no handset paired.
+    /// The last line of `pair --json` when the pairing ran out with no remote paired.
     public static var closed: String { line(["closed": true]) }
 
     /// `forget <id> --json`.

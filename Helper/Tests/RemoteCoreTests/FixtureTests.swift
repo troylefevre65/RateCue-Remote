@@ -167,7 +167,7 @@ import Testing
             "artwork": fields(Messages.reply(id: 9, ["mime": "image/jpeg", "data": Data([0xFF, 0xD8, 0xFF, 0xD9]).base64EncodedString()])),
             "refusedSearchLimited": fields(Messages.failure(id: 10, RemoteError(.searchLimited, "Too many searches in a short time.", retryAfter: 12))),
             "refusedUnsupportedProtocol": fields(Messages.failure(id: 1, RemoteError(.unsupportedProtocol, "The helper speaks protocol 0."))),
-            "refusedUnauthorized": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "The helper does not know this handset."))),
+            "refusedUnauthorized": fields(Messages.failure(id: 1, RemoteError(.unauthorized, "The helper does not know this remote."))),
             "refusedVolumeLocked": fields(Messages.failure(id: 11, RemoteError(.volumeLocked, "Music's volume is set to 100% only, unless the volume slider is turned on in the helper's settings."))),
             // Home as the helper gives it unless it is set otherwise: the lines it plays.
             "home": fields(Messages.reply(id: 34, ["home": HomeBuilder.listing(from: picked, onlyWhatPlays: true).json])),
