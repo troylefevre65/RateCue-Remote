@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The track's picture, in the middle of the room it is given, and in its place, when there is
      no track, the reason. Where that is that Music is not open on the Mac, and the helper opens
-     it when it is asked, the button for that is under the words. In little room it is the words
-     that give way. Up Next takes the picture's place while it is open. It is a frame of its own
+     it when it is asked, the button for that is under the words. In little room the words are
+     smaller. Up Next takes the picture's place while it is open. It is a frame of its own
      because it is put among other views in a row or a column, and takes its share there. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -22,7 +22,7 @@
         android:contentDescription="@string/artwork"
         android:elevation="6dp" />
 
-    <LinearLayout
+    <org.ratecue.remote.Reason
         android:id="@+id/no_track"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -35,8 +35,7 @@
         <TextView
             android:id="@+id/nothing"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
             android:accessibilityLiveRegion="polite"
             android:gravity="center"
             android:textColor="?attr/remoteTextDim"
@@ -52,7 +51,7 @@
             android:paddingEnd="28dp"
             android:text="@string/open_music"
             android:visibility="gone" />
-    </LinearLayout>
+    </org.ratecue.remote.Reason>
 
     <include layout="@layout/now_playing_up_next" />
 </FrameLayout>

@@ -39,10 +39,13 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     private val play: ImageButton = bar.findViewById(R.id.bar_play)
     private val next: ImageButton = bar.findViewById(R.id.bar_next)
     private val open: Button = bar.findViewById(R.id.bar_open)
-    private val opener = MusicOpener(open, activity.controller)
+    private val opener = MusicOpener(open, activity.controller, asked = R.string.open_music_asked_short)
 
     /** False where the bar is too narrow for the mark for the next track beside the track's name. */
     private val roomForNext = context.resources.getBoolean(R.bool.bar_next)
+
+    /** True where "Open Music" is under the words: beside it they would have room for one or two of theirs to a line. */
+    private val opensUnder = !roomForNext || context.largeLetters
 
     /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
     private var saidOfChoice: String? = null
@@ -70,8 +73,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             activity.controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
         }
         next.setOnClickListener { activity.controller.transport(TransportAction.Next) }
-        if (!roomForNext || context.largeLetters) {
-            // Beside the button the words would have room for one or two of theirs to a line, so it is under them.
+        if (opensUnder) {
             (open.parent as ViewGroup).removeView(open)
             val under = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             under.topMargin = (UNDER_THE_WORDS * context.resources.displayMetrics.density).roundToInt()
@@ -145,7 +147,10 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         play.visibility = marks
         next.visibility = if (roomForNext) marks else View.GONE
         // Music can be opened from here also while the bar says that a song was refused for want of it. Beside Now Playing the button is there.
-        opener.show(offered = !beside && controller.canOpenMusic && progress?.underWay != true)
+        val offered = !beside && controller.canOpenMusic && progress?.underWay != true
+        opener.show(offered)
+        // The button is as high as two lines, and a phone on its side has no room under the bar. The words say enough without "Now Playing" over them.
+        title.visibility = if (offered && opensUnder && progress == null) View.GONE else View.VISIBLE
 
         val spoken = listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
         // Set only when it differs: it is read out each time it is set.

@@ -11,8 +11,11 @@ import android.widget.Button
  *
  * From the tap it reads "Opening Music…" and takes no other, until Music is open or it is known
  * that nothing came of it. It plays nothing, and a song that was refused before is not sent again.
+ *
+ * `asked` is what it reads from the tap. In the bar that is "Opening…" alone, which leaves the
+ * words beside it the room they had.
  */
-class MusicOpener(private val button: Button, private val controller: Controller) {
+class MusicOpener(private val button: Button, private val controller: Controller, private val asked: Int = R.string.open_music_asked) {
     init {
         button.setOnClickListener { controller.openMusic() }
     }
@@ -24,7 +27,7 @@ class MusicOpener(private val button: Button, private val controller: Controller
         button.isEnabled = !opening
         button.alpha = if (opening) FADED else 1f
         // What the tap did is read out. That it can be tapped again is not: why is said in another place.
-        button.say(button.context.getString(if (opening) R.string.open_music_asked else R.string.open_music), news = opening)
+        button.say(button.context.getString(if (opening) asked else R.string.open_music), news = opening)
     }
 
     private companion object {

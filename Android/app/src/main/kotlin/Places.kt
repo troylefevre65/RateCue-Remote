@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.content.Context
 import android.os.SystemClock
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
 import kotlin.math.floor
@@ -123,6 +125,58 @@ class WholeWordsButton(context: Context, attributes: AttributeSet?) : Button(con
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         fitting.into(widthSpec, text.split(' '))
         super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
+/**
+ * Why there is no track, in the picture's place: words, and under them a button where there is
+ * something to do about it. With the largest letters on a phone held on its side the two are
+ * higher than that place. The button is whole there, and the words are written smaller, for the
+ * end of a reason is as good as all of it lost.
+ */
+class Reason(context: Context, attributes: AttributeSet?) : LinearLayout(context, attributes) {
+    private val measuring = TextPaint()
+    private var largest = 0f
+
+    private val words: TextView get() = getChildAt(0) as TextView
+    private val button: View get() = getChildAt(1)
+
+    override fun onFinishInflate() {
+        super.onFinishInflate()
+        largest = words.textSize
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
+            var room = MeasureSpec.getSize(heightSpec) - paddingTop - paddingBottom
+            if (button.visibility != View.GONE) {
+                measureChildWithMargins(button, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
+                val margins = button.layoutParams as LayoutParams
+                room -= button.measuredHeight + margins.topMargin + margins.bottomMargin
+            }
+            val size = size(MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight, room)
+            if (size != words.textSize) words.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        }
+        super.onMeasure(widthSpec, heightSpec)
+    }
+
+    /** The size at which the words fit into the room, and the one they have of their own wherever that does. */
+    private fun size(width: Int, height: Int): Float {
+        measuring.set(words.paint)
+        val least = LEAST * resources.displayMetrics.density
+        var size = largest
+        while (size > least) {
+            measuring.textSize = size
+            val lines = StaticLayout.Builder.obtain(words.text, 0, words.length(), measuring, maxOf(width, 1)).setIncludePad(words.includeFontPadding).build()
+            if (lines.height <= height) break
+            size -= resources.displayMetrics.density
+        }
+        return maxOf(size, minOf(least, largest))
+    }
+
+    private companion object {
+        /** The smallest the words are written, in dp. */
+        const val LEAST = 12
     }
 }
 

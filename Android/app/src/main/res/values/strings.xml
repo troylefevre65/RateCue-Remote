@@ -44,6 +44,7 @@
     <!-- The button where the app says that Music is not open on the Mac, and what it reads from the tap until Music is there. -->
     <string name="open_music">Open Music</string>
     <string name="open_music_asked">Opening Music…</string>
+    <string name="open_music_asked_short">Opening…</string>
     <!-- Music's shuffle and its repeat, as their marks on Now Playing are spoken: how each stands, and what a tap asks for. -->
     <string name="shuffle_off">Shuffle is off. A tap turns it on.</string>
     <string name="shuffle_on">Shuffle is on. A tap turns it off.</string>

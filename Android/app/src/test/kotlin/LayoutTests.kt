@@ -10,12 +10,14 @@ import kotlin.test.assertTrue
 
 /** What the layouts have to keep to for Android to do its part. */
 class LayoutTests {
-    private val scrolling: List<Pair<String, Element>> = checkNotNull(File("src/main/res").listFiles { folder -> folder.name.startsWith("layout") })
+    /** Every view of every layout, with the layout's name. */
+    private val views: List<Pair<String, Element>> = checkNotNull(File("src/main/res").listFiles { folder -> folder.name.startsWith("layout") })
         .flatMap { folder -> checkNotNull(folder.listFiles()).map { "${folder.name}/${it.name}" to it } }
         .flatMap { (name, file) ->
-            val found = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("ScrollView")
+            val found = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("*")
             (0 until found.length).map { name to found.item(it) as Element }
         }
+    private val scrolling = views.filter { (_, view) -> view.tagName == "ScrollView" }
 
     /**
      * A ScrollView takes its own padding, above and below, for room it has. Padded for the
@@ -29,5 +31,19 @@ class LayoutTests {
         val wrong = scrolling.filter { (_, view) -> padded.any { view.hasAttribute("android:$it") } }.map { it.first }
         assertEquals(emptyList(), wrong)
         assertTrue(scrolling.size >= 9, "Only ${scrolling.size} were found, so they are looked for in the wrong place.")
+    }
+
+    /**
+     * Words whose height is written as `0dp` have, by Android's reckoning, a height that never
+     * changes. When longer ones are put in their place they are not measured again, and all but
+     * the lines the shorter ones had are cut off. Lint asks for that height where words have a
+     * share of the room. On Dec 26, 2026 it left "Nothing is" and "macOS" of two reasons for no track.
+     */
+    @Test
+    fun noWordsHaveAHeightThatDoesNotFollowThem() {
+        val words = views.filter { (_, view) -> view.tagName.endsWith("TextView") || view.tagName.endsWith("Button") || view.tagName.endsWith("OneLine") }
+        val wrong = words.filter { (_, view) -> view.getAttribute("android:layout_height") == "0dp" }.map { (name, view) -> "$name ${view.getAttribute("android:id")}" }
+        assertEquals(emptyList(), wrong)
+        assertTrue(words.size >= 60, "Only ${words.size} were found, so they are looked for in the wrong place.")
     }
 }
