@@ -34,12 +34,15 @@ public final class PairingFlow: ObservableObject {
     private let controller: Controller
     /// What the device calls itself, for a person who gives no name.
     private let device: String
+    /// Whether it has a camera to read the QR code with.
+    private let scans: Bool
     private var attempt: PairingAttempt?
     private var line: (any Line)?
     private var made: Pairing?
 
-    public init(_ controller: Controller, name: String) {
+    public init(_ controller: Controller, name: String, scans: Bool) {
         self.controller = controller
+        self.scans = scans
         device = String(name.prefix(Request.longestName))
         self.name = controller.pairing?.handsetName.nonBlank ?? device
     }
@@ -48,7 +51,10 @@ public final class PairingFlow: ObservableObject {
     public var helpers: [Sighting] { controller.helpers.filter { HomeNetwork.allows($0.host) } }
 
     /// What stands in their place while there is none.
-    public var noHelpers: String { controller.networkRefused ? HelperLine.localNetworkNotAllowed : "Looking for helpers on this network\u{2026}" }
+    public var noHelpers: String {
+        if controller.networkRefused { return HelperLine.localNetworkNotAllowed }
+        return controller.noneFound ? "Still looking for helpers. \(Self.sameNetwork)" : "Looking for helpers on this network\u{2026}"
+    }
 
     /// The one of them that the code goes to: the one that was tapped, or the only one there is.
     public var picked: Sighting? { Whereabouts.picked(helpers, chosen: chosen) }
@@ -109,7 +115,7 @@ public final class PairingFlow: ObservableObject {
     public func pair(code: String) {
         guard let code = digits(code) else { return }
         guard let helper = picked else {
-            said = Self.pickAHelper
+            said = helpers.isEmpty ? (scans ? Self.noneToPickScan : Self.noneToPick) : Self.pickAHelper
             return
         }
         pair(to: Endpoint(host: helper.host, port: helper.port, certificate: nil), .code(code), found: helper)
@@ -169,7 +175,9 @@ public final class PairingFlow: ObservableObject {
                 }
             // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
             case let .refused(code, message): fail(code == Errors.unauthorized ? "\(message) \(Self.refusedHint)" : message)
-            case let .failed(why): fail(why ?? HelperLine.cannotBeReached)
+            case let .failed(why):
+                let why = why ?? HelperLine.cannotBeReached
+                fail(why == HelperLine.cannotBeReached ? "\(why) \(Self.sameNetwork)" : why)
             }
         }
     }
@@ -233,6 +241,11 @@ public final class PairingFlow: ObservableObject {
     static let outside = "That pairing names an address that is not on the home network, so it is not used."
     static let codeNeeded = "The code has six digits."
     static let pickAHelper = "Choose a helper, or give its address."
+    /// Why the first iPhone of all found no helper: a guest network keeps what is on it away from the Mac.
+    static let sameNetwork = "This device has to be on the same network as the Mac, and not on a guest network."
+    /// The code alone does not say which Mac it is for.
+    static let noneToPick = "The app has not found a helper yet. \(sameNetwork) If it is, give the helper's address by hand."
+    static let noneToPickScan = "The app has not found a helper yet. \(sameNetwork) If it is, scan the QR code, which says where the helper is."
     static let addressNeeded = "Give an address on the home network, in numbers, and its port."
     static let refusedHint = "The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac."
     static let notTheFound = "What answered is not the helper that was found on the network. Nothing was kept."

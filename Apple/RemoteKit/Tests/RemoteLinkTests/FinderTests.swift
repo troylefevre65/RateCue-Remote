@@ -66,6 +66,76 @@ import dnssd
         #expect(Finder.refusal(.setup) == nil)
     }
 
+    /// Each look says first that it is ready, also one that is refused.
+    @Test func aRefusalStandsUntilALookHasBeenReadyForAWhile() {
+        let denied = NWBrowser.State.waiting(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied)))
+        let finder = Finder(clock: clock, type: type)
+        var told: [Bool] = []
+        finder.changed = { told.append(finder.refused) }
+        finder.heard(.ready)
+        #expect(told.isEmpty)
+        finder.heard(denied)
+        finder.heard(.ready)
+        clock.pass(Finder.believes - 1)
+        #expect(finder.refused)
+        finder.heard(denied)
+        clock.pass(2 * Finder.believes)
+        #expect(finder.refused, "The next look was refused as well, and the words on the screen stood still.")
+        #expect(told == [true])
+        finder.heard(.ready)
+        clock.pass(Finder.believes)
+        #expect(!finder.refused)
+        #expect(told == [true, false])
+    }
+
+    /// One that goes on asks the network ever more seldom, and one begun before the person has answered the system's question may be no good.
+    @Test func aLookThatShowsNothingIsFollowedByAnother() {
+        let finder = Finder(clock: clock, type: type)
+        var told = 0
+        finder.changed = { told += 1 }
+        finder.start()
+        #expect(finder.looks == 1)
+        clock.pass(2_999)
+        #expect(finder.looks == 1)
+        for (wait, looks) in [(1, 2), (5_999, 2), (1, 3), (12_000, 4), (24_000, 5), (48_000, 6), (47_999, 6), (1, 7)] {
+            #expect(finder.late == (looks > 2 && wait != 1 || looks > 3))
+            clock.pass(wait)
+            #expect(finder.looks == looks)
+        }
+        #expect(finder.late)
+        #expect(told == 1, "That nothing came is told once.")
+        // Asked to look from the beginning, it is as quick as at the start.
+        finder.again()
+        #expect(finder.looks == 8)
+        clock.pass(3_000)
+        #expect(finder.looks == 9)
+        finder.stop()
+        #expect(!finder.late)
+        clock.pass(100_000)
+        #expect(finder.looks == 9)
+        finder.start()
+        clock.pass(3_000)
+        #expect(finder.looks == 11)
+        finder.stop()
+    }
+
+    @Test func aHelperThatIsSeenEndsThat() async {
+        let finder = Finder(clock: clock, type: type)
+        finder.heard(.waiting(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))))
+        finder.start()
+        defer { finder.stop() }
+        clock.pass(9_000)
+        #expect(finder.late)
+        #expect(finder.looks == 3)
+        let helper = Announcement("A Mac", type: type, at: "127.0.0.3", port: 4_321, id: id)
+        defer { helper.ends() }
+        #expect(await comes { finder.seen.count == 1 })
+        #expect(!finder.late)
+        #expect(!finder.refused, "What shows a helper is not refused.")
+        clock.pass(200_000)
+        #expect(finder.looks == 3)
+    }
+
     @Test func aHelperIsFoundWithItsAddressAndIsGoneWhenItGoes() async {
         let finder = Finder(clock: clock, type: type)
         var changes = 0

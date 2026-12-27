@@ -9,7 +9,10 @@ public protocol HelperFinding: AnyObject {
     var seen: [Sighting] { get }
     /// True while the device does not let the app look for any.
     var refused: Bool { get }
-    /// Called on the main queue when a helper has come or gone, and when the device lets the app look or no longer does.
+    /// True once it has looked for a while and seen none.
+    var late: Bool { get }
+    /// Called on the main queue when a helper has come or gone, when the device lets the app look or no longer does, and when none
+    /// has come for a while.
     var changed: (() -> Void)? { get set }
     func start()
     /// Looks from the beginning, while what was seen stays for as long as that takes.

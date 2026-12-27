@@ -22,9 +22,20 @@ public final class Finder {
     /// Set while a new look finds again what the one before it had seen. Until then nothing seen is
     /// forgotten.
     private var settling: (any Pending)?
+    /// Set while a look has a while left to show something, before another is begun.
+    private var waiting: (any Pending)?
+    /// How long that is for the look that goes on now.
+    private var patience = Finder.looksAnew
+    /// Set while a look that says it is ready has yet to show that it is not refused, as the one before it was.
+    private var doubting: (any Pending)?
+    /// How many looks were begun, for the tests.
+    private(set) var looks = 0
 
     /// True while the system does not let the app look at the home network, which it asks the person about once.
     public private(set) var refused = false
+
+    /// True once two looks have shown nothing. The person is then told what else there is to do.
+    public private(set) var late = false
 
     /// The helpers seen now, in the order of their names.
     public var seen: [Sighting] { kept.values.sorted { $0.name < $1.name } }
@@ -33,6 +44,10 @@ public final class Finder {
     static let asksAgain = 2_000
     /// How long a new look has to find again what the one before had seen.
     static let settles = 10_000
+    /// How long a look goes on that shows nothing. Each has twice as long as the one before it, up to the longest.
+    static let looksAnew = 3_000, looksAnewAtMost = 48_000
+    /// How long a look is ready before that is taken for a yes, after one that was refused.
+    static let believes = 1_000
 
     /// `type` is another than the helper's in the tests alone.
     public init(clock: any RunningClock, type: String = Wire.serviceType) {
@@ -47,6 +62,11 @@ public final class Finder {
     /// that nobody's list of helpers empties.
     public func again() {
         guard browser != nil else { return }
+        patience = Self.looksAnew
+        anew()
+    }
+
+    private func anew() {
         end()
         look()
         settling?.cancel()
@@ -60,6 +80,7 @@ public final class Finder {
     private func look() {
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: type, domain: nil), using: NWParameters())
         self.browser = browser
+        looks += 1
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, changes in
             guard let self, browser === self.browser else { return }
             // One that went and is back in the same breath may be at another port.
@@ -70,10 +91,7 @@ public final class Finder {
         }
         browser.stateUpdateHandler = { [weak self, weak browser] state in
             guard let self, browser === self.browser else { return }
-            if let refused = Self.refusal(state), refused != self.refused {
-                self.refused = refused
-                changed?()
-            }
+            heard(state)
             // One that failed does not come back by itself. Another is begun after a while.
             guard case .failed = state else { return }
             _ = clock.after(Self.settles) { [weak self] in
@@ -81,10 +99,42 @@ public final class Finder {
             }
         }
         browser.start(queue: .main)
+        // No look that shows nothing is the last. One that goes on asks the network ever more seldom, as Bonjour has it, and a question
+        // or its answer is easily lost on Wi-Fi. And the first look of all has the system ask the person whether the app may use the
+        // home network: Apple wants what was begun before the answer to be tried again (TN3179).
+        waiting = clock.after(patience) { [weak self] in
+            guard let self else { return }
+            waiting = nil
+            guard kept.isEmpty else { return }
+            let was = late
+            late = patience > Self.looksAnew
+            patience = min(2 * patience, Self.looksAnewAtMost)
+            anew()
+            if late != was { changed?() }
+        }
+    }
+
+    /// What a look says of itself. Each says first that it is ready, also one that is refused, which it says just after.
+    func heard(_ state: NWBrowser.State) {
+        guard let refusal = Self.refusal(state) else { return }
+        if refusal {
+            doubting?.cancel()
+            doubting = nil
+            told(refused: true)
+        } else if refused, doubting == nil {
+            doubting = clock.after(Self.believes) { [weak self] in self?.told(refused: false) }
+        }
+    }
+
+    private func told(refused: Bool) {
+        if !refused { doubting = nil }
+        guard refused != self.refused else { return }
+        self.refused = refused
+        changed?()
     }
 
     /// Whether a look in this state was refused by the system. Nil where the state does not say. One that was refused waits, and
-    /// Network.framework has it go on by itself once the person has allowed it. The app looks anew then all the same.
+    /// Network.framework may have it go on by itself once the person has allowed it. The app looks anew then all the same.
     static func refusal(_ state: NWBrowser.State) -> Bool? {
         switch state {
         case .ready: false
@@ -97,6 +147,10 @@ public final class Finder {
     private func end() {
         browser?.cancel()
         browser = nil
+        waiting?.cancel()
+        waiting = nil
+        doubting?.cancel()
+        doubting = nil
         asking = [:]
         shown = [:]
     }
@@ -105,6 +159,8 @@ public final class Finder {
         end()
         settling?.cancel()
         settling = nil
+        patience = Self.looksAnew
+        late = false
         guard !kept.isEmpty else { return }
         kept = [:]
         changed?()
@@ -120,6 +176,7 @@ public final class Finder {
             if now[name]?.id == nil { now[name] = (domain, id) }
         }
         shown = now
+        if !now.isEmpty { told(refused: false) }
         asking = asking.filter { now[$0.key] != nil }
         for (name, one) in now {
             ask(name)
@@ -155,6 +212,7 @@ public final class Finder {
     private func keep(_ sighting: Sighting) {
         guard kept[sighting.name] != sighting else { return }
         kept[sighting.name] = sighting
+        late = false
         changed?()
     }
 }

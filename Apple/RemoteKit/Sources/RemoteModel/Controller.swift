@@ -95,6 +95,8 @@ public final class Controller: ObservableObject, SessionListener {
     public var helpers: [Sighting] { surroundings.finder.seen }
     /// True while the device does not let the app look at the home network.
     public var networkRefused: Bool { surroundings.finder.refused }
+    /// True once the app has looked for helpers for a while and seen none.
+    public var noneFound: Bool { surroundings.finder.late && helpers.isEmpty }
     /// True while that is why there is no connection. Only the device's own Settings mends it.
     public var linkRefused: Bool { networkRefused && !link.isConnected && hasHelper }
     /// How the connection stands, in words for one line of the screen.
@@ -253,8 +255,9 @@ public final class Controller: ObservableObject, SessionListener {
     public func shown() {
         guard !running else {
             // It was on show all the while and only not in hand, as when the system asks whether it may use the home
-            // network. A look may be refused before that is answered, and is not left to go on by itself after a yes.
-            if surroundings.finder.refused { surroundings.finder.again() }
+            // network. A look begun before that is answered may be refused, and is not left to go on by itself after a yes. One
+            // that has shown nothing is begun anew as well: the person may just have put the device on the right network.
+            if surroundings.finder.refused || surroundings.finder.seen.isEmpty { surroundings.finder.again() }
             return
         }
         running = true

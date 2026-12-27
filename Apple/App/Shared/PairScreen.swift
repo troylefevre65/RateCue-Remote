@@ -26,7 +26,12 @@ struct PairScreen: View {
 
     init(controller: Controller, opened link: String? = nil) {
         self.link = link
-        _flow = StateObject(wrappedValue: PairingFlow(controller, name: UIDevice.current.name))
+        #if os(iOS)
+        let scans = true
+        #else
+        let scans = false
+        #endif
+        _flow = StateObject(wrappedValue: PairingFlow(controller, name: UIDevice.current.name, scans: scans))
     }
 
     var body: some View {

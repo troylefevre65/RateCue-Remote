@@ -10,6 +10,7 @@ final class HandDevice {
     final class Finding: HelperFinding {
         var seen: [Sighting] = []
         var refused = false
+        var late = false
         var changed: (() -> Void)?
         private(set) var looking = false
         private(set) var looksAnew = 0
@@ -140,8 +141,21 @@ final class HandDevice {
         #expect(controller.link.isConnected)
     }
 
+    /// The person may have left it for a moment to put the device on the right network.
+    @Test func aLookThatShowsNothingBeginsAnewWhenTheAppIsInHandAgain() {
+        let remote = HandRemote(HandDevice(paired: false))
+        remote.controller.shown()
+        #expect(remote.device.finding.looksAnew == 0)
+        remote.controller.shown()
+        #expect(remote.device.finding.looksAnew == 1)
+        remote.device.finding.show(Sighting(name: "A Mac", host: "192.168.1.20", port: 47_826, id: nil))
+        remote.controller.shown()
+        #expect(remote.device.finding.looksAnew == 1)
+    }
+
     @Test func aLookThatTheSystemRefusedBeginsAnewWhenTheAppIsInHandAgain() {
         remote.connect()
+        device.finding.show(Sighting(name: "A Mac", host: "192.168.1.20", port: 47_826, id: nil))
         controller.shown()
         #expect(device.finding.looksAnew == 0)
         // The system asks whether the app may use the home network, and refuses what is begun before the answer.

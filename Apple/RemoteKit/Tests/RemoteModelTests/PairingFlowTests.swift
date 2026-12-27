@@ -15,7 +15,7 @@ import Testing
 
     init() {
         remote = HandRemote(HandDevice(paired: false))
-        flow = PairingFlow(remote.controller, name: "A Device")
+        flow = PairingFlow(remote.controller, name: "A Device", scans: true)
     }
 
     private func link(_ host: String = "192.168.1.20") -> String {
@@ -225,8 +225,12 @@ import Testing
             #expect(flow.said == "The code has six digits.")
         }
         type("123456", to: nil)
-        #expect(flow.said == "Choose a helper, or give its address.")
+        #expect(flow.said == "The app has not found a helper yet. This device has to be on the same network as the Mac, and not on a guest network. If it is, scan the QR code, which says where the helper is.")
         #expect(flow.stage == .choosing)
+        #expect(lines.isEmpty)
+        let television = PairingFlow(controller, name: "A Device", scans: false)
+        television.pair(code: "123456")
+        #expect(television.said == "The app has not found a helper yet. This device has to be on the same network as the Mac, and not on a guest network. If it is, give the helper's address by hand.")
         #expect(lines.isEmpty)
     }
 
@@ -238,6 +242,8 @@ import Testing
 
     @Test func whyThereAreNoHelpersIsSaidInTheirPlace() {
         #expect(flow.noHelpers == "Looking for helpers on this network\u{2026}")
+        device.finding.late = true
+        #expect(flow.noHelpers == "Still looking for helpers. This device has to be on the same network as the Mac, and not on a guest network.")
         device.finding.refused = true
         #expect(flow.noHelpers.hasPrefix("This device does not let the app use the local network."))
     }
@@ -280,7 +286,7 @@ import Testing
     @Test func aHelperThatCannotBeReachedIsSaidToBe() {
         type("123456", to: found)
         line.hear(.closed(nil))
-        #expect(flow.said == "The helper cannot be reached.")
+        #expect(flow.said == "The helper cannot be reached. This device has to be on the same network as the Mac, and not on a guest network.")
         type("123456", to: found)
         line.hear(.closed("What answered does not speak this app's protocol."))
         #expect(flow.said == "What answered does not speak this app's protocol.")
@@ -366,7 +372,7 @@ import Testing
         accept()
         #expect(line.last["name"] == "The Kitchen")
         #expect(controller.pairing?.handsetName == "The Kitchen")
-        #expect(PairingFlow(controller, name: "A Device").name == "The Kitchen", "Pairing again begins with the name it had.")
+        #expect(PairingFlow(controller, name: "A Device", scans: true).name == "The Kitchen", "Pairing again begins with the name it had.")
     }
 
     @Test func withNoNameGivenTheMacsListHasTheDevicesOwn() {
@@ -379,6 +385,6 @@ import Testing
     }
 
     @Test func aDeviceWithALongNameBeginsWithAsMuchOfItAsTheMacKeeps() {
-        #expect(PairingFlow(controller, name: String(repeating: "long ", count: 40)).name.count == 60)
+        #expect(PairingFlow(controller, name: String(repeating: "long ", count: 40), scans: true).name.count == 60)
     }
 }
