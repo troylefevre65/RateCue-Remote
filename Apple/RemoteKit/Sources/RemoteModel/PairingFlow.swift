@@ -178,14 +178,17 @@ public final class PairingFlow: ObservableObject {
             let line = controller.pairingLine(to: place.at)
             return controller.pair(over: line, proof, name: called, connected: { [weak self] in self?.goOn(withOnly: nth) }) { [weak self] result in
                 guard let self else { return }
+                let shown = (line as? any CertificateShowing)?.shown
                 switch result {
                 case let .paired(token, helper, handset):
-                    paired(place, shown: (line as? any CertificateShowing)?.shown) {
+                    paired(place, shown: shown) {
                         Pairing(helper: helper, certificate: $0, host: place.at.host, port: place.at.port, token: token, handsetName: called, handsetID: handset)
                     }
                 // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
                 case let .refused(code, message): fail(code == Errors.unauthorized ? "\(message) \(Self.hint(place.at.certificate))" : message)
                 case let .lost(why): fail(why ?? HelperLine.cannotBeReached)
+                // It has shown the certificate that is meant. So it is the one, however it ended, and no digit is mistyped.
+                case let .failed(why) where shown != nil: fail(why ?? HelperLine.cannotBeReached)
                 case let .failed(why):
                     let why = why ?? HelperLine.cannotBeReached
                     if why == HelperLine.notThePairedHelper { another = true } else if let found = place.found { away.append(found.name) }

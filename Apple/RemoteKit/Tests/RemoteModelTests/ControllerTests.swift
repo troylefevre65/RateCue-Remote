@@ -39,7 +39,7 @@ final class HandDevice {
     private final class Showing: Line, CertificateShowing {
         let line = HandLine()
         private let shows: () -> Fingerprint?
-        var shown: Fingerprint? { shows() }
+        var shown: Fingerprint? { line.hasSeenTheHelper ? shows() : nil }
 
         init(_ shows: @escaping () -> Fingerprint?) { self.shows = shows }
 

@@ -302,6 +302,29 @@ import Testing
         #expect(flow.said == "The helper cannot be reached.", "It was, so this device is on its network.")
     }
 
+    /// The one that is meant has shown its certificate by then, so nothing is said of a mistyped digit or of the others.
+    @Test func theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+        let made = lines(to: others(1) + [found] + others(1))
+        made[0].hear(.closed(HelperLine.notThePairedHelper))
+        made[1].hasSeenTheHelper = true
+        made[1].hear(.closed(HelperLine.refusedTheConnection))
+        #expect(flow.stage == .choosing)
+        #expect(flow.said == "The helper refused the connection.")
+        #expect(made[2].closed > 0)
+        #expect(made.allSatisfy { $0.sent.isEmpty })
+    }
+
+    /// The others are let go of as it is made, and tell nothing any more.
+    @Test func aConnectionThatBreaksAsItIsMadeIsTheEnd() {
+        let made = lines(to: [found] + others(2))
+        made[0].takes = false
+        made[0].hear(.opened)
+        #expect(flow.stage == .choosing)
+        #expect(flow.said == "The helper cannot be reached.")
+        #expect(made.allSatisfy { $0.closed > 0 })
+        #expect(controller.pairing == nil)
+    }
+
     /// All that a helper up to 0.3.16 shows.
     @Test func sixDigitsPairOnceTheTwoNumbersAreTheSame() {
         type(" 123 456 ", to: found)

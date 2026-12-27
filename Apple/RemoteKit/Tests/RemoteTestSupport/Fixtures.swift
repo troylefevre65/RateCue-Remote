@@ -89,12 +89,16 @@ public final class HandLine: Line {
     public private(set) var closed = 0
     public private(set) var sent: [String] = []
     public var takes = true
+    /// Whether the helper's certificate was seen over it, as it is in making the connection. A test says so of one that is ended
+    /// after that and before it is made.
+    public var hasSeenTheHelper = false
     private var heard: ((LineEvent) -> Void)?
 
     public init() {}
 
     public func open(_ heard: @escaping (LineEvent) -> Void) {
         opened += 1
+        hasSeenTheHelper = false
         self.heard = heard
     }
 
@@ -106,7 +110,10 @@ public final class HandLine: Line {
 
     public func close() { closed += 1 }
 
-    public func hear(_ event: LineEvent) { heard?(event) }
+    public func hear(_ event: LineEvent) {
+        if case .opened = event { hasSeenTheHelper = true }
+        heard?(event)
+    }
     public func hear(_ fields: JSONObject) { heard?(.text(JSON.object(fields).written)) }
 
     /// What the last message sent has in it.
