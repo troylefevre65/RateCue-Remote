@@ -89,7 +89,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -104,7 +104,8 @@ Commands, one a line:
                     Music, as one that opens it and finds no explicit song of Apple Music, as one
                     that finds them and has covers in Up Next for the albums it has looked up alone,
                     as one with a cover for every line there that does not say what Music turns a
-                    track to, or as one with everything. The last fifteen say which commit they were
+                    track to, as one that says that and not whether the device has the track's
+                    format, or as one with everything. The last sixteen say which commit they were
                     built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
@@ -132,6 +133,11 @@ Commands, one a line:
   loghelper on|off  RateCue's log helper
   switcher on|off   another program that switches the device's rate
   switching on|off  whether RateCue itself switches the device
+  device stays|follows  whether the device stays at the format it has, whatever RateCue sets it to,
+                    as one does that does not offer a track's rate
+  room on|off       whether RateCue sets the device to 24 bits for a track whose level Music changes
+  match said|unsaid whether RateCue says if the device has the track's format, which it does not up
+                    to its 0.11.0
   slider on|off     whether a volume other than 100 may be asked for
   lag MILLISECONDS  how long after a command the changed state is sent
   state             say what the made-up Mac is doing
@@ -440,13 +446,24 @@ private class Console(
                     }
                     helper.change { report = said }
                 }
-                "loghelper", "switcher", "switching", "slider" -> {
+                "device" -> when (argument) {
+                    "stays" -> helper.change { settle(); deviceStays = true }
+                    "follows" -> helper.change { deviceStays = false }
+                    else -> return say("device takes stays or follows.")
+                }
+                "match" -> when (argument) {
+                    "said" -> helper.change { saysMatch = true }
+                    "unsaid" -> helper.change { saysMatch = false }
+                    else -> return say("match takes said or unsaid.")
+                }
+                "loghelper", "switcher", "switching", "room", "slider" -> {
                     val on = flag(argument) ?: return say("${words[0].lowercase()} takes on or off.")
                     helper.change {
                         when (words[0].lowercase()) {
                             "loghelper" -> logHelperRunning = on
                             "switcher" -> otherRateSwitcher = on
                             "switching" -> switchesDevice = on
+                            "room" -> makesRoom = on
                             else -> sliderAllowed = on
                         }
                     }
@@ -534,6 +551,7 @@ private class Console(
         }
         line.append(" | ")
         line.append(if (format?.word("available") == "true") "${format.word("text") ?: "no format"} (${format.word("certainty")})" else "RateCue is not running")
+        part("device")?.word("match")?.let { line.append(", the device $it") }
         part("next")?.let { line.append(" | next ${it.word("stage")}") }
         (state["notices"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { notices -> line.append(" | notices: ${notices.joinToString { (it as JsonPrimitive).content }}") }
         return line.toString()
