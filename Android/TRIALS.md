@@ -697,14 +697,22 @@ The signed file built at `5273251`, which has it and calls itself 0.2.8, build 1
 - **At first the level was cut off,** with the largest letters on both phones, and with the usual ones on the small tablet on its side, beside the library. It goes onto a second line there now, and was read on all three with the usual and with the largest letters, upright and on the side.
 - **On the smallest phone there is no room for the picture** while the words after a tap and the notice are both on show. It is back once either is put away.
 
-The mark had the colour of its words at first, which is nearer to orange than to red in the dark look. Since 22:01, `40e8753`, it has the red that RateCue is to have, and it was looked at again on all three. **Not seen:** a level from a real RateCue, since none that gives it is released, nor what a screen reader says of one.
+The mark had the colour of its words at first, which is nearer to orange than to red in the dark look. Since 22:01, `40e8753`, it has the red that RateCue is to have, and it was looked at again on all three.
+
+**By TalkBack,** with Android 15 at 22:14 and the released App 0.2.8, the format is read with how sure it is, and then "Music turns this track down to 58% to even out its loudness. With Sound Check off, it does this with stations only.", before the next track's format and the device's. At 129 it says "up", and at 100 nothing of it. A double tap brought the same words onto the screen. **Not seen:** a level from a real RateCue, since none that gives it is released.
 
 **The covers of Up Next, by the names the helper is going to give,** from 21:48 to 22:01, at the stand-in, which names them so since the same commit:
 
 - **Of sixty tracks of the library, each from another album, every line in sight had its cover within three seconds** of the tap that opens the list, on the phone with Android 7.0 and on the small tablet. The stand-in had looked for fifty albums in one question.
 - **Of the same sixty as Apple Music's, twelve were looked for one by one** as the tablet's list was moved down to its end. The next seven were put off for 55 seconds, and their places stayed plain. The app asked again as those were over, with nothing touched, and they came.
 
-**Not seen:** a cover by either name from a real helper.
+**Not seen then:** a cover by either name from a real helper. One was seen on the owner's phone at 22:19, as below.
+
+The signed file built at `a4bff10`, which has all of this and calls itself 0.2.8, build 12, passed the 19 checks of the second script, with a turned screen, on the same two phones and the small tablet, all three at once, from 22:03 to 22:06. It went over the files tried before it, and each kept its pairing.
+
+**App 0.2.8 is released,** since 22:08 that evening, at the owner's word, from `main` at `fbcc346`, with the code of that file. It went onto the owner's tablet at 22:09:02 and onto the owner's phone at 22:09:22, at the owner's word, over the released 0.2.7, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the one before on the same three emulated devices, all at once, and passed the 19 checks from 22:09 to 22:12. The owner opened the app on the phone two minutes after the update. It was connected by the pairing it had, with the track, its cover, the format and the line of Up Next.
+
+**A cover in Up Next from the real helper, on the owner's phone,** at 22:19 that evening, at the owner's word, with helper 0.3.14 on the Hi-Fi Mac since 22:06. A station played, and behind a station's track Music lines up one. One tap from the PC opened the list. The picture of the screen taken one to two seconds later had that one line, with the cover of its album beside the title, the artist, the album and the length. The position and the format went on under it. The track that played had begun while the phone was asleep, so the line was new to the app, and most likely that tap had its cover asked for. The phone went to sleep by itself a minute later, and nothing else was touched. **Not seen:** a longer list there, as an album or a playlist has it, with covers that come one after the other and one that is put off. Nor a line of the library.
 
 ## The tests
 

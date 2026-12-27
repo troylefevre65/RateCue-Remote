@@ -24,7 +24,7 @@ The request `upNext` was added on Dec 25, 2026, at the owner's asking, with `mus
 
 The request `openMusic` was added on Dec 26, 2026, at the owner's asking, with `music.canOpen` in the state. The helper's tests run it against stand-ins for macOS and for Music. The helper's own code for opening Music was run that day at the Hi-Fi Mac, by a small program. That evening a helper opened the real Music for `remotectl`, at the development Mac. Helper 0.3.13 is the first released one that does. [Opening Music](#opening-music) has the rest.
 
-The marks `explicit` and `clean`, as `edition` on a song and on an album of the catalog, and `originals` in the reply to a `search`, were added on Dec 26, 2026, when Apple's public search was found to leave out whatever Apple marks explicit. The helper's tests run them against a stand-in for Apple's service that does the same. A build of the helper on the development Mac was also run against the service itself. No handset had asked by then. [Explicit songs and clean ones](#explicit-songs-and-clean-ones) has them.
+The marks `explicit` and `clean`, as `edition` on a song and on an album of the catalog, and `originals` in the reply to a `search`, were added on Dec 26, 2026, when Apple's public search was found to leave out whatever Apple marks explicit. The helper's tests run them against a stand-in for Apple's service that does the same. A build of the helper on the development Mac was also run against the service itself. No handset had asked by then. Helper 0.3.14 is the first released one that has them. [Explicit songs and clean ones](#explicit-songs-and-clean-ones) has them.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
@@ -309,7 +309,7 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **No picture is made larger than it is.** Some covers are smaller at Apple than what is asked for, and come so.
 - **What one weighs,** from the covers of thirteen well-known albums that day: 24 to 246 KB at 600 pixels with 110 in the middle, and 67 to 735 KB at 1200 with 344 in the middle. In base64 it is a third more, in one message. Of a hundred covers asked for at 1200 pixels at the Hi-Fi Mac that evening, the messages had 82 KB to 1.15 MB, with 489 KB in the middle. Three were over the 1 MiB at which Apple's `URLSession` ends a connection unless it is told to take more. Its Network.framework took them all.
 
-**The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog. The lines of [Up Next](#up-next) have theirs so as well, [each of them](#the-covers-of-up-next) in a helper that is not released yet.
+**The lines of a list have their covers by a name,** since Dec 24, 2026, for what is of Apple Music's catalog. The lines of [Up Next](#up-next) have theirs so as well, [each of them](#the-covers-of-up-next) since helper 0.3.14.
 
 ```json
 {"kind": "album", "title": "Time Out", "artist": "The Dave Brubeck Quartet", "trackCount": 7,
@@ -481,7 +481,7 @@ What Music has lined up after the track that plays, the next one first. It is Mu
 
 #### The covers of Up Next
 
-The owner asked on Dec 26, 2026 for a cover on every line, and said yes the same evening to what goes to Apple for them: the artist and the album of a track of Apple Music, and for a track of the library its album's number in Apple's store. This is how the helper has them, in no release yet.
+The owner asked on Dec 26, 2026 for a cover on every line, and said yes the same evening to what goes to Apple for them: the artist and the album of a track of Apple Music, and for a track of the library its album's number in Apple's store. This is how the helper has them, since 0.3.14.
 
 - **Music's list has no cover and no number of Apple's for a line.** It has the title, the artist and the album, and a count of its own for each line.
 - **A line of Apple Music is named by its words:** `words-` and sixteen digits, 0 to 9 and a to f, made of the artist and the album. They cannot be read back out of it. The same album has the same name after the helper was started again, so that a handset may keep a cover under it. A line with no artist or no album has no name.
