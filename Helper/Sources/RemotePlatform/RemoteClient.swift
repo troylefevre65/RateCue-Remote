@@ -26,7 +26,10 @@ public final class RemoteClient {
     public enum Trust {
         /// The one with this SHA-256, recorded at pairing. Any other ends the connection.
         case pinned(String)
-        /// Any, for a pairing by typed code. The person then compares the check number, and
+        /// The one that the twelve typed digits name. Any other ends the connection before anything
+        /// is sent, and `seenCertificate` says which it was.
+        case named(TypedCode)
+        /// Any, for a pairing by six typed digits. The person then compares the check number, and
         /// `seenCertificate` is what gets recorded.
         case anyToBeCompared
     }
@@ -147,6 +150,7 @@ public final class RemoteClient {
             }
             switch trust {
             case let .pinned(expected): complete(Fingerprint.same(presented, expected))
+            case let .named(typed): complete(typed.fits(presented))
             case .anyToBeCompared: complete(true)
             }
         }, queue)

@@ -369,7 +369,9 @@ enum RemoteCtl {
         let name = try option("--name", in: &arguments) ?? "remotectl on \(Host.current().localizedName ?? "a Mac")"
         let host = try option("--host", in: &arguments)
         let port = try option("--port", in: &arguments).flatMap(UInt16.init)
-        guard let offered = arguments.first else { throw Problem("pair needs the link or the six-digit code.") }
+        guard !arguments.isEmpty else { throw Problem("pair needs the link or the digits that the helper's Mac shows.") }
+        // The digits may come with the spaces they are shown with, and so as several arguments.
+        let offered = arguments.joined(separator: " ")
 
         if let link = PairingLink(text: offered) {
             // The link names the helper's certificate, so no other is accepted.
@@ -382,7 +384,7 @@ enum RemoteCtl {
             return
         }
 
-        guard PairingWindow.isCode(offered) else { throw Problem("That is neither a pairing link nor a six-digit code.") }
+        guard let typed = TypedCode(typed: offered) else { throw Problem("That is neither a pairing link nor the twelve digits of a pairing.") }
         let address: (host: String, port: UInt16)
         if let host, let port {
             address = (host, port)
@@ -394,13 +396,23 @@ enum RemoteCtl {
             guard let resolved = HelperBrowser.resolve(helper) else { throw Problem("The helper \"\(helper.name)\" could not be reached.") }
             address = resolved
         }
-        let client = RemoteClient(host: address.host, port: address.port, trust: .anyToBeCompared)
+        let client = RemoteClient(host: address.host, port: address.port, trust: typed.namesTheHelper ? .named(typed) : .anyToBeCompared)
         defer { client.close() }
-        let reply = try client.request(["type": "pair", "code": offered, "name": name], timeout: 10)
+        let reply: [String: Any]
+        do {
+            reply = try client.request(["type": "pair", "code": typed.code, "name": name], timeout: 10)
+        } catch RemoteClient.Failure.closed {
+            guard typed.namesTheHelper, let seen = client.seenCertificate, !typed.fits(seen) else { throw RemoteClient.Failure.closed }
+            throw Problem("A digit is mistyped, or what answered is not the Mac that shows these digits. Nothing was sent to it.")
+        }
         guard let token = reply["token"] as? String, let certificate = client.seenCertificate else {
             throw Problem("The helper sent no token.")
         }
         try ClientPairing(helper: reply["helper"] as? String ?? "", certificate: certificate, token: token, host: address.host, port: Int(address.port)).write()
+        if typed.namesTheHelper {
+            print("Paired with \"\(reply["helper"] ?? address.host)\" by the typed digits. Its certificate was checked against them.")
+            return
+        }
         print("Paired with \"\(reply["helper"] ?? address.host)\" by the typed code.")
         print("Check number: \(Fingerprint.checkNumber(forCertificate: certificate))")
         print("It must be the number the helper's Mac shows. If it is not, something stands between: run remotectl unpair, and remove this client at the Mac.")

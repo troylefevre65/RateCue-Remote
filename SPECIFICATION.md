@@ -130,7 +130,7 @@ The helper can start and stop music in someone's home and sends what they type t
 - **Home network only.** The helper listens on the local network. It never opens a port on a router or registers with a service. It serves this Mac and private addresses only, and closes a connection from any other address before reading from it, which is what a connection routed in from outside would have.
 - **Nothing without pairing.** Until a handset has paired, the only thing the helper will do for it is pair. A helper that has no pairing and encryption yet listens to its own Mac only.
 - **Pairing starts at the Mac.** A handset cannot begin it. The person at the Mac asks the helper to pair, and the helper shows a code for two minutes. The code works once.
-- **Every connection is encrypted and the helper is identified.** At pairing the handset records the helper's certificate, and afterwards it talks to no other.
+- **Every connection is encrypted and the helper is identified.** At pairing the handset records the helper's certificate, and afterwards it talks to no other. The QR code names that certificate, and so do the digits that are typed without a camera, so already at pairing nothing is sent to a program that answers in the helper's place. The digits are others each time.
 - **Each handset has its own key, and it can be taken away.** The Mac lists the paired handsets, 16 at most, and can remove any one. A removed handset is told so, its connections are closed, and its key is refused from then on. The helper keeps no handset's key, only the SHA-256 of each, so a reader of its files cannot act as a handset.
 - **The helper's own certificate and key are in files only its account can read,** and not in the keychain. A keychain asks the person at the Mac before a changed program may use a key, and the Hi-Fi Mac has nobody at it. So the helper's key is as safe as the account that runs it, and no safer.
 - **A handset can do only what the protocol offers.** It cannot run a command, read a file, change a setting of the Mac, of Music's library or of RateCue, or reach anything on the Mac but the helper. In the library it can change two things: the star of the track that plays, and that track added to one of the listener's playlists.
@@ -161,7 +161,7 @@ Proposed targets, on the Hi-Fi Mac with the handset on the same Wi-Fi network. E
 | The star | Music has the mark, or has lost it, for the track the handset showed when it was tapped, and for no other. At the development Mac it took under a second, once each way, on Dec 24, 2026. To be established on the Hi-Fi Mac: within what time. |
 | RateCue | With the helper running, RateCue's own acceptance criteria hold as they do without it. |
 | The helper at rest | Less than 1% of one CPU core and less than 30 MB of memory, as Activity Monitor counts it, with a handset connected and Music stopped. |
-| Pairing and access | Without a paired key, no request is answered but a pairing started at the Mac. Five wrong codes end the pairing. |
+| Pairing and access | Without a paired key, no request is answered but a pairing started at the Mac. Five wrong codes end the pairing. A handset that is given the digits of one helper sends nothing to another. |
 | A handset left alone | After the helper, Music or the network has been away and come back, the handset is connected again within 10 s without being touched. |
 
 The first release is reported with the Music version, the macOS version and the handset it was tried on, and with what was not tried.

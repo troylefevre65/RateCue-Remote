@@ -2,7 +2,7 @@
 
 The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPhone, iPad and Apple TV have the same rules in Swift, in `Apple/RemoteKit`. Each rule here is written as examples: what goes in, and what has to come out. The tests of both read these files, so a rule that is changed in one and not in the other fails a test.
 
-`fixtures`, beside this folder, has the messages between the helper and an app. These are about what an app does with them. The helper's tests do not read them.
+`fixtures`, beside this folder, has the messages between the helper and an app. These are about what an app does with them. The helper's tests read one of them, `typed-code.json`, since the helper shows what an app is to know it by.
 
 | File | What it is about |
 | --- | --- |
@@ -13,6 +13,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `arrangement.json` | How the library and Now Playing share a window |
 | `backdrop.json` | The colour behind Now Playing |
 | `home-network.json` | Which addresses an app goes to |
+| `typed-code.json` | The digits a person types to pair, and which helper they name |
 | `seek-watch.json` | What the bar shows after the position was let go, until the helper's state has it |
 | `state-watch.json` | How long a track stays on show when a look at Music has failed |
 | `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |

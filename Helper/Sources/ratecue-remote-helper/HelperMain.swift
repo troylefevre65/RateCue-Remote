@@ -262,7 +262,9 @@ enum HelperMain {
             try awaitPairing(client)
             return
         }
-        let code = opened["code"] as? String ?? "?"
+        guard let typed = (opened["digits"] as? String ?? opened["code"] as? String).flatMap(TypedCode.init(typed:)) else {
+            throw Problem("The helper gave no code for the pairing.")
+        }
         let check = opened["check"] as? String ?? "?"
         let link = opened["link"] as? String
         let picture = link.flatMap(QRCode.terminal)
@@ -271,7 +273,7 @@ enum HelperMain {
             print(picture)
             print("\nThe same as text, for remotectl pair on another Mac:\n\(link)\n")
         }
-        for line in PairingWords.after(code: code, check: check) { print(line) }
+        for line in PairingWords.after(typed: typed, check: check) { print(line) }
         print()
         try awaitPairing(client)
     }
@@ -336,7 +338,7 @@ enum HelperMain {
                 + (RemoteServer.helperCommit.map { ", built from \($0)." } ?? ".")
         )
         print("Its certificate's SHA-256: \(file.certificate)")
-        print("Check number for a pairing by typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
+        print("Check number that an older app shows after a typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
         print("Remotes paired: \(HandsetFile.read().handsets.count)")
     }
 

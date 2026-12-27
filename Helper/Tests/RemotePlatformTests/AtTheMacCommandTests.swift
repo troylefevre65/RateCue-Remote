@@ -114,9 +114,10 @@ import RemoteTestSupport
         let pairing = try #require(opened["pairing"] as? [String: Any])
         let code = try #require(pairing["code"] as? String)
         #expect(PairingWindow.isCode(code))
+        #expect(pairing["digits"] as? String == TypedCode(code: code, certificate: Rig.identity.fingerprint).digits)
         #expect(pairing["check"] as? String == Fingerprint.checkNumber(forCertificate: Rig.identity.fingerprint))
         #expect(pairing["seconds"] as? Int == Int(PairingWindow.lifetime))
-        #expect(Set(pairing.keys).subtracting(["link"]) == ["code", "check", "seconds"])
+        #expect(Set(pairing.keys).subtracting(["link"]) == ["digits", "code", "check", "seconds"])
         // There is a link when this Mac has an address on a home network, and it is one a handset reads.
         if let link = pairing["link"] as? String {
             #expect(PairingLink(text: link)?.certificate == Rig.identity.fingerprint)

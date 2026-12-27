@@ -15,10 +15,14 @@ public enum Fingerprint {
         text.count == 64 && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }
 
-    /// The six digits two screens show for a person to compare, when a handset paired by typed code
-    /// and so could not check the helper's certificate by itself.
-    public static func checkNumber(forCertificate fingerprint: String) -> String {
-        let value = fingerprint.prefix(8).unicodeScalars.reduce(UInt32(0)) { ($0 << 4) | UInt32(Int(String($1), radix: 16) ?? 0) }
+    /// The six digits two screens show for a person to compare, when an app paired by the first six
+    /// of the typed digits alone, and so could not know the helper by itself. It is the same for
+    /// every pairing. An app that takes all twelve asks for no such comparison: `TypedCode`.
+    public static func checkNumber(forCertificate fingerprint: String) -> String { sixDigits(of: fingerprint) }
+
+    /// Six decimal digits from the first eight of `hexadecimal`.
+    static func sixDigits(of hexadecimal: String) -> String {
+        let value = hexadecimal.prefix(8).unicodeScalars.reduce(UInt32(0)) { ($0 << 4) | UInt32(Int(String($1), radix: 16) ?? 0) }
         return String(format: "%06d", value % 1_000_000)
     }
 
@@ -99,6 +103,55 @@ public struct PairingLink: Equatable, Sendable {
               let secret = value("secret"), PairingWindow.isSecret(secret) else { return nil }
         self.init(host: host, port: port, certificate: certificate, secret: secret)
     }
+}
+
+/// What a person types where no camera reads the QR code: the twelve digits the Mac shows.
+///
+/// The first six are the pairing's code, and are what the helper is sent. The last six say which
+/// certificate the helper has, so that an app sends nothing to another that answers in its place.
+/// They are worked out from the certificate and the code together. The code is new for each pairing
+/// and is on the Mac's screen alone, so nobody can have a certificate ready that fits: whoever tries
+/// has one chance in a million each time somebody types.
+public struct TypedCode: Equatable, Sendable {
+    /// The first six digits.
+    public let code: String
+    /// The last six. Nil where only six were typed, which is all that a helper up to 0.3.16 shows.
+    let proof: String?
+
+    /// What the helper with this certificate shows for the pairing with this code.
+    public init(code: String, certificate fingerprint: String) {
+        self.code = code
+        proof = Self.proof(code, fingerprint)
+    }
+
+    /// What a person typed, with the spaces it is shown with or without them. Nil for anything but
+    /// twelve digits or six.
+    public init?(typed text: String) {
+        let digits = text.filter { !$0.isWhitespace }
+        code = String(digits.prefix(6))
+        let rest = String(digits.dropFirst(6))
+        proof = rest.isEmpty ? nil : rest
+        guard PairingWindow.isCode(code), rest.isEmpty || PairingWindow.isCode(rest) else { return nil }
+    }
+
+    private static func proof(_ code: String, _ fingerprint: String) -> String { Fingerprint.sixDigits(of: Fingerprint.sha256(fingerprint + code)) }
+
+    /// All of them, without a space.
+    public var digits: String { code + (proof ?? "") }
+
+    /// In groups of three, as a person reads them out.
+    public var spaced: String {
+        let digits = Array(digits)
+        return stride(from: 0, to: digits.count, by: 3).map { String(digits[$0..<min($0 + 3, digits.count)]) }.joined(separator: " ")
+    }
+
+    /// True where the digits say which certificate the helper has. Without that a person has to
+    /// compare the check number once the pairing is made.
+    public var namesTheHelper: Bool { proof != nil }
+
+    /// Whether the helper with this certificate is the one that shows these digits. Never true for
+    /// six digits, which name none.
+    public func fits(_ fingerprint: String) -> Bool { proof.map { Fingerprint.same($0, Self.proof(code, fingerprint)) } ?? false }
 }
 
 /// A pairing that the person at the Mac has opened. It is good for two minutes, for one handset,
