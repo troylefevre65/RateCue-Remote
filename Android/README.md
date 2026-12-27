@@ -420,7 +420,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - The star, set for a track of Apple Music.
 - The helper found again by itself, after the connection was lost for five seconds, and in less than five seconds after the phone was woken from sleep.
 
-**On the owner's tablet,** with Android 16, against the same helper: paired by the QR code at 16:06 on Dec 26, 2026, with App 0.2.4, and connected by that pairing with each app since, 0.2.7 at 19:02 the newest. Now Playing was looked at three times within the first hour, with the tablet upright: the track with its own cover, the position, the format, the line of Up Next, and the star with Add to playlist in the transport's place. The arrow led out of Settings there at 19:01, by the owner's tap.
+**On the owner's tablet,** with Android 16, against the same helper: paired by the QR code at 16:06 on Dec 26, 2026, with App 0.2.4, and connected by that pairing with each app since, 0.2.7 at 19:02 the newest. Now Playing was looked at three times within the first hour, with the tablet upright: the track with its own cover, the position, the format, the line of Up Next, and the star with Add to playlist in the transport's place. The arrow led out of Settings there at 19:01, by the owner's tap. Woken at 19:57 after 75 seconds in the dark, the app was connected again within a second or two, at the right place in the track.
 
 **On both at once,** with App 0.2.7 at 19:02 that evening: two pictures of the screens, taken within a second of one another, had the same track at the same second, with its cover on both, the same format and the same line of Up Next.
 
