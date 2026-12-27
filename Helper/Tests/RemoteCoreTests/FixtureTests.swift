@@ -115,6 +115,8 @@ import Testing
             "searchSongsOfBothEditions": fields(Messages.reply(id: 50, [
                 "results": [plainSpoken(1, .explicit), plainSpoken(2, .clean), takeFive].map { ResultItem(track: $0).json }, "originals": true
             ])),
+            // The clean edition alone: the originals were not looked for, and may be in so many seconds.
+            "searchSongsBeforeTheOriginals": fields(Messages.reply(id: 52, ["results": [ResultItem(track: plainSpoken(2, .clean)).json], "retryAfter": 12])),
             "searchAlbums": fields(Messages.reply(id: 5, ["results": [
                 ResultItem(album: CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 7, artworkURL: cover)).json
             ], "originals": true])),

@@ -246,11 +246,16 @@ public final class HelperRuntime: RemoteBackend {
     static let searchesLeftToWhoeverTypes = 8
     private var songAnswers = RecentAnswers<Found<CatalogTrack>>()
     private var albumAnswers = RecentAnswers<Found<CatalogAlbumSummary>>()
-    /// What a search gave, and whether the originals the service leaves out were looked for.
+    /// What a search gave, and whether the originals the service leaves out were looked for. Where
+    /// they were not, `againAfter` has the seconds after which the same search may have them.
     private struct Found<Line: Sendable>: Sendable {
         var lines: [Line]
         var hasOriginals = false
+        var againAfter: Int?
     }
+    /// The seconds after which a search may be sent again whose originals did not come in time, or
+    /// were not waited for.
+    static let originalsAgainAfter = 3
     /// The lists of artists the originals are taken from. An artist's list is the same an hour on,
     /// and somebody who types on looks for the same artist.
     private var artistsSongs = RecentAnswers<ArtistsSongs>(capacity: 40, lifetime: 3_600)
@@ -333,6 +338,8 @@ public final class HelperRuntime: RemoteBackend {
     /// The number of the last search of the catalog each client sent. Under the generation's lock.
     private var lastSearches: [Int: Int] = [:]
     private var searchesCounted = 0
+    /// How many requests that came of a tap wait for their turn on the search queue. Under the same lock.
+    private var tapsWaiting = 0
     /// True while a play sequence holds the Music queue. Guarded by the same lock.
     private var sequenceRunning = false
     /// True while a track is being put next, which holds the Music queue for some seconds as well.
@@ -545,7 +552,7 @@ public final class HelperRuntime: RemoteBackend {
             let asked = newSearch(of: client)
             searchQueue.async { reply(self.searchCatalog(asked, id: id, text: text, kind: kind, limit: limit)) }
         case let .album(reference):
-            searchQueue.async {
+            tapped {
                 guard case let .catalog(albumID, _) = reference else { return }
                 switch self.album(albumID) {
                 case let .success(album):
@@ -562,7 +569,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
             }
         case let .artist(reference):
-            searchQueue.async {
+            tapped {
                 guard case let .catalogArtist(artistID) = reference else { return }
                 switch self.albums(ofArtist: artistID) {
                 case let .success(artist):
@@ -596,7 +603,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
             }
             if case let .catalog(albumID, _) = reference {
-                searchQueue.async {
+                tapped {
                     switch self.album(albumID) {
                     case let .success(album): putNext(album)
                     case let .failure(error): reply(Messages.failure(id: id, error))
@@ -1408,7 +1415,7 @@ public final class HelperRuntime: RemoteBackend {
             }
         }
         if case let .catalog(albumID, _) = reference {
-            searchQueue.async {
+            tapped {
                 switch self.album(albumID) {
                 case let .success(album): onMusic(album)
                 case let .failure(error): failed(error)
@@ -1441,6 +1448,27 @@ public final class HelperRuntime: RemoteBackend {
         generationLock.lock()
         defer { generationLock.unlock() }
         return lastSearches[search.client] == search.number
+    }
+
+    /// Has what somebody tapped its turn on the search queue: an album or an artist to open, or a
+    /// track of the catalog to play or to put next. Nobody who taps waits for the originals of a
+    /// search, their own or another's: what is still being asked for them is given up then.
+    private func tapped(_ work: @escaping @Sendable () -> Void) {
+        generationLock.lock()
+        tapsWaiting += 1
+        generationLock.unlock()
+        searchQueue.async {
+            self.generationLock.lock()
+            self.tapsWaiting -= 1
+            self.generationLock.unlock()
+            work()
+        }
+    }
+
+    private var somebodyTapped: Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return tapsWaiting > 0
     }
 
     private func currentGeneration() -> Int {
@@ -1769,9 +1797,9 @@ public final class HelperRuntime: RemoteBackend {
     private func searchCatalog(_ asked: AskedSearch, id: Int, text: String, kind: SearchKind, limit: Int) -> String {
         let key = "\(kind.rawValue)|\(limit)|\(text.lowercased())"
         let now = ProcessInfo.processInfo.systemUptime
-        func answer(_ items: [ResultItem], hasOriginals: Bool) -> String {
-            var fields: [String: Any] = ["results": lines(items)]
-            if hasOriginals { fields["originals"] = true }
+        func answer<Line>(_ found: Found<Line>, _ item: (Line) -> ResultItem) -> String {
+            var fields: [String: Any] = ["results": lines(found.lines.map(item))]
+            if found.hasOriginals { fields["originals"] = true } else if let wait = found.againAfter { fields["retryAfter"] = wait }
             return Messages.reply(id: id, fields)
         }
         do {
@@ -1783,7 +1811,7 @@ public final class HelperRuntime: RemoteBackend {
                     try self.songsWithOriginals($0, for: text, limit: limit, while: $1)
                 }
                 rememberCovers(ofTracks: found.lines)
-                return answer(found.lines.map(ResultItem.init(track:)), hasOriginals: found.hasOriginals)
+                return answer(found, ResultItem.init(track:))
             case .albums:
                 let found = try found(kept: \.albumAnswers, under: key, at: now, asked) {
                     try self.parts.catalog.albums(matching: text, limit: limit)
@@ -1791,7 +1819,7 @@ public final class HelperRuntime: RemoteBackend {
                     try self.albumsWithOriginals($0, for: text, limit: limit, while: $1)
                 }
                 rememberCovers(ofAlbums: found.lines)
-                return answer(found.lines.map(ResultItem.init(album:)), hasOriginals: found.hasOriginals)
+                return answer(found, ResultItem.init(album:))
             case .artists:
                 if let kept = artistAnswers.value(for: key, at: now) {
                     return Messages.reply(id: id, ["results": kept.map { ResultItem(artist: $0).json }])
@@ -1815,9 +1843,9 @@ public final class HelperRuntime: RemoteBackend {
 
     /// What a search found, from what was kept or from the service, with the originals put in. The
     /// search has its answer without them when their lists do not come in time, when too many
-    /// searches were made a moment ago, and when the client has typed on: a newer search waits then,
-    /// and what was being asked for this one is given up. They are looked for the next time the same
-    /// is searched for.
+    /// searches were made a moment ago, when somebody has tapped something, and when the client has
+    /// typed on: a newer search waits then, and what was being asked for this one is given up. They
+    /// are looked for the next time the same is searched for.
     private func found<Line>(
         kept: ReferenceWritableKeyPath<HelperRuntime, RecentAnswers<Found<Line>>>, under key: String, at now: Double, _ asked: AskedSearch,
         search: () throws -> [Line], withOriginals: ([Line], @escaping () -> Bool) throws -> Looked<Line>
@@ -1831,22 +1859,33 @@ public final class HelperRuntime: RemoteBackend {
             found = Found(lines: try search())
         }
         let until = min(Self.uptime + parts.originalsWithin, asked.at + parts.originalsUntil)
+        found.againAfter = nil
         do {
-            let looked = try withOriginals(found.lines) { self.isNewest(asked) && Self.uptime < until }
+            let looked = try withOriginals(found.lines) { self.isNewest(asked) && !self.somebodyTapped && Self.uptime < until }
             found.lines = looked.lines
             if let missed = looked.missed { throw missed }
             found.hasOriginals = true
             lastNoOriginals = ""
-        } catch where isNewest(asked) {
-            let why = (error as? RemoteError)?.code == .searchLimited ? "too many searches were made a moment ago" : "Apple's search service did not give an artist's list in time"
-            // Once for each reason in a row. The log holds no text that was searched for.
-            if why != lastNoOriginals { log("A search was answered without the originals that Apple's search leaves out: \(why).") }
-            lastNoOriginals = why
         } catch {
             // Whoever typed on does not look at this answer.
+            if isNewest(asked) { found.againAfter = noOriginals(because: error) }
         }
         self[keyPath: kept].keep(found, for: key, at: now)
         return found
+    }
+
+    /// Writes to the log why a search was answered without the originals, once for each reason in a
+    /// row, and gives the seconds after which it may be sent again for them. The log holds no text
+    /// that was searched for, and no word of a search that somebody's tap ended.
+    private func noOriginals(because error: any Error) -> Int {
+        if somebodyTapped { return Self.originalsAgainAfter }
+        let limited = (error as? RemoteError)?.code == .searchLimited
+        let why = limited ? "too many searches were made a moment ago" : "Apple's search service did not give an artist's list in time"
+        if why != lastNoOriginals { log("A search was answered without the originals that Apple's search leaves out: \(why).") }
+        lastNoOriginals = why
+        // Two questions are what it mostly takes: who the artist is, and the artist's list.
+        let wait = limited ? limiter.wait(for: 2, at: Self.uptime, leaving: Self.searchesLeftToWhoeverTypes) : nil
+        return wait ?? Self.originalsAgainAfter
     }
 
     /// Lets a question for the originals out, or says why not.
@@ -1926,17 +1965,27 @@ public final class HelperRuntime: RemoteBackend {
         let credited = Originals.credited(in: found)
         // The service is asked by the text, unless that is a song's title or names the one who is credited.
         if Originals.mayNameAnother(text, than: found), credited.map({ !Originals.names(text, $0) }) ?? true {
-            try admitForOriginals(while: wanted)
-            let named = Originals.named(in: text, of: try parts.catalog.artists(matching: text, limit: 10, while: wanted))
+            let named = Originals.named(in: text, of: try artists(by: text, while: wanted))
             if !named.isEmpty { return (remember(named), nil) }
         }
         guard let credited else { return ([], nil) }
         var artist = (here + before).first { Originals.isNamed($0.name, credited) }
         if artist == nil {
-            try admitForOriginals(while: wanted)
-            artist = try parts.catalog.artists(matching: credited, limit: 10, while: wanted).first { Originals.isNamed($0.name, credited) }
+            artist = try artists(by: credited, while: wanted).first { Originals.isNamed($0.name, credited) }
         }
         return (remember(artist.map { [$0] } ?? []), artist?.artistID)
+    }
+
+    /// The artists the service finds by a whole text, kept or asked for. It is the question of a
+    /// search for artists, and is kept as one: a search that is sent again for its originals does not
+    /// ask it twice.
+    private func artists(by text: String, while wanted: () -> Bool) throws -> [CatalogArtistSummary] {
+        let key = "\(SearchKind.artists.rawValue)|10|\(text.lowercased())"
+        if let kept = artistAnswers.value(for: key, at: Self.uptime) { return kept }
+        try admitForOriginals(while: wanted)
+        let found = try parts.catalog.artists(matching: text, limit: 10, while: wanted)
+        artistAnswers.keep(found, for: key, at: Self.uptime)
+        return found
     }
 
     private func remember(_ artists: [CatalogArtistSummary]) -> [CatalogArtistSummary] {

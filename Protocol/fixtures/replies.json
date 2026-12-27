@@ -886,6 +886,29 @@
       }
     ]
   },
+  "searchSongsBeforeTheOriginals" : {
+    "id" : 52,
+    "ok" : true,
+    "results" : [
+      {
+        "album" : "Plain Spoken",
+        "artist" : "The Tin Lanterns",
+        "artwork" : "cover-1002",
+        "discNumber" : 1,
+        "duration" : 214.5,
+        "edition" : "clean",
+        "item" : {
+          "albumId" : 1002,
+          "source" : "catalog",
+          "trackId" : 100102
+        },
+        "kind" : "song",
+        "title" : "Say It Plain",
+        "trackNumber" : 4
+      }
+    ],
+    "retryAfter" : 12
+  },
   "searchSongsOfBothEditions" : {
     "id" : 50,
     "ok" : true,

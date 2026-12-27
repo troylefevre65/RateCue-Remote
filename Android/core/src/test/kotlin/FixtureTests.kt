@@ -117,7 +117,7 @@ class FixtureTests {
                 "refusedPairing", "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
                 "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs",
-                "searchSongsOfBothEditions", "state", "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
+                "searchSongsBeforeTheOriginals", "searchSongsOfBothEditions", "state", "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
             ),
             replies.keys,
         )
@@ -178,6 +178,10 @@ class FixtureTests {
         assertEquals(listOf(Edition.Explicit, Edition.Clean, null), both.results?.map { it.edition })
         assertEquals(takeFive, both.results?.last())
         assertTrue(both.originals)
+        // The clean edition alone, from a search that did not come to look for the original.
+        val before = reply("searchSongsBeforeTheOriginals", replies)
+        assertEquals(listOf<Edition?>(Edition.Clean), before.results?.map { it.edition })
+        assertFalse(before.originals)
         assertTrue(reply("searchSongs", replies).originals)
         assertTrue(reply("searchAlbums", replies).originals)
         assertFalse(reply("searchLibrary", replies).originals)

@@ -137,11 +137,11 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
 @Suite struct OriginalsHelperTests {
     private static let noList = "A search was answered without the originals that Apple's search leaves out: Apple's search service did not give an artist's list in time."
 
-    private func ask(_ client: RemoteClient, _ text: String, _ kind: String = "songs", limit: Int = 50) throws -> (tracks: [Int], editions: [String?], originals: Bool?) {
+    private func ask(_ client: RemoteClient, _ text: String, _ kind: String = "songs", limit: Int = 50) throws -> (tracks: [Int], editions: [String?], originals: Bool?, again: Int?) {
         let reply = try client.request(["type": "search", "text": text, "kind": kind, "limit": limit])
         let results = try #require(reply["results"] as? [[String: Any]])
         let numbers = results.compactMap { line in (line["item"] as? [String: Any]).flatMap { $0["trackId"] ?? $0["albumId"] } as? Int }
-        return (numbers, results.map { $0["edition"] as? String }, reply["originals"] as? Bool)
+        return (numbers, results.map { $0["edition"] as? String }, reply["originals"] as? Bool, reply["retryAfter"] as? Int)
     }
 
     /// A helper, its log and its client, against the stand-in for Apple's service.
@@ -164,6 +164,7 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             #expect(found.tracks == [111, 211, 121])
             #expect(found.editions == ["explicit", nil, "clean"])
             #expect(found.originals == true)
+            #expect(found.again == nil)
             #expect(catalog.asked == ["songs tin lanterns plain", "100 songs of [71]"])
             // The same is answered as it was, and whoever types on for the same artist has the list already.
             #expect(try ask(client, "Tin Lanterns plain").tracks == [111, 211, 121])
@@ -290,6 +291,8 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             let found = try ask(client, "tin lanterns plain")
             #expect(found.tracks == [211, 121])
             #expect(found.originals == nil)
+            // It may be sent again soon, and says so.
+            #expect(found.again == 3)
             #expect(try ask(client, "tin lanterns light").originals == nil)
             // Said once, and with none of the words that were searched for.
             let lines = written().filter { $0.contains("originals") }
@@ -297,7 +300,10 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             // They are looked for the next time the same is searched for, and the search itself is kept.
             catalog.failsLists = false
             catalog.asked = []
-            #expect(try ask(client, "tin lanterns plain").tracks == [111, 211, 121])
+            let again = try ask(client, "tin lanterns plain")
+            #expect(again.tracks == [111, 211, 121])
+            #expect(again.originals == true)
+            #expect(again.again == nil)
             #expect(catalog.asked == ["100 songs of [71]"])
         }
     }
@@ -322,6 +328,8 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             let found = try ask(client, "tin lanterns plain")
             #expect(found.tracks == [211, 121])
             #expect(found.originals == nil)
+            // All twelve went out a moment ago, so it is most of a minute until two more may.
+            #expect((40...60).contains(found.again ?? 0))
             #expect(catalog.asked.count == 12)
             #expect(written().filter { $0.contains("originals") } == ["A search was answered without the originals that Apple's search leaves out: too many searches were made a moment ago."])
             // Eight more typed searches go out in that minute, and then no more.
@@ -364,10 +372,68 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             }
             #expect(replies[901]?["ok"] as? Bool == true)
             #expect(replies[901]?["originals"] == nil)
+            #expect(replies[901]?["retryAfter"] == nil)
             #expect(replies[902]?["originals"] as? Bool == true)
             #expect(catalog.asked == ["songs tin lanterns pl plain", "100 songs of [71]", "given up", "songs plain", "artists plain", "100 songs of [71, 72]"])
             // That is nothing for the log: nobody waits for the older one's answer.
             #expect(written().filter { $0.contains("originals") }.isEmpty)
+        }
+    }
+
+    /// Whoever taps has found what they wanted. What is tapped has its turn at once, whichever handset it was tapped on, and
+    /// the search is answered with what it has.
+    @Test(arguments: ["album", "artist", "play", "playNext"], [true, false])
+    func whatSomebodyTapsWaitsForNoOriginals(_ tap: String, onTheSameHandset: Bool) throws {
+        let catalog = LeavingOutCatalog()
+        let rig = try Rig(search: catalog)
+        defer { rig.stop() }
+        var written: [String] = []
+        rig.serverQueue.sync { rig.server.log = { line in written.append(line) } }
+        let client = try rig.client(), other = try rig.client()
+        defer {
+            client.close()
+            other.close()
+        }
+        catalog.keepsListsBack = true
+        client.send(Messages.text(["type": "search", "id": 901, "text": "tin lanterns plain", "limit": 50]))
+        while !catalog.asked.contains("100 songs of [71]") { Thread.sleep(forTimeInterval: 0.002) }
+        let tapped = Date()
+        (onTheSameHandset ? client : other).send(Messages.text(["type": tap, "id": 902].merging(
+            tap == "album" ? ["album": ["source": "catalog", "albumId": 12]]
+                : tap == "artist" ? ["artist": ["source": "catalogArtist", "artistId": 71]]
+                : ["item": ["source": "catalog", "albumId": 12, "trackId": 121]]
+        ) { $1 }))
+        let its = tap == "artist" ? "one artist's albums" : "album 12"
+        while !catalog.asked.contains(its), Date().timeIntervalSince(tapped) < 10 { Thread.sleep(forTimeInterval: 0.002) }
+        // The list alone would have been waited for as long as six seconds.
+        #expect(Date().timeIntervalSince(tapped) < 3)
+        #expect(catalog.asked == ["songs tin lanterns plain", "100 songs of [71]", "given up", its])
+        var answer: [String: Any]?
+        while answer == nil, let event = client.nextEvent(timeout: 10) {
+            if event["id"] as? Int == 901 { answer = event }
+        }
+        #expect((answer?["results"] as? [[String: Any]])?.count == 2)
+        #expect(answer?["originals"] == nil)
+        #expect(answer?["retryAfter"] as? Int == 3)
+        let lines = rig.serverQueue.sync { written.filter { $0.contains("originals") } }
+        #expect(lines.isEmpty)
+        // Sent again, the search has them, and only their list is asked for once more.
+        catalog.keepsListsBack = false
+        #expect(try ask(client, "tin lanterns plain").tracks == [111, 211, 121])
+        #expect(catalog.asked.suffix(1) == ["100 songs of [71]"])
+        let searches = catalog.asked.filter { $0.hasPrefix("songs ") }
+        #expect(searches.count == 1)
+    }
+
+    @Test func whoIsNamedIsAskedOnceForTheSameText() throws {
+        try with { catalog, client, _ in
+            catalog.failsLists = true
+            let first = try ask(client, "plain")
+            #expect(first.originals == nil)
+            catalog.failsLists = false
+            let second = try ask(client, "Plain")
+            #expect(second.originals == true)
+            #expect(catalog.asked == ["songs plain", "artists plain", "100 songs of [71, 72]", "100 songs of [71, 72]"])
         }
     }
 
@@ -380,6 +446,7 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
             #expect(Date().timeIntervalSince(began) < 5)
             #expect(found.tracks == [211, 121])
             #expect(found.originals == nil)
+            #expect(found.again == 3)
             #expect(catalog.asked == ["songs tin lanterns plain", "100 songs of [71]", "given up"])
             #expect(written().filter { $0.contains("originals") } == [Self.noList])
         }
@@ -408,6 +475,7 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
         try with { catalog, client, _ in
             let artists = try ask(client, "tin lanterns", "artists")
             #expect(artists.originals == nil)
+            #expect(artists.again == nil)
             #expect(catalog.asked == ["artists tin lanterns"])
             let library = try client.request(["type": "search", "scope": "library", "text": "blue"])
             #expect(library["originals"] == nil)
