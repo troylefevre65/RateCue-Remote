@@ -515,7 +515,7 @@ class LinkTests {
         assertEquals(listOf("Say It Plain", "Kettle Song", "No Manners", "Last Orders", "Kettle Song", "Say It Plain", "No Manners"), remote.search("plain spoken").map { it.title })
         // A song that has no explicit words is marked in neither, and one that has no clean edition is found as well.
         assertEquals(listOf(null, null), remote.search("kettle song").map { it.edition })
-        assertEquals(listOf(Edition.Explicit), remote.search("rude awakening").map { it.edition })
+        assertEquals(listOf(Edition.Explicit, Edition.Explicit), remote.search("rude awakening").map { it.edition })
         assertTrue(songs("rude awakening").originals)
 
         // Two albums of one name are told apart by it, in a search and in the list of the artist's albums.

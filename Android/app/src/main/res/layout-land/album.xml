@@ -73,7 +73,7 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
+                    <org.ratecue.remote.MarkedTitle
                         android:id="@+id/album_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -89,7 +89,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
-                        android:singleLine="true"
+                        android:maxLines="2"
                         android:textColor="?attr/remoteAccent"
                         android:textSize="@dimen/part_byline" />
                 </LinearLayout>

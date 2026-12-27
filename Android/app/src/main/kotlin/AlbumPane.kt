@@ -29,7 +29,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
 
     /** The cover is cut to the round corners of its place. */
     private val cover: ImageView = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
-    private val title: TextView = findViewById(R.id.album_title)
+    private val title: MarkedTitle = findViewById(R.id.album_title)
     private val artist: TextView = findViewById(R.id.album_artist)
     private val play: Button = findViewById(R.id.play_album)
     private val more: Button = findViewById(R.id.more)
@@ -100,7 +100,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         val listing = opened.listing
         val by = listing?.artist ?: opened.entry.artist
         val edition = listing?.edition ?: opened.entry.edition
-        title.say(EditionMark.named(context, listing?.title ?: opened.entry.title, edition))
+        title.show(EditionMark.named(context, listing?.title ?: opened.entry.title, edition))
         // An album of Apple Music's names its cover, from a helper that names covers: the line it was opened from, and then the
         // album itself. It is asked for in the size it is shown at, in hundreds of pixels, and the line's picture stands in until it comes.
         val named = listing?.artwork ?: opened.entry.artwork

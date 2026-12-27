@@ -14,8 +14,8 @@ import android.widget.TextView
 // Dec 26, 2026, and each of these stands for something that was missed there, or was too much.
 
 /** Sets a line's words, only where they differ. The state comes once a second, and Android tells of words each time they are set. */
-fun TextView.say(words: CharSequence) {
-    if (text?.toString() != words.toString()) text = words
+fun TextView.say(words: String) {
+    if (text?.toString() != words) text = words
 }
 
 /**

@@ -148,10 +148,12 @@ object Shelf {
         )
     }
 
-    /** A made-up single that there is only with its explicit words. */
+    /** A made-up single that there is only with its explicit words. The second title is as long as titles with guests in them get. */
     private val rudeAwakening = Album(
         900_200_310, "Rude Awakening - Single", "Marlow Street Band",
-        listOf(Track(900_200_311, 1, "Rude Awakening", 203.0, 44_100, 24, edition = EXPLICIT)), EXPLICIT,
+        listOf("Rude Awakening" to 203.0, "Rude Awakening (feat. The Tin Lanterns, Ada Quill & The Harbor Street Choir) [Extended Version]" to 412.0)
+            .mapIndexed { at, (title, length) -> Track(900_200_311 + at, at + 1, title, length, 44_100, 24, edition = EXPLICIT) },
+        EXPLICIT,
     )
 
     val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles + plainSpoken + rudeAwakening

@@ -27,7 +27,7 @@ fun TextView.atMost(lines: Int) {
  * have the width of the line.
  */
 open class Names(line: View) {
-    val title: TextView = line.findViewById(R.id.row_title)
+    val title: MarkedTitle = line.findViewById(R.id.row_title)
     val beside: TextView = line.findViewById(R.id.row_beside)
     private val under: TextView = line.findViewById(R.id.row_under)
     private val large = line.context.largeLetters
@@ -42,9 +42,9 @@ open class Names(line: View) {
         }
     }
 
-    /** Fills the three. Any but the title may be empty. */
+    /** Fills the three. Any but the title may be empty, and the title may have a mark at its end. */
     fun name(title: CharSequence, under: String, beside: String) {
-        this.title.text = title
+        this.title.show(title)
         this.under.text = under
         this.under.visibility = if (under.isEmpty()) View.GONE else View.VISIBLE
         this.beside.text = beside
