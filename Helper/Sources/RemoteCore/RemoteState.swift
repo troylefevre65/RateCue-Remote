@@ -58,6 +58,14 @@ public struct RemoteState: Equatable, Sendable {
         public var matchText: String?
     }
 
+    /// Music came to a track and does not play it, in words for the screen: `RemoteCore.Standstill`
+    /// finds it.
+    public struct Standstill: Equatable, Sendable {
+        public var text: String
+        /// True once Music has gone on. No helper says so yet: the field goes when Music plays.
+        public var over = false
+    }
+
     public var at: Date
     public var music: Music
     public var track: Track?
@@ -65,12 +73,13 @@ public struct RemoteState: Equatable, Sendable {
     public var next: RateCueStatus.Upcoming?
     public var device: Device?
     public var notices: [String]
+    public var standstill: Standstill?
 
     /// True when a listener would see no difference: nothing changed but the clock, and the position
     /// is where the passing of time alone would have put it.
     public func looksTheSame(as earlier: RemoteState) -> Bool {
         guard music == earlier.music, format == earlier.format, next == earlier.next, device == earlier.device,
-              notices == earlier.notices else { return false }
+              notices == earlier.notices, standstill == earlier.standstill else { return false }
         switch (track, earlier.track) {
         case (nil, nil): return true
         case let (now?, before?):
@@ -130,6 +139,7 @@ public struct RemoteState: Equatable, Sendable {
             if let matchText = device.matchText { fields["matchText"] = matchText }
             state["device"] = fields
         }
+        if let standstill { state["standstill"] = ["text": standstill.text, "over": standstill.over] }
         return state
     }
 }
@@ -140,10 +150,11 @@ public enum StateBuilder {
     ///
     /// `stuckIsConfirmed` is false when Music has only just been seen "paused" with nothing loaded.
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
-    /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks.
+    /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks. `standstill`
+    /// is what there is to tell of a track that Music came to and did not play.
     public static func make(
         music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
-        opensMusic: Bool = false
+        opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil
     ) -> RemoteState {
         var notices: [String] = []
         if showsAnAlert { notices.append("musicShowsAlert") }
@@ -202,7 +213,7 @@ public enum StateBuilder {
         let next = musicState.player == .playing ? rateCue?.next : nil
         return RemoteState(
             at: now, music: musicState, track: track, format: format, next: next, device: device,
-            notices: notices.sorted()
+            notices: notices.sorted(), standstill: standstill
         )
     }
 }
@@ -221,6 +232,11 @@ public enum MusicFitness {
         if music.showsAnAlert { throw RemoteError(.playFailed, alertWords + " Nothing was sent to Music.") }
     }
 
+    public static func checkTheVolume(_ now: NowPlaying) throws {
+        guard now.volume == 0 else { return }
+        throw RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
+    }
+
     public static func looksStuck(_ now: NowPlaying) -> Bool {
         now.state == .paused && now.track == nil
     }
@@ -232,9 +248,7 @@ public enum MusicFitness {
     public static func check(_ music: any MusicControlling) throws -> NowPlaying {
         try checkForAnAlert(music)
         var now = try music.nowPlaying()
-        if now.volume == 0 {
-            throw RemoteError(.musicVolumeZero, "Music's own volume is at 0, and Music does not start playing there. Set it to 100%.")
-        }
+        try checkTheVolume(now)
         guard looksStuck(now) else { return now }
         try music.stop()
         now = try music.nowPlaying()

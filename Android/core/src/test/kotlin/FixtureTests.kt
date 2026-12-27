@@ -577,7 +577,7 @@ class FixtureTests {
             setOf(
                 "bye", "byeRemoved", "playFailed", "playFailedStationIsOn", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping",
                 "playStarting", "state", "stateMusicCanBeOpened", "stateMusicNotAllowed", "stateMusicNotAnswering", "stateMusicNotRunning",
-                "stateWithoutRateCue",
+                "stateMusicDoesNotPlayTheTrack", "stateWithoutRateCue",
             ),
             events.keys,
         )
