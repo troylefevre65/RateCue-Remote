@@ -64,6 +64,9 @@ enum RemoteCtl {
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
                                              Put a track of a playlist after the one that plays.
+          open-music                         Open Music on the helper's Mac when it is not open, behind
+                                             what is in front there, and wait until it answers. Nothing
+                                             is played.
           up-next                            List what Music has lined up after the track that plays,
                                              the next one first. A track that was put next says so,
                                              and so does one that Music picked itself.
@@ -194,6 +197,9 @@ enum RemoteCtl {
             request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
         case "playlists": request = ["type": "playlists"]
         case "up-next": request = ["type": "upNext"]
+        case "open-music":
+            request = ["type": "openMusic"]
+            afterReply = followOpening
         case "home": request = ["type": "home"]
         case "updates": request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
         case "playlist":
@@ -410,6 +416,24 @@ enum RemoteCtl {
         throw Problem("The helper sent no end to the play sequence within 90 seconds.")
     }
 
+    /// After `openMusic` is accepted: wait until the state says that Music is open and answers.
+    static func followOpening(_ reply: [String: Any], _ client: RemoteClient) throws {
+        let began = Date()
+        let until = began.addingTimeInterval(90)
+        var state = try client.request(["type": "state"], onEvent: { printEvent($0) })["state"] as? [String: Any] ?? [:]
+        while Date() < until {
+            let music = state["music"] as? [String: Any]
+            if music?["running"] as? Bool == true, (state["notices"] as? [String])?.contains("musicNotAnswering") != true {
+                print("Music is open and answers, \(String(format: "%.1f", Date().timeIntervalSince(began))) seconds after the helper said yes.")
+                return
+            }
+            guard let event = client.nextEvent(timeout: until.timeIntervalSinceNow) else { break }
+            printEvent(event)
+            if event["type"] as? String == "state" { state = event }
+        }
+        throw Problem("The helper did not say within 90 seconds that Music is open and answers.")
+    }
+
     static func saveArtwork(to path: String, size: Int) throws {
         let client = try connect()
         defer { client.close() }
@@ -563,7 +587,7 @@ enum RemoteCtl {
             let star = (track?["favorite"] as? Bool).map { $0 ? " | a favourite" : " | not a favourite" } ?? ""
             let notices = (event["notices"] as? [String] ?? []).joined(separator: ", ")
             if music?["running"] as? Bool == false {
-                print("state: Music is not running")
+                print("state: Music is not running" + (music?["canOpen"] as? Bool == true ? ", and can be opened" : ""))
                 return
             }
             if music?["allowed"] as? Bool == false {

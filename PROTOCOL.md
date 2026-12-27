@@ -22,6 +22,8 @@ The request `updates` was added on Dec 24, 2026, at the owner's asking, with `up
 
 The request `upNext` was added on Dec 25, 2026, at the owner's asking, with `musicPairing`, which it takes once for each Mac. The helper's tests run them against stand-ins, and one of them reads an answer that Music gave a trial's program at the Hi-Fi Mac that day. Music has not answered the helper itself yet. [Up Next](#up-next) has them.
 
+The request `openMusic` was added on Dec 26, 2026, at the owner's asking, with `music.canOpen` in the state. The helper's tests run it against stand-ins for macOS and for Music. The helper's own code for opening Music was run that day at the Hi-Fi Mac, by a small program and not by a helper. No remote has asked a helper for it yet. [Opening Music](#opening-music) has it.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -157,6 +159,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `playNext` | `item`, a reference to one track: a song from a result, an album's track, a track of the library or a playlist's track | | Puts the track after the one that plays. What is playing goes on, and no event follows. [Play Next](#play-next) has the rest. |
 | `upNext` | | `upNext` with its `tracks` | Lists what Music has lined up after the track that plays. It changes nothing. [Up Next](#up-next) has the rest. |
 | `musicPairing` | `open`, true to begin it and false to end it | `musicPairing` with `open` and `added`, and while it is open `passcode`, `name` and `seconds` | Makes the helper one of Music's remotes, which `upNext` takes once for each Mac. [Up Next](#up-next) has the rest. |
+| `openMusic` | | | Opens Music on the helper's Mac when it is not open. It plays nothing. [Opening Music](#opening-music) has the rest. |
 | `updates` | `fresh`, true to look now | `updates` with `helper`, `app` and `lookedAt` | Says whether a newer helper is released, and which app is the newest. It installs nothing. [The check for updates](#the-check-for-updates) has the rest. |
 | `home` | | `home` with its `sections` | Gives the stations kept at the helper's Mac, and Apple Music's Home for the account Music is signed in to there: what Apple Music has picked for that listener. Apple is asked for its part, and Music is not. [Apple Music's Home](#apple-musics-home) has the rest. |
 
@@ -475,6 +478,25 @@ In both cases `message` says that nothing was sent. A Music that has stopped ans
 
 The handset does not send a `search` for every key pressed. It sends one when the listener submits, or when typing has paused for 400 ms. The helper keeps recent answers and may give one again.
 
+### Opening Music
+
+Has macOS open Music on the helper's Mac, for a listener whose remote says that it is not open. It is the one request that starts Music. Every other is refused with `musicNotRunning` while Music is not open, and Music stays closed.
+
+```json
+{"type": "openMusic", "id": 49}
+{"id": 49, "ok": true}
+```
+
+- **`music.canOpen` in the state says that it can be asked for.** It is true while Music is not open, and is absent otherwise. An older helper never gives it, and answers the request `badRequest`.
+- **`ok` true says that macOS was asked to open Music and has not refused.** It comes with macOS's word that Music is open, or after 5 seconds without one. It does not say that Music can be used yet.
+- **The state says how Music stands.** `music.running` is true as soon as macOS says that Music is open, with the notice `musicNotAnswering` until Music has answered a look. That state can come before the reply. Music took 71 seconds to answer on the Hi-Fi Mac, so a remote says that Music is starting, and not that something is wrong.
+- **Music comes up behind what is in front at the Mac,** and is sent nothing. A choice that was refused before is not made up for: whoever wants to hear something chooses it once Music answers.
+- **`musicNotOpened` is the refusal,** with words for the screen. The helper's log has macOS's number for the reason.
+- **With Music open already** the answer is `ok`, and nothing is done.
+- **Asked for again while Music is being opened,** by the same remote or another, macOS is asked nothing more, and every one is answered. When Music is not there after 20 seconds, the next asking is a new one. No event says that it did not come: the state goes on saying that it is not open.
+
+**What has been run.** The helper's tests, against stand-ins for macOS and for Music: a Music that comes at once, late and not at all, one that answers nothing at first, a macOS that refuses and one that says nothing, several remotes at once, and that nothing else a remote asks for opens Music. On the Hi-Fi Mac on Dec 26, 2026, with the helper's own code for it in a small program: another application came up behind the one in front, and Music was open by macOS's word 0.3 seconds after the asking. The helper released before, which looked at that Music meanwhile, had its first answer after 71 seconds. [The plan](PLAN.md#opening-music-from-a-remote) has what Music waited for. Not seen: a remote asking a helper for it with the real Music, a Mac with no screen, and a macOS that refuses.
+
 ### Apple Music's Home
 
 Home is what Apple Music has picked for the listener whose account Music is signed in to at the helper's Mac: its picks, its mixes and what was played lately, in sections under Apple Music's own titles. The helper asks Apple for it from the Mac, with MusicKit, and passes on what comes. Before it stand the stations kept at the Mac, since Dec 25, 2026, which take nothing of Apple. A handset speaks to the helper and to nothing else.
@@ -605,6 +627,7 @@ The values below are made up to show the shape.
 
 - `at` is the helper's time as the state is sent, and `positionAt` is when the position was read, both by the Mac's clock. A handset takes `at` for the helper's time at the moment the state arrives, and never holds a stamp against its own time of day, which may be wrong. The answers to `hello` and to `state` can have the state of the last change in them, which is minutes old when another handset has been connected for as long. Its `at` is the time of the answer all the same. A helper up to 0.3.10 left the time of the last change there, so a handset that joined another had the track where it was then, until something changed.
 - `music.allowed` is false when macOS has refused the helper control of Music.
+- `music.canOpen` is true while Music is not open and the helper opens it when asked. It is absent otherwise. [Opening Music](#opening-music) has the rest.
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.
@@ -636,7 +659,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `unauthorized` | No token, or one the helper does not know. The connection is closed. |
 | `unsupportedProtocol` | The helper does not speak the version asked for. `protocols` lists the ones it does. |
 | `badRequest` | A field is missing or has a value the helper does not accept. |
-| `musicNotRunning` | Music is not open. The helper does not start it unasked. |
+| `musicNotRunning` | Music is not open. The helper opens it for `openMusic` and for no other request. |
 | `musicRefused` | macOS has not let the helper control Music. Or, for `playNext`, has not let it use Music's window. `message` says which. |
 | `musicTimeout` | Music did not answer within 10 seconds, and may still act on what it was sent. Or nothing was sent: Music was not answering already, or a command had waited five seconds for its turn. `message` says which. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |
@@ -654,6 +677,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `homeNotAllowed` | For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music, and nothing was sent to Apple. Or Apple does not know the helper yet, which nothing at the Mac changes. `message` says which. It is no fault of the handset's or of Music's, and a handset says it in plain words. With a station kept at the Mac it is not the answer: the words come as the `note` of the Home that is given. |
 | `upNextUnavailable` | For `upNext`: Music did not say what it plays next, or the helper was started with no way to ask. Or, for `musicPairing`, the helper could not make itself known to Music. |
 | `musicNotPaired` | For `upNext`: Music does not know the helper as one of its remotes, and tells its list to those alone. `musicPairing` is what mends it, or the helper's setup at the Mac. |
+| `musicNotOpened` | For `openMusic`: macOS did not open Music, or the helper was started with no way to have it opened. |
 | `updatesOff` | For `updates`: the check for updates is turned off at the Mac, and nothing was asked of anybody. |
 | `updatesUnavailable` | For `updates`: the releases could not be looked at. The place did not answer, was asked too often, with `retryAfter` in seconds, or gave no list. `message` says which. |
 | `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, Apple Music's privacy notice has not been agreed to at the Mac, the account has no subscription, Apple did not answer, or the helper was started with no way to it. `message` says which. With a station kept at the Mac it is a `note`, as above. |

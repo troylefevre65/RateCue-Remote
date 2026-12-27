@@ -331,6 +331,10 @@
     "id": 48,
     "open": false
   },
+  "openMusic": {
+    "type": "openMusic",
+    "id": 49
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

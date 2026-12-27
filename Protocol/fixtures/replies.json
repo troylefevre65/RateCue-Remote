@@ -669,6 +669,12 @@
     "message" : "Apple Music did not answer.",
     "ok" : false
   },
+  "refusedMusicNotOpened" : {
+    "error" : "musicNotOpened",
+    "id" : 49,
+    "message" : "macOS did not open Music. It has to be opened at the Mac.",
+    "ok" : false
+  },
   "refusedMusicNotPaired" : {
     "error" : "musicNotPaired",
     "id" : 45,

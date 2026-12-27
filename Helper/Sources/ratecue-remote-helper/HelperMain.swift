@@ -194,6 +194,11 @@ enum HelperMain {
         // And it goes straight to a track further on, which the scripting only skips to one by one.
         parts.straight = musicsRemoteService
         parts.musicPairing = { try MusicRemotePairing() }
+        // A remote can have Music opened when it is not, which the owner asked for on Dec 26, 2026.
+        // Nothing else a remote asks for opens it. Whether Music is open is looked at apart from what
+        // the main thread knows of it, since this is asked on a queue of its own.
+        var sought = MusicProcessFollower()
+        parts.openMusic = { done in MusicOpener.open(isOpen: MusicApp.process(&sought) != nil, done: done) }
         // The check for updates, which the owner asked for on Dec 24, 2026. GitHub is asked for the
         // list of releases when a remote or this Mac asks, and never by a clock.
         parts.releases = GitHubReleases()
