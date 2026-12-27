@@ -57,8 +57,8 @@ enum Trial {
         /// The device's format before the item's first command and at the end of the listening time.
         var deviceBefore: String?
         var deviceAfter: String?
-        /// Whether the device was in the track's format at the end of the listening time. Nil when
-        /// RateCue had no device chosen or no rate for the track.
+        /// Whether the device was in the track's format at the end of the listening time, or held in
+        /// another by RateCue on purpose. Nil when RateCue had no device chosen or no rate for the track.
         var deviceMatches: Bool?
         /// What Music said at the end of the listening time, before the trial paused it.
         var ending: Ending?
@@ -374,7 +374,7 @@ enum Trial {
         return """
             RateCue \(record.rateCueSwitchesDevice == true ? "was set to change the device" : "was not set to change the device"). \
             Of \(played.count) that played, the device ended in another format than it began in for \(moved), \
-            in the track's format for \(matched) and not in it for \(unmatched). \
+            in the track's format, or in another that RateCue holds on purpose, for \(matched), and in neither for \(unmatched). \
             Changes of the device's format seen: \(changes). \
             Left on another track at the end of the listening time: \(wrong). \
             Not playing at the end of the listening time: \(notPlaying).
