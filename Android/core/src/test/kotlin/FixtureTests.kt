@@ -623,6 +623,14 @@ class FixtureTests {
         assertEquals(listOf(Notices.MUSIC_VOLUME_BELOW_FULL, Notices.RATECUE_NOT_RUNNING), withoutRateCue.notices)
         assertEquals("Take Five", withoutRateCue.track?.title)
 
+        // Music stands at a track that it came to by itself and does not play. Any other state leaves that out.
+        val stands = assertIs<Incoming.State>(event("stateMusicDoesNotPlayTheTrack", events)).state
+        assertEquals(RemoteState.Standstill("Music came to this track and does not play it. Play goes on to the next one.", over = false), stands.standstill)
+        assertEquals(Player.Paused, stands.music.player)
+        assertEquals("Take Five", stands.track?.title)
+        assertEquals(0.0, stands.track?.position)
+        assertNull(withoutRateCue.standstill)
+
         val notRunning = assertIs<Incoming.State>(event("stateMusicNotRunning", events)).state
         assertFalse(notRunning.music.running)
         assertTrue(notRunning.music.allowed)
