@@ -766,7 +766,7 @@ class StandInHelper(
     fun forget(id: String): Boolean = ask {
         if (!handsets.removeAll { it.id == id }) return@ask false
         handsetsChanged(handsets.toList())
-        log("The handset $id was removed.")
+        log("The remote $id was removed.")
         val bye = buildJsonObject {
             put("type", "bye")
             put("reason", "removed")
@@ -812,7 +812,7 @@ class StandInHelper(
 
     private fun left(socket: WebSocket) {
         val client = clients.remove(socket) ?: return
-        client.handset?.let { log("The handset \"${it.name}\" left. ${clients.values.count { one -> one.handset != null }} connected.") }
+        client.handset?.let { log("The remote \"${it.name}\" left. ${clients.values.count { one -> one.handset != null }} connected.") }
     }
 
     private fun drop(client: Client, after: Long) {
@@ -840,7 +840,7 @@ class StandInHelper(
         while (client.came.isNotEmpty() && now - client.came.first() >= 2_000) client.came.removeFirst()
         client.came.addLast(now)
         if (client.came.size > mostRequests) {
-            log("A handset sent more than $mostRequests requests in two seconds, and its connection is closed.")
+            log("A remote sent more than $mostRequests requests in two seconds, and its connection is closed.")
             fail(client, id, "badRequest", "More than $mostRequests requests in two seconds.")
             drop(client, after = 0)
             return
@@ -880,7 +880,7 @@ class StandInHelper(
         val hash = sha256(token)
         val handset = handsets.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), hash.toByteArray()) }
         if (handset == null) {
-            refuse(client, id, "unauthorized", "The helper does not know this handset.")
+            refuse(client, id, "unauthorized", "The helper does not know this remote.")
             return
         }
         if (protocol != Wire.VERSION) {
@@ -890,7 +890,7 @@ class StandInHelper(
             return
         }
         client.handset = handset
-        log("The handset \"${handset.name}\" said hello (${fields.text("app").orEmpty().take(40)}). ${clients.values.count { it.handset != null }} connected.")
+        log("The remote \"${handset.name}\" said hello (${fields.text("app").orEmpty().take(40)}). ${clients.values.count { it.handset != null }} connected.")
         val state = state()
         lastSaid = state
         reply(client, id) {
@@ -923,16 +923,16 @@ class StandInHelper(
         }
         open.used = true
         if (handsets.size >= MOST_HANDSETS) {
-            refuse(client, id, "tooManyHandsets", "The helper has $MOST_HANDSETS handsets paired already. Remove one at the Mac.")
+            refuse(client, id, "tooManyHandsets", "The helper has $MOST_HANDSETS remotes paired already. Remove one at the Mac.")
             return
         }
         val token = hex(ByteArray(32).also(random::nextBytes))
         val hash = sha256(token)
         val cleaned = fields.text("name").orEmpty().filter { it != '\n' && it != '\r' }.trim().take(60)
-        val handset = Handset(hash.substring(0, 8), cleaned.ifEmpty { "A handset" }, hash, clock())
+        val handset = Handset(hash.substring(0, 8), cleaned.ifEmpty { "A remote" }, hash, clock())
         handsets.add(handset)
         handsetsChanged(handsets.toList())
-        log("Paired the handset \"${handset.name}\" (${handset.id}).")
+        log("Paired the remote \"${handset.name}\" (${handset.id}).")
         reply(client, id) {
             put("token", token)
             put("helper", name)
@@ -960,7 +960,7 @@ class StandInHelper(
                 // Said in the log, with the volume below, so that the log has everything a handset
                 // asked that changes what Music does. A trial then shows what the app sent, and
                 // that it sent nothing: when a track ends by itself, for one.
-                log("A handset asked for $action${position?.let { " to $it s" }.orEmpty()}${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
+                log("A remote asked for $action${position?.let { " to $it s" }.orEmpty()}${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
                 announceLater()
             }
@@ -971,7 +971,7 @@ class StandInHelper(
                     return
                 }
                 val refusal = world.setVolume(percent)
-                log("A handset asked for Music's volume at $percent${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
+                log("A remote asked for Music's volume at $percent${refusal?.let { ", and was refused: ${it.code}" }.orEmpty()}.")
                 if (refusal != null) fail(client, id, refusal.code, refusal.message) else reply(client, id)
                 announceLater()
             }
@@ -988,11 +988,11 @@ class StandInHelper(
                     if (namesEveryCover && album == null && number != null && isNumbered(number)) {
                         coverByNumber(client, id, number, size)
                     } else if (!knowsCovers || !hostGivesCovers || album == null || album.albumId in Shelf.noCoverAtTheHost + Shelf.noCoverNamed) {
-                        log("A handset asked for the cover $ref, and there is none to give.")
+                        log("A remote asked for the cover $ref, and there is none to give.")
                         fail(client, id, "badRequest", "There is no picture for that.")
                     } else {
                         val side = size.coerceIn(32, Wire.LARGEST_ARTWORK)
-                        log("A handset asked for the cover of \"${album.title}\" at $side pixels.")
+                        log("A remote asked for the cover of \"${album.title}\" at $side pixels.")
                         val picture = Pictures.albumCover(album.albumId, album.title, album.artist, side)
                         reply(client, id) {
                             put("mime", "image/jpeg")
@@ -1008,9 +1008,9 @@ class StandInHelper(
                 } else {
                     // Music's picture for the track, which for one put next may be that of what played then.
                     val (place, song) = world.pictured() ?: (index to world.songs[index])
-                    if (song !== world.songs[index]) log("A handset asked for the picture of \"${world.songs[index].title}\", and Music gave the one of \"${song.title}\".")
+                    if (song !== world.songs[index]) log("A remote asked for the picture of \"${world.songs[index].title}\", and Music gave the one of \"${song.title}\".")
                     val side = minOf(size, Wire.LARGEST_ARTWORK)
-                    log("A handset asked for the picture of the track that plays at $side pixels.")
+                    log("A remote asked for the picture of the track that plays at $side pixels.")
                     val picture = Pictures.cover(place, song.title, song.album, side)
                     reply(client, id) {
                         put("mime", "image/jpeg")
@@ -1207,7 +1207,7 @@ class StandInHelper(
                         val takes = starTakes
                         val marked = world.song
                         if (takes == 0L) world.mark(on)
-                        log(if (on) "A handset marked the track that plays as a favorite." else "A handset took the star off the track that plays.")
+                        log(if (on) "A remote marked the track that plays as a favorite." else "A remote took the star off the track that plays.")
                         reply(client, id)
                         thread.schedule(
                             {
@@ -1257,7 +1257,7 @@ class StandInHelper(
                             // What was read of the playlist is let go, so that the next `playlist` for it has the track. No event follows.
                             readPlaylists.remove(playlist.persistentId)
                             log(
-                                "A handset added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now." +
+                                "A remote added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now." +
                                     if (toLibrary) " Music put the track in the library first." else "",
                             )
                             reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
@@ -1269,14 +1269,14 @@ class StandInHelper(
                             // Music adds no track to a playlist from outside the library. The helper asks the track into the
                             // library, waits for Music to have it there, and answers when the playlist has it. What plays goes on.
                             takes <= within -> {
-                                log("A handset asked for a track from outside the library. Music was asked to put it in the library first.")
+                                log("A remote asked for a track from outside the library. Music was asked to put it in the library first.")
                                 later(takes) {
                                     world.takeIn(song)
                                     add(toLibrary = true)
                                 }
                             }
                             else -> {
-                                log("A handset asked for a track from outside the library. Music was asked to put it in the library first, and takes its time.")
+                                log("A remote asked for a track from outside the library. Music was asked to put it in the library first, and takes its time.")
                                 later(takes) { world.takeIn(song) }
                                 later(within) {
                                     fail(
@@ -1313,7 +1313,7 @@ class StandInHelper(
                         val looked = lookedAt?.takeUnless { fresh == true }
                             ?: java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).also {
                                 lookedAt = it
-                                log("Looked at the releases, for a handset.")
+                                log("Looked at the releases, for a remote.")
                             }
                         val newer = found == Updates.Helper || found == Updates.Both
                         val app = found == Updates.App || found == Updates.Both
@@ -1438,12 +1438,12 @@ class StandInHelper(
     private fun upNext(client: Client, id: Int) {
         world.unasked()?.let { return fail(client, id, it.code, it.message) }
         if (upNext == UpNext.Refused) {
-            log("A handset asked for Up Next, and was told that Music did not say.")
+            log("A remote asked for Up Next, and was told that Music did not say.")
             fail(client, id, "upNextUnavailable", "Music did not say what plays next.")
             return
         }
         if (upNext == UpNext.Unpaired) {
-            log("A handset asked for Up Next, and was told that Music does not know the helper yet.")
+            log("A remote asked for Up Next, and was told that Music does not know the helper yet.")
             fail(client, id, "musicNotPaired", "Music at the Mac does not know the helper as a remote yet, so it does not say what plays next. The helper's setup at the Mac adds it.")
             return
         }
@@ -1451,7 +1451,7 @@ class StandInHelper(
         val all = world.upNext().filter { it.song !== late }
         val account = upNext == UpNext.Account
         val coming = if (account) all.filter { it.part != World.Coming.Part.Autoplay } else all
-        log("A handset asked for Up Next: ${coming.size} after \"${world.song?.title ?: "nothing"}\"" + coming.firstOrNull()?.let { ", the first is \"${it.song.title}\"." }.orEmpty().ifEmpty { "." })
+        log("A remote asked for Up Next: ${coming.size} after \"${world.song?.title ?: "nothing"}\"" + coming.firstOrNull()?.let { ", the first is \"${it.song.title}\"." }.orEmpty().ifEmpty { "." })
         reply(client, id) {
             putJsonObject("upNext") {
                 put("from", if (account) "helper" else "music")
@@ -1522,13 +1522,13 @@ class StandInHelper(
 
     /** A cover that would take a search too many is told to wait, which does not say that there is none. */
     private fun putOff(client: Client, id: Int, artist: String, album: String, limited: Looked.Refused) {
-        log("A handset asked for the cover of \"$album\" by $artist, and was told to wait ${limited.retryAfter ?: 0} seconds, or that the service does not answer.")
+        log("A remote asked for the cover of \"$album\" by $artist, and was told to wait ${limited.retryAfter ?: 0} seconds, or that the service does not answer.")
         fail(client, id, limited.refusal.code, limited.refusal.message) { limited.retryAfter?.let { put("retryAfter", it) } }
     }
 
     private fun giveCover(client: Client, id: Int, number: Int, artist: String, album: String, size: Int, isThere: Boolean) {
         if (!isThere || !hostGivesCovers) {
-            log("A handset asked for the cover of \"$album\" by $artist, and there is none to give.")
+            log("A remote asked for the cover of \"$album\" by $artist, and there is none to give.")
             return fail(client, id, "badRequest", "There is no picture for that.")
         }
         val picture = Pictures.albumCover(number, album, artist, size.coerceIn(32, Wire.LARGEST_ARTWORK))
@@ -1589,7 +1589,7 @@ class StandInHelper(
         }
         if (open == false && forMusic != null) {
             forMusic = null
-            log("A handset gave the passcode for Music up.")
+            log("A remote gave the passcode for Music up.")
         }
         reply(client, id) {
             putJsonObject("musicPairing") {
@@ -2354,15 +2354,15 @@ class StandInHelper(
         when {
             !opensMusic -> fail(client, id, "badRequest", "The helper does not know the request \"openMusic\".")
             world.musicRunning -> {
-                log("A handset asked for Music to be opened. It is open already.")
+                log("A remote asked for Music to be opened. It is open already.")
                 reply(client, id)
             }
             !macOpensMusic -> {
-                log("A handset asked for Music to be opened, and macOS did not open it.")
+                log("A remote asked for Music to be opened, and macOS did not open it.")
                 fail(client, id, "musicNotOpened", "macOS did not open Music. It has to be opened at the Mac.")
             }
             else -> {
-                log("A handset asked for Music to be opened. ${if (isOpening) "It is being opened already." else "macOS was asked."}")
+                log("A remote asked for Music to be opened. ${if (isOpening) "It is being opened already." else "macOS was asked."}")
                 reply(client, id)
                 if (isOpening) return
                 isOpening = true
