@@ -18,7 +18,8 @@ import Foundation
 /// the track before, and each of RateCue's was over at the next look.
 ///
 /// Nothing is started by it. The remotes are told, and a play or a skip of theirs then goes past the
-/// track: `PlaySequence.runPast`.
+/// track: `PlaySequence.runPast`. When Music goes on with nobody asking is for `AfterAnError` to say, and
+/// what the remotes are told of that is here as well.
 public struct Standstill: Sendable {
     /// How near its end, in seconds, the track before is to have come. Of 1,217 tracks that ran out on
     /// the Hi-Fi Mac in a month, 1,213 were that near by their length and Music's last word of them.
@@ -31,6 +32,9 @@ public struct Standstill: Sendable {
     public static let standsWords = "Music came to this track and does not play it. Play goes on to the next one."
     /// The same once Music has let go of the track, with nothing that a play could go on from.
     public static let stoppedWords = "Music did not play its next track, and has stopped. Choose something to play."
+    /// What they are told when the helper had it go on by itself, and for how long, in seconds.
+    public static let wentOnWords = "Music did not play a track. The helper went on to the next one."
+    static let toldFor = 20.0
 
     private struct Played {
         let databaseID: Int
@@ -50,6 +54,7 @@ public struct Standstill: Sendable {
 
     private var played: Played?
     private var place = Place.elsewhere
+    private var wentOnAt: Double?
 
     public init() {}
 
@@ -110,6 +115,13 @@ public struct Standstill: Sendable {
     public mutating func forget() {
         played = nil
         place = .elsewhere
+        wentOnAt = nil
+    }
+
+    /// The helper had Music go on by itself, and it plays.
+    public mutating func wentOn(at: Double) {
+        forget()
+        wentOnAt = at
     }
 
     /// Music was to go on, and does not play. `now` is what it was left at, at `at`.
@@ -132,6 +144,8 @@ public struct Standstill: Sendable {
     /// What the remotes are told of it, or nil while there is nothing to tell.
     public func told(at: Double) -> RemoteState.Standstill? {
         if case .stopped = place { return RemoteState.Standstill(text: Self.stoppedWords) }
-        return standsAt(at).map { _ in RemoteState.Standstill(text: Self.standsWords) }
+        if standsAt(at) != nil { return RemoteState.Standstill(text: Self.standsWords) }
+        guard let wentOnAt, at - wentOnAt < Self.toldFor else { return nil }
+        return RemoteState.Standstill(text: Self.wentOnWords, over: true)
     }
 }

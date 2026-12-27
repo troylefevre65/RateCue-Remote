@@ -281,7 +281,7 @@ final class Rig {
         door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
         search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
         libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
-        libraryNumbersNotAskedAgainFor: Double? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
+        libraryNumbersNotAskedAgainFor: Double? = nil, clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -306,6 +306,7 @@ final class Rig {
             music: music, pacing: music, rateCue: rateCue, catalog: search ?? catalog,
             artwork: { try music.artwork(ofTrack: $0) }
         )
+        if let clock { parts.clock = clock }
         if let originalsWithin { parts.originalsWithin = originalsWithin }
         if let originalsUntil { parts.originalsUntil = originalsUntil }
         music.picture = Rig.png

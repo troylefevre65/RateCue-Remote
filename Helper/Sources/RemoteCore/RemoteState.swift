@@ -62,7 +62,7 @@ public struct RemoteState: Equatable, Sendable {
     /// finds it.
     public struct Standstill: Equatable, Sendable {
         public var text: String
-        /// True once Music has gone on. No helper says so yet: the field goes when Music plays.
+        /// True once Music has gone on and nobody asked for it, for some seconds.
         public var over = false
     }
 
