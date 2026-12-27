@@ -53,7 +53,7 @@ enum Direct {
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
     }
 
-    /// Looks at Music as it goes from one track to the next, twenty times a second near the change,
+    /// Looks at Music as it goes from one track to the next, ten times a second near the change,
     /// and prints what it says each time it says something else. Music is asked what the helper asks
     /// it each second, and sent nothing.
     static func changes(for seconds: Double) {

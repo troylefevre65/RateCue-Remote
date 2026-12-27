@@ -127,12 +127,12 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
 
     @Test func musicIsLookedAtCloselyWhereATrackIsAboutToChangeOrHasJustChanged() {
         _ = trial.line(.playing, 1, at: 100, clock: 0)
-        #expect(trial.changes.wait(after: music(.playing, 1, at: 102.9), at: 2.9) == 0.05)
+        #expect(trial.changes.wait(after: music(.playing, 1, at: 102.9), at: 2.9) == 0.1)
         #expect(trial.changes.wait(after: music(.playing, 1, at: 103), at: 3) == 1)
         #expect(abs(trial.changes.wait(after: music(.playing, 1, at: 196.6), at: 96.6) - 0.4) < 0.001)
-        #expect(trial.changes.wait(after: music(.playing, 1, at: 198), at: 98) == 0.05)
+        #expect(trial.changes.wait(after: music(.playing, 1, at: 198), at: 98) == 0.1)
         _ = trial.line(.playing, 2, at: 0.1, clock: 100)
-        #expect(trial.changes.wait(after: music(.playing, 2, at: 3), at: 102.9) == 0.05)
+        #expect(trial.changes.wait(after: music(.playing, 2, at: 3), at: 102.9) == 0.1)
         #expect(trial.changes.wait(after: music(.playing, 2, at: 3.1), at: 103) == 1)
         #expect(trial.changes.wait(after: music(.paused, 2, at: 3), at: 110) == 0.25)
         #expect(trial.changes.wait(after: nil, at: 111) == 0.25)

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
 
-/// What Music says of itself as one track gives way to the next, for a trial that looks at it many
-/// times a second. It names no track: the first one seen is track 1.
+/// What Music says of itself as one track gives way to the next, for a trial that looks at it ten
+/// times a second there. It names no track: the first one seen is track 1.
 public struct TrackChanges: Sendable {
     /// How near a change of track, in seconds, Music is looked at closely.
     public static let near = 3.0
-    static let closely = 0.05
+    /// How often, in seconds, that is. RateCue has its own questions for Music at that moment, by
+    /// which it times its pause, and they are not to wait for these.
+    static let closely = 0.1
     /// How often, in seconds, one that does not play is looked at.
     static let idly = 0.25
 
