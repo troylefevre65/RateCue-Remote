@@ -95,7 +95,7 @@ import Testing
         #expect(controller.pairing == another)
         #expect(device.store.pairing == another)
         expectNothingOfTheLastHelper()
-        #expect(device.endpoints[0]() == Endpoint(host: "192.168.1.40", port: 47_827, certificate: another.certificate))
+        #expect(device.endpoints[0]() == Endpoint(host: "192.168.1.40", port: 47_827, certificate: .only(another.certificate)))
         remote.line.hear(.opened)
         #expect(remote.line.last["token"] == "another token")
         await remote.written()

@@ -103,7 +103,7 @@ public final class Whereabouts {
     }
 
     /// The helper a typed code goes to, among those Bonjour shows: the one of the name that was `chosen`, or
-    /// the only one there is when none was. A code is shown at one Mac, and another would refuse it. So with
+    /// the only one there is when none was. Six digits are shown at one Mac, and another would refuse them. So with
     /// several and none chosen there is none, whichever was found first, and one that was chosen and has gone
     /// is not replaced by another.
     public static func picked(_ seen: [Sighting], chosen: String?) -> Sighting? {

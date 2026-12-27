@@ -161,6 +161,11 @@ import Testing
         #expect(Proof.isCode("123456"))
         // The last is six digits that are not the digits 0 to 9.
         for text in ["", "12345", "1234567", "12345a", " 12345", "١٢٣٤٥٦"] { #expect(!Proof.isCode(text), "\(text)") }
+        // As they are typed, one after another, pasted, or with more than there are.
+        for (text, spaced) in [("", ""), ("12", "12"), ("123", "123"), ("1234", "123 4"), ("123 ", "123"), ("123 4567", "123 456 7"), ("123-456-399-055", "123 456 399 055"),
+                               ("1234563990551", "123 456 399 055"), ("١٢3", "3"), ("12345\u{301}6", "123 456")] {
+            #expect(TypedCode.spaced(text) == spaced, "\(text)")
+        }
     }
 
     @Test func aHandsetsNameIsSentNoLongerThanTheHelperKeeps() {

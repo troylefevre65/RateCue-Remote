@@ -1,0 +1,29 @@
+{
+  "rule": "TypedCode",
+  "about": "What a person types where no camera reads the QR code: the twelve digits that the Mac shows. The first six are the pairing's code, which the helper is sent. The last six say which certificate the helper has, so that an app sends nothing to another that answers in its place: they are the first eight hexadecimal digits of a SHA-256, read as a number, modulo 1,000,000. It is the SHA-256 of a text, the certificate's own SHA-256 in 64 lowercase hexadecimal digits followed by the code. Null is nothing that could be typed. The helper's tests read this file too. Every certificate and code here is made up.",
+  "cases": [
+    {"of": "digits", "given": {"code": "123456", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": "123456399055"},
+    {"of": "digits", "given": {"code": "123457", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": "123457510762", "why": "Another pairing at the same Mac: the last six are others too."},
+    {"of": "digits", "given": {"code": "123456", "certificate": "bfa5306b07c904a27f2c38130258759ffa5ce8ea0349a049f92fd83f3178084b"}, "gives": "123456664277", "why": "The same code with another certificate."},
+    {"of": "digits", "given": {"code": "000000", "certificate": "0000000000000000000000000000000000000000000000000000000000000000"}, "gives": "000000639922"},
+    {"of": "digits", "given": {"code": "000042", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": "000042172612", "why": "The zeros a code begins with are part of it."},
+    {"of": "digits", "given": {"code": "700028", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": "700028009097", "why": "The last six keep the zeros they begin with."},
+    {"of": "typed", "given": {"text": "123456399055"}, "gives": {"code": "123456", "namesTheHelper": true}},
+    {"of": "typed", "given": {"text": "123 456 399 055"}, "gives": {"code": "123456", "namesTheHelper": true}, "why": "As the Mac shows them, in groups of three."},
+    {"of": "typed", "given": {"text": " 123 456 "}, "gives": {"code": "123456", "namesTheHelper": false}, "why": "All that a helper up to 0.3.16 shows. The person compares the check number then."},
+    {"of": "typed", "given": {"text": ""}, "gives": null},
+    {"of": "typed", "given": {"text": "12345"}, "gives": null},
+    {"of": "typed", "given": {"text": "1234567"}, "gives": null, "why": "More than six and fewer than twelve are a mistake, and not the first six with something after them."},
+    {"of": "typed", "given": {"text": "12345639905"}, "gives": null},
+    {"of": "typed", "given": {"text": "1234563990550"}, "gives": null},
+    {"of": "typed", "given": {"text": "12345a"}, "gives": null},
+    {"of": "typed", "given": {"text": "١٢٣٤٥٦"}, "gives": null, "why": "Six digits that are not 0 to 9."},
+    {"of": "typed", "given": {"text": "123-456"}, "gives": null},
+    {"of": "fits", "given": {"text": "123456399055", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": true},
+    {"of": "fits", "given": {"text": "123 456 399 055", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": true},
+    {"of": "fits", "given": {"text": "123456399055", "certificate": "bfa5306b07c904a27f2c38130258759ffa5ce8ea0349a049f92fd83f3178084b"}, "gives": false, "why": "Another answers in the helper's place. It is sent nothing."},
+    {"of": "fits", "given": {"text": "123456399056", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": false, "why": "The last digit is mistyped."},
+    {"of": "fits", "given": {"text": "123457399055", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": false, "why": "The last digit of the code is mistyped."},
+    {"of": "fits", "given": {"text": "123456", "certificate": "e5697dcbd253c61318bb88a7eb64de02352229c45af2883525657f4c9b13fef6"}, "gives": false, "why": "Six digits name no helper."}
+  ]
+}

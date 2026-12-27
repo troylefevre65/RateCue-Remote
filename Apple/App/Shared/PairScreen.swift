@@ -2,7 +2,8 @@
 import RemoteModel
 import SwiftUI
 
-/// Pairing with the helper: by its QR code where there is a camera, or by the code typed, with the check number compared.
+/// Pairing with the helper: by its QR code where there is a camera, or by the digits typed that the Mac shows. By six digits, which
+/// is all that an older helper shows, a check number is compared after that.
 struct PairScreen: View {
     @StateObject private var flow: PairingFlow
     @EnvironmentObject private var controller: Controller
@@ -58,7 +59,7 @@ struct PairScreen: View {
         .onDisappear { flow.cancel() }
         .onChange(of: flow.stage) {
             if $0 == .done { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() } }
-            // A code that was taken is used up. One that was not may have a digit mistyped, which is corrected alone.
+            // Digits that were taken are used up. Of those that were not one may be mistyped, which is corrected alone.
             if case .comparing = $0 { code = "" }
         }
         // A pairing left half made is not finished behind the listener's back.
@@ -128,12 +129,15 @@ struct PairScreen: View {
                     // Not the keyboard of digits alone, which has no key that goes on.
                     Field(line: .port, typing: $typing, next: .code, name: "Port", spoken: "Port", hint: "such as 47826", text: $port, keyboard: .numbersAndPunctuation)
                 }
-                Field(line: .code, typing: $typing, spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
+                Field(line: .code, typing: $typing, spoken: "The digits on the Mac", hint: "The digits on the Mac", text: $code, keyboard: .numberPad)
+                    // All of them are to be seen at once, on a small phone with the largest letters too.
+                    .font(.title3.monospacedDigit()).minimumScaleFactor(0.4)
+                    .onChange(of: code, perform: typed)
             } header: {
                 #if os(iOS)
-                Text("Or type the code")
+                Text("Or type the digits")
                 #else
-                Text("The helper, and its code")
+                Text("The helper, and its digits")
                 #endif
             }
             Section {
@@ -145,17 +149,17 @@ struct PairScreen: View {
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
-        // The keyboard of digits has no key to put it away with. It goes with the sixth digit, and when the form is moved. A bar with
+        // The keyboard of digits has no key to put it away with. It goes with the last digit, and when the form is moved. A bar with
         // "Done" over it did more harm than good: with one there iOS 27.3 counts the room wrong, and the field typed in lay behind the keys.
         .remoteForm()
     }
 
-    /// The code is six digits and no more, and the keyboard goes with the sixth.
+    /// Twelve digits and no more, in groups of three as the Mac shows them, and the keyboard goes with the last.
     private func typed(_ text: String) {
-        let six = String(text.compactMap(\.wholeNumberValue).filter { $0 < 10 }.map(String.init).joined().prefix(6))
-        if six != text { code = six }
+        let spaced = TypedCode.spaced(text)
+        if spaced != text { code = spaced }
         #if os(iOS)
-        if six.count == 6 { Keyboard.hide() }
+        if spaced == text, TypedCode(typed: text)?.namesTheHelper == true { Keyboard.hide() }
         #endif
     }
 

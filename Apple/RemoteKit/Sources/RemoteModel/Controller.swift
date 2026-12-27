@@ -374,7 +374,7 @@ public final class Controller: ObservableObject, SessionListener {
             _ = clock.after(0) { [weak self] in self?.surroundings.finder.again() }
         }
         address = "\(place.host):\(place.port)"
-        return Endpoint(host: place.host, port: place.port, certificate: pairing.certificate)
+        return Endpoint(host: place.host, port: place.port, certificate: .only(pairing.certificate))
     }
 
     private func helpersChanged() {

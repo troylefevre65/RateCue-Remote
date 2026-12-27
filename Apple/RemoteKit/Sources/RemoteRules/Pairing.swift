@@ -48,12 +48,60 @@ public struct Fingerprint: Hashable, Sendable, CustomStringConvertible {
         zip(one.bytes, other.bytes).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
     }
 
-    /// The six digits that two screens show for a person to compare, when the remote paired by a
-    /// typed code and so had no way of its own to know the helper's certificate: the first eight
-    /// hexadecimal digits of the fingerprint, read as a number, modulo 1,000,000.
+    /// The six digits that two screens show for a person to compare, when the remote paired by six
+    /// typed digits alone and so had no way of its own to know the helper's certificate: the first
+    /// eight hexadecimal digits of the fingerprint, read as a number, modulo 1,000,000.
     public var checkNumber: String {
         let value = bytes.prefix(4).reduce(0) { $0 << 8 | Int($1) } % 1_000_000
         return String(format: "%06d", value)
+    }
+}
+
+/// What a person types where no camera reads the QR code: the twelve digits the Mac shows.
+///
+/// The first six are the pairing's code, which the helper is sent. The last six say which
+/// certificate the helper has, so nothing is sent to another that answers in its place. They are
+/// worked out from the certificate and the code together. The code is new for each pairing and is on
+/// the Mac's screen alone, so nobody can have a certificate ready that fits.
+public struct TypedCode: Equatable, Sendable {
+    /// The first six digits.
+    public let code: String
+    /// The last six. Nil where only six were typed, which is all that a helper up to 0.3.16 shows.
+    private let proof: String?
+
+    /// Reads what was typed, with the spaces it is shown with or without them. Nil for anything but
+    /// twelve digits or six.
+    public init?(typed text: String) {
+        let digits = text.unicodeScalars.filter { !$0.properties.isWhitespace }.map(String.init)
+        code = digits.prefix(6).joined()
+        let rest = digits.dropFirst(6).joined()
+        proof = rest.isEmpty ? nil : rest
+        guard Proof.isCode(code), rest.isEmpty || Proof.isCode(rest) else { return nil }
+    }
+
+    /// What the helper with this certificate shows for the pairing with this code.
+    init(code: String, certificate: Fingerprint) {
+        self.code = code
+        proof = Self.proof(code, certificate)
+    }
+
+    private static func proof(_ code: String, _ certificate: Fingerprint) -> String { Fingerprint(of: Data((certificate.hex + code).utf8)).checkNumber }
+
+    /// All of them, without a space.
+    var digits: String { code + (proof ?? "") }
+
+    /// True where the digits say which certificate the helper has. Without that a person has to
+    /// compare the check numbers once the pairing is made.
+    public var namesTheHelper: Bool { proof != nil }
+
+    /// Whether the helper with this certificate is the one that shows these digits. Never true for
+    /// six digits, which name none.
+    public func fits(_ certificate: Fingerprint) -> Bool { proof == Self.proof(code, certificate) }
+
+    /// Digits as they are typed, in groups of three as the Mac shows them, and no more than twelve.
+    public static func spaced(_ text: String) -> String {
+        let digits = text.unicodeScalars.filter { ("0"..."9").contains($0) }.prefix(12).map(String.init)
+        return stride(from: 0, to: digits.count, by: 3).map { digits[$0..<min($0 + 3, digits.count)].joined() }.joined(separator: " ")
     }
 }
 
@@ -61,7 +109,7 @@ public struct Fingerprint: Hashable, Sendable, CustomStringConvertible {
 public enum Proof: Equatable, Sendable {
     /// The one-time secret the camera read from the QR code: 32 hexadecimal digits.
     case secret(String)
-    /// The six digits a person typed.
+    /// The first six of the digits a person typed.
     case code(String)
 
     /// Read by code points: as a character, a digit with a mark on it stands between two digits.

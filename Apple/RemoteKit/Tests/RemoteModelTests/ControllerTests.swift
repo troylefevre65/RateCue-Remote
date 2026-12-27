@@ -17,7 +17,8 @@ final class HandDevice {
         func start() { looking = true }
         func again() { looksAnew += 1 }
         func stop() { looking = false }
-        func show(_ helpers: Sighting...) {
+        func show(_ helpers: Sighting...) { show(helpers) }
+        func show(_ helpers: [Sighting]) {
             seen = helpers
             changed?()
         }
@@ -331,7 +332,7 @@ final class HandDevice {
     @Test func theAddressThatAnsweredIsKeptForTheNextTime() {
         controller.shown()
         device.finding.show(Sighting(name: "A Mac", host: "192.168.1.30", port: 47_900, id: HandDevice.certificate.id))
-        #expect(goes() == Endpoint(host: "192.168.1.30", port: 47_900, certificate: HandDevice.certificate))
+        #expect(goes() == Endpoint(host: "192.168.1.30", port: 47_900, certificate: .only(HandDevice.certificate)))
         #expect(controller.address == "192.168.1.30:47900")
         #expect(device.store.pairing?.host == "192.168.1.20", "Until it has answered, it is only a place to try.")
         remote.greet()

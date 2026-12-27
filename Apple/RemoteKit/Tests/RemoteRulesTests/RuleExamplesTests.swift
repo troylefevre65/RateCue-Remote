@@ -35,6 +35,18 @@ import Testing
     private func words(_ text: String?) -> JSON { text.map(JSON.text) ?? .null }
     private func whole(_ number: Int?) -> JSON { number.map(JSON.whole) ?? .null }
 
+    /// The helper's tests read these as well: it shows what an app is to know it by.
+    @Test func theTypedDigitsNameTheHelper() throws {
+        func certificate(_ given: JSONObject) throws -> Fingerprint { try #require(Fingerprint(parsing: try text(given, "certificate"))) }
+        try holds("typed-code", [
+            "digits": { given in .text(TypedCode(code: try text(given, "code"), certificate: try certificate(given)).digits) },
+            "typed": { given in
+                TypedCode(typed: try text(given, "text")).map { .object(["code": .text($0.code), "namesTheHelper": .flag($0.namesTheHelper)]) } ?? .null
+            },
+            "fits": { given in .flag(try #require(TypedCode(typed: try text(given, "text"))).fits(try certificate(given))) }
+        ])
+    }
+
     // MARK: What goes in
 
     private func state(_ given: JSONObject) throws -> RemoteState { try #require(given.part("state").flatMap(RemoteState.init)) }

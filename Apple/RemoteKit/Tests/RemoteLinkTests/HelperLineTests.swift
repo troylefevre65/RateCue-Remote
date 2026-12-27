@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
-import RemoteRules
 import Testing
 @testable import RemoteLink
+@testable import RemoteRules
 
 /// The connection over real TLS on this Mac. The line is used from the main queue, as the app uses it.
 @MainActor @Suite(.serialized) struct HelperLineTests {
@@ -14,7 +14,7 @@ import Testing
     }
 
     private func line(to port: Int, _ certificate: Fingerprint?, host: String = "127.0.0.1") -> HelperLine {
-        HelperLine(clock: MainClock()) { Endpoint(host: host, port: port, certificate: certificate) }
+        HelperLine(clock: MainClock()) { Endpoint(host: host, port: port, certificate: certificate.map(Endpoint.Certificate.only) ?? .any) }
     }
 
     @Test func thePairedHelperIsTakenAndMessagesGoBothWays() async throws {
@@ -53,6 +53,27 @@ import Testing
         #expect(helper.heard.isEmpty)
     }
 
+    /// The twelve digits that a person types name the certificate, as a QR code does.
+    @Test func theTypedDigitsTakeTheHelperTheyNameAndNoOther() async throws {
+        let typed = TypedCode(code: "123456", certificate: TestIdentity.one.fingerprint)
+        for identity in [TestIdentity.one, .another] {
+            let helper = try MiniHelper(identity) { ["\($0) back"] }
+            defer { helper.stop() }
+            let line = HelperLine(clock: MainClock()) { Endpoint(host: "127.0.0.1", port: helper.port, typed: typed) }
+            let heard = Heard()
+            line.open { heard.events.append($0) }
+            #expect(await comes { heard.isOpen || heard.isClosed })
+            if identity.fingerprint == TestIdentity.one.fingerprint {
+                #expect(heard.events == [.opened])
+                #expect(line.shown == identity.fingerprint)
+                line.close()
+            } else {
+                #expect(heard.events == [.closed(HelperLine.notThePairedHelper)])
+                #expect(helper.heard.isEmpty)
+            }
+        }
+    }
+
     @Test func withACodeAnyCertificateIsTakenAndSaidWhichItWas() async throws {
         let helper = try MiniHelper(.another)
         defer { helper.stop() }
@@ -70,7 +91,9 @@ import Testing
         let helper = try MiniHelper(.another) { ["\($0) back"] }
         defer { helper.stop() }
         var expected: Fingerprint?
-        let line = HelperLine(clock: MainClock()) { Endpoint(host: "127.0.0.1", port: helper.port, certificate: expected) }
+        let line = HelperLine(clock: MainClock()) { 
+            Endpoint(host: "127.0.0.1", port: helper.port, certificate: expected.map(Endpoint.Certificate.only) ?? .any)
+        }
         for _ in 1...3 {
             let heard = Heard()
             line.open { heard.events.append($0) }
@@ -121,7 +144,7 @@ import Testing
         helper.stop()
         try await Task.sleep(nanoseconds: 200_000_000)
         var away = true
-        let line = HelperLine(clock: MainClock(), away: { away }) { Endpoint(host: "127.0.0.1", port: port, certificate: TestIdentity.one.fingerprint) }
+        let line = HelperLine(clock: MainClock(), away: { away }) { Endpoint(host: "127.0.0.1", port: port, certificate: .only(TestIdentity.one.fingerprint)) }
         // It is asked at every try: the Wi-Fi may have come back, and the Mac be off.
         for words in [HelperLine.notOnWifi, HelperLine.cannotBeReached] {
             let heard = Heard()
@@ -178,7 +201,7 @@ import Testing
             second.stop()
         }
         var port = first.port
-        let line = HelperLine(clock: MainClock()) { Endpoint(host: "127.0.0.1", port: port, certificate: TestIdentity.one.fingerprint) }
+        let line = HelperLine(clock: MainClock()) { Endpoint(host: "127.0.0.1", port: port, certificate: .only(TestIdentity.one.fingerprint)) }
         let (one, two) = (Heard(), Heard())
         line.open { one.events.append($0) }
         #expect(await comes { one.isOpen })

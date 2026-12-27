@@ -565,11 +565,21 @@ import Testing
         let unanswered = Attempt(line, clock, .code("000000"))
         line.hear(.opened)
         clock.pass(Session.usualAnswerWithin)
-        #expect(unanswered.result == .failed("The helper did not answer."))
+        #expect(unanswered.result == .lost("The helper did not answer."))
 
+        let gone = Attempt(line, clock, .code("000000"))
+        line.hear(.opened)
+        line.hear(.closed("The helper cannot be reached."))
+        #expect(gone.result == .lost("The helper cannot be reached."))
+
+        // These were sent nothing, so another helper may be the one that is meant.
         let unreached = Attempt(line, clock, .code("000000"))
         line.hear(.closed("The helper cannot be reached."))
         #expect(unreached.result == .failed("The helper cannot be reached."))
+
+        let silent = Attempt(line, clock, .code("000000"))
+        clock.pass(Session.usualAnswerWithin)
+        #expect(silent.result == .failed("The helper did not answer."))
     }
 
     @Test func aPairingThatWasCancelledSaysNothingMore() {

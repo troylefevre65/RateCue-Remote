@@ -4,8 +4,8 @@ import Foundation
 import RemoteLink
 import RemoteRules
 
-/// Pairing as the person at the remote goes through it: a QR code read or a link opened, or the code typed
-/// and the check number compared. The screen shows its stage and hands on what is tapped.
+/// Pairing as the person at the remote goes through it: a QR code read or a link opened, or the digits typed
+/// that the Mac shows. The screen shows its stage and hands on what is tapped.
 public final class PairingFlow: ObservableObject {
     public enum Stage: Equatable {
         /// The ways to pair are on show.
@@ -16,8 +16,8 @@ public final class PairingFlow: ObservableObject {
         case working
         /// A pairing link was opened from outside the app. Nothing is sent until the person has said so.
         case asking(PairingLink)
-        /// Paired by a typed code. Only a person comparing the two numbers can say that what answered is their
-        /// Mac.
+        /// Paired by six typed digits, all that an older helper shows. Only a person comparing the two numbers can say
+        /// that what answered is their Mac.
         case comparing(String)
         /// Paired, and kept.
         case done
@@ -36,8 +36,7 @@ public final class PairingFlow: ObservableObject {
     private let device: String
     /// Whether it has a camera to read the QR code with.
     private let scans: Bool
-    private var attempt: PairingAttempt?
-    private var line: (any Line)?
+    private var attempts: [PairingAttempt] = []
     private var made: Pairing?
 
     public init(_ controller: Controller, name: String, scans: Bool) {
@@ -56,7 +55,7 @@ public final class PairingFlow: ObservableObject {
         return controller.noneFound ? "Still looking for helpers. \(Self.sameNetwork)" : "Looking for helpers on this network\u{2026}"
     }
 
-    /// The one of them that the code goes to: the one that was tapped, or the only one there is.
+    /// The one of them that is asked first, and with six digits alone: the one that was tapped, or the only one there is.
     public var picked: Sighting? { Whereabouts.picked(helpers, chosen: chosen) }
 
     // MARK: With the QR code
@@ -106,39 +105,42 @@ public final class PairingFlow: ObservableObject {
     }
 
     private func pair(with link: PairingLink) {
-        pair(to: Endpoint(host: link.host, port: link.port, certificate: link.certificate), .secret(link.secret), found: nil)
+        pair(.secret(link.secret), with: [Place(at: Endpoint(host: link.host, port: link.port, certificate: .only(link.certificate)))])
     }
 
-    // MARK: With the typed code
+    // MARK: With the typed digits
 
-    /// Pairs by the six digits, with the helper that is picked of those Bonjour shows.
+    /// Pairs by the digits, with one of the helpers that Bonjour shows. Twelve digits say which, so nobody has to choose it: all of
+    /// them are looked at, and the code goes to the one that fits and to no other. Six would go to each.
     public func pair(code: String) {
-        guard let code = digits(code) else { return }
-        guard let helper = picked else {
+        guard let typed = digits(code) else { return }
+        var those = picked.map { [$0] } ?? []
+        if typed.namesTheHelper { those += helpers.filter { !those.contains($0) } }
+        guard !those.isEmpty else {
             said = helpers.isEmpty ? (scans ? Self.noneToPickScan : Self.noneToPick) : Self.pickAHelper
             return
         }
-        pair(to: Endpoint(host: helper.host, port: helper.port, certificate: nil), .code(code), found: helper)
+        pair(.code(typed.code), with: those.prefix(Self.mostLookedAt).map { Place(at: Endpoint(host: $0.host, port: $0.port, typed: typed), found: $0) })
     }
 
-    /// Pairs by the six digits, with a helper whose address was given by hand.
+    /// How many are looked at. Each is a chance in a million for one that is not meant.
+    static let mostLookedAt = 8
+
+    /// Pairs by the digits, with a helper whose address was given by hand.
     public func pair(code: String, host: String, port: String) {
-        guard let code = digits(code) else { return }
+        guard let typed = digits(code) else { return }
         let host = host.trimmingCharacters(in: .whitespaces)
         guard HomeNetwork.allows(host), let port = Int(port.trimmingCharacters(in: .whitespaces)), (1...65_535).contains(port) else {
             said = Self.addressNeeded
             return
         }
-        pair(to: Endpoint(host: host, port: port, certificate: nil), .code(code), found: nil)
+        pair(.code(typed.code), with: [Place(at: Endpoint(host: host, port: port, typed: typed))])
     }
 
-    private func digits(_ code: String) -> String? {
-        let code = code.filter { !$0.isWhitespace }
-        guard Proof.isCode(code) else {
-            said = Self.codeNeeded
-            return nil
-        }
-        return code
+    private func digits(_ code: String) -> TypedCode? {
+        let typed = TypedCode(typed: code)
+        if typed == nil { said = Self.codeNeeded }
+        return typed
     }
 
     /// The person has compared the check numbers.
@@ -155,43 +157,76 @@ public final class PairingFlow: ObservableObject {
 
     // MARK: The pairing itself
 
-    private func pair(to endpoint: Endpoint, _ proof: Proof, found: Sighting?) {
+    /// Where a helper may be, and what Bonjour said of it if it was found there.
+    private struct Place {
+        let at: Endpoint
+        var found: Sighting?
+    }
+
+    /// Asks the helper at each of these places. They are more than one only where each connection knows by itself which helper is
+    /// meant, and ends with any other before anything is sent. So all are looked at at once, and one that sleeps costs no time.
+    private func pair(_ proof: Proof, with places: [Place]) {
         abandon()
         said = nil
         stage = .working
         let called = name.nonBlank ?? device.nonBlank ?? "Remote"
-        let line = controller.pairingLine(to: endpoint)
-        self.line = line
-        attempt = controller.pair(over: line, proof, name: called) { [weak self] result in
-            guard let self else { return }
-            // The certificate the line was shown is gone once it is closed, so it is asked for first.
-            let shown = shownBeforeClosing
-            attempt = nil
-            self.line = nil
-            switch result {
-            case let .paired(token, helper, handset):
-                paired(endpoint, found: found, shown: shown) {
-                    Pairing(helper: helper, certificate: $0, host: endpoint.host, port: endpoint.port, token: token, handsetName: called, handsetID: handset)
+        var left = places.count
+        // One has shown a certificate that is not meant, and these did not answer.
+        var another = false
+        var away: [String] = []
+        attempts = places.map { place in
+            let line = controller.pairingLine(to: place.at)
+            return controller.pair(over: line, proof, name: called) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case let .paired(token, helper, handset):
+                    paired(place, shown: (line as? any CertificateShowing)?.shown) {
+                        Pairing(helper: helper, certificate: $0, host: place.at.host, port: place.at.port, token: token, handsetName: called, handsetID: handset)
+                    }
+                // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
+                case let .refused(code, message): fail(code == Errors.unauthorized ? "\(message) \(Self.hint(place.at.certificate))" : message)
+                case let .lost(why): fail(why ?? HelperLine.cannotBeReached)
+                case let .failed(why):
+                    let why = why ?? HelperLine.cannotBeReached
+                    if why == HelperLine.notThePairedHelper { another = true } else if let found = place.found { away.append(found.name) }
+                    left -= 1
+                    guard left == 0 else { return }
+                    guard another else { return fail(Self.reason(why, place.at.certificate)) }
+                    // The one that is meant may be one that did not answer.
+                    let others = away.isEmpty ? "" : " \(Self.listed(away)) cannot be reached."
+                    fail(Self.reason(HelperLine.notThePairedHelper, place.at.certificate) + others)
                 }
-            // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
-            case let .refused(code, message): fail(code == Errors.unauthorized ? "\(message) \(Self.refusedHint)" : message)
-            case let .failed(why):
-                let why = why ?? HelperLine.cannotBeReached
-                fail(why == HelperLine.cannotBeReached ? "\(why) \(Self.sameNetwork)" : why)
             }
         }
     }
 
-    private var shownBeforeClosing: Fingerprint? { (line as? any CertificateShowing)?.shown }
-
-    private func paired(_ endpoint: Endpoint, found: Sighting?, shown: Fingerprint?, _ make: (Fingerprint) -> Pairing) {
-        if let certificate = endpoint.certificate {
-            // The QR code named the certificate and the connection took no other: this is the helper.
-            return keep(make(certificate))
+    /// Why no helper was paired with, for who has none yet.
+    private static func reason(_ why: String, _ certificate: Endpoint.Certificate) -> String {
+        switch why {
+        case HelperLine.cannotBeReached: "\(why) \(sameNetwork)"
+        case HelperLine.notThePairedHelper: if case .named = certificate { notTheOneOfTheDigits } else { notTheOneOfTheLink }
+        default: why
         }
-        // By a typed code the connection took whatever certificate it was shown.
+    }
+
+    /// "A", "A and B", "A, B and C".
+    private static func listed(_ names: [String]) -> String {
+        let names = names.sorted()
+        return [names.dropLast().joined(separator: ", "), names.last ?? ""].filter { !$0.isEmpty }.joined(separator: " and ")
+    }
+
+    /// Digits that name the helper were not mistyped, since they fitted it.
+    private static func hint(_ certificate: Endpoint.Certificate) -> String { if case .named = certificate { usedHint } else { refusedHint } }
+
+    private func paired(_ place: Place, shown: Fingerprint?, _ make: (Fingerprint) -> Pairing) {
+        abandon()
+        // The QR code named the certificate and the connection took no other: this is the helper.
+        if case let .only(certificate) = place.at.certificate { return keep(make(certificate)) }
         guard let shown else { return fail(Self.noCertificate) }
-        if let id = found?.id, id.lowercased() != shown.id { return fail(Self.notTheFound) }
+        // So did the twelve digits.
+        if case .named = place.at.certificate { return keep(make(shown)) }
+        // By six digits the connection took whatever certificate it was shown.
+        if let id = place.found?.id, id.lowercased() != shown.id { return fail(Self.notTheFound) }
         made = make(shown)
         stage = .comparing(shown.checkNumber)
     }
@@ -202,6 +237,7 @@ public final class PairingFlow: ObservableObject {
     }
 
     private func fail(_ words: String) {
+        abandon()
         said = words
         stage = .choosing
     }
@@ -214,12 +250,11 @@ public final class PairingFlow: ObservableObject {
 
     /// The app went from sight: a pairing on its way is not finished behind the person's back. One whose number is still to be
     /// compared waits, for the Mac may be a walk away, and so does the camera's place.
-    public func hidden() { if attempt != nil { cancel() } }
+    public func hidden() { if !attempts.isEmpty { cancel() } }
 
     private func abandon() {
-        attempt?.cancel()
-        attempt = nil
-        line = nil
+        attempts.forEach { $0.cancel() }
+        attempts = []
         made = nil
     }
 
@@ -228,26 +263,29 @@ public final class PairingFlow: ObservableObject {
     /// The way through RateCue's menu. Terminal knows the helper by no short name, and INSTALL.md has the whole command for a Mac
     /// without RateCue.
     public static let step =
-        "On the Mac, choose RateCue Remote in RateCue's menu, then \u{201C}Pair a Remote\u{2026}\u{201D}. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote."
+        "On the Mac, choose RateCue Remote in RateCue's menu, then \u{201C}Pair a Remote\u{2026}\u{201D}. It shows a QR code, and digits to type instead. Both are good for two minutes and for one remote."
     public static let confirmLink = "Pair only if you have just started this pairing at your own Mac."
     /// RateCue up to 0.10.1 has the used-up code in large digits beside the check number in small ones, and both have six.
     public static let compare =
         "The Mac shows a six-digit check number, which is not the code you typed. If it is the number below, what answered is your Mac."
-    static let noCamera = "The camera cannot be used. Type the code instead."
+    static let noCamera = "The camera cannot be used. Type the digits instead."
     /// Of an iPad's window that has only a part of the screen.
-    public static let cameraWantsTheScreen = "The camera is there for an app that has the whole screen. Give this one all of it, or type the code instead."
-    public static let cameraIsAway = "Something else has the camera for now. Type the code instead, or wait."
+    public static let cameraWantsTheScreen = "The camera is there for an app that has the whole screen. Give this one all of it, or type the digits instead."
+    public static let cameraIsAway = "Something else has the camera for now. Type the digits instead, or wait."
     static let notALink = "That QR code is not a RateCue Remote pairing."
     static let outside = "That pairing names an address that is not on the home network, so it is not used."
-    static let codeNeeded = "The code has six digits."
+    static let codeNeeded = "Type all twelve digits. A Mac with an older helper shows six."
     static let pickAHelper = "Choose a helper, or give its address."
     /// Why the first iPhone of all found no helper: a guest network keeps what is on it away from the Mac.
     static let sameNetwork = "This device has to be on the same network as the Mac, and not on a guest network."
-    /// The code alone does not say which Mac it is for.
+    /// The digits say which Mac is meant, and not where it is.
     static let noneToPick = "The app has not found a helper yet. \(sameNetwork) If it is, give the helper's address by hand."
     static let noneToPickScan = "The app has not found a helper yet. \(sameNetwork) If it is, scan the QR code, which says where the helper is."
     static let addressNeeded = "Give an address on the home network, in numbers, and its port."
     static let refusedHint = "The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac."
+    static let usedHint = "These digits were used already, or are more than two minutes old. Start a new pairing at the Mac."
+    static let notTheOneOfTheDigits = "A digit is mistyped, or what answered is not the Mac that shows these digits. Nothing was sent to it."
+    static let notTheOneOfTheLink = "What answered is not the Mac that shows this QR code. Nothing was sent to it."
     static let notTheFound = "What answered is not the helper that was found on the network. Nothing was kept."
     static let noCertificate = "The helper showed no certificate, so there is nothing to compare. Nothing was kept."
     static let numbersDiffer =

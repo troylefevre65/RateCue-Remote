@@ -5,19 +5,39 @@ import RemoteRules
 import Security
 
 /// Where the helper is, and which certificate is its own.
-///
-/// `certificate` is nil in one case only: pairing by a typed code, where the remote has not yet
-/// learned it. The connection then takes whatever certificate it is shown, and `HelperLine.shown`
-/// says which, for a person to compare before the pairing is kept.
 public struct Endpoint: Equatable, Sendable {
+    /// Which certificate the connection takes. With any other it ends before anything is sent.
+    public enum Certificate: Equatable, Sendable {
+        /// The one a pairing recorded, or a QR code named.
+        case only(Fingerprint)
+        /// The one that the twelve typed digits name.
+        case named(TypedCode)
+        /// Whatever it is shown, for a pairing by six typed digits. `HelperLine.shown` says which that was, for a person to
+        /// compare before the pairing is kept.
+        case any
+
+        func takes(_ shown: Fingerprint) -> Bool {
+            switch self {
+            case let .only(one): one == shown
+            case let .named(typed): typed.fits(shown)
+            case .any: true
+            }
+        }
+    }
+
     public var host: String
     public var port: Int
-    public var certificate: Fingerprint?
+    public var certificate: Certificate
 
-    public init(host: String, port: Int, certificate: Fingerprint?) {
+    public init(host: String, port: Int, certificate: Certificate) {
         self.host = host
         self.port = port
         self.certificate = certificate
+    }
+
+    /// For a helper that shows what was typed.
+    public init(host: String, port: Int, typed: TypedCode) {
+        self.init(host: host, port: port, certificate: typed.namesTheHelper ? .named(typed) : .any)
     }
 
     /// The address as a `wss` link, which Apple's WebSocket client wants: it makes no handshake for a
@@ -60,7 +80,7 @@ public final class HelperLine: Line, CertificateShowing {
 
     /// What the present connection's certificate was found to be. It is written in the handshake.
     private final class Judge {
-        var expected: Fingerprint?
+        var expected = Endpoint.Certificate.any
         var shown: Fingerprint?
         var isAnother = false
     }
@@ -113,7 +133,7 @@ public final class HelperLine: Line, CertificateShowing {
             guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else { return complete(false) }
             let shown = Fingerprint(of: SecCertificateCopyData(leaf) as Data)
             judge.shown = shown
-            judge.isAnother = judge.expected.map { $0 != shown } ?? false
+            judge.isAnother = !judge.expected.takes(shown)
             complete(!judge.isAnother)
         }, .main)
         let tcp = NWProtocolTCP.Options()
