@@ -564,7 +564,7 @@ class FixtureTests {
             state.format,
         )
         assertEquals(RemoteState.Upcoming("prebuffered", 44_100, 16, false), state.next)
-        assertEquals(RemoteState.Device(96_000, 24, switching = true), state.device)
+        assertEquals(RemoteState.Device(96_000, 24, switching = true, DeviceMatch.Matches, "Device matches the track format"), state.device)
         assertEquals(emptyList(), state.notices)
     }
 
