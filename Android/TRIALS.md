@@ -736,9 +736,11 @@ The app showed what it was told. The helper looks at Music once a second while M
 
 **By TalkBack,** with Android 15 at 23:28, the format was read to its end with "Device: 44.1 kHz / 16-bit. Device matches the track format." With a DAC that differed the notice was read in RateCue's words, and the format had the DAC's own after it and nothing twice.
 
-The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of this. It went over the released 0.2.8 on the same three at 23:44, and each kept its pairing. It passed the 19 checks of the second script there, with a turned screen, all at once, until 23:47. **App 0.2.9 is not released.** It waits for a RateCue and a helper that say whether the DAC has the track's format, and for the owner's word.
+The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of this. It went over the released 0.2.8 on the same three at 23:44, and each kept its pairing. It passed the 19 checks of the second script there, with a turned screen, all at once, until 23:47.
 
-**Not seen:** any of it from a real RateCue. None that is released says it, and no released helper passes it on.
+**App 0.2.9 is released,** since 23:53 that evening, at the owner's word, from `main` at `1ecd0c2`, with the code of that file. It went onto the owner's tablet at 23:53:24 and onto the owner's phone at 23:53:42, at the owner's word, over the released 0.2.8, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the one before on the same three emulated devices, all at once, and passed the 19 checks from 23:54 to 23:57.
+
+**Not seen:** any of it from a real RateCue. Helper 0.3.15, released at 23:52 that evening, passes RateCue's word on, and no RateCue that is released gives it yet. Nor has the app been looked at on the tablet or the phone since.
 
 ## The tests
 
