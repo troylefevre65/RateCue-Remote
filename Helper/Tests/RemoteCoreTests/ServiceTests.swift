@@ -74,6 +74,31 @@ import Testing
         #expect(StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100)), rateCue: reading, now: Self.now).notices.isEmpty)
     }
 
+    /// Music turns the tracks of a station down or up by itself, and its own volume does not show it.
+    @Test func theLevelMusicGivesTheTrackIsRateCuesAndIsThereWithTheTrackAlone() throws {
+        let status = try Self.rateCue(#""certaintyLevel": "unknown", "soundCheckLevel": 58"#)
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100)
+        let levelled = StateBuilder.make(music: .success(playing), rateCue: status, now: Self.now)
+        #expect(levelled.music.soundCheckLevel == 58)
+        #expect((levelled.json["music"] as? [String: Any])?["soundCheckLevel"] as? Int == 58)
+        // With a station it is there for most tracks, and is no notice.
+        #expect(levelled.notices.isEmpty)
+        // A change of it alone is a change of the state, as when a track is put next in a station.
+        let left = StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(#""certaintyLevel": "unknown", "soundCheckLevel": 100"#), now: Self.now)
+        #expect(left.music.soundCheckLevel == 100)
+        #expect(!left.looksTheSame(as: levelled))
+        // An older RateCue gives none, and without RateCue, without a track or without Music there is none.
+        for without in [
+            StateBuilder.make(music: .success(playing), rateCue: try Self.rateCue(#""certaintyLevel": "unknown""#), now: Self.now),
+            StateBuilder.make(music: .success(playing), rateCue: nil, now: Self.now),
+            StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100)), rateCue: status, now: Self.now),
+            StateBuilder.make(music: .failure(.timedOut), rateCue: status, now: Self.now)
+        ] {
+            #expect(without.music.soundCheckLevel == nil)
+            #expect((without.json["music"] as? [String: Any])?["soundCheckLevel"] == nil)
+        }
+    }
+
     @Test func aMusicThatIsNotThereOrNotAllowedIsSaid() {
         let away = StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: Self.now)
         #expect(!away.music.running)

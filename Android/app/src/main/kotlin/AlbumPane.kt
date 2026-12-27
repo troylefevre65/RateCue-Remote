@@ -36,7 +36,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
+    private val adapter = EntryAdapter(context, controller.covers) { song, _ -> ways.offer(song) }
     private val opened: Controller.Opened? = controller.album
 
     /** The words after the last track, where Apple Music lists fewer than the album has. */
@@ -77,7 +77,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     }
 
     override fun hidden() {
-        controller.choosingHidden()
+        controller.albumHidden()
         question.hidden()
     }
 

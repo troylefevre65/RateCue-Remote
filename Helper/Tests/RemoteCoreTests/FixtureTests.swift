@@ -96,7 +96,7 @@ import Testing
             {"schemaVersion": 2, "snapshotAt": "2026-12-21T16:47:13Z", "processIdentifier": 70548, "playbackState": "playing",
              "displayRateHz": 96000, "displayBitDepth": 24, "displayLossy": false, "certaintyLevel": "decoderConfirmed",
              "certainty": "Confirmed by Music's decoder", "deviceRateHz": 96000, "deviceBitDepth": 24, "switchesDevice": true,
-             "musicVolume": 100, "upcoming": {"stage": "prebuffered", "rateHz": 44100, "bitDepth": 16}}
+             "musicVolume": 100, "soundCheckLevel": 58, "upcoming": {"stage": "prebuffered", "rateHz": 44100, "bitDepth": 16}}
             """.utf8))
     }
 

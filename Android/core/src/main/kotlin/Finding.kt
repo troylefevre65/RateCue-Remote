@@ -77,8 +77,9 @@ class Finding(timer: Timer, send: (SearchWatch.Asking) -> Unit) {
         says(null)
     }
 
-    /** The search has gone to the helper. */
-    fun sent() {
+    /** The search has gone to the helper. Of one that is sent once more by itself nothing is said, and what is on show stays. */
+    fun sent(asking: SearchWatch.Asking) {
+        if (asking.byItself) return
         underWay = true
         says(null)
     }
@@ -88,15 +89,24 @@ class Finding(timer: Timer, send: (SearchWatch.Asking) -> Unit) {
 
     /** The helper found these. `words` are what is said of them, and null where they speak for themselves. */
     fun found(asking: SearchWatch.Asking, lines: List<Entry>, albums: List<Entry>? = null, artists: List<Entry>? = null, words: String? = null) {
+        // One that was sent once more is there to bring more, and takes nothing away.
+        if (asking.byItself && lines.isEmpty() && !this.lines.isNullOrEmpty()) return
         came(asking, lines, albums, artists)
         says(words)
     }
 
+    /** What was found lacks something that the same search may have in so many seconds. It is sent once more then, by itself. */
+    fun lacks(asking: SearchWatch.Asking, seconds: Int) = watch.lacks(asking, seconds)
+
     /**
      * The search came to nothing for a reason that may pass, which `words` say. Asked for again, it
      * is sent again. Of the library the albums or the artists may have been found all the same.
+     *
+     * Where one that was sent once more by itself comes to nothing, what was found before it stands,
+     * and nothing is said of it.
      */
     fun failed(asking: SearchWatch.Asking, words: String, albums: List<Entry>? = null, artists: List<Entry>? = null) {
+        if (asking.byItself) return lacks(asking, SearchWatch.USUAL_WAIT)
         watch.failed(asking)
         came(asking, null, albums, artists)
         says(words, failed = true)
@@ -106,9 +116,9 @@ class Finding(timer: Timer, send: (SearchWatch.Asking) -> Unit) {
      * The helper said to wait so many seconds. The search is sent again when they have passed, and
      * while its list is not in front it waits for the listener too.
      */
-    fun limited(asking: SearchWatch.Asking, seconds: Int?, words: String, inFront: Boolean) {
+    fun limited(asking: SearchWatch.Asking, seconds: Int?, words: String) {
+        if (asking.byItself) return lacks(asking, seconds ?: SearchWatch.USUAL_WAIT)
         watch.limited(asking, seconds)
-        if (!inFront) watch.rest()
         came(asking, null, null, null)
         says(words, failed = true)
     }

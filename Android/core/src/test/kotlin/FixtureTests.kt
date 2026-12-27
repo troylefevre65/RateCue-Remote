@@ -182,6 +182,9 @@ class FixtureTests {
         val before = reply("searchSongsBeforeTheOriginals", replies)
         assertEquals(listOf<Edition?>(Edition.Clean), before.results?.map { it.edition })
         assertFalse(before.originals)
+        // It says in how many seconds the same search may have it.
+        assertEquals(12, before.retryAfter)
+        assertNull(both.retryAfter)
         assertTrue(reply("searchSongs", replies).originals)
         assertTrue(reply("searchAlbums", replies).originals)
         assertFalse(reply("searchLibrary", replies).originals)

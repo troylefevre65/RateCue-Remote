@@ -180,10 +180,21 @@ class StandInHelper(
     /**
      * False while the helper cannot ask for the artists' lists, which have what Apple's public
      * search leaves out, as with too many searches in a minute. A search is then without the
-     * originals, and its answer does not say that they were looked for.
+     * originals. Its answer does not say that they were looked for, and gives three seconds as the
+     * time after which it may have them, again and again.
      */
     @Volatile
     var findsOriginals = true
+
+    /** When the artists' lists are there, by the stand-in's clock. A search before then is without the originals too, and its answer says how long that still is. */
+    @Volatile
+    private var originalsFrom = 0L
+
+    /** Has the artists' lists come so many seconds from now. */
+    fun originalsLate(seconds: Int) {
+        findsOriginals = true
+        originalsFrom = tick() + seconds * 1_000L
+    }
 
     /**
      * False to answer as a helper that names a cover in Up Next for a track of an album it has
@@ -1592,7 +1603,14 @@ class StandInHelper(
             }
             return
         }
-        val originals = knowsEditions && findsOriginals && kind != "artists"
+        // How many seconds later the same search may have the originals, where it is made before their lists are there.
+        val late = when {
+            !knowsEditions || kind == "artists" -> 0
+            !findsOriginals -> LISTS_LATE
+            else -> maxOf(0L, (originalsFrom - tick() + 999) / 1_000).toInt()
+        }
+        if (late > 0) log("A search of the catalog for \"${text.take(40)}\" goes without the originals, which it may have in $late seconds.")
+        val originals = knowsEditions && kind != "artists" && late == 0
         val key = "$kind|$limit|$knowsEditions|$originals|${text.lowercase()}"
         val results = recent(key) ?: run {
             val refusal = admit()
@@ -1616,6 +1634,7 @@ class StandInHelper(
             reply(client, id) {
                 put("results", results)
                 if (originals) put("originals", true)
+                if (late > 0) put("retryAfter", late)
             }
         }
     }
@@ -2433,6 +2452,9 @@ class StandInHelper(
 
         /** How long the service takes to find a cover by its words, in milliseconds: the middle of nineteen askings on Dec 26, 2026. */
         const val COVER_TAKES = 500L
+
+        /** How many seconds later a search may have the originals whose lists did not come in time. The protocol's figure. */
+        const val LISTS_LATE = 3
 
         /** What Music lists the helper as, below Devices in its sidebar. */
         const val REMOTE = "RateCue Remote"

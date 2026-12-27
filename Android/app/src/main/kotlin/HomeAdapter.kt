@@ -43,7 +43,8 @@ class HomeAdapter(private val context: Context) : BaseAdapter() {
         }
     }
 
-    private var rows: List<StartRow> = emptyList()
+    var rows: List<StartRow> = emptyList()
+        private set
 
     /** Shows these rows. The same rows again draw nothing again, so the list stays where the listener has it. */
     fun show(rows: List<StartRow>) {

@@ -20,8 +20,8 @@ import kotlin.math.roundToInt
  * library. Each is shown as the helper gave it. A line carries no format: RateCue has one for what
  * plays and for nothing else.
  *
- * `more` is called with a song when the mark at the end of its line is tapped. A list made
- * without it has no such mark.
+ * `more` is called with a song and its place in the list when the mark at the end of its line is
+ * tapped. A list made without it has no such mark.
  *
  * The lines may come in groups, each under a heading: what a search of the library found is so
  * shown, as artists, albums and songs. A group with no lines has no heading either.
@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  * words stand in one column. `covers` puts the pictures in. An album's tracks have none: they
  * share one cover, which the album's screen shows once.
  */
-class EntryAdapter(private val context: Context, private val covers: Covers? = null, private val more: ((Entry) -> Unit)? = null) : BaseAdapter() {
+class EntryAdapter(private val context: Context, private val covers: Covers? = null, private val more: ((Entry, Int) -> Unit)? = null) : BaseAdapter() {
     private class Row(view: View) : Names(view) {
         val number: TextView = view.findViewById(R.id.row_number)
 
@@ -58,7 +58,8 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
     }
 
     /** The lines in order, and among them the headings: an [Entry] is a line, and a [String] is the heading over the lines after it. */
-    private var rows: List<Any> = emptyList()
+    var rows: List<Any> = emptyList()
+        private set
     private var entries: List<Entry> = emptyList()
 
     /** The album whose tracks these are, when they are an album's: each then has its number, and its artist only where it is another. */
@@ -166,7 +167,7 @@ class EntryAdapter(private val context: Context, private val covers: Covers? = n
         val offers = more != null && entry.canPlayNext
         row.more.visibility = if (offers) View.VISIBLE else View.GONE
         row.more.contentDescription = if (offers) context.getString(R.string.row_more, title) else null
-        row.more.setOnClickListener(if (offers) View.OnClickListener { more?.invoke(entry) } else null)
+        row.more.setOnClickListener(if (offers) View.OnClickListener { more?.invoke(entry, position) } else null)
         view.setPaddingRelative(view.paddingStart, view.paddingTop, if (offers) 0 else row.end, view.paddingBottom)
         // The words under the title do not stand back with it: they say why, and are what is to be read there.
         val stands = if (why == null && past == null) 1f else STANDS_BACK

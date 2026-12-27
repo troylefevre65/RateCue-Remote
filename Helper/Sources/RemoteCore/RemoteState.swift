@@ -9,6 +9,9 @@ public struct RemoteState: Equatable, Sendable {
         public var allowed: Bool
         public var player: PlayerState
         public var volume: Int?
+        /// The level that Music gives the track by itself, in percent, by RateCue's status: 100 leaves
+        /// the samples alone. Nil without a track, and when RateCue gives none.
+        public var soundCheckLevel: Int?
         /// True while Music's shuffle is on. Nil when Music was not read.
         public var shuffle: Bool?
         /// How Music's repeat stands. Nil when Music was not read.
@@ -82,6 +85,7 @@ public struct RemoteState: Equatable, Sendable {
     public var json: [String: Any] {
         var music: [String: Any] = ["running": self.music.running, "allowed": self.music.allowed, "player": self.music.player.rawValue]
         if let volume = self.music.volume { music["volume"] = volume }
+        if let level = self.music.soundCheckLevel { music["soundCheckLevel"] = level }
         if let shuffle = self.music.shuffle { music["shuffle"] = shuffle }
         if let repeats = self.music.repeats { music["repeat"] = repeats.rawValue }
         if self.music.canOpen { music["canOpen"] = true }
@@ -173,6 +177,7 @@ public enum StateBuilder {
             if let rateHz = rateCue.deviceRateHz {
                 device = RemoteState.Device(rateHz: rateHz, bitDepth: rateCue.deviceBitDepth, switching: rateCue.switchesDevice)
             }
+            if track != nil { musicState.soundCheckLevel = rateCue.soundCheckLevel }
             if rateCue.switchesDevice, !rateCue.otherRateSwitchers.isEmpty { notices.append("otherRateSwitcher") }
             if !rateCue.logHelperRunning { notices.append("logHelperNotRunning") }
         } else {
