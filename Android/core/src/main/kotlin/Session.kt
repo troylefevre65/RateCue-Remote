@@ -368,9 +368,10 @@ class Session(
  * token. `pair` is the first and only request on its connection. The session that follows opens a
  * connection of its own and says hello there.
  *
- * With the secret from the QR code, the line accepts only the certificate the code named. With a
- * typed code the line takes whatever certificate it is shown, and the pairing is not to be kept
- * until a person has compared that certificate's check number with the one on the Mac.
+ * With the secret from the QR code, the line accepts only the certificate the code named, and with
+ * twelve typed digits only the one that these name. With six the line takes whatever certificate it
+ * is shown, and the pairing is not to be kept until a person has compared that certificate's check
+ * number with the one on the Mac.
  */
 class PairingAttempt(
     private val line: Line,

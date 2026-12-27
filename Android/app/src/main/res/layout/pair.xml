@@ -155,17 +155,17 @@
                             android:text="@string/pair_port_usual" />
                     </LinearLayout>
 
-                    <EditText
+                    <org.ratecue.remote.DigitsField
                         android:id="@+id/code"
                         style="@style/Remote.Field"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:hint="@string/pair_code_hint"
+                        android:hint="@string/pair_digits_hint"
+                        android:imeOptions="actionGo"
                         android:importantForAutofill="no"
                         android:inputType="number"
-                        android:letterSpacing="0.3"
-                        android:maxLength="6"
+                        android:letterSpacing="0.04"
                         android:minHeight="60dp"
                         android:singleLine="true"
                         android:textSize="26sp" />
@@ -190,7 +190,7 @@
                 <!-- The camera, looking for the QR code. Arranged another way for a phone on its side. -->
                 <include layout="@layout/pair_scanning" />
 
-                <!-- Asked before a link from outside the app is used, and before a typed code's pairing is kept. -->
+                <!-- Asked before a link from outside the app is used, and before a pairing by the code alone is kept. -->
                 <LinearLayout
                     android:id="@+id/confirm"
                     android:layout_width="match_parent"

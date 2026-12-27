@@ -86,6 +86,20 @@ class Whereabouts(private val helper: Fingerprint, keptHost: String, keptPort: I
             if (chosen == null) seen.singleOrNull() else seen.firstOrNull { it.name == chosen }
 
         /**
+         * The helpers that typed digits are tried with, one after the other. The code alone goes to
+         * the one that is [picked] and to no other. Digits that name the helper are tried with each
+         * there is, the picked one first: whoever has another certificate is sent nothing, so nobody
+         * needs to choose, and one chosen by mistake is no hindrance.
+         */
+        fun tried(seen: List<Sighting>, chosen: String?, digits: TypedCode): List<Sighting> {
+            val first = listOfNotNull(picked(seen, chosen))
+            return if (digits.namesTheHelper) (first + seen).distinct().take(MOST_TRIED) else first
+        }
+
+        /** Each helper tried is one more chance in a million for somebody who answers in the helper's place, so there is an end to it. */
+        const val MOST_TRIED = 8
+
+        /**
          * By the session's waits the eighth try comes after half a minute or so, and every eight
          * after it take about one. A helper that was only started again is back before that.
          */

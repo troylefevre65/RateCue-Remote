@@ -26,6 +26,7 @@ import okhttp3.tls.HeldCertificate
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.Stamp
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.Wire
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -57,8 +58,12 @@ class StandInHelper(
     /** A paired handset. Only the SHA-256 of its token is kept, as the helper keeps it. */
     data class Handset(val id: String, val name: String, val tokenHash: String, val pairedAt: Long)
 
-    /** What the person at the Mac is shown when a pairing is opened. */
-    class Pairing(val code: String, val secret: String, val check: String)
+    /**
+     * What the person at the Mac is shown when a pairing is opened. The `digits` are what is typed.
+     * The first six of them are the `code`, which is all that an older app takes. It then shows the
+     * `check` number.
+     */
+    class Pairing(val digits: String, val code: String, val secret: String, val check: String)
 
     private class Window(val code: String, val secret: String, val opened: Long) {
         var wrongTries = 0
@@ -818,7 +823,7 @@ class StandInHelper(
         val secret = hex(ByteArray(16).also(random::nextBytes))
         window = Window(code, secret, tick())
         log("A pairing was opened, for ${PAIRING_LASTS / 1000} seconds.")
-        Pairing(code, secret, fingerprint.checkNumber)
+        Pairing(TypedCode(code, fingerprint).digits, code, secret, fingerprint.checkNumber)
     }
 
     /** The link the pairing's QR code holds. */

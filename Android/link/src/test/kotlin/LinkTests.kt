@@ -44,6 +44,7 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.UpNextLine
 import org.ratecue.remote.core.UpNextListing
 import org.ratecue.remote.core.UpNextPage
@@ -3152,6 +3153,94 @@ class LinkTests {
         assertEquals(pairing.check, shown.checkNumber, "The remote shows the number the Mac shows.")
     }
 
+    /** What becomes of digits typed in the app, where helpers may be at any of these places. */
+    private fun typed(digits: String, vararg places: Endpoint): PairingRound.Ended {
+        val typed = assertNotNull(TypedCode.read(digits), digits)
+        val timer = SerialTimer()
+        try {
+            val came = ArrayBlockingQueue<PairingRound.Ended>(1)
+            val tried = places.map { it.copy(certificate = null, typed = typed) }
+            timer.run { PairingRound(tried, { to -> HelperLine({ to }, timer::run) }, timer, Proof.Code(typed.code), "Test remote") { came.put(it) }.start() }
+            return came.poll(15, TimeUnit.SECONDS) ?: fail("The pairing never ended.")
+        } finally {
+            timer.shutDown()
+        }
+    }
+
+    /** A place on this computer where nothing answers. */
+    private fun nobody(): Endpoint = java.net.ServerSocket(0).use { Endpoint("127.0.0.1", it.localPort, null) }
+
+    @Test
+    fun twelveTypedDigitsNameTheHelperAndLeaveNothingToCompare() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        assertEquals(12, pairing.digits.length)
+        assertTrue(pairing.digits.startsWith(pairing.code))
+        val ended = typed(pairing.digits, endpoint(helper))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(helper.fingerprint, ended.shown)
+        assertEquals(listOf("Test remote"), helper.handsets().map { it.name })
+        // The code is good once, and no digit of it can be mistyped where the last six fit.
+        assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), typed(pairing.digits, endpoint(helper)).result)
+    }
+
+    @Test
+    fun whateverTheDigitsDoNotNameIsSentNothing() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        // Another that answers in the helper's place and has a pairing open too, which five wrong tries would end.
+        val another = helper()
+        val its = another.openPairing()
+        repeat(6) {
+            val ended = typed(pairing.digits, endpoint(another))
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), ended.result)
+            assertNull(ended.shown, "Its certificate was not taken.")
+        }
+        // A digit mistyped, in either half, is found before anything is sent, and is no wrong try at the right helper.
+        for (at in listOf(0, 2, 5, 6, 8, 11)) {
+            val mistyped = pairing.digits.replaceRange(at, at + 1, if (pairing.digits[at] == '9') "0" else "9")
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(mistyped, endpoint(helper)).result, "The digit ${at + 1}.")
+        }
+        assertEquals(emptyList(), helper.handsets() + another.handsets())
+        assertIs<PairingAttempt.Result.Paired>(typed(its.digits, endpoint(another)).result)
+        assertIs<PairingAttempt.Result.Paired>(typed(pairing.digits, endpoint(helper)).result)
+    }
+
+    @Test
+    fun ofSeveralHelpersTheOneThatTheDigitsNameIsPairedWith() {
+        val first = helper()
+        val second = helper()
+        first.openPairing()
+        val pairing = second.openPairing()
+        val ended = typed(pairing.digits, nobody(), endpoint(first), endpoint(second))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(second.port, ended.to.port)
+        assertEquals(second.fingerprint, ended.shown)
+        assertEquals(emptyList(), first.handsets())
+        // What the named one answers is the end, and the next is not asked.
+        val again = typed(pairing.digits, endpoint(second), endpoint(first))
+        assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), again.result)
+        assertEquals(second.port, again.to.port)
+    }
+
+    @Test
+    fun whereTheNamedHelperIsNotAmongThemItIsSaidOfOneThatAnswered() {
+        val another = helper()
+        val digits = TypedCode("123456", Fingerprint.of(StandInHelper.newIdentity().certificate.encoded)).digits
+        assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(digits, endpoint(another), nobody()).result)
+        assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(digits, nobody(), endpoint(another)).result)
+        assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, nobody(), nobody()).result)
+    }
+
+    @Test
+    fun sixTypedDigitsGoTheOldWayWithTheCheckNumberToCompare() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        val ended = typed(pairing.code, endpoint(helper))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(pairing.check, assertNotNull(ended.shown).checkNumber)
+    }
+
     @Test
     fun aPairingWorksOnceAndFiveWrongTriesEndIt() {
         val helper = helper()
@@ -3265,6 +3354,9 @@ class LinkTests {
         val notTheHelper = javax.net.ssl.SSLHandshakeException("handshake")
         notTheHelper.initCause(java.security.cert.CertificateException(HelperTrust.NOT_THE_HELPER))
         assertEquals(HelperLine.NOT_THE_PAIRED_HELPER, HelperLine.words(notTheHelper, null))
+        val notNamed = javax.net.ssl.SSLHandshakeException("handshake")
+        notNamed.initCause(java.security.cert.CertificateException(HelperTrust.NOT_NAMED))
+        assertEquals(HelperLine.NOT_THE_NAMED_HELPER, HelperLine.words(notNamed, null))
     }
 
     @Test

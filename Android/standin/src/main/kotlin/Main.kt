@@ -43,7 +43,8 @@ Options:
   --no-window       do not open the pairing's QR code in the system's picture viewer.
 
 Commands, one a line:
-  pair [HOST]       open a pairing: shows the QR code, the six-digit code and the check number
+  pair [HOST]       open a pairing: shows the QR code and the twelve digits to type, and of these
+                    what an older helper shows, the code, with the check number that goes with it
   handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
@@ -506,6 +507,8 @@ private class Console(
         val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
         val pairing = helper.openPairing()
         println("A pairing is open for two minutes, for one remote.")
+        println("  Digits:        ${pairing.digits.chunked(3).joinToString(" ")}")
+        println("An app up to 0.3.0 takes the first six and then shows a check number.")
         println("  Code:          ${pairing.code}")
         println("  Check number:  ${pairing.check}")
         if (to == null) {

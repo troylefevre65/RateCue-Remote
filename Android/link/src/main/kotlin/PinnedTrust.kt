@@ -2,6 +2,7 @@
 package org.ratecue.remote.link
 
 import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.TypedCode
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import javax.net.ssl.HostnameVerifier
@@ -75,6 +76,7 @@ sealed class HelperTrust : X509TrustManager {
 
     companion object {
         const val NOT_THE_HELPER = "This is not the certificate of the paired helper."
+        const val NOT_NAMED = "This is not the certificate that the typed digits name."
     }
 }
 
@@ -85,10 +87,17 @@ class PinnedTrust(private val helper: Fingerprint) : HelperTrust() {
     }
 }
 
+/** Takes the certificate that the twelve typed digits name, and no other. This is for pairing: the helper is not known by its SHA-256 yet. */
+class NamedTrust(private val typed: TypedCode) : HelperTrust() {
+    override fun judge(certificate: Fingerprint) {
+        if (!typed.fits(certificate)) throw CertificateException(NOT_NAMED)
+    }
+}
+
 /**
- * Takes whatever certificate it is shown, and remembers which. This is for pairing by a typed code
- * and for nothing else: the handset has no way of its own to know the helper then, so a person
- * compares the check number of [shown] with the one on the Mac before the pairing is kept.
+ * Takes whatever certificate it is shown, and remembers which. This is for pairing by six typed
+ * digits and for nothing else: the handset has no way of its own to know the helper then, so a
+ * person compares the check number of [shown] with the one on the Mac before the pairing is kept.
  */
 class UnprovenTrust : HelperTrust() {
     override fun judge(certificate: Fingerprint) = Unit
