@@ -159,7 +159,8 @@ struct FormatPill: View {
             VStack(spacing: 0) {
                 let lines = letters.holding(format).replacingOccurrences(of: "/ ", with: "/\n").components(separatedBy: "\n")
                 ForEach(lines, id: \.self) { Text($0).foregroundColor(color).lineLimit(1) }
-                if mark != nil || level != nil { ((mark ?? Text("")) + (level ?? Text(""))).lineLimit(1) }
+                // Side by side and not as one text: the mark in it is not made smaller, and the level would be far more than it has to.
+                if mark != nil || level != nil { HStack(spacing: 0) { mark.fixedSize(); level.lineLimit(1) } }
             }
         } else {
             let first = (mark ?? Text("")) + Text(letters.holding(format)).foregroundColor(color)
