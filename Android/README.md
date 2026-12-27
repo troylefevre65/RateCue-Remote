@@ -165,7 +165,7 @@ Apple's Remote also has Play Next for a track, of which the app has its half and
 
 - **"Music came to this track and does not play it. Play goes on to the next one."** These are the helper's words. They stand on Now Playing as a notice does, with a warning's mark: under the track's names, and over them with the phone on its side. Where they would come under the edge the page goes to them, and back again as they go. They are there for as long as the helper gives them.
 - **A tap on play or on skip goes past the track.** The app sends it once, as it sends every tap, and the helper does the rest. The words go with the tap. They come back where Music does not play the next track either, which can take 16 seconds.
-- **Nothing goes on by itself.** Neither the app nor the helper starts music that nobody asked for.
+- **The app starts nothing by itself,** and no helper does yet. The owner said on the afternoon of Dec 27, 2026 that the helper may go on to the next track where Music's own log gives an error as the reason, and the Hi-Fi Mac's session is writing that. The state then has words for some seconds more, that Music went on, and says with `over` that nothing is amiss. The app shows those plain, with no warning's mark, and leaves them out of Settings.
 - **Once Music has let go of the track** the screen says "Nothing is playing.", and under it "Music did not play its next track, and has stopped. Choose something to play."
 - **Settings has the words too,** first among what is noted there. A screen reader reads them out as they come and as they change.
 - **With a helper up to 0.3.16 nothing is said of it.** The track looks paused. A tap on play then has Music let go of it, and what is chosen next plays.

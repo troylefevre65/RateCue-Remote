@@ -813,6 +813,7 @@ The mend is the helper's, and is in helper 0.3.16, released at 08:50 that mornin
 
 - **The helper's words were there** two seconds later, in red behind a warning's mark: under the track's names, and over them on the side and beside the library. The picture had become smaller for them, and the transport stayed where it was.
 - **A tap on play went past the track, and so did one on skip,** at 14:42 on the phone with Android 7.0 and at 14:43 on the twin. The words went, and the next track played, a second or two after the tap. The stand-in had been asked once for each.
+- **A helper that goes on by itself** was stood in for from 13:22 to 13:26, with Android 7.0 and 16. Four seconds after Music had stopped at the track the next one played, and "Music came to a track and did not play it, and went on to the next one." stood under its names, plain and with no mark.
 - **A play at the Mac had Music let go of the track,** as on the Hi-Fi Mac. The screen said "Nothing is playing.", and under it the helper's second sentence, until something played.
 - **Settings had each of the two sentences** under "What the helper notes", and neither once Music played.
 - **TalkBack,** on an emulated small tablet with Android 15, read out both sentences as they came, and the names of the new track after a tap on play.
