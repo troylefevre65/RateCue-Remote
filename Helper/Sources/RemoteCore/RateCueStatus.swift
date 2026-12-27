@@ -36,6 +36,10 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
     public let otherRateSwitchers: [String]
     /// False when RateCue reads Music's records through its log helper and the helper is not running.
     public let logHelperRunning: Bool
+    /// When Music paused by itself, because it could not play the track it went to, for as long as it
+    /// stands there. RateCue has it from Music's log, in whole seconds. Nil otherwise, and in every release
+    /// up to 0.11.2.
+    public let pausedForErrorAt: Date?
 
     public struct Upcoming: Codable, Equatable, Sendable {
         public let stage: String
@@ -92,7 +96,8 @@ public struct RateCueStatus: Codable, Equatable, Sendable {
             musicVolume: root["musicVolume"] as? Int, soundCheckLevel: root["soundCheckLevel"] as? Int, next: upcoming(root),
             switchesDevice: root["switchesDevice"] as? Bool ?? false,
             otherRateSwitchers: root["otherRateSwitchers"] as? [String] ?? [],
-            logHelperRunning: root["logHelper"] as? String != "notRunning"
+            logHelperRunning: root["logHelper"] as? String != "notRunning",
+            pausedForErrorAt: (root["pausedForErrorAt"] as? String).flatMap(date)
         )
     }
 

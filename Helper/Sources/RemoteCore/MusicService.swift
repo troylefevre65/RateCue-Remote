@@ -273,12 +273,18 @@ public struct MusicService {
     /// Whether Music still stands at the beginning of that track, and is fit to go on from it. The error
     /// says why it is not where Music shows an alert, or its volume is at 0.
     public func stands(at databaseID: Int) throws -> Bool {
+        try standsAtTheBeginning(of: databaseID) != nil
+    }
+
+    /// The track at whose beginning Music stands, fit to go on from it: that one, or any where none is
+    /// named. Nil where it does not. The error is as for `stands`.
+    public func standsAtTheBeginning(of databaseID: Int? = nil) throws -> Int? {
         try remote {
             try MusicFitness.checkForAnAlert(music)
             let now = try music.nowPlaying()
-            guard Standstill.isAtABeginning(now), now.track?.databaseID == databaseID else { return false }
+            guard Standstill.isAtABeginning(now), let found = now.track?.databaseID, found == databaseID ?? found else { return nil }
             try MusicFitness.checkTheVolume(now)
-            return true
+            return found
         }
     }
 

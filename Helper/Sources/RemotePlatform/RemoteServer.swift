@@ -119,6 +119,8 @@ public final class RemoteServer {
     private let queue: DispatchQueue
     private let identity: HelperIdentity
     private var gatekeeper: Gatekeeper
+    /// Whether any remote is paired. On the server's queue.
+    var knowsARemote: Bool { !gatekeeper.handsets.handsets.isEmpty }
     public weak var backend: (any RemoteBackend)?
     private var listener: NWListener?
     private var port: UInt16 = 0
