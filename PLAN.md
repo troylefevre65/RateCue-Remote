@@ -271,8 +271,9 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **What Music did,** by its own log: as a track began, at 12:26:35, it asked Apple for the one after it, and was answered with an error. It played on to the end of the track, went to the next one at 12:32:12, and paused there at 0:00. A play in Music's window 43 seconds later had it stop, with no track on.
 - **How often:** three times among 1,929 track starts that StreamWatch recorded at that Mac from Nov 27 to Dec 27. The other two stood for four minutes and for twenty-one. Of the 26 pauses in a track's first second in that month, those three alone were at exactly 0:00 with the track before at its end.
 - **Changed:** the remotes are told, by the state's `standstill`, and their play or their skip goes past the track. [The protocol](PROTOCOL.md#a-track-that-music-does-not-play) has the rule.
-- **Left for the owner to say:** the helper having Music go on by itself. Music that starts with nobody asking for it is not for the helper to decide. By where Music stands it would also be a guess, while Music's log has the reason. RateCue reads that log, and could pass the reason on.
-- **Checked:** 37 tests more, 716 in all. With each of 45 rules taken out in a copy, a test fails.
+- **Left for the owner to say:** the helper having Music go on by itself. Music that starts with nobody asking for it is not for the helper to decide. By where Music stands it would also be a guess, while Music's log has the reason.
+- **The owner said yes that afternoon,** with no remote connected as well. RateCue reads the reason in Music's log and passes it on, in the version after 0.11.2, and the helper goes by that and by nothing else.
+- **Checked:** 37 tests more, 716 in all. With each of 45 rules taken out in a copy, a test fails. With the going on by itself, 22 tests more, 738 in all.
 - **Not seen:** whether a skip gets Music on there. To try it, the network has to be off for the seconds in which Music asks for a station's next track, at a Mac where nobody listens.
 
 ### M4. The Hi-Fi
