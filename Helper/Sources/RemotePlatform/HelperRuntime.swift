@@ -84,6 +84,15 @@ public final class HelperRuntime: RemoteBackend {
         /// it: such a track then has no picture. It may be the same object as `upNext`, since both
         /// are asked on one queue.
         public var playingPicture: (any PlayingPictureReading)?
+        /// What reads the numbers the library's albums have in Apple's store, by the same service, for
+        /// the covers of the library's tracks in Up Next. Nil for a helper with no way to it, which
+        /// names no cover for them. It may be the same object as `upNext` too.
+        public var libraryNumbers: (any LibraryNumbering)?
+        /// How long those numbers are good, unless the list has a track of the library that is not
+        /// among them. All of them come in one answer, which is long for a large library.
+        public var libraryNumbersKeptFor = 3_600.0
+        /// How long Music is left alone with that question after it was asked, whatever it answered.
+        public var libraryNumbersNotAskedAgainFor = 60.0
         /// What has Music go straight to a chosen track, by the same service. Nil for a helper with no
         /// way to it: a track of an album is then skipped to, and a track further down a playlist
         /// played by itself. It may be the same object as `upNext` too.
@@ -172,8 +181,9 @@ public final class HelperRuntime: RemoteBackend {
     /// The releases are asked for here, one request at a time, and wait for nothing else.
     private let updatesQueue = DispatchQueue(label: "org.ratecue.remote.updates")
     /// Music's own Remote service is asked here, one request at a time: for what Music has lined up,
-    /// and for the playing track's picture. Music is not asked through its scripting, so this waits
-    /// for nothing on the Music queue, and nothing there waits for it.
+    /// for the numbers of the library's albums, and for the playing track's picture. Music is not
+    /// asked through its scripting, so this waits for nothing on the Music queue, and nothing there
+    /// waits for it.
     private let upNextQueue = DispatchQueue(label: "org.ratecue.remote.upnext")
     /// macOS is asked to open Music here, so that no connection waits for that.
     private let openingQueue = DispatchQueue(label: "org.ratecue.remote.opening")
@@ -240,9 +250,10 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the search queue.
     private var limiter = SearchLimiter()
-    /// How many of a minute's searches a playing track's cover leaves to whoever types. A track whose
-    /// cover no search finds takes four, and somebody who skips through a station would find them
-    /// all gone. The cover can be had from Music as well, and an answer to a search cannot.
+    /// How many of a minute's searches a cover leaves to whoever types. A playing track whose cover no
+    /// search finds takes four, and somebody who skips through a station would find them all gone.
+    /// Its cover can be had from Music as well, and an answer to a search cannot. A list that comes
+    /// on show has many covers at once, and one that is not looked for now is asked for again.
     static let searchesLeftToWhoeverTypes = 8
     private var songAnswers = RecentAnswers<Found<CatalogTrack>>()
     private var albumAnswers = RecentAnswers<Found<CatalogAlbumSummary>>()
@@ -284,12 +295,37 @@ public final class HelperRuntime: RemoteBackend {
     /// Covers for the lines of a list are fetched here, four at a time at most, so that a screenful
     /// of them neither waits behind a search nor opens a connection for every line at once.
     private let coverFetches = FewAtATime(label: "org.ratecue.remote.covers", most: 4)
+    /// The address of such a cover is looked for here when no answer has named it, one cover at a
+    /// time. Each step of that has a turn of its own on the search queue, so that whoever types waits
+    /// behind one step at most.
+    private let coverSearches = FewAtATime(label: "org.ratecue.remote.cover-searches", most: 1)
+    /// The playing track's cover is fetched here, one request at a time: where two remotes ask for it
+    /// at once, the second is given what came for the first. It waits behind no search and no list.
+    private let playingCoverQueue = DispatchQueue(label: "org.ratecue.remote.playing-cover")
     private var lastCoverNotGiven = ""
     private var knownCovers = KnownCovers()
     /// The playing tracks of the catalog that Apple's search service was asked for by their words
     /// and did not have, by the key `KnownCovers` keeps a track under. Under the cover lock.
     private var notFoundByTheirWords: [String] = []
     static let notFoundKept = 400
+    /// The lines of Up Next whose cover has a name made of words, by that name. Under the cover lock.
+    private var linesNamed: [String: NamedLine] = [:]
+    private var linesNamedInOrder: [String] = []
+    static let linesNamedKept = 1_000
+    private struct NamedLine {
+        /// What the cover is looked for by. The title is for telling here whether an album has the
+        /// song, and is not sent.
+        let track: TrackInfo
+        /// How many of the ways to look for it have given nothing. They are not gone again.
+        var waysWithNothing = 0
+    }
+    /// The albums whose covers were named by their numbers, or asked for, and whose address no answer
+    /// has given yet. The next question for one of them asks for the others with it. Under the cover
+    /// lock, as those are that the search service does not have.
+    private var albumsWanted: [Int] = []
+    private var albumsNotFound: [Int] = []
+    /// How many albums one question asks for at most.
+    static let albumsAtOnce = 100
     /// Why a cover was last not looked for by its track's words, for the log. On the search queue.
     private var lastNotLookedFor = ""
     /// One for a line of a list is some 25 KB, and one for a tablet's cover some 300.
@@ -310,6 +346,11 @@ public final class HelperRuntime: RemoteBackend {
     // Owned by the queue Music is asked for its list on.
     /// The last thing the log has about Music's list.
     private var lastUpNextLogged = ""
+    /// The numbers the library's albums have in Apple's store as Music last gave them, when that was,
+    /// and when it was last asked for them.
+    private var libraryNumbers: (value: LibraryNumbers, at: Double)?
+    private var libraryNumbersAskedAt: Double?
+    private var lastNumbersLogged = ""
     /// What pairs the helper with Music, once it was needed. It is the same one each time: one that
     /// was taken back may stand in Music's sidebar a while longer, and Music would list a second one
     /// beside it, under the same name.
@@ -614,7 +655,9 @@ public final class HelperRuntime: RemoteBackend {
             }
         case let .artwork(ref, size):
             if let albumID = CoverName.albumID(inRef: ref) {
-                coverPicture(albumID: albumID, size: size, id: id, reply)
+                lineCover(size: size, id: id, reply, known: { $0.address(albumID: albumID) }, find: { try self.coverAddress(ofAlbum: albumID) })
+            } else if CoverName.isOfWords(ref) {
+                lineCover(size: size, id: id, reply, known: { $0.address(named: ref) }, find: { try self.coverAddress(ofLineNamed: ref) })
             } else {
                 picture(ref, size: size, id: id, reply, since: Clocks.continuous(), lastAt: nil)
             }
@@ -842,18 +885,61 @@ public final class HelperRuntime: RemoteBackend {
         log(why ?? (added ? "Music took the helper for one of its remotes." : "The pairing with Music ended, and Music does not have the helper from it."))
     }
 
-    /// The list with the name of each cover the helper knows: that of a track of an album it looked
-    /// up, to list it, to play it or to put a track of it next. For any other line it names none,
-    /// and asks nobody for one.
+    /// The list with a name for the cover of each line that can have one. Nobody is asked for a cover
+    /// here: a handset asks for those of the lines it shows, and they are looked for then. On the
+    /// queue Music is asked for its list on.
     private func withCovers(_ list: UpNext) -> UpNext {
         guard parts.covers != nil else { return list }
+        let library = numbersOfTheLibrary(for: list)
         var list = list
         coverLock.lock()
         defer { coverLock.unlock() }
-        for index in list.lines.indices where !list.lines[index].album.isEmpty {
-            list.lines[index].artwork = knownCovers.albumID(title: list.lines[index].title, album: list.lines[index].album).map(CoverName.name(albumID:))
-        }
+        for index in list.lines.indices { list.lines[index].artwork = coverName(of: list.lines[index], library) }
         return list
+    }
+
+    /// The name of a line's cover. It is made of the album's number where the helper has that: from
+    /// an album it looked up, or for a track of the library from Music. A track of Apple Music's
+    /// catalog otherwise has one made of the artist and the album, and those are kept to look for the
+    /// cover by. A track of the library with no number has none, and neither has any that may be the
+    /// library's: one Music does not place, and all of them as long as Music has not said what is in
+    /// the library. No word of what may be the listener's own goes to Apple. Under the cover lock.
+    private func coverName(of line: UpNext.Line, _ library: LibraryNumbers?) -> String? {
+        if !line.album.isEmpty, let albumID = knownCovers.albumID(title: line.title, album: line.album) { return CoverName.name(albumID: albumID) }
+        if let albumID = library?.albumID(of: line) {
+            want(album: albumID)
+            return CoverName.name(albumID: albumID)
+        }
+        guard line.origin == .catalog, let library, !library.has(line), let name = CoverName.name(artist: line.artist, album: line.album) else { return nil }
+        if linesNamed[name] == nil {
+            linesNamed[name] = NamedLine(track: TrackInfo(title: line.title, artist: line.artist, album: line.album, duration: line.duration, databaseID: 0))
+            linesNamedInOrder.append(name)
+            if linesNamedInOrder.count > Self.linesNamedKept { linesNamed[linesNamedInOrder.removeFirst()] = nil }
+        }
+        return name
+    }
+
+    /// The numbers the library's albums have in Apple's store, for the lines of a list. Music gives
+    /// them for the whole library at once, so they are kept, and asked for again when they are old,
+    /// or when the list has a track of the library that is not among them. Nil where Music gave none.
+    /// On the queue Music is asked for its list on.
+    private func numbersOfTheLibrary(for list: UpNext) -> LibraryNumbers? {
+        let now = Clocks.continuous()
+        let areGood = libraryNumbers.map { now - $0.at < parts.libraryNumbersKeptFor && list.lines.allSatisfy($0.value.lists) } ?? false
+        let isLeftAlone = libraryNumbersAskedAt.map { now - $0 < parts.libraryNumbersNotAskedAgainFor } ?? false
+        guard !areGood, !isLeftAlone, !list.lines.isEmpty, let reader = parts.libraryNumbers else { return libraryNumbers?.value }
+        libraryNumbersAskedAt = now
+        let said: String
+        do {
+            let numbers = try reader.libraryNumbers()
+            libraryNumbers = (numbers, now)
+            said = "Music gave the numbers in Apple's store of \(numbers.numbered) of the library's \(numbers.tracks) tracks, for their covers."
+        } catch {
+            said = "The numbers of the library's tracks in Apple's store were not to be had: \(Self.why(error as? UpNextFailure ?? .noAnswer("an error of the kind \(type(of: error))")))."
+        }
+        if said != lastNumbersLogged { log(said) }
+        lastNumbersLogged = said
+        return libraryNumbers?.value
     }
 
     // MARK: The check for updates
@@ -1137,14 +1223,16 @@ public final class HelperRuntime: RemoteBackend {
             guard let track = now.track, PictureTiming.databaseID(inRef: ref) == track.databaseID else {
                 throw self.noPicture(ref, "Music is on another track, or on none")
             }
-            // The cover at an address of Apple's image host, for the answer. On the search queue.
+            // The cover at an address of Apple's image host, for the answer.
             let fromApple: (String) -> Void = { address in
-                do {
-                    let jpeg = try self.cover(at: address, side: size)
-                    reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
-                } catch {
-                    let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
-                    self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                self.playingCoverQueue.async {
+                    do {
+                        let jpeg = try self.cover(at: address, side: size)
+                        reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
+                    } catch {
+                        let why = "Apple's image host gave no cover for it: \(Self.words(for: error)). Music is not asked for the picture of such a track"
+                        self.musicQueue.async { reply(Messages.failure(id: id, self.noPicture(ref, why))) }
+                    }
                 }
             }
             // A track of the catalog whose cover Apple's search service named has it from Apple's
@@ -1152,7 +1240,7 @@ public final class HelperRuntime: RemoteBackend {
             // gives the cover of the track that played when it was put next, and goes on giving
             // that one whenever the track plays: seen on Dec 24, 2026 at both Macs.
             if let address = self.coverAddress(for: track) {
-                self.searchQueue.async { fromApple(address) }
+                fromApple(address)
                 return nil
             }
             // A track of the catalog that this helper never looked up: it was put next before the
@@ -2076,45 +2164,147 @@ public final class HelperRuntime: RemoteBackend {
         coverLock.unlock()
     }
 
-    /// Answers a request for the cover of an album of the catalog, which a line of a list named.
-    /// Music is not asked. The address is the one a search answer gave. For an album no answer has
-    /// named since the helper started, the album is looked up, which counts as a search.
-    private func coverPicture(albumID: Int, size: Int, id: Int, _ reply: @escaping (String) -> Void) {
-        let none: (String) -> Void = { why in
-            self.coverLock.lock()
-            let isNew = why != self.lastCoverNotGiven
-            self.lastCoverNotGiven = why
-            self.coverLock.unlock()
+    /// Answers a request for the cover of a line of a list, by the name the line was given. Music is
+    /// not asked for a picture. Where an answer of the search service gave the cover's address, it is
+    /// fetched, and waits behind no search. Where none has, the address is looked for first, which
+    /// counts among the searches of a minute. When those are used up the answer says so, and when to
+    /// ask again.
+    ///
+    /// `known` gives the address where the helper has one, and `find` looks for it.
+    private func lineCover(
+        size: Int, id: Int, _ reply: @escaping (String) -> Void, known: @escaping (KnownCovers) -> String?, find: @escaping () throws -> String?
+    ) {
+        let none: (String, RemoteError) -> Void = { why, error in
+            let isNew = self.underCoverLock {
+                defer { self.lastCoverNotGiven = why }
+                return why != self.lastCoverNotGiven
+            }
             // Once for each reason in a row: a list asks for many covers, and none is named here.
             if isNew { self.log("No cover was given for a line of a list: \(why).") }
-            reply(Messages.failure(id: id, RemoteError(.badRequest, "There is no picture for that.")))
+            reply(Messages.failure(id: id, error))
         }
-        guard parts.covers != nil else {
-            none("this helper has no way to Apple's image host")
-            return
-        }
-        searchQueue.async {
-            self.coverLock.lock()
-            var address = self.knownCovers.address(albumID: albumID)
-            self.coverLock.unlock()
-            if address == nil, case .success = self.album(albumID) {
-                self.coverLock.lock()
-                address = self.knownCovers.address(albumID: albumID)
-                self.coverLock.unlock()
-            }
-            guard let address else {
-                none("the search service named no cover for the album")
-                return
-            }
+        let noPicture = RemoteError(.badRequest, "There is no picture for that.")
+        guard parts.covers != nil else { return none("this helper has no way to Apple's image host", noPicture) }
+        let fetch: (String) -> Void = { address in
             self.coverFetches.run {
                 do {
                     let jpeg = try self.cover(at: address, side: size)
                     reply(Messages.reply(id: id, ["mime": "image/jpeg", "data": jpeg.base64EncodedString()]))
                 } catch {
-                    none("Apple's image host gave none: \(Self.words(for: error))")
+                    none("Apple's image host gave none: \(Self.words(for: error))", noPicture)
                 }
             }
         }
+        let address = { self.underCoverLock { known(self.knownCovers) } }
+        if let address = address() { return fetch(address) }
+        coverSearches.run {
+            do {
+                // One that waited behind another for the same album finds its answer here.
+                if let found = try address() ?? find() { fetch(found) } else { none("the search service named no cover for the album", noPicture) }
+            } catch let error as RemoteError where error.code == .searchLimited {
+                none("too many searches were made a moment ago", error)
+            } catch {
+                none("Apple's search service did not answer", noPicture)
+            }
+        }
+    }
+
+    private func underCoverLock<Value>(_ body: () throws -> Value) rethrows -> Value {
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        return try body()
+    }
+
+    /// Has the next question for an album ask for this one too. Under the cover lock.
+    private func want(album albumID: Int) {
+        guard knownCovers.address(albumID: albumID) == nil, !albumsWanted.contains(albumID), !albumsNotFound.contains(albumID) else { return }
+        albumsWanted.append(albumID)
+        if albumsWanted.count > KnownCovers.most { albumsWanted.removeFirst() }
+    }
+
+    /// The address of an album's cover, asked of the search service by the album's number. One
+    /// question has the other albums that are wanted as well, so that a playlist whose every track is
+    /// of another album takes one and not fifty. Nil for an album the service does not have. Not from
+    /// the search queue.
+    private func coverAddress(ofAlbum albumID: Int) throws -> String? {
+        let together: [Int] = underCoverLock {
+            guard !albumsNotFound.contains(albumID) else { return [] }
+            return [albumID] + albumsWanted.reversed().filter { $0 != albumID }.prefix(Self.albumsAtOnce - 1)
+        }
+        guard !together.isEmpty else { return nil }
+        let albums = try searchQueue.sync {
+            try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
+            return try parts.catalog.albums(numbered: together)
+        }
+        rememberCovers(ofAlbums: albums)
+        return underCoverLock {
+            albumsWanted.removeAll { together.contains($0) }
+            albumsNotFound.append(contentsOf: together.filter { knownCovers.address(albumID: $0) == nil })
+            if albumsNotFound.count > Self.notFoundKept { albumsNotFound.removeFirst(albumsNotFound.count - Self.notFoundKept) }
+            return knownCovers.address(albumID: albumID)
+        }
+    }
+
+    /// The address of the cover for a line of Up Next with a name made of words. Its album is asked for
+    /// by the artist and the album. Where the service gives no such album, it is looked for among the
+    /// albums of that name by anybody, and then in the artist's list of albums. The line's title is not
+    /// sent. Nil where no way has it. A way that gave nothing is remembered, so that a cover that was
+    /// put off half way is looked for from there on. Not from the search queue: each way has its own
+    /// turn there.
+    private func coverAddress(ofLineNamed name: String) throws -> String? {
+        guard let line = lineNamed(name) else { return nil }
+        let ways: [(TrackInfo) throws -> LinesAlbum?] = [
+            { self.album(of: $0, among: try self.albumsByItsWords($0)) }, albumByAnybody, { self.album(of: $0, among: try self.albumsOfItsArtist($0)) }
+        ]
+        for look in ways.dropFirst(line.waysWithNothing) {
+            let found = try searchQueue.sync { try look(line.track) }
+            let address: String? = underCoverLock {
+                guard let found, knownCovers.remember(named: name, address: found.address, isTheOnlyOne: found.isTheOnlyOne) else {
+                    linesNamed[name]?.waysWithNothing += 1
+                    return nil
+                }
+                knownCovers.remember(albumID: found.albumID, address: found.address)
+                return found.address
+            }
+            if let address { return address }
+        }
+        return nil
+    }
+
+    /// The album a line of Up Next is on, the address of its cover, and whether the service gave no
+    /// other album of that name by the same artist.
+    private typealias LinesAlbum = (albumID: Int, address: String, isTheOnlyOne: Bool)
+
+    private func album(of line: TrackInfo, among found: [CatalogAlbumSummary]) -> LinesAlbum? {
+        guard let album = PlayingTrackSearch.album(of: line, among: found), let address = album.artworkURL else { return nil }
+        return (album.albumID, address, !PlayingTrackSearch.hasNamesake(album, among: found))
+    }
+
+    /// Looks for the line's album by its name alone, for one that is not by the line's artist: a film's
+    /// music is mostly by "Various Artists". An album of that name is the line's when it has the song,
+    /// which the songs of those albums tell. Two questions, or one where there is no such album. On the
+    /// search queue.
+    private func albumByAnybody(_ line: TrackInfo) throws -> LinesAlbum? {
+        try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
+        let found = try parts.catalog.albums(matching: String(line.album.prefix(PlayingTrackSearch.longestText)), limit: 25)
+        let named = PlayingTrackSearch.albumsByAnybody(named: line.album, among: found)
+        guard !named.isEmpty else { return nil }
+        try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
+        let song = PlayingTrackSearch.song(line, on: try parts.catalog.songs(ofAlbums: named) { true })
+        return song.flatMap { song in song.artworkURL.map { (song.albumID, $0, true) } }
+    }
+
+    /// The line that was given this name. A helper that was started again has given none yet, so Music
+    /// is asked for its list, and the lines in it have their names from then on. Nil for a name that
+    /// no line of it has. Not from the queue Music is asked for its list on.
+    private func lineNamed(_ name: String) -> NamedLine? {
+        let known = { self.underCoverLock { self.linesNamed[name] } }
+        if let line = known() { return line }
+        upNextQueue.sync {
+            guard known() == nil, let list = try? parts.upNext?.upNext() else { return }
+            _ = withCovers(list)
+        }
+        return known()
     }
 
     /// Every album the helper looks up, to list it, to play it or to put a track of it next, is
@@ -2126,12 +2316,15 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     /// The address of the cover Apple's search service named for the playing track, when it is a
-    /// track of the catalog and the helper looked its album up. From any queue.
+    /// track of the catalog and the helper looked its album up, or its cover for a line of Up Next.
+    /// From any queue.
     private func coverAddress(for track: TrackInfo) -> String? {
         guard track.fromCatalog, parts.covers != nil else { return nil }
-        coverLock.lock()
-        defer { coverLock.unlock() }
-        return knownCovers.address(title: track.title, album: track.album)
+        return underCoverLock {
+            // What was found for a line of Up Next is known when its track comes to play.
+            knownCovers.address(title: track.title, album: track.album)
+                ?? CoverName.name(artist: track.artist, album: track.album).flatMap(knownCovers.addressOfTheOnlyOne(named:))
+        }
     }
 
     /// True for a playing track whose cover Apple's search service is to be asked for by the
@@ -2170,9 +2363,8 @@ public final class HelperRuntime: RemoteBackend {
                 return address
             }
             var given = "\(songs.count) songs and none is the track"
-            if let text = PlayingTrackSearch.albumText(for: track) {
-                try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
-                let albums = try parts.catalog.albums(matching: text, limit: 25)
+            if PlayingTrackSearch.albumText(for: track) != nil {
+                let albums = try albumsByItsWords(track)
                 if let album = PlayingTrackSearch.album(of: track, among: albums), let address = album.artworkURL,
                    keepCover(of: track, albumID: album.albumID, address: address) {
                     log("The cover of \(name) was found by its album's words, at Apple's search service.")
@@ -2201,6 +2393,14 @@ public final class HelperRuntime: RemoteBackend {
             }
             return nil
         }
+    }
+
+    /// The albums Apple's search service gives for the artist and the album of a track of the catalog.
+    /// None for a track without one of the two. On the search queue.
+    private func albumsByItsWords(_ track: TrackInfo) throws -> [CatalogAlbumSummary] {
+        guard let text = PlayingTrackSearch.albumText(for: track) else { return [] }
+        try admit(ProcessInfo.processInfo.systemUptime, leaving: Self.searchesLeftToWhoeverTypes)
+        return try parts.catalog.albums(matching: text, limit: 25)
     }
 
     /// The albums Apple's search service lists for the artist of a playing track, 200 at most. None

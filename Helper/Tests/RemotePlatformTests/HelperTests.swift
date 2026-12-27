@@ -145,6 +145,12 @@ final class FakeCatalog: CatalogSearching {
         return Self.album
     }
 
+    func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {
+        count()
+        guard albumIDs.contains(Self.album.albumID) else { return [] }
+        return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)]
+    }
+
     // Its songs and albums carry no number of an artist, so nobody's list is asked for with them.
     func songs(ofArtists artistIDs: [Int], limit: Int, while wanted: () -> Bool) throws -> [Int: [CatalogTrack]] { count(); return [:] }
     func albums(ofArtists artistIDs: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]] { count(); return [:] }
@@ -254,7 +260,8 @@ final class Rig {
         updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
         straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil,
         door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
-        search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil
+        search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
+        libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersKeptFor: Double? = nil, libraryNumbersNotAskedAgainFor: Double? = nil
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -303,6 +310,9 @@ final class Rig {
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
         parts.upNext = upNext
+        parts.libraryNumbers = libraryNumbers
+        if let libraryNumbersKeptFor { parts.libraryNumbersKeptFor = libraryNumbersKeptFor }
+        if let libraryNumbersNotAskedAgainFor { parts.libraryNumbersNotAskedAgainFor = libraryNumbersNotAskedAgainFor }
         parts.playingPicture = playingPicture
         parts.straight = straight
         parts.musicPairing = musicPairing

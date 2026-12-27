@@ -76,6 +76,8 @@ enum RemoteCtl {
                                              Save the cover a list shows for an album of Apple Music,
                                              which the helper has from Apple. Music is not asked. It
                                              is 300 pixels across unless given, and up to \(Wire.pictureSizes.upperBound).
+                                             The name that `up-next --json` has for a line's cover
+                                             does as well.
           volume <percent>                   Set Music's volume. Only 100 is accepted.
           raw <json>                         Send any request as written, and print the answer.
 
@@ -290,8 +292,8 @@ enum RemoteCtl {
             request = ["type": "playNext", "item": ["source": "playlistTrack", "playlistId": arguments[0], "libraryId": arguments[1], "index": place]]
         case "cover":
             let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 300
-            guard arguments.count >= 2, let albumID = Int(arguments[0]) else { throw Problem("cover needs an album id and a file to write.") }
-            try saveCover(ofAlbum: albumID, to: arguments[1], size: size)
+            guard arguments.count >= 2 else { throw Problem("cover needs an album id and a file to write.") }
+            try saveCover(named: Int(arguments[0]).map(CoverName.name(albumID:)) ?? arguments[0], to: arguments[1], size: size)
             return
         case "raw":
             guard let text = arguments.first, let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
@@ -451,10 +453,10 @@ enum RemoteCtl {
 
     /// Saves the cover a list gives for an album of the catalog, which the helper has from Apple's
     /// image host. Music is not asked.
-    static func saveCover(ofAlbum albumID: Int, to path: String, size: Int) throws {
+    static func saveCover(named name: String, to path: String, size: Int) throws {
         let client = try connect()
         defer { client.close() }
-        let reply = try client.request(["type": "artwork", "ref": "cover-\(albumID)", "size": size])
+        let reply = try client.request(["type": "artwork", "ref": name, "size": size])
         guard let encoded = reply["data"] as? String, let data = Data(base64Encoded: encoded) else {
             throw Problem("The helper sent no picture.")
         }

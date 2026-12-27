@@ -33,22 +33,24 @@ public struct MusicRemoteKey: Codable, Equatable, Sendable {
     }
 }
 
-/// Music's own Remote service, asked for three things: what Music has lined up, the picture of the
-/// track that plays, and to go straight to a track of what is lined up.
+/// Music's own Remote service, asked for four things: what Music has lined up, the picture of the
+/// track that plays, the numbers that the library's albums have in Apple's store, and to go straight
+/// to a track of what is lined up.
 ///
 /// It is the service Apple's Remote app controls Music by. Apple has not published it, and what is
 /// known of it in public goes by the name DACP. Music's scripting has no queue, and the list in
 /// Music's window has to stand open to be read, so this is where the helper has the queue from.
 /// Music's scripting has a picture, which can be another track's: `PlayingPictureReading` has that.
-/// And it goes on by one track at a time: `LinedUpPlaying` has what this service does instead.
+/// And it goes on by one track at a time: `LinedUpPlaying` has what this service does instead. It has
+/// no number of Apple's for any track: `LibraryNumbers` has what this service knows of the library's.
 ///
 /// One request changes something, and it is sent for a track somebody chose at a remote. Otherwise
 /// the helper asks what the service is, says which of Music's remotes it is, and asks for the list,
-/// or for what plays and its picture. It asks on the loopback of its own Mac, so no request of it is
-/// on the network.
+/// for what plays and its picture, or for the library's tracks. It asks on the loopback of its own
+/// Mac, so no request of it is on the network.
 ///
 /// Used from one queue.
-public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, LinedUpPlaying {
+public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, LinedUpPlaying, LibraryNumbering {
     /// How it reaches Music. The tests hand it a Music of their own.
     public struct Ways {
         /// Music's process, and nil when Music is not open.
@@ -79,8 +81,9 @@ public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, Li
     public init(ways: Ways) { self.ways = ways }
 
     /// One question to Music's service. The header is the one every remote sends with its questions.
+    /// A library's tracks are given longer: 255 came within 7 milliseconds, and some have 50,000.
     public static func ask(port: UInt16, path: String) throws -> Loopback.Answer {
-        try Loopback.get(port: port, path: path, headers: ["Viewer-Only-Client": "1"], within: 3)
+        try Loopback.get(port: port, path: path, headers: ["Viewer-Only-Client": "1"], within: path.hasPrefix("/databases/") ? 10 : 3)
     }
 
     public func upNext() throws -> UpNext {
@@ -90,6 +93,20 @@ public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, Li
             throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
         }
         return list
+    }
+
+    /// Music is asked for the whole library: it does not heed a `query` for some of its tracks.
+    public func libraryNumbers() throws -> LibraryNumbers {
+        let bases = try answered { "/databases?session-id=\($0)" }
+        guard bases.status == 200, let database = LibraryNumbers.database(in: bases.body) else {
+            throw UpNextFailure.noAnswer("Music named no library, and answered \(bases.status)")
+        }
+        let answer = try answered { "/databases/\(database)/items?type=music&meta=\(LibraryNumbers.fields)&session-id=\($0)" }
+        guard answer.status == 200 else { throw UpNextFailure.noAnswer("Music answered \(answer.status) when asked for the library's tracks") }
+        guard let numbers = LibraryNumbers(database: database, items: answer.body) else {
+            throw UpNextFailure.noAnswer("Music's answer of \(answer.body.count) bytes could not be read")
+        }
+        return numbers
     }
 
     /// The answer with the picture does not say whose it is. So the service is asked what it plays

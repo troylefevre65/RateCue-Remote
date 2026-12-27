@@ -9,14 +9,20 @@ public enum MusicsQueue {
     /// `place` is counted as the parts count: 0 for the track that plays. In a track's own line Music
     /// writes one more.
     public typealias Track = (place: Int, title: String, artist: String, album: String)
+    /// Which track of which database a line is, as OwnTone's source has it. It was not seen yet.
+    public typealias InLibrary = (database: Int32, item: Int32)
 
-    public static func answer(parts: [Part], tracks: [Track]) -> Data {
+    /// Which track a line is, as Music wrote it for those of a station and of an album of the catalog:
+    /// a count from 1000 on in the last of four numbers, and nothing in the others. `library` has the
+    /// lines, by their places, that are tracks of the library.
+    public static func answer(parts: [Part], tracks: [Track], library: [Int: InLibrary] = [:]) -> Data {
         let listed = parts.map { part in
             DMAP.item("mlit", DMAP.item("ceQk", part.kind) + DMAP.item("ceQi", Int32(part.first)) + DMAP.item("ceQm", Int32(part.count)))
         }
-        let lines = tracks.map { track in
+        let lines = tracks.enumerated().map { number, track in
+            let which: [Int32] = library[track.place].map { [$0.database, 1, Int32(track.place), $0.item] } ?? [0, 0, 0, Int32(1_000 + number)]
             let fields: [Data] = [
-                DMAP.item("ceQs", Data(repeating: 1, count: 16)), DMAP.item("ceQn", track.title), DMAP.item("ceQr", track.artist),
+                DMAP.item("ceQs", numbers(which)), DMAP.item("ceQn", track.title), DMAP.item("ceQr", track.artist),
                 DMAP.item("ceQa", track.album), DMAP.item("ceQg", "Jazz"), DMAP.item("cmmk", Int32(1)), DMAP.item("astm", Int32(324_500)),
                 DMAP.item("casc", Int8(1)), DMAP.item("caks", Int8(6)), DMAP.item("casa", Int32(1)), DMAP.item("ceQI", Int32(track.place + 1))
             ]
@@ -25,6 +31,37 @@ public enum MusicsQueue {
         let listing = DMAP.item("ceQS", listed.reduce(Data(), +)) + lines.reduce(Data(), +)
         return DMAP.item("ceQR", DMAP.item("mstt", Int32(200)) + DMAP.item("mtco", Int32(50)) + DMAP.item("mrco", Int32(tracks.count))
             + DMAP.item("ceQu", Int8(0)) + DMAP.item("mlcl", listing) + DMAP.item("apsm", Int8(0)) + DMAP.item("aprm", Int8(0)))
+    }
+
+    /// Four numbers in sixteen bytes, the highest byte of each first.
+    public static func numbers(_ four: [Int32]) -> Data {
+        four.reduce(Data()) { data, number in data + withUnsafeBytes(of: number.bigEndian) { Data($0) } }
+    }
+}
+
+/// What Music's Remote service answers about the library, in the form Music 1.7.3 gave it at the
+/// Hi-Fi Mac on Dec 26, 2026.
+public enum MusicsLibrary {
+    /// `album` is the album's number in Apple's store, and nil for a track that has none.
+    public typealias Track = (item: Int32, title: String, artist: String, album: String, albumID: UInt32?)
+
+    /// The answer to `/databases`, with the library as the one of the kind 1.
+    public static func databases(_ listed: [(number: Int32, kind: Int32)] = [(61, 1)]) -> Data {
+        let lines = listed.map { DMAP.item("mlit", DMAP.item("miid", $0.number) + DMAP.item("mdbk", $0.kind) + DMAP.item("minm", "A library")) }
+        return DMAP.item("avdb", header(lines.count) + DMAP.item("mlcl", lines.reduce(Data(), +)))
+    }
+
+    /// The answer to `/databases/<n>/items`. A track that did not come from Apple has 0 for a number.
+    public static func items(_ tracks: [Track]) -> Data {
+        let lines = tracks.reduce(into: Data()) { lines, track in
+            lines.append(DMAP.item("mlit", DMAP.item("miid", track.item) + DMAP.item("minm", track.title) + DMAP.item("asar", track.artist)
+                + DMAP.item("asal", track.album) + DMAP.item("aePI", track.albumID ?? 0)))
+        }
+        return DMAP.item("adbs", header(tracks.count) + DMAP.item("mlcl", lines))
+    }
+
+    private static func header(_ count: Int) -> Data {
+        DMAP.item("mstt", Int32(200)) + DMAP.item("muty", Int8(0)) + DMAP.item("mtco", Int32(count)) + DMAP.item("mrco", Int32(count))
     }
 }
 
@@ -57,6 +94,9 @@ public final class FakeRemoteService: @unchecked Sendable {
         public var playsAnswersWith: (status: Int, body: Data)?
         /// What it says when it is told to play a line of its list, when it is not to do it.
         public var refusesToGoOnWith: Int?
+        /// The library's tracks, and what the question for them is answered with in place of them, when set.
+        public var library: [MusicsLibrary.Track] = []
+        public var libraryAnswersWith: (status: Int, body: Data)?
     }
 
     public init() {}
@@ -109,6 +149,12 @@ public final class FakeRemoteService: @unchecked Sendable {
             if let status = state.refusesToGoOnWith { return (status, Data()) }
             state.tracks = state.tracks.filter { $0.place >= places }.map { ($0.place - places, $0.title, $0.artist, $0.album) }
             return (204, Data())
+        case "/databases":
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
+            return (200, MusicsLibrary.databases())
+        case "/databases/61/items":
+            guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
+            return state.libraryAnswersWith ?? (200, MusicsLibrary.items(state.library))
         case "/ctrl-int/1/nowplayingartwork":
             guard let session = Int(value("session-id")), sessions.values.contains(session) else { return (403, Data()) }
             defer { if let next = state.goesOnTo { state.tracks = [next] } }

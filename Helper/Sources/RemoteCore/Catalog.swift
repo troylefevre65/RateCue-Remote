@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import CryptoKit
 import Foundation
 
 /// Which of its two editions a song or an album is, where Apple marks it as one of them. Most have
@@ -137,8 +138,13 @@ public struct CatalogArtistAlbums: Codable, Equatable, Sendable {
 
 /// The name a handset asks for the cover of an album of the catalog by: one name for the album and
 /// for each of its tracks, so that a list of an album's tracks asks for one picture.
+///
+/// It is made of the album's number, and where the helper has no number, of the words of the artist
+/// and of the album, as for a track of a station that Music has lined up. Either is the same after
+/// the helper was started again, so that a handset may keep a picture under it.
 public enum CoverName {
     static let prefix = "cover-"
+    static let prefixOfWords = "words-"
 
     public static func name(albumID: Int) -> String { prefix + String(albumID) }
 
@@ -146,6 +152,22 @@ public enum CoverName {
     public static func albumID(inRef ref: String) -> Int? {
         guard ref.hasPrefix(prefix), let albumID = Int(ref.dropFirst(prefix.count)), albumID > 0, String(albumID) == ref.dropFirst(prefix.count) else { return nil }
         return albumID
+    }
+
+    /// The name for an album that is known by its words alone. The words cannot be read from it. Nil
+    /// without an artist or without an album: with one of them missing, no album could be told from
+    /// others of the same name.
+    public static func name(artist: String, album: String) -> String? {
+        let words = [artist, album].map(Titles.normalized)
+        guard words.allSatisfy({ !$0.isEmpty }) else { return nil }
+        let hash = SHA256.hash(data: Data(words.joined(separator: "\u{1F}").utf8))
+        return prefixOfWords + hash.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Whether `ref` is a name made of words, by its form.
+    public static func isOfWords(_ ref: String) -> Bool {
+        ref.hasPrefix(prefixOfWords) && ref.utf8.count == prefixOfWords.utf8.count + 16
+            && ref.dropFirst(prefixOfWords.count).utf8.allSatisfy { ("0"..."9").contains(Character(UnicodeScalar($0))) || ("a"..."f").contains(Character(UnicodeScalar($0))) }
     }
 }
 

@@ -114,6 +114,8 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
         return CatalogAlbum(albumID: 12, title: "Plain Spoken", artist: "The Tin Lanterns", edition: .clean, tracks: [Self.cleanPlain, Self.song(122, "Murmur", on: "Plain Spoken")])
     }
 
+    func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] { note("albums numbered \(albumIDs)"); return [] }
+
     /// A hundred songs and one, and after them the kettle song, which nobody finds in the first hundred.
     static let theirs: [CatalogTrack] = [plain, light, song(181, "Murmur", on: "Wicks", .explicit), song(191, "Some Others", on: "Wicks", .explicit)] + (0..<96).map { song(3_000 + $0, "Filler \($0)", on: "Filler") } + [song(171, "Far Down", on: "Under", .explicit)]
 

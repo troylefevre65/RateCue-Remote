@@ -11,8 +11,10 @@ public struct UpNext: Equatable, Sendable {
         public var artist: String
         public var album: String
         public var duration: Double?
-        /// The name to ask `artwork` for its cover by, where the helper knows one.
+        /// The name to ask `artwork` for its cover by, where the helper has one.
         public var artwork: String?
+        /// Where Music has the track from. Nil where Music does not say, and it is not sent.
+        public var origin: Origin?
         /// True for a track somebody put in Music's queue by itself, from a handset or at the Mac,
         /// and not with the album or the playlist it is from. Music does not say who did.
         public var putNext: Bool
@@ -21,13 +23,14 @@ public struct UpNext: Equatable, Sendable {
 
         public init(
             title: String, artist: String = "", album: String = "", duration: Double? = nil, artwork: String? = nil,
-            putNext: Bool = false, autoplay: Bool = false
+            origin: Origin? = nil, putNext: Bool = false, autoplay: Bool = false
         ) {
             self.title = title
             self.artist = artist
             self.album = album
             self.duration = duration
             self.artwork = artwork
+            self.origin = origin
             self.putNext = putNext
             self.autoplay = autoplay
         }
@@ -41,6 +44,34 @@ public struct UpNext: Equatable, Sendable {
             if putNext { fields["putNext"] = true }
             if autoplay { fields["autoplay"] = true }
             return fields
+        }
+    }
+
+    /// Where the track of a line is from, by the numbers Music gives with it.
+    public enum Origin: Equatable, Sendable {
+        /// Apple Music's catalog: a track that is in no database of Music's, as a station's are.
+        case catalog
+        /// The library, by its database's number and the track's number there. `LibraryNumbers` has
+        /// what Music knows of the track by them.
+        case library(database: Int64, item: Int64)
+
+        /// Reads what Music gives with a track, 16 bytes that hold four numbers. In the source of
+        /// OwnTone, an open server that answers Apple's Remote app, they are a database, a list in
+        /// it, a place there, and the track. In December 2026 Music 1.7.3 gave 0 for the first three
+        /// with the tracks of a station and with those of an album of the catalog, and the fourth
+        /// was a count: 1000 to 1007 for eight lines. A track of the library was not seen yet, so
+        /// that nobody goes by this alone: `LibraryNumbers.has` looks at the words as well. Nil for
+        /// anything that is neither of the two.
+        init?(_ bytes: Data) {
+            guard bytes.count == 16 else { return nil }
+            let numbers = stride(from: 0, to: 16, by: 4).map { bytes.dropFirst($0).prefix(4).reduce(Int64(0)) { $0 << 8 | Int64($1) } }
+            if numbers[0] > 0, numbers[3] > 0 {
+                self = .library(database: numbers[0], item: numbers[3])
+            } else if numbers[3] > 0, numbers[..<3].allSatisfy({ $0 == 0 }) {
+                self = .catalog
+            } else {
+                return nil
+            }
         }
     }
 
@@ -141,7 +172,7 @@ extension UpNext {
     /// lower. A track has its place as well, `ceQI`, and there Music counts from one: the next track
     /// has 2 where its part begins at 1. So Music 1.7.3 answered at the Hi-Fi Mac on Dec 25, 2026. A
     /// track's title is `ceQn`, its artist `ceQr` and its album `ceQa`, and `astm` is how long it is,
-    /// in thousandths of a second.
+    /// in thousandths of a second. `ceQs` says which track it is: `Origin` reads it.
     ///
     /// For a moment after something was chosen Music gives one track with no words at all, at a
     /// place that none of its parts has: for 0.7 seconds at the development Mac on Dec 25, 2026.
@@ -160,7 +191,7 @@ extension UpNext {
             if kind == nil, title.isEmpty, artist.isEmpty, album.isEmpty { continue }
             let duration = fields["astm"]?.number.flatMap { $0 > 0 ? Double($0) / 1_000 : nil }
             placed.append((place, Line(
-                title: title, artist: artist, album: album, duration: duration,
+                title: title, artist: artist, album: album, duration: duration, origin: fields["ceQs"].flatMap { Origin($0.body) },
                 putNext: kind == Part.byHand, autoplay: kind == Part.pickedByMusic
             )))
         }
