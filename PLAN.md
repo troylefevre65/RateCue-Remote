@@ -1790,6 +1790,18 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+#### A change of track that looked like a pause
+
+Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, by the PC's session: a station went to its next track, and the tablet had that track at 0:00 with the button for play. Four seconds later it played, at 0:06, so it had been playing all the while. At the next change of track there was nothing of the kind.
+
+- **Why, by the helper's source:** it looks at Music once a second while Music plays, and every five seconds while it does not. Where one track gives way to the next, Music can say for a moment that it is paused, on the new track. A look that fell into that moment was sent to every remote, and the next look came five seconds later.
+- **Such a look is sent to nobody now.** When Music is found paused on another track than the one that played up to four seconds ago, the helper looks again every 0.4 seconds. It sends the pause once it has stood for two seconds, so a Music that somebody did pause there is shown two seconds late.
+- **Everything else is sent at once, as before:** a pause on the track that played, one that a remote asked for, a Music that has stopped, and what a play of a remote's has left.
+- **Music is looked at every second for ten seconds after it last played,** so that whatever else it says in passing does not stand for five.
+- **`remotectl direct changes`** is new, for a trial. It looks at Music twenty times a second near a change of track and prints what Music says of its state and the position, and for how long. It names no track and sends Music nothing.
+- **Checked:** the helper's 655 tests, 15 of them new, against a made-up Music. With each of eleven rules taken out in a copy, a test fails.
+- **Not known yet:** what the real Music says between two tracks, and for how long. That it says "paused" there is read from two pictures of the tablet.
+
 ### M7. First release
 
 Artwork throughout, the dedicated-remote settings, an installation guide, a signed helper, an icon for the helper, and a release with its notes saying what was and was not tried.

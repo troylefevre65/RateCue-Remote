@@ -30,6 +30,7 @@ enum Direct {
         case "choose-playlist": try choosePlaylist(&arguments, country: country)
         case "look": try look(arguments)
         case "picture": try picture()
+        case "changes": changes(for: arguments.first.flatMap(Double.init) ?? 600)
         case "alert":
             // Music is asked nothing: the system's list of windows is read.
             print(MusicApp().showsAnAlert ? "Music is showing an alert. The helper sends it nothing that plays." : "Music shows no alert.")
@@ -50,6 +51,31 @@ enum Direct {
         print("Music's repeat: \(playing.repeats?.rawValue ?? "not read")")
         print("An alert in Music: \(MusicApp().showsAnAlert ? "one is showing" : "none")")
         print("RateCue: " + formatLine(RateCueStatusReader().read()))
+    }
+
+    /// Looks at Music as it goes from one track to the next, twenty times a second near the change,
+    /// and prints what it says each time it says something else. Music is asked what the helper asks
+    /// it each second, and sent nothing.
+    static func changes(for seconds: Double) {
+        let music = MusicApp()
+        let began = ProcessInfo.processInfo.systemUptime
+        var changes = TrackChanges(), looks = 0, failed = 0
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "h:mm:ss.SS a"
+        while true {
+            let asked = ProcessInfo.processInfo.systemUptime - began
+            guard asked < seconds else { break }
+            let now = try? music.nowPlaying()
+            looks += 1
+            if let now {
+                if let line = changes.line(for: now, at: asked) { print("\(clock.string(from: Date()))  \(line)") }
+            } else {
+                failed += 1
+            }
+            Thread.sleep(forTimeInterval: changes.wait(after: now, at: asked))
+        }
+        print("\(looks) looks at Music, \(failed) of them not answered")
     }
 
     /// Asks Music for the picture of its track as the helper does: a look first, and the picture only

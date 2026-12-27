@@ -211,6 +211,113 @@ import Testing
         #expect(rig.music.questionsAsked <= looks + 1)
     }
 
+    private static let album = FakeMusic.Album(title: "Kind of Blue", tracks: ["So What", "Freddie Freeloader"])
+
+    /// What a state says of Music and of its track, as in "playing So What".
+    private static func said(_ state: [String: Any]) -> String {
+        "\((state["music"] as? [String: Any])?["player"] ?? "?") \((state["track"] as? [String: Any])?["title"] ?? "nothing")"
+    }
+
+    /// What the client is told until it is told `last`, for eight seconds at most.
+    private static func told(_ client: RemoteClient, until last: String) -> [String] {
+        var all: [String] = []
+        while all.last != last, let event = client.nextEvent(timeout: 8) { if event["type"] as? String == "state" { all.append(said(event)) } }
+        return all
+    }
+
+    /// Between two tracks Music says "paused" for a moment, on the new track at its start. A look can
+    /// fall into that moment, and the music never stood still for whoever listens.
+    @Test func aLookThatFallsBetweenTwoTracksIsToldToNobodyAndTheNextOneComesSoon() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 540, length: 545) }
+        let client = try rig.client()
+        defer { client.close() }
+        let looks = rig.music.questionsAsked
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0, length: 589, state: .paused) }
+        while rig.music.questionsAsked == looks { Thread.sleep(forTimeInterval: 0.01) }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0.2, length: 589) }
+        let began = Clocks.continuous()
+        let told = Self.told(client, until: "playing Freddie Freeloader")
+        #expect(told.last == "playing Freddie Freeloader")
+        #expect(!told.contains("paused Freddie Freeloader"))
+        #expect(Clocks.continuous() - began < 2)
+    }
+
+    @Test func aMusicThatStaysPausedOnTheNextTrackIsSaidToBe() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 540, length: 545) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0, length: 589, state: .paused) }
+        let looks = rig.music.questionsAsked, began = Clocks.continuous()
+        #expect(Self.told(client, until: "paused Freddie Freeloader").last == "paused Freddie Freeloader")
+        #expect(Clocks.continuous() - began >= BetweenTracks.lasts - 0.1)
+        // Three looks a second apart would do for that. Meanwhile there is one every 0.4 seconds as
+        // well, so that a track that does play is not told a second late.
+        #expect(rig.music.questionsAsked >= looks + 5)
+    }
+
+    @Test func aRemotesPauseIsSaidAtOnceThoughItFallsBetweenTwoTracks() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 540, length: 545) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0, length: 589) }
+        #expect(try client.request(["type": "transport", "action": "pause"])["ok"] as? Bool == true)
+        let began = Clocks.continuous()
+        #expect(Self.told(client, until: "paused Freddie Freeloader").last == "paused Freddie Freeloader")
+        #expect(Clocks.continuous() - began < BetweenTracks.lasts - 0.4)
+    }
+
+    /// The last look before this hello found the track before playing, so the newcomer has that.
+    @Test func aHelloThatFallsBetweenTwoTracksIsAnsweredWithWhatPlayedAMomentBefore() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 540, length: 545) }
+        try rig.client().close()
+        Thread.sleep(forTimeInterval: HelperRuntime.freshFor + 0.2)
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0, length: 589, state: .paused) }
+        let newcomer = rig.connection()
+        defer { newcomer.close() }
+        let state = try #require(try newcomer.hello(token: Rig.token)["state"] as? [String: Any])
+        #expect(Self.said(state) == "playing So What")
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0.2, length: 589) }
+        #expect(Self.told(newcomer, until: "playing Freddie Freeloader") == ["playing Freddie Freeloader"])
+    }
+
+    /// Whatever Music says in passing, and a track taken up again at the Mac, is not five seconds late.
+    @Test func aMusicThatHasJustPlayedIsLookedAtEverySecondForAWhile() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 60, length: 545) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 61, length: 545, state: .paused) }
+        #expect(Self.told(client, until: "paused So What").last == "paused So What")
+        // Three looks more take three seconds. At the pace for a Music that does not play they take
+        // fifteen, so a Mac that is busy has six seconds to spare here.
+        let looks = rig.music.questionsAsked, began = Clocks.continuous()
+        while rig.music.questionsAsked < looks + 3, Clocks.continuous() - began < 9 { Thread.sleep(forTimeInterval: 0.05) }
+        #expect(rig.music.questionsAsked >= looks + 3)
+    }
+
+    @Test func oneThatHasNotPlayedForAWhileIsLookedAtSeldom() throws {
+        let rig = try Rig(looksOnFor: 0.5)
+        defer { rig.stop() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 60, length: 545) }
+        let client = try rig.client()
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 61, length: 545, state: .paused) }
+        #expect(Self.told(client, until: "paused So What").last == "paused So What")
+        // The next look is the fifth tick's. A look at every tick would make three or four by now.
+        let looks = rig.music.questionsAsked
+        Thread.sleep(forTimeInterval: 3.5)
+        #expect(rig.music.questionsAsked <= looks + 1)
+    }
+
     /// True once the client is told of such a state.
     private static func state(_ client: RemoteClient, _ isIt: ([String: Any]) -> Bool) -> Bool {
         while let event = client.nextEvent(timeout: 12) { if event["type"] as? String == "state", isIt(event) { return true } }
