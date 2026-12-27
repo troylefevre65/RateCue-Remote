@@ -94,6 +94,7 @@ struct TelevisionPlaying: View {
     @State private var questions = Questions()
     @State private var id = UUID()
     @FocusState private var focus: Place?
+    @AccessibilityFocusState private var voice: OnDevice?
 
     /// Where the focus is, as far as it is sent on from there or held.
     private enum Place: Hashable { case way, open, play, upNext, mark(String) }
@@ -140,7 +141,7 @@ struct TelevisionPlaying: View {
                     }
                 }
                 .frame(maxWidth: 700, maxHeight: 700)
-                NoticeList(questions: $questions)
+                NoticeList(questions: $questions, voice: $voice)
             }
             .frame(width: 700)
             .focusSection()
@@ -184,7 +185,7 @@ struct TelevisionPlaying: View {
     /// click.
     private func format(_ state: RemoteState) -> some View {
         HStack(alignment: .center, spacing: 28) {
-            FormatPill(opened: .constant(true))
+            FormatPill(opened: .constant(true), voice: $voice)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) }
             }

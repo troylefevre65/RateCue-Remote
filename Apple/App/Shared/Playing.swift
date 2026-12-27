@@ -43,14 +43,18 @@ struct TrackPicture: View {
 /// Why there is no track, in its picture's place, and the button that opens Music where Music is closed.
 struct NoTrack: View {
     @EnvironmentObject private var controller: Controller
+    /// Where VoiceOver is. The button goes once Music is open, and from there it is sent on to the words, which are others then.
+    @AccessibilityFocusState private var voice: Part?
+    private enum Part { case words, button }
 
     var body: some View {
         VStack(spacing: Measure.margin) {
-            Text(controller.noTrack ?? "").font(.title3).foregroundColor(Look.dim)
-            OpenMusic { RemoteButton(main: true, underWay: $0) }.frame(maxWidth: Measure.touch * 6)
+            Text(controller.noTrack ?? "").font(.title3).foregroundColor(Look.dim).accessibilityFocused($voice, equals: .words)
+            OpenMusic { RemoteButton(main: true, underWay: $0) }.frame(maxWidth: Measure.touch * 6).accessibilityFocused($voice, equals: .button)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: controller.canOpenMusic) { if !$0, voice == .button { voice = .words } }
     }
 }
 
@@ -99,22 +103,30 @@ struct Ground: View {
 /// Where Music turns the track down or up by itself, how far stands after the format, in a color of its own. It says nothing of
 /// how sure the format is, and it is not Music's volume slider, which is a notice with a button that puts it back. Where the device does
 /// not have the track's format a mark stands before it, unless the listener wants none.
+///
+/// What a notice says of the device is said with the format once the notice has gone. So VoiceOver is sent here if it was there.
 struct FormatPill: View {
     @Binding var opened: Bool
+    let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         if let state = controller.state {
-            let rest = FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil)
-            #if os(tvOS)
-            face(state).accessibilityLabel(spoken(state, rest))
-            #else
-            Button { withAnimation(.easeOut(duration: 0.2)) { opened.toggle() } } label: { face(state) }
-                .lineStyle()
-                .disabled(Says.noFormat(state) != nil || rest.isEmpty)
-                .accessibilityLabel(spoken(state, rest))
-            #endif
+            let noticed = controller.deviceShown?.notice != nil
+            let rest = FormatRest.lines(state, noticed: noticed)
+            Group {
+                #if os(tvOS)
+                face(state)
+                #else
+                Button { withAnimation(.easeOut(duration: 0.2)) { opened.toggle() } } label: { face(state) }
+                    .lineStyle()
+                    .disabled(Says.noFormat(state) != nil || rest.isEmpty)
+                #endif
+            }
+            .accessibilityLabel(spoken(state, rest))
+            .accessibilityFocused(voice, equals: .format)
+            .onChange(of: noticed) { if !$0, voice.wrappedValue == .notice { voice.wrappedValue = .format } }
         }
     }
 
@@ -317,10 +329,14 @@ private struct Asks: ViewModifier {
     }
 }
 
+/// Where VoiceOver finds RateCue's words on the device: in the notice while there is one, and with the format else.
+enum OnDevice { case format, notice }
+
 /// What keeps the sound from being right, or may: RateCue's words on a device that does not have the track's format, and under them what
 /// the helper notes, as a volume below 100% or an alert in Music. The volume alone is something the app can put right, and has a button.
 struct NoticeList: View {
     @Binding var questions: Questions
+    let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
     /// What there is to see of the device. It follows the controller's a step behind, so that nothing but the notice's own coming and
     /// going, and what makes room for it, is seen to move.
@@ -331,7 +347,9 @@ struct NoticeList: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if let device, let words = device.notice { DeviceNotice(word: device.mark, words: words).id(Place.device) }
+            if let device, let words = device.notice {
+                DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).id(Place.device)
+            }
             if let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {

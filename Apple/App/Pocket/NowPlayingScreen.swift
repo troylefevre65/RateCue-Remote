@@ -27,6 +27,7 @@ struct NowPlayingScreen: View {
     /// What stands behind the tap on the format is open.
     @State private var format = false
     @State private var questions = Questions()
+    @AccessibilityFocusState private var voice: OnDevice?
     /// How far a finger has the picture aside. It goes back by itself, also when the system takes the finger's gesture away.
     @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.8))) private var swept: CGFloat = 0
     /// When this last went from sight.
@@ -214,14 +215,14 @@ struct NowPlayingScreen: View {
                 HStack {
                     SettingMark(which: .shuffle)
                     Spacer(minLength: 4)
-                    FormatPill(opened: $format)
+                    FormatPill(opened: $format, voice: $voice)
                     Spacer(minLength: 4)
                     SettingMark(which: .repeats)
                 }
                 FormatRest(opened: format)
             }
             names.frame(minHeight: fit.names)
-            NoticeList(questions: $questions)
+            NoticeList(questions: $questions, voice: $voice)
             SaidLines(choice: !beside)
         }
         .fixedSize(horizontal: false, vertical: true)
