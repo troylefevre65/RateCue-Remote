@@ -786,7 +786,9 @@ The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of th
 - **What the listener had opened behind the format was open again** with the next look, with its lines as before, and no notice came over it.
 - **In the largest letters on a small phone,** where the page had moved to the notice, it went back with the notice and came again with it.
 
-The mend is the helper's, and comes with the one after 0.3.15. Nothing was changed in the app for it. The tests and the shared examples have such a look since.
+The mend is the helper's, and is in helper 0.3.16, released at 08:50 that morning. Nothing was changed in the app for it. The tests and the shared examples have such a look since.
+
+**App 0.3.0 is released,** since 11:54 that day, at the owner's word, from `main` at `8c51c6b`, with the code of the file built at `886380d`. It went onto the owner's tablet at 11:54:29 and onto the owner's phone at 11:54:48, at the owner's word, over the released 0.2.9, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the released 0.2.9 on the emulated phones with Android 7.0 and 17, and over the file before it on the emulated tablet with Android 16, all at once, and passed the 19 checks from 11:55 to 11:59.
 
 ## The tests
 
