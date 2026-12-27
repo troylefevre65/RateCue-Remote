@@ -186,6 +186,7 @@
     <string name="row_certainty">Certainty</string>
     <string name="row_next">Next</string>
     <string name="row_device">Device</string>
+    <string name="row_match">Match</string>
     <string name="row_switching">Switches the device</string>
     <string name="row_name">Listed at the Mac as</string>
     <string name="row_version">App\'s version</string>

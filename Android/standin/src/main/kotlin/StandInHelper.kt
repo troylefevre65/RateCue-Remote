@@ -210,6 +210,10 @@ class StandInHelper(
     @Volatile
     var passesTheLevelOn = true
 
+    /** False to answer as a helper up to 0.3.14, whose state does not have whether the device has the track's format. */
+    @Volatile
+    var passesTheMatchOn = true
+
     /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
     @Volatile
     var hostGivesCovers = true
@@ -379,15 +383,18 @@ class StandInHelper(
 
         /**
          * Finds the explicit songs that Apple's public search leaves out, and says of a song and of
-         * an album which edition it is. None was released with it when this was written.
+         * an album which edition it is. No release stands between it and 0.3.14.
          */
         Editions("editions"),
 
-        /** Names a cover for every line of Up Next. None was released with it either. */
+        /** Names a cover for every line of Up Next. No release stands between it and 0.3.14 either. */
         EveryLine("everyline"),
 
-        /** Passes on what Music turns the track to by itself, as RateCue reads it. None was released with it either. */
+        /** 0.3.14, of the evening of Dec 26, 2026: passes on what Music turns the track to by itself, as RateCue reads it. */
         Levels("levels"),
+
+        /** Passes on whether the device has the track's format, in RateCue's words. None was released with it when this was written. */
+        Matches("matches"),
     }
 
     /** Answers from now on as that helper did. */
@@ -412,6 +419,7 @@ class StandInHelper(
         knowsEditions = built >= Built.Editions
         namesEveryCover = built >= Built.EveryLine
         passesTheLevelOn = built >= Built.Levels
+        passesTheMatchOn = built >= Built.Matches
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -2333,7 +2341,10 @@ class StandInHelper(
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
     private fun state(): JsonObject =
-        world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar, opens = opensMusic, levelSaid = passesTheLevelOn)
+        world.state(
+            shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar,
+            opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn,
+        )
 
     /**
      * Opens Music behind what is in front, and plays nothing. The answer says that macOS was

@@ -31,6 +31,26 @@ enum class MusicRepeat(val wire: String) {
     }
 }
 
+/**
+ * Whether the device has the playing track's format, as RateCue says it. The two may differ with
+ * nothing wrong, as while RateCue holds the device ready for a better stream of the track. So
+ * nothing here compares the one with the other.
+ */
+enum class DeviceMatch(val wire: String) {
+    Matches("matches"),
+
+    /** The device has another format, and RateCue does not mean it to. */
+    Differs("differs"),
+
+    /** The device has another format because RateCue holds it there or leaves it so. */
+    OnPurpose("onPurpose");
+
+    companion object {
+        /** Null for no word, and for a word this build does not know. */
+        fun read(word: String?): DeviceMatch? = entries.firstOrNull { it.wire == word }
+    }
+}
+
 /** What the helper asks the handset to say in words. A notice this build does not know is kept and not shown. */
 object Notices {
     const val RATECUE_NOT_RUNNING = "ratecueNotRunning"
@@ -149,7 +169,19 @@ data class RemoteState(
         val dolbyAtmos: Boolean,
     )
 
-    data class Device(val rateHz: Int, val bitDepth: Int?, val switching: Boolean)
+    data class Device(
+        val rateHz: Int,
+        val bitDepth: Int?,
+        /** True while RateCue is set to switch the device to each track's format. */
+        val switching: Boolean,
+        /**
+         * Null where RateCue does not say, as with an estimate and with nothing playing, from a
+         * RateCue up to 0.11.0, and from a helper up to 0.3.14. Null is not a match.
+         */
+        val match: DeviceMatch? = null,
+        /** RateCue's words for it, those of the Status line in its menu, such as `Device matches the track format`. */
+        val matchText: String? = null,
+    )
 
     fun says(notice: String): Boolean = notice in notices
 
@@ -225,7 +257,13 @@ data class RemoteState(
 
         private fun device(fields: JsonObject): Device? {
             val rateHz = fields.whole("rateHz") ?: return null
-            return Device(rateHz, fields.whole("bitDepth"), fields.flag("switching") ?: false)
+            return Device(
+                rateHz = rateHz,
+                bitDepth = fields.whole("bitDepth"),
+                switching = fields.flag("switching") ?: false,
+                match = DeviceMatch.read(fields.text("match")),
+                matchText = fields.text("matchText")?.takeIf { it.isNotBlank() },
+            )
         }
     }
 }

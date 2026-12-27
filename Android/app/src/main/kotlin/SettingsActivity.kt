@@ -233,6 +233,8 @@ class SettingsActivity : Activity(), Controller.Watcher {
                 line(R.string.row_certainty, state.format.certainty ?: dash)
                 line(R.string.row_next, state.next?.let(FormatWords::upNext) ?: getString(R.string.value_none))
                 line(R.string.row_device, state.device?.let(FormatWords::device) ?: getString(R.string.value_none))
+                // Whether that is the track's, in RateCue's words. With a RateCue or a helper that does not say there is no such line.
+                state.device?.matchText?.let { line(R.string.row_match, it) }
                 state.device?.let { line(R.string.row_switching, getString(if (it.switching) R.string.value_yes else R.string.value_no)) }
             }
         }

@@ -299,6 +299,20 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun aDeviceThatDoesNotHaveTheTracksFormat() = holds(
+        "device-watch", emptyMap(),
+        "notice" to { given -> words(DeviceWatch.notice(given.part("state")?.let(RemoteState::read), given.whole("since")!!.toLong())) },
+        "behindTheTap" to { given ->
+            DeviceWatch.behindTheTap(given.state(), given.flag("noticed")!!)?.let { said ->
+                buildJsonObject {
+                    said.format?.let { put("format", it) }
+                    said.match?.let { put("match", it) }
+                }
+            } ?: JsonNull
+        },
+    )
+
+    @Test
     fun whichLineIsTheOneThatPlays() = holds(
         "playing-line", emptyMap(),
         "isPlaying" to { given -> JsonPrimitive(given.entry().isPlaying(given.state().track)) },

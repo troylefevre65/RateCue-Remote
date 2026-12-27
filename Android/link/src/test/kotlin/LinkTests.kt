@@ -3,12 +3,15 @@ package org.ratecue.remote.link
 
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
+import org.ratecue.remote.core.DeviceMatch
+import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Edition
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
 import org.ratecue.remote.core.Finding
 import org.ratecue.remote.core.Fingerprint
+import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.HomeKind
 import org.ratecue.remote.core.HomeListing
 import org.ratecue.remote.core.ItemReference
@@ -289,7 +292,7 @@ class LinkTests {
         assertTrue(playing.format.confirmed)
         assertEquals("Confirmed by Music's decoder", playing.format.certainty)
         assertEquals(RemoteState.Upcoming("queued", 44_100, 16, false), playing.next)
-        assertEquals(RemoteState.Device(96_000, 24, switching = true), playing.device)
+        assertEquals(RemoteState.Device(96_000, 24, switching = true, DeviceMatch.Matches, "Device matches the track format"), playing.device)
 
         assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
         remote.await("the next track should be current") { remote.state?.track?.title == "Three to Get Ready" }
@@ -2689,6 +2692,76 @@ class LinkTests {
         helper.change { volume = 90 }
         remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
         assertNull(level())
+    }
+
+    @Test
+    fun whetherTheDeviceHasTheTracksFormatIsRateCuesWord() {
+        val helper = helper()
+        val remote = connected(helper)
+        fun device(): RemoteState.Device? = remote.state?.device
+        // While nothing plays RateCue does not say.
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        assertNull(device()?.match)
+        assertNull(device()?.matchText)
+
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the device should have the track's format") { device()?.match == DeviceMatch.Matches }
+        assertEquals("Device matches the track format", device()?.matchText)
+        val format = assertNotNull(remote.state?.format?.text)
+        assertEquals(format, device()?.let(FormatWords::device))
+
+        // A device that stays where it is while the tracks go on to another format.
+        helper.change { deviceStays = true }
+        helper.change { handOver(World.lined(Shelf.mixed())); transport("play", null) }
+        remote.await("the first of the sixty should be playing") { remote.state?.track?.title == Shelf.mixed().first().title }
+        while (remote.state?.format?.rateHz == device()?.rateHz) {
+            val before = remote.state?.track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the next track should be there") { remote.state?.track.let { it != null && it.title != before } }
+        }
+        assertEquals(DeviceMatch.Differs, device()?.match)
+        assertEquals("Device is at $format; track is ${remote.state?.format?.text}", device()?.matchText)
+        assertEquals(DeviceWatch.Said(null, device()?.matchText), DeviceWatch.behindTheTap(assertNotNull(remote.state), false))
+        helper.change { deviceStays = false }
+        remote.await("the device should follow") { device()?.match == DeviceMatch.Matches }
+
+        // An estimate is not held against the device.
+        helper.change { report = World.Report.Estimated }
+        remote.await("RateCue should not be sure") { remote.state?.format?.confirmed == false }
+        assertNull(device()?.match)
+        helper.change { report = World.Report.DecoderConfirmed }
+        remote.await("RateCue should be sure again") { device()?.match == DeviceMatch.Matches }
+
+        // With the option for it on, a track that Music turns down has the device at 24 bits, which RateCue means.
+        while (remote.state?.format?.bitDepth != 16) {
+            val before = remote.state?.track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the next track should be there") { remote.state?.track.let { it != null && it.title != before } }
+        }
+        helper.change { levelOfAll = 58 }
+        remote.await("Music should turn the track down") { remote.state?.turnedTo == 58 }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        helper.change { makesRoom = true }
+        remote.await("the device should have room") { device()?.match == DeviceMatch.OnPurpose }
+        assertEquals(24, device()?.bitDepth)
+        assertEquals(
+            "Device is at ${device()?.let(FormatWords::device)}, with room for Music's changes of level; track is ${remote.state?.format?.text}",
+            device()?.matchText,
+        )
+        helper.change { makesRoom = false }
+        remote.await("the device should have the track's own depth") { device()?.match == DeviceMatch.Matches }
+
+        // A RateCue up to 0.11.0 does not say it, and a helper up to 0.3.14 does not pass it on. Neither is a match.
+        helper.change { saysMatch = false }
+        remote.await("RateCue should not say it") { device()?.match == null }
+        assertNull(device()?.matchText)
+        helper.change { saysMatch = true }
+        remote.await("RateCue should say it") { device()?.match == DeviceMatch.Matches }
+        helper.answerAs(StandInHelper.Built.Levels)
+        helper.change { volume = 90 }
+        remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
+        assertNull(device()?.match)
+        assertEquals(58, remote.state?.turnedTo)
     }
 
     @Test
