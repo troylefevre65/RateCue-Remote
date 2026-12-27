@@ -489,9 +489,9 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
      * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
-     * favorite.
+     * favorite. `opens` is false for one built before it opened Music for a handset.
      */
-    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true): JsonObject {
+    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true, opens: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -508,6 +508,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 if (readable) put("volume", volume)
                 if (readable && shuffleSaid) put("shuffle", saysItShuffles)
                 if (readable && repeatSaid) put("repeat", repeat)
+                if (opens && !musicRunning) put("canOpen", true)
             }
             if (playing != null) {
                 putJsonObject("track") {

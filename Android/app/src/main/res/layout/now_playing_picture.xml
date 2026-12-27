@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The track's picture, in the middle of the room it is given, and in its place, when there is
-     no track, the reason. Up Next takes the picture's place while it is open. It is a frame of
-     its own because it is put among other views in a row or a column, and takes its share there. -->
+     no track, the reason. Where that is that Music is not open on the Mac, and the helper opens
+     it when it is asked, the button for that is under the words. In little room the words are
+     smaller. Up Next takes the picture's place while it is open. It is a frame of its own
+     because it is put among other views in a row or a column, and takes its share there. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -20,16 +22,40 @@
         android:contentDescription="@string/artwork"
         android:elevation="6dp" />
 
-    <TextView
-        android:id="@+id/nothing"
+    <org.ratecue.remote.Reason
+        android:id="@+id/no_track"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:accessibilityLiveRegion="polite"
-        android:gravity="center"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
         android:padding="12dp"
-        android:textColor="?attr/remoteTextDim"
-        android:textSize="20sp"
-        android:visibility="gone" />
+        android:visibility="gone">
+
+        <!-- They can hold the focus, and have it once the button under them goes. -->
+        <TextView
+            android:id="@+id/nothing"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:defaultFocusHighlightEnabled="false"
+            android:focusable="true"
+            android:gravity="center"
+            android:textColor="?attr/remoteTextDim"
+            android:textSize="20sp"
+            tools:targetApi="o" />
+
+        <Button
+            android:id="@+id/open_music"
+            style="@style/Remote.Button.Main"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:text="@string/open_music"
+            android:visibility="gone" />
+    </org.ratecue.remote.Reason>
 
     <include layout="@layout/now_playing_up_next" />
 </FrameLayout>

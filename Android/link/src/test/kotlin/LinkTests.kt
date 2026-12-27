@@ -2219,12 +2219,65 @@ class LinkTests {
     }
 
     @Test
+    fun aHandsetHasMusicOpenedAndNothingIsPlayedByIt() {
+        val helper = helper()
+        helper.openingTakes = 100
+        helper.startingTakes = 100
+        val remote = connected(helper)
+        // An open Music is left as it is, and the answer is the same. The state says nothing of the request then.
+        assertEquals(false, remote.state?.music?.canOpen)
+        val before = helper.change { artworkRef() }
+        assertIs<Outcome.Done>(remote.ask(Request.OpenMusic))
+        assertEquals(before, helper.change { artworkRef() })
+
+        helper.change { quitMusic() }
+        remote.await("the state should say that the helper can open Music") { remote.state?.music?.let { !it.running && it.canOpen } == true }
+        // A choice to play is refused, and opens nothing.
+        val takeFive = remote.search("take five").first()
+        assertEquals(Errors.MUSIC_NOT_RUNNING, remote.play(takeFive.item).single().reason)
+        assertEquals(false, helper.change { musicRunning })
+
+        // Two taps have it opened once. The answer comes before Music is there.
+        assertIs<Outcome.Done>(remote.ask(Request.OpenMusic))
+        assertEquals(false, helper.change { musicRunning })
+        assertIs<Outcome.Done>(remote.ask(Request.OpenMusic))
+        assertEquals(1, said.count { it == "A handset asked for Music to be opened. macOS was asked." })
+        assertEquals(1, said.count { it == "A handset asked for Music to be opened. It is being opened already." })
+        // It runs before it answers, and the state says each.
+        remote.await("Music should be open and not answering") { remote.state?.let { it.music.running && it.says(Notices.MUSIC_NOT_ANSWERING) } == true }
+        remote.await("Music should answer") { remote.state?.let { it.music.running && !it.says(Notices.MUSIC_NOT_ANSWERING) } == true }
+        // Nothing plays, and the song that was refused was not kept for later.
+        assertNull(remote.state?.track)
+        assertEquals(Player.Stopped, remote.state?.music?.player)
+        assertEquals(PlayStage.Playing, remote.play(takeFive.item).last().stage)
+    }
+
+    @Test
+    fun aMusicThatMacOSDoesNotOpenIsSaidInWordsAndAnOlderHelperIsNotAsked() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.macOpensMusic = false
+        helper.change { quitMusic() }
+        remote.await("the state should have Music closed") { remote.state?.music?.running == false }
+        val refused = assertIs<Outcome.Refused>(remote.ask(Request.OpenMusic)).error
+        assertEquals(Errors.MUSIC_NOT_OPENED, refused.code)
+        assertEquals("macOS did not open Music. It has to be opened at the Mac.", refused.message)
+        assertEquals(false, helper.change { musicRunning })
+
+        // A helper built before the request has nothing of it in its state, which is how the app knows.
+        helper.answerAs(StandInHelper.Built.Straight)
+        helper.change { }
+        remote.await("the state should say nothing of opening Music") { remote.state?.music?.canOpen == false }
+        assertTrue(assertIs<Outcome.Refused>(remote.ask(Request.OpenMusic)).error.unknownRequest)
+    }
+
+    @Test
     fun everyHelperThereHasBeenHasWhatTheOneBeforeItHadAndOneThingMore() {
         val helper = StandInHelper()
         fun has() = listOf(
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
-            helper.saysWhatGoesBy, helper.goesStraight,
+            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })

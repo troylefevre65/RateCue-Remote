@@ -203,6 +203,17 @@ sealed class Request {
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
+    /**
+     * Has the helper open Music on the Mac, behind what is in front there. Nothing is played. The
+     * owner asked for it on Dec 26, 2026: at a Mac with no screen nobody opens Music for a
+     * listener with a remote. The answer says that macOS was asked, and the state says when Music
+     * is open. With Music open already the helper does nothing and answers the same.
+     *
+     * It is sent from the button where the app says that Music is not open, and only to a helper
+     * whose state has [RemoteState.Music.canOpen]. No choice to play opens Music.
+     */
+    data object OpenMusic : Request()
+
     /** The request as the text of one message. */
     fun text(id: Int): String = buildJsonObject {
         put("id", id)
@@ -312,6 +323,7 @@ sealed class Request {
                 put("type", "musicVolume")
                 put("percent", request.percent)
             }
+            OpenMusic -> put("type", "openMusic")
         }
     }.toString()
 
@@ -360,6 +372,9 @@ object Errors {
     const val UNSUPPORTED_PROTOCOL = "unsupportedProtocol"
     const val BAD_REQUEST = "badRequest"
     const val MUSIC_NOT_RUNNING = "musicNotRunning"
+
+    /** For `openMusic`: macOS did not open Music, and the words say so. */
+    const val MUSIC_NOT_OPENED = "musicNotOpened"
     const val MUSIC_REFUSED = "musicRefused"
     const val MUSIC_TIMEOUT = "musicTimeout"
     const val MUSIC_VOLUME_ZERO = "musicVolumeZero"

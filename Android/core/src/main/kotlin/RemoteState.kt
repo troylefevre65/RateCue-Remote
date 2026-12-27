@@ -89,6 +89,12 @@ data class RemoteState(
          * state does not say it. Null is not off.
          */
         val repeat: MusicRepeat? = null,
+        /**
+         * True when the helper opens Music if it is asked to, with [Request.OpenMusic]. It says so
+         * while Music is not open. False for a helper built before the request, whose state has
+         * nothing of it: the app then has its words alone, and no button.
+         */
+        val canOpen: Boolean = false,
     )
 
     data class Track(
@@ -160,6 +166,7 @@ data class RemoteState(
                     volume = music.whole("volume"),
                     shuffle = music.flag("shuffle"),
                     repeat = MusicRepeat.read(music.text("repeat")),
+                    canOpen = music.flag("canOpen") ?: false,
                 ),
                 track = fields.part("track")?.let(::track),
                 format = fields.part("format")?.let(::format) ?: noFormat,

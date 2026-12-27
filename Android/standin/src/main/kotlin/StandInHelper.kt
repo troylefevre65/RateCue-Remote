@@ -250,6 +250,30 @@ class StandInHelper(
     @Volatile
     var goesStraight = true
 
+    /**
+     * False to answer as a helper built before the evening of Dec 26, 2026, which never opens
+     * Music: `openMusic` is then a request it does not know, and its state says nothing of it.
+     */
+    @Volatile
+    var opensMusic = true
+
+    /** False when macOS does not open Music for the helper. */
+    @Volatile
+    var macOpensMusic = true
+
+    /**
+     * How long Music takes to be there once a handset has it opened, and how long it then answers
+     * nothing, in milliseconds. One on the Hi-Fi Mac answered nothing for 66 seconds.
+     */
+    @Volatile
+    var openingTakes = 1_500L
+
+    @Volatile
+    var startingTakes = 0L
+
+    /** True while Music is being opened for a handset. A second request meanwhile opens nothing twice. */
+    private var isOpening = false
+
     /** True where this helper has a way to go straight to a track. */
     private val hasTheWay: Boolean get() = goesStraight && upNext == UpNext.Music
 
@@ -309,6 +333,9 @@ class StandInHelper(
 
         /** Goes straight to a chosen track, and has a playlist go on after it. None was released with it either. */
         Straight("straight"),
+
+        /** Opens Music when a handset asks for it. None was released with it when this was written. */
+        Opens("opens"),
     }
 
     /** Answers from now on as that helper did. */
@@ -329,6 +356,7 @@ class StandInHelper(
         knowsUpNext = built >= Built.UpNext
         saysWhatGoesBy = built >= Built.GoesBy
         goesStraight = built >= Built.Straight
+        opensMusic = built >= Built.Opens
     }
 
     /** Where a helper that has Up Next takes it from. */
@@ -998,6 +1026,7 @@ class StandInHelper(
             "playNext" -> if (knowsPlayNext) playNext(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "upNext" -> if (knowsUpNext) upNext(client, id) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
             "musicPairing" -> if (knowsUpNext) musicPairing(client, id, fields) else fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+            "openMusic" -> openMusic(client, id)
             "shuffle" -> {
                 if (!knowsShuffle) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -2104,7 +2133,42 @@ class StandInHelper(
     }
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
-    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar)
+    private fun state(): JsonObject = world.state(shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar, opens = opensMusic)
+
+    /**
+     * Opens Music behind what is in front, and plays nothing. The answer says that macOS was
+     * asked. The state says when Music is there, a moment later and then once it answers.
+     */
+    private fun openMusic(client: Client, id: Int) {
+        when {
+            !opensMusic -> fail(client, id, "badRequest", "The helper does not know the request \"openMusic\".")
+            world.musicRunning -> {
+                log("A handset asked for Music to be opened. It is open already.")
+                reply(client, id)
+            }
+            !macOpensMusic -> {
+                log("A handset asked for Music to be opened, and macOS did not open it.")
+                fail(client, id, "musicNotOpened", "macOS did not open Music. It has to be opened at the Mac.")
+            }
+            else -> {
+                log("A handset asked for Music to be opened. ${if (isOpening) "It is being opened already." else "macOS was asked."}")
+                reply(client, id)
+                if (isOpening) return
+                isOpening = true
+                later(openingTakes) {
+                    isOpening = false
+                    world.musicRunning = true
+                    val silent = startingTakes
+                    if (silent > 0) world.musicAnswers = false
+                    announce()
+                    if (silent > 0) later(silent) {
+                        world.musicAnswers = true
+                        announce()
+                    }
+                }
+            }
+        }
+    }
 
     /** The commands after which Music still reports its old state. A look that comes by itself says nothing meanwhile. */
     private var old = 0
