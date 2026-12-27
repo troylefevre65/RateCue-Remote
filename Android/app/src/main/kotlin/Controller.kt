@@ -1830,6 +1830,7 @@ class Controller(private val context: Context) : Session.Listener {
         this.link = link
         note { "link: ${link::class.simpleName}" }
         mindTheFinder()
+        for (finding in listOf(ofAppleMusic, ofTheLibrary)) finding.connected(link is Link.Connected)
         if (link is Link.Connected) {
             wayOut.anew()
             note {
