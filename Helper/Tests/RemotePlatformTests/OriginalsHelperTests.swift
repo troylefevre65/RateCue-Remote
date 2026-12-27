@@ -338,6 +338,21 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
         }
     }
 
+    /// One question is free a minute after the first of twelve went out. The lists take two, so what is said is
+    /// the time until the second one is as old.
+    @Test func whenToAskAgainIsWhenTwoQuestionsMayGoOut() throws {
+        try with { catalog, client, _ in
+            _ = try ask(client, "nobody 1", "artists")
+            Thread.sleep(forTimeInterval: 1.1)
+            let second = Date()
+            for number in 2...11 { _ = try ask(client, "nobody \(number)", "artists") }
+            let found = try ask(client, "tin lanterns plain")
+            #expect(found.originals == nil)
+            #expect(Double(found.again ?? 0) >= 60 - Date().timeIntervalSince(second))
+            #expect(catalog.asked.count == 12)
+        }
+    }
+
     @Test func aNewerSearchDoesNotWaitForTheOriginalsOfAnOlderOne() throws {
         try with { catalog, client, _ in
             let gate = DispatchSemaphore(value: 0)
