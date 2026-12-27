@@ -127,6 +127,9 @@
     <string name="pair_or_type">Or type the code</string>
     <string name="pair_helper_label">The helper</string>
     <string name="pair_looking">Looking for helpers on this network…</string>
+    <!-- %1$s is pair_same_network. The apps for Apple's devices say the same. -->
+    <string name="pair_still_looking">Still looking for helpers. %1$s</string>
+    <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>
@@ -150,11 +153,12 @@
     <string name="pair_check_failed">The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a new remote, remove it there. The code is used up: to try again, start a new pairing at the Mac.</string>
     <string name="pair_code_needed">The code has six digits.</string>
     <string name="pair_pick_helper">Choose a helper, or give its address.</string>
+    <string name="pair_none_found">The app has not found a helper yet. %1$s If it is, scan the QR code, which says where the helper is.</string>
+    <string name="pair_none_found_no_camera">The app has not found a helper yet. %1$s If it is, give the helper\'s address by hand.</string>
     <string name="pair_address_needed">Give an address on the home network, in numbers, and its port.</string>
     <string name="pair_refused_hint">The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac.</string>
     <string name="pair_not_the_found">What answered is not the helper that was found on the network. Nothing was kept.</string>
     <string name="pair_no_certificate">The helper showed no certificate, so there is nothing to compare. Nothing was kept.</string>
-    <string name="pair_unreachable">The helper cannot be reached.</string>
     <string name="pair_helper_entry">%1$s, at %2$s</string>
     <string name="pair_not_kept">The pairing was made, but this device could not keep it. Remove this remote at the Mac and pair again.</string>
 

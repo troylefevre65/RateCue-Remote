@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
@@ -74,6 +75,13 @@ class PairActivity : Activity(), Controller.Watcher {
      */
     private var looking = false
     private var shownHelpers: List<Sighting> = emptyList()
+
+    /** The app has looked for a while and seen no helper. The person is then told what that may come from. */
+    private var late = false
+    private val becomesLate = Runnable {
+        late = true
+        helpersLine()
+    }
 
     /** The helper the person tapped, by its name. Null until one is. */
     private var chosen: String? = null
@@ -159,6 +167,7 @@ class PairActivity : Activity(), Controller.Watcher {
         } else {
             looking = savedInstanceState.getBoolean(LOOKING)
             chosen = savedInstanceState.getString(CHOSEN)
+            late = savedInstanceState.getBoolean(LATE)
             if (savedInstanceState.getBoolean(BY_HAND)) byHand.visibility = View.VISIBLE
             say(savedInstanceState.getString(SAID))
         }
@@ -172,6 +181,7 @@ class PairActivity : Activity(), Controller.Watcher {
         super.onSaveInstanceState(outState)
         outState.putBoolean(LOOKING, looking)
         outState.putString(CHOSEN, chosen)
+        outState.putBoolean(LATE, late)
         outState.putBoolean(BY_HAND, byHand.visibility == View.VISIBLE)
         outState.putString(SAID, if (status.visibility == View.VISIBLE) status.text.toString() else null)
     }
@@ -242,12 +252,16 @@ class PairActivity : Activity(), Controller.Watcher {
         controller.shown()
         controller.helpersListed(true)
         changed()
+        helpersLine()
         if (looking && scanner == null) scan()
     }
 
     override fun onStop() {
         super.onStop()
         stopScanning()
+        page.removeCallbacks(becomesLate)
+        // Whoever was in Android's own settings meanwhile may be back with the right network.
+        if (!isChangingConfigurations) late = false
         if (making != null && !isChangingConfigurations) {
             // A pairing left half made is not finished behind the listener's back.
             abandon()
@@ -264,7 +278,7 @@ class PairActivity : Activity(), Controller.Watcher {
         if (found == shownHelpers) return
         shownHelpers = found
         helpers.removeAllViews()
-        helpersLabel.setText(if (found.isEmpty()) R.string.pair_looking else R.string.pair_helper_label)
+        helpersLine()
         val picked = Whereabouts.picked(found, chosen)
         for (helper in found) {
             val button = RadioButton(this)
@@ -276,6 +290,23 @@ class PairActivity : Activity(), Controller.Watcher {
             helpers.addView(button)
             if (helper == picked) helpers.check(button.id)
         }
+    }
+
+    /**
+     * What stands over the helpers that were found, and in their place while there is none. The
+     * first iPhone of all found none on Dec 27, 2026, since it was on a guest network, which keeps
+     * what is on it away from the Mac. Its form went on saying that it was looking, as this one did.
+     */
+    private fun helpersLine() {
+        page.removeCallbacks(becomesLate)
+        val none = shownHelpers.isEmpty()
+        if (!none) late = false else if (!late) page.postDelayed(becomesLate, LATE_AFTER)
+        val words = when {
+            !none -> getString(R.string.pair_helper_label)
+            late -> getString(R.string.pair_still_looking, getString(R.string.pair_same_network))
+            else -> getString(R.string.pair_looking)
+        }
+        helpersLabel.say(words, news = late)
     }
 
     // MARK: With the camera
@@ -331,7 +362,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun typed() {
         val digits = code.text.toString().trim()
         if (!Proof.isCode(digits)) {
-            say(getString(R.string.pair_code_needed))
+            lacks(getString(R.string.pair_code_needed))
             return
         }
         val byAddress = byHand.visibility == View.VISIBLE && address.text.isNotBlank()
@@ -339,7 +370,7 @@ class PairActivity : Activity(), Controller.Watcher {
             val host = address.text.toString().trim()
             val number = port.text.toString().trim().toIntOrNull()
             if (!HomeNetwork.allows(host) || number == null || number !in 1..65_535) {
-                say(getString(R.string.pair_address_needed))
+                lacks(getString(R.string.pair_address_needed))
                 return
             }
             pair(Endpoint(host, number, null), Proof.Code(digits), found = null)
@@ -347,10 +378,21 @@ class PairActivity : Activity(), Controller.Watcher {
         }
         val helper = Whereabouts.picked(shownHelpers, chosen)
         if (helper == null) {
-            say(getString(R.string.pair_pick_helper))
+            // The code alone does not say which Mac it is for.
+            val scans = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+            lacks(
+                if (shownHelpers.isNotEmpty()) getString(R.string.pair_pick_helper)
+                else getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network)),
+            )
             return
         }
         pair(Endpoint(helper.host, helper.port, null), Proof.Code(digits), found = helper)
+    }
+
+    /** Says what the fields lack. The words stand at the top of the page, which a phone has out of sight by the time Pair is tapped. */
+    private fun lacks(words: String) {
+        say(words)
+        status.post { status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height)) }
     }
 
     // MARK: The pairing itself
@@ -381,7 +423,11 @@ class PairActivity : Activity(), Controller.Watcher {
             // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
             is PairingAttempt.Result.Refused ->
                 goBack(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
-            is PairingAttempt.Result.Failed -> goBack(result.why ?: getString(R.string.pair_unreachable))
+            is PairingAttempt.Result.Failed -> {
+                val why = result.why ?: HelperLine.CANNOT_BE_REACHED
+                // Where nothing more is known, the network is the first thing to look at.
+                goBack(if (why == HelperLine.CANNOT_BE_REACHED) "$why ${getString(R.string.pair_same_network)}" else why)
+            }
         }
     }
 
@@ -456,7 +502,11 @@ class PairActivity : Activity(), Controller.Watcher {
         const val CAMERA_ASKED = 1
         const val LOOKING = "looking"
         const val CHOSEN = "chosen"
+        const val LATE = "late"
         const val BY_HAND = "byHand"
         const val SAID = "said"
+
+        /** How long the app has then looked, in milliseconds. A helper that is there is seen within a second or two. */
+        const val LATE_AFTER = 9_000L
     }
 }
