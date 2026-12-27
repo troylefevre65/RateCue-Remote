@@ -87,6 +87,62 @@ import Testing
         #expect(tracks[0].streamable == false)
     }
 
+    private static func song(_ number: Int, _ title: String, by artist: Int, _ more: [String: Any] = [:]) -> [String: Any] {
+        [
+            "wrapperType": "track", "kind": "song", "trackId": number, "collectionId": number / 10, "trackName": title,
+            "collectionName": "Plain Spoken", "artistName": "The Tin Lanterns", "artistId": artist, "trackNumber": 1, "isStreamable": true
+        ].merging(more) { $1 }
+    }
+
+    private static func album(_ number: Int, _ title: String, by artist: Int, _ mark: String) -> [String: Any] {
+        ["wrapperType": "collection", "collectionId": number, "collectionName": title, "artistName": "The Tin Lanterns", "artistId": artist, "collectionExplicitness": mark]
+    }
+
+    private static func artist(_ number: Int) -> [String: Any] {
+        ["wrapperType": "artist", "artistType": "Artist", "artistName": "The Tin Lanterns", "artistId": number]
+    }
+
+    private static func answer(_ results: [[String: Any]]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["resultCount": results.count, "results": results])
+    }
+
+    @Test func applesMarkSaysWhichEditionASongOrAnAlbumIs() throws {
+        let tracks = try CatalogParser.tracks(fromSearch: Self.answer([
+            Self.song(111, "Say It Plain", by: 71, ["trackExplicitness": "explicit", "collectionArtistName": "Various Artists"]),
+            Self.song(121, "Say It Plain", by: 71, ["trackExplicitness": "cleaned"]),
+            // One with no such words on an album that has them, and one with a mark Apple has not made yet.
+            Self.song(131, "Lamp Light", by: 71, ["trackExplicitness": "notExplicit", "collectionExplicitness": "explicit"]),
+            Self.song(141, "Murmur", by: 71, ["trackExplicitness": "whispered"]), Self.song(151, "Wicks", by: 71)
+        ]))
+        #expect(tracks.map(\.edition) == [.explicit, .clean, nil, nil, nil])
+        #expect(tracks.map(\.albumArtist) == ["Various Artists", nil, nil, nil, nil])
+        #expect(tracks.allSatisfy { $0.artistID == 71 })
+
+        let marked = [Self.album(11, "Plain Spoken", by: 71, "explicit"), Self.album(12, "Plain Spoken", by: 71, "cleaned"), Self.album(13, "Wicks", by: 71, "notExplicit")]
+        let albums = try CatalogParser.albums(fromSearch: Self.answer(marked))
+        #expect(albums.map(\.edition) == [.explicit, .clean, nil])
+        #expect(albums.map(\.artistID) == [71, 71, 71])
+        #expect(try CatalogParser.album(fromLookup: Self.answer([marked[1], Self.song(121, "Say It Plain", by: 71)])).edition == .clean)
+    }
+
+    @Test func aLookupOfSeveralArtistsGivesTheListOfEach() throws {
+        // A song by two may stand in the list of one of them with the number of the other.
+        let songs = try CatalogParser.songs(fromArtistsLookup: Self.answer([
+            Self.song(101, "Before Anybody", by: 71),
+            Self.artist(71), Self.song(111, "Say It Plain", by: 71), Self.song(121, "With a Friend", by: 72),
+            Self.artist(73),
+            Self.artist(72), Self.song(131, "Elsewhere", by: 72)
+        ]))
+        #expect(songs.mapValues { $0.map(\.trackID) } == [71: [111, 121], 72: [131], 73: []])
+        let albums = try CatalogParser.albums(fromArtistsLookup: Self.answer([
+            Self.artist(71), Self.album(11, "Plain Spoken", by: 71, "explicit"), Self.album(12, "Plain Spoken", by: 71, "cleaned"),
+            Self.artist(72), Self.album(21, "Elsewhere", by: 72, "notExplicit")
+        ]))
+        #expect(albums.mapValues { $0.map(\.albumID) } == [71: [11, 12], 72: [21]])
+        #expect(try CatalogParser.songs(fromArtistsLookup: Self.answer([])).isEmpty)
+        #expect(throws: CatalogParser.Failure.self) { try CatalogParser.songs(fromArtistsLookup: Data("<html>".utf8)) }
+    }
+
     @Test func aLinkIsAlwaysAMusicLinkBuiltFromNumbers() {
         #expect(MusicLink.album(193085545)?.text == "music://music.apple.com/us/album/193085545")
         #expect(MusicLink.album(193085545, track: 193085790)?.text == "music://music.apple.com/us/album/193085545?i=193085790")

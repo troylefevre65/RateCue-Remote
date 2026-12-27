@@ -1,6 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
 
+/// Which of its two editions a song or an album is, where Apple marks it as one of them. Most have
+/// one edition and no mark.
+public enum Edition: String, Codable, Equatable, Sendable {
+    /// The original, with every word in it.
+    case explicit
+    /// The edition some words were taken out of.
+    case clean
+
+    /// Apple's own words for the two.
+    init?(apples mark: Any?) {
+        switch mark as? String {
+        case "explicit": self = .explicit
+        case "cleaned": self = .clean
+        default: return nil
+        }
+    }
+}
+
 /// One track of Apple Music's catalog, as Apple's public search service describes it.
 public struct CatalogTrack: Codable, Equatable, Sendable {
     public let trackID: Int
@@ -15,10 +33,16 @@ public struct CatalogTrack: Codable, Equatable, Sendable {
     /// False for a track the service says cannot be streamed from Apple Music.
     public let streamable: Bool
     public let artworkURL: String?
+    /// The number of the track's artist. Nil when the service gave none.
+    public let artistID: Int?
+    /// The album's artist, where the service names another than the track's, as on a compilation.
+    public let albumArtist: String?
+    public let edition: Edition?
 
     public init(
         trackID: Int, albumID: Int, title: String, artist: String, album: String, discNumber: Int = 1,
-        trackNumber: Int, duration: Double? = nil, streamable: Bool = true, artworkURL: String? = nil
+        trackNumber: Int, duration: Double? = nil, streamable: Bool = true, artworkURL: String? = nil,
+        artistID: Int? = nil, albumArtist: String? = nil, edition: Edition? = nil
     ) {
         self.trackID = trackID
         self.albumID = albumID
@@ -30,6 +54,9 @@ public struct CatalogTrack: Codable, Equatable, Sendable {
         self.duration = duration
         self.streamable = streamable
         self.artworkURL = artworkURL
+        self.artistID = artistID
+        self.albumArtist = albumArtist
+        self.edition = edition
     }
 }
 
@@ -38,12 +65,14 @@ public struct CatalogAlbum: Codable, Equatable, Sendable {
     public let albumID: Int
     public let title: String
     public let artist: String
+    public let edition: Edition?
     public let tracks: [CatalogTrack]
 
-    public init(albumID: Int, title: String, artist: String, tracks: [CatalogTrack]) {
+    public init(albumID: Int, title: String, artist: String, edition: Edition? = nil, tracks: [CatalogTrack]) {
         self.albumID = albumID
         self.title = title
         self.artist = artist
+        self.edition = edition
         self.tracks = tracks.sorted { ($0.discNumber, $0.trackNumber) < ($1.discNumber, $1.trackNumber) }
     }
 
@@ -61,13 +90,21 @@ public struct CatalogAlbumSummary: Codable, Equatable, Sendable {
     public let trackCount: Int?
     /// The address the search service gives for the album's cover. Nil when it gave none.
     public let artworkURL: String?
+    /// The number of the album's artist. Nil when the service gave none.
+    public let artistID: Int?
+    public let edition: Edition?
 
-    public init(albumID: Int, title: String, artist: String, trackCount: Int? = nil, artworkURL: String? = nil) {
+    public init(
+        albumID: Int, title: String, artist: String, trackCount: Int? = nil, artworkURL: String? = nil, artistID: Int? = nil,
+        edition: Edition? = nil
+    ) {
         self.albumID = albumID
         self.title = title
         self.artist = artist
         self.trackCount = trackCount
         self.artworkURL = artworkURL
+        self.artistID = artistID
+        self.edition = edition
     }
 }
 
@@ -127,14 +164,33 @@ public enum CatalogParser {
     }
 
     public static func albums(fromSearch data: Data) throws -> [CatalogAlbumSummary] {
-        try results(in: data).compactMap { item in
-            guard item["wrapperType"] as? String == "collection", let albumID = item["collectionId"] as? Int,
-                  let title = item["collectionName"] as? String else { return nil }
-            return CatalogAlbumSummary(
-                albumID: albumID, title: title, artist: item["artistName"] as? String ?? "",
-                trackCount: item["trackCount"] as? Int, artworkURL: item["artworkUrl100"] as? String
-            )
+        try results(in: data).compactMap(album)
+    }
+
+    /// The songs of each artist asked for in one lookup, in the order the service gave them. The
+    /// answer has each artist with the songs of that artist's list after it. A song in the list may
+    /// carry the number of another artist, as one by two does.
+    public static func songs(fromArtistsLookup data: Data) throws -> [Int: [CatalogTrack]] {
+        try listed(in: data, track)
+    }
+
+    /// The same for the albums of each artist.
+    public static func albums(fromArtistsLookup data: Data) throws -> [Int: [CatalogAlbumSummary]] {
+        try listed(in: data, album)
+    }
+
+    private static func listed<Line>(in data: Data, _ line: ([String: Any]) -> Line?) throws -> [Int: [Line]] {
+        var lists: [Int: [Line]] = [:]
+        var artistID: Int?
+        for item in try results(in: data) {
+            if item["wrapperType"] as? String == "artist" {
+                artistID = item["artistId"] as? Int
+                if let artistID { lists[artistID] = lists[artistID] ?? [] }
+            } else if let artistID, let line = line(item) {
+                lists[artistID, default: []].append(line)
+            }
         }
+        return lists
     }
 
     public static func artists(fromSearch data: Data) throws -> [CatalogArtistSummary] {
@@ -161,6 +217,7 @@ public enum CatalogParser {
               let title = collection["collectionName"] as? String else { throw Failure.noAlbum }
         return CatalogAlbum(
             albumID: albumID, title: title, artist: collection["artistName"] as? String ?? "",
+            edition: Edition(apples: collection["collectionExplicitness"]),
             tracks: all.compactMap(track).filter { $0.albumID == albumID }
         )
     }
@@ -180,7 +237,19 @@ public enum CatalogParser {
             trackID: trackID, albumID: albumID, title: title, artist: item["artistName"] as? String ?? "",
             album: album, discNumber: item["discNumber"] as? Int ?? 1, trackNumber: trackNumber,
             duration: (item["trackTimeMillis"] as? Double).map { $0 / 1_000 },
-            streamable: item["isStreamable"] as? Bool ?? false, artworkURL: item["artworkUrl100"] as? String
+            streamable: item["isStreamable"] as? Bool ?? false, artworkURL: item["artworkUrl100"] as? String,
+            artistID: item["artistId"] as? Int, albumArtist: item["collectionArtistName"] as? String,
+            edition: Edition(apples: item["trackExplicitness"])
+        )
+    }
+
+    private static func album(_ item: [String: Any]) -> CatalogAlbumSummary? {
+        guard item["wrapperType"] as? String == "collection", let albumID = item["collectionId"] as? Int,
+              let title = item["collectionName"] as? String else { return nil }
+        return CatalogAlbumSummary(
+            albumID: albumID, title: title, artist: item["artistName"] as? String ?? "",
+            trackCount: item["trackCount"] as? Int, artworkURL: item["artworkUrl100"] as? String,
+            artistID: item["artistId"] as? Int, edition: Edition(apples: item["collectionExplicitness"])
         )
     }
 }

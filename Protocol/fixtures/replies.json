@@ -38,6 +38,38 @@
     "id" : 7,
     "ok" : true
   },
+  "albumOfTheCleanEdition" : {
+    "album" : {
+      "artist" : "The Tin Lanterns",
+      "artwork" : "cover-1002",
+      "edition" : "clean",
+      "item" : {
+        "albumId" : 1002,
+        "source" : "catalog"
+      },
+      "title" : "Plain Spoken",
+      "tracks" : [
+        {
+          "album" : "Plain Spoken",
+          "artist" : "The Tin Lanterns",
+          "artwork" : "cover-1002",
+          "discNumber" : 1,
+          "duration" : 214.5,
+          "edition" : "clean",
+          "item" : {
+            "albumId" : 1002,
+            "source" : "catalog",
+            "trackId" : 100102
+          },
+          "kind" : "song",
+          "title" : "Say It Plain",
+          "trackNumber" : 4
+        }
+      ]
+    },
+    "id" : 51,
+    "ok" : true
+  },
   "artist" : {
     "artist" : {
       "albums" : [
@@ -749,6 +781,7 @@
   "searchAlbums" : {
     "id" : 5,
     "ok" : true,
+    "originals" : true,
     "results" : [
       {
         "artist" : "The Dave Brubeck Quartet",
@@ -834,7 +867,62 @@
   "searchSongs" : {
     "id" : 4,
     "ok" : true,
+    "originals" : true,
     "results" : [
+      {
+        "album" : "Time Out",
+        "artist" : "The Dave Brubeck Quartet",
+        "artwork" : "cover-193085545",
+        "discNumber" : 1,
+        "duration" : 328.83199999999999,
+        "item" : {
+          "albumId" : 193085545,
+          "source" : "catalog",
+          "trackId" : 193085790
+        },
+        "kind" : "song",
+        "title" : "Take Five",
+        "trackNumber" : 3
+      }
+    ]
+  },
+  "searchSongsOfBothEditions" : {
+    "id" : 50,
+    "ok" : true,
+    "originals" : true,
+    "results" : [
+      {
+        "album" : "Plain Spoken",
+        "artist" : "The Tin Lanterns",
+        "artwork" : "cover-1001",
+        "discNumber" : 1,
+        "duration" : 214.5,
+        "edition" : "explicit",
+        "item" : {
+          "albumId" : 1001,
+          "source" : "catalog",
+          "trackId" : 100101
+        },
+        "kind" : "song",
+        "title" : "Say It Plain",
+        "trackNumber" : 4
+      },
+      {
+        "album" : "Plain Spoken",
+        "artist" : "The Tin Lanterns",
+        "artwork" : "cover-1002",
+        "discNumber" : 1,
+        "duration" : 214.5,
+        "edition" : "clean",
+        "item" : {
+          "albumId" : 1002,
+          "source" : "catalog",
+          "trackId" : 100102
+        },
+        "kind" : "song",
+        "title" : "Say It Plain",
+        "trackNumber" : 4
+      },
       {
         "album" : "Time Out",
         "artist" : "The Dave Brubeck Quartet",

@@ -126,7 +126,7 @@ final class FakeCatalog: CatalogSearching {
         return [CatalogAlbumSummary(albumID: 193085545, title: "Time Out", artist: "The Dave Brubeck Quartet", trackCount: 3, artworkURL: Self.cover)]
     }
 
-    func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] {
+    func artists(matching text: String, limit: Int, while wanted: () -> Bool) throws -> [CatalogArtistSummary] {
         count()
         return [CatalogArtistSummary(artistID: 120199, name: "The Dave Brubeck Quartet", genre: "Jazz")]
     }
@@ -144,6 +144,11 @@ final class FakeCatalog: CatalogSearching {
         guard albumID == Self.album.albumID else { throw CatalogParser.Failure.noAlbum }
         return Self.album
     }
+
+    // Its songs and albums carry no number of an artist, so nobody's list is asked for with them.
+    func songs(ofArtists artistIDs: [Int], limit: Int, while wanted: () -> Bool) throws -> [Int: [CatalogTrack]] { count(); return [:] }
+    func albums(ofArtists artistIDs: [Int], while wanted: () -> Bool) throws -> [Int: [CatalogAlbumSummary]] { count(); return [:] }
+    func songs(ofAlbums albumIDs: [Int], while wanted: () -> Bool) throws -> [CatalogTrack] { count(); return [] }
 }
 
 /// A helper with a stand-in for Music, listening on a port of its own on this Mac.
@@ -248,7 +253,8 @@ final class Rig {
         releases: (any ReleaseLooking)? = nil, installed: InstalledHelper? = nil, updatesFreshAfter: Double? = nil,
         updatesNotAskedAgainFor: Double? = nil, upNext: (any UpNextReading)? = nil, playingPicture: (any PlayingPictureReading)? = nil,
         straight: (any LinedUpPlaying)? = nil, musicPairing: (() throws -> any MusicPairing)? = nil, musicPairingOpenFor: Double? = nil, musicLetsInWithin: Double? = nil,
-        door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil
+        door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
+        search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -270,9 +276,11 @@ final class Rig {
         ]
         server = RemoteServer(identity: Self.identity, gatekeeper: Gatekeeper(localToken: Self.token, handsets: handsets), queue: serverQueue)
         var parts = HelperRuntime.Parts(
-            music: music, pacing: music, rateCue: { nil }, catalog: catalog,
+            music: music, pacing: music, rateCue: { nil }, catalog: search ?? catalog,
             artwork: { try music.artwork(ofTrack: $0) }
         )
+        if let originalsWithin { parts.originalsWithin = originalsWithin }
+        if let originalsUntil { parts.originalsUntil = originalsUntil }
         music.picture = Rig.png
         // This Music has a track's picture from its first moment, unless a test says how far in
         // a track must be, as the helper does for Music itself.
@@ -449,12 +457,12 @@ func code(_ body: () throws -> Void) -> String? {
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
-        let reply = try client.request(["type": "search", "text": "take", "scope": "catalog", "kind": "songs"])
+        let reply = try client.request(["type": "search", "text": "take five", "scope": "catalog", "kind": "songs"])
         let results = try #require(reply["results"] as? [[String: Any]])
         #expect(results.count == 1)
         #expect(results[0]["title"] as? String == "Take Five")
         #expect(ItemReference(json: results[0]["item"]) == .catalog(albumID: 193085545, trackID: 3))
-        try client.request(["type": "search", "text": "Take", "scope": "catalog", "kind": "songs"])
+        try client.request(["type": "search", "text": "Take Five", "scope": "catalog", "kind": "songs"])
         #expect(rig.catalog.questions == 1)
 
         let albums = try client.request(["type": "search", "text": "time out", "kind": "albums"])
@@ -466,7 +474,8 @@ func code(_ body: () throws -> Void) -> String? {
         defer { rig.stop() }
         let client = try rig.client()
         defer { client.close() }
-        for number in 1...20 { try client.request(["type": "search", "text": "query \(number)"]) }
+        // A search for artists is one question to the service and no more.
+        for number in 1...20 { try client.request(["type": "search", "text": "query \(number)", "kind": "artists"]) }
         do {
             try client.request(["type": "search", "text": "query 21"])
             Issue.record("The 21st search was answered.")
@@ -1083,7 +1092,7 @@ func code(_ body: () throws -> Void) -> String? {
         let client = try rig.client()
         defer { client.close() }
         let ref = try pictureRef(on: client)
-        func type(_ number: Int) throws { _ = try client.request(["type": "search", "text": "typed \(number)", "kind": "songs"]) }
+        func type(_ number: Int) throws { _ = try client.request(["type": "search", "text": "typed \(number)", "kind": "artists"]) }
         for number in 1...typed { try type(number) }
         // The cover's questions stop at twelve in the minute, and Music's Remote service has the picture.
         #expect(isJPEG(try client.request(["type": "artwork", "ref": ref, "size": 64])))

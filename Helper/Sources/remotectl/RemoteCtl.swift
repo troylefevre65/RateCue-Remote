@@ -555,6 +555,11 @@ enum RemoteCtl {
         if let artist = result["artist"] as? String, !artist.isEmpty { parts.append(artist) }
         if let album = result["album"] as? String { parts.append(album) }
         if let genre = result["genre"] as? String { parts.append(genre) }
+        switch result["edition"] as? String {
+        case "explicit"?: parts.append("explicit")
+        case "clean"?: parts.append("clean version")
+        default: break
+        }
         if let picture = result["artwork"] as? String { parts.append("picture \(picture)") }
         if result["takesTracks"] as? Bool == true { parts.append("takes a track") }
         if let number = result["trackNumber"] { parts.append("no. \(number)") }
