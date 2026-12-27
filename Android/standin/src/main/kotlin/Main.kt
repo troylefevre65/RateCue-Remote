@@ -67,8 +67,10 @@ Commands, one a line:
                     it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
   music halts [twice]  Music comes to the next track by itself and does not play it, as after an
-                    error at Apple's end. Four seconds later the helper goes past that track and
-                    says so. With twice, Music does not play the one after it either
+                    error at Apple's end. The helper says so, and a play or a skip from a remote
+                    goes past that track. With twice, Music does not play the one after it either
+  music goeson|stays  whether the helper goes past such a track by itself after four seconds, and
+                    says for twenty that Music went on. No helper does so yet
   music slips N     one look at Music comes to nothing: the state is without its track for N
                     milliseconds, 250 unless told
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
@@ -351,6 +353,8 @@ private class Console(
                         val twice = words.getOrNull(2)?.let { it == "twice" || return say("music halts takes twice, or nothing.") } ?: false
                         if (!helper.haltMusic(twice)) return say("No track comes after the one Music has.")
                     }
+                    "goeson" -> helper.goesOnByItself = true
+                    "stays" -> helper.goesOnByItself = false
                     "keeps" -> helper.change { keepsWhatItHad = true }
                     "takes" -> helper.change { keepsWhatItHad = false }
                     "strays" -> helper.change { strays = true }
@@ -369,7 +373,7 @@ private class Console(
                         handOver(World.lined(Shelf.mixed(), fromCatalog = argument == "radio"), station = argument == "radio")
                         transport("play", null)
                     }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, halts, keeps, takes, strays, arrives, opens, shut, mixed or radio.")
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, halts, goeson, stays, keeps, takes, strays, arrives, opens, shut, mixed or radio.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }
