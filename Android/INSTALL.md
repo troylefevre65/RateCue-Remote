@@ -9,7 +9,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, and the button that opens Music on the Mac, which needs one later than 0.3.12.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, and the button that opens Music on the Mac, which needs helper 0.3.13 or later.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
 
 ## 1. Download the file, on the phone

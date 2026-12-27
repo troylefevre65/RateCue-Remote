@@ -7,6 +7,9 @@
   The page can hold the focus itself. With a keyboard or a screen reader Android gives it to
   something as a screen comes. Here that was the first button, far down, and the list went there.
   A screen reader is told nothing of the page: it would read its headings out as one thing.
+
+  The way out stays where it is while the list moves. A device that is set to swipes shows no Back
+  of its own, and until Dec 26, 2026 nothing on the screen led out of here.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -17,7 +20,9 @@
     <ScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/leave_side"
+        android:layout_marginTop="@dimen/leave_top">
 
         <!-- On a tablet the list is a column in the middle. -->
         <org.ratecue.remote.Column
@@ -34,7 +39,7 @@
                 android:importantForAccessibility="no"
                 android:orientation="vertical"
                 android:paddingStart="20dp"
-                android:paddingTop="20dp"
+                android:paddingTop="4dp"
                 android:paddingEnd="20dp"
                 android:paddingBottom="32dp"
                 tools:targetApi="o">
@@ -182,4 +187,17 @@
             </LinearLayout>
         </org.ratecue.remote.Column>
     </ScrollView>
+
+    <!-- After the list, so that the page gets the focus and not this. A screen reader has it first. -->
+    <ImageButton
+        android:id="@+id/leave"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:accessibilityTraversalBefore="@id/scroll"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/browse_back"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_chevron_left" />
 </FrameLayout>

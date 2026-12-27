@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Settings and pairing are a column in the middle, 560dp wide, and at its side there is room for the way out. So they leave nothing free for it. -->
+<resources>
+    <dimen name="leave_top">0dp</dimen>
+    <dimen name="leave_side">0dp</dimen>
+</resources>

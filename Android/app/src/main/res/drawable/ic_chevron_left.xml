@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The way to the screen on the left: from Now Playing to the library, and from an album to the results it was in. -->
+<!-- The way to the screen on the left: from Now Playing to the library, and from an album to the results it was in. And the way out of Settings and of pairing. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
