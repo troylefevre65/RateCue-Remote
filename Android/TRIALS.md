@@ -740,7 +740,20 @@ The signed file of App 0.2.9, build 13, was built at `b87078f` and has all of th
 
 **App 0.2.9 is released,** since 23:53 that evening, at the owner's word, from `main` at `1ecd0c2`, with the code of that file. It went onto the owner's tablet at 23:53:24 and onto the owner's phone at 23:53:42, at the owner's word, over the released 0.2.8, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the one before on the same three emulated devices, all at once, and passed the 19 checks from 23:54 to 23:57.
 
-**Not seen:** any of it from a real RateCue. Helper 0.3.15, released at 23:52 that evening, passes RateCue's word on, and no RateCue that is released gives it yet. Nor has the app been looked at on the tablet or the phone since.
+**Not seen then:** any of it from a real RateCue. Helper 0.3.15, released at 23:52 that evening, passes RateCue's word on, and no RateCue that was released by then gave it. It was seen on the owner's tablet from 00:04 on, as below.
+
+## Dec 27, 2026
+
+**Whether the DAC has the track's format, from the real RateCue, on the owner's tablet,** from 00:04 to 00:13 that night, with App 0.2.9, helper 0.3.15 and RateCue 0.11.1, which was on the Hi-Fi Mac since 00:03. A station played, and its three tracks in that time were all at 44.1 kHz / 16-bit. The screen was looked at in 109 pictures, through both changes of track, and nothing was touched from the PC:
+
+- **The notice was there for a DAC that did differ.** The RateCue before had left it at 24 bits, and this one breaks into no track for that. At 00:04 the notice had its mark in red and "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit". The owner had tapped the format, and the DAC's format stood alone behind the tap, so nothing was said twice.
+- **With RateCue's option for at least 24 bits switched on there was no notice,** and there was none through the next change of track, at 00:06:18. Behind the tap stood "Device is at 44.1 kHz / 24-bit, with room for Music's changes of level; track is 44.1 kHz / 16-bit". That is the rule: RateCue holds the DAC there on purpose.
+- **With the option off again the notice was back,** inside the same track. RateCue 0.11.1 leaves the DAC as it is until the next track.
+- **With the next track it was gone.** By the Hi-Fi Mac's session RateCue had set the DAC to 16 bits just ahead of it. The new title was there at 00:09:40.4, the notice went 0.6 seconds later, and the cover came a second after that.
+- **Nothing looked paused at that change,** at which the DAC did switch. The button was the one for pause in each of the 54 pictures from 00:09:28 to 00:09:58, and the position went from the old track's end to 0:00. So it was at the change before, at which the DAC had nothing to do. With helper 0.3.14 such a change had looked paused for some five seconds.
+- **The new track's level is there before its title.** At 00:06 it stood beside the old title for 0.6 seconds, and at 00:09 for 1.6. RateCue tells it as soon as Music has set it.
+
+**Not seen:** "Device matches the track format" from the real RateCue, since the format was not tapped open once the DAC matched. Nor a DAC at another rate than the track's, nor any of it on the phone.
 
 ## The tests
 
