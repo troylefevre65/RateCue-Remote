@@ -25,10 +25,19 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
     /** Told of a sweep across the picture: true for one to the left. While it is null the picture takes no touch. */
     var onSwept: ((toTheLeft: Boolean) -> Unit)? = null
 
+    /** True once the present touch has turned out to be a tap. */
+    private var tapped = false
+
     private val sweeps = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
+
+            // A touch let go where it began is a tap, however long it lasted, and a move that is no sweep is nothing.
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                tapped = true
+                return true
+            }
 
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 e1 ?: return false
@@ -39,7 +48,7 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
                 return true
             }
         },
-    )
+    ).apply { setIsLongpressEnabled(false) }
 
     init {
         // The view has the picture's shape, so the picture fills it and the corners cut are its own.
@@ -76,9 +85,9 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (onSwept == null) return super.onTouchEvent(event)
-        val swept = sweeps.onTouchEvent(event)
-        // A touch let go where it began is a tap, which the picture has nothing of its own to do with.
-        if (!swept && event.actionMasked == MotionEvent.ACTION_UP) performClick()
+        tapped = false
+        sweeps.onTouchEvent(event)
+        if (tapped) performClick()
         return true
     }
 

@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25 and 26, 2026, for versions 0.2.0 to 0.2.3, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25 and 26, 2026, for versions 0.2.0 to 0.2.4, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
@@ -18,7 +18,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
    <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
 
-2. The newest is the first, as "App 0.2.3 (build 7)". At the end of its text tap **Assets**, which opens the list of its files.
+2. The newest is the first, as "App 0.2.4 (build 8)". At the end of its text tap **Assets**, which opens the list of its files.
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 
@@ -55,7 +55,7 @@ The app opens on "This remote is not paired".
    Either shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
 2. In the app, tap **Pair with the helper**. In App 0.2.3 and the ones before it that screen says to run `ratecue-remote-helper pair`, which Terminal does not know. Step 1 is how it goes.
 3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
-4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number. When it is the number the Mac shows, tap **It is the same**.
+4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number, and the Mac shows one too, under that name. **It is not the code you typed,** though it has six digits as well. When the two check numbers are the same, tap **It is the same**. When they are not, nothing is kept, and the code is used up: start a new pairing at the Mac.
 
 The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
 
@@ -74,11 +74,21 @@ Music gives its list to the remotes it knows and to nobody else. Until it knows 
 
 The list then comes by itself. If Music has quit all the same, open it again: it had taken the remote before, and asks for no digits.
 
+## If the helper cannot be reached
+
+**"The helper cannot be reached. Looking for it…"** is what the app says while it finds nobody. It goes on looking by itself, and it is back as soon as the Mac is.
+
+1. See that the phone is on the home network's Wi-Fi, and not on a guest network or on mobile data.
+2. See that the Mac is awake and that the helper runs there. RateCue's menu says so in its **RateCue Remote** row.
+3. **Turn the phone's Wi-Fi off and on again,** and if that does not help, start the phone again. Try this first when a browser on the phone opens nothing either.
+
+The last is for phones with an Android older than 14. With App 0.2.4 and the ones before it, such a phone can lose its whole network as the app finds the helper: it says that it has Wi-Fi, and nothing gets out of it. It happened to a phone with Android 7.0 on Dec 26, 2026. It is mended in the app's source since that afternoon, and will be in the release after 0.2.4.
+
 ## Updating
 
 The app fetches nothing and installs nothing by itself. Its Settings has a group, **Updates**, which says whether a newer app or a newer helper is released, and **Look for updates now** asks the Mac to look again.
 
-To update, download the newer file and install it as above. An app later than 0.2.3 has **Open the newer app's page** in that group while there is a newer one, which opens the page with the file in the phone's browser. Android asks whether to update the app that is there, and Play Protect may ask about its scan again. There is no leave to give where it was left on, and the pairing is kept.
+To update, download the newer file and install it as above. App 0.2.4 and later have **Open the newer app's page** in that group while there is a newer one, which opens the page with the file in the phone's browser. Android asks whether to update the app that is there, and Play Protect may ask about its scan again. There is no leave to give where it was left on, and the pairing is kept.
 
 ## If the file does not come
 
@@ -162,4 +172,7 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **An update from a downloaded file, at 12:14 that day,** on the same tablet. The released 0.2.2 had been downloaded, installed and paired a minute before. The released 0.2.3 was opened from Chrome's list of downloads. No leave was asked for. "Do you want to update this app?" had **Update**, Play Protect asked as before, and the app opened connected, with the pairing it had. In between, a tap on Play Protect's link to its help had ended one installation with "App not installed.", and the file opened again went on without a question.
 - **An old phone and the file, from 12:26 to 12:30 that day,** on the emulator of Android 6, with a trial file of the app that called itself 0.2.1 and was paired. That Android's own browser said "There are problems with the security certificate for this site." when the released file was asked for. By its log it had found no authority it trusts, and it was closed by a fault of its own when the warning was passed. Firefox 128 brought the file, with the checksum of the released one. Its **Open** did nothing there. From the phone's **Downloads** app came the question about an update, and the app opened connected, with the pairing it had.
 - **From the app's own Settings to the newer app, from 12:23 to 12:25 that day,** on the tablet with Android 15, with the same trial file. The stand-in named the released 0.2.3 as the newest. **Open the newer app's page** opened its page in Chrome, and from there it went on as above, to the app connected by the pairing it had.
+- **Released, at 15:39 on Dec 26, 2026:** App 0.2.4 (build 8), as `app-0.2.4-49d65ad`, with the code of a file built at `2fd8705` a quarter of an hour before. The released file went over that one on emulated devices with Android 6, 7.0 and 17, opened connected with the pairing it had, and passed all 18 checks of the second script on each by 15:43. **It is on the owner's phone since 15:42:00,** at the owner's word, over USB, with nothing tapped: over the released 0.2.3, with the checksum of the released file. Android has it as an update of the app first installed at 13:01 the day before.
+- **On a tablet that is not emulated, at 16:00 on Dec 26, 2026:** the released 0.2.4 was put on the owner's tablet, an 8.7-inch one with Android 16, at the owner's word, over USB, with nothing tapped. The installed file has the checksum of the released one. The owner paired it at 16:05 by the typed code, which came to nothing at the check number, and a minute later by the QR code, and it connected at once.
+- **0.2.5 over 0.2.4, from 16:32 to 16:58 that day.** Three files were built on the PC and signed with the release key, the last of them from commit `d5fd1c9`. They went over files of 0.2.4 and over one another on six emulated devices, with Android 6, 7.0, 11, 14, 16 and 17. Each opened connected, with the pairing it had, and passed the 18 checks of the second script. None of them is a release.
 - **Still not seen:** the steps above followed on a phone or a tablet that is not emulated. What Play Protect says after **Scan app**, which was not tapped. The leave as Android 8 to 14 ask for it, Chrome on a phone with Android 7.0, and Samsung's Auto Blocker.
