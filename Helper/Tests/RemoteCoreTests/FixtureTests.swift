@@ -231,9 +231,18 @@ import Testing
         let state = StateBuilder.make(music: .success(playing), rateCue: try rateCue(), now: at)
         let paused = NowPlaying(state: .paused, position: 12.5, track: playing.track, volume: 70, shuffle: true, repeats: .one)
         let left = TrackInfo(title: "So What", artist: "Miles Davis", album: "Kind of Blue", databaseID: 1)
+        // The track before has run out, and Music stands at the beginning of this one.
+        let standing = NowPlaying(state: .paused, position: 0, track: playing.track, volume: 100, shuffle: false, repeats: .off)
+        var standstill = Standstill()
+        standstill.take(NowPlaying(state: .playing, position: 199, track: TrackInfo(title: "", artist: "", album: "", duration: 200, databaseID: 1)), at: 0)
+        for second in 1...3 { standstill.take(standing, at: Double(second)) }
         return [
             "state": fields(Messages.event("state", state.json)),
             "stateWithoutRateCue": fields(Messages.event("state", StateBuilder.make(music: .success(paused), rateCue: nil, now: at).json)),
+            // Music came to a track and does not play it. The words are for the screen as they stand.
+            "stateMusicDoesNotPlayTheTrack": fields(Messages.event("state", StateBuilder.make(
+                music: .success(standing), rateCue: nil, now: at, standstill: standstill.told(at: 3)
+            ).json)),
             "stateMusicNotRunning": fields(Messages.event("state", StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: at).json)),
             // The same from a helper that opens Music when a remote asks.
             "stateMusicCanBeOpened": fields(Messages.event("state", StateBuilder.make(music: .failure(.notRunning), rateCue: nil, now: at, opensMusic: true).json)),
