@@ -266,6 +266,15 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Each worker is a serial queue, which has a thread of its own,** and takes the next cover as soon as it is free. So a cover that is slow to come holds up no other. And a list that asks for many covers at once holds four threads and not one for each line.
 - **Checked:** three tests, and with each of three rules taken out in a copy one of them fails. With `main` and the change run side by side at the development Mac, six tests that ask for covers ended after 10.6 to 11.1 seconds as it was, and after 5.4 to 7.4 with the change.
 
+**A track that Apple refused Music, on Dec 27.** At 12:32 PM the Hi-Fi Mac fell silent between two tracks of a station, and stayed so until somebody chose something else.
+
+- **What Music did,** by its own log: as a track began, at 12:26:35, it asked Apple for the one after it, and was answered with an error. It played on to the end of the track, went to the next one at 12:32:12, and paused there at 0:00. A play in Music's window 43 seconds later had it stop, with no track on.
+- **How often:** three times among 1,929 track starts that StreamWatch recorded at that Mac from Nov 27 to Dec 27. The other two stood for four minutes and for twenty-one. Of the 26 pauses in a track's first second in that month, those three alone were at exactly 0:00 with the track before at its end.
+- **Changed:** the remotes are told, by the state's `standstill`, and their play or their skip goes past the track. [The protocol](PROTOCOL.md#a-track-that-music-does-not-play) has the rule.
+- **Left for the owner to say:** the helper having Music go on by itself. Music that starts with nobody asking for it is not for the helper to decide. By where Music stands it would also be a guess, while Music's log has the reason. RateCue reads that log, and could pass the reason on.
+- **Checked:** 37 tests more, 716 in all. With each of 45 rules taken out in a copy, a test fails.
+- **Not seen:** whether a skip gets Music on there. To try it, the network has to be off for the seconds in which Music asks for a station's next track, at a Mac where nobody listens.
+
 ### M4. The Hi-Fi
 
 The helper on the Hi-Fi Mac with the DAC and RateCue switching. This is where the skips meet the device.
@@ -2010,6 +2019,7 @@ On the development Mac, `swift test` sometimes fails to build with a missing-mac
 - **Play sequence:** an album; the first, a middle and the last track; an album of more than one disc; a track Music cannot stream; a skip Music does not act on; an album whose page is slow to load; Music stopped, paused and playing when the choice is made; a second choice made while the first is under way; Music quit halfway; another album starting before the link has taken; Music pausing itself on the chosen track; a look that finds no Music while it runs; Music standing in an alert of its own.
 - **What plays from a list:** a playlist chosen whole, at its first track and at a track further down, each left to go on; a track of the library chosen by itself, left to end; a track not ticked and a track with no file, in a list that is played and chosen by itself; a playlist whose first place holds a track Music passes over.
 - **A station:** chosen with Music playing, paused, stopped and closed; the one that is on, and the one Music is paused on; with tracks waiting that were put next; a listener's own and one for everybody; a station that is no more; a repeat of one track; Music going to an alert; a link that is no station's, given at the Mac.
+- **A track that Music does not play:** one that Apple refuses, after a station's track and after an album's; two of them in a row; a play, a skip, a pause and another choice while Music stands there; Music showing an alert then; somebody who pauses at the Mac just as a track begins.
 - **A picture that is Music's:** of a track just begun, moved along, taken up again after a pause, about to end, and paused for hours; each for a track of the cloud library and for a file; a command and a hello in the same second; Music that stops answering over it.
 - **Music not fit to play:** its volume at 0; the state it does not come out of.
 - **Nothing to play:** a playlist with no tracks; a track, a playlist and a playlist's track that Music no longer has. Each with something playing, which must go on.

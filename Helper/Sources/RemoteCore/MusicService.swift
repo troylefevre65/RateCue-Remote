@@ -270,6 +270,23 @@ public struct MusicService {
         }
     }
 
+    /// Whether Music still stands at the beginning of that track, and is fit to go on from it. The error
+    /// says why it is not where Music shows an alert, or its volume is at 0.
+    public func stands(at databaseID: Int) throws -> Bool {
+        try remote {
+            try MusicFitness.checkForAnAlert(music)
+            let now = try music.nowPlaying()
+            guard Standstill.isAtABeginning(now), now.track?.databaseID == databaseID else { return false }
+            try MusicFitness.checkTheVolume(now)
+            return true
+        }
+    }
+
+    /// Has Music go on from a track it came to by itself and does not play: `PlaySequence.runPast` has how.
+    public func goOn(past databaseID: Int, isCancelled: () -> Bool = { false }) throws -> PlayOutcome {
+        try remote { try PlaySequence(settings: settings).runPast(databaseID, music: music, pacing: pacing, isCancelled: isCancelled) }
+    }
+
     /// Puts one track after the one that plays, with Music's own Play Next. `album` is the catalog
     /// album, looked up beforehand, for a catalog reference. Nothing that plays is touched: there is
     /// no stop and no play in it.
