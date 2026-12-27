@@ -546,9 +546,14 @@ object Says {
      * What a search that found nothing says: what was looked for, and where. `everyKind` is true
      * for a search of the library that the helper answered for artists and albums as well as for
      * songs. A helper built before Dec 24, 2026 searches the library for songs alone.
+     *
+     * Apple's public search leaves out every explicit song and album, as was found on Dec 26, 2026.
+     * `originals` is true where the helper looked for them by themselves. Where it did not, that is
+     * said too, with the way to them: an artist's list of albums has them all.
      */
-    fun nothingFound(text: String, scope: SearchScope, kind: SearchKind, everyKind: Boolean = false): String = when (scope) {
-        SearchScope.Catalog -> "No ${kind.wire} were found in Apple Music for \"$text\"."
+    fun nothingFound(text: String, scope: SearchScope, kind: SearchKind, everyKind: Boolean = false, originals: Boolean = false): String = when (scope) {
+        SearchScope.Catalog -> "No ${kind.wire} were found in Apple Music for \"$text\"." +
+            if (originals || kind == SearchKind.Artists) "" else " Explicit ${kind.wire} are left out of this search. Look for the artist to find them."
         SearchScope.Library -> if (everyKind) "Nothing was found in the library for \"$text\"." else "No songs were found in the library for \"$text\"."
     }
 
@@ -561,11 +566,27 @@ object Says {
      * An artist of Apple Music's catalog has its genre there, where the helper gave one.
      */
     fun under(entry: Entry): String = when (entry.kind) {
-        EntryKind.Song -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.album).joinToString(" — ")
-        EntryKind.Album -> listOfNotNull(entry.artist.takeIf { it.isNotBlank() }, entry.year?.toString()).joinToString(" — ")
+        EntryKind.Song -> listOfNotNull(whose(entry.artist, entry.edition).ifEmpty { null }, entry.album).joinToString(" — ")
+        EntryKind.Album -> listOfNotNull(whose(entry.artist, entry.edition).ifEmpty { null }, entry.year?.toString()).joinToString(" — ")
         EntryKind.Playlist -> ""
         EntryKind.Artist, EntryKind.Genre, EntryKind.Composer -> entry.albumCount?.let(::albums) ?: entry.genre.orEmpty()
     }
+
+    /**
+     * Whose a song or an album is, and before that that it is the clean version, where it is one.
+     * The original of the same name has its mark after the name, and nothing here.
+     */
+    fun whose(artist: String, edition: Edition?): String =
+        listOfNotNull(CLEAN_VERSION.takeIf { edition == Edition.Clean }, artist.takeIf { it.isNotBlank() }).joinToString(" — ")
+
+    /** Said of a song or an album of Apple Music's that its explicit words were taken out of. */
+    const val CLEAN_VERSION = "Clean version"
+
+    /** The mark after the name of a song or an album that has explicit words in it. Music services have this letter for it. */
+    const val EXPLICIT_MARK = "E"
+
+    /** That mark as it is read out. */
+    const val EXPLICIT = "Explicit"
 
     /** What is at the end of a result's line: a song's length, or how many tracks anything else has. */
     fun beside(entry: Entry): String = when (entry.kind) {

@@ -18,7 +18,7 @@ class SongChoices(private val activity: Activity, private val question: Question
         if (!entry.canPlayNext) return false
         val whose = Says.under(entry)
         val dialog = AlertDialog.Builder(activity)
-            .setTitle(Says.named(entry))
+            .setTitle(EditionMark.named(activity, Says.named(entry), entry.edition))
             .setMessage(whose.ifEmpty { null })
             .setView(R.layout.song_choices)
             .setNegativeButton(R.string.cancel, null)

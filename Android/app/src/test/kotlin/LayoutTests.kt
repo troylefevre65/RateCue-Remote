@@ -41,7 +41,8 @@ class LayoutTests {
      */
     @Test
     fun noWordsHaveAHeightThatDoesNotFollowThem() {
-        val words = views.filter { (_, view) -> view.tagName.endsWith("TextView") || view.tagName.endsWith("Button") || view.tagName.endsWith("OneLine") }
+        val written = listOf("TextView", "Button", "OneLine", "MarkedTitle")
+        val words = views.filter { (_, view) -> written.any(view.tagName::endsWith) }
         val wrong = words.filter { (_, view) -> view.getAttribute("android:layout_height") == "0dp" }.map { (name, view) -> "$name ${view.getAttribute("android:id")}" }
         assertEquals(emptyList(), wrong)
         assertTrue(words.size >= 60, "Only ${words.size} were found, so they are looked for in the wrong place.")

@@ -73,11 +73,13 @@ Commands, one a line:
   covers on|off     whether Apple's image host gives the covers that the lines of Apple Music name
   search down|up    whether Apple's search service answers
   search limit N    tell every search of the catalog to wait, for N seconds from now
+  originals on|off  whether a search of the catalog has the explicit songs and albums, which
+                    Apple's own search leaves out and the helper finds in the artists' lists
   pace MILLISECONDS how long each step of a play sequence takes
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -89,8 +91,8 @@ Commands, one a line:
                     reason and is without Up Next, as one with Up Next that says a shuffle is done
                     when Music let it go by, as one that says that in words and skips to a track of
                     an album however far down it is, as one that goes straight to it and never opens
-                    Music, or as one with everything. The last twelve say which commit they were
-                    built from
+                    Music, as one that opens it and finds no explicit song of Apple Music, or as one
+                    with everything. The last thirteen say which commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -343,6 +345,7 @@ private class Console(
                     "limit" -> helper.limitSearches(words.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..600 } ?: return say("search limit needs a number of seconds, 600 at most."))
                     else -> return say("search takes down, up or limit and a number of seconds.")
                 }
+                "originals" -> helper.findsOriginals = flag(argument) ?: return say("originals takes on or off.")
                 "pace" -> helper.pace = argument?.toLongOrNull()?.takeIf { it in 0..10_000 } ?: return say("pace needs a number of milliseconds, 10000 at most.")
                 "library" -> when (argument) {
                     "large" -> {
