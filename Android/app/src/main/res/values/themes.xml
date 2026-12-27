@@ -20,6 +20,7 @@
         <item name="remoteConfirmed">@color/dark_confirmed</item>
         <item name="remoteEstimate">@color/dark_estimate</item>
         <item name="remoteWarning">@color/dark_warning</item>
+        <item name="remoteLevel">@color/dark_level</item>
     </style>
 
     <style name="Theme.Remote.Light" parent="android:Theme.Material.Light.NoActionBar">
@@ -45,6 +46,7 @@
         <item name="remoteConfirmed">@color/light_confirmed</item>
         <item name="remoteEstimate">@color/light_estimate</item>
         <item name="remoteWarning">@color/light_warning</item>
+        <item name="remoteLevel">@color/light_level</item>
     </style>
 
     <!-- The styles named Remote.Something take this one as their parent by their name. -->

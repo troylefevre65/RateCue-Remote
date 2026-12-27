@@ -168,6 +168,31 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     /** True when the helper's own setting allows a volume other than 100. */
     var sliderAllowed = false
 
+    /** True while what Music was last handed is a station. */
+    private var isStation = false
+
+    /** What Music turns every track to, in percent, whatever it plays. Null while it goes by the rule of [level]. */
+    var levelOfAll: Int? = null
+
+    /** False for a RateCue up to 0.10.2, whose status does not have [level]. */
+    var saysLevel = true
+
+    /**
+     * What Music turns the track to by itself, in percent, and 100 where it leaves the track
+     * alone. It evens out how loud the tracks of a station are, each by a number of its own, and
+     * leaves those of an album and of a playlist alone. A track put next in a station is left
+     * alone too, and so is the one before it from that moment on. That is how the Hi-Fi Mac's
+     * Music had it on Dec 26, 2026, with Sound Check off in its settings. Null with no track, and
+     * where RateCue does not say.
+     */
+    val level: Int?
+        get() {
+            val place = index?.takeIf { saysLevel } ?: return null
+            levelOfAll?.let { return it }
+            val isLeftAlone = !isStation || songs.subList(place, minOf(place + 2, songs.size)).any { it in wasPutNext }
+            return if (isLeftAlone) 100 else LEVELS[Math.floorMod(songs[place].title.hashCode(), LEVELS.size)]
+        }
+
     var rateCueRunning = true
     var report = Report.DecoderConfirmed
 
@@ -261,9 +286,10 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /**
      * Hands Music something else to play and stops it, as a play sequence does before it sends
-     * play. Music keeps what it had while [keepsWhatItHad] is set.
+     * play. Music keeps what it had while [keepsWhatItHad] is set. `station` is true for the
+     * tracks of a station.
      */
-    fun handOver(lined: List<Song>) {
+    fun handOver(lined: List<Song>, station: Boolean = false) {
         stop()
         if (!keepsWhatItHad) {
             firstNumber += songs.size + 11
@@ -271,6 +297,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             wasPutNext.clear()
             songs = lined
             isOnAppleMusic = lined.firstOrNull()?.fromCatalog == true
+            isStation = station
         }
     }
 
@@ -489,9 +516,10 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
      * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
-     * favorite. `opens` is false for one built before it opened Music for a handset.
+     * favorite. `opens` is false for one built before it opened Music for a handset, and
+     * `levelSaid` for one built before it passed on what Music turns the track to.
      */
-    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true, opens: Boolean = true): JsonObject {
+    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true, opens: Boolean = true, levelSaid: Boolean = true): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -506,6 +534,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 put("allowed", musicAllowed)
                 put("player", shownPlayer.wire)
                 if (readable) put("volume", volume)
+                // It is RateCue's, and goes with the track.
+                if (playing != null && rateCueRunning && levelSaid) level?.let { put("soundCheckLevel", it) }
                 if (readable && shuffleSaid) put("shuffle", saysItShuffles)
                 if (readable && repeatSaid) put("repeat", repeat)
                 if (opens && !musicRunning) put("canOpen", true)
@@ -594,6 +624,9 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         /** How long before a track's end Music is taken to have buffered the next one. */
         const val PREBUFFERED_BEFORE_THE_END = 30.0
 
+        /** What the tracks of a station are turned to, in percent: numbers from the Hi-Fi Mac's log of Dec 26, 2026, and a track that is as loud as it should be. */
+        private val LEVELS = listOf(58, 129, 71, 36, 100, 84)
+
         private val form = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
         /** ISO 8601 in UTC with milliseconds, as the protocol writes a time. */
@@ -603,8 +636,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         fun lined(album: Shelf.Album): List<Song> =
             album.tracks.map { Song(it.title, album.artist, album.title, it.duration, it.rateHz, it.bitDepth, it.atmos) }
 
-        /** Tracks of the library as Music lines them up. */
-        fun lined(tracks: List<Shelf.Owned>): List<Song> =
-            tracks.map { Song(it.title, it.artist, it.album, it.duration, it.rateHz, it.bitDepth, fromCatalog = false) }
+        /** Tracks of the library as Music lines them up, or with `fromCatalog` the same as if they were Apple Music's. */
+        fun lined(tracks: List<Shelf.Owned>, fromCatalog: Boolean = false): List<Song> =
+            tracks.map { Song(it.title, it.artist, it.album, it.duration, it.rateHz, it.bitDepth, fromCatalog = fromCatalog) }
     }
 }

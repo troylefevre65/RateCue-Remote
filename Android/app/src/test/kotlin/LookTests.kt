@@ -26,7 +26,7 @@ class LookTests {
     @Test
     fun wordsOfEveryColorAreReadInBothLooks() {
         for (look in listOf("dark", "light")) {
-            for (words in listOf("text", "text_dim", "accent", "confirmed", "estimate", "warning")) {
+            for (words in listOf("text", "text_dim", "accent", "confirmed", "estimate", "warning", "level")) {
                 for (ground in listOf("background", "surface")) standsOut(color(look, words), color(look, ground), "$look: $words on the $ground")
             }
             standsOut(color(look, "on_accent"), color(look, "accent"), "$look: the words on a filled button")

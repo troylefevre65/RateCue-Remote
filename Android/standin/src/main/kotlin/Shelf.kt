@@ -273,8 +273,21 @@ object Shelf {
     /** Sixty made-up tracks, each of another album: what Music lines up from a long playlist that is shuffled. */
     fun mixed(): List<Owned> = large().chunked(8).withIndex().map { (at, album) -> album[at % album.size] }.let { each -> List(60) { each[it * 37 % each.size] } }
 
-    /** The albums of the library that no catalog has, so that no search finds their covers. */
+    /** The albums of the library that no catalog has. No search finds their covers, and they have no number in Apple's store. */
     val inNoCatalog = setOf("Live at the Boathouse")
+
+    /**
+     * The number that an album of the library has in Apple's store, as Music's own Remote service
+     * gives it with each track. It is the catalog's for an album that is here in both, and made up for
+     * any other. Null for an album that is in no catalog.
+     */
+    fun numberInTheStore(artist: String, album: String): Int? {
+        if (album.isBlank() || album in inNoCatalog) return null
+        catalog.firstOrNull { it.title == album && it.artist == artist }?.let { return it.albumId }
+        // A compilation is one album, whoever a track of it is by.
+        val whose = if (library.any { it.compilation && it.album == album }) "" else artist
+        return 700_000_000 + Math.floorMod("$whose\n$album".hashCode(), 100_000_000)
+    }
 
     /** How many tracks the large library has more than the small one, unless another number is asked for. */
     const val LARGE = 720

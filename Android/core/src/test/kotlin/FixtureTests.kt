@@ -542,7 +542,7 @@ class FixtureTests {
     private fun checkThePlayingState(state: RemoteState) {
         assertEquals(Stamp.millis("2026-12-21T16:42:05.120Z"), state.atMillis)
         assertEquals(
-            RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, shuffle = false, repeat = MusicRepeat.Off),
+            RemoteState.Music(running = true, allowed = true, player = Player.Playing, volume = 100, soundCheckLevel = 58, shuffle = false, repeat = MusicRepeat.Off),
             state.music,
         )
         val track = assertNotNull(state.track)

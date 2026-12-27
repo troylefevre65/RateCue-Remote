@@ -14,5 +14,9 @@
     <attr name="remoteConfirmed" format="color" />
     <!-- A format RateCue gives as an estimate, as RateCue shows it in amber. -->
     <attr name="remoteEstimate" format="color" />
+    <!-- What the listener can put right, such as Music's volume slider below 100%. -->
     <attr name="remoteWarning" format="color" />
+    <!-- What Music turns a track down or up to by itself, as it does with a station's. It is told
+         apart from the slider at a glance: there is nothing to put right. -->
+    <attr name="remoteLevel" format="color" />
 </resources>

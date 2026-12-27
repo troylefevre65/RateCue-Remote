@@ -40,6 +40,12 @@ object FormatWords {
     fun device(device: RemoteState.Device): String = format(device.rateHz, device.bitDepth)
 
     /**
+     * What stands after the format while Music turns the playing track down or up by itself:
+     * `↓58%`, or `↑129%`. Null while it does not. [Says.level] has it in words.
+     */
+    fun level(state: RemoteState): String? = state.turnedTo?.let { (if (it < 100) "↓" else "↑") + "$it%" }
+
+    /**
      * What a screen reader says for the format: the format and how sure it is, as RateCue's menu
      * bar item is read.
      */

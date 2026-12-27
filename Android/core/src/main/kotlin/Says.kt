@@ -65,6 +65,17 @@ object Says {
         else -> "RateCue gives a format while a track plays."
     }
 
+    /**
+     * What Music does to the level of the playing track by itself, which its volume does not show.
+     * Null while it does nothing. It is no fault and no notice: with a station it is so for nearly
+     * every track, no setting of Music's is known that stops it, and the way around it is to play
+     * the album or a playlist. So the words name stations, and the app offers nothing to set.
+     */
+    fun level(state: RemoteState): String? = state.turnedTo?.let {
+        "Music turns this track ${if (it < 100) "down" else "up"} to $it% to even out its loudness. " +
+            "With Sound Check off, it does this with stations only."
+    }
+
     /** True for a notice that is about Music's own volume, which the app offers to set to 100%. */
     fun isAboutVolume(notice: String): Boolean = notice == Notices.MUSIC_VOLUME_BELOW_FULL || notice == Notices.MUSIC_VOLUME_ZERO
 
