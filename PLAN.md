@@ -893,7 +893,7 @@ Not done:
 - **The mark is a part of the text with the name.** Apple's own list of an album's tracks, which Music's window is made with, was filled with made-up tracks in a program of the Hi-Fi Mac's session. A track without a rating has its name there. One with a rating has its name, a space and the mark as a picture, which a text holds as one character, U+FFFC. So no track with either mark could be put next, on whichever album, by any helper up to 0.3.13.
 - **Pictures are set aside now** where titles are compared, as accents and the kind of quotation mark are. Nothing else is cut from a name.
 - **The log says more from now on,** when no row is the track's: that a row has the title, or the title with so many characters more. It has none of the words, as before.
-- **Checked:** the helper's 557 tests, three of them new. With each of the four parts of the change taken out in a copy, a test fails. **Not seen:** such a track put next by the helper, with the real Music. The next helper is the first that can.
+- **Checked:** the helper's 557 tests, three of them new. With each of the four parts of the change taken out in a copy, a test fails. **Not seen:** such a track put next by the helper, with the real Music. Helper 0.3.14 is the first that can.
 
 **What plays can get louder as a track is put next, and that is Music's own doing.** The owner heard it that evening, at the track that was taken. Music's log has it in full:
 
@@ -1685,6 +1685,8 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **Helper 0.3.13 opens Music for a remote,** [as above](#opening-music-from-a-remote), and has nothing else that is new. It is build 539, `helper-0.3.13-7b5792e`, released at 6:32 PM on Dec 26 at the owner's word, from `main` at `7b5792e`, after it had opened the real Music at the development Mac two minutes earlier. All 554 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.12. Both Macs have it since the same minute, at the owner's word at each, with what macOS had allowed kept. The install at the development Mac showed a small fault of `install-release.sh`: it took a build of the release's commit, made there for the trial, for the release itself. It looks at the version too since then.
 
+**Helper 0.3.14 has four things,** which came into `main` on the evening of Dec 26. A track that Music marks explicit can be [put next](#play-next). A search gives [the originals that Apple's search leaves out](#the-originals-a-search-leaves-out). Every line of Up Next has [its cover](#a-cover-for-every-line-of-up-next). And a remote is told [the level Music gives a track](#the-level-music-gives-a-track), where RateCue gives it, which it does from 0.11.0 on. It is build 582, `helper-0.3.14-078e3fa`, released at 10:05 PM that evening at the owner's word, from `main` at `078e3fa`. All 640 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.13. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** a track with such a mark put next by the helper, and a track of the library in Music's list.
+
 #### The helper for iPhone, iPad and Apple TV
 
 The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
@@ -1780,12 +1782,12 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 
 #### The level Music gives a track
 
-The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume is a serious concern to them. Music evens out how loud the tracks of a station are: it multiplies every sample of a track by a number of the track's own. Its volume stands at 100 meanwhile, and Sound Check, as Music calls this, is off in its settings.
+The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume is a serious concern to them. Music evens out how loud the tracks of a station are: it multiplies every sample of a track by a number of the track's own. Its volume stands at 100 meanwhile, and Sound Check, as Music calls this, is off in its settings. What Music does, what it costs and why it most likely does it, with the evidence, is in [RateCue's pages](https://github.com/troylefevre65/RateCue/blob/main/MUSIC-BEHAVIOR.md#11-musics-own-volume).
 
 - **The helper passes on what RateCue reads of it,** as `music.soundCheckLevel`, so that a remote can show it with the format. [The protocol](PROTOCOL.md#6-events) has what the number is. RateCue reads it in Music's log, and no release of it up to 0.10.2 does. How a remote shows it is the app's half, which the PC's session has taken.
 - **The Android app shows it since 21:56 that evening, in its source,** as [the milestone](#m5-the-android-app-transport-and-format) has it. A tap on the format says what it is, and that with Sound Check off Music does it with stations only. The mark and the words are in [`Protocol/rules`](Protocol/rules), `format-words.json` and `says.json`, under `level`, for the apps for Apple's devices.
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
-- **Not seen:** the number passed on from a real RateCue, since none that gives it is released.
+- **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
 ### M7. First release
 
@@ -1823,7 +1825,7 @@ Artwork throughout, the dedicated-remote settings, an installation guide, a sign
 - **What the trials changed.** For one of the 18 the service gave 50 songs, and none by its artist: every one with those words is explicit. So the artist is asked for by the text now, or by the name that covers have in theirs. A band that has a song's title for its name was taken for the artist, and that song's original was not found. An artist's name alone put other people's songs first. A clean edition fell off the end of a full answer. And the stars in a clean title were first made into a pattern, which took 1.6 seconds for eight stars in a row and more than 23 for ten. A word is held against a word now.
 - **What the PC's session found by reading it,** before it was merged. A tap on a song would have waited behind a search that was still asking for its originals, for a second or two and at the worst for six. Now it takes its turn at once. And whoever pauses three times on the way to a title could have used up the questions of that minute, so that the finished title had no originals and nothing said so. Now the answer says when to ask again, and the apps do that by themselves.
 - **Checked:** the helper's 602 tests, 45 of them new. With each of 29 rules broken in turn a test fails.
-- **Not seen:** a search from a phone or a tablet through such a helper, and such an original put next at the Hi-Fi Mac. No released helper has it yet.
+- **Not seen:** a search from a phone or a tablet through such a helper, and such an original put next at the Hi-Fi Mac. Helper 0.3.14 is the first released one that has it.
 - **Put aside:** Apple Music's own search, by Apple's framework, should have the originals in one question. It needs Apple to know the helper, as [Home](#apple-musics-home) does, and Apple does not yet.
 
 #### A cover for every line of Up Next
