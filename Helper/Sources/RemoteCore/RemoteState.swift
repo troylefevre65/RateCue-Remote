@@ -13,6 +13,8 @@ public struct RemoteState: Equatable, Sendable {
         public var shuffle: Bool?
         /// How Music's repeat stands. Nil when Music was not read.
         public var repeats: SongRepeat?
+        /// True while Music is not open and this helper opens it when a remote asks: `openMusic`.
+        public var canOpen = false
     }
 
     public struct Track: Equatable, Sendable {
@@ -82,6 +84,7 @@ public struct RemoteState: Equatable, Sendable {
         if let volume = self.music.volume { music["volume"] = volume }
         if let shuffle = self.music.shuffle { music["shuffle"] = shuffle }
         if let repeats = self.music.repeats { music["repeat"] = repeats.rawValue }
+        if self.music.canOpen { music["canOpen"] = true }
         var state: [String: Any] = ["at": Messages.stamp(at), "music": music, "notices": notices]
         if let track {
             var fields: [String: Any] = [
@@ -127,9 +130,10 @@ public enum StateBuilder {
     ///
     /// `stuckIsConfirmed` is false when Music has only just been seen "paused" with nothing loaded.
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
-    /// stays there.
+    /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks.
     public static func make(
-        music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false
+        music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
+        opensMusic: Bool = false
     ) -> RemoteState {
         var notices: [String] = []
         if showsAnAlert { notices.append("musicShowsAlert") }
@@ -142,7 +146,9 @@ public enum StateBuilder {
             musicState.volume = now.volume
             musicState.shuffle = now.shuffle
             musicState.repeats = now.repeats
-        case .failure(.notRunning): musicState.running = false
+        case .failure(.notRunning):
+            musicState.running = false
+            musicState.canOpen = opensMusic
         case .failure(.notAllowed): musicState.allowed = false
         case .failure: notices.append("musicNotAnswering")
         }

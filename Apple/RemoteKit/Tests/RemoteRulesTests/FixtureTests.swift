@@ -64,6 +64,7 @@ import Testing
             "musicPairing": (.musicPairing(), 46),
             "musicPairingOpen": (.musicPairing(open: true), 47),
             "musicPairingClose": (.musicPairing(open: false), 48),
+            "openMusic": (.openMusic, 49),
             "pairBySecret": (.pair(.secret("0123456789abcdef0123456789abcdef"), name: "Living room remote"), 1),
             "pairByCode": (.pair(.code("123456"), name: "Living room remote"), 1)
         ]
@@ -99,6 +100,8 @@ import Testing
         #expect(try Fixtures.reply("refusedUnauthorized", in: replies).error?.code == Errors.unauthorized)
         #expect(try Fixtures.reply("refusedUnsupportedProtocol", in: replies).error?.protocols == [0])
         #expect(try Fixtures.reply("refusedVolumeLocked", in: replies).error?.code == Errors.volumeLocked)
+        let notOpened = try #require(try Fixtures.reply("refusedMusicNotOpened", in: replies).error)
+        #expect(notOpened == RemoteError(code: Errors.musicNotOpened, message: "macOS did not open Music. It has to be opened at the Mac."))
     }
 
     private func checkThePlayingState(_ state: RemoteState) throws {
@@ -279,11 +282,13 @@ import Testing
         }
         guard case let .play(on)? = events["playFailedStationIsOn"] else { Issue.record("no such event"); return }
         #expect(on.reason == Errors.musicWentOn)
-        for name in ["state", "stateMusicNotAllowed", "stateMusicNotRunning", "stateWithoutRateCue"] {
+        for name in ["state", "stateMusicCanBeOpened", "stateMusicNotAllowed", "stateMusicNotAnswering", "stateMusicNotRunning", "stateWithoutRateCue"] {
             guard case let .state(state)? = events[name] else { Issue.record("\(name) is no state"); continue }
-            #expect(state.music.running == (name != "stateMusicNotRunning"), "\(name)")
+            #expect(state.music.running == !["stateMusicCanBeOpened", "stateMusicNotRunning"].contains(name), "\(name)")
+            #expect(state.music.canOpen == (name == "stateMusicCanBeOpened"), "\(name)")
             #expect(state.music.allowed == (name != "stateMusicNotAllowed"), "\(name)")
             #expect(state.format.available == (name == "state"), "\(name)")
+            #expect(state.says(Notices.musicNotAnswering) == (name == "stateMusicNotAnswering"), "\(name)")
         }
         guard case let .state(paused)? = events["stateWithoutRateCue"] else { return }
         #expect(paused.music == RemoteState.Music(running: true, player: .paused, volume: 70, shuffle: true, repeats: .one))

@@ -39,6 +39,8 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     /// For `upNext`: Music does not know the helper for one of its remotes, and tells the list to
     /// those alone. `musicPairing` is how it comes to know it.
     case musicNotPaired
+    /// For `openMusic`: macOS did not open Music.
+    case musicNotOpened
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -71,6 +73,9 @@ public struct RemoteError: Error, Equatable, Sendable {
         case let .window(message): self.init(.playFailed, message)
         }
     }
+
+    /// What a remote is told that asked for Music to be opened, when macOS did not open it.
+    public static let musicNotOpened = RemoteError(.musicNotOpened, "macOS did not open Music. It has to be opened at the Mac.")
 }
 
 /// What the helper made to stand for something that can be played. A handset hands one back
@@ -203,6 +208,9 @@ public enum Request: Equatable, Sendable {
     /// somebody at the Mac types it in Music. With `open` true it is begun, with `open` false it is
     /// ended, and with none it is said how it stands.
     case musicPairing(open: Bool?)
+    /// Music opened on the Mac when it is not open, behind what is in front. It has no fields, and
+    /// is the one request that starts Music. Nothing is played by it.
+    case openMusic
 
     // From the helper's own Mac only: what the person at the Mac does.
     case openPairing
@@ -392,6 +400,7 @@ public enum Messages {
                 return bad("forget needs a handset's identifier.")
             }
             return .success((id, .forget(handset: handset)))
+        case "openMusic": return .success((id, .openMusic))
         case "windowAccess": return .success((id, .windowAccess))
         case "homeCheck": return .success((id, .homeCheck))
         case "updatesSwitch":
