@@ -467,6 +467,7 @@ public final class RemoteServer {
     private func pairingFields(_ window: PairingWindow, now: Double) -> [String: Any] {
         let hosts = LocalAddresses.ipv4()
         var fields: [String: Any] = [
+            "digits": TypedCode(code: window.code, certificate: identity.fingerprint).digits,
             "code": window.code, "seconds": window.secondsLeft(at: now), "certificate": identity.fingerprint,
             "check": Fingerprint.checkNumber(forCertificate: identity.fingerprint), "port": Int(port), "hosts": hosts
         ]

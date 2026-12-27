@@ -51,12 +51,45 @@ import Testing
         #expect(HelperTestsSupport.code { try later.request(["type": "pairingOpen"]) } == "unauthorized")
     }
 
-    @Test func aHandsetPairsWithTheTypedCode() throws {
+    @Test func anAppThatTakesTheTwelveDigitsKnowsTheHelperByThem() throws {
         let rig = try Rig()
         defer { rig.stop() }
         let shown = try rig.openPairing()
-        // By typed code the handset cannot know the certificate beforehand: it takes what it is shown,
-        // and the person compares the check number.
+        let digits = try #require(shown["digits"] as? String)
+        #expect(digits.count == 12)
+        #expect(digits.hasPrefix(try #require(shown["code"] as? String)))
+        let typed = try #require(TypedCode(typed: digits))
+        let app = RemoteClient(port: rig.port, trust: .named(typed))
+        defer { app.close() }
+        #expect(try app.request(["type": "pair", "code": typed.code, "name": "Television"])["token"] is String)
+        #expect(rig.handsets.handsets.map(\.name) == ["Television"])
+    }
+
+    /// Here the digits are another Mac's, and this helper is the one that answers in its place.
+    @Test func whatTheTwelveDigitsDoNotNameIsSentNothing() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let mac = try rig.client()
+        defer { mac.close() }
+        let shown = try mac.request(["type": "pairingOpen"])
+        let code = try #require(shown["code"] as? String)
+        for _ in 0...PairingWindow.mostWrongTries {
+            let app = RemoteClient(port: rig.port, trust: .named(TypedCode(code: code, certificate: Fingerprint.sha256("another helper"))))
+            #expect(throws: RemoteClient.Failure.self) { try app.request(["type": "pair", "code": code, "name": "Television"], timeout: 5) }
+            #expect(app.seenCertificate == Rig.identity.fingerprint)
+            app.close()
+        }
+        // The right code went to nobody: no wrong try was counted, and nothing was paired.
+        #expect(try mac.request(["type": "pairingState"])["open"] as? Bool == true)
+        #expect(rig.handsets.handsets.isEmpty)
+    }
+
+    @Test func aHandsetPairsWithTheFirstSixDigitsAlone() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let shown = try rig.openPairing()
+        // By these the handset cannot know the certificate beforehand: it takes what it is shown,
+        // and the person compares the check number. So did every app before the twelve digits.
         let handset = RemoteClient(port: rig.port, trust: .anyToBeCompared)
         defer { handset.close() }
         let paired = try handset.request(["type": "pair", "code": try #require(shown["code"] as? String), "name": "Phone"])
