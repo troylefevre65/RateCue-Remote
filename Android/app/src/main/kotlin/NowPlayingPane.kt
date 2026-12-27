@@ -409,8 +409,9 @@ class NowPlayingPane(
         this.link.setTextColor(color(if (link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         track(state)
-        device()
+        // The format has RateCue's words again before their notice goes, and gives them to a screen reader that was on it.
         format(state)
+        device()
         notices(state)
         tick()
     }
@@ -787,7 +788,10 @@ class NowPlayingPane(
         if (now == before) return
         deviceGiven = now
         val words = now?.notice
-        if (now == null || words == null) return if (settled && slides) deviceCard.go() else deviceCard.leave()
+        if (now == null || words == null) {
+            deviceCard.givesWay(format)
+            return if (settled && slides) deviceCard.go() else deviceCard.leave()
+        }
         deviceWords.words = words
         deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
         deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(markOf(now.mark), null, null, null)
