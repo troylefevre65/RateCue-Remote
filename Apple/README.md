@@ -99,7 +99,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## How it gets onto a device
 
-**By TestFlight, at the owner's word of Dec 26, 2026.** Nothing is signed yet and nothing was sent to Apple: the first step is the owner's. These are the ways there are, as Apple's own pages had them the night before.
+**By TestFlight, at the owner's word of Dec 26, 2026.** The first build went up on Dec 27: 0.1.0, build 801, from `d69a66d`, for iPhone and iPad at 12:31 PM and for Apple TV at 12:32 PM. These are the ways there are, as Apple's own pages had them on the night before that word.
 
 | Way | Which devices | What it takes | How long it runs |
 | --- | --- | --- | --- |
@@ -109,11 +109,11 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 | **The App Store** | All that the app runs on | Apple's review. The app's page there [shows the name](https://developer.apple.com/programs/enroll/) the membership is for | Not looked up |
 
 - **Chosen for the owner's own devices: TestFlight, for the owner's account alone.** At a device it takes Apple's TestFlight app and nothing else, and nobody who is not invited sees the app. A new build has to go up at least every 90 days.
-- **What only a person can do for it,** by Apple's pages: make a [key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api) at App Store Connect, and fill in the form "New App" there once, since [Apple's interface](https://developer.apple.com/documentation/appstoreconnectapi/apps) makes no app's record. "App Manager" with access to certificates and identifiers is the least the key has to be, by [Apple's table of roles](https://developer.apple.com/support/roles/). Then Apple's TestFlight app on each device, and the invitation taken there. The rest is done by scripts on the development Mac: the identifier, the signing, the upload, and the group of the account's own people, which gets every later build by itself. They were tried against a made-up App Store Connect, and never at Apple.
+- **What only a person can do for it,** by Apple's pages: make a [key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api) at App Store Connect, and fill in the form "New App" there once, since [Apple's interface](https://developer.apple.com/documentation/appstoreconnectapi/apps) makes no app's record. "App Manager" with access to certificates and identifiers is the least the key has to be, by [Apple's table of roles](https://developer.apple.com/support/roles/). Then Apple's TestFlight app on each device, and the invitation taken there. The rest is done by scripts on the development Mac: the identifier, the signing, the upload, and the group of the account's own people, which gets every later build by itself. The owner made the key and the record on Dec 27. The key has the access "Admin", since people report that no other gets Apple's own certificate for the signing.
 - **For a device that TestFlight does not reach,** which is one with iOS 15 or an Apple TV from before tvOS 18, the way is found out when there is such a device to do it for. The app runs from iOS 15.2 and tvOS 15.2 on.
 - **No signed build goes into a release of this repository.** It carries the name on the certificate, and one for known devices carries their identifiers too.
 - **Somebody else** builds it from this source with Xcode and an Apple Account of their own, under a bundle identifier of their own.
-- **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **Not tried:** the signing, and Apple's own check of an archive, which is asked for with the account.
+- **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **The signing, on Dec 27:** such an archive is signed at its export, with a certificate whose key stays at Apple and with a profile for each system, and no device has to be registered for it. Apple's own check found nothing against either app. It wants the app's record to be there first.
 
 ## What was seen, and what was not
 
