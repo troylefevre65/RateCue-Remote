@@ -62,8 +62,9 @@ class RuleExamplesTests {
     private fun line(value: JsonElement): String = when (value) {
         is JsonObject -> value.entries.joinToString(", ", "{", "}") { "${JsonPrimitive(it.key)}: ${line(it.value)}" }
         is JsonArray -> value.joinToString(", ", "[", "]", transform = ::line)
-        // An accent that is a character of its own is written by its number. As it is, it could not be told from one that is not.
-        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK) "\\u%04x".format(it.code) else "$it" }.joinToString("")
+        // An accent that is a character of its own is written by its number, and so is a space that no line is broken at.
+        // As they are, they could not be told from an accent that is not, and from any other space.
+        else -> value.toString().map { if (it.category == CharCategory.NON_SPACING_MARK || it == '\u00A0') "\\u%04x".format(it.code) else "$it" }.joinToString("")
     }
 
     private fun words(text: String?): JsonElement = text?.let(::JsonPrimitive) ?: JsonNull
@@ -94,6 +95,7 @@ class RuleExamplesTests {
         "format" to { given -> words(FormatWords.format(given.whole("rateHz")!!, given.whole("bitDepth"))) },
         "upNext" to { given -> words(FormatWords.upNext(given.state().next!!)) },
         "device" to { given -> words(FormatWords.device(given.state().device!!)) },
+        "unbroken" to { given -> words(FormatWords.unbroken(given.text("words")!!)) },
         "level" to { given -> words(FormatWords.level(given.state())) },
         "spoken" to { given -> words(FormatWords.spoken(given.state().format)) },
         "time" to { given -> words(FormatWords.time(given.number("seconds")!!)) },

@@ -39,6 +39,11 @@ object FormatWords {
 
     fun device(device: RemoteState.Device): String = format(device.rateHz, device.bitDepth)
 
+    private val formats = Regex("[0-9.]+ kHz( / \\S+)?")
+
+    /** The same words with each format in them held together, by spaces that no line is broken at. */
+    fun unbroken(words: String): String = formats.replace(words) { it.value.replace(' ', '\u00A0') }
+
     /**
      * What stands after the format while Music turns the playing track down or up by itself:
      * `↓58%`, or `↑129%`. Null while it does not. [Says.level] has it in words.

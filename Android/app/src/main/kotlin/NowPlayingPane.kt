@@ -715,20 +715,24 @@ class NowPlayingPane(
         formatLevel.visibility = if (levelled == null) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
-        val next = state.next?.let(FormatWords::upNext)
-        formatNext.text = next?.let { context.getString(R.string.format_next, it) }
-        formatNext.visibility = if (next == null) View.GONE else View.VISIBLE
-        val device = DeviceWatch.behindTheTap(state, noticed = controller.deviceNotice != null)
-        formatDevice.text = device?.format?.let { context.getString(R.string.format_device, it) }
-        formatDevice.visibility = if (device?.format == null) View.GONE else View.VISIBLE
-        formatMatch.text = device?.match
-        formatMatch.visibility = if (device?.match == null) View.GONE else View.VISIBLE
-        val more = !certainty.isNullOrBlank() || levelled != null || next != null || device != null
+        val next = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
+        formats(formatNext, next)
+        val beside = DeviceWatch.behindTheTap(state, noticed = controller.deviceNotice != null)
+        val device = beside?.format?.let { context.getString(R.string.format_device, it) }
+        formats(formatDevice, device)
+        formats(formatMatch, beside?.match)
+        val more = !certainty.isNullOrBlank() || levelled != null || next != null || beside != null
         formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
         val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
-        format.contentDescription = spoken(said, certainty, levelled, formatNext.text?.toString(), formatDevice.text?.toString(), device?.match)
+        format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
+    }
+
+    /** A line with a format in it, or none. */
+    private fun formats(line: TextView, words: String?) {
+        line.text = words?.let(FormatWords::unbroken)
+        line.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
     /** The parts as sentences, one after another, for a screen reader. */
@@ -749,7 +753,7 @@ class NowPlayingPane(
         for ((text, isAboutVolume) in wanted) {
             val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false) as LinearLayout
             val said = row.findViewById<TextView>(R.id.notice_text)
-            said.text = text
+            said.text = FormatWords.unbroken(text)
             if (isAboutVolume) {
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
