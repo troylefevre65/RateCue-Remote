@@ -4,6 +4,32 @@ import CoreGraphics
 import Foundation
 import RemoteRules
 
+/// Where the covers shown last are held, so that a line that comes back into sight has its cover at once. It may let go of any of
+/// them at any time. Such a cover is read from the device again, and is there a moment later.
+public protocol CoverMemory: AnyObject {
+    func cover(_ key: String) -> CGImage?
+    func hold(_ cover: CGImage, _ key: String)
+    func empty()
+}
+
+/// The memory of the device itself, which the system empties when it runs short.
+public final class SystemMemory: CoverMemory {
+    private final class Cached {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+
+    private let held = NSCache<NSString, Cached>()
+
+    public init() { held.totalCostLimit = 24 * 1_024 * 1_024 }
+
+    public func cover(_ key: String) -> CGImage? { held.object(forKey: key as NSString)?.image }
+    public func hold(_ cover: CGImage, _ key: String) {
+        held.setObject(Cached(cover), forKey: key as NSString, cost: cover.bytesPerRow * cover.height)
+    }
+    public func empty() { held.removeAllObjects() }
+}
+
 /// The covers of a list's lines, each under the name the helper gave it.
 ///
 /// A line's picture is looked for in three places, in this order: in memory, on the device, and at the
@@ -30,17 +56,12 @@ public final class Covers {
         init(_ slot: Slot) { self.slot = slot }
     }
 
-    private final class Cached {
-        let image: CGImage
-        init(_ image: CGImage) { self.image = image }
-    }
-
     private let clock: any RunningClock
     private let keeper: Keeper
+    private let memory: any CoverMemory
     private let ask: (CoverWatch.Of, @escaping (Data?, CoverWatch.Came) -> Void) -> Void
     private let connected: () -> Bool
     private let worker = DispatchQueue(label: "org.ratecue.remote.covers", qos: .userInitiated)
-    private let memory = NSCache<NSString, Cached>()
     /// The places that wait for each cover. A place is held weakly: a screen that has gone is not kept for
     /// its pictures.
     private var waiting: [CoverWatch.Of: [Held]] = [:]
@@ -56,14 +77,14 @@ public final class Covers {
     static let most = 400
 
     init(
-        clock: any RunningClock, keeper: Keeper, connected: @escaping () -> Bool,
+        clock: any RunningClock, keeper: Keeper, memory: any CoverMemory, connected: @escaping () -> Bool,
         ask: @escaping (CoverWatch.Of, @escaping (Data?, CoverWatch.Came) -> Void) -> Void
     ) {
         self.clock = clock
         self.keeper = keeper
+        self.memory = memory
         self.connected = connected
         self.ask = ask
-        memory.totalCostLimit = 24 * 1_024 * 1_024
     }
 
     /// Says which helper the covers are of, by its mark: nil for none. The covers of another helper are put
@@ -71,7 +92,7 @@ public final class Covers {
     func of(_ helper: String?) {
         guard helper != self.helper else { return }
         self.helper = helper
-        memory.removeAllObjects()
+        memory.empty()
         waiting = [:]
         without = []
         let root = keeper.folder.appendingPathComponent(Self.folder)
@@ -126,8 +147,8 @@ public final class Covers {
         watch.leave(of)
     }
 
-    private func key(_ of: CoverWatch.Of) -> NSString { "\(of.size) \(of.name)" as NSString }
-    private func held(_ of: CoverWatch.Of) -> CGImage? { memory.object(forKey: key(of))?.image }
+    private func key(_ of: CoverWatch.Of) -> String { "\(of.size) \(of.name)" }
+    private func held(_ of: CoverWatch.Of) -> CGImage? { memory.cover(key(of)) }
 
     private func file(_ of: CoverWatch.Of) -> URL? {
         // A name is the helper's. It goes into a file's name only as far as it is plain.
@@ -181,7 +202,7 @@ public final class Covers {
     }
 
     private func arrived(_ of: CoverWatch.Of, _ image: CGImage) {
-        memory.setObject(Cached(image), forKey: key(of), cost: image.bytesPerRow * image.height)
+        memory.hold(image, key(of))
         for held in waiting.removeValue(forKey: of) ?? [] where held.slot?.of == of { held.slot?.image = image }
     }
 

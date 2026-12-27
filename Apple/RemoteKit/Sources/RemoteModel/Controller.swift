@@ -15,6 +15,8 @@ public struct Surroundings {
     public var store: any PairingStore
     /// Where the pictures and the playlists last seen are kept. The system may empty it.
     public var caches: URL
+    /// Where the covers shown last are held while the app runs. The system may empty that too.
+    public var covers: any CoverMemory
     /// The app's version and build, which the helper is told at hello: `0.1.0 (1)`.
     public var app: String
     /// The screen's shorter side in pixels. The first picture is asked for in this size, before Now Playing has been laid out.
@@ -24,7 +26,8 @@ public struct Surroundings {
 
     public init(
         clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, network: NetworkWatch = NetworkWatch(),
-        store: any PairingStore, caches: URL, app: String, screen: Int, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
+        store: any PairingStore, caches: URL, covers: any CoverMemory = SystemMemory(), app: String, screen: Int,
+        today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
     ) {
         self.clock = clock
         self.line = line
@@ -32,6 +35,7 @@ public struct Surroundings {
         self.network = network
         self.store = store
         self.caches = caches
+        self.covers = covers
         self.app = app
         self.screen = screen
         self.today = today
@@ -115,9 +119,9 @@ public final class Controller: ObservableObject, SessionListener {
     private lazy var states = StateWatch(clock: clock) { [weak self] in self?.show($0) }
     /// True while the state the helper last sent has Music open, allowed to it, and answering.
     private var musicAnswers = false
-    public private(set) lazy var covers = Covers(clock: clock, keeper: keeper, connected: { [weak self] in self?.link.isConnected ?? false }) {
-        [weak self] of, answered in self?.askForCover(of, answered)
-    }
+    public private(set) lazy var covers = Covers(
+        clock: clock, keeper: keeper, memory: surroundings.covers, connected: { [weak self] in self?.link.isConnected ?? false }
+    ) { [weak self] of, answered in self?.askForCover(of, answered) }
     lazy var pictures = PictureWatch(clock: clock) { [weak self] asking in self?.askForPicture(asking) }
     /// Apple Music and the library are each searched by a watch of their own. So what was found in the one, or is on its way, is
     /// still there after a look at the other.

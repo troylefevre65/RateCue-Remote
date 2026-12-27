@@ -59,6 +59,41 @@ import Testing
         #expect(asked.isEmpty)
     }
 
+    /// The system empties the memory when it runs short, whatever the app does.
+    @Test func aCoverTheMemoryLetGoOfIsReadFromTheDeviceAndNobodyIsAsked() async {
+        remote.connect(.nothing)
+        let (place, next, last) = (Covers.Slot(), Covers.Slot(), Covers.Slot())
+        covers.show("cover-1", in: place)
+        #expect(await soon { !asked.isEmpty })
+        await give("cover-1")
+        #expect(await soon { place.image != nil })
+        remote.device.memory.empty()
+        #expect(place.image != nil, "What is on the screen stays there.")
+        covers.show("cover-1", in: next)
+        #expect(next.image == nil)
+        #expect(await soon { next.image != nil })
+        #expect(asked.isEmpty)
+        // It is in the memory again.
+        covers.show("cover-1", in: last)
+        #expect(last.image != nil)
+    }
+
+    /// The device's own memory may let go of a cover at any moment, so it is given them until it has both.
+    @Test func theDevicesMemoryHoldsACoverUnderItsNameUntilItIsEmptied() throws {
+        let memory = SystemMemory()
+        let one = try #require(Picture(Drawn.bytes(0xCC2222))).image
+        let other = try #require(Picture(Drawn.bytes(0x2222CC))).image
+        let holds = (0..<100).contains { _ in
+            memory.hold(one, "200 cover-1")
+            memory.hold(other, "200 cover-2")
+            return memory.cover("200 cover-1") === one && memory.cover("200 cover-2") === other
+        }
+        #expect(holds)
+        #expect(memory.cover("900 cover-1") == nil)
+        memory.empty()
+        #expect(memory.cover("200 cover-1") == nil && memory.cover("200 cover-2") == nil)
+    }
+
     @Test func twoPlacesThatWaitForOneCoverAskOnceAndBothHaveIt() async {
         remote.connect(.nothing)
         let places = slots(2)

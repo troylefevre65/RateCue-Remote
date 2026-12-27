@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import CoreGraphics
 import Foundation
 import Testing
 @testable import RemoteModel
@@ -45,6 +46,16 @@ final class HandDevice {
         func close() { line.close() }
     }
 
+    /// A memory for covers that lets go of them when a test says so, and at no other time. The system empties its own when it is
+    /// busy with something else, and what a test sees would then hang on that.
+    final class Memory: CoverMemory {
+        private var held: [String: CGImage] = [:]
+
+        func cover(_ key: String) -> CGImage? { held[key] }
+        func hold(_ cover: CGImage, _ key: String) { held[key] = cover }
+        func empty() { held = [:] }
+    }
+
     let clock = HandClock()
     let finding = Finding()
     let store = Store()
@@ -55,6 +66,8 @@ final class HandDevice {
     /// The certificate that every connection is shown.
     var shows: Fingerprint? = HandDevice.certificate
     var today = 1_800_000_000_000
+    /// The memory for covers since the app was last started.
+    private(set) var memory = Memory()
     let caches = FileManager.default.temporaryDirectory.appendingPathComponent("remotekit-tests-\(UUID().uuidString)")
 
     static let certificate = Fingerprint(parsing: String(repeating: "ab", count: 32))!
@@ -66,8 +79,10 @@ final class HandDevice {
 
     deinit { try? FileManager.default.removeItem(at: caches) }
 
+    /// What the app is started with. A start finds the memory empty.
     var surroundings: Surroundings {
-        Surroundings(
+        memory = Memory()
+        return Surroundings(
             clock: clock,
             line: { [unowned self] endpoint in
                 let line = Showing { [unowned self] in shows }
@@ -75,7 +90,8 @@ final class HandDevice {
                 endpoints.append(endpoint)
                 return line
             },
-            finder: finding, store: store, caches: caches, app: "0.1.0 (1)", screen: 600, today: { [unowned self] in today }
+            finder: finding, store: store, caches: caches, covers: memory, app: "0.1.0 (1)", screen: 600,
+            today: { [unowned self] in today }
         )
     }
 }
