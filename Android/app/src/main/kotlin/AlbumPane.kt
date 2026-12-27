@@ -29,7 +29,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
 
     /** The cover is cut to the round corners of its place. */
     private val cover: ImageView = findViewById<ImageView>(R.id.album_cover).apply { clipToOutline = true }
-    private val title: TextView = findViewById(R.id.album_title)
+    private val title: MarkedTitle = findViewById(R.id.album_title)
     private val artist: TextView = findViewById(R.id.album_artist)
     private val play: Button = findViewById(R.id.play_album)
     private val more: Button = findViewById(R.id.more)
@@ -99,15 +99,17 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
 
         val listing = opened.listing
         val by = listing?.artist ?: opened.entry.artist
-        title.say(listing?.title ?: opened.entry.title)
+        val edition = listing?.edition ?: opened.entry.edition
+        title.show(EditionMark.named(context, listing?.title ?: opened.entry.title, edition))
         // An album of Apple Music's names its cover, from a helper that names covers: the line it was opened from, and then the
         // album itself. It is asked for in the size it is shown at, in hundreds of pixels, and the line's picture stands in until it comes.
         val named = listing?.artwork ?: opened.entry.artwork
         cover.visibility = if (named == null) View.GONE else View.VISIBLE
         val side = cover.layoutParams.width
         controller.covers.show(cover, named, Wire.artworkSize(side))
-        artist.say(by)
-        artist.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
+        val whose = Says.whose(by, edition)
+        artist.say(whose)
+        artist.visibility = if (whose.isEmpty()) View.GONE else View.VISIBLE
         more.visibility = if (by.isBlank()) View.GONE else View.VISIBLE
         val playable = listing != null && listing.tracks.any { it.streamable }
         play.isEnabled = playable
@@ -119,7 +121,7 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.asksAgain(opened.failed)
 
-        adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true)
+        adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true, edition = edition)
         sayAtTheEnd(listing?.let { Says.cameShort(it.tracks.size, opened.entry.trackCount) })
         bar.show(controller, news = settled)
     }

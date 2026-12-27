@@ -154,8 +154,10 @@ class RuleExamplesTests {
         "unanswered" to { given -> words(Says.unanswered(given.flag("connected")!!)) },
         "toSearch" to { given -> words(Says.toSearch(given.scope())) },
         "nothingFound" to { given ->
-            words(Says.nothingFound(given.text("text")!!, given.scope(), SearchKind.entries.first { it.wire == given.text("kind") }, given.flag("everyKind")!!))
+            val kind = SearchKind.entries.first { it.wire == given.text("kind") }
+            words(Says.nothingFound(given.text("text")!!, given.scope(), kind, given.flag("everyKind")!!, given.flag("originals") == true))
         },
+        "whose" to { given -> words(Says.whose(given.text("artist").orEmpty(), Edition.of(given.text("edition"))).ifEmpty { null }) },
         "named" to { given -> words(Says.named(given.entry())) },
         "under" to { given -> words(Says.under(given.entry())) },
         "beside" to { given -> words(Says.beside(given.entry())) },

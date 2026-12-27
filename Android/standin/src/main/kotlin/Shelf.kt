@@ -8,8 +8,8 @@ import java.text.Normalizer
  * the listener's own library and playlists.
  *
  * The albums are real ones, and their tracks are named as the albums name them. Everything else is
- * invented: the three singles beside them, the identifiers, the formats, which track is not
- * streamed, and what the library and the playlists hold. The lengths are near the real ones and no
+ * invented: the singles beside them and the album in two editions, the identifiers, the formats,
+ * which track is not streamed, and what the library and the playlists hold. The lengths are near the real ones and no
  * more than that. The years, the genres and the composers in the library are there to be listed,
  * as recalled, and not to be relied on.
  */
@@ -17,6 +17,10 @@ object Shelf {
     /** The protocol's words for a track Music goes past. */
     const val UNTICKED = "unticked"
     const val NO_FILE = "noFile"
+
+    /** The protocol's words for the original of a song or an album that has explicit words in it, and for the one without them. */
+    const val EXPLICIT = "explicit"
+    const val CLEAN = "clean"
 
     /** `bitDepth` is null for a lossy stream, and `atmos` names such a stream as Dolby Atmos. */
     class Track(
@@ -30,9 +34,11 @@ object Shelf {
         val disc: Int = 1,
         /** False for a track Apple Music lists and does not stream. */
         val streamable: Boolean = true,
+        /** The protocol's word for a track that is one of two editions, [EXPLICIT] or [CLEAN]. Null for any other. */
+        val edition: String? = null,
     )
 
-    class Album(val albumId: Int, val title: String, val artist: String, val tracks: List<Track>)
+    class Album(val albumId: Int, val title: String, val artist: String, val tracks: List<Track>, val edition: String? = null)
 
     /**
      * A track of the listener's library, by Music's lasting identifier for it: 16 hexadecimal
@@ -126,7 +132,31 @@ object Shelf {
         album(900_100_010 + 10 * at, "Slow Tide - Single", artist, 900_100_011 + 10 * at, 44_100, 16, "Slow Tide" to 187.0 + 21 * at)
     }
 
-    val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles
+    /**
+     * A made-up album in two editions of one name, as Apple Music has many. The original has a
+     * track more. One track of it has no explicit words, and is marked in neither.
+     */
+    private val plainSpoken = listOf(EXPLICIT, CLEAN).mapIndexed { at, edition ->
+        val first = 900_200_011 + 100 * at
+        val tracks = listOf("Say It Plain" to 214.0, "Kettle Song" to 187.0, "No Manners" to 241.0, "Last Orders" to 176.0)
+        Album(
+            900_200_010 + 100 * at, "Plain Spoken", "The Tin Lanterns",
+            tracks.dropLast(at).mapIndexed { place, (name, length) ->
+                Track(first + place, place + 1, name, length, 44_100, 16, edition = edition.takeIf { name != "Kettle Song" })
+            },
+            edition,
+        )
+    }
+
+    /** A made-up single that there is only with its explicit words. The second title is as long as titles with guests in them get. */
+    private val rudeAwakening = Album(
+        900_200_310, "Rude Awakening - Single", "Marlow Street Band",
+        listOf("Rude Awakening" to 203.0, "Rude Awakening (feat. The Tin Lanterns, Ada Quill & The Harbor Street Choir) [Extended Version]" to 412.0)
+            .mapIndexed { at, (title, length) -> Track(900_200_311 + at, at + 1, title, length, 44_100, 24, edition = EXPLICIT) },
+        EXPLICIT,
+    )
+
+    val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles + plainSpoken + rudeAwakening
 
     /**
      * How many tracks an album's line counts. That of "Blue Train" counts two more than the album has
@@ -351,13 +381,28 @@ object Shelf {
 
     fun playlist(persistentId: String): Playlist? = playlists.firstOrNull { it.persistentId == persistentId }
 
-    /** The catalog's songs that have every word of `text` in their title, their artist or their album. */
-    fun songs(text: String, limit: Int): List<Pair<Album, Track>> =
-        catalog.flatMap { album -> album.tracks.map { album to it } }
-            .filter { (album, track) -> has(text, track.title, album.artist, album.title) }
-            .take(limit)
+    /**
+     * The catalog's songs that have every word of `text` in their title, their artist or their album.
+     * Apple's public search leaves out every explicit one, and has the clean edition where there is
+     * one: so it was found on Dec 26, 2026. With `originals` they are there as a helper has them that
+     * looks for them by itself: each in the place of its clean edition, which goes to the end.
+     */
+    fun songs(text: String, limit: Int, originals: Boolean): List<Pair<Album, Track>> {
+        val found = catalog.flatMap { album -> album.tracks.map { album to it } }.filter { (album, track) -> has(text, track.title, album.artist, album.title) }
+        if (!originals) return found.filter { (_, track) -> track.edition != EXPLICIT }.take(limit)
+        val (clean, others) = found.partition { (album, track) ->
+            track.edition == CLEAN && found.any { (other, one) -> one.edition == EXPLICIT && one.title == track.title && other.title == album.title && other.artist == album.artist }
+        }
+        return (others + clean).take(limit)
+    }
 
-    fun albums(text: String, limit: Int): List<Album> = catalog.filter { has(text, it.title, it.artist) }.take(limit)
+    /** The catalog's albums, in the same way. */
+    fun albums(text: String, limit: Int, originals: Boolean): List<Album> {
+        val found = catalog.filter { has(text, it.title, it.artist) }
+        if (!originals) return found.filter { it.edition != EXPLICIT }.take(limit)
+        val (clean, others) = found.partition { album -> album.edition == CLEAN && found.any { it.edition == EXPLICIT && it.title == album.title && it.artist == album.artist } }
+        return (others + clean).take(limit)
+    }
 
     /**
      * The tracks among `among` that have every word of `text` in their title, their artist or their

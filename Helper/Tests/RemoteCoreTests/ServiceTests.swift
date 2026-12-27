@@ -954,6 +954,22 @@ import Testing
         #expect(music.linedUpNext == ["Sonata No. 2 in F Major: I. Allegro (Live)"])
     }
 
+    /// On Dec 26, 2026 the helper refused a clean track seven times in seven minutes. The row Music had
+    /// selected had texts of 7, 7, 4, 16, 4 and 4 characters, and the title has 14.
+    @Test func aCleanTrackIsPutNextWithThePictureInItsRow() throws {
+        let album = CatalogAlbum(albumID: 8, title: "Made Up", artist: "", tracks: [
+            CatalogTrack(trackID: 81, albumID: 8, title: "It's a Made Up", artist: "", album: "Made Up", trackNumber: 1, duration: 304.3)
+        ])
+        let music = musicWithAnAlbumOn()
+        let link = try #require(MusicLink.album(8, track: 81)).text
+        music.albums[link] = FakeMusic.Album(title: album.title, tracks: album.tracks.map(\.title))
+        let row = SelectedRow(texts: ["popular", "popular", "Play", "It's a Made Up \u{FFFC}", "5:04", "More"])
+        #expect(row.texts.map(\.count) == [7, 7, 4, 16, 4, 4])
+        music.rows[link] = row
+        try MusicService(music: music, pacing: music).playNext(.catalog(albumID: 8, trackID: 81), album: album, country: "us")
+        #expect(music.linedUpNext == ["It's a Made Up"])
+    }
+
     @Test func aTrackOfTheLibraryAndOneOfAPlaylistArePutNextAsTheTrackAlone() throws {
         let music = musicWithAnAlbumOn()
         let service = MusicService(music: music, pacing: music)

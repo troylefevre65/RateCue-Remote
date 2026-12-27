@@ -50,7 +50,7 @@
         android:paddingTop="7dp"
         android:paddingBottom="7dp">
 
-        <TextView
+        <org.ratecue.remote.MarkedTitle
             android:id="@+id/row_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
