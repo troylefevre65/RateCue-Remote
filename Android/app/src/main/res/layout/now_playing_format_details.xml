@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The rest of what RateCue says of the format: how sure it is, what Music turns the track down
-     or up to by itself, the next track's, the device's.
+     or up to by itself, the next track's, the device's, and whether that is the track's.
      It is shown when the format is tapped, and always when there is no format and a reason for
      it. A screen reader has all of it from the format itself, and passes this by. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -47,6 +47,14 @@
 
     <TextView
         android:id="@+id/format_device"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:textColor="?attr/remoteText"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/format_match"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"

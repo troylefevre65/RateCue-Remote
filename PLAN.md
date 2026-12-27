@@ -383,6 +383,7 @@ Seen from the phone on Dec 22, between 9:30 and 9:50, in the app's own log of wh
 - **A search that came without the originals is sent once more by the app itself, in its source since 21:13 that evening,** `a719e7c`. The helper gives the seconds after which the same search may have them. The app sends it again then, three times at most, while the words are in the field and the list is in front, and says nothing of it. As the new lines come in, what is looked at stays where it is, and a tap that began on another line does nothing. The sessions agreed on when it is sent on the common page. How a list takes the new lines each app has in its own way: in those for Apple's devices one that was moved down has them once it is back at its top. [The app's README](Android/README.md#the-library) has the rules, and [its record](Android/TRIALS.md#dec-26-2026) what was tried, against the stand-in alone. Since 21:54, `8129994`, it waits for a connection as well, so that none of the three is used up without one.
 - **What Music turns a track to by itself stands at the format, in the app's source since 21:56 that evening,** `02ea492`: `↓58%` or `↑129%`, in violet, right after it. The owner had asked for that and Music's volume slider to be told apart. The slider below 100% stays a notice with a button that puts it back, and has a warning's mark in red before it. RateCue shows the same two in the same colours since its 0.11.0. [The level Music gives a track](#the-level-music-gives-a-track) has the helper's half, and [the app's record](Android/TRIALS.md#dec-26-2026) what was seen: against the stand-in, and since 22:44 that evening on the owner's tablet, with the real RateCue and three tracks of a station.
 - **App 0.2.8 (build 12) is released, since 22:08 on Dec 26, 2026,** as `app-0.2.8-fbcc346`, at the owner's word, from `main` at `fbcc346`. It has the app's half of the three things above and of [the covers of Up Next](#up-next-in-the-app). Helper 0.3.14, released three minutes earlier, has the other half, and the level comes from RateCue 0.11.0 on, released at 22:42 that evening. **On the owner's tablet and on the owner's phone since a minute later,** at the owner's word, over USB, over App 0.2.7, with nothing tapped from the PC. [The installation page](Android/INSTALL.md#what-was-seen) has the trial of its file.
+- **Whether the DAC has the track's own format is said in RateCue's words, in the app's source since 23:18 that evening,** `5599c63`. They stand behind the tap on the format. A DAC that has differed for five seconds while a track plays is a notice too, with a warning's mark, where RateCue is set to switch it. [The section on it](#whether-the-dac-has-the-tracks-own-format) has the helper's half, [the app's README](Android/README.md#how-it-looks) the rules, and [its record](Android/TRIALS.md#dec-26-2026) what was seen, against the stand-in alone. App 0.2.9 is to have it, once a RateCue and a helper that say it are out.
 
 ### M6. The Android app: search and play
 
@@ -1791,6 +1792,19 @@ The owner said on the evening of Dec 26, 2026 that Music's scaling of the volume
 - **What was seen at the Hi-Fi Mac that day:** from 36 to 129 for a station's tracks, and 100 for those of albums and playlists. For each of 28 tracks it was the number that brings the track to -16 LUFS, by the loudness that Music's log gives beside it, and a quiet track was turned up only until its peak stood at -1 dB.
 - **Not seen when helper 0.3.14 was released with this:** the number passed on from a real RateCue. RateCue 0.11.0 is the first that gives it.
 
+#### A change of track that looked like a pause
+
+Seen on the owner's tablet in the evening of Dec 26, 2026, with helper 0.3.14, by the PC's session: a station went to its next track, and the tablet had that track at 0:00 with the button for play. Four seconds later it played, at 0:06, so it had been playing all the while. At the next change of track there was nothing of the kind.
+
+- **RateCue had paused Music,** as the Hi-Fi Mac's session found in its log. The DAC had to change its format between the two tracks, and with **Pause Music While the Device Switches** on, RateCue does that in a pause of its own. This one took 0.79 seconds. At the next change of track the DAC needed none.
+- **The helper made five seconds of it.** It looks at Music once a second while Music plays, and every five seconds while it does not. The look that fell into the pause, or just after it, was sent to every remote, and the next one came five seconds later.
+- **Such a look is sent to nobody now.** When Music is found paused in the last second of the track that played up to four seconds ago, or on another track than that one, the helper looks again every 0.4 seconds. It sends the pause once it has stood for two seconds. So a Music that somebody did pause just there is shown two seconds late.
+- **Everything else is sent at once, as before:** a pause anywhere else in the track, one that a remote asked for, a Music that has stopped, and what a play of a remote's has left.
+- **Music is looked at every second for ten seconds after it last played,** so that whatever else it says in passing does not stand for five.
+- **`remotectl direct changes`** is new, for a trial. It looks at Music ten times a second near a change of track and prints what Music says of its state and the position, and when. It names no track and sends Music nothing.
+- **Checked:** the helper's 660 tests, 18 of them new, against a made-up Music. With each of fifteen rules taken out in a copy, a test fails.
+- **Not known yet:** what the real Music says of itself in RateCue's pause and just after it. RateCue pauses the track that ends, and the tablet had the next one paused.
+
 #### Whether the DAC has the track's own format
 
 The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to say what RateCue's menu says in its **Status** line, "Device matches the track format" or "Device is at 44.1 kHz / 24-bit; track is 44.1 kHz / 16-bit". Until then a remote had the device's format behind a tap, and the comparing was the listener's.
@@ -1800,6 +1814,7 @@ The owner asked for it at the PC in the evening of Dec 26, 2026: a remote is to 
 - **A trial with `remotectl` goes by RateCue's word too,** and says "NOT the track's format" only where RateCue says `differs`. With a RateCue up to 0.11.0 it compares the two formats, as before.
 - **Checked:** the helper's 642 tests, two of them new. With each of eight rules taken out in a copy, a test fails. The tests of the apps for Apple's devices read the new examples as they are.
 - **Not seen yet:** a RateCue that gives the two. The apps' half is the PC's, with its rule and examples in [`Protocol/rules`](Protocol/rules), and the apps for Apple's devices take it from there.
+- **The Android app has it in its source since 23:18 that evening.** `device-watch.json` has 20 examples of the rule: what is said without a tap of a DAC that differs, and what stands behind the tap on the format. `format-words.json` has four of a format that no line is broken in.
 
 ### M7. First release
 

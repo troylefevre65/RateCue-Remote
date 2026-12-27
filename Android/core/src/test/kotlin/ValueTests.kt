@@ -161,6 +161,19 @@ class ValueTests {
     }
 
     @Test
+    fun aFormatIsNotBrokenOverTwoLines() {
+        val gap = "\u00A0"
+        assertEquals(
+            "Device is at 44.1${gap}kHz$gap/${gap}24-bit; track is 96${gap}kHz$gap/${gap}24-bit",
+            FormatWords.unbroken("Device is at 44.1 kHz / 24-bit; track is 96 kHz / 24-bit"),
+        )
+        assertEquals("Next: ≈192${gap}kHz$gap/${gap}24-bit (queued)", FormatWords.unbroken("Next: ≈192 kHz / 24-bit (queued)"))
+        assertEquals("Device is at 48${gap}kHz; track is 44.1${gap}kHz$gap/${gap}lossy", FormatWords.unbroken("Device is at 48 kHz; track is 44.1 kHz / lossy"))
+        assertEquals("track is 48${gap}kHz$gap/${gap}Dolby${gap}Atmos", FormatWords.unbroken("track is 48 kHz / Dolby Atmos"))
+        assertEquals("Device matches the track format", FormatWords.unbroken("Device matches the track format"))
+    }
+
+    @Test
     fun theFormatIsSpokenWithItsCertainty() {
         val format = RemoteState.Format(true, "≈44.1 kHz / 16-bit", 44_100, 16, false, false, "estimated", false, "Music-reported rate, unverified")
         assertEquals("≈44.1 kHz / 16-bit. Music-reported rate, unverified.", FormatWords.spoken(format))

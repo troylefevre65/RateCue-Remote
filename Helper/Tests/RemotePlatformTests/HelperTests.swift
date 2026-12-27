@@ -267,6 +267,7 @@ final class Rig {
 
     init(
         music: FakeMusic = FakeMusic(), handsets: HandsetList = HandsetList(), helloWithin: Double? = nil, commandWithin: Double? = nil,
+        looksOnFor: Double? = nil,
         libraryKeptFor: Double? = nil, libraryFreshAfter: Double? = nil, playTurnsShuffleOff: Bool? = nil,
         pictureAfter: Double = 0, pictureKeptFor: Double? = nil, pictureGoodFor: Double? = nil,
         pictureAfterFromTheCloud: Double? = nil, pictureQuietFor: Double = 0, pictureNotAskedAgainFor: Double? = nil,
@@ -321,6 +322,7 @@ final class Rig {
         parts.stations = { keptStations.kept }
         if let helloWithin { parts.helloWithin = helloWithin }
         if let commandWithin { parts.commandWithin = commandWithin }
+        if let looksOnFor { parts.looksOnFor = looksOnFor }
         if let libraryKeptFor { parts.libraryKeptFor = libraryKeptFor }
         if let libraryFreshAfter { parts.libraryFreshAfter = libraryFreshAfter }
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }

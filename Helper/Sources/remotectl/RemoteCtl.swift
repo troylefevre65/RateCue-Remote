@@ -93,6 +93,10 @@ enum RemoteCtl {
                                              it is set; how many tracks, streams and playlists the
                                              library has; the playing track's picture, asked for
                                              as the helper asks.
+          direct changes [<seconds>]         Look at Music closely as it goes from one track to the
+                                             next, for ten minutes or as given, and print what it
+                                             says of its state and the position. It names no track,
+                                             and sends Music nothing.
           direct alert                       Whether Music is showing an alert of its own, where it
                                              plays nothing it is sent. Music is asked nothing.
           direct search <text> [--limit <n>] | direct album <album id>

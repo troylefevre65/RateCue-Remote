@@ -13,6 +13,8 @@ import android.util.Log
 import org.ratecue.remote.core.AlbumListing
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
+import org.ratecue.remote.core.DeviceMatch
+import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
@@ -527,6 +529,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** The same of Music's repeat. It begins as what no state says, so that the first state is noted whatever it has. */
     private var notedRepeat: String? = "not noted yet"
 
+    /** The same of the device beside the track. Null where RateCue does not say, and before any state. */
+    private var notedMatch: DeviceMatch? = null
+
     /** The same of the star: the track's picture name with how its mark stood. */
     private var notedStar: String? = null
 
@@ -686,6 +691,15 @@ class Controller(private val context: Context) : Session.Listener {
         note { "music: no state has it open ${OpenWatch.WAITS} ms after the answer" }
         say(Says.MUSIC_NOT_OPENED_YET)
     }, changed = ::tell)
+
+    /** How long the device has not had the playing track's format, as RateCue says it. */
+    private val deviceWatch = DeviceWatch(timer) {
+        note { "device: it has differed for ${DeviceWatch.WAITS} ms, and that is said" }
+        tell()
+    }
+
+    /** What is said without a tap of a device that does not have the track's format, in RateCue's words. Null while there is nothing to say. */
+    val deviceNotice: String? get() = deviceWatch.notice
 
     /** Why there is no track to show, in words. Null where there is one, and with no state. */
     val noTrack: String? get() = state?.let { Says.noTrack(it, opens.sinceClosed) }
@@ -1887,6 +1901,7 @@ class Controller(private val context: Context) : Session.Listener {
     private fun show(state: RemoteState?) {
         this.state = state
         opens.state(state)
+        deviceWatch.state(state)
         // A Music that took longer than that is there now, and may have a track to show beside those words.
         if (said == Says.MUSIC_NOT_OPENED_YET && state?.music?.running == true) unsay()
         val there = state?.let {
@@ -1909,6 +1924,12 @@ class Controller(private val context: Context) : Session.Listener {
                 null -> "the helper does not say how Music's shuffle stands"
             }
             Log.d(TAG, "music: $stands")
+        }
+        // RateCue's word on the device beside the track, each time it is another.
+        val matched = state?.device?.match
+        if (chatty && state != null && matched != notedMatch) {
+            notedMatch = matched
+            Log.d(TAG, "device: " + (matched?.let { "beside the track RateCue says ${it.wire}" } ?: "RateCue does not say whether it has the track's format"))
         }
         // At One a track that ends begins again, which was heard on Dec 22 and could not be read from the phone.
         if (chatty && state != null && state.music.repeat?.wire != notedRepeat) {

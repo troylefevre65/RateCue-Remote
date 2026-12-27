@@ -198,6 +198,18 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /** True while RateCue is set to change the device's format itself. */
     var switchesDevice = true
+
+    /** True while the device stays at the format it has, whatever RateCue sets it to, as one does that does not offer the rate. */
+    var deviceStays = false
+
+    /**
+     * RateCue's option to set the device to 24 bits for a track whose level Music changes, so that
+     * the changed samples keep their detail. It is off unless the listener turns it on.
+     */
+    var makesRoom = false
+
+    /** False for a RateCue up to 0.11.0, whose status does not say whether the device has the track's format. */
+    var saysMatch = true
     var otherRateSwitcher = false
     var logHelperRunning = true
     private var deviceRateHz = 44_100
@@ -228,12 +240,15 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         }
         positionAt = now
         val playing = song
-        if (rateCueRunning && switchesDevice && player == Player.Playing && playing != null) {
+        if (rateCueRunning && switchesDevice && !deviceStays && player == Player.Playing && playing != null) {
             deviceRateHz = playing.rateHz
             // For a lossy stream RateCue sets the device's rate and leaves its bit depth alone.
-            playing.bitDepth?.let { deviceBitDepth = it }
+            playing.bitDepth?.let { deviceBitDepth = if (hasRoom) maxOf(it, 24) else it }
         }
     }
+
+    /** True where RateCue wants more bits than the track has, since Music changes the track's level. */
+    private val hasRoom: Boolean get() = makesRoom && (level ?: 100) != 100
 
     /** The place of the track after the one at `place`, when that ends or is skipped. Null when play ends there. */
     private fun after(place: Int): Int? {
@@ -516,10 +531,18 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * The whole state, as the helper sends it. `shuffleSaid` is false for a helper built before the
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
      * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
-     * favorite. `opens` is false for one built before it opened Music for a handset, and
-     * `levelSaid` for one built before it passed on what Music turns the track to.
+     * favorite. `opens` is false for one built before it opened Music for a handset,
+     * `levelSaid` for one built before it passed on what Music turns the track to, and `matchSaid`
+     * for one built before it passed on whether the device has the track's format.
      */
-    fun state(shuffleSaid: Boolean = true, repeatSaid: Boolean = true, starSaid: Boolean = true, opens: Boolean = true, levelSaid: Boolean = true): JsonObject {
+    fun state(
+        shuffleSaid: Boolean = true,
+        repeatSaid: Boolean = true,
+        starSaid: Boolean = true,
+        opens: Boolean = true,
+        levelSaid: Boolean = true,
+        matchSaid: Boolean = true,
+    ): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
         val notices = ArrayList<String>()
@@ -575,6 +598,12 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                     put("rateHz", deviceRateHz)
                     put("switching", switchesDevice)
                     put("bitDepth", deviceBitDepth)
+                    if (matchSaid && saysMatch && shownPlayer == Player.Playing && playing != null) {
+                        match(playing)?.let { (word, words) ->
+                            put("match", word)
+                            put("matchText", words)
+                        }
+                    }
                 }
                 if (switchesDevice && otherRateSwitcher) notices.add("otherRateSwitcher")
                 if (!logHelperRunning) notices.add("logHelperNotRunning")
@@ -599,25 +628,48 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             fields.put("certainty", "Unknown source format")
             return
         }
-        // A lossy stream is known from Music's decoder and from nowhere surer. A rate that only
-        // Music reported comes with no bit depth.
-        val said = when {
-            playing.lossy && report == Report.Verified -> Report.DecoderConfirmed
-            playing.lossy && report == Report.Estimated -> Report.DecoderReported
-            else -> report
-        }
+        val said = said(playing)
+        // A rate that only Music reported comes with no bit depth.
         val bitDepth = if (said == Report.Estimated) null else playing.bitDepth
-        val kilohertz = playing.rateHz / 1000.0
-        val rate = if (kilohertz == Math.rint(kilohertz)) kilohertz.toInt().toString() else kilohertz.toString()
-        val depth = if (playing.atmos) "Dolby Atmos" else if (playing.lossy) "lossy" else bitDepth?.let { "$it-bit" } ?: "—"
         fields.put("lossy", playing.lossy)
         fields.put("dolbyAtmos", playing.atmos)
         fields.put("confirmed", said.confirmed)
-        fields.put("text", (if (said.confirmed) "" else "≈") + "$rate kHz / $depth")
+        fields.put("text", (if (said.confirmed) "" else "≈") + text(playing, bitDepth))
         fields.put("rateHz", playing.rateHz)
         bitDepth?.let { fields.put("bitDepth", it) }
         fields.put("level", said.level)
         fields.put("certainty", said.words)
+    }
+
+    /** How sure RateCue is of a track. A lossy stream is known from Music's decoder and from nowhere surer. */
+    private fun said(playing: Song): Report = when {
+        playing.lossy && report == Report.Verified -> Report.DecoderConfirmed
+        playing.lossy && report == Report.Estimated -> Report.DecoderReported
+        else -> report
+    }
+
+    private fun text(playing: Song, bitDepth: Int?): String =
+        "${rate(playing.rateHz)} / " + (if (playing.atmos) "Dolby Atmos" else if (playing.lossy) "lossy" else bitDepth?.let { "$it-bit" } ?: "—")
+
+    private fun rate(hertz: Int): String {
+        val kilohertz = hertz / 1000.0
+        return (if (kilohertz == Math.rint(kilohertz)) kilohertz.toInt().toString() else kilohertz.toString()) + " kHz"
+    }
+
+    /**
+     * What RateCue says of the device beside the track, its word and its menu's words for it.
+     * Null while the track's format is not confirmed: its menu then says that, and not this.
+     */
+    private fun match(playing: Song): Pair<String, String>? {
+        if (!said(playing).confirmed) return null
+        val isAt = "Device is at ${rate(deviceRateHz)} / $deviceBitDepth-bit"
+        val trackIs = "track is " + text(playing, playing.bitDepth)
+        return when {
+            // Of a lossy stream the rate alone is compared.
+            deviceRateHz == playing.rateHz && (playing.bitDepth ?: deviceBitDepth) == deviceBitDepth -> "matches" to "Device matches the track format"
+            deviceRateHz == playing.rateHz && hasRoom && deviceBitDepth == 24 -> "onPurpose" to "$isAt, with room for Music's changes of level; $trackIs"
+            else -> "differs" to "$isAt; $trackIs"
+        }
     }
 
     companion object {

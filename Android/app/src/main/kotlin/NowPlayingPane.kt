@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import org.ratecue.remote.core.Backdrop
+import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
@@ -115,6 +116,7 @@ class NowPlayingPane(
     private val formatLevel: TextView = findViewById(R.id.format_level)
     private val formatNext: TextView = findViewById(R.id.format_next)
     private val formatDevice: TextView = findViewById(R.id.format_device)
+    private val formatMatch: TextView = findViewById(R.id.format_match)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
     private val light = controller.options.light
@@ -663,6 +665,9 @@ class NowPlayingPane(
      * has it in words. It has a color of its own, which the owner asked for on Dec 26, 2026, so
      * that nobody takes it for Music's volume slider: that is a notice in the warning's color,
      * with a button that puts it back. Nor does it say how sure the format is.
+     *
+     * The device stands behind the tap too, with RateCue's words on whether it has the track's
+     * format. [DeviceWatch] has when they are a notice.
      */
     private fun format(state: RemoteState?) {
         if (state == null) {
@@ -681,6 +686,7 @@ class NowPlayingPane(
             formatLevel.visibility = View.GONE
             formatNext.visibility = View.GONE
             formatDevice.visibility = View.GONE
+            formatMatch.visibility = View.GONE
             formatDetails.visibility = View.VISIBLE
             format.contentDescription = spoken(context.getString(R.string.format_spoken, context.getString(R.string.format_none)), why)
             return
@@ -709,35 +715,46 @@ class NowPlayingPane(
         formatLevel.visibility = if (levelled == null) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
-        val next = state.next?.let(FormatWords::upNext)
-        formatNext.text = next?.let { context.getString(R.string.format_next, it) }
-        formatNext.visibility = if (next == null) View.GONE else View.VISIBLE
-        val device = state.device?.let(FormatWords::device)
-        formatDevice.text = device?.let { context.getString(R.string.format_device, it) }
-        formatDevice.visibility = if (device == null) View.GONE else View.VISIBLE
-        val more = !certainty.isNullOrBlank() || levelled != null || next != null || device != null
+        val next = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
+        formats(formatNext, next)
+        val beside = DeviceWatch.behindTheTap(state, noticed = controller.deviceNotice != null)
+        val device = beside?.format?.let { context.getString(R.string.format_device, it) }
+        formats(formatDevice, device)
+        formats(formatMatch, beside?.match)
+        val more = !certainty.isNullOrBlank() || levelled != null || next != null || beside != null
         formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
 
         // Spoken as RateCue speaks it: the format, then its certainty.
         val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
-        format.contentDescription = spoken(said, certainty, levelled, formatNext.text?.toString(), formatDevice.text?.toString())
+        format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
+    }
+
+    /** A line with a format in it, or none. */
+    private fun formats(line: TextView, words: String?) {
+        line.text = words?.let(FormatWords::unbroken)
+        line.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
     /** The parts as sentences, one after another, for a screen reader. */
     private fun spoken(vararg parts: String?): String =
         parts.filterNotNull().map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ") + "."
 
+    /**
+     * RateCue's word on a device that does not have the track's format, and under it what the
+     * helper notes. The volume alone is something the app can put right, and has a button.
+     */
     private fun notices(state: RemoteState?) {
-        val wanted = state?.notices.orEmpty().mapNotNull { notice -> state?.let { Says.notice(notice, it) }?.let { notice to it } }
-        val words = wanted.map { it.second }
+        val noted = state?.notices.orEmpty().mapNotNull { notice -> state?.let { Says.notice(notice, it) }?.let { it to Says.isAboutVolume(notice) } }
+        val wanted = listOfNotNull(controller.deviceNotice?.let { it to false }) + noted
+        val words = wanted.map { it.first }
         if (words == shownNotices) return
         shownNotices = words
         notices.removeAllViews()
-        for ((notice, text) in wanted) {
+        for ((text, isAboutVolume) in wanted) {
             val row = LayoutInflater.from(context).inflate(R.layout.notice, notices, false) as LinearLayout
             val said = row.findViewById<TextView>(R.id.notice_text)
-            said.text = text
-            if (Says.isAboutVolume(notice)) {
+            said.text = FormatWords.unbroken(text)
+            if (isAboutVolume) {
                 val action = row.findViewById<Button>(R.id.notice_action)
                 action.visibility = View.VISIBLE
                 if (context.largeLetters) {

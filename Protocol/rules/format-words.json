@@ -1,6 +1,6 @@
 {
   "rule": "FormatWords",
-  "about": "A format as RateCue writes it, and a position or a length in minutes and seconds. `timeSaid` is such a time as it is read out: digits with a colon between them are taken for a time of the day.",
+  "about": "A format as RateCue writes it, and a position or a length in minutes and seconds. `unbroken` is a line with formats in it as it is put on the screen: the spaces inside each format are ones that no line is broken at. `timeSaid` is such a time as it is read out: digits with a colon between them are taken for a time of the day.",
   "cases": [
     {"of": "rate", "given": {"hertz": 44100}, "gives": "44.1 kHz"},
     {"of": "rate", "given": {"hertz": 48000}, "gives": "48 kHz"},
@@ -24,6 +24,10 @@
     {"of": "upNext", "given": {"state": {"music": {}, "next": {"stage": "queued"}}}, "gives": null, "why": "With no rate there is nothing to say."},
     {"of": "device", "given": {"state": {"music": {}, "device": {"rateHz": 96000, "bitDepth": 24, "switching": false}}}, "gives": "96 kHz / 24-bit"},
     {"of": "device", "given": {"state": {"music": {}, "device": {"rateHz": 44100}}}, "gives": "44.1 kHz"},
+    {"of": "unbroken", "given": {"words": "Device is at 44.1 kHz / 16-bit; track is 96 kHz / 24-bit"}, "gives": "Device is at 44.1\u00a0kHz\u00a0/\u00a016-bit; track is 96\u00a0kHz\u00a0/\u00a024-bit"},
+    {"of": "unbroken", "given": {"words": "Device is at 48 kHz; track is 44.1 kHz / lossy"}, "gives": "Device is at 48\u00a0kHz; track is 44.1\u00a0kHz\u00a0/\u00a0lossy"},
+    {"of": "unbroken", "given": {"words": "Device is at 44.1 kHz / 16-bit; track is 48 kHz / Dolby Atmos"}, "gives": "Device is at 44.1\u00a0kHz\u00a0/\u00a016-bit; track is 48\u00a0kHz\u00a0/\u00a0Dolby\u00a0Atmos"},
+    {"of": "unbroken", "given": {"words": "Device matches the track format"}, "gives": "Device matches the track format"},
     {"of": "level", "given": {"state": {"music": {"player": "playing", "soundCheckLevel": 58}}}, "gives": "↓58%", "why": "It stands after the format, and the words for it are in says.json."},
     {"of": "level", "given": {"state": {"music": {"player": "playing", "soundCheckLevel": 129}}}, "gives": "↑129%"},
     {"of": "level", "given": {"state": {"music": {"player": "playing", "soundCheckLevel": 99}}}, "gives": "↓99%"},
