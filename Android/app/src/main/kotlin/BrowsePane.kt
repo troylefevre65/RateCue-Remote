@@ -58,7 +58,8 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
     private val list: ListView = findViewById(R.id.list)
     private val strip: LetterStrip = findViewById(R.id.letters)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val adapter = EntryAdapter(context, controller.covers) { ways.offer(it) }
+    private val steady = Steady(list)
+    private val adapter = EntryAdapter(context, controller.covers) { song, place -> if (steady.meant(place, song)) ways.offer(song) }
 
     /** The list this screen shows. It is the same one for as long as the screen lasts. */
     private val part: Controller.Part? = controller.part(depth)
@@ -110,10 +111,15 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         }
         list.setOnItemClickListener { _, _, position, _ ->
             val entry = adapter.getItem(position) ?: return@setOnItemClickListener
+            // It may not be the line that the finger came down on.
+            if (!steady.meant(position, entry)) return@setOnItemClickListener
             if (entry.opens) open(entry) else controller.play(entry)
         }
         // A press held on a song offers the ways to play it, as the mark at its end does. Held on any other line it does what a tap does.
-        list.setOnItemLongClickListener { _, _, position, _ -> adapter.getItem(position)?.let(ways::offer) == true }
+        list.setOnItemLongClickListener { _, _, position, _ ->
+            val entry = adapter.getItem(position)
+            !steady.meant(position, entry) || entry?.let(ways::offer) == true
+        }
         // Where the list or its next page did not come, a tap on what says so asks for it again.
         status.setOnClickListener { part?.let(controller::again) }
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -242,6 +248,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         // Where the list stands now, before its lines are changed under it.
         val first = list.firstVisiblePosition
         val top = (list.getChildAt(0)?.top ?: list.paddingTop) - list.paddingTop
+        val before = adapter.rows
         // An album's songs have their numbers, and their artist only where it is not the album's.
         val ofAlbum = of != null && album && part.list == LibraryList.Songs
         adapter.show(
@@ -250,6 +257,8 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
             ofAlbumBy = if (ofAlbum) of?.artist.orEmpty() else null,
             discs = ofAlbum && lines.mapNotNull { it.discNumber }.distinct().size > 1,
         )
+        // Lines come over the first one as the listener goes up, and others take the place of all of them after a letter.
+        if (before.isNotEmpty() && (part.run != seenRun || part.before != seenBefore)) steady.changed(from = before)
         if (part.run != seenRun) {
             // Other lines than before: the list from its top, or the page at a letter. They are shown from their first.
             seenRun = part.run

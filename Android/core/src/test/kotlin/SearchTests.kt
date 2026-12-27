@@ -219,6 +219,132 @@ class SearchTests {
     }
 
     @Test
+    fun whatAnAnswerLacksIsAskedForOnceMoreByItself() {
+        watch.submitted(songs("take five"))
+        assertFalse(sent.last().byItself)
+        watch.lacks(sent.last(), 12)
+        assertFalse(watch.waiting, "Nobody is told to wait for it.")
+        timer.pass(11_999)
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        assertEquals(listOf("take five", "take five"), texts())
+        assertTrue(sent.last().byItself)
+        assertTrue(watch.counts(sent.last()))
+        // This answer has it all.
+        timer.pass(60_000)
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun theSameSearchIsSentThreeTimesMoreAndThenLeftAsItIs() {
+        watch.submitted(songs("take five"))
+        repeat(10) {
+            watch.lacks(sent.last(), 3)
+            timer.pass(3_000)
+        }
+        assertEquals(4, sent.size)
+        watch.submitted(songs("take five"))
+        timer.pass(60_000)
+        assertEquals(4, sent.size)
+        // Asked for again after another search it is a new one.
+        watch.submitted(songs("time out"))
+        watch.submitted(songs("take five"))
+        assertFalse(sent.last().byItself)
+        watch.lacks(sent.last(), 3)
+        timer.pass(3_000)
+        assertEquals(7, sent.size)
+    }
+
+    @Test
+    fun whatAnAnswerLacksIsAskedForOnlyWhileItsWordsAreInTheField() {
+        watch.submitted(songs("take five"))
+        watch.lacks(sent.last(), 3)
+        // A letter more, and less again before the pause is over: they are the words that were searched for.
+        timer.pass(1_000)
+        watch.typed(songs("take five x"))
+        timer.pass(300)
+        watch.typed(songs("take five"))
+        assertFalse(watch.waiting)
+        timer.pass(1_699)
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        assertEquals(listOf("take five", "take five"), texts())
+        // With other words searched for, the first are left alone.
+        watch.lacks(sent.last(), 3)
+        watch.typed(songs("take six"))
+        timer.pass(60_000)
+        assertEquals(listOf("take five", "take five", "take six"), texts())
+        // An answer to the words before that comes while others are typed.
+        watch.typed(songs("take seven"))
+        watch.lacks(sent.last(), 1)
+        timer.pass(60_000)
+        assertEquals(listOf("take five", "take five", "take six", "take seven"), texts())
+        // And with the field emptied nothing is sent.
+        watch.lacks(sent.last(), 1)
+        watch.typed(songs(""))
+        timer.pass(60_000)
+        assertEquals(4, sent.size)
+    }
+
+    @Test
+    fun whatAnAnswerLacksWaitsForTheListenerWhoHasGoneToAnotherList() {
+        watch.submitted(songs("take five"))
+        watch.lacks(sent.last(), 3)
+        timer.pass(1_000)
+        watch.rest()
+        timer.pass(60_000)
+        assertEquals(1, sent.size)
+        // They are back: it is sent at once, for its time has passed.
+        watch.submitted(songs("take five"))
+        timer.pass(0)
+        assertEquals(2, sent.size)
+        assertTrue(sent.last().byItself)
+        // The next answer comes while they are away, and what is left of its wait still holds.
+        watch.rest()
+        watch.lacks(sent.last(), 10)
+        timer.pass(4_000)
+        watch.submitted(songs("take five"))
+        timer.pass(5_999)
+        assertEquals(2, sent.size)
+        timer.pass(1)
+        assertEquals(3, sent.size)
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun whatAnAnswerToAnEarlierSearchLacksIsNobodysConcern() {
+        watch.submitted(songs("take"))
+        watch.submitted(songs("take five"))
+        watch.lacks(sent[0], 1)
+        timer.pass(60_000)
+        assertEquals(2, sent.size)
+        // A wait of nothing is a second, and an absurd one a minute.
+        watch.lacks(sent[1], 0)
+        timer.pass(999)
+        assertEquals(2, sent.size)
+        timer.pass(1)
+        assertEquals(3, sent.size)
+        watch.lacks(sent[2], 86_400)
+        timer.pass(SearchWatch.LONGEST_WAIT * 1_000L)
+        assertEquals(4, sent.size)
+    }
+
+    @Test
+    fun toldToWaitWhileTheListenerIsElsewhereItIsSentWhenTheyAreBack() {
+        watch.submitted(songs("take five"))
+        watch.rest()
+        watch.limited(sent.last(), 12)
+        assertFalse(watch.waiting)
+        timer.pass(5_000)
+        watch.submitted(songs("take five"))
+        timer.pass(6_999)
+        assertEquals(1, sent.size)
+        timer.pass(1)
+        assertEquals(2, sent.size)
+        assertFalse(sent.last().byItself, "Its answer is waited for as that of any search.")
+    }
+
+    @Test
     fun whatIsSaidOfASearch() {
         assertEquals("No songs were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Songs, originals = true))
         assertEquals("No albums were found in Apple Music for \"zzz\".", Says.nothingFound("zzz", SearchScope.Catalog, SearchKind.Albums, originals = true))

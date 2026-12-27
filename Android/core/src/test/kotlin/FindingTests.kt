@@ -26,7 +26,7 @@ class FindingTests {
 
     private fun send(asking: SearchWatch.Asking) {
         asked.add(asking)
-        of(asking).sent()
+        of(asking).sent(asking)
     }
 
     private fun of(asking: SearchWatch.Asking) = if (asking.query.scope == SearchScope.Library) library else catalog
@@ -144,7 +144,7 @@ class FindingTests {
     @Test
     fun aSearchToldToWaitIsNotSentWhileItsListIsNotInFront() {
         submitted("made")
-        catalog.limited(asked.removeAt(asked.lastIndex), 12, "Too many searches.", inFront = true)
+        catalog.limited(asked.removeAt(asked.lastIndex), 12, "Too many searches.")
         assertEquals("Too many searches.", catalog.said)
         go(library)
         assertEquals(listOf("made"), sentFor(library), "The limit is Apple's, and not the library's.")
@@ -159,7 +159,7 @@ class FindingTests {
         assertEquals(listOf("made"), sentFor(catalog))
         // It is told so while the library is in front.
         go(library)
-        catalog.limited(asked.last { of(it) === catalog }, 12, "Too many searches.", inFront = false)
+        catalog.limited(asked.last { of(it) === catalog }, 12, "Too many searches.")
         asked.clear()
         timer.pass(12_000)
         assertEquals(emptyList(), sentFor(catalog))
@@ -180,6 +180,107 @@ class FindingTests {
         assertEquals(listOf("made"), sentFor(library))
         assertNull(library.said)
         assertFalse(library.failed)
+    }
+
+    /** The helper answers the search last sent for Apple Music without the explicit songs, which it may have in three seconds. */
+    private fun answerWithout(vararg titles: String, words: String? = null) {
+        val asking = asked.removeAt(asked.lastIndex)
+        catalog.found(asking, titles.map(::song), words = words)
+        catalog.lacks(asking, 3)
+    }
+
+    @Test
+    fun whatASearchLacksComesByItselfAndNothingIsSaidOfIt() {
+        submitted("made")
+        answerWithout("Made Clean")
+        timer.pass(3_000)
+        assertEquals(listOf("made"), sentFor(catalog))
+        assertFalse(catalog.searching, "It is no search that the listener waits for.")
+        assertNull(catalog.said)
+        assertEquals(listOf("Made Clean"), titles())
+        assertTrue(answer(catalog, "Made Up", "Made Clean"))
+        assertEquals(listOf("Made Up", "Made Clean"), titles())
+        assertEquals("made", catalog.query?.text)
+        timer.pass(60_000)
+        assertEquals(emptyList(), sentFor(catalog))
+    }
+
+    @Test
+    fun whereNothingWasFoundThatIsSaidUntilMoreHasCome() {
+        submitted("made")
+        answerWithout(words = "No songs were found.")
+        timer.pass(3_000)
+        assertEquals("No songs were found.", catalog.said)
+        assertFalse(catalog.searching)
+        answer(catalog, "Made Up")
+        assertNull(catalog.said)
+        assertEquals(listOf("Made Up"), titles())
+        // The helper looked for all there is, and there is nothing: that is said in other words.
+        submitted("nothing")
+        answerWithout(words = "No songs were found. Explicit songs are left out.")
+        timer.pass(3_000)
+        catalog.found(asked.removeAt(asked.lastIndex), emptyList(), words = "No songs were found.")
+        assertEquals("No songs were found.", catalog.said)
+    }
+
+    @Test
+    fun whereASearchSentByItselfComesToNothingWhatWasFoundStaysAsItIs() {
+        submitted("made")
+        answerWithout("Made Clean")
+        timer.pass(3_000)
+        // The connection is gone. Some seconds later it is sent again.
+        catalog.failed(asked.removeAt(asked.lastIndex), "The helper did not answer.")
+        assertEquals(listOf("Made Clean"), titles())
+        assertNull(catalog.said)
+        assertFalse(catalog.failed)
+        assertFalse(catalog.searching)
+        timer.pass(SearchWatch.USUAL_WAIT * 1_000L)
+        // Then the helper says to wait.
+        catalog.limited(asked.removeAt(asked.lastIndex), 12, "Too many searches.")
+        assertEquals(listOf("Made Clean"), titles())
+        assertNull(catalog.said)
+        assertFalse(catalog.searching)
+        timer.pass(11_999)
+        assertEquals(emptyList(), sentFor(catalog))
+        timer.pass(1)
+        // And then it finds nothing at all, which cannot be so.
+        catalog.found(asked.removeAt(asked.lastIndex), emptyList(), words = "No songs were found.")
+        assertEquals(listOf("Made Clean"), titles())
+        assertNull(catalog.said)
+    }
+
+    @Test
+    fun whatASearchLacksIsAskedForWhenItsListIsInFrontAgain() {
+        submitted("made")
+        answerWithout("Made Clean")
+        go(library)
+        answer(library)
+        timer.pass(60_000)
+        assertEquals(emptyList(), sentFor(catalog))
+        go(catalog)
+        assertEquals(listOf("Made Clean"), titles())
+        timer.pass(0)
+        assertEquals(listOf("made"), sentFor(catalog))
+        // The connection is lost while the playlists are in front. It waits for the listener once more.
+        go(catalog, playlists = true)
+        catalog.failed(asked.removeAt(asked.lastIndex), "The helper did not answer.")
+        timer.pass(60_000)
+        assertEquals(emptyList(), sentFor(catalog))
+        go(catalog)
+        timer.pass(0)
+        assertEquals(listOf("made"), sentFor(catalog))
+        answer(catalog, "Made Up", "Made Clean")
+        assertEquals(listOf("Made Up", "Made Clean"), titles())
+        // Songs were wanted, and now albums are.
+        kind = SearchKind.Albums
+        submitted("made")
+        answerWithout("Made of Songs")
+        kind = SearchKind.Songs
+        submitted("made")
+        assertNull(titles())
+        answer(catalog, "Made Up", "Made Clean")
+        timer.pass(60_000)
+        assertEquals(emptyList(), sentFor(catalog))
     }
 
     @Test

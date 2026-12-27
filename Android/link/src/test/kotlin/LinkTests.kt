@@ -7,6 +7,7 @@ import org.ratecue.remote.core.Edition
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.EntryKind
 import org.ratecue.remote.core.Errors
+import org.ratecue.remote.core.Finding
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.HomeKind
 import org.ratecue.remote.core.HomeListing
@@ -33,6 +34,7 @@ import org.ratecue.remote.core.Request
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
+import org.ratecue.remote.core.SearchWatch
 import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.StarWatch
@@ -533,16 +535,42 @@ class LinkTests {
             assertEquals(setOf(album.edition, null), listing.tracks.map { it.edition }.toSet())
         }
 
-        // Where it could not look for them just then, it does not say so of the search. What is clean is still marked.
+        // Where it could not look for them just then, it does not say so of the search, and says when to ask again. What is clean is still marked.
         helper.findsOriginals = false
         assertEquals(listOf(Edition.Clean), remote.search("say it plain").map { it.edition })
-        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+        assertEquals(listOf(emptyList<Entry>(), false, 3), songs("rude awakening").let { listOf(it.results, it.originals, it.retryAfter) })
+        // Artists are found with them or without.
+        val artists = assertIs<Outcome.Done>(remote.ask(Request.Search("tin lanterns", SearchScope.Catalog, SearchKind.Artists, 25))).reply
+        assertEquals(false to null, artists.originals to artists.retryAfter)
 
         // A helper up to 0.3.13 does not look for them, and says of nothing which edition it is.
         helper.answerAs(StandInHelper.Built.Opens)
         assertEquals(listOf("Say It Plain" to null), remote.search("say it plain").map { it.title to it.edition })
-        assertEquals(emptyList<Entry>() to false, songs("rude awakening").let { it.results to it.originals })
+        assertEquals(listOf(emptyList<Entry>(), false, null), songs("rude awakening").let { listOf(it.results, it.originals, it.retryAfter) })
         assertEquals(listOf<Edition?>(null, null, null), listed().map { it.edition })
+    }
+
+    /** The artists' lists may be late. The app sends the same search once more by itself, at the time the answer gives. */
+    @Test
+    fun aSearchThatLackedTheOriginalsHasThemTheNextTime() {
+        val helper = helper()
+        val remote = connected(helper)
+        val shown = java.util.concurrent.LinkedBlockingQueue<Pair<Boolean, List<Edition?>>>()
+        lateinit var finding: Finding
+        finding = Finding(remote.timer) { asking ->
+            remote.request(Request.Search(asking.query.text, asking.query.scope, asking.query.kind, 25)) { outcome ->
+                val reply = (outcome as? Outcome.Done)?.reply
+                finding.found(asking, reply?.results.orEmpty())
+                reply?.retryAfter?.let { finding.lacks(asking, it) }
+                shown.put(asking.byItself to finding.lines.orEmpty().map { it.edition })
+            }
+        }
+
+        helper.originalsLate(1)
+        remote.timer.run { finding.look(SearchWatch.Query("say it plain", SearchScope.Catalog, SearchKind.Songs), submitted = true) }
+        assertEquals(false to listOf<Edition?>(Edition.Clean), shown.poll(10, TimeUnit.SECONDS))
+        assertEquals(true to listOf<Edition?>(Edition.Explicit, Edition.Clean), shown.poll(10, TimeUnit.SECONDS))
+        assertNull(shown.poll(1_500, TimeUnit.MILLISECONDS), "There is nothing more to ask for.")
     }
 
     @Test

@@ -63,7 +63,8 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val adapter = EntryAdapter(context, controller.covers) { offer(it) }
+    private val steady = Steady(list)
+    private val adapter = EntryAdapter(context, controller.covers) { song, place -> if (steady.meant(place, song)) offer(song) }
     private val lists = ListsAdapter(context)
     private val home = HomeAdapter(context)
 
@@ -77,8 +78,8 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
      */
     private var inList: Any? = null
 
-    /** What the lines on show were searched for with, once how many there are has been read out. What was there as the screen was made is not. */
-    private var counted: SearchWatch.Query? = controller.foundFor.takeUnless { controller.searching }
+    /** What the lines on show were searched for with and whether there are any, once how many there are has been read out. What was there as the screen was made is not. */
+    private var counted: Pair<SearchWatch.Query, Boolean>? = controller.foundFor.takeUnless { controller.searching }?.let { it to anyFound }
 
     /** True once a list, a playlist or an album was opened, until this screen is in front again. A second tap in that moment opens nothing. */
     private var opening = false
@@ -145,6 +146,8 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         }
         list.setOnItemClickListener { _, _, position, _ ->
             when {
+                // It is not the line that the finger came down on.
+                !steady.meant(position, lines().getOrNull(position)) -> Unit
                 list.adapter === lists -> browse(lists.getItem(position))
                 list.adapter === home -> started(home.getItem(position))
                 else -> adapter.getItem(position)?.let(::chosen)
@@ -152,7 +155,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         }
         // A press held on a song offers the ways to play it, as the mark at its end does.
         list.setOnItemLongClickListener { _, _, position, _ ->
-            list.adapter === adapter && adapter.getItem(position)?.let(::offer) == true
+            !steady.meant(position, lines().getOrNull(position)) || (list.adapter === adapter && adapter.getItem(position)?.let(::offer) == true)
         }
         // Where a list did not come, a tap on what says so asks for it again.
         status.setOnClickListener { controller.again() }
@@ -176,7 +179,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     }
 
     override fun hidden() {
-        controller.choosingHidden()
+        controller.libraryHidden()
         question.hidden()
         keepTheSpot()
     }
@@ -367,37 +370,42 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         status.asksAgain(failed)
         val now: Any? = if (listing || start || !searched) place else controller.foundFor
         val another = now != inList
-        if (another) keepTheSpot()
-        val others = controller.foundArtists.orEmpty().size + controller.foundAlbums.orEmpty().size
-        if (place == Controller.Place.Library && !listing && others > 0) {
-            // What the library has for the words, in three groups. The short ones come first, so that none is under a long list of songs.
-            // Songs alone need no heading: a helper built before Dec 24, 2026 finds nothing else.
-            adapter.show(
-                listOf(
-                    context.getString(R.string.list_artists) to controller.foundArtists.orEmpty(),
-                    context.getString(R.string.list_albums) to controller.foundAlbums.orEmpty(),
-                    context.getString(R.string.list_songs) to entries,
-                ),
-                controller.state?.track,
-            )
-        } else {
-            adapter.show(entries, controller.state?.track)
-        }
-        // A Home that is not turned on at the Mac is no fault, nor is one that Apple Music did not give. It is said at the page's end, and a tap there asks whether there is a Home now.
-        home.show(
-            if (start) {
-                StartPage.rows(
-                    picks,
-                    controller.playlists.orEmpty(),
-                    context.getString(R.string.place_playlists),
-                    controller.homeWhy.takeIf { !failed },
-                    asks = controller.homeNotAllowed || controller.homeUnavailable || picks?.note != null,
+        val show = {
+            val others = controller.foundArtists.orEmpty().size + controller.foundAlbums.orEmpty().size
+            if (place == Controller.Place.Library && !listing && others > 0) {
+                // What the library has for the words, in three groups. The short ones come first, so that none is under a long list of songs.
+                // Songs alone need no heading: a helper built before Dec 24, 2026 finds nothing else.
+                adapter.show(
+                    listOf(
+                        context.getString(R.string.list_artists) to controller.foundArtists.orEmpty(),
+                        context.getString(R.string.list_albums) to controller.foundAlbums.orEmpty(),
+                        context.getString(R.string.list_songs) to entries,
+                    ),
+                    controller.state?.track,
                 )
             } else {
-                emptyList()
-            },
-        )
+                adapter.show(entries, controller.state?.track)
+            }
+            // A Home that is not turned on at the Mac is no fault, nor is one that Apple Music did not give. It is said at the page's end, and a tap there asks whether there is a Home now.
+            home.show(
+                if (start) {
+                    StartPage.rows(
+                        picks,
+                        controller.playlists.orEmpty(),
+                        context.getString(R.string.place_playlists),
+                        controller.homeWhy.takeIf { !failed },
+                        asks = controller.homeNotAllowed || controller.homeUnavailable || picks?.note != null,
+                    )
+                } else {
+                    emptyList()
+                },
+            )
+        }
         if (another) {
+            keepTheSpot()
+            // What was found for the words as they are now takes the place of what was found for fewer of them. It comes when it comes, and maybe under a finger.
+            if (typedOn(from = inList, to = now)) steady.changed(from = lines())
+            show()
             inList = now
             // A list whose size changes as other lines come into it, as when a row over it comes or goes, stays where
             // the lines before were. Given its lines anew it does not know of those.
@@ -408,17 +416,39 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             }
             // Another list is where it was left, and one that is new begins at its top.
             if (now != null) list.goTo(controller.spots.of(now))
+        } else {
+            // The same list may have more by itself: the explicit songs that a search had not come to look for, or Home over the playlists.
+            steady.through(::lines, show)
         }
         count(controller.foundFor.takeIf { searched && !listing && !start && !controller.searching && controller.found != null })
         bar.show(controller, news = settled)
     }
 
-    /** Has it read out how much a search found, once, as it comes. On the screen that is seen. That nothing was found is said in the line over the list. */
+    /** What is in the list, line by line. */
+    private fun lines(): List<Any> = when {
+        list.adapter === adapter -> adapter.rows
+        list.adapter === home -> home.rows
+        else -> emptyList()
+    }
+
+    /** True for what a search found where the listener has only typed on since the one before it. What they chose another list or another kind for is what they expect there. */
+    private fun typedOn(from: Any?, to: Any?): Boolean =
+        from is SearchWatch.Query && to is SearchWatch.Query && from.scope == to.scope && from.kind == to.kind
+
+    private val anyFound: Boolean
+        get() = listOf(controller.found, controller.foundArtists, controller.foundAlbums).any { !it.isNullOrEmpty() }
+
+    /**
+     * Has it read out how much a search found, once, as it comes. On the screen that is seen. That
+     * nothing was found is said in the line over the list. What the same search has some seconds
+     * later is read out where it had nothing before.
+     */
     private fun count(found: SearchWatch.Query?) {
-        if (found != null && found != counted && settled) {
-            list.tell(Says.searchFound(found, controller.found.orEmpty().size, controller.foundArtists.orEmpty().size, controller.foundAlbums.orEmpty().size))
+        val now = found?.let { it to anyFound }
+        if (now != null && now != counted && settled) {
+            list.tell(Says.searchFound(now.first, controller.found.orEmpty().size, controller.foundArtists.orEmpty().size, controller.foundAlbums.orEmpty().size))
         }
-        counted = found
+        counted = now
     }
 
     private fun hideKeyboard() {
