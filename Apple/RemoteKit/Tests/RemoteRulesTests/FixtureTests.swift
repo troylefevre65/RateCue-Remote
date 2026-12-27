@@ -168,6 +168,27 @@ import Testing
         #expect(try Fixtures.reply("searchSongs", in: replies).artist == nil)
     }
 
+    @Test func whichOfTwoEditionsALineIsAndWhetherTheOriginalsWereLookedForIsRead() throws {
+        let replies = try Fixtures.read("replies.json")
+        let both = try Fixtures.reply("searchSongsOfBothEditions", in: replies)
+        #expect(both.originals && both.retryAfter == nil)
+        #expect(both.results?.map(\.edition) == [.explicit, .clean, nil])
+        #expect(both.results?.map(Says.under) == [
+            "The Tin Lanterns - Plain Spoken", "Clean version - The Tin Lanterns - Plain Spoken", "The Dave Brubeck Quartet - Time Out"
+        ].map { $0.replacingOccurrences(of: " - ", with: " \u{2014} ") })
+
+        // The helper had no time to look for them, and says when the same search has them.
+        let before = try Fixtures.reply("searchSongsBeforeTheOriginals", in: replies)
+        #expect(!before.originals && before.retryAfter == 12)
+        #expect(before.error == nil)
+        #expect(before.results?.map(\.edition) == [.clean])
+
+        let clean = try #require(try Fixtures.reply("albumOfTheCleanEdition", in: replies).album)
+        #expect(clean.edition == .clean)
+        #expect(clean.tracks.map(\.edition) == [.clean])
+        #expect(try Fixtures.reply("album", in: replies).album?.edition == nil)
+    }
+
     @Test func theLibrarysListsAreRead() throws {
         let replies = try Fixtures.read("replies.json")
         for (name, list) in [("libraryArtists", LibraryList.artists), ("libraryAlbumsOfAnArtist", .albums), ("libraryGenres", .genres), ("librarySongsOfAnAlbum", .songs)] {

@@ -271,7 +271,7 @@ private struct WhatCame: ViewModifier {
             .saysAloud(controller.said)
             .onChange(of: controller.progress.map { "\($0.title): \($0.words)" }) { Aloud.settle($0, of: .choice) }
             .saysAloud(controller.finding.said)
-            .onChange(of: controller.finding.query) { if $0 != nil { Aloud.say(controller.foundSaid) } }
+            .onChange(of: controller.finding.brought) { if $0 != nil { Aloud.say(controller.foundSaid) } }
             .onChange(of: controller.playingSaid) { _ in
                 Aloud.say(news.plays(controller.state, sinceClosed: controller.sinceClosed, chosen: controller.progress?.title))
             }

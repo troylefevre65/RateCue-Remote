@@ -121,9 +121,19 @@ public final class Controller: ObservableObject, SessionListener {
     lazy var pictures = PictureWatch(clock: clock) { [weak self] asking in self?.askForPicture(asking) }
     /// Apple Music and the library are each searched by a watch of their own. So what was found in the one, or is on its way, is
     /// still there after a look at the other.
-    private lazy var catalogSearches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
-    private lazy var librarySearches = SearchWatch(clock: clock) { [weak self] asking in self?.search(asking) }
+    private lazy var catalogSearches = SearchWatch(clock: clock, inSight: { [weak self] in self?.sees(.appleMusic) == true }) {
+        [weak self] asking in self?.search(asking)
+    }
+    private lazy var librarySearches = SearchWatch(clock: clock, inSight: { [weak self] in self?.sees(.library) == true }) {
+        [weak self] asking in self?.search(asking)
+    }
     func searches(_ scope: SearchScope) -> SearchWatch { scope == .library ? librarySearches : catalogSearches }
+    /// True while the list of what Apple Music was searched for takes lines that a search brings by itself, as its screen says.
+    var takesLines = true
+    /// What such a search brought and the list has not taken yet.
+    var late: Finding?
+    /// How often lines came by themselves. A tap just after they did was meant for what stood there before.
+    public internal(set) var linesCame = 0
     lazy var homes = HomeWatch(clock: clock) { [weak self] asking in self?.askForHome(asking) }
     lazy var plays = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
     /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take

@@ -317,6 +317,10 @@ public struct Reply: Equatable, Sendable {
     /// search in which it could not.
     public var originals: Bool { fields.flag("originals") == true }
 
+    /// Beside what a search found: after how many seconds the same search has what is missing from this answer, which is the
+    /// explicit ones. Nil where nothing is missing, and from an older helper.
+    public var retryAfter: Int? { fields.whole("retryAfter") }
+
     /// The listener's own playlists, in the reply to `playlists`.
     public var playlists: [Entry]? { Entry.list(fields, "playlists") }
 

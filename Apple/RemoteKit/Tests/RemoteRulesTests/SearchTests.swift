@@ -3,14 +3,17 @@ import Testing
 @testable import RemoteRules
 
 @Suite struct SearchTests {
-    private final class Sent { var askings: [SearchWatch.Asking] = [] }
+    private final class Sent {
+        var askings: [SearchWatch.Asking] = []
+        var inSight = true
+    }
 
     private let clock = HandClock()
     private let box = Sent()
     private let watch: SearchWatch
     private var sent: [SearchWatch.Asking] { box.askings }
 
-    init() { watch = SearchWatch(clock: clock) { [box] in box.askings.append($0) } }
+    init() { watch = SearchWatch(clock: clock, inSight: { [box] in box.inSight }) { [box] in box.askings.append($0) } }
 
     private func songs(_ text: String) -> SearchWatch.Query { SearchWatch.Query(text, .catalog, .songs) }
 
@@ -127,6 +130,108 @@ import Testing
         watch.limited(sent.last!, seconds: 86_400)
         clock.pass(SearchWatch.longestWait * 1_000)
         #expect(sent.count == 3)
+    }
+
+    // MARK: What an answer did not have yet
+
+    @Test func aSearchWithMoreToComeIsSentAgainByItselfAndIsNotSaidToWait() {
+        watch.submitted(songs("take five"))
+        #expect(!sent[0].again)
+        watch.unfinished(sent[0], seconds: 3)
+        #expect(!watch.waiting, "Nobody is told of it.")
+        clock.pass(2_999)
+        #expect(sent.count == 1)
+        clock.pass(1)
+        #expect(texts == ["take five", "take five"])
+        #expect(sent[1].again)
+        #expect(watch.counts(sent[1]))
+        // With all of it there, nothing more is sent.
+        clock.pass(120_000)
+        #expect(sent.count == 2)
+    }
+
+    @Test func aSearchIsSentAgainByItselfThreeTimesAtTheMost() {
+        watch.submitted(songs("take five"))
+        for number in 0..<10 where number < sent.count {
+            watch.unfinished(sent[number], seconds: 3)
+            clock.pass(3_000)
+        }
+        #expect(sent.map(\.again) == [false, true, true, true])
+        // Asked for anew by the listener, after another search, it begins from the start.
+        watch.submitted(songs("time out"))
+        watch.submitted(songs("take five"))
+        #expect(sent.last?.again == false)
+        watch.unfinished(sent.last!, seconds: 3)
+        clock.pass(3_000)
+        #expect(sent.count == 7)
+        #expect(sent.last?.again == true)
+    }
+
+    @Test func whileOtherWordsAreInTheFieldNothingIsSentAgainAndOnceTheyAreGoneItIs() {
+        watch.submitted(songs("take"))
+        watch.unfinished(sent[0], seconds: 1)
+        clock.pass(900)
+        watch.typed(songs("take f"))
+        clock.pass(200)
+        #expect(sent.count == 1, "It is time to, and other words are being typed.")
+        watch.typed(songs("take"))
+        #expect(texts == ["take", "take"])
+        #expect(sent[1].again)
+        // Other words that are sent take its place, and nothing is owed to the ones before.
+        watch.unfinished(sent[1], seconds: 1)
+        watch.submitted(songs("take five"))
+        clock.pass(120_000)
+        #expect(texts == ["take", "take", "take five"])
+    }
+
+    @Test func aSearchWhoseListIsOutOfSightIsSentAgainWhenTheListIsBack() {
+        watch.submitted(songs("take five"))
+        watch.unfinished(sent[0], seconds: 5)
+        box.inSight = false
+        watch.rest()
+        clock.pass(60_000)
+        #expect(sent.count == 1)
+        box.inSight = true
+        // The list is back with the same words in the field.
+        watch.submitted(songs("take five"))
+        #expect(sent.count == 2)
+        #expect(sent[1].again)
+
+        // Back before it is time to, it waits for the rest of the time.
+        watch.unfinished(sent[1], seconds: 5)
+        box.inSight = false
+        clock.pass(2_000)
+        box.inSight = true
+        watch.back()
+        clock.pass(2_999)
+        #expect(sent.count == 2)
+        clock.pass(1)
+        #expect(sent.count == 3)
+    }
+
+    @Test func whatIsSentAgainIsForTheAnswerThatCountsAndEndsWithTheWords() {
+        watch.submitted(songs("take"))
+        watch.submitted(songs("take five"))
+        watch.unfinished(sent[0], seconds: 1)
+        clock.pass(60_000)
+        #expect(sent.count == 2, "The answer was to an earlier search.")
+        watch.unfinished(sent[1], seconds: 1)
+        watch.typed(songs(""))
+        clock.pass(60_000)
+        watch.back()
+        #expect(sent.count == 2, "The field was emptied.")
+    }
+
+    @Test func aWaitForWhatIsMissingIsNeitherNoneNorAbsurd() {
+        for (said, waits) in [(0, 1), (12, 12), (86_400, SearchWatch.longestWait), (nil, SearchWatch.usualWait)] as [(Int?, Int)] {
+            watch.submitted(songs("take \(waits)"))
+            let before = sent.count
+            watch.unfinished(sent.last!, seconds: said)
+            clock.pass(waits * 1_000 - 1)
+            #expect(sent.count == before, "\(waits)")
+            clock.pass(1)
+            #expect(sent.count == before + 1, "\(waits)")
+        }
     }
 
     @Test func aSearchThatFailedIsSentAgainWhenAskedForAgain() {

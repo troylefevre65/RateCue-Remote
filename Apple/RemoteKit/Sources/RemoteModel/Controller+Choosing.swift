@@ -35,6 +35,9 @@ public struct Finding {
     var underWay = false
     /// What the lines were searched for.
     public internal(set) var query: SearchWatch.Query?
+    /// The same, and nil where nothing was found. It changes when a search has brought something: another one, or the same one
+    /// once more where it had brought nothing.
+    public var brought: SearchWatch.Query? { [lines, albums, artists].allSatisfy { $0?.isEmpty ?? true } ? nil : query }
 
     /// Nothing is found, and nothing is said.
     public init() {}
@@ -92,6 +95,9 @@ extension Controller {
     }
 
     func lookAtTheShelf() { if shelf == .playlists { wantPlaylists() } else { look(submitted: true) } }
+
+    /// True while this list itself is in sight, and nothing that was opened from it, with a helper there to be asked.
+    func sees(_ shelf: Shelf) -> Bool { shelvesOnShow > 0 && !covered && shelf == self.shelf && link.isConnected }
 
     /// A screen of an album has come on show. Tracks that never came are asked for again.
     public func shown(_ album: OpenAlbum) {
@@ -206,11 +212,16 @@ extension Controller {
     ///
     /// One request gives one kind. The library is searched for songs, for albums and for artists, by three
     /// requests, and what the three found is shown together when the last has been answered.
+    ///
+    /// Of a search that is sent again by itself nothing is shown until it is answered.
     func search(_ asking: SearchWatch.Asking) {
         let query = asking.query
-        change(query.scope) {
-            $0.underWay = true
-            $0.says(nil)
+        if !asking.again {
+            if query.scope == .catalog { late = nil }
+            change(query.scope) {
+                $0.underWay = true
+                $0.says(nil)
+            }
         }
         if query.scope == .library {
             var answers: [SearchKind: Outcome] = [:]
@@ -223,7 +234,7 @@ extension Controller {
         } else {
             session.request(.search(query.text, query.scope, query.kind, limit: Self.mostResults)) { [weak self] in self?.searched(asking, $0) }
         }
-        tell()
+        if !asking.again { tell() }
     }
 
     /// A search has been answered. A refusal of the library's albums or artists is no more than a group that is
@@ -233,6 +244,13 @@ extension Controller {
         let watch = searches(query.scope)
         guard watch.counts(asking) else { return }
         func results(_ outcome: Outcome?) -> [Entry]? { if case let .done(reply)? = outcome { reply.results } else { nil } }
+        // Sent again by itself, a search that brings nothing changes nothing: what it found before stays on show. The handset may
+        // have been locked just then, so it is sent once more, as after an answer that did not have everything.
+        if asking.again, results(outcome) == nil {
+            var wait: Int?
+            if case let .refused(error) = outcome { wait = error.retryAfter }
+            return watch.unfinished(asking, seconds: wait)
+        }
         var now = Finding()
         now.albums = results(albums)
         now.artists = results(artists)
@@ -271,8 +289,30 @@ extension Controller {
             watch.failed(asking)
             now.says(Says.unanswered(connected: connected), failed: true)
         }
+        if case let .done(reply) = outcome, now.query != nil, let wait = reply.retryAfter { watch.unfinished(asking, seconds: wait) }
+        if asking.again { return came(now) }
         findings[query.scope] = now
         tell()
+    }
+
+    /// A search of Apple Music that was sent again by itself has brought this. The list takes it when it is at its top, where the new
+    /// lines come in. Whoever reads further down has nothing change under the eyes or the finger, and finds them on the way back up.
+    /// Where nothing had been found nothing can move, and what came is shown wherever the list is.
+    private func came(_ now: Finding) {
+        guard takesLines || finding(in: .catalog).brought == nil else { return late = now }
+        late = nil
+        // By then something else may have been searched for.
+        guard now.query == finding(in: .catalog).query else { return }
+        if now.lines != finding(in: .catalog).lines { linesCame += 1 }
+        findings[.catalog] = now
+        tell()
+    }
+
+    /// The list of what Apple Music was searched for is at its top, or it is not. On a television it is not, for this, while one of
+    /// its lines has the focus: the line would take the focus along to wherever it goes.
+    public func foundTakesLines(_ takes: Bool) {
+        takesLines = takes
+        if takes, let late { came(late) }
     }
 
     /// The helper behind a new connection may be another build, which has what the last had not.
@@ -612,6 +652,8 @@ extension Controller {
             if playlists == nil || playlistsFailed { wantPlaylists() }
         } else if finding.lines == nil, !searching {
             look(submitted: true)
+        } else {
+            searches(scope).back()
         }
         for album in albums where album.listing == nil { list(album) }
         for list in lists where list.onShow > 0 && (list.total == nil || list.failed) { again(list, unasked: true) }

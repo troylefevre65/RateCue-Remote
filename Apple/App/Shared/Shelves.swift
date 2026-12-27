@@ -22,11 +22,13 @@ struct AppleMusicShelf: View {
                 start(shown)
             }
             .liesUnder(!shown.nothingSought) {
-                List {
-                    head(shown)
-                    found(shown)
+                TakesLines { mark in
+                    List {
+                        head(shown, mark)
+                        found(shown)
+                    }
+                    .beginsAtItsTop(shown.found.query, Top.ofTheList)
                 }
-                .beginsAtItsTop(shown.found.query, Top.ofTheList)
             }
             #endif
         }
@@ -37,7 +39,7 @@ struct AppleMusicShelf: View {
         .shelf()
     }
 
-    private func head(_ shown: Shelved) -> some View {
+    private func head(_ shown: Shelved, _ mark: some View = EmptyView()) -> some View {
         Section {
             Picker("Search for", selection: Binding { controller.kind } set: { controller.choose($0) }) {
                 Text("Songs").tag(SearchKind.songs)
@@ -46,6 +48,7 @@ struct AppleMusicShelf: View {
             }
             .pickerStyle(.segmented)
             .id(Top.ofTheList)
+            .background(mark)
             ShelfWords(said: shown.said)
         }
         .besideTheLines()
@@ -56,7 +59,102 @@ struct AppleMusicShelf: View {
     @ViewBuilder private func found(_ shown: Shelved) -> some View {
         if let found = shown.found.lines, !found.isEmpty {
             let covers = found.contains { $0.artwork != nil }
-            ForEach(Array(found.enumerated()), id: \.offset) { _, entry in EntryRow(entry: entry, covers: covers, catalog: true) }.lines()
+            #if os(tvOS)
+            TakesLines { line in
+                ForEach(FoundLineOfTheCatalog.all(found)) { EntryRow(entry: $0.entry, covers: covers, catalog: true).focused(line, equals: $0.id) }.lines()
+            }
+            #else
+            ForEach(FoundLineOfTheCatalog.all(found)) { EntryRow(entry: $0.entry, covers: covers, catalog: true) }.lines()
+            #endif
+        }
+    }
+}
+
+#if os(tvOS)
+/// The lines of what Apple Music was searched for. The controller is told while one of them has the focus, and brings no other
+/// lines then.
+private struct TakesLines<Lines: View>: View {
+    @ViewBuilder let lines: (FocusState<FoundLineOfTheCatalog.ID?>.Binding) -> Lines
+    @FocusState private var line: FoundLineOfTheCatalog.ID?
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        lines($line)
+            .onChange(of: line) { controller.foundTakesLines($0 == nil) }
+            // Lines that went away with the focus on one of them did not say that they lost it.
+            .onAppear { controller.foundTakesLines(line == nil) }
+    }
+}
+#else
+/// The list of what Apple Music was searched for. The controller is told whether it is at its top, by the mark that lies behind its
+/// first row, and brings lines by itself only then. A tap just after they came was meant for what stood there before, and does nothing.
+private struct TakesLines<Lines: View>: View {
+    @ViewBuilder let list: (TopMark) -> Lines
+    @EnvironmentObject private var controller: Controller
+    /// Where the list's room begins, under the bar with the search field.
+    @State private var top: CGFloat = 0
+    @State private var settles = false
+
+    var body: some View {
+        list(TopMark(top: top))
+            .background(GeometryReader { room in
+                // The list draws under the bar as well. Its own room begins below it.
+                let top = room.frame(in: .global).minY
+                Color.clear.onAppear { self.top = top }.onChange(of: top) { self.top = $0 }
+            })
+            .allowsHitTesting(!settles)
+            .onChange(of: controller.linesCame) { came in
+                settles = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if came == controller.linesCame { settles = false } }
+            }
+    }
+}
+
+/// Tells whether the row it lies behind is in sight, under the bar, and rests there. Lines that come while the list springs back from
+/// a pull would have it stop where it is just then.
+private struct TopMark: View {
+    let top: CGFloat
+    @EnvironmentObject private var controller: Controller
+    @State private var rest = Rest()
+
+    var body: some View {
+        GeometryReader { row in
+            let place = row.frame(in: .global).minY - top
+            Color.clear.onAppear { isAt(place) }.onChange(of: place) { isAt($0) }.onDisappear { isAt(nil) }
+        }
+    }
+
+    private func isAt(_ place: CGFloat?) {
+        controller.foundTakesLines(false)
+        rest.pending?.cancel()
+        rest.pending = nil
+        guard let place, place > -8 else { return }
+        let pending = DispatchWorkItem { controller.foundTakesLines(true) }
+        rest.pending = pending
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: pending)
+    }
+
+    private final class Rest { var pending: DispatchWorkItem? }
+}
+#endif
+
+/// A line of Apple Music's that was found, known by what it is and not by its place. When its search brings more lines by itself, it
+/// moves and stays itself, with its cover, and so a finger that is on it is on no other. One that is there twice is told from the
+/// first by that.
+private struct FoundLineOfTheCatalog: Identifiable {
+    struct ID: Hashable {
+        let item: ItemReference
+        let before: Int
+    }
+
+    let id: ID
+    let entry: Entry
+
+    static func all(_ entries: [Entry]) -> [Self] {
+        var times: [ItemReference: Int] = [:]
+        return entries.map { entry in
+            defer { times[entry.item, default: 0] += 1 }
+            return Self(id: ID(item: entry.item, before: times[entry.item, default: 0]), entry: entry)
         }
     }
 }

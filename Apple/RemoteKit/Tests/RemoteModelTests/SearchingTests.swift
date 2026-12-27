@@ -450,6 +450,208 @@ import Testing
         }
     }
 
+    // MARK: What an answer did not have yet
+
+    /// The answer of a helper that had no time to look for the explicit songs, and says when the same search has them.
+    private func unfinished(_ titles: String..., in seconds: Int = 3) -> JSONObject {
+        ["results": .list(titles.enumerated().map { .object(Listed.song($1, $0 + 1)) }), "retryAfter": .whole(seconds)]
+    }
+
+    private func finished(_ titles: String...) -> JSONObject {
+        ["results": .list(titles.enumerated().map { .object(Listed.song($1, $0 + 1)) }), "originals": true]
+    }
+
+    @Test func whatAnAnswerDidNotHaveComesByItselfAndNobodyIsTold() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished("The Clean One"))
+        #expect(found == ["The Clean One"])
+        remote.pass(2_999)
+        #expect(remote.asked("search").isEmpty)
+        let told = remote.told
+        remote.pass(1)
+        #expect(remote.asked("search", ["text": "made", "kind": "songs", "scope": "catalog"]).count == 1)
+        #expect(!controller.searching)
+        #expect(controller.searchSaid == nil)
+        #expect(found == ["The Clean One"], "It stays on show until the answer is there.")
+        #expect(remote.told == told)
+        remote.answer("search", finished("The Original", "The Clean One"))
+        #expect(found == ["The Original", "The Clean One"])
+        remote.pass(120_000)
+        #expect(remote.asked("search").isEmpty)
+    }
+
+    @Test func aSearchThatFoundNothingAtFirstMayFindSomethingByItself() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished())
+        #expect(controller.searchSaid == Says.nothingFound("made", .catalog, .songs))
+        #expect(controller.finding.brought == nil)
+        remote.pass(3_000)
+        #expect(controller.searchSaid == Says.nothingFound("made", .catalog, .songs))
+        remote.answer("search", finished("The Original"))
+        #expect(found == ["The Original"])
+        #expect(controller.searchSaid == nil)
+        #expect(controller.finding.brought?.text == "made", "It is news, though the words are the same.")
+    }
+
+    @Test func aSearchSentAgainThatBringsNothingChangesNothingAndIsTriedThreeTimes() {
+        begin()
+        // What becomes of it, and how long the next try waits then.
+        let endings: [(String, Int, () -> Void)] = [
+            ("refused with a wait", 12, { [remote] in
+                remote.refuse("search", Errors.searchLimited, "Too many searches in a short time.", retryAfter: 12)
+            }),
+            ("refused", SearchWatch.usualWait, { [remote] in
+                remote.refuse("search", Errors.searchUnavailable, "Apple's search did not answer.")
+            }),
+            ("answered with no list", SearchWatch.usualWait, { [remote] in remote.answer("search") }),
+        ]
+        for (ending, wait, ends) in endings {
+            controller.submitted("made \(ending)")
+            remote.answer("search", unfinished("The Clean One"))
+            remote.pass(3_000)
+            for time in 1...3 {
+                #expect(remote.asked("search").count == 1, "\(ending), \(time)")
+                let told = remote.told
+                ends()
+                #expect(found == ["The Clean One"], "\(ending), \(time)")
+                #expect(controller.searchSaid == nil, "\(ending), \(time)")
+                #expect(!controller.searchFailed && !controller.searching, "\(ending), \(time)")
+                #expect(remote.told == told, "\(ending), \(time)")
+                remote.pass(wait * 1_000 - 1)
+                #expect(remote.asked("search").isEmpty, "\(ending), \(time)")
+                remote.pass(1)
+            }
+            remote.pass(120_000)
+            #expect(remote.asked("search").isEmpty, "\(ending)")
+        }
+    }
+
+    @Test func aHandsetLockedWhileASearchIsSentAgainStillGetsWhatWasMissing() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished("The Clean One"))
+        remote.pass(3_000)
+        #expect(remote.asked("search").count == 1)
+        controller.hidden()
+        remote.pass(600_000)
+        controller.shown()
+        remote.greet()
+        #expect(remote.asked("search", ["text": "made", "scope": "catalog"]).count == 1)
+        #expect(found == ["The Clean One"])
+        remote.answer("search", finished("The Original", "The Clean One"))
+        #expect(found == ["The Original", "The Clean One"])
+    }
+
+    @Test func whereNothingWasFoundWhatComesIsShownWhereverTheListIs() {
+        begin()
+        controller.foundTakesLines(false)
+        controller.submitted("made")
+        remote.answer("search", unfinished())
+        remote.pass(3_000)
+        remote.answer("search", unfinished("The Original"))
+        #expect(found == ["The Original"], "There was no line that could have moved.")
+        // Now there is one.
+        remote.pass(3_000)
+        remote.answer("search", finished("Another", "The Original"))
+        #expect(found == ["The Original"])
+        controller.foundTakesLines(true)
+        #expect(found == ["Another", "The Original"])
+    }
+
+    @Test func whatIsMissingIsNotAskedForBehindSomethingElse() {
+        begin()
+        func looksElsewhere(_ away: () -> Void, _ back: () -> Void, _ place: String) {
+            controller.submitted("made \(place)")
+            remote.answer("search", unfinished("The Clean One"))
+            away()
+            remote.pass(30_000)
+            #expect(remote.asked("search", ["scope": "catalog"]).isEmpty, "\(place)")
+            back()
+            #expect(remote.asked("search", ["scope": "catalog", "text": .text("made \(place)")]).count == 1, "\(place)")
+            #expect(found == ["The Clean One"], "\(place)")
+            remote.answer("search", finished("The Original", "The Clean One"), to: ["scope": "catalog"])
+            #expect(found?.count == 2, "\(place)")
+            remote.passOver()
+        }
+        looksElsewhere({ controller.library(covered: true) }, { controller.library(covered: false) }, "behind Now Playing")
+        looksElsewhere({ controller.go(to: .playlists) }, { controller.go(to: .appleMusic) }, "behind the playlists")
+        looksElsewhere({ controller.go(to: .library) }, { controller.go(to: .appleMusic) }, "behind the library")
+        looksElsewhere({ controller.shelvesHidden() }, { controller.shelvesShown() }, "behind an album")
+        // The next try for a connection is the one the helper answers.
+        func answersTheNextTry() {
+            let tries = remote.line.opened
+            while remote.line.opened == tries { remote.pass(100) }
+            remote.greet()
+        }
+        looksElsewhere({ remote.lose() }, answersTheNextTry, "with no connection")
+    }
+
+    @Test func linesThatComeByThemselvesWaitUntilTheListIsAtItsTop() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished("The Clean One", "Another"))
+        controller.foundTakesLines(false)
+        remote.pass(3_000)
+        let told = remote.told
+        remote.answer("search", finished("The Original", "Another", "The Clean One"))
+        #expect(found == ["The Clean One", "Another"], "Nothing moves under whoever reads further down.")
+        #expect(remote.told == told)
+        #expect(controller.linesCame == 0)
+        controller.foundTakesLines(false)
+        #expect(found?.count == 2)
+        controller.foundTakesLines(true)
+        #expect(found == ["The Original", "Another", "The Clean One"])
+        #expect(controller.linesCame == 1)
+        #expect(remote.told > told)
+        // That was all, and at its top again the list has nothing more to take.
+        controller.foundTakesLines(false)
+        controller.foundTakesLines(true)
+        #expect(controller.linesCame == 1)
+    }
+
+    @Test func atItsTopTheListTakesLinesAtOnceAndTheSameOnesAreNoNews() {
+        begin()
+        controller.submitted("made")
+        remote.answer("search", unfinished("The Clean One"))
+        remote.pass(3_000)
+        remote.answer("search", unfinished("The Clean One"))
+        #expect(controller.linesCame == 0)
+        remote.pass(3_000)
+        remote.answer("search", finished("The Original", "The Clean One"))
+        #expect(found?.count == 2)
+        #expect(controller.linesCame == 1)
+        // A search the listener made is not one that comes by itself.
+        controller.submitted("something")
+        remote.answer("search", finished("First Song"))
+        #expect(controller.linesCame == 1)
+    }
+
+    @Test func linesThatWaitedAreNotShownForAnotherSearch() {
+        begin()
+        func waits(_ then: () -> Void, _ place: String) {
+            controller.foundTakesLines(true)
+            controller.submitted("made \(place)")
+            remote.answer("search", unfinished("The Clean One"), to: ["scope": "catalog"])
+            controller.foundTakesLines(false)
+            remote.pass(3_000)
+            remote.answer("search", finished("The Original", "The Clean One"), to: ["scope": "catalog"])
+            #expect(found == ["The Clean One"], "\(place)")
+            then()
+            controller.foundTakesLines(true)
+            #expect(found?.contains("The Original") != true, "\(place)")
+            remote.passOver()
+        }
+        waits({ controller.typed("") }, "and the field is emptied")
+        waits({ controller.submitted("other words") }, "and another is on its way")
+        waits({
+            controller.submitted("other words again")
+            remote.answer("search", finished("First Song"), to: ["scope": "catalog"])
+        }, "and another is answered")
+        waits({ controller.choose(controller.kind == .songs ? .albums : .songs) }, "and another kind is searched for")
+    }
+
     // MARK: What goes wrong
 
     @Test func toldToWaitTheSearchIsSentAgainWhenTheWaitIsOver() {
