@@ -1661,6 +1661,8 @@ A track of an album was reached by starting the album and skipping, 0.6 seconds 
 
 **Helper 0.3.12 has this,** and what else came into `main` after 0.3.11: a playlist behind a station [in its own order, and words where Music lets a shuffle or a repeat go by](#shuffle-for-a-playlist), [a track of a classical album](#play-next) found for Play Next, and the next look at Music within a second of one that Music answered with an error. It is build 508, `helper-0.3.12-d960ec5`, released at 2:05 PM on Dec 26 at the owner's word, from `main` at `d960ec5`. All 532 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.11. The development Mac has it since the same minute, with what macOS had allowed kept. **Not met with the real Music when this was written:** a track of a classical album put next.
 
+**Helper 0.3.13 opens Music for a remote,** [as above](#opening-music-from-a-remote), and has nothing else that is new. It is build 539, `helper-0.3.13-7b5792e`, released at 6:32 PM on Dec 26 at the owner's word, from `main` at `7b5792e`, after it had opened the real Music at the development Mac two minutes earlier. All 554 tests passed just before it was built. What GitHub has is what was made, and macOS knows it by the requirement of 0.3.12. Both Macs have it since the same minute, at the owner's word at each, with what macOS had allowed kept. The install at the development Mac showed a small fault of `install-release.sh`: it took a build of the release's commit, made there for the trial, for the release itself. It looks at the version too since then.
+
 #### The helper for iPhone, iPad and Apple TV
 
 The owner asked for apps for these on the evening of Dec 25, 2026. The development Mac's session makes them, the Hi-Fi Mac's sees to the helper, and [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) is the page the three sessions share. This is the helper's side.
@@ -1746,9 +1748,13 @@ On the afternoon of Dec 26, 2026 the owner asked what a remote can do while Musi
 - **Music waited for Apple's keeper of its pictures.** That is a program of its own, `AMPArtworkAgent`. Music asks it for its pictures as it opens, and waits. The keeper went through its database twice before it answered, for 38 seconds and then for 29. Both programs' logs have it. That database has 3.85 GB on that Mac, and most likely a smaller one takes less.
 - **The keeper ends about thirteen minutes after Music is closed,** and a Music opened again sooner does not wait for it. Closed and opened again three minutes later, by hand, Music answered the released helper's first question, which came 4 seconds after the opening. The 66 seconds [of Dec 21](Trials/Hardening/README.md#a-music-that-took-a-minute-to-open) came after Music had been closed for a moment only, and macOS's log of that day is gone: whether they had the same cause is not known.
 
+**A helper opened the real Music for a remote at the development Mac that evening,** at 6:30 PM, at the owner's word. It was a build of `main` at `7b5792e`, signed as a released one is and put in the installed helper's place, and macOS asked nothing. Music had been open for a day, with nothing loaded, and was closed for two seconds. `remotectl open-music` was answered `ok`, and Music answered 2.2 seconds after the asking, by the helper's log. What was in front stayed there, and Music played nothing. The long wait was not met: the keeper of the pictures was running all the while.
+
 **Checked:** the helper's 554 tests, 22 of them new. With each of 24 rules taken out in a copy, a test fails. The development Mac's session tried the Apple apps against this code in simulators, with a made-up Music that answered after 4 seconds, after 71, was refused by macOS, and never came: the app said the right thing each time.
 
-**Not seen:** a remote that has a helper open the real Music, a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
+**The button opened the real Music from a phone at the Hi-Fi Mac,** at 6:36 PM that evening, with helper 0.3.13 and App 0.2.6, by the owner's tap. Music had been closed for half an hour, so the long wait was met. Music answered 70.9 seconds after the tap, by the helper's log, and had waited 66 of them for the keeper of its pictures. It came up behind what was in front, and played nothing. A tablet stayed connected throughout, and the phone, put away meanwhile, came back by itself.
+
+**Not seen:** a Mac with its screen off or with none, a station begun straight after, and a macOS that refuses.
 
 ### M7. First release
 

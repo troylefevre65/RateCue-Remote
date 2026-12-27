@@ -12,8 +12,8 @@
 # other, checks the app's signature and that Gatekeeper takes it as notarized, puts it in dist/, and
 # goes on with install.sh, which ends with the helper's setup. The copy in dist/ is removed after,
 # so that the Mac is left with the one helper, in ~/Applications. With --dry-run it does the checks
-# and installs nothing. When the helper installed here was built from the release's own commit, it says so
-# and installs nothing, unless --again is given.
+# and installs nothing. When the helper installed here is that release already, it says so and installs
+# nothing, unless --again is given.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -57,10 +57,12 @@ case "$tag" in
     *) fail "That is no released helper's tag: $tag" ;;
 esac
 
-# A release is tagged helper-<version>-<commit>, and a helper says which commit it was built from.
+# A release is tagged helper-<version>-<commit>, and a helper says both of itself. A build of the same
+# commit that was made by hand, as for a trial, has the version the source is at.
 installed="$HOME/Applications/RateCue Remote Helper.app/Contents/Info.plist"
 have=$(plutil -extract RateCueRemoteCommit raw -o - "$installed" 2>/dev/null || true)
-if [ -z "$again" ] && [ -n "$have" ] && [ "$have" = "${tag##*-}" ]; then
+have="helper-$(plutil -extract CFBundleShortVersionString raw -o - "$installed" 2>/dev/null || true)-$have"
+if [ -z "$again" ] && [ "$have" = "$tag" ]; then
     printf 'The helper installed here is the release %s already. Nothing to do. With --again it is installed once more.\n' "$tag"
     exit 0
 fi
