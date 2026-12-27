@@ -582,6 +582,16 @@ import Testing
         #expect(silent.result == .failed("The helper did not answer."))
     }
 
+    @Test func aPairingTellsOfItsConnectionBeforeAnythingIsSent() {
+        var sentThen: [Int] = []
+        let attempt = PairingAttempt(line: line, clock: clock, proof: .code("123456"), name: "Remote", connected: { [line] in sentThen.append(line.sent.count) }) { _ in }
+        attempt.start()
+        #expect(sentThen.isEmpty)
+        line.hear(.opened)
+        #expect(sentThen == [0])
+        #expect(line.sent.count == 1)
+    }
+
     @Test func aPairingThatWasCancelledSaysNothingMore() {
         let pairing = Attempt(line, clock, .code("123456"))
         line.hear(.opened)

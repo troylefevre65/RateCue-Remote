@@ -26,17 +26,22 @@ public final class PairingAttempt {
     private let proof: Proof
     /// What the Mac's list of remotes calls this one.
     private let name: String
+    private let connected: () -> Void
     private let done: (Result) -> Void
     /// True once what the person was shown has been sent.
     private var asked = false
     private var finished = false
     private var timeout: (any Pending)?
 
-    public init(line: any Line, clock: any RunningClock, proof: Proof, name: String, done: @escaping (Result) -> Void) {
+    /// `connected` is called once the connection is made, before anything is sent over it.
+    public init(
+        line: any Line, clock: any RunningClock, proof: Proof, name: String, connected: @escaping () -> Void = {}, done: @escaping (Result) -> Void
+    ) {
         self.line = line
         self.clock = clock
         self.proof = proof
         self.name = name
+        self.connected = connected
         self.done = done
     }
 
@@ -46,6 +51,7 @@ public final class PairingAttempt {
             guard let self, !finished else { return }
             switch event {
             case .opened:
+                connected()
                 asked = line.send(Request.pair(proof, name: name).text(id: 1))
                 if !asked { failed(nil) }
             case let .text(message): read(message)

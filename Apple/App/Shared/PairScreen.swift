@@ -84,8 +84,13 @@ struct PairScreen: View {
     private var choosing: some View {
         ScrollViewReader { reader in
             form { reader.scrollTo(Self.top, anchor: .top) }
+                // The line that is typed in would go in behind the keyboard as that grows. In the next turn it has.
+                .onChange(of: found) { _ in DispatchQueue.main.async { if let typing { withAnimation { reader.scrollTo(typing) } } } }
         }
     }
+
+    /// What stands over the lines to type in, and changes by itself: the helpers that were found, or the words in their place.
+    private var found: [String] { flow.helpers.isEmpty ? [flow.noHelpers] : flow.helpers.map(\.name) }
 
     private static let top = "What went wrong, and what to do"
 
@@ -132,6 +137,7 @@ struct PairScreen: View {
                 Field(line: .code, typing: $typing, spoken: "The digits on the Mac", hint: "The digits on the Mac", text: $code, keyboard: .numberPad)
                     // All of them are to be seen at once, on a small phone with the largest letters too.
                     .font(.title3.monospacedDigit()).minimumScaleFactor(0.4)
+                    .accessibilityValue(Spoken.digits(code))
                     .onChange(of: code, perform: typed)
             } header: {
                 #if os(iOS)
@@ -243,6 +249,7 @@ private struct Field: View {
             .wideOfTheFinger()
             .onTapGesture { typing.wrappedValue = line }
             #endif
+            .id(line)
     }
 
     @ViewBuilder private var parts: some View {

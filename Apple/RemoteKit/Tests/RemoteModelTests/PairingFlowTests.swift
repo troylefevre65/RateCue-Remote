@@ -259,6 +259,24 @@ import Testing
         flow.cancel()
     }
 
+    /// Bonjour shows a helper under its old name and its new one for a while, once its Mac was given another. Both connections have the
+    /// certificate that the digits name, and the helper takes the code once.
+    @Test func aHelperThatIsOnTheListTwiceIsSentTheCodeOnce() {
+        var renamed = found
+        renamed.name = "A Mac (2)"
+        let made = lines(to: [found, renamed])
+        made[1].hear(.opened)
+        #expect(made[0].closed > 0)
+        made[0].hear(.opened)
+        #expect(made.map(\.sent.count) == [0, 1])
+        made[0].hear(.closed(HelperLine.cannotBeReached))
+        #expect(flow.stage == .working)
+        #expect(flow.said == nil)
+        accept(made[1])
+        #expect(flow.stage == .done)
+        #expect(controller.pairing == pairing())
+    }
+
     @Test func goingBackEndsAllOfThem() {
         let made = lines(to: [found] + others(1))
         flow.cancel()

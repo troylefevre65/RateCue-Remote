@@ -358,8 +358,10 @@ public final class Controller: ObservableObject, SessionListener {
     public func pairingLine(to endpoint: Endpoint) -> any Line { surroundings.line { endpoint } }
 
     /// Begins a pairing over such a connection.
-    public func pair(over line: any Line, _ proof: Proof, name: String, done: @escaping (PairingAttempt.Result) -> Void) -> PairingAttempt {
-        let attempt = PairingAttempt(line: line, clock: clock, proof: proof, name: name, done: done)
+    public func pair(
+        over line: any Line, _ proof: Proof, name: String, connected: @escaping () -> Void = {}, done: @escaping (PairingAttempt.Result) -> Void
+    ) -> PairingAttempt {
+        let attempt = PairingAttempt(line: line, clock: clock, proof: proof, name: name, connected: connected, done: done)
         attempt.start()
         return attempt
     }

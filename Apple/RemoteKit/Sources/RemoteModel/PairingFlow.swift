@@ -174,9 +174,9 @@ public final class PairingFlow: ObservableObject {
         // One has shown a certificate that is not meant, and these did not answer.
         var another = false
         var away: [String] = []
-        attempts = places.map { place in
+        attempts = places.enumerated().map { nth, place in
             let line = controller.pairingLine(to: place.at)
-            return controller.pair(over: line, proof, name: called) { [weak self] result in
+            return controller.pair(over: line, proof, name: called, connected: { [weak self] in self?.goOn(withOnly: nth) }) { [weak self] result in
                 guard let self else { return }
                 switch result {
                 case let .paired(token, helper, handset):
@@ -199,6 +199,10 @@ public final class PairingFlow: ObservableObject {
             }
         }
     }
+
+    /// The first connection to be made is the only one that anything is sent over. A helper can be on the list twice for a while, as after
+    /// its Mac was given another name. It takes the code once, and would refuse it the second time.
+    private func goOn(withOnly nth: Int) { for (other, attempt) in attempts.enumerated() where other != nth { attempt.cancel() } }
 
     /// Why no helper was paired with, for who has none yet.
     private static func reason(_ why: String, _ certificate: Endpoint.Certificate) -> String {

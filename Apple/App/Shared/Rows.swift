@@ -137,7 +137,7 @@ extension View {
 /// What VoiceOver reads for a line that has several parts: one after another, as sentences.
 enum Spoken {
     /// Digits one by one, and not as one large number.
-    static func digits(_ digits: String) -> String { digits.map(String.init).joined(separator: " ") }
+    static func digits(_ digits: String) -> String { digits.filter { !$0.isWhitespace }.map(String.init).joined(separator: " ") }
 
     static func parts(_ parts: String?...) -> String { self.parts(parts) }
 
