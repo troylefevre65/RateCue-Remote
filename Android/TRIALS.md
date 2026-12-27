@@ -697,7 +697,9 @@ The signed file built at `5273251`, which has it and calls itself 0.2.8, build 1
 - **At first the level was cut off,** with the largest letters on both phones, and with the usual ones on the small tablet on its side, beside the library. It goes onto a second line there now, and was read on all three with the usual and with the largest letters, upright and on the side.
 - **On the smallest phone there is no room for the picture** while the words after a tap and the notice are both on show. It is back once either is put away.
 
-The mark had the colour of its words at first, which is nearer to orange than to red in the dark look. Since 22:01, `40e8753`, it has the red that RateCue is to have, and it was looked at again on all three. **Not seen:** a level from a real RateCue, since none that gives it is released, nor what a screen reader says of one.
+The mark had the colour of its words at first, which is nearer to orange than to red in the dark look. Since 22:01, `40e8753`, it has the red that RateCue is to have, and it was looked at again on all three.
+
+**By TalkBack,** with Android 15 at 22:14 and the released App 0.2.8, the format is read with how sure it is, and then "Music turns this track down to 58% to even out its loudness. With Sound Check off, it does this with stations only.", before the next track's format and the device's. At 129 it says "up", and at 100 nothing of it. A double tap brought the same words onto the screen. **Not seen:** a level from a real RateCue, since none that gives it is released.
 
 **The covers of Up Next, by the names the helper is going to give,** from 21:48 to 22:01, at the stand-in, which names them so since the same commit:
 
