@@ -178,7 +178,9 @@ struct TelevisionPlaying: View {
     private func format(_ state: RemoteState) -> some View {
         HStack(alignment: .center, spacing: 28) {
             FormatPill(opened: .constant(true))
-            VStack(alignment: .leading, spacing: 4) { ForEach(FormatRest.lines(state), id: \.self) { Text($0) } }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(FormatRest.lines(state, noticed: controller.deviceNotice != nil), id: \.self) { Text(FormatWords.unbroken($0)) }
+            }
                 .font(.caption).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
         }

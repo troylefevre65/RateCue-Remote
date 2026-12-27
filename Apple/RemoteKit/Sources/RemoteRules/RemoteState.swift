@@ -22,6 +22,16 @@ public enum MusicRepeat: String, Sendable {
     }
 }
 
+/// Whether the device has the playing track's format, as RateCue says it. The two may differ with nothing wrong, as while RateCue
+/// holds the device ready for a better stream of the track. So nothing here compares the one with the other.
+public enum DeviceMatch: String, Sendable {
+    case matches
+    /// The device has another format, and RateCue does not mean it to.
+    case differs
+    /// The device has another format because RateCue holds it there or leaves it so.
+    case onPurpose
+}
+
 /// What the helper asks a remote to say in words. A notice this build does not know is kept and not
 /// shown.
 public enum Notices {
@@ -164,12 +174,20 @@ public struct RemoteState: Equatable, Sendable {
     public struct Device: Equatable, Sendable {
         public var rateHz: Int
         public var bitDepth: Int?
+        /// True while RateCue is set to switch the device to each track's format.
         public var switching: Bool
+        /// Nil where RateCue does not say, as with an estimate and with nothing playing, from a RateCue up to 0.11.0, and from a helper
+        /// up to 0.3.14. Nil is not a match.
+        public var match: DeviceMatch?
+        /// RateCue's words for it, those of the Status line in its menu, such as `Device matches the track format`.
+        public var matchText: String?
 
-        public init(rateHz: Int, bitDepth: Int? = nil, switching: Bool = false) {
+        public init(rateHz: Int, bitDepth: Int? = nil, switching: Bool = false, match: DeviceMatch? = nil, matchText: String? = nil) {
             self.rateHz = rateHz
             self.bitDepth = bitDepth
             self.switching = switching
+            self.match = match
+            self.matchText = matchText
         }
     }
 
@@ -276,6 +294,9 @@ extension RemoteState.Upcoming {
 extension RemoteState.Device {
     init?(_ fields: JSONObject) {
         guard let rateHz = fields.whole("rateHz") else { return nil }
-        self.init(rateHz: rateHz, bitDepth: fields.whole("bitDepth"), switching: fields.flag("switching") ?? false)
+        self.init(
+            rateHz: rateHz, bitDepth: fields.whole("bitDepth"), switching: fields.flag("switching") ?? false,
+            match: fields.text("match").flatMap(DeviceMatch.init(rawValue:)), matchText: fields.text("matchText").flatMap { $0.isBlank ? nil : $0 }
+        )
     }
 }

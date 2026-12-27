@@ -105,7 +105,7 @@ struct FormatPill: View {
 
     var body: some View {
         if let state = controller.state {
-            let rest = FormatRest.lines(state)
+            let rest = FormatRest.lines(state, noticed: controller.deviceNotice != nil)
             #if os(tvOS)
             face(state).accessibilityLabel(spoken(state, rest))
             #else
@@ -156,15 +156,15 @@ struct FormatPill: View {
     }
 }
 
-/// The rest of what RateCue says: how sure the format is, the next track's and the device's. With no format it says why, and
-/// that is not behind a tap.
+/// The rest of what RateCue says: how sure the format is, the next track's, the device's, and whether that is the track's. With no
+/// format it says why, and that is not behind a tap.
 struct FormatRest: View {
     let opened: Bool
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
         if let state = controller.state, opened || Says.noFormat(state) != nil {
-            VStack(spacing: 2) { ForEach(Self.lines(state), id: \.self) { Text($0) } }
+            VStack(spacing: 2) { ForEach(Self.lines(state, noticed: controller.deviceNotice != nil), id: \.self) { Text(FormatWords.unbroken($0)) } }
                 .font(.footnote)
                 .foregroundColor(Look.dim)
                 .multilineTextAlignment(.center)
@@ -173,12 +173,14 @@ struct FormatRest: View {
         }
     }
 
-    static func lines(_ state: RemoteState) -> [String] {
+    /// `noticed` is true while what RateCue says of the device stands in plain view.
+    static func lines(_ state: RemoteState, noticed: Bool) -> [String] {
         if let why = Says.noFormat(state) { return [why] }
+        let device = DeviceWatch.behindTheTap(state, noticed: noticed)
         // While Music does not play RateCue has no format, and that is said in place of its word for one it could not find.
         return [
             Says.idleFormat(state) ?? state.format.certainty, Says.level(state), state.next.flatMap(FormatWords.upNext).map { "Next: \($0)" },
-            state.device.map { "Device: \(FormatWords.device($0))" }
+            device?.format.map { "Device: \($0)" }, device?.match
         ]
         .compactMap { $0?.isEmpty == false ? $0 : nil }
     }
@@ -309,18 +311,20 @@ private struct Asks: ViewModifier {
     }
 }
 
-/// What the helper notes: a volume below 100%, an alert in Music, and what else keeps the sound from being right.
+/// What keeps the sound from being right, or may: RateCue's word on a device that does not have the track's format, and under it what
+/// the helper notes, as a volume below 100% or an alert in Music. The volume alone is something the app can put right, and has a button.
 struct NoticeList: View {
     @Binding var questions: Questions
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
         if let state = controller.state {
-            let notices = state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }
+            let device = controller.deviceNotice.map { [("device", $0)] } ?? []
+            let notices = device + state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }
             VStack(spacing: 8) {
                 ForEach(notices, id: \.0) { name, words in
                     VStack(spacing: 6) {
-                        (Text(Image(systemName: "exclamationmark.triangle")).foregroundColor(Look.alert) + Text("\u{A0}") + Text(words).foregroundColor(Look.warning))
+                        (Text(Image(systemName: "exclamationmark.triangle")).foregroundColor(Look.alert) + Text("\u{A0}") + Text(FormatWords.unbroken(words)).foregroundColor(Look.warning))
                             .font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(words)
                         if Says.isAboutVolume(name) {

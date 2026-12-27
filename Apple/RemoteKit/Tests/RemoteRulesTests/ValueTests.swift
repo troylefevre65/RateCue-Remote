@@ -282,7 +282,7 @@ import Testing
                 certainty: "Confirmed by Music's decoder"
             ),
             next: .init(stage: "prebuffered", rateHz: 44_100, bitDepth: 16),
-            device: .init(rateHz: 96_000, bitDepth: 24, switching: true)
+            device: .init(rateHz: 96_000, bitDepth: 24, switching: true, match: .matches, matchText: "Device matches the track format")
         ))
         for text in [#"{"type":"dance"}"#, "not JSON", "[1, 2]"] {
             guard case .unread = Incoming(reading: text) else { Issue.record("\(text) was read"); continue }
@@ -330,6 +330,26 @@ import Testing
         let text = #"{"type":"state","music":{},"track":{"duration":0,"position":-1},"format":{"text":"96 kHz"},"next":{},"device":{}}"#
         let music = RemoteState.Music(running: false, allowed: true, player: .other)
         #expect(Incoming(reading: text) == .state(RemoteState(music: music, track: .init(title: ""), format: .none)))
+    }
+
+    /// A helper up to 0.3.14 and a RateCue up to 0.11.0 say nothing of whether the device matches. That is not a match, and no difference
+    /// either.
+    @Test func whetherTheDeviceMatchesIsReadAsRateCueSaysIt() {
+        func device(_ more: String) -> RemoteState.Device? {
+            let text = #"{"type":"state","music":{},"device":{"rateHz":44100,"bitDepth":16,"switching":true\#(more)}}"#
+            guard case let .state(state) = Incoming(reading: text) else { return nil }
+            return state.device
+        }
+        func said(_ match: DeviceMatch?, _ words: String?) -> RemoteState.Device {
+            .init(rateHz: 44_100, bitDepth: 16, switching: true, match: match, matchText: words)
+        }
+        #expect(device("") == said(nil, nil))
+        #expect(device(#","match":"matches","matchText":"It does.""#) == said(.matches, "It does."))
+        #expect(device(#","match":"differs","matchText":"It does not.""#) == said(.differs, "It does not."))
+        #expect(device(#","match":"onPurpose","matchText":"It is held.""#) == said(.onPurpose, "It is held."))
+        // A word that comes later is not known here. What RateCue says with it can be read all the same.
+        #expect(device(#","match":"almost","matchText":"Almost.""#) == said(nil, "Almost."))
+        for blank in ["\"\"", "\" \"", "7", "null"] { #expect(device(#","match":"differs","matchText":\#(blank)"#) == said(.differs, nil), "\(blank)") }
     }
 
     @Test func aRefusalThatSaysNothingIsPutInWords() {

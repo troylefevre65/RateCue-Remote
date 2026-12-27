@@ -174,6 +174,8 @@ struct Playing {
     var notices: [String] = []
     /// Nil from a helper built before it opened Music.
     var canOpen: Bool?
+    /// What RateCue says of the device. Nil where it has none chosen.
+    var device: JSONObject?
 
     static let nothing = Playing(title: nil, player: "stopped")
     /// Music is not open at the Mac.
@@ -199,6 +201,7 @@ struct Playing {
             track["duration"] = duration.map(JSON.number)
             state["track"] = .object(track)
         }
+        state["device"] = device.map(JSON.object)
         return state
     }
 }

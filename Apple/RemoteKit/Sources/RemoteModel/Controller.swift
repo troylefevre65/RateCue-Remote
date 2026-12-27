@@ -153,6 +153,11 @@ public final class Controller: ObservableObject, SessionListener {
     }
     /// Music from a tap on Open Music until it is there.
     private lazy var opens = OpenWatch(clock: clock, late: { [weak self] in self?.say(Says.musicNotOpenedYet) }) { [weak self] in self?.tell() }
+    /// How long the device has not had the playing track's format, as RateCue says it.
+    private lazy var devices = DeviceWatch(clock: clock) { [weak self] in self?.tell() }
+    /// What is said without a tap of a device that does not have the track's format, in RateCue's words. Nil while there is nothing to
+    /// say.
+    public var deviceNotice: String? { devices.notice }
     let chosen = ChosenCovers()
 
     // MARK: What the pictures need
@@ -648,6 +653,7 @@ public final class Controller: ObservableObject, SessionListener {
     private func show(_ state: RemoteState?) {
         self.state = state
         opens.state(state)
+        devices.state(state)
         // It came after all, and what was said of it would stand beside its track.
         if said == Says.musicNotOpenedYet, state?.music.running == true { unsay() }
         // The state that was waited for after a star, or one that ends the wait otherwise.

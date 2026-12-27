@@ -32,6 +32,19 @@ public enum FormatWords {
 
     public static func device(_ device: RemoteState.Device) -> String { format(device.rateHz, device.bitDepth) }
 
+    /// The same words with each format in them held together, by spaces that no line is broken at.
+    public static func unbroken(_ words: String) -> String {
+        let parts = words.split(separator: " ", omittingEmptySubsequences: false)
+        /// The parts that have such a space after them.
+        var held = Set<Int>()
+        for at in parts.indices.dropLast() where parts[at + 1].hasPrefix("kHz") && parts[at].last.map({ $0.isASCII && $0.isNumber || $0 == "." }) == true {
+            held.insert(at)
+            // The depth that follows, or the word in its place.
+            if parts[at + 1] == "kHz", at + 3 < parts.count, parts[at + 2] == "/", !parts[at + 3].isEmpty { held.formUnion([at + 1, at + 2]) }
+        }
+        return parts.indices.map { at in parts[at] + (at == parts.count - 1 ? "" : held.contains(at) ? "\u{A0}" : " ") }.joined()
+    }
+
     /// What stands after the format while Music turns the playing track down or up by itself: `↓58%`, or `↑129%`. Nil while it does
     /// not. `Says.level` has it in words.
     public static func level(_ state: RemoteState) -> String? { state.turnedTo.map { "\($0 < 100 ? "↓" : "↑")\($0)%" } }

@@ -169,6 +169,8 @@ struct SettingsScreen: View {
                 told("Certainty", state.format.certainty ?? Self.none)
                 told("Next", state.next.flatMap(FormatWords.upNext) ?? "None")
                 told("Device", state.device.map(FormatWords.device) ?? "None")
+                // Whether that is the track's. With a RateCue or a helper that does not say there is no such line.
+                if let match = state.device?.matchText { told("Match", FormatWords.unbroken(match)) }
                 if let device = state.device { told("Switches the device", device.switching ? "Yes" : "No") }
             }
         } else {

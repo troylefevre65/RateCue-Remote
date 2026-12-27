@@ -104,6 +104,7 @@ import Testing
             "format": { words(FormatWords.format(try whole($0, "rateHz"), $0.whole("bitDepth"))) },
             "upNext": { words(FormatWords.upNext(try #require(try state($0).next))) },
             "device": { words(FormatWords.device(try #require(try state($0).device))) },
+            "unbroken": { words(FormatWords.unbroken(try text($0, "words"))) },
             "level": { words(FormatWords.level(try state($0))) },
             "spoken": { words(FormatWords.spoken(try state($0).format)) },
             "time": { words(FormatWords.time(try #require($0.number("seconds")))) },
@@ -320,6 +321,16 @@ import Testing
                 .flag(StateWatch.stays(
                     $0.part("shown").flatMap(RemoteState.init), though: $0.part("came").flatMap(RemoteState.init), since: try whole($0, "since")
                 ))
+            }
+        ])
+    }
+
+    @Test func aDeviceThatDoesNotHaveTheTracksFormat() throws {
+        try holds("device-watch", [
+            "notice": { words(DeviceWatch.notice($0.part("state").flatMap(RemoteState.init), since: try whole($0, "since"))) },
+            "behindTheTap": {
+                DeviceWatch.behindTheTap(try state($0), noticed: try flag($0, "noticed"))
+                    .map { .object(["format": words($0.format), "match": words($0.match)]) } ?? .null
             }
         ])
     }
