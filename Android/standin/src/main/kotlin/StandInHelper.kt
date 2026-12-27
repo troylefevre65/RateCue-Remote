@@ -26,6 +26,7 @@ import okhttp3.tls.HeldCertificate
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.Stamp
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.Wire
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -57,8 +58,12 @@ class StandInHelper(
     /** A paired handset. Only the SHA-256 of its token is kept, as the helper keeps it. */
     data class Handset(val id: String, val name: String, val tokenHash: String, val pairedAt: Long)
 
-    /** What the person at the Mac is shown when a pairing is opened. */
-    class Pairing(val code: String, val secret: String, val check: String)
+    /**
+     * What the person at the Mac is shown when a pairing is opened. The `digits` are what is typed.
+     * The first six of them are the `code`, which is all that an older app takes. It then shows the
+     * `check` number.
+     */
+    class Pairing(val digits: String, val code: String, val secret: String, val check: String)
 
     private class Window(val code: String, val secret: String, val opened: Long) {
         var wrongTries = 0
@@ -213,6 +218,35 @@ class StandInHelper(
     /** False to answer as a helper up to 0.3.14, whose state does not have whether the device has the track's format. */
     @Volatile
     var passesTheMatchOn = true
+
+    /**
+     * False to answer as a helper up to 0.3.16, which says nothing of a Music that came to a track
+     * and does not play it, and sends it a play as to any other. A later one says so in its state,
+     * and a play or a skip from a remote goes past that track. It starts nothing by itself.
+     */
+    @Volatile
+    var goesPast = true
+
+    /** True to go past such a track with nobody asking. No helper does. The protocol has `over` for one that would. */
+    @Volatile
+    var goesOnByItself = false
+
+    /** How long it takes, in milliseconds, until that begins, and until a going past that did not help is given up. The helper's own takes 16 seconds at the most. */
+    @Volatile
+    var goingPastTakes = 4_000L
+
+    /** How long the state says that Music went on by itself, in milliseconds. */
+    @Volatile
+    var wentOnLasts = 20_000L
+
+    /** False while Music does not play the track after such a one either. */
+    private var goingPastHelps = true
+
+    /** Music came to a track and does not play it, and nothing was done about that yet. */
+    private var standsStill = false
+
+    /** The state says that Music went on by itself. */
+    private var wentOn = false
 
     /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
     @Volatile
@@ -393,8 +427,11 @@ class StandInHelper(
         /** 0.3.14, of the evening of Dec 26, 2026: passes on what Music turns the track to by itself, as RateCue reads it. */
         Levels("levels"),
 
-        /** Passes on whether the device has the track's format, in RateCue's words. None was released with it when this was written. */
+        /** 0.3.15 and 0.3.16, of the night to Dec 27, 2026: passes on whether the device has the track's format, in RateCue's words. */
         Matches("matches"),
+
+        /** Says that Music came to a track and does not play it, and goes past that track at a play or a skip. None was released with it when this was written. */
+        GoesPast("goespast"),
     }
 
     /** Answers from now on as that helper did. */
@@ -420,6 +457,7 @@ class StandInHelper(
         namesEveryCover = built >= Built.EveryLine
         passesTheLevelOn = built >= Built.Levels
         passesTheMatchOn = built >= Built.Matches
+        goesPast = built >= Built.GoesPast
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -718,6 +756,60 @@ class StandInHelper(
     }
 
     /**
+     * Has Music come to the next track by itself and not play it, as after an error at Apple's end.
+     * With `twice` Music does not play the one after it either. False where no track comes next.
+     */
+    fun haltMusic(twice: Boolean = false): Boolean = change {
+        standsStill = halt()
+        goingPastHelps = !twice
+        if (standsStill && goesOnByItself) later(goingPastTakes) {
+            if (world.halted) goPast()
+            wentOn = world.player == World.Player.Playing
+            announce()
+            later(wentOnLasts) {
+                wentOn = false
+                announce()
+            }
+        }
+        standsStill
+    }
+
+    /** Goes past a track that Music came to and does not play, and has the next one played. Null when that was sent. */
+    private fun goPast(): World.Refusal? {
+        // Music does not start with its volume at 0, and is left where it is.
+        if (world.volume == 0) return world.transport("play", null)
+        standsStill = false
+        if (goingPastHelps) {
+            world.transport("next", null)?.let { return it }
+            // A Music that has no track any more is sent nothing.
+            standsStill = world.song == null
+            log("Music did not play a track, and went on: ${if (standsStill) "none comes after it" else "it plays the next one"}.")
+            return if (standsStill) null else world.transport("play", null)
+        }
+        goingPastHelps = true
+        later(goingPastTakes) {
+            if (world.halted) {
+                standsStill = world.halt()
+                log("Music did not play a track, and does not play the next one either.")
+            }
+            announce()
+        }
+        return null
+    }
+
+    /** The helper's words for a Music that does not play its next track, and whether that is over. Found elsewhere, there is nothing more to say of it. */
+    private fun standstill(): Pair<String, Boolean>? {
+        val words = when {
+            !standsStill -> null
+            world.halted -> DOES_NOT_PLAY
+            world.player == World.Player.Stopped && world.song == null -> HAS_STOPPED
+            else -> null
+        }
+        standsStill = words != null
+        return if (words != null) words to false else (WENT_ON to true).takeIf { wentOn }
+    }
+
+    /**
      * Has the made-up library hold 720 tracks more, for lists longer than a page, or only what it
      * began with. With `inAll` the large one has that many tracks, all told.
      */
@@ -750,7 +842,7 @@ class StandInHelper(
         val secret = hex(ByteArray(16).also(random::nextBytes))
         window = Window(code, secret, tick())
         log("A pairing was opened, for ${PAIRING_LASTS / 1000} seconds.")
-        Pairing(code, secret, fingerprint.checkNumber)
+        Pairing(TypedCode(code, fingerprint).digits, code, secret, fingerprint.checkNumber)
     }
 
     /** The link the pairing's QR code holds. */
@@ -918,6 +1010,7 @@ class StandInHelper(
                 open.wrongTries += 1
                 if (!open.isOpen(now)) log("The pairing was ended by wrong tries.")
             }
+            log("A pairing was refused.")
             refuse(client, id, "unauthorized", "No pairing is open for this.")
             return
         }
@@ -956,7 +1049,9 @@ class StandInHelper(
                 }
                 // A transport command ends a play sequence that is under way, as a new choice does.
                 replace()
-                val refusal = world.transport(action, position)
+                // Where Music stands at a track that it does not play, a play is for the music to go on, and so is a skip.
+                val isForAnother = goesPast && world.halted && action in listOf("play", "playpause", "next")
+                val refusal = if (isForAnother) goPast() else world.transport(action, position)
                 // Said in the log, with the volume below, so that the log has everything a handset
                 // asked that changes what Music does. A trial then shows what the app sent, and
                 // that it sent nothing: when a track ends by itself, for one.
@@ -2340,11 +2435,19 @@ class StandInHelper(
     }
 
     /** The state as this helper sends it. One built before Shuffle does not say how Music's shuffle stands, nor one built before Dec 23, 2026 how its repeat does. */
-    private fun state(): JsonObject =
-        world.state(
+    private fun state(): JsonObject {
+        val state = world.state(
             shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar,
             opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn,
         )
+        val (text, over) = standstill()?.takeIf { goesPast } ?: return state
+        return JsonObject(
+            state + ("standstill" to buildJsonObject {
+                put("text", text)
+                put("over", over)
+            }),
+        )
+    }
 
     /**
      * Opens Music behind what is in front, and plays nothing. The answer says that macOS was
@@ -2508,6 +2611,12 @@ class StandInHelper(
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
 
+        /** The helper's words for a track that Music came to and does not play, and for a Music that has let go of it. */
+        const val DOES_NOT_PLAY = "Music came to this track and does not play it. Play goes on to the next one."
+        const val HAS_STOPPED = "Music did not play its next track, and has stopped. Choose something to play."
+
+        /** Made-up words for a Music that went on after such a track by itself. A helper that does that would have its own. */
+        const val WENT_ON = "Music came to a track and did not play it, and went on to the next one."
 
         /** The helper's words for a station that was on already. */
         const val STATION_IS_ON = "Music goes on with what it was playing. It does that when the station chosen is on already."

@@ -151,6 +151,13 @@ object Says {
 
     // MARK: Having a track play next
 
+    /** Said of helpers that gave no answer, by their names. The one that is meant may be one of them. */
+    fun away(names: List<String>): String {
+        val sorted = names.sorted()
+        val listed = if (sorted.size < 2) sorted.joinToString() else "${sorted.dropLast(1).joinToString()} and ${sorted.last()}"
+        return "$listed cannot be reached."
+    }
+
     /** Said when the helper has taken a track to play after the one that plays. */
     const val NEXT_TAKEN = "Plays next."
 

@@ -11,6 +11,7 @@ import okhttp3.WebSocketListener
 import org.ratecue.remote.core.Fingerprint
 import org.ratecue.remote.core.HomeNetwork
 import org.ratecue.remote.core.Line
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.Wire
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -20,11 +21,12 @@ import javax.net.ssl.SSLException
 /**
  * Where the helper is, and which certificate is its own.
  *
- * `certificate` is null in one case only: pairing by a typed code, where the handset has not yet
- * learned it. The connection then takes whatever certificate it is shown, and [HelperLine.shown]
- * says which, for a person to compare before the pairing is kept.
+ * `certificate` is null in one case only: pairing by what was typed, where the handset has not yet
+ * learned it. The connection then takes the one certificate that the `typed` digits name. Where
+ * they name none it takes whatever it is shown, and [HelperLine.shown] says which, for a person to
+ * compare before the pairing is kept.
  */
-data class Endpoint(val host: String, val port: Int, val certificate: Fingerprint?)
+data class Endpoint(val host: String, val port: Int, val certificate: Fingerprint?, val typed: TypedCode? = null)
 
 /**
  * The connection to the helper: a WebSocket that names the protocol as its subprotocol, over TLS
@@ -66,7 +68,7 @@ class HelperLine(
         }
         // No Origin is sent: a browser sends one, and the helper refuses whatever does.
         val request = Request.Builder().url(url).header("Sec-WebSocket-Protocol", Wire.SUBPROTOCOL).build()
-        socket = client(to.certificate).newWebSocket(request, object : WebSocketListener() {
+        socket = client(to.certificate, to.typed).newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (response.header("Sec-WebSocket-Protocol") != Wire.SUBPROTOCOL) {
                     webSocket.cancel()
@@ -118,7 +120,7 @@ class HelperLine(
         trust = null
     }
 
-    private fun client(certificate: Fingerprint?): OkHttpClient {
+    private fun client(certificate: Fingerprint?, typed: TypedCode?): OkHttpClient {
         // A connection that takes any certificate starts from nothing each time, so that what it
         // was shown before is never taken for what it is shown now.
         client?.let { if (certificate != null && certificate == trustFor) return it }
@@ -130,7 +132,11 @@ class HelperLine(
             .dns(NoNames)
             .build()
             .also { shared = it }
-        val judge = if (certificate != null) PinnedTrust(certificate) else UnprovenTrust()
+        val judge = when {
+            certificate != null -> PinnedTrust(certificate)
+            typed?.namesTheHelper == true -> NamedTrust(typed)
+            else -> UnprovenTrust()
+        }
         val made = base.newBuilder()
             .sslSocketFactory(judge.socketFactory(), judge)
             .hostnameVerifier(judge.hostnameVerifier())
@@ -153,6 +159,7 @@ class HelperLine(
         const val ADDRESS_NOT_KNOWN = "The helper's address is not known."
         const val CANNOT_BE_REACHED = "The helper cannot be reached."
         const val NOT_THE_PAIRED_HELPER = "The Mac that answered is not the helper this remote is paired with."
+        const val NOT_THE_NAMED_HELPER = "A digit is mistyped, or what answered is not the Mac that shows these digits. Nothing was sent to it."
         const val NOT_SECURE = "No encrypted connection to the helper could be made."
         const val REFUSED_THE_CONNECTION = "The helper refused the connection."
         const val NOT_THE_PROTOCOL = "What answered does not speak this app's protocol."
@@ -161,6 +168,7 @@ class HelperLine(
         internal fun words(failure: Throwable, response: Response?): String {
             if (response != null) return REFUSED_THE_CONNECTION
             if (causes(failure).any { it.message == HelperTrust.NOT_THE_HELPER }) return NOT_THE_PAIRED_HELPER
+            if (causes(failure).any { it.message == HelperTrust.NOT_NAMED }) return NOT_THE_NAMED_HELPER
             return if (failure is SSLException) NOT_SECURE else CANNOT_BE_REACHED
         }
 

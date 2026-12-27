@@ -282,8 +282,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
             }
         }
 
-        // What is said above, of Music and of RateCue, is not said again here.
-        val noted = if (state == null) emptyList() else state.notices.mapNotNull { Says.notice(it, state) }
+        // What is said above, of Music and of RateCue, is not said again here. That Music went on after a track it did not play is nothing amiss.
+        val stands = state?.standstill?.takeIf { !it.over }?.text
+        val noted = if (state == null) emptyList() else listOfNotNull(stands) + state.notices.mapNotNull { Says.notice(it, state) }
         if (noted.isNotEmpty()) {
             heading(R.string.settings_notices)
             for (words in noted) lines.add("" to words)

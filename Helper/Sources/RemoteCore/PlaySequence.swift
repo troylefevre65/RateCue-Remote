@@ -460,6 +460,83 @@ public struct PlaySequence {
         outcome.failure = goesOn ? .musicWentOnAsItWas : .noSound
     }
 
+    /// Has Music go on from a track that it came to by itself and does not play: `Standstill` has when
+    /// that is so.
+    ///
+    /// That is `next`, once more where Music stays on the track as a skip is, and then `play` where it
+    /// stands still on the one it went to as well. Play is not sent for the track it stands at: made by
+    /// hand on Dec 27, 2026, it had Music stop and let go of that track, with nothing to go on from.
+    ///
+    /// Whether `next` gets Music on there was not seen. The sequence sends a Music that has stopped with
+    /// no track nothing more, and it ends within its times whatever Music does.
+    public func runPast(
+        _ databaseID: Int, music: any MusicControlling, pacing: any Pacing, isCancelled: () -> Bool = { false }
+    ) throws -> PlayOutcome {
+        var outcome = PlayOutcome()
+        unanswered.count = 0
+        let begun = pacing.now()
+        let deadline = begun + settings.longest
+        do {
+            try goPast(databaseID, music: music, pacing: pacing, outcome: &outcome, isCancelled: { isCancelled() || pacing.now() >= deadline })
+        } catch is AlertShown {
+            outcome.failure = .musicShowsAnAlert
+        } catch is Replaced {
+            outcome.failure = pacing.now() >= deadline ? .tookTooLong : .replaced
+        }
+        outcome.secondsTotal = pacing.now() - begun
+        outcome.readsUnanswered = unanswered.count
+        return outcome
+    }
+
+    private func goPast(
+        _ databaseID: Int, music: any MusicControlling, pacing: any Pacing, outcome: inout PlayOutcome, isCancelled: () -> Bool
+    ) throws {
+        var last = try music.nowPlaying()
+        outcome.leftOn = last.track
+        // Somebody was quicker, at the Mac.
+        guard Standstill.isAtABeginning(last), last.track?.databaseID == databaseID else { throw Replaced() }
+        let nextAt = pacing.now()
+        var reached: TrackInfo?
+        while reached == nil, last.track != nil, outcome.skipsSent < 2 {
+            if isCancelled() { throw Replaced() }
+            try notIntoAnAlert(music)
+            try music.nextTrack()
+            outcome.skipsSent += 1
+            reached = try waitFor(music: music, pacing: pacing, timeout: settings.skipTimeout, isCancelled: isCancelled, where: { now in
+                last = now
+                return now.track?.databaseID == databaseID ? nil : now.track
+            })
+        }
+        outcome.skipsRepeated = max(0, outcome.skipsSent - 1)
+        outcome.leftOn = last.track
+        guard reached != nil else {
+            outcome.failure = last.track == nil ? .musicDidNotStart : .skipNotActedOn
+            return
+        }
+        // A Music that was paused can be so on the next track too, and is told to play at once.
+        let soundDeadline = pacing.now() + settings.soundTimeout
+        var heard: TrackInfo?
+        while heard == nil, last.track != nil, pacing.now() < soundDeadline {
+            if isCancelled() { throw Replaced() }
+            if last.state != .playing {
+                try notIntoAnAlert(music)
+                try music.play()
+                outcome.resumes += 1
+            }
+            heard = try waitFor(music: music, pacing: pacing, timeout: settings.playResend, isCancelled: isCancelled, where: { now in
+                last = now
+                return now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
+            })
+        }
+        outcome.leftOn = last.track
+        guard heard != nil else {
+            outcome.failure = last.track == nil ? .musicDidNotStart : .noSound
+            return
+        }
+        outcome.secondsToSound = pacing.now() - nextAt
+        outcome.played = true
+    }
+
     /// Plays a playlist whole, after Music has been stopped, and answers with the track it begins
     /// with once Music says it is playing, or nil when it does not say so in time.
     ///

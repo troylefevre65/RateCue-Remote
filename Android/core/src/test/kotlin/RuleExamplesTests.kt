@@ -339,6 +339,24 @@ class RuleExamplesTests {
         "isPlaying" to { given -> JsonPrimitive(given.entry().isPlaying(given.state().track)) },
     )
 
+    /** The helper's tests read these examples too: it shows the digits that the app is to know it by. */
+    @Test
+    fun whatTheTypedDigitsSay() = holds(
+        "typed-code", emptyMap(),
+        "digits" to { given -> JsonPrimitive(TypedCode(given.text("code")!!, given.certificate()).digits) },
+        "typed" to { given ->
+            TypedCode.read(given.text("text")!!)?.let { typed ->
+                buildJsonObject {
+                    put("code", typed.code)
+                    put("namesTheHelper", typed.namesTheHelper)
+                }
+            } ?: JsonNull
+        },
+        "fits" to { given -> JsonPrimitive(TypedCode.read(given.text("text")!!)!!.fits(given.certificate())) },
+    )
+
+    private fun JsonObject.certificate(): Fingerprint = Fingerprint.parse(text("certificate")!!)!!
+
     @Test
     fun whereAnAddressIs() = holds(
         "home-network", emptyMap(),

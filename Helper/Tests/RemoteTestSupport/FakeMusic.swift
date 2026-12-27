@@ -34,6 +34,11 @@ import RemoteCore
 /// changes nothing: both as the Hi-Fi Mac's Music did on Dec 25, 2026. What Music does with a
 /// station's link while it is stopped, or paused on that station, was not tried. Here it starts a
 /// station from a stop, and does nothing with the link of the one it stands paused on.
+///
+/// A track that Apple does not give it is gone to all the same, and it stands paused at its beginning.
+/// Told to play there it stops, with nothing loaded. Both are as the Hi-Fi Mac's Music did on
+/// Dec 27, 2026. What Music does with a skip there was not seen. Here it goes to the next track, and
+/// is paused there as well.
 public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public struct Album: Equatable {
         public let title: String
@@ -90,6 +95,12 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     /// True for a Music that play does not take out of that pause.
     public var staysPaused = false
     private var skipsActedOn = 0
+    /// The titles of the tracks that Apple does not give this Music.
+    public var notGiven: Set<String> = []
+    /// True for a Music that plays the track it is skipped to although it stood paused before it.
+    public var playsAfterASkip = false
+    /// True for a Music that stops at a skip, with nothing loaded.
+    public var stopsAtASkip = false
     /// How many links Music takes no notice of, staying on the page it shows.
     public var linksNotActedOn = 0
     /// A command this Music answers with an error, such as "next".
@@ -354,11 +365,11 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         if let at = alertComesAtPlay, playsTaken >= at { showsAnAlert = true }
         guard !showsAnAlert else { return }
         guard !stuck, volume > 0 else { return }
-        if state == .paused, current != nil {
-            guard !staysPaused else { return }
+        if state == .paused, let current {
+            guard !staysPaused, !letsGoOfItsTrack() else { return }
             state = .playing
             // The track begins when it is taken up, as a track that stood paused at its start does.
-            if let current { self.current = (current.album, current.index, clock, current.persistentID, current.catalog) }
+            self.current = (current.album, current.index, clock, current.persistentID, current.catalog)
             return
         }
         guard state != .playing else { return }
@@ -388,6 +399,15 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         guard !skipsNotActedOn.contains(skipCommands) else { return }
         pending.append((clock + skipTakes, {
             guard let current = self.current else { return }
+            guard !self.stopsAtASkip else {
+                self.state = .stopped
+                self.current = nil
+                return
+            }
+            defer {
+                if self.playsAfterASkip { self.state = .playing }
+                if let reached = self.current, self.notGiven.contains(reached.album.tracks[reached.index]) { self.state = .paused }
+            }
             if !self.queued.isEmpty {
                 // What was put next comes before anything else, and the list is kept for after it.
                 if self.goesOnAt == nil { self.goesOnAt = (current.album, current.index + 1) }
@@ -415,7 +435,15 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     public func playPause() throws {
         try note("playpause")
-        if state == .playing { state = .paused } else if state == .paused { state = .playing }
+        if state == .playing { state = .paused } else if state == .paused, !letsGoOfItsTrack() { state = .playing }
+    }
+
+    /// Whether it stands at a track that Apple does not give it. Told to play there, it stops.
+    private func letsGoOfItsTrack() -> Bool {
+        guard let current, notGiven.contains(current.album.tracks[current.index]) else { return false }
+        state = .stopped
+        self.current = nil
+        return true
     }
 
     public func backTrack() throws { try note("back") }

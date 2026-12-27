@@ -48,7 +48,7 @@ sealed class Proof {
     /** The one-time secret the camera read from the QR code: 32 hexadecimal digits. */
     data class Secret(val text: String) : Proof()
 
-    /** The six digits a person typed. */
+    /** The pairing's code, which is the first six of the digits a person typed. */
     data class Code(val digits: String) : Proof()
 
     companion object {

@@ -62,7 +62,7 @@ class UpNextFrame(context: Context, attributes: AttributeSet?) : FrameLayout(con
  * Writes the words of a view smaller where they would be wider than their place, and in their own
  * size wherever there is room for it. Android does this by itself, and only since Android 8.
  */
-private class Fitting(private val view: TextView) {
+internal class Fitting(private val view: TextView) {
     /** The size they have where there is room for it. */
     private val largest = view.textSize
     private val measuring = TextPaint()

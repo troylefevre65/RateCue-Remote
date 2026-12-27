@@ -28,6 +28,8 @@ The marks `explicit` and `clean`, as `edition` on a song and on an album of the 
 
 The twelve digits of a pairing, as `digits` in what the helper gives its own Mac, were added on Dec 27, 2026, after the owner had noticed that the check number is the same for every remote. The helper's tests run them, by a client that sends nothing to a helper the digits do not name. No request of a remote is changed by them. [Pairing](#3-pairing) has them.
 
+The state's field `standstill` was added on Dec 27, 2026, with a `play` and a `next` that go past a track Music does not play. The helper's tests run both against a stand-in for Music. What Music makes of a skip there has not been seen. [A track that Music does not play](#a-track-that-music-does-not-play) has them.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -151,7 +153,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `type` | Fields | Reply | Does |
 | --- | --- | --- | --- |
 | `state` | | `state` | Returns the state as the helper last read it. The position in it is worked out as for an event. |
-| `transport` | `action`: `play`, `pause`, `playpause`, `next`, `back`, `previous` or `seek`; `position` with `seek` | | Sends Music the one command. `back` goes to the start of the track, or to the track before when already at the start, as Music's own command does. A `seek` to the end of the track, or past it, begins the next one. After the last track of an album Music stops then, with no track on. |
+| `transport` | `action`: `play`, `pause`, `playpause`, `next`, `back`, `previous` or `seek`; `position` with `seek` | | Sends Music the one command. `back` goes to the start of the track, or to the track before when already at the start, as Music's own command does. A `seek` to the end of the track, or past it, begins the next one. After the last track of an album Music stops then, with no track on. Where Music stands at [a track that it does not play](#a-track-that-music-does-not-play), `play`, `playpause` and `next` go past it. |
 | `search` | `text`, of 200 characters at most; `scope`: `catalog` or `library`; `kind`: `songs`, `albums` or `artists`; `limit`, at most 50 | `results`, and `originals` or `retryAfter` | Searches Apple Music's catalog or the listener's library, for songs, for albums or for artists. [Artists, and a search of the library](#artists-and-a-search-of-the-library) has the rest, and [Explicit songs and clean ones](#explicit-songs-and-clean-ones) has the two fields beside the results. |
 | `album` | `album`, a reference from a result | `album` with its `tracks` | Lists an album's tracks in order. |
 | `artist` | `artist`, a reference from a result of a search of the catalog for artists | `artist` with its `albums` | Lists the albums of an artist of Apple Music. |
@@ -629,6 +631,20 @@ A station of Apple Music's is chosen with `play`, by the reference its line of H
 
 **What has been run.** On the Hi-Fi Mac on Dec 25, 2026, once, by a script that sent Music what the helper sends: the link of a real station, with a playlist of the library playing. Music was playing another track 0.9 seconds after, the first sound came after 1.5 by the system's audio log, the track after it was known, and no alert came. The helper's own code for it has met the tests' stand-in alone. Not tried: a station chosen while Music is paused, stopped or closed, the one Music is paused on, a station with tracks waiting that were put next, and a station out of a real Home.
 
+### A track that Music does not play
+
+While a station's track plays, Music asks Apple for the next one, and now and then Apple refuses it. Music then plays the track it has to its end, goes to the next one all the same, and pauses there at 0:00. A play does not help: Music stops, and lets go of the track. The Hi-Fi Mac's records have this three times in the month before Dec 27, 2026, each time until somebody came, after 43 seconds, four minutes and twenty-one.
+
+```json
+"standstill": {"text": "Music came to this track and does not play it. Play goes on to the next one.", "over": false}
+```
+
+- **The state has `standstill` for as long as Music stands there.** It comes in the same state as the pause. A remote shows `text` as it is, where it shows a notice. Once Music has stopped with no track the words are "Music did not play its next track, and has stopped. Choose something to play." No word in `notices` goes with it, since an app from before that day would say that it does not know the word.
+- **`play`, `playpause` and `next` go past the track then.** Music is told to go to the next one, once more after three seconds where it stays, and to play where it stands still there too. The request is answered at once, and the state says the rest. `standstill` goes with the tap, and comes back where Music does not play, which can take 16 seconds. A second tap in that time goes past no further track once Music has got to the next one: it is the plain command then. Any other choice takes `standstill` away as well.
+- **The helper starts nothing by itself,** and `over` is always false. It is there for a helper that has Music go on with nobody asking: true would then say that Music plays again, for some seconds, and a remote would show the words without a warning.
+- **It is told by where Music stands,** because Music's scripting gives no reason. The track before was heard in the last four seconds and had come to its end. Music is paused at exactly 0:00 of another one, and has been for two seconds. And no remote has sent a `transport` since the track before was heard. Somebody who pauses at the Mac just as a track begins looks the same.
+- **Not seen:** whether a skip gets Music on there.
+
 ### The check for updates
 
 The helper says whether a newer helper is released, and which app is the newest. It tells and installs nothing. The owner asked for it on Dec 24, 2026.
@@ -695,6 +711,7 @@ The values below are made up to show the shape.
 - `format` comes from RateCue's status and from nowhere else. `level` and `certainty` are RateCue's own `certaintyLevel` and `certainty`. `confirmed` is true for the levels `verified` and `decoderConfirmed`. When RateCue is not running or its status is stale, `available` is false and the other fields are absent.
 - `next` and `device` are RateCue's `upcoming`, `deviceRateHz`, `deviceBitDepth` and `switchesDevice`, absent when RateCue gives none. `next` is given only while Music plays, as RateCue's own menu gives it. For a Dolby Atmos item it has `dolbyAtmos` true and no rate.
 - `device.match` is whether the device has the track's own format, by RateCue's word: `matches`, `differs`, or `onPurpose` where RateCue holds the device in another format with a reason. `device.matchText` is the sentence of RateCue's **Status** line for it. They are RateCue's `deviceMatch` and `deviceMatchText`. They are absent where RateCue does not say, as with nothing playing, with an estimate, or when Music plays to another device, with every RateCue up to 0.11.0, and with a helper up to 0.3.14. A remote shows the sentence as it stands, takes a word it does not know for no answer, and does not work the match out from the two formats: they can differ with nothing wrong. At a change of track `differs` can stand for a moment, while the device follows.
+- `standstill` is there while Music stands at a track that it came to by itself and does not play. [A track that Music does not play](#a-track-that-music-does-not-play) has the rest.
 - The helper sends the state when it changes, and looks at Music once more 0.4 s after each command, because Music goes on reporting its old state for a moment.
 - **A pause between two tracks is sent only when it lasts,** since Dec 26, 2026. RateCue can pause Music there while the device changes its format, for about a second at most: that is its option **Pause Music While the Device Switches**. So when Music is found paused in the last second of the track that played, or on another track than that one, the helper looks again every 0.4 s and sends the pause once it has stood for two seconds. A `hello` in that time is answered with the state before. Any other pause is sent at once, and so is one that a remote asked for. With a helper up to 0.3.14 a track that plays can look paused at 0:00 for five seconds.
 - `musicNotResponding` is given once Music has been "paused" with nothing loaded for three seconds. Music passes through that state for a moment as it quits.

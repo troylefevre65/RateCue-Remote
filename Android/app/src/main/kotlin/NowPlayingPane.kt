@@ -74,6 +74,9 @@ import kotlin.math.roundToInt
  * chose in Settings: by a notice that stays or slides away, by a mark at the format alone, or not
  * at all. The owner asked for the choice on Dec 27, 2026. [DeviceWatch] has when each is there.
  *
+ * Where Music came to a track and did not play it, the helper says so in its own words, and they
+ * are here for as long as it does. They say why it is silent, and what play does now.
+ *
  * With `beside` it stands beside the library in a tablet's window, which has a line over the two
  * with the state of the connection and the way to Settings. What is becoming of a choice is then
  * said beside it, where the choice was made. `behind` is the view whose ground takes the
@@ -127,6 +130,8 @@ class NowPlayingPane(
     private val sight = Sight(formatDetails)
     private val deviceCard: SlidingCard = findViewById(R.id.device_notice)
     private val deviceWords: FormatLine = findViewById(R.id.device_words)
+    private val standstill: View = findViewById(R.id.standstill)
+    private val standstillWords: FormatLine = standstill.findViewById(R.id.notice_text)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
     private val light = controller.options.light
@@ -145,6 +150,15 @@ class NowPlayingPane(
     private var movedIn: String? = null
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
+
+    /** What the line about a Music that did not play a track was last given, while it is there. */
+    private var standstillGiven: RemoteState.Standstill? = null
+
+    /** Closes the room of that line. */
+    private val standstillCloses = Runnable {
+        if (settled) (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+        standstill.visibility = View.GONE
+    }
 
     /** What the card of the device was last given, while it is there. */
     private var deviceGiven: DeviceWatch.Shown? = null
@@ -412,6 +426,7 @@ class NowPlayingPane(
         // The format has RateCue's words again before their notice goes, and gives them to a screen reader that was on it.
         format(state)
         device()
+        standstill(state)
         notices(state)
         tick()
     }
@@ -829,6 +844,33 @@ class NowPlayingPane(
     /** The parts as sentences, one after another, for a screen reader. */
     private fun spoken(vararg parts: String?): String =
         parts.filterNotNull().map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ") + "."
+
+    /**
+     * That Music came to a track and did not play it, in the helper's words, for as long as the
+     * helper gives them. Once Music plays again they say that it went on, and are no warning any
+     * more.
+     */
+    private fun standstill(state: RemoteState?) {
+        val now = state?.standstill
+        val before = standstillGiven
+        if (now == before) return
+        standstillGiven = now
+        playing.removeCallbacks(standstillCloses)
+        if (now == null) {
+            standstillWords.givesWay(title)
+            // The page goes back before what it went to is closed. With that gone from it, it would jump.
+            if (settled && sight.back(standstill, slowly = true)) playing.postDelayed(standstillCloses, Sight.BACK_IN) else standstillCloses.run()
+            return
+        }
+        // It comes by itself, as Music falls silent. So its place opens first, the page goes to it, and it is read out.
+        if (settled && before == null) (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+        standstillWords.words = now.text
+        standstillWords.setTextColor(color(if (now.over) R.attr.remoteText else R.attr.remoteWarning))
+        standstillWords.setCompoundDrawablesRelativeWithIntrinsicBounds(if (now.over) null else context.getDrawable(R.drawable.ic_warning), null, null, null)
+        standstill.visibility = View.VISIBLE
+        if (settled) standstill.tell(now.text)
+        if (before == null && !context.isReadOut) sight.bring(standstill)
+    }
 
     /** What the helper notes. The volume alone is something the app can put right, and has a button. */
     private fun notices(state: RemoteState?) {

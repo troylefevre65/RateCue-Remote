@@ -10,6 +10,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class SessionTests {
     private val line = FakeLine()
@@ -629,6 +630,28 @@ class SessionTests {
         PairingAttempt(line, timer, Proof.Code("123456"), "Remote") { result = it }.start()
         line.events!!.opened()
         assertEquals(PairingAttempt.Result.Failed(null), result)
+    }
+
+    @Test
+    fun aPairingTellsOfItsConnectionBeforeItSendsAnything() {
+        var sentBefore: Int? = null
+        PairingAttempt(line, timer, Proof.Code("123456"), "Remote", connected = { sentBefore = line.sent.size }) {}.start()
+        assertNull(sentBefore)
+        line.events!!.opened()
+        assertEquals(0, sentBefore)
+        assertEquals("pair", line.last().text("type"))
+    }
+
+    @Test
+    fun aPairingThatWasCancelledFirstMakesNoConnectionAndSendsNothing() {
+        val attempt = PairingAttempt(line, timer, Proof.Code("123456"), "Remote", connected = { fail("It is over.") }) { fail("It is over.") }
+        attempt.start()
+        attempt.cancel()
+        line.events!!.opened()
+        assertEquals(0, line.sent.size)
+        val opens = line.opens
+        attempt.start()
+        assertEquals(opens, line.opens)
     }
 
     @Test

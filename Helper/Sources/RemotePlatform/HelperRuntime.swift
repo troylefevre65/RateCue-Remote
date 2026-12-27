@@ -243,6 +243,7 @@ public final class HelperRuntime: RemoteBackend {
     /// When a look last found Music playing, by the continuous clock.
     private var lastPlayedAt = -Double.infinity
     private var between = BetweenTracks()
+    private var standstill = Standstill()
     /// How soon Music is looked at again after a look that fell between two tracks.
     static let looksAgainAfter = 0.4
     /// When Music was first seen "paused" with nothing loaded, if it still is.
@@ -497,6 +498,7 @@ public final class HelperRuntime: RemoteBackend {
     /// clients besides the `greeted`, who have it in their answer to hello. On the server's queue.
     private func tell(_ state: RemoteState, greeted: Int) {
         if let last = lastState, state.looksTheSame(as: last) { return }
+        if let standstill = state.standstill, standstill != lastState?.standstill { server.log("The remotes are told: \(standstill.text)") }
         lastState = state
         guard clients > greeted else { return }
         // Sent in its turn on this queue, and so after the answers to hello just handed over.
@@ -535,10 +537,19 @@ public final class HelperRuntime: RemoteBackend {
         case .state:
             reply(Messages.reply(id: id, ["state": lastStateAsOfNow()?.json ?? [:]]))
         case let .transport(action):
-            newGeneration()
-            onMusic(id, reply, command: Self.words(for: action)) {
+            let mine = newGeneration()
+            onMusicOrLater(id, reply, command: Self.words(for: action)) {
+                // Where Music stands at a track that it does not play, a play is for the music to go on.
+                // So is a skip, and Music may stand still at the track after it too.
+                let left = [.play, .playpause, .next].contains(action) ? self.standstill.standsAt(Clocks.continuous()) : nil
+                if let left, try self.service.stands(at: left) {
+                    reply(Messages.reply(id: id, [:]))
+                    self.goOn(past: left, generation: mine)
+                    return nil
+                }
                 try self.service.transport(action)
                 if action == .pause || action == .playpause { self.between.standsStill() }
+                self.standstill.aRemoteActs()
                 return [:]
             }
         case let .musicVolume(percent):
@@ -1601,6 +1612,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 self.setSequenceRunning(true)
                 defer { self.setSequenceRunning(false) }
+                self.nothingStandsAnyMore()
                 do {
                     let result = try self.service.play(
                         reference, album: album, country: self.parts.country, shuffle: shuffle,
@@ -1647,6 +1659,41 @@ public final class HelperRuntime: RemoteBackend {
             }
         } else {
             onMusic(nil)
+        }
+    }
+
+    /// Has Music go on past a track that it came to and does not play, for a remote that has its answer
+    /// by now. It holds the Music queue meanwhile, and the state says what came of it. On that queue.
+    private func goOn(past databaseID: Int, generation mine: Int) {
+        setSequenceRunning(true)
+        defer { setSequenceRunning(false) }
+        nothingStandsAnyMore()
+        let why: String?
+        do {
+            why = try service.goOn(past: databaseID, isCancelled: { self.currentGeneration() != mine }).failure?.rawValue
+        } catch {
+            why = (error as? RemoteError)?.code.rawValue ?? "\(error)"
+        }
+        log("Music did not play track-\(databaseID), which it came to by itself. A remote had it go on: \(why ?? "it plays the next one").")
+        if why != nil, let now = try? music.nowPlaying() {
+            // A second tap ends the first one's work. Where Music had got to the next track by then it is
+            // about to play it, and that tap is not to go past this one as well.
+            let isAnotherTrack = now.track.map { $0.databaseID != databaseID } ?? false
+            if !isAnotherTrack || currentGeneration() == mine { standstill.didNotGoOn(now, at: Clocks.continuous()) }
+        }
+        between.standsStill()
+        lookNowAndAgain()
+    }
+
+    /// Something is done about a Music that stands still, and the remotes are told so at once. The look
+    /// that would tell them waits until that is through. On the Music queue.
+    private func nothingStandsAnyMore() {
+        standstill.forget()
+        serverQueue.async {
+            guard var state = self.lastStateAsOfNow(), state.standstill != nil else { return }
+            state.standstill = nil
+            self.lastState = state
+            self.server.broadcast(Messages.event("state", state.json))
         }
     }
 
@@ -2009,8 +2056,10 @@ public final class HelperRuntime: RemoteBackend {
         do {
             let now = try self.music.nowPlaying()
             noteWhatPlays(now)
-            isBetweenTracks = between.take(now, at: Clocks.continuous())
-            if now.state == .playing { lastPlayedAt = Clocks.continuous() }
+            let seen = Clocks.continuous()
+            isBetweenTracks = between.take(now, at: seen)
+            standstill.take(now, at: seen)
+            if now.state == .playing { lastPlayedAt = seen }
             music = .success(now)
         } catch let error as MusicError {
             music = .failure(error)
@@ -2023,6 +2072,7 @@ public final class HelperRuntime: RemoteBackend {
             lastPlayer = .stopped
             lastPlayedAt = -.infinity
             between.standsStill()
+            standstill.forget()
         // A look that failed says nothing of what Music does, and the state has no track until one
         // succeeds. Until Dec 26, 2026 a Music that answered with an error was taken for one that
         // had stopped, and the next look came at the fifth tick.
@@ -2042,7 +2092,7 @@ public final class HelperRuntime: RemoteBackend {
         }
         let state = StateBuilder.make(
             music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
-            opensMusic: parts.openMusic != nil
+            opensMusic: parts.openMusic != nil, standstill: standstill.told(at: Clocks.continuous())
         )
         return (state, isBetweenTracks)
     }

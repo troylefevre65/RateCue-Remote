@@ -2,15 +2,15 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written from Dec 25 to 27, 2026, for versions 0.2.0 to 0.3.0, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written from Dec 25 to 27, 2026, for versions 0.2.0 to 0.3.1, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, the button that opens Music on the Mac, which needs helper 0.3.13 or later, and the explicit songs in a search and a cover for every line of Up Next, which need helper 0.3.14 or later. How far Music turns a station's track down or up needs RateCue 0.11.0 or later besides. Whether the DAC has the track's own format needs helper 0.3.15 or later and RateCue 0.11.1 or later.
-- **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, the button that opens Music on the Mac, which needs helper 0.3.13 or later, and the explicit songs in a search and a cover for every line of Up Next, which need helper 0.3.14 or later. How far Music turns a station's track down or up needs RateCue 0.11.0 or later besides. Whether the DAC has the track's own format needs helper 0.3.15 or later and RateCue 0.11.1 or later. Two things need App 0.3.1 and a helper later than 0.3.16, and neither is released yet: that the app says so when Music does not play a track it has come to, and a pairing by typed digits with nothing to choose and nothing to compare.
+- **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and where there is none the Mac has digits to type instead.
 
 ## 1. Download the file, on the phone
 
@@ -52,10 +52,12 @@ The app opens on "This remote is not paired".
    "$HOME/Applications/RateCue Remote Helper.app/Contents/MacOS/ratecue-remote-helper" pair
    ```
 
-   Either shows a QR code, a six-digit code and a check number, which are good for two minutes and for one remote.
+   Either shows a QR code, and digits to type where there is no camera. Both are good for two minutes and for one remote. There are twelve digits. An older helper, up to 0.3.16, or an older RateCue shows six, and a check number beside them.
 2. In the app, tap **Pair with the helper**. In App 0.2.3 and the ones before it that screen says to run `ratecue-remote-helper pair`, which Terminal does not know. Step 1 is how it goes.
 3. Tap **Scan the QR code**, let the app use the camera, and point it at the code with the phone held upright. Nothing more is asked.
-4. Without a camera, choose the Mac in the list the app shows, type the six-digit code and tap **Pair**. The app then shows a check number, and the Mac shows one too, under that name. **It is not the code you typed,** though it has six digits as well. When the two check numbers are the same, tap **It is the same**. When they are not, nothing is kept, and the code is used up: start a new pairing at the Mac.
+4. Without a camera, type the twelve digits and tap **Pair**. Nothing more is asked: the app knows by them which Mac shows them. That is with App 0.3.1 or later.
+
+   **Where the Mac shows six digits, or the app is 0.3.0 or older,** it takes two steps more. Such an app has room for the first six of the twelve, and they are what it needs. Choose the Mac in the list the app shows, type the six digits and tap **Pair**. The app then shows a check number, and the Mac shows one too, under that name. **It is not the code you typed,** though it has six digits as well. When the two check numbers are the same, tap **It is the same**. When they are not, nothing is kept, and the code is used up: start a new pairing at the Mac.
 
 The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
 

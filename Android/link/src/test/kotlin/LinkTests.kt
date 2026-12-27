@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.link
 
+import okhttp3.tls.HandshakeCertificates
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.DeviceMatch
@@ -44,6 +45,7 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.UpNextLine
 import org.ratecue.remote.core.UpNextListing
 import org.ratecue.remote.core.UpNextPage
@@ -57,6 +59,7 @@ import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -148,6 +151,9 @@ class LinkTests {
         var state: RemoteState? = null
         val links = java.util.concurrent.CopyOnWriteArrayList<Link>()
 
+        /** Every state that came, for one that may be gone again before it is looked for. */
+        val states = java.util.concurrent.CopyOnWriteArrayList<RemoteState>()
+
         /** Every stage of a play sequence the helper has told of, in the order they came. */
         val plays = java.util.concurrent.CopyOnWriteArrayList<PlayEvent>()
 
@@ -168,6 +174,7 @@ class LinkTests {
 
         override fun stateChanged(state: RemoteState?) {
             this.state = state
+            state?.let(states::add)
         }
 
         override fun played(event: PlayEvent) {
@@ -2461,13 +2468,115 @@ class LinkTests {
         assertTrue(assertIs<Outcome.Refused>(remote.ask(Request.OpenMusic)).error.unknownRequest)
     }
 
+    /** An album that plays from its first track, and the titles of all of them. */
+    private fun playing(helper: StandInHelper, remote: Remote): List<String> {
+        val titles = helper.change {
+            handOver(World.lined(Shelf.timeOut))
+            transport("play", null)
+            songs.map { it.title }
+        }
+        remote.await("the album's first track should be playing") { remote.state?.let { it.track?.title == titles.first() && it.music.player == Player.Playing } == true }
+        return titles
+    }
+
+    /** Whether Music is at that track, as the state has it, and plays or stands. */
+    private fun Remote.isAt(title: String, player: Player) = state?.let { it.track?.title == title && it.music.player == player } == true
+
+    @Test
+    fun aTrackThatMusicDoesNotPlayIsSaidAndAPlayOrASkipGoesPastIt() {
+        val helper = helper()
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        assertNull(remote.state?.standstill)
+        for ((round, action) in listOf(TransportAction.Play, TransportAction.Next).withIndex()) {
+            assertTrue(helper.haltMusic())
+            remote.await("Music should stand at the next track") { remote.isAt(titles[2 * round + 1], Player.Paused) }
+            // The words come with the pause.
+            assertEquals(RemoteState.Standstill(StandInHelper.DOES_NOT_PLAY, over = false), remote.state?.standstill)
+            assertEquals(0.0, remote.state?.track?.position)
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(action)))
+            remote.await("the track after it should be playing after $action") { remote.isAt(titles[2 * round + 2], Player.Playing) }
+            assertNull(remote.state?.standstill)
+        }
+
+        // A pause that a remote asked for is no such thing, and play goes on with the same track.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Pause)))
+        remote.await("the fifth track should be paused") { remote.isAt(titles[4], Player.Paused) }
+        assertNull(remote.state?.standstill)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the fifth track should go on") { remote.isAt(titles[4], Player.Playing) }
+    }
+
+    @Test
+    fun aPlayAtTheMacHasMusicLetGoOfSuchATrackAndSoHasARemoteWithAnOlderHelper() {
+        val helper = helper()
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        val takeFive = remote.search("take five").first()
+        assertTrue(helper.haltMusic())
+        remote.await("Music should stand at the second track") { remote.state?.standstill != null }
+        // Play is nothing to go on by any more then, and the words are others.
+        helper.change { transport("play", null) }
+        remote.await("Music should have stopped") { remote.state?.let { it.music.player == Player.Stopped && it.track == null } == true }
+        assertEquals(RemoteState.Standstill(StandInHelper.HAS_STOPPED, over = false), remote.state?.standstill)
+        assertEquals(PlayStage.Playing, remote.play(takeFive.item).last().stage)
+        remote.await("nothing should be said of it") { remote.state?.let { it.standstill == null && it.music.player == Player.Playing } == true }
+
+        // A helper up to 0.3.16 sends such a Music the play alone, and says nothing of it before or after.
+        helper.answerAs(StandInHelper.Built.Matches)
+        playing(helper, remote)
+        assertTrue(helper.haltMusic())
+        remote.await("Music should stand at the second track again") { remote.isAt(titles[1], Player.Paused) }
+        assertNull(remote.state?.standstill)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should have stopped again") { remote.state?.let { it.music.player == Player.Stopped && it.track == null } == true }
+        assertNull(remote.state?.standstill)
+    }
+
+    @Test
+    fun whereMusicDoesNotPlayTheTrackAfterItEitherTheWordsComeBack() {
+        val helper = helper()
+        helper.goingPastTakes = 600
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        assertTrue(helper.haltMusic(twice = true))
+        remote.await("Music should stand at the second track") { remote.state?.standstill != null }
+        // They go with the tap, before anybody knows what comes of it.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the words should have gone") { remote.state?.standstill == null }
+        assertTrue(remote.isAt(titles[1], Player.Paused))
+        remote.await("Music should stand at the third track") { remote.state?.standstill != null }
+        assertEquals(RemoteState.Standstill(StandInHelper.DOES_NOT_PLAY, over = false), remote.state?.standstill)
+        assertTrue(remote.isAt(titles[2], Player.Paused))
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the fourth track should be playing") { remote.isAt(titles[3], Player.Playing) }
+        assertNull(remote.state?.standstill)
+    }
+
+    @Test
+    fun aLaterHelperMayGoPastSuchATrackByItselfAndSaysSoForAWhile() {
+        val helper = helper()
+        helper.goesOnByItself = true
+        helper.goingPastTakes = 300
+        helper.wentOnLasts = 400
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        assertTrue(helper.haltMusic())
+        remote.await("the third track should be playing") { remote.isAt(titles[2], Player.Playing) }
+        assertTrue(remote.states.any { it.standstill == RemoteState.Standstill(StandInHelper.DOES_NOT_PLAY, over = false) })
+        assertEquals(RemoteState.Standstill(StandInHelper.WENT_ON, over = true), remote.state?.standstill)
+        remote.await("nothing more should be said of it") { remote.state?.standstill == null }
+        assertTrue(remote.isAt(titles[2], Player.Playing))
+    }
+
     @Test
     fun everyHelperThereHasBeenHasWhatTheOneBeforeItHadAndOneThingMore() {
         val helper = StandInHelper()
         fun has() = listOf(
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
-            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover,
+            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
+            helper.passesTheMatchOn, helper.goesPast,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
@@ -3060,6 +3169,143 @@ class LinkTests {
         assertEquals(pairing.check, shown.checkNumber, "The remote shows the number the Mac shows.")
     }
 
+    /** What becomes of digits typed in the app, where helpers may be at any of these places. */
+    private fun typed(digits: String, vararg places: Endpoint): PairingRound.Ended {
+        val typed = assertNotNull(TypedCode.read(digits), digits)
+        val timer = SerialTimer()
+        try {
+            val came = ArrayBlockingQueue<PairingRound.Ended>(1)
+            val tried = places.map { PairingRound.Place(it.copy(certificate = null, typed = typed)) }
+            timer.run { PairingRound(tried, { to -> HelperLine({ to }, timer::run) }, timer, Proof.Code(typed.code), "Test remote") { came.put(it) }.start() }
+            return came.poll(15, TimeUnit.SECONDS) ?: fail("The pairing never ended.")
+        } finally {
+            timer.shutDown()
+        }
+    }
+
+    /** A place on this computer where nothing answers. */
+    private fun nobody(): Endpoint = java.net.ServerSocket(0).use { Endpoint("127.0.0.1", it.localPort, null) }
+
+    @Test
+    fun twelveTypedDigitsNameTheHelperAndLeaveNothingToCompare() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        assertEquals(12, pairing.digits.length)
+        assertTrue(pairing.digits.startsWith(pairing.code))
+        val ended = typed(pairing.digits, endpoint(helper))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(helper.fingerprint, ended.shown)
+        assertEquals(listOf("Test remote"), helper.handsets().map { it.name })
+        // The code is good once, and no digit of it can be mistyped where the last six fit.
+        assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), typed(pairing.digits, endpoint(helper)).result)
+    }
+
+    @Test
+    fun whateverTheDigitsDoNotNameIsSentNothing() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        // Another that answers in the helper's place and has a pairing open too, which five wrong tries would end.
+        val another = helper()
+        val its = another.openPairing()
+        repeat(6) {
+            val ended = typed(pairing.digits, endpoint(another))
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), ended.result)
+            assertNull(ended.shown, "Its certificate was not taken.")
+        }
+        // A digit mistyped, in either half, is found before anything is sent, and is no wrong try at the right helper.
+        for (at in listOf(0, 2, 5, 6, 8, 11)) {
+            val mistyped = pairing.digits.replaceRange(at, at + 1, if (pairing.digits[at] == '9') "0" else "9")
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), typed(mistyped, endpoint(helper)).result, "The digit ${at + 1}.")
+        }
+        assertEquals(emptyList(), helper.handsets() + another.handsets())
+        assertIs<PairingAttempt.Result.Paired>(typed(its.digits, endpoint(another)).result)
+        assertIs<PairingAttempt.Result.Paired>(typed(pairing.digits, endpoint(helper)).result)
+    }
+
+    @Test
+    fun ofSeveralHelpersTheOneThatTheDigitsNameIsPairedWith() {
+        val first = helper()
+        val second = helper()
+        first.openPairing()
+        val pairing = second.openPairing()
+        val ended = typed(pairing.digits, nobody(), endpoint(first), endpoint(second))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(second.port, ended.with.at.port)
+        assertEquals(second.fingerprint, ended.shown)
+        assertEquals(emptyList(), first.handsets())
+        // What the named one answers is the end, whatever the others say.
+        val again = typed(pairing.digits, endpoint(second), endpoint(first), nobody())
+        assertEquals(PairingAttempt.Result.Refused(Errors.UNAUTHORIZED, "No pairing is open for this."), again.result)
+        assertEquals(second.port, again.with.at.port)
+        assertEquals(emptyList(), again.away)
+    }
+
+    @Test
+    fun aHelperThatGivesNoAnswerCostsNoTime() {
+        val helper = helper()
+        // As a Mac that sleeps: the connection is made, and nothing is said over it.
+        java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { sleeper ->
+            val silent = Endpoint("127.0.0.1", sleeper.localPort, null)
+            val pairing = helper.openPairing()
+            val before = System.nanoTime()
+            val ended = typed(pairing.digits, silent, silent, silent, endpoint(helper))
+            assertIs<PairingAttempt.Result.Paired>(ended.result)
+            assertTrue(System.nanoTime() - before < HelperLine.CONNECT_WITHIN * 1_000_000, "The three that do not answer were not waited for.")
+        }
+    }
+
+    @Test
+    fun aHelperThatWasFoundTwiceIsSentTheCodeOnce() {
+        val helper = helper()
+        repeat(8) {
+            val pairing = helper.openPairing()
+            assertIs<PairingAttempt.Result.Paired>(typed(pairing.digits, endpoint(helper), endpoint(helper), endpoint(helper)).result)
+        }
+        assertEquals(8, helper.handsets().size)
+        assertEquals(0, said.count { it == "A pairing was refused." }, "The code came a second time.")
+    }
+
+    @Test
+    fun whereTheNamedHelperIsNotAmongThemItIsSaidOfOneThatAnsweredAndWhichDidNot() {
+        val another = helper()
+        val away = nobody()
+        val digits = TypedCode("123456", Fingerprint.of(StandInHelper.newIdentity().certificate.encoded)).digits
+        for (places in listOf(arrayOf(endpoint(another), away), arrayOf(away, endpoint(another)))) {
+            val ended = typed(digits, *places)
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.NOT_THE_NAMED_HELPER), ended.result)
+            assertEquals(listOf(away.port), ended.away.map { it.at.port })
+        }
+        assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, away, nobody()).result)
+    }
+
+    @Test
+    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+        val identity = StandInHelper.newIdentity()
+        val digits = TypedCode("123456", Fingerprint.of(identity.certificate.encoded)).digits
+        val tls = HandshakeCertificates.Builder().heldCertificate(identity).build().sslContext().serverSocketFactory
+        tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { full ->
+            thread(isDaemon = true) {
+                full.accept().use {
+                    val asked = it.getInputStream().bufferedReader()
+                    while (!asked.readLine().isNullOrEmpty()) Unit
+                    it.getOutputStream().write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                }
+            }
+            val ended = typed(digits, endpoint(helper()), Endpoint("127.0.0.1", full.localPort, null))
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.REFUSED_THE_CONNECTION), ended.result)
+            assertEquals(full.localPort, ended.with.at.port)
+        }
+    }
+
+    @Test
+    fun sixTypedDigitsGoTheOldWayWithTheCheckNumberToCompare() {
+        val helper = helper()
+        val pairing = helper.openPairing()
+        val ended = typed(pairing.code, endpoint(helper))
+        assertIs<PairingAttempt.Result.Paired>(ended.result)
+        assertEquals(pairing.check, assertNotNull(ended.shown).checkNumber)
+    }
+
     @Test
     fun aPairingWorksOnceAndFiveWrongTriesEndIt() {
         val helper = helper()
@@ -3173,6 +3419,9 @@ class LinkTests {
         val notTheHelper = javax.net.ssl.SSLHandshakeException("handshake")
         notTheHelper.initCause(java.security.cert.CertificateException(HelperTrust.NOT_THE_HELPER))
         assertEquals(HelperLine.NOT_THE_PAIRED_HELPER, HelperLine.words(notTheHelper, null))
+        val notNamed = javax.net.ssl.SSLHandshakeException("handshake")
+        notNamed.initCause(java.security.cert.CertificateException(HelperTrust.NOT_NAMED))
+        assertEquals(HelperLine.NOT_THE_NAMED_HELPER, HelperLine.words(notNamed, null))
     }
 
     @Test
