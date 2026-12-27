@@ -124,6 +124,7 @@ class NowPlayingPane(
     private val formatNext: FormatLine = findViewById(R.id.format_next)
     private val formatDevice: FormatLine = findViewById(R.id.format_device)
     private val formatMatch: FormatLine = findViewById(R.id.format_match)
+    private val sight = Sight(formatDetails)
     private val deviceCard: SlidingCard = findViewById(R.id.device_notice)
     private val deviceWords: FormatLine = findViewById(R.id.device_words)
     private val notices: LinearLayout = findViewById(R.id.notices)
@@ -196,14 +197,13 @@ class NowPlayingPane(
         val showOrHide = View.OnClickListener {
             detailsAsked = !detailsAsked
             controller.formatSeen(this, detailsAsked)
-            (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
-            // A notice that would have gone by itself gives its words to what was just opened.
-            device(slides = false)
-            format(controller.state)
+            // The page goes back before what it went to is closed. With that gone from it, it would jump.
+            if (!detailsAsked && sight.back(formatDetails, slowly = true)) playing.postDelayed(::details, Sight.BACK_IN) else details()
         }
         format.setOnClickListener(showOrHide)
         formatDetails.setOnClickListener(showOrHide)
         deviceCard.onAway = controller::putDeviceAway
+        deviceCard.onOut = { if (sight.back(deviceCard, slowly = true)) Sight.BACK_IN else 0L }
         deviceCard.onClosing = { (playing as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, ChangeBounds()) } }
         back.setOnClickListener { controller.transport(TransportAction.Back) }
         next.setOnClickListener { controller.transport(TransportAction.Next) }
@@ -752,6 +752,16 @@ class NowPlayingPane(
         format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
     }
 
+    /** Opens the rest of what RateCue says of the format, or closes it, as was asked for. */
+    private fun details() {
+        (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+        // A notice that would have gone by itself gives its words to what was just opened.
+        device(slides = false)
+        format(controller.state)
+        // A screen reader has all of it from the format itself.
+        if (detailsAsked && !context.isReadOut) sight.bring(formatDetails)
+    }
+
     /**
      * Puts the format in its small place, with the mark of a device that does not have it before
      * it and what Music turns the track to after it. They are the words of one line, and in large
@@ -790,7 +800,11 @@ class NowPlayingPane(
         val words = now?.notice
         if (now == null || words == null) {
             deviceCard.givesWay(format)
-            return if (settled && slides) deviceCard.go() else deviceCard.leave()
+            if (settled && slides) return deviceCard.go()
+            deviceCard.leave()
+            // With what was opened in its place the page is to stay.
+            if (slides) sight.back(deviceCard, slowly = false)
+            return
         }
         deviceWords.words = words
         deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
@@ -802,6 +816,8 @@ class NowPlayingPane(
             deviceCard.tell(words)
         }
         deviceCard.come()
+        // One that stays can be gone to at any time. And a screen reader reads it out, wherever the page stands.
+        if (now.passes && !context.isReadOut) sight.bring(deviceCard)
     }
 
     /** A line with a format in it, or none. */

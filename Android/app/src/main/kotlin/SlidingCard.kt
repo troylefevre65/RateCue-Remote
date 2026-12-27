@@ -24,7 +24,10 @@ class SlidingCard(context: Context, attributes: AttributeSet?) : LinearLayout(co
     /** The listener has put the card away. Whoever is told has it [go]. */
     var onAway: (() -> Unit)? = null
 
-    /** The card is out of sight, and the room it had is about to be closed. */
+    /** The card has slid out. Whoever is told says for how long its room is to stay open yet, in milliseconds. */
+    var onOut: (() -> Long)? = null
+
+    /** The room the card had is about to be closed. */
     var onClosing: (() -> Unit)? = null
 
     /** From the moment the card is to go until it comes again. */
@@ -36,6 +39,11 @@ class SlidingCard(context: Context, attributes: AttributeSet?) : LinearLayout(co
     private var sliding = false
     private var speed: VelocityTracker? = null
 
+    private val close = Runnable {
+        onClosing?.invoke()
+        visibility = GONE
+    }
+
     init {
         setOnClickListener { onAway?.invoke() }
         accessibilityDelegate = Taps(R.string.device_put_away)
@@ -43,7 +51,7 @@ class SlidingCard(context: Context, attributes: AttributeSet?) : LinearLayout(co
 
     /** Puts the card in its place, wherever it was left. */
     fun come() {
-        animate().cancel()
+        rest()
         going = false
         translationX = 0f
         alpha = 1f
@@ -53,19 +61,26 @@ class SlidingCard(context: Context, attributes: AttributeSet?) : LinearLayout(co
     /** Has the card slide out, on from where a finger left it, and closes the room it had. */
     fun go() {
         if (visibility != VISIBLE || going) return
+        rest()
         going = true
         val aside = if (translationX < 0) -width else width
         animate().translationX(aside.toFloat()).alpha(0f).setDuration(GOES_IN).withEndAction {
-            onClosing?.invoke()
-            visibility = GONE
+            val stays = onOut?.invoke() ?: 0L
+            if (stays > 0) postDelayed(close, stays) else close.run()
         }.start()
     }
 
     /** Takes the card away with nothing moving. */
     fun leave() {
-        animate().cancel()
+        rest()
         going = true
         visibility = GONE
+    }
+
+    /** Ends whatever is on its way. */
+    private fun rest() {
+        animate().cancel()
+        removeCallbacks(close)
     }
 
     // A touch that is no slide goes on to Android's own, which makes a click of a tap.

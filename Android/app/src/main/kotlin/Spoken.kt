@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ListView
 import android.widget.TextView
@@ -34,6 +35,10 @@ fun TextView.say(words: String, news: Boolean) {
 fun View.readOut(isRead: Boolean) {
     importantForAccessibility = if (isRead) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO
 }
+
+/** Whether a screen reader has the touches, and reads out what is on the screen. */
+val Context.isReadOut: Boolean
+    get() = (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
 
 /** Has words read out for what the screen shows without any, such as that a list has opened. */
 fun View.tell(words: String) {
