@@ -29,17 +29,25 @@ object Says {
 
     /**
      * Why there is no track to show, when there is none: Music is not open, may not be controlled,
-     * does not answer, or simply plays nothing. Null when there is a track.
+     * does not answer, or simply plays nothing. Null when there is a track. A Music that does not
+     * answer and was closed a moment ago, `sinceClosed` milliseconds, is starting: [OpenWatch] has
+     * how long that is said.
      */
-    fun noTrack(state: RemoteState): String? = when {
+    fun noTrack(state: RemoteState, sinceClosed: Long? = null): String? = when {
         !state.music.running -> "Music is not open on the Mac."
         !state.music.allowed ->
             "macOS has not let the helper control Music. On the Mac, allow it in System Settings, under Privacy & Security, Automation."
         state.track != null -> null
-        state.says(Notices.MUSIC_NOT_ANSWERING) -> "Music is not answering the helper."
+        state.says(Notices.MUSIC_NOT_ANSWERING) -> if (OpenWatch.isStarting(sinceClosed)) MUSIC_STARTING else "Music is not answering the helper."
         state.says(Notices.MUSIC_NOT_RESPONDING) -> "Music is paused with nothing loaded."
         else -> "Nothing is playing."
     }
+
+    /** Said of a Music that runs and does not answer yet. It promises no time: one took more than a minute. */
+    const val MUSIC_STARTING = "Music is starting on the Mac. That can take a minute or more."
+
+    /** Said where the helper had Music opened and no state has it open by [OpenWatch.WAITS]. */
+    const val MUSIC_NOT_OPENED_YET = "Music has not opened on the Mac yet."
 
     /** Why the place of the format is empty, when RateCue's status gave none. Null when it gave one. */
     fun noFormat(state: RemoteState): String? = when {

@@ -60,6 +60,9 @@ import kotlin.math.roundToInt
  * What comes after the playing track is named in a line, and a tap on that line puts Up Next in
  * the picture's place: see [UpNextPanel]. Another tap, or Back, gives the picture its place again.
  *
+ * With no track the picture's place says why there is none. Where that is that Music is not open
+ * on the Mac, it has the button that opens it: [MusicOpener].
+ *
  * With `beside` it stands beside the library in a tablet's window, which has a line over the two
  * with the state of the connection and the way to Settings. What is becoming of a choice is then
  * said beside it, where the choice was made. `behind` is the view whose ground takes the
@@ -84,7 +87,9 @@ class NowPlayingPane(
     private val unpairedText: TextView = findViewById(R.id.unpaired_text)
     private val pair: Button = findViewById(R.id.pair)
     private val artwork: ImageView = findViewById(R.id.artwork)
+    private val noTrack: View = findViewById(R.id.no_track)
     private val nothing: TextView = findViewById(R.id.nothing)
+    private val opener = MusicOpener(findViewById(R.id.open_music), then = nothing, controller)
     private val title: TextView = findViewById(R.id.title)
     private val byline: TextView = findViewById(R.id.byline)
     private val position: SeekBar = findViewById(R.id.position)
@@ -413,12 +418,10 @@ class NowPlayingPane(
         byline.visibility = if (byline.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
         // With no track, the place of its picture says why there is none.
-        val why = when {
-            state == null -> ""
-            else -> Says.noTrack(state)
-        }
-        nothing.say(why.orEmpty(), news)
-        nothing.visibility = if (why == null) View.GONE else View.VISIBLE
+        val why = if (state == null) "" else controller.noTrack
+        val passed = opener.show(offered = controller.canOpenMusic)
+        nothing.say(why.orEmpty(), news = news && !passed)
+        noTrack.visibility = if (why == null) View.GONE else View.VISIBLE
         artwork.visibility = if (why == null && !upNext.open) View.VISIBLE else View.INVISIBLE
         // A track the helper has no picture for has a mark that says so, and not an empty place.
         val picture: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture

@@ -8,12 +8,14 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import org.ratecue.remote.core.Player
-import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.TransportAction
+import kotlin.math.roundToInt
 
 /**
  * The bar at the foot of the library and of an album. While the helper is playing what was chosen
@@ -22,6 +24,9 @@ import org.ratecue.remote.core.TransportAction
  * words and, after them, play or pause and the next track. With the phone on its side the bar is
  * narrow and has play or pause alone. What the helper would not do for a tap on one of those is
  * said in the bar, in the helper's words. A tap anywhere else leads to Now Playing.
+ *
+ * Where the bar says that Music is not open on the Mac, as it does to a listener who has just
+ * tapped a song, it has the button that opens it: [MusicOpener].
  *
  * On a tablet, with Now Playing beside the library, `toNowPlaying` is null. The bar is then there
  * only while there is something to say of a choice, and a tap puts away what has ended.
@@ -33,9 +38,14 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     private val words: TextView = bar.findViewById(R.id.bar_words)
     private val play: ImageButton = bar.findViewById(R.id.bar_play)
     private val next: ImageButton = bar.findViewById(R.id.bar_next)
+    private val open: Button = bar.findViewById(R.id.bar_open)
+    private val opener = MusicOpener(open, then = bar, activity.controller, asked = R.string.open_music_asked_short)
 
     /** False where the bar is too narrow for the mark for the next track beside the track's name. */
     private val roomForNext = context.resources.getBoolean(R.bool.bar_next)
+
+    /** True where "Open Music" is under the words: beside it they would have room for one or two of theirs to a line. */
+    private val opensUnder = !roomForNext || context.largeLetters
 
     /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
     private var saidOfChoice: String? = null
@@ -63,6 +73,12 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             activity.controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
         }
         next.setOnClickListener { activity.controller.transport(TransportAction.Next) }
+        if (opensUnder) {
+            (open.parent as ViewGroup).removeView(open)
+            val under = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            under.topMargin = (UNDER_THE_WORDS * context.resources.displayMetrics.density).roundToInt()
+            bar.findViewById<LinearLayout>(R.id.bar_column).addView(open, under)
+        }
     }
 
     /** Shows what there is now. It is read out where it is `news`, and what is becoming of a choice always is. */
@@ -95,7 +111,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             else -> {
                 // With no connection the line at the top says so, and there is nothing to add here.
                 title.setText(R.string.now_playing)
-                said = state?.let(Says::noTrack).orEmpty()
+                said = controller.noTrack.orEmpty()
             }
         }
         // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
@@ -104,8 +120,8 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             said = refused
             if (!controller.saidDone) color = R.attr.remoteWarning
         }
-        // What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
-        words.atMost(if (progress != null || refused != null) 4 else 1)
+        // What plays is named on one line. What is becoming of a choice, what was refused, and why there is no track, has the lines it needs.
+        words.atMost(if (progress != null || refused != null || track == null) 4 else 1)
         words.text = said
         words.setTextColor(context.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE
@@ -130,11 +146,22 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         play.contentDescription = context.getString(if (isPlaying) R.string.pause else R.string.play)
         play.visibility = marks
         next.visibility = if (roomForNext) marks else View.GONE
+        // Music can be opened from here also while the bar says that a song was refused for want of it. Beside Now Playing the button is there.
+        val offered = !beside && controller.canOpenMusic && progress?.underWay != true
+        val passed = opener.show(offered)
+        // The button is as high as two lines, and a phone on its side has no room under the bar. The words say enough without "Now Playing" over them.
+        title.visibility = if (offered && opensUnder && progress == null) View.GONE else View.VISIBLE
 
-        val spoken = listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        // Android tells of the bar as one when two things in it change at once, so what the button reads from the tap is said by the bar.
+        val spoken = if (offered && controller.musicOpening) {
+            context.getString(R.string.open_music_asked)
+        } else {
+            listOf(named, said).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")
+        }
         // Set only when it differs: it is read out each time it is set.
         if (spoken != bar.contentDescription?.toString()) {
-            bar.accessibilityLiveRegion = if (news || progress != null) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
+            val isRead = (news || progress != null) && !passed
+            bar.accessibilityLiveRegion = if (isRead) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
             bar.contentDescription = spoken
         }
 
@@ -155,5 +182,8 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     private companion object {
         /** In dp. */
         const val CORNER = 6
+
+        /** How far under the words "Open Music" is, where it is under them, in dp. */
+        const val UNDER_THE_WORDS = 8
     }
 }

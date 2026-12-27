@@ -3,8 +3,10 @@
 <!-- The bar at the foot of the library and of an album. While the helper is doing what was chosen
      it names the choice and says what is becoming of it, and its words have the whole bar.
      Otherwise it names what plays, with the track's picture before the words and, after them,
-     play or pause and the next track. A tap anywhere else on it leads to Now Playing. Its margins
-     are given where it is included. -->
+     play or pause and the next track. Where it says that Music is not open on the Mac it has the
+     button that opens it: after the words, or under them where there is little room or the
+     letters are large. A tap anywhere else on it leads to Now Playing. Its margins are given
+     where it is included. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bar"
     android:layout_width="match_parent"
@@ -31,6 +33,7 @@
         android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/bar_column"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
@@ -58,6 +61,21 @@
             android:textColor="?attr/remoteTextDim"
             android:textSize="14sp" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/bar_open"
+        style="@style/Remote.Button.Main"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:minWidth="108dp"
+        android:minHeight="48dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/open_music"
+        android:textSize="15sp"
+        android:visibility="gone" />
 
     <ImageButton
         android:id="@+id/bar_play"

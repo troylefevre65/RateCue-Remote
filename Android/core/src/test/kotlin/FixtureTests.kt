@@ -87,6 +87,7 @@ class FixtureTests {
             "musicPairing" to Request.MusicPairing().text(46),
             "musicPairingOpen" to Request.MusicPairing(open = true).text(47),
             "musicPairingClose" to Request.MusicPairing(open = false).text(48),
+            "openMusic" to Request.OpenMusic.text(49),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
@@ -112,7 +113,7 @@ class FixtureTests {
                 "homeWithKeptStations", "homeWithKeptStationsAlone", "homeWithWhatIsNotPlayed",
                 "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "musicPairing", "musicPairingAdded",
                 "paired", "playlist", "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
-                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedMusicNotPaired", "refusedNotAdded",
+                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedMusicNotOpened", "refusedMusicNotPaired", "refusedNotAdded",
                 "refusedPairing", "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
                 "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs", "state",
@@ -226,6 +227,9 @@ class FixtureTests {
         assertEquals(Errors.UNSUPPORTED_PROTOCOL, unsupported.code)
         assertEquals(listOf(0), unsupported.protocols)
         assertEquals(Errors.VOLUME_LOCKED, reply("refusedVolumeLocked", replies).error?.code)
+        val notOpened = assertNotNull(reply("refusedMusicNotOpened", replies).error)
+        assertEquals(Errors.MUSIC_NOT_OPENED, notOpened.code)
+        assertEquals("macOS did not open Music. It has to be opened at the Mac.", notOpened.message)
     }
 
     /** What the helper has since the evening of Dec 24, 2026: Add to playlist, and the check for updates. */
@@ -553,7 +557,8 @@ class FixtureTests {
         assertEquals(
             setOf(
                 "bye", "byeRemoved", "playFailed", "playFailedStationIsOn", "playFailedVolumeZero", "playOpening", "playPlaying", "playSkipping",
-                "playStarting", "state", "stateMusicNotAllowed", "stateMusicNotRunning", "stateWithoutRateCue",
+                "playStarting", "state", "stateMusicCanBeOpened", "stateMusicNotAllowed", "stateMusicNotAnswering", "stateMusicNotRunning",
+                "stateWithoutRateCue",
             ),
             events.keys,
         )
@@ -607,6 +612,19 @@ class FixtureTests {
         // A Music that was not read has no shuffle to say and no repeat, and the state leaves them out.
         assertNull(notRunning.music.shuffle)
         assertNull(notRunning.music.repeat)
+        // An older helper says no more of a Music that is closed, and the app has no button for it.
+        assertFalse(notRunning.music.canOpen)
+
+        val canBeOpened = assertIs<Incoming.State>(event("stateMusicCanBeOpened", events)).state
+        assertFalse(canBeOpened.music.running)
+        assertTrue(canBeOpened.music.canOpen)
+        assertEquals("Music is not open on the Mac.", Says.noTrack(canBeOpened))
+        // And the state that follows once macOS has opened it, until Music has answered a look.
+        val notAnswering = assertIs<Incoming.State>(event("stateMusicNotAnswering", events)).state
+        assertTrue(notAnswering.music.running)
+        assertFalse(notAnswering.music.canOpen)
+        assertEquals(Says.MUSIC_STARTING, Says.noTrack(notAnswering, sinceClosed = 300))
+        assertEquals("Music is not answering the helper.", Says.noTrack(notAnswering))
 
         val notAllowed = assertIs<Incoming.State>(event("stateMusicNotAllowed", events)).state
         assertTrue(notAllowed.music.running)
