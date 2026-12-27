@@ -43,7 +43,8 @@ Options:
   --no-window       do not open the pairing's QR code in the system's picture viewer.
 
 Commands, one a line:
-  pair [HOST]       open a pairing: shows the QR code, the six-digit code and the check number
+  pair [HOST]       open a pairing: shows the QR code and the twelve digits to type, and of these
+                    what an older helper shows, the code, with the check number that goes with it
   handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
   play, pause, next, back, previous, seek SECONDS
@@ -65,6 +66,11 @@ Commands, one a line:
   adding late       Music takes fourteen seconds to have a track from outside the library in
                     it, which is longer than the helper waits, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
+  music halts [twice]  Music comes to the next track by itself and does not play it, as after an
+                    error at Apple's end. The helper says so, and a play or a skip from a remote
+                    goes past that track. With twice, Music does not play the one after it either
+  music goeson|stays  whether the helper goes past such a track by itself after four seconds, and
+                    says for twenty that Music went on. No helper does so yet
   music slips N     one look at Music comes to nothing: the state is without its track for N
                     milliseconds, 250 unless told
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
@@ -89,7 +95,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -105,8 +111,9 @@ Commands, one a line:
                     that finds them and has covers in Up Next for the albums it has looked up alone,
                     as one with a cover for every line there that does not say what Music turns a
                     track to, as one that says that and not whether the device has the track's
-                    format, or as one with everything. The last sixteen say which commit they were
-                    built from
+                    format, as one that says that too and leaves a Music that did not play a track
+                    as it is, or as one with everything. The last seventeen say which commit they
+                    were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -342,6 +349,12 @@ private class Console(
                         helper.failOneLook(lasts ?: 250)
                     }
                     "stuck" -> helper.change { stick() }
+                    "halts" -> {
+                        val twice = words.getOrNull(2)?.let { it == "twice" || return say("music halts takes twice, or nothing.") } ?: false
+                        if (!helper.haltMusic(twice)) return say("No track comes after the one Music has.")
+                    }
+                    "goeson" -> helper.goesOnByItself = true
+                    "stays" -> helper.goesOnByItself = false
                     "keeps" -> helper.change { keepsWhatItHad = true }
                     "takes" -> helper.change { keepsWhatItHad = false }
                     "strays" -> helper.change { strays = true }
@@ -360,7 +373,7 @@ private class Console(
                         handOver(World.lined(Shelf.mixed(), fromCatalog = argument == "radio"), station = argument == "radio")
                         transport("play", null)
                     }
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays, arrives, opens, shut, mixed or radio.")
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, halts, goeson, stays, keeps, takes, strays, arrives, opens, shut, mixed or radio.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }
@@ -498,6 +511,8 @@ private class Console(
         val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
         val pairing = helper.openPairing()
         println("A pairing is open for two minutes, for one remote.")
+        println("  Digits:        ${pairing.digits.chunked(3).joinToString(" ")}")
+        println("An app up to 0.3.0 takes the first six and then shows a check number.")
         println("  Code:          ${pairing.code}")
         println("  Check number:  ${pairing.check}")
         if (to == null) {

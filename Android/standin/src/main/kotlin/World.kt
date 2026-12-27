@@ -220,6 +220,12 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     /** Music "paused" with nothing loaded, where stop and play do nothing. Seen twice in the M1 trials. */
     val stuck: Boolean get() = player == Player.Paused && index == null
 
+    /** The track Music came to by itself and does not play. */
+    private var unplayed: Song? = null
+
+    /** True while Music stands at the beginning of a track it came to by itself and does not play. */
+    val halted: Boolean get() = player == Player.Paused && position == 0.0 && unplayed != null && song === unplayed
+
     /** Brings the position, the track and the device up to the present. */
     fun settle() {
         val now = clock()
@@ -352,6 +358,21 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         player = Player.Stopped
         index = null
         position = 0.0
+        unplayed = null
+    }
+
+    /**
+     * Has Music come to the next track by itself and not play it: it stands at the track's
+     * beginning, paused. The one on the Hi-Fi Mac did so on Dec 27, 2026, after Apple's store had
+     * answered it with an error. False where no track comes next.
+     */
+    fun halt(): Boolean {
+        settle()
+        index = after(index ?: return false) ?: return false
+        position = 0.0
+        player = Player.Paused
+        unplayed = song
+        return true
     }
 
     /** One of Music's transport commands. Null when Music did as asked. */
@@ -402,6 +423,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     private fun play() {
         // Music does not start an empty playlist.
         if (songs.isEmpty()) return
+        // Told to play the track it had an error with, the one on the Hi-Fi Mac stopped and let go of it.
+        if (halted) return stop()
         if (index == null) {
             index = 0
             position = 0.0

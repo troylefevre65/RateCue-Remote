@@ -4,6 +4,14 @@ package org.ratecue.remote.core
 import java.net.URI
 import java.security.MessageDigest
 
+private fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
+
+/** Six decimal digits from the first eight hexadecimal ones of a SHA-256: read as a number, modulo 1,000,000. */
+private fun sixDigits(hash: ByteArray): String {
+    val value = hash.take(4).fold(0L) { number, byte -> (number shl 8) or (byte.toLong() and 0xFF) } % 1_000_000
+    return value.toString().padStart(6, '0')
+}
+
 /**
  * The SHA-256 of the helper's certificate. It is what identifies the helper: a paired handset
  * talks to the helper whose certificate has this fingerprint and to no other.
@@ -25,8 +33,6 @@ class Fingerprint private constructor(private val bytes: ByteArray) {
     override fun toString(): String = hex
 
     companion object {
-        private fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
-
         /** The fingerprint of a certificate in its DER encoding. */
         fun of(certificate: ByteArray): Fingerprint = Fingerprint(sha256(certificate))
 
@@ -41,15 +47,54 @@ class Fingerprint private constructor(private val bytes: ByteArray) {
     }
 
     /**
-     * The six digits that two screens show for a person to compare, when the handset paired by a
-     * typed code and so had no way of its own to know the helper's certificate: the first eight
-     * hexadecimal digits of the fingerprint, read as a number, modulo 1,000,000.
+     * The six digits that two screens show for a person to compare, when the app paired by the
+     * code alone and so had no way of its own to know the helper's certificate. They are the same
+     * for every pairing. Digits that name the helper leave nothing to compare: [TypedCode].
      */
-    val checkNumber: String
-        get() {
-            val value = hex.substring(0, 8).toLong(16) % 1_000_000
-            return value.toString().padStart(6, '0')
+    val checkNumber: String get() = sixDigits(bytes)
+}
+
+/**
+ * What a person types where no camera reads the QR code: the twelve digits that the Mac shows.
+ *
+ * The first six are the pairing's [code], and are what the helper is sent. The last six say which
+ * certificate the helper has, so that the app sends nothing to another that answers in its place.
+ * They are worked out from the certificate and the code together. The code is new for each pairing
+ * and is on the Mac's screen alone, so nobody can have a certificate ready that fits: whoever tries
+ * has one chance in a million each time.
+ *
+ * A helper up to 0.3.16 shows the code alone, which names no helper. What is typed decides which of
+ * the two ways a pairing goes, and nothing that comes over the network.
+ */
+class TypedCode private constructor(val code: String, private val proof: String?) {
+    /** What the helper with this certificate shows for the pairing with this code. */
+    constructor(code: String, certificate: Fingerprint) : this(code, proof(code, certificate))
+
+    /** All of them, without a space. */
+    val digits: String get() = code + proof.orEmpty()
+
+    /** In groups of three, as the Mac shows them. */
+    val spaced: String get() = digits.chunked(3).joinToString(" ")
+
+    /** True where the digits say which certificate the helper has. Without that a person has to compare the check number once the pairing is made. */
+    val namesTheHelper: Boolean get() = proof != null
+
+    /** Whether the helper with this certificate is the one that shows these digits. Never so of six digits, which name none. */
+    fun fits(certificate: Fingerprint): Boolean =
+        proof != null && MessageDigest.isEqual(proof.toByteArray(), proof(code, certificate).toByteArray())
+
+    companion object {
+        /** What was typed, with the spaces it is shown with or without them. Null for anything but twelve digits or six. */
+        fun read(text: String): TypedCode? {
+            val digits = text.filterNot { it.isWhitespace() }
+            val code = digits.take(6)
+            val proof = digits.drop(6)
+            if (!Proof.isCode(code) || proof.isNotEmpty() && !Proof.isCode(proof)) return null
+            return TypedCode(code, proof.ifEmpty { null })
         }
+
+        private fun proof(code: String, certificate: Fingerprint): String = sixDigits(sha256((certificate.hex + code).toByteArray(Charsets.US_ASCII)))
+    }
 }
 
 /**

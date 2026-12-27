@@ -6,14 +6,17 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
+import android.view.KeyEvent
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -27,19 +30,23 @@ import org.ratecue.remote.core.PairingAttempt
 import org.ratecue.remote.core.PairingLink
 import org.ratecue.remote.core.Proof
 import org.ratecue.remote.core.Request
+import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Sighting
+import org.ratecue.remote.core.TypedCode
 import org.ratecue.remote.core.Whereabouts
 import org.ratecue.remote.link.Endpoint
 import org.ratecue.remote.link.HelperLine
+import org.ratecue.remote.link.PairingRound
 
 /**
  * Pairing. It is started at the Mac and never here: the person at the Mac asks the helper to pair,
  * and this screen takes what the helper then shows.
  *
  * With the camera, the QR code names the helper's address, its certificate and a secret, and the
- * connection accepts that certificate alone. With a typed code the handset cannot know the helper
- * by itself, so the pairing is kept only after the person has compared the check number made from
- * the certificate that answered with the one on the Mac.
+ * connection accepts that certificate alone. Twelve typed digits hold a code and name the
+ * certificate too, and the app sends the code to the helper that has it. An older helper shows six,
+ * by which the app cannot know it, so the pairing is then kept only after the person has compared
+ * the check number made from the certificate that answered with the one on the Mac.
  *
  * A link that came from outside the app is never acted on without asking, and no address outside
  * the home network is ever connected to.
@@ -75,15 +82,22 @@ class PairActivity : Activity(), Controller.Watcher {
     private var looking = false
     private var shownHelpers: List<Sighting> = emptyList()
 
+    /** The app has looked for a while and seen no helper. The person is then told what that may come from. */
+    private var late = false
+    private val becomesLate = Runnable {
+        late = true
+        helpersLine()
+    }
+
     /** The helper the person tapped, by its name. Null until one is. */
     private var chosen: String? = null
 
-    /** A pairing that is under way, with what is needed to make something of its result. */
-    private class Making(val line: HelperLine, val to: Endpoint, val proof: Proof, val found: Sighting?, val called: String) {
-        lateinit var attempt: PairingAttempt
+    /** A pairing that is under way, and what this remote is called in it. */
+    private class Making(val called: String) {
+        lateinit var round: PairingRound
 
         /** Told what became of it: by the screen that is on show, which is another one once the device is turned. */
-        lateinit var came: (PairingAttempt.Result) -> Unit
+        lateinit var came: (PairingRound.Ended) -> Unit
     }
 
     /**
@@ -124,8 +138,14 @@ class PairActivity : Activity(), Controller.Watcher {
         address = findViewById(R.id.address)
         port = findViewById(R.id.port)
         code = findViewById(R.id.code)
-        // The digits are large and set apart. The words that ask for them are smaller, so that they are whole with large letters too.
-        code.hint = SpannableString(getText(R.string.pair_code_hint)).apply { setSpan(RelativeSizeSpan(0.7f), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
+        // The digits are large. The words that ask for them are smaller, so that they are whole with large letters too.
+        code.hint = SpannableString(getText(R.string.pair_digits_hint)).apply { setSpan(RelativeSizeSpan(0.7f), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
+        // The button may be behind the keyboard, which has a key for the same. One that is plugged in has Enter, and tells of it as it goes down and as it comes up.
+        code.setOnEditorActionListener { _, action, key ->
+            val enter = action == EditorInfo.IME_NULL && key != null
+            if (action == EditorInfo.IME_ACTION_GO || enter && key.action == KeyEvent.ACTION_DOWN) typed()
+            action == EditorInfo.IME_ACTION_GO || enter
+        }
         camera = findViewById(R.id.camera)
         confirmTitle = findViewById(R.id.confirm_title)
         confirmText = findViewById(R.id.confirm_text)
@@ -145,6 +165,9 @@ class PairActivity : Activity(), Controller.Watcher {
         }
         stop.accessibilityDelegate = Begins
         confirmText.accessibilityDelegate = Begins
+        // The list of helpers grows and the words over it change while somebody types under them. What is typed in stays where it is then.
+        val scroll = findViewById<View>(R.id.scroll)
+        helpers.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, before -> if (code.hasFocus() || byHand.hasFocus()) scroll.scrollBy(0, bottom - before) }
         findViewById<View>(R.id.go).setOnClickListener { typed() }
         findViewById<View>(R.id.by_hand_toggle).setOnClickListener {
             val there = byHand.visibility == View.VISIBLE
@@ -159,6 +182,7 @@ class PairActivity : Activity(), Controller.Watcher {
         } else {
             looking = savedInstanceState.getBoolean(LOOKING)
             chosen = savedInstanceState.getString(CHOSEN)
+            late = savedInstanceState.getBoolean(LATE)
             if (savedInstanceState.getBoolean(BY_HAND)) byHand.visibility = View.VISIBLE
             say(savedInstanceState.getString(SAID))
         }
@@ -172,6 +196,7 @@ class PairActivity : Activity(), Controller.Watcher {
         super.onSaveInstanceState(outState)
         outState.putBoolean(LOOKING, looking)
         outState.putString(CHOSEN, chosen)
+        outState.putBoolean(LATE, late)
         outState.putBoolean(BY_HAND, byHand.visibility == View.VISIBLE)
         outState.putString(SAID, if (status.visibility == View.VISIBLE) status.text.toString() else null)
     }
@@ -201,7 +226,7 @@ class PairActivity : Activity(), Controller.Watcher {
                 confirmNumber.visibility = View.GONE
                 confirmYes.setText(R.string.pair_go)
                 confirmNo.setText(R.string.cancel)
-                confirmYes.setOnClickListener { pair(Endpoint(link.host, link.port, link.certificate), Proof.Secret(link.secret), found = null) }
+                confirmYes.setOnClickListener { pair(link) }
                 confirmNo.setOnClickListener { show(choose) }
             }
             is Asked.Check -> {
@@ -242,12 +267,16 @@ class PairActivity : Activity(), Controller.Watcher {
         controller.shown()
         controller.helpersListed(true)
         changed()
+        helpersLine()
         if (looking && scanner == null) scan()
     }
 
     override fun onStop() {
         super.onStop()
         stopScanning()
+        page.removeCallbacks(becomesLate)
+        // Whoever was in Android's own settings meanwhile may be back with the right network.
+        if (!isChangingConfigurations) late = false
         if (making != null && !isChangingConfigurations) {
             // A pairing left half made is not finished behind the listener's back.
             abandon()
@@ -264,7 +293,7 @@ class PairActivity : Activity(), Controller.Watcher {
         if (found == shownHelpers) return
         shownHelpers = found
         helpers.removeAllViews()
-        helpersLabel.setText(if (found.isEmpty()) R.string.pair_looking else R.string.pair_helper_label)
+        helpersLine()
         val picked = Whereabouts.picked(found, chosen)
         for (helper in found) {
             val button = RadioButton(this)
@@ -276,6 +305,23 @@ class PairActivity : Activity(), Controller.Watcher {
             helpers.addView(button)
             if (helper == picked) helpers.check(button.id)
         }
+    }
+
+    /**
+     * What stands over the helpers that were found, and in their place while there is none. The
+     * first iPhone of all found none on Dec 27, 2026, since it was on a guest network, which keeps
+     * what is on it away from the Mac. Its form went on saying that it was looking, as this one did.
+     */
+    private fun helpersLine() {
+        page.removeCallbacks(becomesLate)
+        val none = shownHelpers.isEmpty()
+        if (!none) late = false else if (!late) page.postDelayed(becomesLate, LATE_AFTER)
+        val words = when {
+            !none -> getString(R.string.pair_helper_label)
+            late -> getString(R.string.pair_still_looking, getString(R.string.pair_same_network))
+            else -> getString(R.string.pair_looking)
+        }
+        helpersLabel.say(words, news = late)
     }
 
     // MARK: With the camera
@@ -307,7 +353,7 @@ class PairActivity : Activity(), Controller.Watcher {
                 if (link != null) {
                     looking = false
                     stopScanning()
-                    pair(Endpoint(link.host, link.port, link.certificate), Proof.Secret(link.secret), found = null)
+                    pair(link)
                 }
                 link != null
             },
@@ -326,12 +372,12 @@ class PairActivity : Activity(), Controller.Watcher {
         scanner = null
     }
 
-    // MARK: With the typed code
+    // MARK: With the typed digits
 
     private fun typed() {
-        val digits = code.text.toString().trim()
-        if (!Proof.isCode(digits)) {
-            say(getString(R.string.pair_code_needed))
+        val digits = TypedCode.read(code.text.toString())
+        if (digits == null) {
+            lacks(getString(R.string.pair_digits_needed))
             return
         }
         val byAddress = byHand.visibility == View.VISIBLE && address.text.isNotBlank()
@@ -339,30 +385,43 @@ class PairActivity : Activity(), Controller.Watcher {
             val host = address.text.toString().trim()
             val number = port.text.toString().trim().toIntOrNull()
             if (!HomeNetwork.allows(host) || number == null || number !in 1..65_535) {
-                say(getString(R.string.pair_address_needed))
+                lacks(getString(R.string.pair_address_needed))
                 return
             }
-            pair(Endpoint(host, number, null), Proof.Code(digits), found = null)
+            pair(listOf(PairingRound.Place(Endpoint(host, number, null, digits))), Proof.Code(digits.code))
             return
         }
-        val helper = Whereabouts.picked(shownHelpers, chosen)
-        if (helper == null) {
-            say(getString(R.string.pair_pick_helper))
+        val tried = Whereabouts.tried(shownHelpers, chosen, digits)
+        if (tried.isEmpty()) {
+            // Six digits do not say which Mac they are for, and twelve do not say where it is.
+            val scans = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+            lacks(
+                if (shownHelpers.isNotEmpty()) getString(R.string.pair_pick_helper)
+                else getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network)),
+            )
             return
         }
-        pair(Endpoint(helper.host, helper.port, null), Proof.Code(digits), found = helper)
+        pair(tried.map { PairingRound.Place(Endpoint(it.host, it.port, null, digits), it) }, Proof.Code(digits.code))
+    }
+
+    /** Says what the fields lack. */
+    private fun lacks(words: String) {
+        say(words)
+        toWhatIsSaid()
     }
 
     // MARK: The pairing itself
 
-    private fun pair(to: Endpoint, proof: Proof, found: Sighting?) {
+    private fun pair(link: PairingLink) = pair(listOf(PairingRound.Place(Endpoint(link.host, link.port, link.certificate))), Proof.Secret(link.secret))
+
+    private fun pair(places: List<PairingRound.Place>, proof: Proof) {
         abandon()
         say(null)
         val called = name.text.toString().trim().ifEmpty { Build.MODEL.orEmpty() }
-        val made = Making(controller.pairingLine(to), to, proof, found, called)
-        made.attempt = PairingAttempt(made.line, controller.timer, proof, called) { made.came(it) }
+        val made = Making(called)
+        made.round = PairingRound(places, controller::pairingLine, controller.timer, proof, called) { made.came(it) }
         follow(made)
-        made.attempt.start()
+        made.round.start()
     }
 
     /** Has this screen show a pairing that is under way, and be told what becomes of it. */
@@ -372,36 +431,47 @@ class PairActivity : Activity(), Controller.Watcher {
         show(working, getText(R.string.pair_working))
     }
 
-    private fun came(made: Making, result: PairingAttempt.Result) {
-        val shown = made.line.shown
+    private fun came(made: Making, ended: PairingRound.Ended) {
         making = null
-        made.line.shutDown()
-        when (result) {
-            is PairingAttempt.Result.Paired -> paired(made, result, shown)
+        when (val result = ended.result) {
+            is PairingAttempt.Result.Paired -> paired(made, result, ended.with, ended.shown)
             // The helper answers a wrong code, a used one and a late one alike, so that a guess learns nothing.
-            is PairingAttempt.Result.Refused ->
-                goBack(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(R.string.pair_refused_hint)}" else result.message)
-            is PairingAttempt.Result.Failed -> goBack(result.why ?: getString(R.string.pair_unreachable))
+            is PairingAttempt.Result.Refused -> {
+                val hint = if (ended.with.at.typed?.namesTheHelper == true) R.string.pair_refused_named else R.string.pair_refused_hint
+                goBack(if (result.code == Errors.UNAUTHORIZED) "${result.message} ${getString(hint)}" else result.message)
+            }
+            is PairingAttempt.Result.Failed -> goBack(
+                when (val why = result.why ?: HelperLine.CANNOT_BE_REACHED) {
+                    // Where nothing more is known, the network is the first thing to look at.
+                    HelperLine.CANNOT_BE_REACHED -> "$why ${getString(R.string.pair_same_network)}"
+                    HelperLine.NOT_THE_NAMED_HELPER -> {
+                        val away = ended.away.mapNotNull { it.found?.name }
+                        if (away.isEmpty()) why else "$why ${Says.away(away)}"
+                    }
+                    HelperLine.NOT_THE_PAIRED_HELPER -> getString(R.string.pair_not_the_shown)
+                    else -> why
+                },
+            )
         }
     }
 
-    private fun paired(made: Making, result: PairingAttempt.Result.Paired, shown: Fingerprint?) {
-        val to = made.to
-        val certificate = to.certificate
-        if (certificate != null && made.proof is Proof.Secret) {
-            // The QR code named the certificate and the connection took no other: this is the helper.
+    private fun paired(made: Making, result: PairingAttempt.Result.Paired, with: PairingRound.Place, shown: Fingerprint?) {
+        val to = with.at
+        // The helper has taken the code, so it pairs nobody any more, whatever comes of this.
+        code.text = null
+        val certificate = to.certificate ?: shown.takeIf { to.typed?.namesTheHelper == true }
+        if (certificate != null) {
+            // The QR code or the twelve digits named the certificate and the connection took no other: this is the helper.
             keep(Vault.Pairing(result.helper, certificate, to.host, to.port, result.token, made.called, result.handset))
             return
         }
-        // The helper has taken the code, so it pairs nobody any more, whatever comes of this.
-        code.text = null
-        // By a typed code the connection took whatever certificate it was shown.
+        // By six digits the connection took whatever certificate it was shown.
         if (shown == null) {
             goBack(getString(R.string.pair_no_certificate))
             return
         }
-        val found = made.found
-        if (found?.id != null && !found.id.equals(shown.id, ignoreCase = true)) {
+        val id = with.found?.id
+        if (id != null && !id.equals(shown.id, ignoreCase = true)) {
             goBack(getString(R.string.pair_not_the_found))
             return
         }
@@ -422,8 +492,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun abandon() {
         val made = making ?: return
         making = null
-        made.attempt.cancel()
-        made.line.shutDown()
+        made.round.cancel()
     }
 
     /** Puts one of the four in the place of the others. Its name is read out where the screen is. */
@@ -444,6 +513,12 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun goBack(why: String) {
         say(why, readOut = false)
         show(choose, why)
+        toWhatIsSaid()
+    }
+
+    /** Has the page go to what is said. That stands at the top, which a phone has out of sight by the time Pair is tapped. */
+    private fun toWhatIsSaid() {
+        status.post { status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height)) }
     }
 
     private fun say(words: String?, readOut: Boolean = true) {
@@ -456,7 +531,11 @@ class PairActivity : Activity(), Controller.Watcher {
         const val CAMERA_ASKED = 1
         const val LOOKING = "looking"
         const val CHOSEN = "chosen"
+        const val LATE = "late"
         const val BY_HAND = "byHand"
         const val SAID = "said"
+
+        /** How long the app has then looked, in milliseconds. A helper that is there is seen within a second or two. */
+        const val LATE_AFTER = 9_000L
     }
 }

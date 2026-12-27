@@ -368,9 +368,10 @@ class Session(
  * token. `pair` is the first and only request on its connection. The session that follows opens a
  * connection of its own and says hello there.
  *
- * With the secret from the QR code, the line accepts only the certificate the code named. With a
- * typed code the line takes whatever certificate it is shown, and the pairing is not to be kept
- * until a person has compared that certificate's check number with the one on the Mac.
+ * With the secret from the QR code, the line accepts only the certificate the code named, and with
+ * twelve typed digits only the one that these name. With six the line takes whatever certificate it
+ * is shown, and the pairing is not to be kept until a person has compared that certificate's check
+ * number with the one on the Mac.
  */
 class PairingAttempt(
     private val line: Line,
@@ -378,6 +379,8 @@ class PairingAttempt(
     private val proof: Proof,
     /** What the Mac's list of handsets calls this one. */
     private val name: String,
+    /** Called once the connection is made, before anything is sent over it. */
+    private val connected: () -> Unit = {},
     private val done: (Result) -> Unit,
 ) {
     sealed class Result {
@@ -395,10 +398,13 @@ class PairingAttempt(
     private var timeout: Timer.Pending? = null
 
     fun start() {
+        if (finished) return
         timeout = timer.after(Session.ANSWER_WITHIN) { end(Result.Failed("The helper did not answer.")) }
         line.open(object : Line.Events {
             override fun opened() {
-                if (!finished && !line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
+                if (finished) return
+                connected()
+                if (!line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
             }
 
             override fun text(message: String) {

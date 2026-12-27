@@ -121,26 +121,30 @@
     <!-- Pairing -->
     <string name="pair_title">Pair with the helper</string>
     <!-- Named as RateCue's menu has them. The helper's own command is no word that Terminal knows, and INSTALL.md has it in full. -->
-    <string name="pair_step">On the Mac, choose RateCue Remote in RateCue\'s menu, then “Pair a Remote…”. It shows a QR code, a six-digit code and a check number. They are good for two minutes and for one remote.</string>
+    <string name="pair_step">On the Mac, choose RateCue Remote in RateCue\'s menu, then “Pair a Remote…”. It shows a QR code, and digits to type instead. Both are good for two minutes and for one remote.</string>
     <string name="pair_name_label">This remote is called</string>
     <string name="pair_scan">Scan the QR code</string>
-    <string name="pair_or_type">Or type the code</string>
+    <string name="pair_or_type">Or type the digits</string>
     <string name="pair_helper_label">The helper</string>
     <string name="pair_looking">Looking for helpers on this network…</string>
+    <!-- %1$s is pair_same_network. The apps for Apple's devices say the same. -->
+    <string name="pair_still_looking">Still looking for helpers. %1$s</string>
+    <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>
     <string name="pair_port_hint">Port</string>
-    <string name="pair_code_hint">Six-digit code</string>
+    <string name="pair_digits_hint">The digits on the Mac</string>
     <string name="pair_go">Pair</string>
     <string name="pair_working">Pairing…</string>
     <string name="pair_scan_hint">Point the camera at the QR code on the Mac.</string>
     <string name="pair_stop_scanning">Stop scanning</string>
-    <string name="pair_no_camera">The camera cannot be used. Type the code instead.</string>
+    <string name="pair_no_camera">The camera cannot be used. Type the digits instead.</string>
     <string name="pair_not_a_link">That QR code is not a RateCue Remote pairing.</string>
     <string name="pair_outside">That pairing names an address that is not on the home network, so it is not used.</string>
     <string name="pair_confirm_link_title">Pair with this helper?</string>
     <string name="pair_confirm_link">A pairing link was opened. It names the helper at %1$s, port %2$d. Pair only if you have just started this pairing at your own Mac.</string>
+    <!-- Asked only where six digits were typed, which is all that a helper up to 0.3.16 shows. -->
     <string name="pair_check_title">Compare the check number</string>
     <!-- RateCue up to 0.10.1 has the used code there too, larger than the check number, and both have six digits. The code itself is
          not in this question: whoever found it in both places could take it for the number that is the same. -->
@@ -148,13 +152,17 @@
     <string name="pair_check_same">It is the same</string>
     <string name="pair_check_differs">It is different</string>
     <string name="pair_check_failed">The numbers differ, so what answered was not your Mac. Nothing was kept. If the Mac now lists a new remote, remove it there. The code is used up: to try again, start a new pairing at the Mac.</string>
-    <string name="pair_code_needed">The code has six digits.</string>
+    <string name="pair_digits_needed">Type all twelve digits. A Mac with an older helper shows six.</string>
     <string name="pair_pick_helper">Choose a helper, or give its address.</string>
+    <string name="pair_none_found">The app has not found a helper yet. %1$s If it is, scan the QR code, which says where the helper is.</string>
+    <string name="pair_none_found_no_camera">The app has not found a helper yet. %1$s If it is, give the helper\'s address by hand.</string>
     <string name="pair_address_needed">Give an address on the home network, in numbers, and its port.</string>
     <string name="pair_refused_hint">The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac.</string>
+    <!-- Of twelve digits, which named the helper that refused. So none of them is mistyped. -->
+    <string name="pair_refused_named">These digits were used already, or are more than two minutes old. Start a new pairing at the Mac.</string>
+    <string name="pair_not_the_shown">What answered is not the Mac that shows this QR code. Nothing was sent to it.</string>
     <string name="pair_not_the_found">What answered is not the helper that was found on the network. Nothing was kept.</string>
     <string name="pair_no_certificate">The helper showed no certificate, so there is nothing to compare. Nothing was kept.</string>
-    <string name="pair_unreachable">The helper cannot be reached.</string>
     <string name="pair_helper_entry">%1$s, at %2$s</string>
     <string name="pair_not_kept">The pairing was made, but this device could not keep it. Remove this remote at the Mac and pair again.</string>
 

@@ -158,6 +158,34 @@ class PlaceTests {
     }
 
     @Test
+    fun digitsThatNameTheHelperAreTriedWithEachThereIsAndTheCodeAloneWithOne() {
+        val attic = Sighting("Attic", "192.168.7.21", 47_826, null)
+        val study = Sighting("Study", "192.168.7.20", 47_826, null)
+        val both = listOf(attic, study)
+        val twelve = checkNotNull(TypedCode.read("123 456 399 055"))
+        val six = checkNotNull(TypedCode.read("123 456"))
+
+        assertEquals(listOf(study), Whereabouts.tried(listOf(study), null, six))
+        assertEquals(listOf(study), Whereabouts.tried(both, "Study", six))
+        assertEquals(emptyList(), Whereabouts.tried(both, null, six), "The code would go to each of them, so one has to be chosen.")
+        assertEquals(emptyList(), Whereabouts.tried(listOf(attic), "Study", six), "The one that was chosen has gone.")
+
+        assertEquals(both, Whereabouts.tried(both, null, twelve), "Nobody has to choose.")
+        assertEquals(listOf(study, attic), Whereabouts.tried(both, "Study", twelve), "The chosen one comes first, and one chosen by mistake is no hindrance.")
+        assertEquals(listOf(attic), Whereabouts.tried(listOf(attic), "Study", twelve))
+        assertEquals(emptyList(), Whereabouts.tried(emptyList(), null, twelve))
+
+        val many = List(20) { Sighting("Mac $it", "192.168.7.${it + 30}", 47_826, null) }
+        assertEquals(listOf(many[12]) + many.take(7), Whereabouts.tried(many, "Mac 12", twelve), "There is an end to it, and the chosen one is among them.")
+    }
+
+    @Test
+    fun theDigitsAreShownInGroupsOfThree() {
+        assertEquals("123 456 399 055", TypedCode.read("123456399055")?.spaced)
+        assertEquals("123 456", TypedCode.read("123456")?.spaced)
+    }
+
+    @Test
     fun anAddressOutsideTheHomeNetworkIsNeverTried() {
         val abroad = Whereabouts(helper, "203.0.113.9", 47_826)
         assertEquals(emptyList(), abroad.places(emptyList()))
