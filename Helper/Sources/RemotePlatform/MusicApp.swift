@@ -51,13 +51,7 @@ public final class MusicApp: MusicControlling {
 
     /// True while `pid` is a live process running Music's executable. This asks the kernel, and not
     /// the list of running applications.
-    static func isMusic(_ pid: Int32) -> Bool {
-        guard pid > 0 else { return false }
-        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        let length = Int(proc_pidpath(pid, &buffer, UInt32(buffer.count)))
-        guard length > 0, length <= buffer.count else { return false }
-        return String(decoding: buffer[..<length], as: UTF8.self).hasSuffix("/Music.app/Contents/MacOS/Music")
-    }
+    static func isMusic(_ pid: Int32) -> Bool { RunningProgram.runs(pid, "/Music.app/Contents/MacOS/Music") }
 
     // MARK: MusicControlling
 
