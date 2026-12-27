@@ -46,7 +46,11 @@ object Loudness {
     /** What one bit is worth, in decibels. */
     private val bit = 20 * log10(2.0)
 
-    /** How far a track's peaks stand above its loudness, and above that of its loudest passage where it is known, in tenths of a decibel. */
+    /**
+     * How far a track's peaks stand above its loudness, and above that of its loudest passage where
+     * it is known, in tenths of a decibel. A passage as loud as the peaks are high has nothing for
+     * the second, and zero stands there.
+     */
     data class Peaks(val above: Int, val aboveLoudest: Int?)
 
     /** How many bits of a track reach the device, in tenths of one, and how many it has. */
@@ -81,7 +85,7 @@ object Loudness {
     fun peaks(state: RemoteState): Peaks? {
         val master = state.mastered ?: return null
         val peak = master.truePeak?.takeIf { it > master.loudness } ?: return null
-        return Peaks(tenths(peak - master.loudness), master.loudestPassage?.takeIf { peak > it }?.let { tenths(peak - it) })
+        return Peaks(tenths(peak - master.loudness), master.loudestPassage?.let { tenths(peak - it).coerceAtLeast(0) })
     }
 
     /** How loud a dynamic master is: 16 for −16 LUFS. Null for any other track, and where nobody knows. */
@@ -123,6 +127,9 @@ object Loudness {
 
     /** True where that line tells of a dynamic master. It is good news, and has another color than what is lost. */
     fun praises(state: RemoteState): Boolean = dynamic(state) != null
+
+    /** True where what is said tells of what the track lost, to the loudness war or to Music, which turns it down or up. A dynamic master is praised all the same. */
+    fun warns(state: RemoteState): Boolean = !praises(state) && (war(state) != null || state.turnedTo != null)
 
     private val together = Regex("−[0-9.]+ LUFS( ·)?|[0-9.]+ of (its )?\\d+ bits|[0-9.]+ dB")
 

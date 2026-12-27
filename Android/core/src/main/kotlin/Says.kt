@@ -95,7 +95,7 @@ object Says {
         val master = state.mastered ?: return war?.let { "Loudness war: mastered at about −$it LUFS, with its peaks only about $it dB above its average." }
         val named = if (war != null) "Loudness war: mastered" else if (Loudness.praises(state)) "Dynamic master: mastered" else "Mastered"
         val peaks = Loudness.peaks(state)?.let {
-            val loudest = it.aboveLoudest?.let { above -> " and ${Loudness.written(above)} dB above its loudest passage" }.orEmpty()
+            val loudest = it.aboveLoudest?.takeIf { above -> above > 0 }?.let { above -> " and ${Loudness.written(above)} dB above its loudest passage" }.orEmpty()
             ", with its peaks ${if (war != null) "only " else ""}${Loudness.written(it.above)} dB above its average$loudest"
         }.orEmpty()
         return "$named at ${Loudness.written(Loudness.tenths(master.loudness))} LUFS$peaks."

@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- What it costs the track that Music turns it down, right under the format: that it is one of the
-     loudness war, and how many of its bits reach the device. It is seen without a tap, for that is
-     what the owner asked for. A tap on it shows the rest, as one on the format does, and more words
-     of this are there. A screen reader has those from the format itself, and passes this by. -->
+<!-- How the track was mastered, where that is to be called out, and how many of its bits reach the
+     device where Music turns it down. It is right under the format and seen without a tap, for that
+     is what the owner asked for. A tap on it shows the rest, as one on the format does, and more
+     words of this are there. A screen reader has those from the format itself, and passes this by.
+
+     It has its room with every track, and reaches up into what the format's place leaves free
+     under the pill. What there is to say comes a moment after the track has begun, and the picture
+     would get smaller then. -->
 <org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/format_call_out"
-    android:layout_width="match_parent"
+    android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:layout_gravity="center_horizontal"
+    android:layout_marginTop="-6dp"
     android:breakStrategy="simple"
     android:fontFamily="sans-serif-medium"
-    android:gravity="center_horizontal"
+    android:gravity="center"
     android:hyphenationFrequency="none"
     android:importantForAccessibility="no"
-    android:paddingBottom="4dp"
+    android:paddingBottom="2dp"
     android:textColor="?attr/remoteLevel"
     android:textSize="@dimen/call_out"
-    android:visibility="gone" />
+    android:visibility="invisible" />

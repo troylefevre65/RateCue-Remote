@@ -66,8 +66,10 @@ class UpNextFrame(context: Context, attributes: AttributeSet?) : FrameLayout(con
 /**
  * Writes the words of a view smaller where they would be wider than their place, and in their own
  * size wherever there is room for it. Android does this by itself, and only since Android 8.
+ * `least` is the smallest share of that size: words that would have to be smaller keep it, and go on
+ * in another line.
  */
-internal class Fitting(private val view: TextView) {
+internal class Fitting(private val view: TextView, private val least: Float = 0f) {
     /** The size they have where there is room for it. */
     private val largest = view.textSize
     private val measuring = TextPaint()
@@ -75,11 +77,13 @@ internal class Fitting(private val view: TextView) {
     /** To be called before the view measures itself. None of the pieces is then wider than its place. */
     fun into(widthSpec: Int, pieces: List<String>) {
         if (View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.UNSPECIFIED) return
-        val size = size(View.MeasureSpec.getSize(widthSpec) - view.compoundPaddingLeft - view.compoundPaddingRight, pieces)
+        // A hair less than there is: since Android 15 a line is broken by the letters' own outlines, which can be wider than their places.
+        val room = View.MeasureSpec.getSize(widthSpec) - view.compoundPaddingLeft - view.compoundPaddingRight - view.resources.displayMetrics.density
+        val size = size(room, pieces).let { if (it < largest * least) largest else it }
         if (size != view.textSize) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
-    private fun size(room: Int, pieces: List<String>): Float {
+    private fun size(room: Float, pieces: List<String>): Float {
         measuring.set(view.paint)
         var size = largest
         while (size > 1f) {

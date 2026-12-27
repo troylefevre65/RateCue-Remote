@@ -83,7 +83,7 @@
                     android:textSize="@dimen/alone_format" />
             </LinearLayout>
 
-            <!-- What Music's turning the track down costs it. The words behind the tap say no more than that, and are not needed beside it. -->
+            <!-- How the track was mastered and how many of its bits get through, where that is to be called out. It has its room with every track, so that nothing moves when it comes. -->
             <org.ratecue.remote.FormatLine
                 android:id="@+id/format_call_out"
                 style="@style/Alone"
@@ -93,7 +93,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:textColor="?attr/remoteLevel"
                 android:textSize="@dimen/alone_words"
-                android:visibility="gone" />
+                android:visibility="invisible" />
 
             <LinearLayout
                 android:id="@+id/format_details"

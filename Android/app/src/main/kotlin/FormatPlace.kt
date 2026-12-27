@@ -21,6 +21,12 @@ fun Context.markOf(device: DeviceMatch): Drawable? = getDrawable(if (device == D
 /** How high a mark among words is, against the size of their letters. */
 private const val MARK_HIGH = 1.25f
 
+/** The size of letters from which on names, and not what is said of the format, have the first place. Android 14 and later have such sizes. */
+private const val LARGE = 1.5f
+
+/** How small the letters under the format may get to stay on one line, as a share of their size. */
+private const val LEAST = 0.85f
+
 /** Words with a mark before them that is one of them. Beside them it would take its room from every line, and stand at the edge where the words are in the middle. */
 fun marked(mark: Drawable?, words: String, gap: String): SpannableStringBuilder = SpannableStringBuilder().apply {
     mark?.let { append("\uFFFC", MarkSpan(it, MARK_HIGH), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(gap) }
@@ -40,10 +46,11 @@ fun marked(mark: Drawable?, words: String, gap: String): SpannableStringBuilder 
  * nobody takes it for Music's volume slider: that is a notice in the warning's color, with a button
  * that puts it back. Nor does it say how sure the format is.
  *
- * What that costs the track stands right under the format in the same color, without a tap. The
- * owner asked on Dec 27, 2026 for the loudness war to be called out, and the bits that it takes.
- * The words behind the tap say the same and more, and the line gives way to them. Where everything
- * stands open it is the other way about: that is read from further away.
+ * Right under the format stands how the track was mastered, where that is to be called out, and
+ * what the level costs it of its bits. The owner asked on Dec 27, 2026 for the loudness war to be
+ * called out, and the bits that it takes. That has the level's color. A dynamic master is good news,
+ * and has the color of the names. The words behind the tap say the same and more, and the line gives
+ * way to them. What plays alone is read from further away, and has the line and not the words.
  *
  * The device stands among the rest too, with RateCue's words on whether it has the track's format.
  * Where it has not, there is a mark before the format, unless the listener chose none. What the
@@ -52,7 +59,12 @@ fun marked(mark: Drawable?, words: String, gap: String): SpannableStringBuilder 
 class FormatPlace(root: View, private val standsOpen: Boolean = false) {
     private val context = root.context
     private val format: FormatLine = root.findViewById(R.id.format)
-    private val callOut: FormatLine = root.findViewById(R.id.format_call_out)
+
+    /** With the largest letters the names come first, and there is no room for the line under the format where that has nothing to say. */
+    private val large = context.resources.configuration.fontScale >= LARGE
+
+    /** How the track was mastered, and how many of its bits get through. Where the names are under the format, it is under them with the largest letters. */
+    val callOut: FormatLine = root.findViewById<FormatLine>(R.id.format_call_out_under)?.takeIf { large } ?: root.findViewById(R.id.format_call_out)
     private val details: View = root.findViewById(R.id.format_details)
     private val certainty: TextView = root.findViewById(R.id.format_certainty)
     private val level: FormatLine = root.findViewById(R.id.format_level)
@@ -67,11 +79,21 @@ class FormatPlace(root: View, private val standsOpen: Boolean = false) {
     private var called: String? = null
     private var told: String? = null
 
+    init {
+        if (large) {
+            root.findViewById<View>(R.id.format_call_out).visibility = View.GONE
+        } else if (!standsOpen) {
+            // The room is that of one line, and words a little too long for it are written smaller. Its height stays what it was.
+            // What plays alone has its letters written smaller all together, by the place they are in.
+            callOut.staysOnOneLine(LEAST)
+            callOut.minHeight = callOut.paint.fontMetricsInt.run { bottom - top } + callOut.paddingTop + callOut.paddingBottom
+        }
+    }
+
     /** Shows what this state has. `seen` is what is seen of a device that does not have the format, and `open` whether the rest is to stand under it. */
     fun show(state: RemoteState?, seen: DeviceWatch.Shown?, open: Boolean) {
         val mark = seen?.mark
-        val call = state?.takeIf { Says.noFormat(it) == null }?.let(Loudness::callOut)
-        call(call.takeIf { standsOpen || !open })
+        callOut(state?.takeIf { Says.noFormat(it) == null && (standsOpen || !open) })
         if (state == null) {
             format.visibility = View.GONE
             details.visibility = View.GONE
@@ -112,7 +134,8 @@ class FormatPlace(root: View, private val standsOpen: Boolean = false) {
         val levelled = Says.level(state)
         if (levelled != told) level.put(Loudness.ways(levelled.orEmpty()))
         told = levelled
-        level.visibility = if (levelled == null || standsOpen && call != null) View.GONE else View.VISIBLE
+        level.setTextColor(context.color(if (Loudness.warns(state)) R.attr.remoteLevel else R.attr.remoteText))
+        level.visibility = if (levelled == null || standsOpen) View.GONE else View.VISIBLE
 
         // What Music has prepared, marked as that and not as what is playing.
         val then = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
@@ -147,12 +170,15 @@ class FormatPlace(root: View, private val standsOpen: Boolean = false) {
         format.put(ways.dropLast(1).map { way(it, gap = "\u00A0\u00A0") } + ways.map { way(it, gap = "  ") })
     }
 
-    /** What it costs the track that Music turns it down, or nothing. */
-    private fun call(words: String?) {
-        if (words == called) return
-        called = words
-        callOut.put(Loudness.ways(words.orEmpty()))
-        callOut.visibility = if (words == null) View.GONE else View.VISIBLE
+    /** Puts on the line under the format what is to be called out in this state, or leaves its room empty. Without a state it has none. */
+    private fun callOut(state: RemoteState?) {
+        val words = state?.let(Loudness::callOut)
+        if (words != called) {
+            called = words
+            callOut.put(Loudness.ways(words.orEmpty()))
+        }
+        if (words != null) callOut.setTextColor(context.color(if (Loudness.warns(state)) R.attr.remoteLevel else R.attr.remoteText))
+        callOut.visibility = if (words != null) View.VISIBLE else if (large || state?.track == null) View.GONE else View.INVISIBLE
     }
 
     /** A line with a format in it, or none. */
