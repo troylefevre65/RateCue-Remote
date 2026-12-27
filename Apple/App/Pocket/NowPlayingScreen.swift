@@ -177,8 +177,7 @@ struct NowPlayingScreen: View {
         Aloud.say(accessories ? "The star and Add to playlist are shown." : "The controls are back.")
     }
 
-    /// A quick sweep across the picture goes to the next track, or to the one before. A slow drag, and one up or down, asks
-    /// for nothing.
+    /// A sweep across the picture goes to the next track, or to the one before. The picture gives way to the finger meanwhile.
     private var sweep: some Gesture {
         DragGesture(minimumDistance: 16)
             .updating($swept) { drag, swept, _ in
@@ -186,10 +185,10 @@ struct NowPlayingScreen: View {
             }
             .onEnded { drag in
                 let across = drag.translation.width
-                let quick = abs(drag.predictedEndTranslation.width) > abs(across) * 1.3
-                if controller.canAct, track != nil, abs(across) >= 56, abs(across) >= abs(drag.translation.height) * 2, quick {
-                    controller.transport(across < 0 ? .next : .previous)
-                }
+                guard controller.canAct, track != nil,
+                      let sweep = Sweep(across: across, down: drag.translation.height, on: drag.predictedEndTranslation.width - across)
+                else { return }
+                controller.transport(sweep == .toNext ? .next : .previous)
             }
     }
 
