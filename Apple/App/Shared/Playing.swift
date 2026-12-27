@@ -340,11 +340,12 @@ private struct Asks: ViewModifier {
 /// Where VoiceOver finds RateCue's words on the device: in the notice while there is one, and with the format else.
 enum OnDevice { case format, notice }
 
-/// What keeps the sound from being right, or may: RateCue's words on a device that does not have the track's format, and under them what
-/// the helper notes, as a volume below 100% or an alert in Music. The volume alone is something the app can put right, and has a button.
+/// What keeps the sound from being right, or may: that Music came to a track and does not play it, RateCue's words on a device that does
+/// not have the track's format, and under them what the helper notes, as a volume below 100% or an alert in Music. The volume alone is
+/// something the app can put right, and has a button.
 struct NoticeList: View {
-    /// What of it is here: RateCue's words on the device, the rest, or all.
-    enum Which { case device, rest, all }
+    /// What of it is here: what is said of the track, which is the first two, the rest, or all.
+    enum Which { case track, rest, all }
     var which = Which.all
     /// False where nothing is to be clicked, and the words stand under others.
     var acts = true
@@ -354,19 +355,21 @@ struct NoticeList: View {
     /// What there is to see of the device. It follows the controller's a step behind, so that nothing but the notice's own coming and
     /// going, and what makes room for it, is seen to move.
     @State private var device: DeviceWatch.Shown?
+    /// The same of a Music that stands still.
+    @State private var standstill: RemoteState.Standstill?
     @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         VStack(alignment: acts ? .center : .leading, spacing: 8) {
+            // They are there for as long as the helper has them, and no tap puts them away: they say why nothing is heard.
+            if which != .rest, let standstill { line(standstill.text, amiss: !standstill.over).place(.standstill).transition(.opacity) }
             if which != .rest, let device, let words = device.notice {
                 DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
-            if which != .device, let state = controller.state {
+            if which != .track, let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
-                        (Look.amiss + Text("\u{A0}") + Text(letters.holding(words)).foregroundColor(Look.warning))
-                            .font(.footnote).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(words)
+                        line(words)
                         if acts, Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
@@ -375,8 +378,14 @@ struct NoticeList: View {
             }
         }
         .multilineTextAlignment(acts ? .center : .leading)
-        .onAppear { device = controller.deviceShown }
+        .onAppear { (device, standstill) = (controller.deviceShown, controller.state?.standstill) }
         .onChange(of: controller.deviceShown) { shown in withAnimation(.easeInOut(duration: 0.3)) { device = shown } }
+        .onChange(of: controller.state?.standstill) { now in withAnimation(.easeInOut(duration: 0.3)) { standstill = now } }
+    }
+
+    private func line(_ words: String, amiss: Bool = true) -> some View {
+        let said = Text(letters.holding(words)).foregroundColor(amiss ? Look.warning : Look.text)
+        return (amiss ? Look.amiss + Text("\u{A0}") + said : said).font(.footnote).fixedSize(horizontal: false, vertical: true).accessibilityLabel(words)
     }
 }
 

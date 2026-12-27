@@ -43,7 +43,7 @@ public final class PresentationWatch {
     /// True where somebody may be reading: in a list, in Settings, or where Now Playing has something open. It takes longer there.
     public var reads = false { didSet { if reads != oldValue { look() } } }
 
-    /// True while something on the screen waits for the listener, as digits that are to be typed at the Mac.
+    /// True while something on the screen waits for the listener, as digits that are to be typed at the Mac, or a Music that stands still.
     public var isHeld = false { didSet { if isHeld != oldValue { look() } } }
 
     /// How it stands with Music, as it is on show. With no connection there is no track.

@@ -1934,7 +1934,7 @@ Built on Dec 27, 2026, by the development Mac's session. The owner had just pair
 - **Old and new go together.** The request is the same. An app that is out takes the first six digits, since its field ends there, and asks for the check number as before. An app with the new way that is given six digits, by an older helper or an older RateCue, goes the old way too.
 - **The app for iPhone, iPad and Apple TV has its half** since that afternoon. Where several helpers are found, the digits find their own: the PC's session proposed it. The app looks at all of them at once, eight at the most, so that one which sleeps costs no time. Each connection ends by itself where the certificate does not fit, before anything is sent. The first one that is made is the only one that anything is sent over, since a helper can be on the list under two names for a while. That rule is the PC's session's too. A guess would have one chance in a million with each. Where none fits, the ones that did not answer are named, since the one that is meant may be among them.
 - **Checked of it:** 766 tests, and with each of 23 rules taken out in a copy one of them fails. [Apple/README.md](Apple/README.md#what-was-seen-and-what-was-not) has what was seen in simulators.
-- **Left:** the Android app's half, and the twelve digits in RateCue's window, which shows the first six until then. An app goes the old way with those.
+- **Left:** the twelve digits in RateCue's window, which shows the first six until then. An app goes the old way with those.
 
 #### Ahead of M7: RateCue shows the helper and manages it
 
@@ -2026,6 +2026,8 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 - **The system has a search field lie over its own page,** also in a tab that is not in front. Whoever asks UIKit whether something is in front of the app's screen has to leave out both.
 - **What a press is for is settled as it ends.** A view that goes at the beginning of one takes the press with it, and Play/Pause did nothing. On a television's remote a finger lies on the pad before it clicks, so a view that goes at the touch has the click fall on what comes in its place.
 - **Two remotes at once show what one does not.** That is how [a wrong position](#the-helper-for-iphone-ipad-and-apple-tv) was seen, which every helper up to 0.3.10 gives a remote that joins another.
+
+**That Music does not play a track is said in the app,** in its source since the afternoon of Dec 27, 2026, as on Android and in [the helper's words](PROTOCOL.md#a-track-that-music-does-not-play). An Apple TV that shows what plays alone brings its controls back for it, since a click on Play is what goes past the track.
 
 **How it gets onto a device** is [written down](Apple/README.md#how-it-gets-onto-a-device) since Dec 26, as Apple's own pages have it. The owner said yes to TestFlight on the morning of that day, for the owner's own devices alone. **The first build is there since Dec 27, 2026:** 0.1.0, build 801, for iPhone and iPad and for Apple TV.
 

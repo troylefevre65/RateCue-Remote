@@ -351,6 +351,21 @@ import Testing
         #expect(Incoming(reading: text) == .state(RemoteState(music: music, track: .init(title: ""), format: .none)))
     }
 
+    /// A helper up to 0.3.16 says nothing of it. Without words there is nothing to show.
+    @Test func aMusicThatDoesNotPlayATrackIsToldInTheHelpersWords() {
+        func standstill(_ fields: String) -> RemoteState.Standstill? {
+            guard case let .state(state) = Incoming(reading: #"{"type":"state","music":{}\#(fields)}"#) else { return nil }
+            return state.standstill
+        }
+        #expect(standstill("") == nil)
+        #expect(standstill(#","standstill":{"text":"It stands.","over":false}"#) == .init(text: "It stands."))
+        #expect(standstill(#","standstill":{"text":"It went on.","over":true}"#) == .init(text: "It went on.", over: true))
+        #expect(standstill(#","standstill":{"text":"It stands."}"#) == .init(text: "It stands."), "It is a warning until the helper says that it is over.")
+        for none in [#"{"over":false}"#, #"{"text":""}"#, #"{"text":" "}"#, #"{"text":7}"#, "true", "null"] {
+            #expect(standstill(#","standstill":\#(none)"#) == nil, "\(none)")
+        }
+    }
+
     /// A helper up to 0.3.14 and a RateCue up to 0.11.0 say nothing of whether the device matches. That is not a match, and no difference
     /// either.
     @Test func whetherTheDeviceMatchesIsReadAsRateCueSaysIt() {

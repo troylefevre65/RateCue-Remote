@@ -98,7 +98,9 @@ struct SettingsScreen: View {
             part("Music") { music }
             part("RateCue") { rateCue }
             if let state = lines {
-                let noted = state.notices.compactMap { Says.notice($0, state) }
+                // That Music went on after a track that it did not play is nothing amiss.
+                let stands = state.standstill.flatMap { $0.over ? nil : $0.text }
+                let noted = [stands].compactMap { $0 } + state.notices.compactMap { Says.notice($0, state) }
                 if !noted.isEmpty {
                     part("What the helper notes") {
                         ForEach(noted, id: \.self) { note in

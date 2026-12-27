@@ -191,6 +191,19 @@ public struct RemoteState: Equatable, Sendable {
         }
     }
 
+    /// Music came to a track by itself and does not play it, as after Apple's store has refused it one.
+    public struct Standstill: Equatable, Sendable {
+        /// The helper's words for it, which are shown as they come.
+        public var text: String
+        /// True once Music plays again. The words then say that it went on, and are no warning.
+        public var over: Bool
+
+        public init(text: String, over: Bool = false) {
+            self.text = text
+            self.over = over
+        }
+    }
+
     /// When the helper made this state, by the helper's clock.
     public var atMillis: Int?
     public var music: Music
@@ -202,10 +215,13 @@ public struct RemoteState: Equatable, Sendable {
     /// The device's format, when RateCue has a device chosen.
     public var device: Device?
     public var notices: [String]
+    /// Why nothing is heard, for as long as Music stands at a track that it does not play. Nil at every other time, and from a helper
+    /// up to 0.3.16, which does not look for it.
+    public var standstill: Standstill?
 
     public init(
         atMillis: Int? = nil, music: Music, track: Track? = nil, format: Format = .none, next: Upcoming? = nil, device: Device? = nil,
-        notices: [String] = []
+        notices: [String] = [], standstill: Standstill? = nil
     ) {
         self.atMillis = atMillis
         self.music = music
@@ -214,6 +230,7 @@ public struct RemoteState: Equatable, Sendable {
         self.next = next
         self.device = device
         self.notices = notices
+        self.standstill = standstill
     }
 
     public func says(_ notice: String) -> Bool { notices.contains(notice) }
@@ -243,8 +260,17 @@ extension RemoteState {
             format: fields.part("format").map(Format.init) ?? .none,
             next: fields.part("next").flatMap(Upcoming.init),
             device: fields.part("device").flatMap(Device.init),
-            notices: (fields.list("notices") ?? []).compactMap(\.asText)
+            notices: (fields.list("notices") ?? []).compactMap(\.asText),
+            standstill: fields.part("standstill").flatMap(Standstill.init)
         )
+    }
+}
+
+extension RemoteState.Standstill {
+    /// Nil where there are no words to show.
+    init?(_ fields: JSONObject) {
+        guard let text = fields.text("text"), !text.isBlank else { return nil }
+        self.init(text: text, over: fields.flag("over") ?? false)
     }
 }
 

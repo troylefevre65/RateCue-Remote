@@ -224,7 +224,7 @@ struct NowPlayingScreen: View {
                 FormatRest(opened: $format)
             }
             .place(.format)
-            if fit.noticeOver { NoticeList(which: .device, questions: $questions, voice: $voice) }
+            if fit.noticeOver { NoticeList(which: .track, questions: $questions, voice: $voice) }
             names.frame(minHeight: fit.names)
             NoticeList(which: fit.noticeOver ? .rest : .all, questions: $questions, voice: $voice)
             SaidLines(choice: !beside)
@@ -291,7 +291,7 @@ struct NowPlayingScreen: View {
 
 /// What is over the controls, where there is no room for all of it. It can be moved, and fades out over them, which says that there is more.
 /// What comes under the edge there is brought in sight, by the rules of `PageWatch`: the rest of what RateCue says, which a tap has asked
-/// for, and a notice that goes by itself. With VoiceOver nothing moves: it has the words read out.
+/// for, that Music does not play a track, and a notice that goes by itself. With VoiceOver nothing moves: it has the words read out.
 private struct Movable<Content: View>: View {
     /// The rest of what RateCue says of the format is open.
     let opened: Bool
@@ -306,8 +306,10 @@ private struct Movable<Content: View>: View {
         var watch = PageWatch()
     }
 
-    /// What is to be in sight. What a tap opened has the words of the notice too.
-    private var wanted: PagePart? { opened ? .format : controller.deviceNoticePasses ? .notice : nil }
+    /// What is to be in sight. What a tap opened has the words of the device's notice too.
+    private var wanted: PagePart? {
+        opened ? .format : controller.state?.standstill != nil ? .standstill : controller.deviceNoticePasses ? .notice : nil
+    }
     private var time: Int { Int(ProcessInfo.processInfo.systemUptime * 1_000) }
 
     var body: some View {

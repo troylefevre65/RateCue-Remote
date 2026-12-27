@@ -270,8 +270,8 @@ extension View {
     func heard(_ seen: Bool) -> some View { accessibilityElement(children: .contain).accessibilityHidden(!seen) }
 
     /// What the app says on any of its screens: what the helper would not do or has done, what is becoming of a choice, what a search
-    /// found, the track that begins, RateCue's words on the device where they come as a notice, and the connection where something is
-    /// amiss with it.
+    /// found, the track that begins, that Music does not play one, RateCue's words on the device where they come as a notice, and the
+    /// connection where something is amiss with it.
     func saysWhatCame(_ controller: Controller) -> some View { modifier(WhatCame(controller: controller)) }
 }
 
@@ -286,6 +286,7 @@ private struct WhatCame: ViewModifier {
             .saysAloud(controller.finding.said)
             // It may go again by itself.
             .saysAloud(controller.deviceShown?.notice)
+            .saysAloud(controller.state?.standstill?.text)
             .onChange(of: controller.finding.brought) { if $0 != nil { Aloud.say(controller.foundSaid) } }
             .onChange(of: controller.playingSaid) { _ in
                 Aloud.say(news.plays(controller.state, sinceClosed: controller.sinceClosed, chosen: controller.progress?.title))
@@ -301,7 +302,7 @@ struct High: PreferenceKey {
 }
 
 /// The parts of Now Playing that are brought in sight where it is longer than its room, and that room itself.
-enum PagePart: Hashable { case room, page, format, notice }
+enum PagePart: Hashable { case room, page, format, notice, standstill }
 
 /// Where each of them is, seen from the room.
 struct Places: PreferenceKey {

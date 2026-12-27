@@ -18,6 +18,8 @@ private struct Presents: ViewModifier {
     @StateObject private var stage = Stage()
 
     private var music: [Bool] { [controller.isPlaying, controller.state?.track != nil] }
+    /// The digits for Music are to be typed at the Mac, or Music does not play the track it came to, and a click gets it past that.
+    private var waits: Bool { controller.passcodeUnderWay || controller.state?.standstill?.over == false }
 
     func body(content: Content) -> some View {
         content
@@ -28,7 +30,7 @@ private struct Presents: ViewModifier {
             .onAppear {
                 stage.watch.isOn = options.presentation
                 stage.watch.reads = reads
-                stage.watch.isHeld = controller.passcodeUnderWay
+                stage.watch.isHeld = waits
                 stage.watch.music(plays: music[0], hasTrack: music[1])
                 keepOn()
             }
@@ -37,10 +39,8 @@ private struct Presents: ViewModifier {
             .onChange(of: music) { stage.watch.music(plays: $0[0], hasTrack: $0[1]) }
             // Words can be typed at an iPhone as well, and then nobody touches this remote.
             .onChange(of: controller.sought) { _ in stage.watch.touched() }
-            .onChange(of: controller.passcodeUnderWay) {
-                stage.watch.isHeld = $0
-                keepOn()
-            }
+            .onChange(of: waits) { stage.watch.isHeld = $0 }
+            .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
             .onChange(of: stage.keepsOn) { _ in keepOn() }
             .onChange(of: phase) { if $0 == .active { keepOn() } }
     }

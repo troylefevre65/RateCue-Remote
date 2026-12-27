@@ -314,6 +314,11 @@ import Testing
         guard case let .state(paused)? = events["stateWithoutRateCue"] else { return }
         #expect(paused.music == RemoteState.Music(running: true, player: .paused, volume: 70, shuffle: true, repeats: .one))
         #expect(paused.says(Notices.rateCueNotRunning) && paused.says(Notices.musicVolumeBelowFull))
+        #expect(paused.standstill == nil)
+        guard case let .state(stands)? = events["stateMusicDoesNotPlayTheTrack"] else { Issue.record("no such state"); return }
+        #expect(stands.standstill == .init(text: "Music came to this track and does not play it. Play goes on to the next one."))
+        #expect(stands.music.player == .paused && stands.track?.position == 0 && stands.track?.title == "Take Five")
+        #expect(stands.notices == [Notices.rateCueNotRunning], "No word goes with it, which an older app would not know.")
         #expect(events.values.allSatisfy { if case .unread = $0 { false } else { true } })
         // What is of a later version, or no message at all, is passed over.
         for text in [#"{"type":"later"}"#, #"{"type":"state"}"#, #"{"type":"play","request":1}"#, "[]", "no message", "{}"] {
