@@ -294,6 +294,9 @@ public final class Controller: ObservableObject, SessionListener {
     /// What is seen of it on Now Playing without a tap: a mark at the format, and RateCue's words as a notice. Nil while there is nothing.
     public var deviceShown: DeviceWatch.Shown? { devices.shown }
 
+    /// True while that has a notice which goes by itself.
+    public var deviceNoticePasses: Bool { devices.isPassing }
+
     /// What the listener chose to see of it.
     public func showDevice(_ ways: DeviceWays) { devices.ways = ways }
 

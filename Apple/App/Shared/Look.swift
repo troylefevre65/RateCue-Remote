@@ -298,6 +298,21 @@ struct High: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
+/// The parts of Now Playing that are brought in sight where it is longer than its room, and that room itself.
+enum PagePart: Hashable { case room, page, format, notice }
+
+/// Where each of them is, seen from the room.
+struct Places: PreferenceKey {
+    static let defaultValue: [PagePart: CGRect] = [:]
+    static func reduce(value: inout [PagePart: CGRect], nextValue: () -> [PagePart: CGRect]) { value.merge(nextValue()) { $1 } }
+}
+
+extension View {
+    func place(_ part: PagePart) -> some View {
+        background(GeometryReader { Color.clear.preference(key: Places.self, value: [part: $0.frame(in: .named(PagePart.room))]) })
+    }
+}
+
 extension View {
     func tellsItsHeight() -> some View { background(GeometryReader { Color.clear.preference(key: High.self, value: $0.size.height) }) }
 

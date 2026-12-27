@@ -79,6 +79,9 @@ public final class DeviceWatch {
     /// What is seen now without a tap. Nil while there is nothing.
     public private(set) var shown: Shown?
 
+    /// True while there is a notice that goes by itself.
+    public var isPassing: Bool { shown?.notice != nil && shown.map { ways[$0.mark] } == .passes }
+
     public init(clock: any RunningClock, changed: @escaping () -> Void) {
         self.clock = clock
         self.changed = changed

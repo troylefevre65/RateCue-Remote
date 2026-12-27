@@ -177,7 +177,7 @@ struct FormatPill: View {
 /// The rest of what RateCue says: how sure the format is, the next track's, the device's, and whether that is the track's. With no
 /// format it says why, and that is not behind a tap.
 struct FormatRest: View {
-    let opened: Bool
+    @Binding var opened: Bool
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
@@ -188,6 +188,11 @@ struct FormatRest: View {
                 .foregroundColor(Look.dim)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                #if !os(tvOS)
+                // In large letters the format itself may be out of sight by the end of it.
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { opened = false } }
+                #endif
                 .accessibilityHidden(true)
         }
     }
@@ -343,13 +348,11 @@ struct NoticeList: View {
     /// going, and what makes room for it, is seen to move.
     @State private var device: DeviceWatch.Shown?
     @Environment(\.dynamicTypeSize) private var letters
-    /// Where the notice of the device is, for what brings it in sight.
-    enum Place { case device }
 
     var body: some View {
         VStack(spacing: 8) {
             if let device, let words = device.notice {
-                DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).id(Place.device)
+                DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
             if let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in

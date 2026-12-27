@@ -115,11 +115,11 @@ struct NowPlayingScreen: View {
             if sideways {
                 let side = min(room.size.height, room.size.width * 0.5)
                 HStack(spacing: 24) {
-                    Group { if instead, insteadNeeds > room.size.height { Movable { pane } } else { pane } }.frame(width: side)
+                    Group { if instead, insteadNeeds > room.size.height { Movable(opened: false) { pane } } else { pane } }.frame(width: side)
                     // As high as the picture where that is enough. So the controls stay where they are when there is more to say.
                     VStack(spacing: 0) {
                         if saidNeeds + controlsNeed > room.size.height {
-                            Movable { said(.sideways) }
+                            Movable(opened: format) { said(.sideways) }
                         } else {
                             said(.sideways)
                             Spacer(minLength: 0)
@@ -146,7 +146,7 @@ struct NowPlayingScreen: View {
         let least = instead ? max(Self.least, insteadNeeds) : Self.least
         return VStack(spacing: fit.gap) {
             if saidNeeds + controlsNeed + least + 32 > height {
-                Movable {
+                Movable(opened: format) {
                     VStack(spacing: 10) {
                         picture.frame(height: listed ? max(least, height * 0.5) : least)
                         said
@@ -219,8 +219,9 @@ struct NowPlayingScreen: View {
                     Spacer(minLength: 4)
                     SettingMark(which: .repeats)
                 }
-                FormatRest(opened: format)
+                FormatRest(opened: $format)
             }
+            .place(.format)
             names.frame(minHeight: fit.names)
             NoticeList(questions: $questions, voice: $voice)
             SaidLines(choice: !beside)
@@ -285,38 +286,62 @@ struct NowPlayingScreen: View {
     }
 }
 
-/// What is over the controls, where there is no room for all of it. It can be moved, and fades out over them, which says that
-/// there is more. The notice of a device comes far down in it, and may go again by itself. So it is brought in sight, and once it is
-/// gone the rest is.
+/// What is over the controls, where there is no room for all of it. It can be moved, and fades out over them, which says that there is more.
+/// What comes under the edge there is brought in sight, by the rules of `PageWatch`: the rest of what RateCue says, which a tap has asked
+/// for, and a notice that goes by itself. With VoiceOver nothing moves: it has the words read out.
 private struct Movable<Content: View>: View {
+    /// The rest of what RateCue says of the format is open.
+    let opened: Bool
     @ViewBuilder let content: Content
     @EnvironmentObject private var controller: Controller
-    /// The notice was brought in sight.
-    @State private var brought = false
+    @State private var page = Page()
     private static var fade: CGFloat { 20 }
-    private enum Place { case all }
+
+    /// Where everything is by the last layout. Nothing is drawn by it, so a change of it draws nothing anew.
+    private final class Page {
+        var places: [PagePart: CGRect] = [:]
+        var watch = PageWatch()
+    }
+
+    /// What is to be in sight. What a tap opened has the words of the notice too.
+    private var wanted: PagePart? { opened ? .format : controller.deviceNoticePasses ? .notice : nil }
+    private var time: Int { Int(ProcessInfo.processInfo.systemUptime * 1_000) }
 
     var body: some View {
         ScrollViewReader { reader in
-            ScrollView(showsIndicators: false) { content.padding(.bottom, Self.fade).id(Place.all) }
+            ScrollView(showsIndicators: false) { content.padding(.bottom, Self.fade).place(.page).id(PagePart.page) }
+                .place(.room)
+                .coordinateSpace(name: PagePart.room)
+                .onPreferenceChange(Places.self) { places in
+                    page.places = places
+                    guard let all = places[.page], let room = places[.room] else { return }
+                    page.watch.stands(at: -all.minY, long: all.height, room: room.height, time: time)
+                }
                 .mask {
                     VStack(spacing: 0) {
                         Color.black
                         LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
                     }
                 }
-                .task(id: controller.deviceShown?.notice != nil) {
-                    let comes = controller.deviceShown?.notice != nil
-                    guard comes || brought else { return }
-                    // Its room opens first, or closes.
-                    try? await Task.sleep(nanoseconds: 350_000_000)
-                    guard !Task.isCancelled else { return }
-                    brought = comes
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        if comes { reader.scrollTo(NoticeList.Place.device, anchor: .top) } else { reader.scrollTo(Place.all, anchor: .top) }
-                    }
+                .task(id: wanted) {
+                    // Its room opens first, or closes. Back to the beginning the page goes meanwhile.
+                    if wanted != nil || page.watch.before != 0 { try? await Task.sleep(nanoseconds: 350_000_000) }
+                    if !Task.isCancelled { go(reader) }
                 }
         }
+    }
+
+    private func go(_ reader: ScrollViewProxy) {
+        var to: Double?
+        if let wanted {
+            guard !Aloud.isHeard, let all = page.places[.page], let part = page.places[wanted] else { return }
+            to = page.watch.goes(to: part.minY - all.minY, part.maxY - all.minY, edge: Self.fade, time: time)
+        } else {
+            to = page.watch.goesBack(time: time)
+        }
+        guard let to else { return }
+        // The point that far down the page comes to the point that far down the room.
+        withAnimation(.easeInOut(duration: 0.3)) { reader.scrollTo(PagePart.page, anchor: UnitPoint(x: 0.5, y: page.watch.share(to))) }
     }
 }
 
