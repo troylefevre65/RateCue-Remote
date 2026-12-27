@@ -46,4 +46,21 @@ class LayoutTests {
         assertEquals(emptyList(), wrong)
         assertTrue(words.size >= 60, "Only ${words.size} were found, so they are looked for in the wrong place.")
     }
+
+    /**
+     * A device that is set to swipes shows no Back of its own, so what opens over another screen
+     * has a way out on it. Settings and pairing had none until Dec 26, 2026. They move as a whole
+     * under the finger, and the way out may not go with them.
+     */
+    @Test
+    fun whatOpensOverAnotherScreenHasAWayOutOnIt() {
+        fun withOne(id: String) = views.filter { (_, view) -> view.getAttribute("android:id") == "@+id/$id" }
+        // Now Playing has a "back" too, and that one is for the track before.
+        val back = withOne("back").map { it.first } - "layout/now_playing_transport.xml"
+        assertEquals(listOf("layout-land/album.xml", "layout-land/browse.xml", "layout/album.xml", "layout/browse.xml"), back.sorted())
+        val leave = withOne("leave")
+        assertEquals(listOf("layout/pair.xml", "layout/settings.xml"), leave.map { it.first }.sorted())
+        val moving = leave.filter { (_, view) -> generateSequence(view.parentNode) { it.parentNode }.any { it.nodeName == "ScrollView" } }
+        assertEquals(emptyList(), moving.map { it.first })
+    }
 }

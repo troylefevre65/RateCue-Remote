@@ -8,6 +8,8 @@
 
   The page can hold the focus itself, as in settings.xml. A step of the pairing goes together with
   the button that was tapped in it, and Android then gave the focus to the name's field.
+
+  The way out stays where it is while the form moves, as in settings.xml.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -16,8 +18,11 @@
     android:fitsSystemWindows="true">
 
     <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/leave_side"
+        android:layout_marginTop="@dimen/leave_top"
         android:fillViewport="true">
 
         <!-- On a tablet it is a column in the middle. -->
@@ -35,7 +40,7 @@
                 android:importantForAccessibility="no"
                 android:orientation="vertical"
                 android:paddingStart="20dp"
-                android:paddingTop="20dp"
+                android:paddingTop="4dp"
                 android:paddingEnd="20dp"
                 android:paddingBottom="24dp"
                 tools:targetApi="o">
@@ -257,4 +262,17 @@
             </LinearLayout>
         </org.ratecue.remote.Column>
     </ScrollView>
+
+    <!-- After the form, as in settings.xml. -->
+    <ImageButton
+        android:id="@+id/leave"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:accessibilityTraversalBefore="@id/scroll"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/browse_back"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_chevron_left" />
 </FrameLayout>
