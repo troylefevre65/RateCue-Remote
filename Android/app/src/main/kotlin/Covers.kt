@@ -38,9 +38,9 @@ class Covers(
     private val connected: () -> Boolean,
     private val asker: Asker,
 ) {
-    /** Asks the helper for a cover, and says what came: the picture's bytes, or why there are none. */
+    /** Asks the helper for a cover, and says what came: the picture's bytes, or why there are none, and after how many seconds to ask again where the helper says so. */
     fun interface Asker {
-        fun ask(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came) -> Unit)
+        fun ask(of: CoverWatch.Of, answered: (ByteArray?, CoverWatch.Came, Int?) -> Unit)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -65,8 +65,8 @@ class Covers(
 
     private val watch = CoverWatch(timer) { asking ->
         val of = asking.of
-        asker.ask(of) { bytes, came ->
-            watch().answered(asking, came)
+        asker.ask(of) { bytes, came, wait ->
+            watch().answered(asking, came, wait)
             when {
                 came == CoverWatch.Came.PICTURE && bytes != null -> {
                     busy.add(of)
@@ -80,7 +80,8 @@ class Covers(
                         }
                     }
                 }
-                came == CoverWatch.Came.LOST -> Unit
+                // One that was put off is asked for again by the watch, and its place stays plain until then.
+                came == CoverWatch.Came.LOST || came == CoverWatch.Came.LATER -> Unit
                 else -> none(of)
             }
         }

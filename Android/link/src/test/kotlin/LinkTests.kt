@@ -39,6 +39,7 @@ import org.ratecue.remote.core.StarWatch
 import org.ratecue.remote.core.StartPage
 import org.ratecue.remote.core.StartRow
 import org.ratecue.remote.core.TransportAction
+import org.ratecue.remote.core.UpNextLine
 import org.ratecue.remote.core.UpNextListing
 import org.ratecue.remote.core.UpNextPage
 import org.ratecue.remote.core.UpNextPart
@@ -1526,7 +1527,11 @@ class LinkTests {
         assertIs<Outcome.Done>(remote.ask(Request.PlayNext(ferry.item)))
         val both = remote.upNext()
         assertEquals(listOf(1, 2), listOf(both.place(ferry.title, ferry.artist), both.place(soWhat.title, soWhat.artist)))
-        assertNull(both.lines[0].artwork, "The helper has no name for the cover of a track of the library.")
+        // A track of the library names a cover as well. A helper built before that had no name for it.
+        assertNotNull(both.lines[0].artwork)
+        helper.namesEveryCover = false
+        assertEquals(listOf(null, soWhat.artwork), remote.upNext().lines.take(2).map { it.artwork })
+        helper.namesEveryCover = true
 
         // The first plays, and the list is what is left.
         next()
@@ -1682,6 +1687,74 @@ class LinkTests {
         assertEquals(UpNextListing.MOST, long.lines.size)
         assertTrue(long.more)
         assertEquals(UpNextRow.Last(Says.MORE_UP_NEXT), UpNextPage.rows(long).last())
+    }
+
+    @Test
+    fun everyLineOfUpNextNamesACoverAndTheHelperLooksForItWhenItIsAskedFor() {
+        val helper = helper()
+        helper.coverTakes = 0L
+        val remote = connected(helper)
+        fun ask(name: String?) = remote.ask(Request.Artwork(assertNotNull(name), CoverWatch.LINE))
+        fun came(outcome: Outcome) = CoverWatch.came(outcome, (outcome as? Outcome.Done)?.reply?.artworkData != null)
+        fun looked() = said.count { it.startsWith("Looked for the cover of") }
+
+        // Tracks of the library, each of another album. Every line names a cover of its own, and giving the list looks for none.
+        helper.change { handOver(World.lined(Shelf.mixed())) }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        val lines = remote.upNext().lines
+        assertEquals(UpNextListing.MOST, lines.size)
+        assertEquals(lines.size, lines.map { assertNotNull(it.artwork) }.toSet().size)
+        assertEquals(0, looked())
+
+        // Twelve are looked for within a minute. The next is told how long to wait, and not that there is none.
+        val most = StandInHelper.MOST_SEARCHES - StandInHelper.LEFT_TO_TYPING
+        for (line in lines.take(most)) assertEquals(CoverWatch.Came.PICTURE, came(ask(line.artwork)))
+        val putOff = ask(lines[most].artwork)
+        assertEquals(CoverWatch.Came.LATER, came(putOff))
+        assertTrue(assertNotNull(assertIs<Outcome.Refused>(putOff).error.retryAfter) in 50..60)
+        // One that was found is given without another search, and there are searches left for whoever types.
+        assertEquals(CoverWatch.Came.PICTURE, came(ask(lines[0].artwork)))
+        assertEquals(most, looked())
+        assertTrue(remote.search("blue").isNotEmpty())
+    }
+
+    @Test
+    fun theLinesOfAnAlbumNameOneCoverAndOneThatNoCatalogHasIsRefused() {
+        val helper = helper()
+        helper.coverTakes = 0L
+        val remote = connected(helper)
+        fun ask(name: String?) = remote.ask(Request.Artwork(assertNotNull(name), CoverWatch.LINE))
+        fun hand(album: String): List<UpNextLine> {
+            helper.change { handOver(World.lined(Shelf.library.filter { it.album == album })) }
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+            return remote.upNext().lines
+        }
+        fun looked() = said.count { it.startsWith("Looked for the cover of") }
+
+        val blue = hand("Kind of Blue")
+        assertTrue(blue.size > 1)
+        val name = blue.map { assertNotNull(it.artwork) }.toSet().single()
+        assertIs<Outcome.Done>(ask(name))
+
+        // A helper that was started again gives the album the same name, and knows whose it is from Music's list.
+        helper.answerAs(StandInHelper.Built.entries.last())
+        assertIs<Outcome.Done>(ask(name))
+        assertEquals(name, remote.upNext().lines[0].artwork)
+
+        // What the listener recorded is in no catalog. The helper looks for it once, and has no picture then.
+        val own = hand("Live at the Boathouse")
+        val before = looked()
+        repeat(2) {
+            val refused = assertIs<Outcome.Refused>(ask(own[0].artwork))
+            assertEquals(CoverWatch.Came.NONE, CoverWatch.came(refused, picture = false))
+            assertEquals("There is no picture for that.", refused.error.message)
+        }
+        assertEquals(before + 1, looked())
+
+        // A helper built before that names none for a track of the library, and has no picture for such a name.
+        helper.answerAs(StandInHelper.Built.Editions)
+        assertTrue(hand("Kind of Blue").all { it.artwork == null })
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(ask(name)).error.code)
     }
 
     @Test
@@ -2322,7 +2395,7 @@ class LinkTests {
         fun has() = listOf(
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
-            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic,
+            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })

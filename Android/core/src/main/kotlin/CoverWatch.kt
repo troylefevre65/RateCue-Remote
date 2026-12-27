@@ -11,7 +11,8 @@ package org.ratecue.remote.core
  * - only for the lines on show, which is the screen's to say with [want] and [leave];
  * - the line that came on show last is asked about first, since that is where the listener is;
  * - a few at a time, and no more than a few in a second;
- * - no name twice on one connection once the helper has said that it has no picture for it.
+ * - no name twice on one connection once the helper has said that it has no picture for it;
+ * - one the helper cannot look for just now again after the wait it gives, and the rest meanwhile.
  *
  * What comes is the screen's to keep. This holds no picture, and asks for one again only when it
  * is wanted again.
@@ -31,6 +32,12 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
         /** The helper has none to give for that name. It is not asked again on this connection. */
         NONE,
 
+        /**
+         * The helper would have to look for it, and has made too many searches a moment ago. It is
+         * asked again by itself after the wait, if a line with this cover is on show then.
+         */
+        LATER,
+
         /** No answer, or no connection. It is asked again when it is wanted again. */
         LOST,
     }
@@ -38,8 +45,15 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
     private val waiting = ArrayDeque<Of>()
     private val flying = HashSet<Of>()
     private val none = HashSet<Of>()
+
+    /** The covers being asked for whose lines have gone out of sight meanwhile. */
+    private val left = HashSet<Of>()
+
+    /** The covers the helper put off, each with the time from which it is asked for again. */
+    private val putOff = HashMap<Of, Long>()
     private val sent = ArrayDeque<Long>()
     private var later: Timer.Pending? = null
+    private var laterAt = 0L
     private var turn = 0
 
     /**
@@ -48,7 +62,10 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
      */
     fun want(of: Of): Boolean {
         if (of in none) return false
-        if (of in flying) return true
+        if (of in flying) {
+            left.remove(of)
+            return true
+        }
         waiting.remove(of)
         waiting.addFirst(of)
         // What was wanted longest ago and never asked for is let go: its line has long gone by.
@@ -60,13 +77,24 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
     /** No line with this cover is on show any more. One not yet asked for is not asked for. */
     fun leave(of: Of) {
         waiting.remove(of)
+        if (of in flying) left.add(of)
     }
 
-    /** The helper's answer to an asking, or none. An answer to an asking of a connection before is passed over. */
-    fun answered(asking: Asking, came: Came) {
+    /**
+     * The helper's answer to an asking, or none. An answer to an asking of a connection before is
+     * passed over. `wait` is how many seconds the helper says to wait, with [Came.LATER].
+     */
+    fun answered(asking: Asking, came: Came, wait: Int? = null) {
         if (asking.turn != turn) return
-        flying.remove(asking.of)
-        if (came == Came.NONE) none.add(asking.of)
+        val of = asking.of
+        flying.remove(of)
+        val gone = left.remove(of)
+        if (came == Came.NONE) none.add(of)
+        if (came == Came.LATER) {
+            putOff[of] = timer.tick() + (wait ?: SearchWatch.USUAL_WAIT).coerceIn(1, SearchWatch.LONGEST_WAIT) * SECOND
+            // It goes behind those that wait for their first asking.
+            if (!gone) waiting.addLast(of)
+        }
         next()
     }
 
@@ -79,6 +107,8 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
         turn += 1
         flying.clear()
         none.clear()
+        left.clear()
+        putOff.clear()
         next()
     }
 
@@ -88,25 +118,39 @@ class CoverWatch(private val timer: Timer, private val ask: (Asking) -> Unit) {
     private fun next() {
         while (waiting.isNotEmpty() && flying.size < AT_ONCE) {
             val now = timer.tick()
+            putOff.values.removeAll { it <= now }
+            // What was put off does not keep the others waiting: the helper may have those already.
+            val of = waiting.firstOrNull { it !in putOff } ?: return again(waiting.minOf { putOff.getValue(it) }, now)
             while (sent.isNotEmpty() && now - sent.first() >= SECOND) sent.removeFirst()
-            if (sent.size >= IN_A_SECOND) {
-                // The second's share is used. The rest goes when the oldest asking is a second old.
-                if (later == null) {
-                    later = timer.after(SECOND - (now - sent.first())) {
-                        later = null
-                        next()
-                    }
-                }
-                return
-            }
-            val of = waiting.removeFirst()
+            // When the second's share is used, the rest goes when the oldest asking is a second old.
+            if (sent.size >= IN_A_SECOND) return again(sent.first() + SECOND, now)
+            waiting.remove(of)
             flying.add(of)
             sent.addLast(now)
             ask(Asking(of, turn))
         }
     }
 
+    /** Has [next] run at that time, or sooner where it is to run sooner already. */
+    private fun again(at: Long, now: Long) {
+        if (later != null && laterAt <= at) return
+        later?.cancel()
+        laterAt = at
+        later = timer.after(at - now) {
+            later = null
+            next()
+        }
+    }
+
     companion object {
+        /** What the outcome of an asking comes to. `picture` is whether there was one in the answer. */
+        fun came(outcome: Outcome, picture: Boolean): Came = when {
+            picture -> Came.PICTURE
+            outcome is Outcome.Lost -> Came.LOST
+            outcome is Outcome.Refused && outcome.error.code == Errors.SEARCH_LIMITED -> Came.LATER
+            else -> Came.NONE
+        }
+
         /** How many covers are asked for at one time. The helper fetches four at a time at most. */
         const val AT_ONCE = 3
 
