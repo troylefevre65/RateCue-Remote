@@ -424,6 +424,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - Apple Music searched for songs, whose covers came with them, and for artists, one of whom opened on 26 albums. The owner chose songs found there, and they played.
 - The library's lists and the playlists. The owner began a playlist, and had one shuffled.
 - A song put next. The line of Up Next named it, and it was the next to play.
+- The opened list of Up Next with a station's next track and its cover, by App 0.2.8 and helper 0.3.14, at 22:19 on Dec 26, 2026. A station has no more than one lined up.
 - A station that is kept at the Mac, started from the start page.
 - Music opened on the Mac with **Open Music**, by App 0.2.6 and helper 0.3.13, at 18:36 on Dec 26, 2026. That is read from the helper's log. What the phone's screen said meanwhile was not looked at.
 - The star, set for a track of Apple Music.
@@ -442,7 +443,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - **The rest of it on a real tablet:** the library and Now Playing side by side, a search, the lists, and the tablet turned. Nor any of it on another phone than the owner's.
 - **What the app says while the real Music opens, and a macOS that refuses to open it.** [Against the stand-in](TRIALS.md#dec-26-2026) it opened, was refused, and took its time.
 - **The app's own question for the helpers on a device that is not emulated,** and the words for a Wi-Fi that lets nothing out. App 0.2.5 has both. The owner's phone, whose Android wants them, was connected with App 0.2.7 at 19:02 on Dec 26, 2026, ten seconds and more after it was opened, where App 0.2.4 had lost the phone's network after one. Whether the question had found the helper there, or the address that the app had kept, the screen does not say.
-- **On the owner's phone:** Add to playlist, "Updates" in Settings, the marks for shuffle and repeat, a search of the library, a second tap on a station that is on already, the letters at the edge of a long list, and the opened list of Up Next with a track under "Put next".
+- **On the owner's phone:** Add to playlist, "Updates" in Settings, the marks for shuffle and repeat, a search of the library, a second tap on a station that is on already, the letters at the edge of a long list, and the opened list of Up Next with more than one line and with a track under "Put next".
 - **Pause, next, back and a new position,** each watched from the phone to the Mac.
 - **The passcode for Up Next,** from the app's screen to a real Music.
 - **The typed code with the real helper, to its end.** On Dec 26, 2026 the helper took a code that was typed on the owner's tablet, and the check number was not confirmed after it, [as above](#with-the-real-helper).
