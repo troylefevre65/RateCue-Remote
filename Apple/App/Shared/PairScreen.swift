@@ -13,9 +13,13 @@ struct PairScreen: View {
     @State private var byHand = false
     @State private var host = ""
     @State private var port = "47826"
+    /// The line of the form that is typed in.
+    @FocusState private var typing: Line?
     /// Why the camera shows nothing for now.
     @State private var cameraAway: String?
     private let link: String?
+
+    fileprivate enum Line { case name, address, port, code }
 
     /// What is on show, and why it is again.
     private struct Step: Equatable { let stage: PairingFlow.Stage, said: String? }
@@ -90,7 +94,7 @@ struct PairScreen: View {
                 .id(Self.top)
             }
             .listRowBackground(Color.clear)
-            Section("This remote is called") { Field(spoken: "This remote's name", hint: "Name", text: $flow.name) }
+            Section("This remote is called") { Field(line: .name, typing: $typing, spoken: "This remote's name", hint: "Name", text: $flow.name) }
             #if os(iOS)
             Section { Button { flow.scan() } label: { Label("Scan the QR code", systemImage: "qrcode.viewfinder") }.buttonStyle(RemoteButton(main: true)) }
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -114,10 +118,12 @@ struct PairScreen: View {
                 }
                 Toggle("Give the address by hand", isOn: $byHand)
                 if byHand {
-                    Field(name: "Address", spoken: "Address", hint: "such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
-                    Field(name: "Port", spoken: "Port", hint: "such as 47826", text: $port, keyboard: .numberPad)
+                    // The port stands there already, and the code is what is still to be typed. The keyboard lies over both until then.
+                    Field(line: .address, typing: $typing, next: port.isEmpty ? .port : .code, name: "Address", spoken: "Address", hint: "such as 192.168.1.20", text: $host, keyboard: .numbersAndPunctuation)
+                    // Not the keyboard of digits alone, which has no key that goes on.
+                    Field(line: .port, typing: $typing, next: .code, name: "Port", spoken: "Port", hint: "such as 47826", text: $port, keyboard: .numbersAndPunctuation)
                 }
-                Field(spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
+                Field(line: .code, typing: $typing, spoken: "Six-digit code", hint: "Six-digit code", text: $code, keyboard: .numberPad).font(.title3.monospacedDigit()).onChange(of: code, perform: typed)
             } header: {
                 #if os(iOS)
                 Text("Or type the code")
@@ -198,14 +204,19 @@ struct PairScreen: View {
 /// A line of the form that is typed in, with its name before it where it is filled in already. A tap anywhere on the line
 /// begins it, and not only one on its letters.
 private struct Field: View {
+    let line: PairScreen.Line
+    let typing: FocusState<PairScreen.Line?>.Binding
+    /// The line that the keyboard's return key goes on to, which the system then brings in sight. With none it puts the keyboard away, and
+    /// so it does where that line is too far out of sight to be made, as with the largest letters on a phone on its side.
+    var next: PairScreen.Line?
     var name: String?
     let spoken: String
     let hint: String
     @Binding var text: String
     /// None for words.
     var keyboard: UIKeyboardType?
-    @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var letters
+    @Environment(\.font) private var font
 
     /// The TV types on a page of its own, which has this for its heading and shows no name beside it.
     private var prompt: String {
@@ -221,7 +232,7 @@ private struct Field: View {
         Group { if letters.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { parts } } else { HStack(spacing: 12) { parts } } }
             #if os(iOS)
             .wideOfTheFinger()
-            .onTapGesture { typing = true }
+            .onTapGesture { typing.wrappedValue = line }
             #endif
     }
 
@@ -232,7 +243,13 @@ private struct Field: View {
             .keyboardType(keyboard ?? .default)
             .autocorrectionDisabled(keyboard != nil)
             .textInputAutocapitalization(keyboard == nil ? nil : .never)
-            .focused($typing)
+            // Said even where it is the common one: a field with none is left in tiny letters by tvOS 27.3 after its keyboard's "next".
+            .font(font ?? .body)
+            .focused(typing, equals: line)
+            #if os(iOS)
+            .submitLabel(next == nil ? .done : .next)
+            .onSubmit { if let next { typing.wrappedValue = next } }
+            #endif
             .accessibilityLabel(spoken)
     }
 }
