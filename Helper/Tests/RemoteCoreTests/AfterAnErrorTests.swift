@@ -40,6 +40,22 @@ import Testing
         #expect(rule.isDue(Self.paused, at: Self.at(6)), "What was asked before it is over with.")
     }
 
+    /// Music may be on its way to the next track as it is paused, and find there what it cannot play.
+    @Test func aPauseOfARemotesHoldsForThreeSecondsMore() {
+        for seconds in [-3.0, -1, 0, 4] {
+            var rule = AfterAnError()
+            rule.aRemotePauses(at: Self.at(seconds))
+            #expect(!rule.isDue(Self.paused, at: Self.at(6)), "paused \(seconds) seconds after the error")
+        }
+        var rule = AfterAnError()
+        rule.aRemotePauses(at: Self.at(-3.1))
+        #expect(rule.isDue(Self.paused, at: Self.at(6)))
+        // Somebody who has had it play since has taken the pause back.
+        rule.aRemotePauses(at: Self.at(-2))
+        rule.aRemoteActs(at: Self.at(-1))
+        #expect(rule.isDue(Self.paused, at: Self.at(6)))
+    }
+
     @Test func afterThreeInTenMinutesSomebodyHasToSeeToIt() {
         var rule = AfterAnError()
         for (nth, seconds) in [0, 10, 300].enumerated() {

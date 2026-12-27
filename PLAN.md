@@ -273,7 +273,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **Changed:** the remotes are told, by the state's `standstill`, and their play or their skip goes past the track. [The protocol](PROTOCOL.md#a-track-that-music-does-not-play) has the rule.
 - **Left for the owner to say:** the helper having Music go on by itself. Music that starts with nobody asking for it is not for the helper to decide. By where Music stands it would also be a guess, while Music's log has the reason.
 - **The owner said yes that afternoon,** with no remote connected as well. RateCue reads the reason in Music's log and passes it on, in the version after 0.11.2, and the helper goes by that and by nothing else.
-- **Checked:** 37 tests more, 716 in all. With each of 45 rules taken out in a copy, a test fails. With the going on by itself, 22 tests more, 738 in all.
+- **Checked:** 37 tests more, 716 in all. With each of 45 rules taken out in a copy, a test fails. With the going on by itself, 24 tests more, 740 in all, and 27 rules more.
 - **Not seen:** whether a skip gets Music on there. To try it, the network has to be off for the seconds in which Music asks for a station's next track, at a Mac where nobody listens.
 
 ### M4. The Hi-Fi

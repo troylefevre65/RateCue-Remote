@@ -23,6 +23,8 @@ public struct AfterAnError: Sendable {
     /// another, and then somebody has to see to it.
     public static let most = 3
     static let within = 600.0
+    /// How long a remote's pause holds, in seconds, for an error that comes after it.
+    static let aPauseHolds = 3.0
 
     private var done: Date?
     private var wentOn: [Date] = []
@@ -34,6 +36,12 @@ public struct AfterAnError: Sendable {
     /// past by itself.
     public mutating func aRemoteActs(at now: Date) {
         actedAt = now
+    }
+
+    /// A remote has paused Music. In the last moment of a track that can find Music on its way to the next
+    /// one, which it then has an error for. That it is silent there is what was asked for.
+    public mutating func aRemotePauses(at now: Date) {
+        actedAt = now.addingTimeInterval(Self.aPauseHolds)
     }
 
     /// Whether Music, which paused for an error at `pausedAt` by RateCue's word, is to be looked at now, and

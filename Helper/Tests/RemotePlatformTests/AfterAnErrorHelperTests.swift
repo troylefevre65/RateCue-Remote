@@ -29,6 +29,8 @@ import Testing
             }
         }
 
+        func set(at: Date) { lock.withLock { paused = at } }
+
         func set(secondsAgo: Double?) {
             // In whole seconds, as RateCue writes it.
             let at = secondsAgo.map { Date(timeIntervalSince1970: (Date().timeIntervalSince1970 - $0).rounded(.down)) }
@@ -43,6 +45,14 @@ import Testing
         }
     }
 
+    /// The time of day, which goes on when it is told to.
+    private final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var time = Date(timeIntervalSince1970: 1_798_399_930)
+        var now: Date { lock.withLock { time } }
+        func goOn(_ seconds: Double) { lock.withLock { time += seconds } }
+    }
+
     /// What the helper wrote to its log.
     private final class Log: @unchecked Sendable {
         private let lock = NSLock()
@@ -53,7 +63,7 @@ import Testing
 
     /// A helper with a paired remote that is not connected. Its Music stands paused at the beginning of
     /// the album's second track, which it is not given.
-    private func rig(_ word: RateCuesWord, paired: Bool = true, at position: Double = 0) throws -> Rig {
+    private func rig(_ word: RateCuesWord, paired: Bool = true, at position: Double = 0, clock: Clock? = nil) throws -> Rig {
         var list = HandsetList()
         if paired {
             let added = list.add(name: "Phone", token: Self.token, at: Date())
@@ -62,7 +72,7 @@ import Testing
         let music = FakeMusic()
         music.notGiven = ["Freddie Freeloader"]
         music.begin(Self.album, track: 1, at: position, length: 589, moving: false, state: .paused)
-        return try Rig(music: music, handsets: list, rateCue: { word.status })
+        return try Rig(music: music, handsets: list, clock: clock.map { clock in { clock.now } }, rateCue: { word.status })
     }
 
     private func wait(_ seconds: Double = 8, until isSo: () -> Bool) -> Bool {
@@ -179,18 +189,48 @@ import Testing
         #expect(seen(rig).sent.filter { $0 == "next" }.count == 3)
     }
 
-    /// To Music's scripting nothing changes by a pause that is sent to a Music that has paused already.
-    @Test func aPauseOfARemotesStands() throws {
+    /// To Music's scripting nothing changes by a pause that is sent to a Music that has paused already, nor
+    /// by a seek to where it stands.
+    @Test(arguments: ["pause", "seek"])
+    func whatARemoteAsksForAfterTheErrorStands(_ action: String) throws {
         let word = RateCuesWord(secondsAgo: nil)
         let rig = try rig(word)
         defer { rig.stop() }
         let phone = rig.connection()
         defer { phone.close() }
         try phone.hello(token: Self.token)
-        try phone.request(["type": "transport", "action": "pause"])
+        var asked: [String: Any] = ["type": "transport", "action": action]
+        if action == "seek" { asked["position"] = 0 }
+        try phone.request(asked)
         word.set(secondsAgo: 5)
         Thread.sleep(forTimeInterval: 2.5)
-        #expect(seen(rig).sent == ["pause"])
+        let sent = seen(rig).sent
+        #expect(sent.count == 1)
+        #expect(!sent.contains("next"))
+    }
+
+    /// It came in the last moment of the track before, and Music went to the next one all the same.
+    @Test(arguments: [true, false])
+    func aPauseOfARemotesJustBeforeTheErrorStandsToo(_ answered: Bool) throws {
+        let word = RateCuesWord(secondsAgo: nil)
+        let clock = Clock()
+        let rig = try rig(word, clock: clock)
+        defer { rig.stop() }
+        let phone = rig.connection()
+        defer { phone.close() }
+        try phone.hello(token: Self.token)
+        rig.musicQueue.sync { rig.music.fails = answered ? nil : .timedOut }
+        let answer = try? phone.request(["type": "transport", "action": "pause"])
+        #expect((answer != nil) == answered)
+        rig.musicQueue.sync { rig.music.fails = nil }
+        word.set(at: clock.now + 2)
+        clock.goOn(8)
+        Thread.sleep(forTimeInterval: 2.5)
+        #expect(!seen(rig).sent.contains("next"))
+        // An error long after it is another matter.
+        word.set(at: clock.now + 2)
+        clock.goOn(8)
+        #expect(wait { seen(rig).sent.contains("next") })
     }
 
     /// A skip can be what brings Music to a track that it cannot play.

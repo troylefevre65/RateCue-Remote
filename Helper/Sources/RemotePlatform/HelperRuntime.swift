@@ -553,8 +553,11 @@ public final class HelperRuntime: RemoteBackend {
                     self.goOn(past: left, generation: mine)
                     return nil
                 }
+                let pauses = action == .pause || action == .playpause
+                // Noted when it is done, and where Music did not answer as well: it may do it all the same.
+                defer { if pauses { self.afterAnError.aRemotePauses(at: self.parts.clock()) } }
                 try self.service.transport(action)
-                if action == .pause || action == .playpause { self.between.standsStill() }
+                if pauses { self.between.standsStill() }
                 self.standstill.aRemoteActs()
                 return [:]
             }
