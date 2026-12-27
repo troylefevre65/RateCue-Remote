@@ -50,7 +50,7 @@ struct RootView: View {
                     .accessibilitySortPriority(1)
                 NowPlayingScreen(
                     beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
-                    toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
+                    covered: sheet != nil, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
                 )
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)

@@ -13,6 +13,8 @@ struct NowPlayingScreen: View {
     var sideways = false
     /// False while the library lies over this.
     var seen = true
+    /// True while Settings or the pairing does.
+    var covered = false
     var toLibrary: () -> Void = {}
     var toSettings: () -> Void = {}
     var toPairing: () -> Void = {}
@@ -22,6 +24,7 @@ struct NowPlayingScreen: View {
     @State private var upNext = false
     /// The star and Add to playlist are in the controls' place.
     @State private var accessories = false
+    /// What stands behind the tap on the format is open.
     @State private var format = false
     @State private var questions = Questions()
     /// How far a finger has the picture aside. It goes back by itself, also when the system takes the finger's gesture away.
@@ -49,6 +52,8 @@ struct NowPlayingScreen: View {
     }
 
     private var onShow: Bool { seen && phase != .background }
+    /// Nothing lies over it either.
+    private var inSight: Bool { onShow && !covered && questions.adding == nil }
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
     /// True where there are words in the picture's place, and a button at times.
@@ -61,9 +66,18 @@ struct NowPlayingScreen: View {
         }
         .background { if !beside { Ground() } }
         .asks($questions)
-        .onAppear { if onShow { shown() } }
-        .onDisappear { if onShow { hidden() } }
+        .onAppear {
+            if onShow { shown() }
+            controller.nowPlaying(inSight: inSight, by: id)
+            controller.formatOpened(format)
+        }
+        .onDisappear {
+            if onShow { hidden() }
+            controller.nowPlaying(inSight: false, by: id)
+        }
         .onChange(of: onShow) { $0 ? shown() : hidden() }
+        .onChange(of: inSight) { controller.nowPlaying(inSight: $0, by: id) }
+        .onChange(of: format) { controller.formatOpened($0) }
     }
 
     private func shown() {
@@ -271,19 +285,37 @@ struct NowPlayingScreen: View {
 }
 
 /// What is over the controls, where there is no room for all of it. It can be moved, and fades out over them, which says that
-/// there is more.
+/// there is more. The notice of a device comes far down in it, and may go again by itself. So it is brought in sight, and once it is
+/// gone the rest is.
 private struct Movable<Content: View>: View {
     @ViewBuilder let content: Content
+    @EnvironmentObject private var controller: Controller
+    /// The notice was brought in sight.
+    @State private var brought = false
     private static var fade: CGFloat { 20 }
+    private enum Place { case all }
 
     var body: some View {
-        ScrollView(showsIndicators: false) { content.padding(.bottom, Self.fade) }
-            .mask {
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+        ScrollViewReader { reader in
+            ScrollView(showsIndicators: false) { content.padding(.bottom, Self.fade).id(Place.all) }
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                    }
                 }
-            }
+                .task(id: controller.deviceShown?.notice != nil) {
+                    let comes = controller.deviceShown?.notice != nil
+                    guard comes || brought else { return }
+                    // Its room opens first, or closes.
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    guard !Task.isCancelled else { return }
+                    brought = comes
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        if comes { reader.scrollTo(NoticeList.Place.device, anchor: .top) } else { reader.scrollTo(Place.all, anchor: .top) }
+                    }
+                }
+        }
     }
 }
 

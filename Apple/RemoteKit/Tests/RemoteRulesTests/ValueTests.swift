@@ -70,6 +70,20 @@ import Testing
         #expect(FormatWords.device(.init(rateHz: 96_000, bitDepth: 24, switching: true)) == "96 kHz / 24-bit")
     }
 
+    @Test func aFormatIsNotBrokenOverTwoLines() {
+        #expect(FormatWords.unbroken("Device is at 44.1 kHz / 24-bit; track is 96 kHz / 24-bit")
+            == "Device is at 44.1\u{A0}kHz\u{A0}/\u{A0}24\u{2011}bit; track is 96\u{A0}kHz\u{A0}/\u{A0}24\u{2011}bit")
+        #expect(FormatWords.unbroken("Next: ≈192 kHz / 24-bit (queued)") == "Next: ≈192\u{A0}kHz\u{A0}/\u{A0}24\u{2011}bit (queued)")
+        #expect(FormatWords.unbroken("The hyphen of a well-known word") == "The hyphen of a well-known word")
+    }
+
+    @Test func inANarrowPlaceAFormatGoesOnAfterItsStroke() {
+        #expect(FormatWords.parted("≈44.1 kHz / 16-bit") == "≈44.1\u{A0}kHz\u{A0}/ 16\u{2011}bit")
+        #expect(FormatWords.parted("48 kHz / Dolby Atmos") == "48\u{A0}kHz\u{A0}/ Dolby\u{A0}Atmos")
+        #expect(FormatWords.parted("96 kHz") == "96\u{A0}kHz")
+        #expect(FormatWords.parted("\u{2014}") == "\u{2014}")
+    }
+
     @Test func theFormatIsSpokenWithItsCertainty() {
         var format = RemoteState.Format(
             available: true, text: "≈44.1 kHz / 16-bit", rateHz: 44_100, bitDepth: 16, level: "estimated", certainty: "Music-reported rate, unverified"

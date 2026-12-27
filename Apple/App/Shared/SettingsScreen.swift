@@ -17,6 +17,13 @@ struct SettingsScreen: View {
 
     private static let unknown = "Not known while not connected"
     private static let none = "\u{2014}"
+    #if os(tvOS)
+    private static let ofTheNotice =
+        "The notice comes once it has been so for five seconds, and leaves a mark at the format. With RateCue's option for at least 24 bits, for example, the two are not meant to match. RateCue's words always stand beside the format."
+    #else
+    private static let ofTheNotice =
+        "The notice comes once it has been so for five seconds, and leaves a mark at the format. You can also slide it away with a finger. With RateCue's option for at least 24 bits, for example, the two are not meant to match. A tap on the format always shows RateCue's words."
+    #endif
 
     var body: some View {
         #if os(tvOS)
@@ -74,6 +81,14 @@ struct SettingsScreen: View {
                     }
                 }
                 #endif
+            }
+            Section {
+                Way("When the device and the track do not match", $options.deviceDiffers)
+                Way("When RateCue means them not to match", $options.deviceOnPurpose)
+            } header: {
+                Text("Notice on Now Playing")
+            } footer: {
+                Text(Self.ofTheNotice).foregroundColor(Look.dim)
             }
             Section("The helper") { helper }
             updates
@@ -170,11 +185,66 @@ struct SettingsScreen: View {
                 told("Next", state.next.flatMap(FormatWords.upNext) ?? "None")
                 told("Device", state.device.map(FormatWords.device) ?? "None")
                 // Whether that is the track's. With a RateCue or a helper that does not say there is no such line.
-                if let match = state.device?.matchText { told("Match", FormatWords.unbroken(match)) }
+                if let match = state.device?.matchText { told("Match", match) }
                 if let device = state.device { told("Switches the device", device.switching ? "Yes" : "No") }
             }
         } else {
             Fact("Status", Self.unknown)
+        }
+    }
+
+    /// What is seen of a device that does not have the track's format.
+    private struct Way: View {
+        let title: String
+        @Binding var way: DeviceWay
+
+        init(_ title: String, _ way: Binding<DeviceWay>) {
+            self.title = title
+            _way = way
+        }
+
+        var body: some View {
+            #if os(tvOS)
+            // A click goes on to the next of them, and from the last to the first.
+            Button {
+                let all = DeviceWay.allCases
+                way = all[(all.firstIndex(of: way)! + 1) % all.count]
+            } label: {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    Text(words(way)).foregroundColor(Look.dim)
+                }
+            }
+            #else
+            // The words are too long to stand beside each other, as they do in the system's own row.
+            Menu {
+                Picker(title, selection: $way) { ForEach(DeviceWay.allCases, id: \.self) { Text(words($0)).tag($0) } }
+            } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).foregroundColor(Look.text)
+                        Text(words(way)).font(.footnote).foregroundColor(Look.dim)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundColor(Look.dim).barSize()
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(title)
+            .accessibilityValue(words(way))
+            #endif
+        }
+
+        private func words(_ way: DeviceWay) -> String {
+            switch way {
+            case .stays: "Stays until they match"
+            case .passes: "Slides away after a few seconds"
+            case .mark: "Only a mark at the format"
+            case .nothing: "Nothing"
+            }
         }
     }
 
@@ -220,6 +290,7 @@ struct SettingsScreen: View {
     private struct Words: View {
         let words: String
         let instead: String?
+        @Environment(\.dynamicTypeSize) private var letters
 
         init(_ words: String, instead: String?) {
             self.words = words
@@ -228,7 +299,7 @@ struct SettingsScreen: View {
 
         var body: some View {
             ZStack(alignment: .topLeading) {
-                Text(words).opacity(instead == nil ? 1 : 0).allowsHitTesting(instead == nil)
+                Text(letters.holding(words)).opacity(instead == nil ? 1 : 0).allowsHitTesting(instead == nil)
                 if let instead { Text(instead) }
             }
             .accessibilityElement(children: .ignore)

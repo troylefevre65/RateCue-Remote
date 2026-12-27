@@ -32,17 +32,28 @@ public enum FormatWords {
 
     public static func device(_ device: RemoteState.Device) -> String { format(device.rateHz, device.bitDepth) }
 
-    /// The same words with each format in them held together, by spaces that no line is broken at.
-    public static func unbroken(_ words: String) -> String {
-        let parts = words.split(separator: " ", omittingEmptySubsequences: false)
+    /// The same words with each format in them held together, by spaces and a hyphen that no line is broken at. It is for the screen
+    /// alone: what is read out has the words as they came, since a voice may not know that hyphen.
+    public static func unbroken(_ words: String) -> String { together(words, breaksAfterTheStroke: false) }
+
+    /// The same for a narrow place, where a format may go on in a second line after its stroke, and nowhere else.
+    public static func parted(_ words: String) -> String { together(words, breaksAfterTheStroke: true) }
+
+    private static func together(_ words: String, breaksAfterTheStroke: Bool) -> String {
+        var parts = words.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         /// The parts that have such a space after them.
         var held = Set<Int>()
         for at in parts.indices.dropLast() where parts[at + 1].hasPrefix("kHz") && parts[at].last.map({ $0.isASCII && $0.isNumber || $0 == "." }) == true {
             held.insert(at)
             // The depth that follows, or the word or the two in its place.
             guard parts[at + 1] == "kHz", at + 3 < parts.count, parts[at + 2] == "/", !parts[at + 3].isEmpty else { continue }
-            held.formUnion([at + 1, at + 2])
-            if parts[(at + 3)...].prefix(2).joined(separator: " ").hasPrefix(dolbyAtmos) { held.insert(at + 3) }
+            held.insert(at + 1)
+            if !breaksAfterTheStroke { held.insert(at + 2) }
+            if parts[(at + 3)...].prefix(2).joined(separator: " ").hasPrefix(dolbyAtmos) {
+                held.insert(at + 3)
+            } else {
+                parts[at + 3] = String(parts[at + 3].map { $0 == "-" ? "\u{2011}" : $0 })
+            }
         }
         return parts.indices.map { at in parts[at] + (at == parts.count - 1 ? "" : held.contains(at) ? "\u{A0}" : " ") }.joined()
     }

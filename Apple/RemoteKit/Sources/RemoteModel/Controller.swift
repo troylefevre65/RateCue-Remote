@@ -153,11 +153,10 @@ public final class Controller: ObservableObject, SessionListener {
     }
     /// Music from a tap on Open Music until it is there.
     private lazy var opens = OpenWatch(clock: clock, late: { [weak self] in self?.say(Says.musicNotOpenedYet) }) { [weak self] in self?.tell() }
-    /// How long the device has not had the playing track's format, as RateCue says it.
+    /// Whether the device has the playing track's format, as RateCue says it, and what of that is seen without a tap.
     private lazy var devices = DeviceWatch(clock: clock) { [weak self] in self?.tell() }
-    /// What is said without a tap of a device that does not have the track's format, in RateCue's words. Nil while there is nothing to
-    /// say.
-    public var deviceNotice: String? { devices.notice }
+    /// The screens that have Now Playing in sight.
+    private var inSight: Set<AnyHashable> = []
     let chosen = ChosenCovers()
 
     // MARK: What the pictures need
@@ -276,6 +275,7 @@ public final class Controller: ObservableObject, SessionListener {
         session.stop()
         surroundings.finder.stop()
         surroundings.network.stop()
+        devices.forget()
     }
 
     /// Now Playing has come to lie over the library, where one of the two is seen at a time, or has gone from over
@@ -288,6 +288,27 @@ public final class Controller: ObservableObject, SessionListener {
         for album in albums where album.onShow > 0 && album.listing == nil { again(album) }
         for list in lists where list.onShow > 0 && (list.total == nil || list.failed) { again(list, unasked: true) }
     }
+
+    // MARK: A device that does not have the track's format
+
+    /// What is seen of it on Now Playing without a tap: a mark at the format, and RateCue's words as a notice. Nil while there is nothing.
+    public var deviceShown: DeviceWatch.Shown? { devices.shown }
+
+    /// What the listener chose to see of it.
+    public func showDevice(_ ways: DeviceWays) { devices.ways = ways }
+
+    /// Now Playing has come in sight on this screen, or is out of it: behind the library, or under something else. The notice goes by
+    /// that.
+    public func nowPlaying(inSight: Bool, by screen: AnyHashable) {
+        if inSight { self.inSight.insert(screen) } else { self.inSight.remove(screen) }
+        devices.inSight = !self.inSight.isEmpty
+    }
+
+    /// What stands behind the tap on the format was opened, or closed.
+    public func formatOpened(_ isOpen: Bool) { devices.isOpen = isOpen }
+
+    /// The listener has put the notice away.
+    public func putDeviceNoticeAway() { devices.putAway() }
 
     // MARK: The pairing
 
@@ -323,6 +344,7 @@ public final class Controller: ObservableObject, SessionListener {
         releasesSaid = nil
         releasesUnknown = false
         opens.forget()
+        devices.forget()
         putAwayTheLibrary()
     }
 

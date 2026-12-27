@@ -97,7 +97,8 @@ struct Ground: View {
 /// A tap opens the rest of what RateCue says.
 ///
 /// Where Music turns the track down or up by itself, how far stands after the format, in a color of its own. It says nothing of
-/// how sure the format is, and it is not Music's volume slider, which is a notice with a button that puts it back.
+/// how sure the format is, and it is not Music's volume slider, which is a notice with a button that puts it back. Where the device does
+/// not have the track's format a mark stands before it, unless the listener wants none.
 struct FormatPill: View {
     @Binding var opened: Bool
     @EnvironmentObject private var controller: Controller
@@ -105,7 +106,7 @@ struct FormatPill: View {
 
     var body: some View {
         if let state = controller.state {
-            let rest = FormatRest.lines(state, noticed: controller.deviceNotice != nil)
+            let rest = FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil)
             #if os(tvOS)
             face(state).accessibilityLabel(spoken(state, rest))
             #else
@@ -126,6 +127,8 @@ struct FormatPill: View {
             // With large letters it is made smaller, and never cut: it is what this app is for.
             .minimumScaleFactor(0.4)
             .multilineTextAlignment(.center)
+            // In three lines the very largest would leave nothing for the names.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .padding(.horizontal, 12).padding(.vertical, 5)
             // As round as it can be with one line, and no rounder with two, so that no letter stands in a corner.
             .background(RoundedRectangle(cornerRadius: 21, style: .circular).fill(color.opacity(0.14)))
@@ -133,20 +136,22 @@ struct FormatPill: View {
             .contentShape(Rectangle())
     }
 
-    /// The format, and the level after it in the same line. Where there is no room for both the level goes onto a second one: the format
-    /// itself is held together, and only the space between the two can break. The largest letters have two lines from the start, since
-    /// one line for both would make them small again.
+    /// The format with the device's mark before it, and the level after it in the same line. Where there is no room for both the level
+    /// goes onto a second one: the format itself is held together, and only the space between the two can break. With the largest letters
+    /// each has its own line, and the format two, since one line for more would make them small again. The mark is with the level then:
+    /// it is not made smaller with the format's letters, and would tower over them.
     @ViewBuilder private func words(_ format: String, _ color: Color, _ level: String?) -> some View {
-        let format = Text(format.replacingOccurrences(of: " ", with: "\u{A0}")).foregroundColor(color)
-        if let level {
-            let level = Text(level).foregroundColor(Look.level)
-            if letters.isAccessibilitySize {
-                VStack(spacing: 0) { format.lineLimit(1); level.lineLimit(1) }
-            } else {
-                (format + Text("  ") + level).lineLimit(2)
+        let mark = controller.deviceShown.map { $0.mark.sign + Text("\u{A0}") }
+        let level = level.map { Text($0).foregroundColor(Look.level) }
+        if letters.isAccessibilitySize {
+            VStack(spacing: 0) {
+                let lines = letters.holding(format).replacingOccurrences(of: "/ ", with: "/\n").components(separatedBy: "\n")
+                ForEach(lines, id: \.self) { Text($0).foregroundColor(color).lineLimit(1) }
+                if mark != nil || level != nil { ((mark ?? Text("")) + (level ?? Text(""))).lineLimit(1) }
             }
         } else {
-            format.lineLimit(1)
+            let first = (mark ?? Text("")) + Text(letters.holding(format)).foregroundColor(color)
+            if let level { (first + Text("  ") + level).lineLimit(2) } else { first.lineLimit(1) }
         }
     }
 
@@ -161,10 +166,11 @@ struct FormatPill: View {
 struct FormatRest: View {
     let opened: Bool
     @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         if let state = controller.state, opened || Says.noFormat(state) != nil {
-            VStack(spacing: 2) { ForEach(Self.lines(state, noticed: controller.deviceNotice != nil), id: \.self) { Text(FormatWords.unbroken($0)) } }
+            VStack(spacing: 2) { ForEach(Self.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) } }
                 .font(.footnote)
                 .foregroundColor(Look.dim)
                 .multilineTextAlignment(.center)
@@ -311,20 +317,25 @@ private struct Asks: ViewModifier {
     }
 }
 
-/// What keeps the sound from being right, or may: RateCue's word on a device that does not have the track's format, and under it what
+/// What keeps the sound from being right, or may: RateCue's words on a device that does not have the track's format, and under them what
 /// the helper notes, as a volume below 100% or an alert in Music. The volume alone is something the app can put right, and has a button.
 struct NoticeList: View {
     @Binding var questions: Questions
     @EnvironmentObject private var controller: Controller
+    /// What there is to see of the device. It follows the controller's a step behind, so that nothing but the notice's own coming and
+    /// going, and what makes room for it, is seen to move.
+    @State private var device: DeviceWatch.Shown?
+    @Environment(\.dynamicTypeSize) private var letters
+    /// Where the notice of the device is, for what brings it in sight.
+    enum Place { case device }
 
     var body: some View {
-        if let state = controller.state {
-            let device = controller.deviceNotice.map { [("device", $0)] } ?? []
-            let notices = device + state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }
-            VStack(spacing: 8) {
-                ForEach(notices, id: \.0) { name, words in
+        VStack(spacing: 8) {
+            if let device, let words = device.notice { DeviceNotice(word: device.mark, words: words).id(Place.device) }
+            if let state = controller.state {
+                ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
-                        (Text(Image(systemName: "exclamationmark.triangle")).foregroundColor(Look.alert) + Text("\u{A0}") + Text(FormatWords.unbroken(words)).foregroundColor(Look.warning))
+                        (Look.amiss + Text("\u{A0}") + Text(letters.holding(words)).foregroundColor(Look.warning))
                             .font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(words)
                         if Says.isAboutVolume(name) {
@@ -334,7 +345,92 @@ struct NoticeList: View {
                 }
             }
         }
+        .onAppear { device = controller.deviceShown }
+        .onChange(of: controller.deviceShown) { shown in withAnimation(.easeInOut(duration: 0.3)) { device = shown } }
     }
+}
+
+/// RateCue's words on a device that does not have the track's format, with the mark that stands at the format. On an iPhone and an iPad
+/// they are on a card: a tap puts it away, and so does a finger that slides it out. On the TV there is nothing to click, and they are
+/// like what else is noted there.
+private struct DeviceNotice: View {
+    let word: DeviceMatch
+    let words: String
+    @EnvironmentObject private var controller: Controller
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var letters
+    /// How far a finger has the card aside, or had it when it let go of a card that then goes.
+    @State private var aside: CGFloat = 0
+    @State private var leaves = false
+    /// True while a finger has it. When the system takes the finger's gesture away nothing else is told.
+    @GestureState private var held = false
+
+    var body: some View {
+        notice
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement()
+            .accessibilityLabel(words)
+            #if !os(tvOS)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Puts this away.")
+            .accessibilityAction { controller.putDeviceNoticeAway() }
+            #endif
+            .offset(x: aside)
+            .onChange(of: held) { if !$0, !leaves { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { aside = 0 } } }
+            .transition(.asymmetric(insertion: comes, removal: goes))
+    }
+
+    /// Its room opens first. The names are on their way out of it then, and would be seen through it.
+    private var comes: AnyTransition { .opacity.animation(.easeOut(duration: 0.2).delay(0.2)) }
+
+    /// It slides out, on to the side a finger had it on.
+    private var goes: AnyTransition { still ? .opacity : .move(edge: aside < 0 ? .leading : .trailing).combined(with: .opacity) }
+
+    private var said: Text { Text(letters.holding(words)).foregroundColor(word == .differs ? Look.warning : Look.text) }
+
+    #if os(tvOS)
+    private var notice: some View { (word.sign + Text("\u{A0}") + said).multilineTextAlignment(.center) }
+    #else
+    private var notice: some View {
+        HStack(spacing: 10) {
+            // The largest letters have the card's whole width.
+            if letters.isAccessibilitySize {
+                (word.sign + Text("\u{A0}") + said).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                word.sign
+                said.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "xmark").foregroundColor(Look.dim)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(Look.quiet))
+        .contentShape(Rectangle())
+        .onTapGesture { controller.putDeviceNoticeAway() }
+        .gesture(slide)
+    }
+
+    /// Measured on the screen and not on the card, which goes along with the finger.
+    private var slide: some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .global)
+            .updating($held) { _, held, _ in held = true }
+            .onChanged { drag in if abs(drag.translation.width) > abs(drag.translation.height) { aside = drag.translation.width } }
+            .onEnded { drag in
+                // Where a quick finger would have come to, and where a slow one is. One on its way back has thought better of it.
+                let (across, goes) = (drag.translation.width, drag.predictedEndTranslation.width)
+                guard abs(across) > abs(drag.translation.height), abs(goes) > 100, (goes < 0) == (across < 0) else { return }
+                leaves = true
+                controller.putDeviceNoticeAway()
+            }
+    }
+    #endif
+}
+
+private extension DeviceMatch {
+    /// What stands for RateCue's word on a device at another format, before the track's own and before its words. For one that differs it
+    /// is the mark of something amiss. Where RateCue has it so on purpose nothing is, and it is a quiet one of another shape.
+    var sign: Text { self == .differs ? Look.amiss : Text(Image(systemName: "notequal")).foregroundColor(Look.dim) }
 }
 
 /// The star and Add to playlist: the two things the app may change in the listener's library.

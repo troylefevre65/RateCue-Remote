@@ -8,6 +8,10 @@ final class Options: ObservableObject {
     @AppStorage("keepScreenOn") var keepScreenOn = false { willSet { objectWillChange.send() } }
     /// Dark unless chosen: the remote is used in a dark room.
     @AppStorage("light") var light = false { willSet { objectWillChange.send() } }
+    /// What is seen on Now Playing of a device that does not have the track's format.
+    @AppStorage("deviceDiffers") var deviceDiffers = DeviceWays().differs { willSet { objectWillChange.send() } }
+    @AppStorage("deviceOnPurpose") var deviceOnPurpose = DeviceWays().onPurpose { willSet { objectWillChange.send() } }
+    var deviceWays: DeviceWays { .init(differs: deviceDiffers, onPurpose: deviceOnPurpose) }
 }
 
 /// The colors of the app, the same as on Android. Green is a format RateCue confirms, and amber one it
@@ -29,6 +33,8 @@ enum Look {
     /// means the same in the Mac's menu bar and here: there is nothing to put right about the first, and there is about the other.
     static let level = color(light: 0x6B3FC9, dark: 0xC4A7FF)
     static let alert = color(light: 0xD70015, dark: 0xFF453A)
+    /// The mark itself, before words of something that is amiss.
+    static let amiss = Text(Image(systemName: "exclamationmark.triangle")).foregroundColor(alert)
 
     static func color(_ rgb: Int) -> Color { Color(ui(rgb)) }
 
@@ -262,7 +268,8 @@ extension View {
     func heard(_ seen: Bool) -> some View { accessibilityElement(children: .contain).accessibilityHidden(!seen) }
 
     /// What the app says on any of its screens: what the helper would not do or has done, what is becoming of a choice, what a search
-    /// found, the track that begins, and the connection where something is amiss with it.
+    /// found, the track that begins, RateCue's words on the device where they come as a notice, and the connection where something is
+    /// amiss with it.
     func saysWhatCame(_ controller: Controller) -> some View { modifier(WhatCame(controller: controller)) }
 }
 
@@ -275,6 +282,8 @@ private struct WhatCame: ViewModifier {
             .saysAloud(controller.said)
             .onChange(of: controller.progress.map { "\($0.title): \($0.words)" }) { Aloud.settle($0, of: .choice) }
             .saysAloud(controller.finding.said)
+            // It may go again by itself.
+            .saysAloud(controller.deviceShown?.notice)
             .onChange(of: controller.finding.brought) { if $0 != nil { Aloud.say(controller.foundSaid) } }
             .onChange(of: controller.playingSaid) { _ in
                 Aloud.say(news.plays(controller.state, sinceClosed: controller.sinceClosed, chosen: controller.progress?.title))
@@ -295,6 +304,12 @@ extension View {
     /// A bar's letters grow with the size chosen for the device, and stop where its marks would no longer fit beside them, as
     /// the system's own bars do.
     func barSize() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+}
+
+extension DynamicTypeSize {
+    /// Words with formats in them, as they are put on the screen: each format is held together. With the largest letters there is no
+    /// room for one in a line, and it goes on in the next after its stroke. What is read out has the words as they came.
+    func holding(_ words: String) -> String { isAccessibilitySize ? FormatWords.parted(words) : FormatWords.unbroken(words) }
 }
 
 /// The ground a list is on: the look's own, or that of the panel the library is on in an iPad's window.

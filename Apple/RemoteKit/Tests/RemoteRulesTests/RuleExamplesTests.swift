@@ -105,6 +105,7 @@ import Testing
             "upNext": { words(FormatWords.upNext(try #require(try state($0).next))) },
             "device": { words(FormatWords.device(try #require(try state($0).device))) },
             "unbroken": { words(FormatWords.unbroken(try text($0, "words"))) },
+            "parted": { words(FormatWords.parted(try text($0, "words"))) },
             "level": { words(FormatWords.level(try state($0))) },
             "spoken": { words(FormatWords.spoken(try state($0).format)) },
             "time": { words(FormatWords.time(try #require($0.number("seconds")))) },
@@ -327,7 +328,20 @@ import Testing
 
     @Test func aDeviceThatDoesNotHaveTheTracksFormat() throws {
         try holds("device-watch", [
-            "notice": { words(DeviceWatch.notice($0.part("state").flatMap(RemoteState.init), since: try whole($0, "since"))) },
+            "shown": {
+                let (since, ways) = (try whole($0, "since"), $0.part("ways"))
+                func way(_ word: String, _ first: DeviceWay) -> DeviceWay { ways?.text(word).flatMap(DeviceWay.init) ?? first }
+                return DeviceWatch.shown(
+                    $0.part("state").flatMap(RemoteState.init),
+                    DeviceWays(differs: way("differs", DeviceWays().differs), onPurpose: way("onPurpose", DeviceWays().onPurpose)),
+                    since: since, stood: $0.whole("stood") ?? since, up: $0.whole("up"), away: $0.text("away"), open: $0.flag("open") ?? false,
+                    lasts: $0.whole("lasts") ?? DeviceWatch.lasts
+                )
+                .map { .object(["mark": .text($0.mark.rawValue), "notice": words($0.notice)]) } ?? .null
+            },
+            "staysAway": {
+                .flag(DeviceWatch.staysAway($0.part("state").flatMap(RemoteState.init), of: try #require(DeviceMatch(rawValue: try text($0, "of")))))
+            },
             "behindTheTap": {
                 DeviceWatch.behindTheTap(try state($0), noticed: try flag($0, "noticed"))
                     .map { .object(["format": words($0.format), "match": words($0.match)]) } ?? .null

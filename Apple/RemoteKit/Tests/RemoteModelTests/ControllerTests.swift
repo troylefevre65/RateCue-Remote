@@ -217,28 +217,80 @@ final class HandDevice {
         #expect(controller.state?.track?.title == "Second Song")
     }
 
-    /// RateCue's word on a device that does not have the track's format.
+    // MARK: A device that does not have the track's format
+
+    private static let words = "Device is at 44.1 kHz / 16-bit; track is 96 kHz / 24-bit"
+    private static let behind = Playing(device: ["rateHz": 44_100, "bitDepth": 16, "switching": true, "match": "differs", "matchText": .text(words)])
+
     @Test func aDeviceThatDoesNotHaveTheTracksFormatIsSaidAfterAWhile() {
-        let words = "Device is at 44.1 kHz / 16-bit; track is 96 kHz / 24-bit"
-        let behind = Playing(device: ["rateHz": 44_100, "bitDepth": 16, "switching": true, "match": "differs", "matchText": .text(words)])
-        remote.connect(behind)
+        controller.showDevice(.init(differs: .stays))
+        remote.connect(Self.behind)
+        controller.nowPlaying(inSight: true, by: "Now Playing")
         remote.pass(DeviceWatch.waits - 1)
-        #expect(controller.deviceNotice == nil)
+        #expect(controller.deviceShown == nil)
         let before = remote.told
         remote.pass(1)
-        #expect(controller.deviceNotice == words)
+        #expect(controller.deviceShown == .init(mark: .differs, notice: Self.words))
         #expect(remote.told == before + 1, "No state comes because the time is up, so the screens are told.")
         // Without a connection nothing is known of the device, and with the next one the time begins anew.
-        remote.reconnect(behind)
-        #expect(controller.deviceNotice == nil)
+        remote.reconnect(Self.behind)
+        #expect(controller.deviceShown == nil)
         remote.pass(DeviceWatch.waits - 1)
-        #expect(controller.deviceNotice == nil)
+        #expect(controller.deviceShown == nil)
         remote.pass(1)
-        #expect(controller.deviceNotice == words)
+        #expect(controller.deviceShown?.notice == Self.words)
         // The device has followed.
         remote.tell(Playing(device: ["rateHz": 96_000, "bitDepth": 24, "switching": true, "match": "matches", "matchText": "Device matches the track format"]))
-        #expect(controller.deviceNotice == nil)
+        #expect(controller.deviceShown == nil)
         #expect(controller.state?.device?.match == .matches)
+    }
+
+    @Test func theNoticeAboutItGoesByNowPlayingAndByTheListener() {
+        remote.connect(Self.behind)
+        remote.pass(60_000)
+        #expect(controller.deviceShown == .init(mark: .differs), "Nobody has it in sight.")
+        // One screen gives way to the next, which has come before the first is gone.
+        controller.nowPlaying(inSight: true, by: "one")
+        controller.nowPlaying(inSight: true, by: "other")
+        controller.nowPlaying(inSight: false, by: "one")
+        #expect(controller.deviceShown?.notice == Self.words)
+        remote.pass(DeviceWatch.lasts - 1)
+        #expect(controller.deviceShown?.notice == Self.words)
+        let before = remote.told
+        remote.pass(1)
+        #expect(controller.deviceShown == .init(mark: .differs))
+        #expect(remote.told == before + 1)
+        // Chosen anew it is shown anew, and put away by hand it goes.
+        controller.showDevice(.init(differs: .stays))
+        #expect(controller.deviceShown?.notice == Self.words)
+        controller.putDeviceNoticeAway()
+        #expect(controller.deviceShown == .init(mark: .differs))
+        // With the words open behind the tap none passes by.
+        controller.showDevice(.init(differs: .passes))
+        #expect(controller.deviceShown?.notice == Self.words)
+        controller.formatOpened(true)
+        #expect(controller.deviceShown == .init(mark: .differs))
+    }
+
+    @Test func wordsThatWentAreSaidAgainOnceTheAppWasLeftOrAnotherHelperIsThere() {
+        controller.nowPlaying(inSight: true, by: "Now Playing")
+        func isSaid() -> Bool {
+            remote.pass(DeviceWatch.waits)
+            defer { controller.putDeviceNoticeAway() }
+            return controller.deviceShown?.notice == Self.words
+        }
+        remote.connect(Self.behind)
+        #expect(isSaid())
+        // The connection was lost for a moment.
+        remote.reconnect(Self.behind)
+        #expect(!isSaid())
+        controller.hidden()
+        remote.connect(Self.behind)
+        #expect(isSaid())
+        // Paired anew, it may be another Mac's device that they were about.
+        #expect(controller.keep(HandDevice.pairing))
+        remote.greet(Self.behind)
+        #expect(isSaid())
     }
 
     @Test func aHelperThatAppearsIsTriedAtOnce() {

@@ -87,6 +87,7 @@ struct RootView: View {
 struct TelevisionPlaying: View {
     let pair: () -> Void
     @EnvironmentObject private var controller: Controller
+    @Environment(\.dynamicTypeSize) private var letters
     /// The list of what comes is in the picture's place.
     @State private var upNext = false
     @State private var accessories = false
@@ -107,11 +108,17 @@ struct TelevisionPlaying: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
         .asks($questions)
-        .onAppear { controller.upNextShown(by: id) }
+        .onAppear {
+            controller.upNextShown(by: id)
+            controller.nowPlaying(inSight: questions.adding == nil, by: id)
+        }
         .onDisappear {
             accessories = false
             controller.upNextHidden(by: id)
+            controller.nowPlaying(inSight: false, by: id)
         }
+        // The list of playlists lies over this.
+        .onChange(of: questions.adding == nil) { controller.nowPlaying(inSight: $0, by: id) }
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
         // the track's start, and a second click would take it.
         .onChange(of: controller.passcodeUnderWay) { if $0, listed { focus = .upNext } }
@@ -179,7 +186,7 @@ struct TelevisionPlaying: View {
         HStack(alignment: .center, spacing: 28) {
             FormatPill(opened: .constant(true))
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(FormatRest.lines(state, noticed: controller.deviceNotice != nil), id: \.self) { Text(FormatWords.unbroken($0)) }
+                ForEach(FormatRest.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) }
             }
                 .font(.caption).foregroundColor(Look.dim).fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)

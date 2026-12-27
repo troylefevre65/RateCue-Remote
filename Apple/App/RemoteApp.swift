@@ -22,6 +22,8 @@ struct RemoteApp: App {
                 .environmentObject(options)
                 .preferredColorScheme(options.light ? .light : .dark)
                 .tint(Look.accent)
+                .onAppear { controller.showDevice(options.deviceWays) }
+                .onChange(of: options.deviceWays) { controller.showDevice($0) }
         }
         .onChange(of: phase) { phase in
             // The connection is held only while the app is looked at. A call that comes in, or the control center
