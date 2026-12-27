@@ -11,14 +11,16 @@ extension RateCueStatus {
         return "\(rate) kHz / " + (deviceBitDepth.map { "\($0)-bit" } ?? "—")
     }
 
-    /// Whether the device is in the format RateCue shows for the track: the same rate, and the same
-    /// bit depth where RateCue gives one for both. Nil when RateCue has no rate for the track or no
-    /// device chosen, and for a Dolby Atmos item, which has no format of the device's kind.
+    /// Whether the device takes the track as RateCue shows it: at the same rate, and with no fewer
+    /// bits where RateCue gives a depth for both. More bits than the track has cost it nothing, and
+    /// since 0.11.0 RateCue gives them on purpose where Music changes a track's level. Nil when
+    /// RateCue has no rate for the track or no device chosen, and for a Dolby Atmos item, which has
+    /// no format of the device's kind.
     public var deviceMatchesTrack: Bool? {
         guard let rateHz, let deviceRateHz, !dolbyAtmos else { return nil }
         guard rateHz == deviceRateHz else { return false }
         guard !lossy, let bitDepth, let deviceBitDepth else { return true }
-        return bitDepth == deviceBitDepth
+        return deviceBitDepth >= bitDepth
     }
 }
 

@@ -32,7 +32,11 @@ import Testing
     @Test func theDeviceMatchesByRateAndByDepthWhereBothAreGiven() throws {
         #expect(try Self.status(track: (96_000, 24), device: (96_000, 24)).deviceMatchesTrack == true)
         #expect(try Self.status(track: (96_000, 24), device: (44_100, 16)).deviceMatchesTrack == false)
-        #expect(try Self.status(track: (44_100, 16), device: (44_100, 24)).deviceMatchesTrack == false)
+        // Fewer bits than the track has cut it off. More bits do not, and RateCue gives them where
+        // Music changes a track's level.
+        #expect(try Self.status(track: (44_100, 24), device: (44_100, 16)).deviceMatchesTrack == false)
+        #expect(try Self.status(track: (44_100, 16), device: (44_100, 24)).deviceMatchesTrack == true)
+        #expect(try Self.status(track: (44_100, 16), device: (48_000, 24)).deviceMatchesTrack == false)
         // Where one side gives no depth, the rate decides.
         #expect(try Self.status(track: (44_100, nil), device: (44_100, 24)).deviceMatchesTrack == true)
         #expect(try Self.status(track: (48_000, 24), device: (48_000, nil)).deviceMatchesTrack == true)
