@@ -25,6 +25,8 @@ import Testing
     private static let meant = state(.onPurpose, meantWords)
     /// Music pauses, and RateCue has no format to hold against the device's.
     private static let paused = state(nil, player: .paused)
+    /// What a helper sends that finds no RateCue. One up to 0.3.15 did so for one look now and then, while it ran.
+    private static let without = RemoteState(music: .init(running: true, player: .playing), notices: [Notices.rateCueNotRunning])
 
     private static let mark = DeviceWatch.Shown(mark: .differs)
     private static let notice = DeviceWatch.Shown(mark: .differs, notice: words)
@@ -78,7 +80,7 @@ import Testing
     }
 
     @Test func aPauseAndALostConnectionHaveItBeginAnew() {
-        for between in [Self.paused, Self.state(.differs, Self.words, player: .paused), nil] {
+        for between in [Self.paused, Self.state(.differs, Self.words, player: .paused), Self.without, nil] {
             watch.state(Self.differs)
             clock.pass(4_000)
             watch.state(between)
@@ -93,7 +95,7 @@ import Testing
             watch.state(between)
             #expect(watch.shown == nil)
         }
-        #expect(changes.count == 3)
+        #expect(changes.count == 4)
         #expect(clock.waiting == 0)
     }
 
@@ -222,6 +224,28 @@ import Testing
         #expect(watch.shown == Self.mark)
     }
 
+    @Test func aNoticeThatWasCutShortComesAgainForItsWholeTime() {
+        for between in [Self.paused, Self.without, nil] {
+            watch.state(Self.differs)
+            clock.pass(DeviceWatch.waits + 3_000)
+            #expect(watch.shown == Self.notice)
+            // It did not go by itself, and has not had its time.
+            watch.state(between)
+            #expect(watch.shown == nil)
+            clock.pass(1_000)
+            watch.state(Self.differs)
+            clock.pass(DeviceWatch.waits - 1)
+            #expect(watch.shown == nil)
+            clock.pass(1)
+            #expect(watch.shown == Self.notice)
+            clock.pass(DeviceWatch.lasts - 1)
+            #expect(watch.shown == Self.notice)
+            clock.pass(1)
+            #expect(watch.shown == Self.mark)
+            watch.state(Self.same)
+        }
+    }
+
     @Test func theListenerCanPutOneAway() {
         for way in [DeviceWay.stays, .passes] {
             watch.ways.differs = way
@@ -239,6 +263,12 @@ import Testing
             // There is none to put away.
             watch.putAway()
             #expect(changes.count == before + 1)
+            for between in [Self.paused, Self.without, nil] {
+                watch.state(between)
+                watch.state(Self.differs)
+                clock.pass(600_000)
+                #expect(watch.shown == Self.mark)
+            }
             watch.forget()
         }
     }
@@ -261,9 +291,11 @@ import Testing
             #expect(watch.shown?.mark == .differs)
             return watch.shown?.notice != nil
         }
-        // Another track with the same words, a pause, and a connection that was lost for a moment. RateCue has given no other answer.
+        // Another track with the same words, a pause, a look without RateCue, and a connection that was lost for a moment. RateCue has
+        // given no other answer.
         #expect(!isSaidAgain(after: Self.differs))
         #expect(!isSaidAgain(after: Self.paused))
+        #expect(!isSaidAgain(after: Self.without))
         #expect(!isSaidAgain(after: nil))
         #expect(!isSaidAgain(after: Self.state(nil), Self.paused, nil))
         #expect(!isSaidAgain(after: Self.state(.differs, Self.words, switching: false)))
