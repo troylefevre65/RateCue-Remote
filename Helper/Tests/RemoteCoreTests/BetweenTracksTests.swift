@@ -2,9 +2,9 @@
 import RemoteCore
 import Testing
 
-private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0) -> NowPlaying {
+private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0, of length: Double? = 200) -> NowPlaying {
     NowPlaying(state: state, position: position, track: track.map {
-        TrackInfo(title: "A track", artist: "", album: "", duration: 200, databaseID: $0, persistentID: "", fromCatalog: true)
+        TrackInfo(title: "A track", artist: "", album: "", duration: length, databaseID: $0, persistentID: "", fromCatalog: true)
     })
 }
 
@@ -14,8 +14,8 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
         private var between = BetweenTracks()
 
         /// True when what the look found is told to the remotes.
-        func tells(_ state: PlayerState, _ track: Int?, at position: Double? = 0, clock: Double) -> Bool {
-            !between.take(music(state, track, at: position), at: clock)
+        func tells(_ state: PlayerState, _ track: Int?, at position: Double? = 0, of length: Double? = 200, clock: Double) -> Bool {
+            !between.take(music(state, track, at: position, of: length), at: clock)
         }
 
         func aRemotePauses() { between.standsStill() }
@@ -41,6 +41,30 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
         #expect(looks.tells(.paused, 3, clock: 13.8))
     }
 
+    /// RateCue pauses Music with a tenth of a second of the track left, and Music goes on from there.
+    @Test func aPauseInATracksLastMomentIsNotToldAndNorIsTheNextTrackAfterIt() {
+        #expect(looks.tells(.playing, 1, at: 199.2, clock: 10))
+        #expect(!looks.tells(.paused, 1, at: 199.87, clock: 11))
+        #expect(!looks.tells(.paused, 1, at: 200.04, clock: 11.4), "Music's position can run on past the end.")
+        #expect(!looks.tells(.paused, 2, clock: 11.8))
+        #expect(looks.tells(.playing, 2, at: 0.3, clock: 12.2))
+    }
+
+    @Test func oneThatStandsAtTheEndForTwoSecondsIsToldAndOneBeforeTheEndAtOnce() {
+        #expect(looks.tells(.playing, 1, at: 197, clock: 10))
+        #expect(looks.tells(.paused, 1, at: 198.9, clock: 11))
+        #expect(looks.tells(.playing, 1, at: 198.9, clock: 12))
+        #expect(!looks.tells(.paused, 1, at: 199.1, clock: 13))
+        #expect(!looks.tells(.paused, 2, clock: 14.9))
+        #expect(looks.tells(.paused, 2, clock: 15), "Two seconds in all, the end of the one and the start of the other.")
+    }
+
+    @Test(arguments: [(Double?.none, Double?.some(200)), (60, nil), (60, 0), (0.5, 0.9)])
+    func whatHasNoPositionOrNoLengthToSpeakOfIsNotAtItsEnd(_ position: Double?, _ length: Double?) {
+        #expect(looks.tells(.playing, 1, at: position, of: length, clock: 10))
+        #expect(looks.tells(.paused, 1, at: position, of: length, clock: 11))
+    }
+
     @Test func aPauseOnTheTrackThatPlayedIsToldAtOnceAndSoIsASkipFromThere() {
         #expect(looks.tells(.playing, 1, at: 60, clock: 10))
         #expect(looks.tells(.paused, 1, at: 60.5, clock: 11))
@@ -50,6 +74,7 @@ private func music(_ state: PlayerState, _ track: Int?, at position: Double? = 0
     @Test func aPauseThatARemoteAskedForIsToldAtOnceWhereverItFalls() {
         #expect(looks.tells(.playing, 1, clock: 10))
         looks.aRemotePauses()
+        #expect(looks.tells(.paused, 1, at: 199.5, clock: 10.4))
         #expect(looks.tells(.paused, 2, clock: 11))
         #expect(looks.tells(.playing, 2, clock: 12))
         #expect(!looks.tells(.paused, 3, clock: 13))

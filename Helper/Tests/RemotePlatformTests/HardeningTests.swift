@@ -225,22 +225,24 @@ import Testing
         return all
     }
 
-    /// Between two tracks Music says "paused" for a moment, on the new track at its start. A look can
-    /// fall into that moment, and the music never stood still for whoever listens.
-    @Test func aLookThatFallsBetweenTwoTracksIsToldToNobodyAndTheNextOneComesSoon() throws {
+    /// RateCue pauses Music between two tracks for as long as the device takes to change its format. A
+    /// look can find it paused at the end of the one or at the start of the other, and nobody has
+    /// stopped the music.
+    @Test(arguments: [(0, 544.9), (1, 0.0)])
+    func aLookThatFallsBetweenTwoTracksIsToldToNobodyAndTheNextOneComesSoon(_ track: Int, _ position: Double) throws {
         let rig = try Rig()
         defer { rig.stop() }
         rig.musicQueue.sync { rig.music.begin(Self.album, track: 0, at: 540, length: 545) }
         let client = try rig.client()
         defer { client.close() }
         let looks = rig.music.questionsAsked
-        rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0, length: 589, state: .paused) }
+        rig.musicQueue.sync { rig.music.begin(Self.album, track: track, at: position, length: 545, state: .paused) }
         while rig.music.questionsAsked == looks { Thread.sleep(forTimeInterval: 0.01) }
         rig.musicQueue.sync { rig.music.begin(Self.album, track: 1, at: 0.2, length: 589) }
         let began = Clocks.continuous()
         let told = Self.told(client, until: "playing Freddie Freeloader")
         #expect(told.last == "playing Freddie Freeloader")
-        #expect(!told.contains("paused Freddie Freeloader"))
+        #expect(!told.contains { $0.hasPrefix("paused") })
         #expect(Clocks.continuous() - began < 2)
     }
 
