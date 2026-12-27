@@ -2,14 +2,14 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written on Dec 25 and 26, 2026, for versions 0.2.0 to 0.2.5, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written on Dec 25 and 26, 2026, for versions 0.2.0 to 0.2.6, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
 
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, and the button that opens Music on the Mac, which needs one later than 0.3.12.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and the pairing's code can be typed where there is none.
 
 ## 1. Download the file, on the phone
@@ -18,7 +18,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
    <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
 
-2. The newest is the first, as "App 0.2.5 (build 9)". At the end of its text tap **Assets**, which opens the list of its files.
+2. The newest is the first, as "App 0.2.6 (build 10)". At the end of its text tap **Assets**, which opens the list of its files.
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 
@@ -176,4 +176,5 @@ On Dec 25, 2026, on emulators of Android 6 and of Android 17 without Google's se
 - **On a tablet that is not emulated, at 16:00 on Dec 26, 2026:** the released 0.2.4 was put on the owner's tablet, an 8.7-inch one with Android 16, at the owner's word, over USB, with nothing tapped. The installed file has the checksum of the released one. The owner paired it at 16:05 by the typed code, which came to nothing at the check number, and a minute later by the QR code, and it connected at once.
 - **0.2.5 over 0.2.4, from 16:32 to 16:58 that day.** Three files were built on the PC and signed with the release key, the last of them from commit `d5fd1c9`. They went over files of 0.2.4 and over one another on six emulated devices, with Android 6, 7.0, 11, 14, 16 and 17. Each opened connected, with the pairing it had, and passed the 18 checks of the second script. None of them is a release.
 - **Released, at 17:03 on Dec 26, 2026:** App 0.2.5 (build 9), as `app-0.2.5-5636530`, with the code of the last of those files. The released file went over that one on emulated devices with Android 6, 7.0 and 16, opened connected with the pairing it had, and passed all 18 checks on each from 17:10 to 17:14. **It is on the owner's tablet since 17:03:30 and on the owner's phone since 17:03:50,** at the owner's word, over USB, with nothing tapped: over the released 0.2.4, with the checksum of the released file. The app was in front on the tablet, and an update closes it. Opened again, it was connected at 17:04 by the pairing it had. The phone was asleep before and after.
+- **Released, at 18:11 on Dec 26, 2026:** App 0.2.6 (build 10), as `app-0.2.6-fe14af5`, with the code of a file built at `a0aaf43` a quarter of an hour before. That one had passed the 18 checks on six emulated devices, with Android 6, 7.0, 11, 14, 16 and 17, from 17:59 to 18:06. The released file went over it on three of them, with Android 6, 7.0 and 16, opened connected with the pairing it had, and passed all 18 checks on each from 18:12 to 18:15. **It is on the owner's tablet since 18:12:08 and on the owner's phone since 18:12:27,** at the owner's word, over USB, with nothing tapped: over the released 0.2.5, with the checksum of the released file. The tablet had its own home screen in front, and the phone was asleep before and after.
 - **Still not seen:** the steps above followed on a phone or a tablet that is not emulated. What Play Protect says after **Scan app**, which was not tapped. The leave as Android 8 to 14 ask for it, Chrome on a phone with Android 7.0, and Samsung's Auto Blocker.
