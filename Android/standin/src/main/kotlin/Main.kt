@@ -68,6 +68,8 @@ Commands, one a line:
   music opens [N [M]]  a handset that asks for it has Music open after N seconds, and Music
                     answers M seconds after that: 1.5 and 0 unless told
   music shut        macOS does not open Music when a handset asks for it, until music opens
+  music mixed       Music plays sixty made-up tracks of the library, each of another album, as from
+                    a long playlist that is shuffled
   pictures on|off   whether Music has a picture for the track
   pictures carried|own  whether a track put next has the picture of what played as it was put in
   covers on|off     whether Apple's image host gives the covers that the lines of Apple Music name
@@ -79,7 +81,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -91,8 +93,9 @@ Commands, one a line:
                     reason and is without Up Next, as one with Up Next that says a shuffle is done
                     when Music let it go by, as one that says that in words and skips to a track of
                     an album however far down it is, as one that goes straight to it and never opens
-                    Music, as one that opens it and finds no explicit song of Apple Music, or as one
-                    with everything. The last thirteen say which commit they were built from
+                    Music, as one that opens it and finds no explicit song of Apple Music, as one
+                    that finds them and has covers in Up Next for the albums it has looked up alone,
+                    or as one with everything. The last fourteen say which commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -328,7 +331,11 @@ private class Console(
                         helper.macOpensMusic = true
                     }
                     "shut" -> helper.macOpensMusic = false
-                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays, arrives, opens or shut.")
+                    "mixed" -> helper.change {
+                        handOver(World.lined(Shelf.mixed()))
+                        transport("play", null)
+                    }
+                    else -> return say("music takes quit, open, refuse, allow, silent, answer, slips, stuck, keeps, takes, strays, arrives, opens, shut or mixed.")
                 }
                 "pictures" -> when (argument) {
                     "carried" -> helper.change { carriesPictures = true }

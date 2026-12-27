@@ -156,6 +156,115 @@ class CoverTests {
     }
 
     @Test
+    fun aCoverTheHelperPutsOffIsAskedForAgainByItselfAndTheOthersGoOnMeanwhile() {
+        for (number in 1..4) watch.want(cover(number))
+        // The helper would have to look for the first, and has made too many searches. The next has its turn at once.
+        watch.answered(asked[0], Came.LATER, 30)
+        assertEquals(listOf("cover-1", "cover-2", "cover-3", "cover-4"), names())
+        assertTrue(watch.asks(cover(1)), "It is still waited for.")
+        for (index in 1..3) watch.answered(asked[index], Came.PICTURE)
+
+        // Another line comes on show, and is not kept waiting by the one put off.
+        timer.pass(10_000)
+        watch.want(cover(5))
+        assertEquals("cover-5", names().last())
+        watch.answered(asked[4], Came.PICTURE)
+
+        timer.pass(19_999)
+        assertEquals(5, asked.size)
+        timer.pass(1)
+        assertEquals(listOf("cover-1", "cover-2", "cover-3", "cover-4", "cover-5", "cover-1"), names())
+        watch.answered(asked[5], Came.PICTURE)
+        assertFalse(watch.asks(cover(1)))
+        timer.pass(120_000)
+        assertEquals(6, asked.size)
+    }
+
+    @Test
+    fun aCoverPutOffWhoseLineHasGoneIsNotAskedForUntilItsLineIsBackAndTheWaitIsOver() {
+        watch.want(cover(1))
+        // Its line went out of sight while the helper was asked.
+        watch.leave(cover(1))
+        watch.answered(asked[0], Came.LATER, 20)
+        assertFalse(watch.asks(cover(1)))
+        timer.pass(5_000)
+        // Back in sight it waits for the rest of the time.
+        assertTrue(watch.want(cover(1)))
+        assertEquals(1, asked.size)
+        timer.pass(14_999)
+        assertEquals(1, asked.size)
+        timer.pass(1)
+        assertEquals(2, asked.size)
+
+        // Put off while its line is on show, it is let go when the line goes.
+        watch.answered(asked[1], Came.LATER, 20)
+        assertTrue(watch.asks(cover(1)))
+        watch.leave(cover(1))
+        timer.pass(60_000)
+        assertEquals(2, asked.size)
+        // By then the wait is over, and it is asked for at once.
+        watch.want(cover(1))
+        assertEquals(3, asked.size)
+
+        // A line that went and came back while the helper was asked is one on show.
+        watch.leave(cover(1))
+        watch.want(cover(1))
+        watch.answered(asked[2], Came.LATER, 20)
+        timer.pass(20_000)
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun aCoverIsPutOffForNoLongerThanAMinuteAndForAFewSecondsWhereTheHelperDoesNotSay() {
+        for ((said, waits) in listOf(null to SearchWatch.USUAL_WAIT, 0 to 1, 7 to 7, 4_000 to SearchWatch.LONGEST_WAIT)) {
+            asked.clear()
+            watch.want(cover(1))
+            watch.answered(asked[0], Came.LATER, said)
+            timer.pass(waits * 1_000L - 1)
+            assertEquals(1, asked.size, "$said")
+            timer.pass(1)
+            assertEquals(2, asked.size, "$said")
+            watch.answered(asked[1], Came.PICTURE)
+        }
+    }
+
+    @Test
+    fun aNewConnectionAsksAtOnceForWhatWasPutOffOnTheOneBefore() {
+        watch.want(cover(1))
+        watch.answered(asked[0], Came.LATER, 40)
+        timer.pass(1_000)
+        watch.anew()
+        assertEquals(2, asked.size)
+        // The timer of the wait before asks for nothing twice.
+        watch.answered(asked[1], Came.PICTURE)
+        timer.pass(60_000)
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun aWaitThatIsLongDoesNotHoldUpTheNextSecondsShare() {
+        watch.want(cover(100))
+        watch.answered(asked[0], Came.LATER, 50)
+        // More than a second's share is wanted, each answered at once.
+        for (number in 1..12) watch.want(cover(number))
+        var answered = 1
+        fun answerAll() {
+            while (answered < asked.size) {
+                watch.answered(asked[answered], Came.PICTURE)
+                answered += 1
+            }
+        }
+        answerAll()
+        assertEquals(CoverWatch.IN_A_SECOND, asked.size)
+        timer.pass(1_000)
+        answerAll()
+        assertEquals(13, asked.size)
+        timer.pass(49_000)
+        assertEquals("cover-100", names().last())
+        assertEquals(14, asked.size)
+    }
+
+    @Test
     fun anAskingWithNoAnswerIsMadeAgainWhenTheCoverIsWantedAgain() {
         watch.want(cover(1))
         watch.answered(asked[0], Came.LOST)
@@ -179,6 +288,18 @@ class CoverTests {
         assertTrue(watch.want(cover(1)))
         assertEquals("cover-1", names().last())
         assertEquals(6, asked.size)
+    }
+
+    @Test
+    fun onlyARefusalThatSpeaksOfTheSearchesPutsACoverOff() {
+        fun refused(code: String, wait: Int? = null) = Outcome.Refused(RemoteError(code, "There is no picture for that.", retryAfter = wait))
+        assertEquals(Came.LATER, CoverWatch.came(refused(Errors.SEARCH_LIMITED, 20), picture = false))
+        // Any other refusal is the helper's word that it has none, and so is an answer with no picture in it.
+        assertEquals(Came.NONE, CoverWatch.came(refused(Errors.BAD_REQUEST), picture = false))
+        val done = Outcome.Done(assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":true}""")))
+        assertEquals(Came.NONE, CoverWatch.came(done, picture = false))
+        assertEquals(Came.PICTURE, CoverWatch.came(done, picture = true))
+        for (connected in listOf(true, false)) assertEquals(Came.LOST, CoverWatch.came(Outcome.Lost(connected), picture = false))
     }
 
     @Test

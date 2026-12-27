@@ -185,6 +185,16 @@ class StandInHelper(
     @Volatile
     var findsOriginals = true
 
+    /**
+     * False to answer as a helper that names a cover in Up Next for a track of an album it has
+     * looked up, and for no other line. One that has it names a cover for every line with an
+     * artist and an album: by their words where it does not know the album's number, and it looks
+     * for that cover when it is asked for it. The app's side proposed it on Dec 26, 2026, when the
+     * owner had asked for the covers of that list.
+     */
+    @Volatile
+    var namesEveryCover = true
+
     /** False while Apple's image host gives no cover: a line names its cover as before, and `artwork` has no picture for the name. */
     @Volatile
     var hostGivesCovers = true
@@ -357,6 +367,9 @@ class StandInHelper(
          * an album which edition it is. None was released with it when this was written.
          */
         Editions("editions"),
+
+        /** Names a cover for every line of Up Next. None was released with it either. */
+        EveryLine("everyline"),
     }
 
     /** Answers from now on as that helper did. */
@@ -379,8 +392,13 @@ class StandInHelper(
         goesStraight = built >= Built.Straight
         opensMusic = built >= Built.Opens
         knowsEditions = built >= Built.Editions
+        namesEveryCover = built >= Built.EveryLine
         // It has none of the answers that the one before it kept.
-        ask { kept.clear() }
+        ask {
+            kept.clear()
+            namedByWords.clear()
+            foundByWords.clear()
+        }
     }
 
     /** Where a helper that has Up Next takes it from. */
@@ -468,6 +486,16 @@ class StandInHelper(
      */
     @Volatile
     var starTakes = 0L
+
+    /**
+     * How long Apple's search service takes to find the cover of one album by its words, in
+     * milliseconds. The helper looks for one after the other. A test sets it shorter.
+     */
+    @Volatile
+    var coverTakes = COVER_TAKES
+
+    /** When the last of the covers asked for by their words has been looked for. */
+    private var coversLooked = 0L
 
     /**
      * How long Music takes to have a track of Apple Music in the library after it was asked to
@@ -578,6 +606,12 @@ class StandInHelper(
 
     /** The playlists last read, each with when. The helper keeps the eight last asked for. */
     private val readPlaylists = LinkedHashMap<String, kotlin.Pair<Long, Shelf.Playlist>>()
+
+    /** The covers named by an artist and an album, for the lines of Up Next given since this helper was started. */
+    private val namedByWords = HashMap<String, kotlin.Pair<String, String>>()
+
+    /** Those of them that the search service was asked for: true where it has the album, and false where it does not. */
+    private val foundByWords = HashMap<String, Boolean>()
 
     /** The port, once started. */
     val port: Int get() = server.port
@@ -927,6 +961,10 @@ class StandInHelper(
                             put("data", Base64.getEncoder().encodeToString(picture))
                         }
                     }
+                } else if (namesEveryCover && ref.startsWith(WORDS)) {
+                    // A helper that was started again reads Music's list once more to know whose the name is.
+                    if (ref !in namedByWords) world.upNext().forEach { nameByWords(it.song.artist, it.song.album) }
+                    if (ref in namedByWords) coverByWords(client, id, ref, size) else fail(client, id, "badRequest", "There is no picture for that.")
                 } else if (index == null || fields.text("ref") != world.artworkRef() || !world.hasPictures) {
                     fail(client, id, "badRequest", "There is no picture for that.")
                 } else {
@@ -1392,15 +1430,60 @@ class StandInHelper(
                                     put("duration", one.song.duration)
                                     if (one.part == World.Coming.Part.PutNext) put("putNext", true)
                                     if (one.part == World.Coming.Part.Autoplay) put("autoplay", true)
-                                    // The helper names a cover only for a track of the catalog that it has looked up.
-                                    if (one.song.fromCatalog) {
-                                        Shelf.catalog.firstOrNull { it.title == one.song.album && it.artist == one.song.artist }?.let(::cover)?.let { put("artwork", it) }
-                                    }
+                                    // By its number for an album of the catalog, all of which this helper has looked up, and by its words for another.
+                                    val known = if (one.song.fromCatalog) Shelf.catalog.firstOrNull { it.title == one.song.album && it.artist == one.song.artist } else null
+                                    (known?.let(::cover) ?: nameByWords(one.song.artist, one.song.album))?.let { put("artwork", it) }
                                 },
                             )
                         }
                     },
                 )
+            }
+        }
+    }
+
+    /**
+     * The name of a cover by the artist and the album of its line: one for all lines of an album,
+     * and the same from a helper that was started again. None from a helper built before it, and
+     * none for a line without the one or the other.
+     */
+    private fun nameByWords(artist: String, album: String): String? {
+        if (!knowsCovers || !namesEveryCover || artist.isBlank() || album.isBlank()) return null
+        val words = listOf(artist, album).joinToString("\n") { it.trim().lowercase() }
+        val name = WORDS + MessageDigest.getInstance("SHA-256").digest(words.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+        namedByWords[name] = artist to album
+        return name
+    }
+
+    /**
+     * Gives a cover that was named by its line's words. The first time the search service is
+     * asked for the album, and eight of a minute's searches are left to whoever types: a cover
+     * beyond that is told to wait, which does not say that there is none.
+     */
+    private fun coverByWords(client: Client, id: Int, name: String, size: Int) {
+        val (artist, album) = namedByWords.getValue(name)
+        var took = 0L
+        if (name !in foundByWords) {
+            admit(leaving = LEFT_TO_TYPING)?.let { limited ->
+                log("A handset asked for the cover of \"$album\" by $artist, and was told to wait ${limited.retryAfter ?: 0} seconds, or that the service does not answer.")
+                return fail(client, id, limited.refusal.code, limited.refusal.message) { limited.retryAfter?.let { put("retryAfter", it) } }
+            }
+            // What the listener recorded is in no catalog.
+            foundByWords[name] = album !in Shelf.inNoCatalog
+            coversLooked = maxOf(coversLooked, tick()) + coverTakes
+            took = coversLooked - tick()
+            log("Looked for the cover of \"$album\" by $artist at the search service. ${searched.size} of the $MOST_SEARCHES searches a minute are used.")
+        }
+        later(took) {
+            if (foundByWords[name] != true || !hostGivesCovers) {
+                log("A handset asked for the cover of \"$album\" by $artist, and there is none to give.")
+                fail(client, id, "badRequest", "There is no picture for that.")
+            } else {
+                val picture = Pictures.albumCover(name.hashCode(), album, artist, size.coerceIn(32, Wire.LARGEST_ARTWORK))
+                reply(client, id) {
+                    put("mime", "image/jpeg")
+                    put("data", Base64.getEncoder().encodeToString(picture))
+                }
             }
         }
     }
@@ -1695,18 +1778,20 @@ class StandInHelper(
         return Looked.Found(album)
     }
 
-    /** Null when a search may go out to the service now, and it is then counted. Otherwise why not. */
-    private fun admit(): Looked.Refused? {
+    /** Null when a search may go out to the service now, and it is then counted. Otherwise why not. With `leaving`, so many of the minute's are not to be used. */
+    private fun admit(leaving: Int = 0): Looked.Refused? {
         if (!searchAnswers) return Looked.Refused(World.Refusal("searchUnavailable", "Apple's search service did not answer."))
         val now = tick()
         val limited = World.Refusal("searchLimited", "Too many searches in a short time.")
         if (now < limitedUntil) return Looked.Refused(limited, maxOf(1, ceil((limitedUntil - now) / 1000.0).toInt()))
         while (searched.isNotEmpty() && now - searched.first() >= SEARCHES_WITHIN) searched.removeFirst()
-        if (searched.size < MOST_SEARCHES) {
+        val most = MOST_SEARCHES - leaving
+        if (searched.size < most) {
             searched.addLast(now)
             return null
         }
-        return Looked.Refused(limited, maxOf(1, ceil((SEARCHES_WITHIN - (now - searched.first())) / 1000.0).toInt()))
+        // There is room again when so many of the oldest are a minute old that fewer than that are left.
+        return Looked.Refused(limited, maxOf(1, ceil((SEARCHES_WITHIN - (now - searched.elementAt(searched.size - most))) / 1000.0).toInt()))
     }
 
     private fun recent(key: String): JsonElement? {
@@ -2339,6 +2424,15 @@ class StandInHelper(
 
         /** What the name of an album's cover begins with. The album's number follows. */
         const val COVER = "cover-"
+
+        /** What the name of a cover begins with that is known by an artist and an album alone. */
+        const val WORDS = "words-"
+
+        /** How many of a minute's searches the covers leave to whoever types. */
+        const val LEFT_TO_TYPING = 8
+
+        /** How long the service takes to find a cover by its words, in milliseconds: the middle of nineteen askings on Dec 26, 2026. */
+        const val COVER_TAKES = 500L
 
         /** What Music lists the helper as, below Devices in its sidebar. */
         const val REMOTE = "RateCue Remote"
