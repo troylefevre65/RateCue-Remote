@@ -91,6 +91,11 @@ data class RemoteState(
     /** The device's format, when RateCue has a device chosen. */
     val device: Device?,
     val notices: List<String>,
+    /**
+     * That Music came to a track and did not play it, for as long as the helper says so. Null at
+     * every other time, and from a helper up to 0.3.16, which does nothing about it.
+     */
+    val standstill: Standstill? = null,
 ) {
     data class Music(
         val running: Boolean,
@@ -183,6 +188,18 @@ data class RemoteState(
         val matchText: String? = null,
     )
 
+    /**
+     * Music went on to a track by itself, and stands at its beginning without playing it. So it
+     * fell silent on the Hi-Fi Mac on Dec 27, 2026, after Apple's store had answered it with an
+     * error. The helper goes past such a track, and so does a play from a remote.
+     */
+    data class Standstill(
+        /** The helper's words for it, which are shown as they come and for as long as they come. */
+        val text: String,
+        /** True once Music plays again. The words then say that it went on, and the helper takes them back by itself. */
+        val over: Boolean,
+    )
+
     fun says(notice: String): Boolean = notice in notices
 
     /**
@@ -220,6 +237,7 @@ data class RemoteState(
                 next = fields.part("next")?.let(::upcoming),
                 device = fields.part("device")?.let(::device),
                 notices = fields.list("notices").orEmpty().mapNotNull { it.asText },
+                standstill = fields.part("standstill")?.let(::standstill),
             )
         }
 
@@ -265,5 +283,9 @@ data class RemoteState(
                 matchText = fields.text("matchText")?.takeIf { it.isNotBlank() },
             )
         }
+
+        /** Null where there are no words to show. */
+        private fun standstill(fields: JsonObject): Standstill? =
+            fields.text("text")?.takeIf { it.isNotBlank() }?.let { Standstill(it, over = fields.flag("over") ?: false) }
     }
 }

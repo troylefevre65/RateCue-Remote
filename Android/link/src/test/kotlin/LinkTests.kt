@@ -148,6 +148,9 @@ class LinkTests {
         var state: RemoteState? = null
         val links = java.util.concurrent.CopyOnWriteArrayList<Link>()
 
+        /** Every state that came, for one that may be gone again before it is looked for. */
+        val states = java.util.concurrent.CopyOnWriteArrayList<RemoteState>()
+
         /** Every stage of a play sequence the helper has told of, in the order they came. */
         val plays = java.util.concurrent.CopyOnWriteArrayList<PlayEvent>()
 
@@ -168,6 +171,7 @@ class LinkTests {
 
         override fun stateChanged(state: RemoteState?) {
             this.state = state
+            state?.let(states::add)
         }
 
         override fun played(event: PlayEvent) {
@@ -2461,13 +2465,101 @@ class LinkTests {
         assertTrue(assertIs<Outcome.Refused>(remote.ask(Request.OpenMusic)).error.unknownRequest)
     }
 
+    /** An album that plays from its first track, and the titles of all of them. */
+    private fun playing(helper: StandInHelper, remote: Remote): List<String> {
+        val titles = helper.change {
+            handOver(World.lined(Shelf.timeOut))
+            transport("play", null)
+            songs.map { it.title }
+        }
+        remote.await("the album's first track should be playing") { remote.state?.let { it.track?.title == titles.first() && it.music.player == Player.Playing } == true }
+        return titles
+    }
+
+    @Test
+    fun aTrackThatMusicDoesNotPlayIsGonePastAndTheStateSaysSoForAWhile() {
+        val helper = helper()
+        helper.haltSeenAfter = 300
+        helper.wentOnLasts = 400
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        assertNull(remote.state?.standstill)
+
+        // Music stands at the next track, and nothing is said of it at once: it may be on its way.
+        assertTrue(helper.haltMusic())
+        remote.await("Music should stand at the second track") { remote.state?.let { it.track?.title == titles[1] && it.music.player == Player.Paused } == true }
+        assertNull(remote.state?.standstill)
+        assertEquals(0.0, remote.state?.track?.position)
+        remote.await("the helper should have said that it stands") { remote.states.any { it.standstill == RemoteState.Standstill(StandInHelper.DID_NOT_PLAY, over = false) } }
+        // The helper goes past it by itself. That is said for a while, and then no more.
+        remote.await("the third track should be playing") { remote.state?.let { it.track?.title == titles[2] && it.music.player == Player.Playing } == true }
+        assertEquals(RemoteState.Standstill(StandInHelper.WENT_ON, over = true), remote.state?.standstill)
+        remote.await("nothing more should be said of it") { remote.state?.standstill == null }
+        assertEquals(titles[2], remote.state?.track?.title)
+        assertEquals(1, said.count { it == "Music did not play a track. The helper went on to the next one." })
+    }
+
+    @Test
+    fun aPlayFromARemoteGoesPastSuchATrackAndWithAnOlderHelperMusicLetsGoOfIt() {
+        val helper = helper()
+        helper.haltSeenAfter = 60_000
+        helper.wentOnLasts = 60_000
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        fun standsAt(place: Int) = remote.state?.let { it.track?.title == titles[place] && it.music.player == Player.Paused } == true
+        assertTrue(helper.haltMusic())
+        remote.await("Music should stand at the second track") { standsAt(1) }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the third track should be playing") { remote.state?.let { it.track?.title == titles[2] && it.music.player == Player.Playing } == true }
+        assertEquals(true, remote.state?.standstill?.over)
+
+        // A pause that a remote asked for is no such thing, and play goes on with the same track.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Pause)))
+        remote.await("the third track should be paused") { standsAt(2) }
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the third track should go on") { remote.state?.music?.player == Player.Playing }
+        assertEquals(titles[2], remote.state?.track?.title)
+
+        // A helper up to 0.3.16 sends play alone. Music stops at that and has no track any more, as it was seen to.
+        helper.answerAs(StandInHelper.Built.Matches)
+        assertTrue(helper.haltMusic())
+        remote.await("Music should stand at the fourth track") { standsAt(3) }
+        assertNull(remote.state?.standstill)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should have stopped") { remote.state?.let { it.music.player == Player.Stopped && it.track == null } == true }
+        assertNull(remote.state?.standstill)
+    }
+
+    @Test
+    fun aMusicThatDoesNotPlayTheNextTrackEitherIsSaidUntilSomethingIsChosen() {
+        val helper = helper()
+        helper.haltSeenAfter = 100
+        val remote = connected(helper)
+        val titles = playing(helper, remote)
+        val takeFive = remote.search("take five").first()
+        assertTrue(helper.haltMusic(twice = true))
+        remote.await("Music should stand at the third track") { remote.state?.standstill?.text == StandInHelper.STAYS_SILENT }
+        assertEquals(false, remote.state?.standstill?.over)
+        assertEquals(titles[2], remote.state?.track?.title)
+        assertEquals(Player.Paused, remote.state?.music?.player)
+        // The helper does not go on and on by itself, and says it for as long as it is so.
+        Thread.sleep(400)
+        assertEquals(StandInHelper.STAYS_SILENT, remote.state?.standstill?.text)
+        assertEquals(titles[2], remote.state?.track?.title)
+
+        // Something else was chosen. That Music stood still is over with that, and nobody has to be told.
+        assertEquals(PlayStage.Playing, remote.play(takeFive.item).last().stage)
+        remote.await("nothing should be said of it") { remote.state?.let { it.standstill == null && it.music.player == Player.Playing } == true }
+    }
+
     @Test
     fun everyHelperThereHasBeenHasWhatTheOneBeforeItHadAndOneThingMore() {
         val helper = StandInHelper()
         fun has() = listOf(
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
-            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover,
+            helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
+            helper.passesTheMatchOn, helper.goesPast,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })

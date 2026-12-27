@@ -2,10 +2,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The track in words with the phone on its side: under them Music's shuffle and its repeat with
      the format in its small place between them, the rest of what RateCue says of the format when
-     that is asked for, and the notices. What is said of a device that does not have that format
-     comes over the words. There is little height, and under them it came where nobody saw it
-     without scrolling, and was gone again. -->
+     that is asked for, and the notices. What is said of a Music that did not play the track, and
+     of a device that does not have that format, comes over the words. There is little height, and
+     under them it came where nobody saw it without scrolling, and was gone again. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <include
+        android:id="@+id/standstill"
+        layout="@layout/notice"
+        android:visibility="gone" />
 
     <include layout="@layout/now_playing_device" />
 

@@ -59,6 +59,23 @@ class ValueTests {
     }
 
     @Test
+    fun thatMusicDidNotPlayATrackIsReadInTheHelpersWords() {
+        fun said(standstill: String?): RemoteState.Standstill? {
+            val more = standstill?.let { ",\"standstill\":$it" }.orEmpty()
+            return RemoteState.read(read("""{"music":{"running":true,"player":"paused"},"notices":[]$more}""") as JsonObject)!!.standstill
+        }
+        val words = "Music came to this track and did not play it. Play goes on to the next one."
+        assertEquals(RemoteState.Standstill(words, over = false), said("""{"text":"$words","over":false}"""))
+        assertEquals(RemoteState.Standstill("Music went on.", over = true), said("""{"text":"Music went on.","over":true}"""))
+        // One that does not say that it is over is not.
+        assertEquals(RemoteState.Standstill(words, over = false), said("""{"text":"$words"}"""))
+        // Without words there is nothing to show, and a helper up to 0.3.16 has nothing of it.
+        for (nothing in listOf("""{"over":false}""", """{"text":"","over":true}""", """{"text":" "}""", """{"text":7}""", "\"$words\"", "null", null)) {
+            assertNull(said(nothing), "$nothing")
+        }
+    }
+
+    @Test
     fun aRefusalThatSaysNothingIsPutInWords() {
         for (more in listOf("", ""","message":" """", ""","message":7""")) {
             val reply = assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":false,"error":"playFailed"$more}"""))
