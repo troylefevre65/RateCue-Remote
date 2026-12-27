@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The mark of a device that RateCue has at another format than the track's on purpose: "not
+     equal", in the color of what is said by the way. The red triangle is for one that differs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4.5,9 H19.5 M4.5,15 H19.5 M15.5,4 L8.5,20"
+        android:strokeColor="?attr/remoteTextDim"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
+</vector>

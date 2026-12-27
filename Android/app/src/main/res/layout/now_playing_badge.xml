@@ -4,7 +4,8 @@
      RateCue says of it. It is spoken as one thing, with its certainty, whether the rest is shown
      or not. It is not read out when it changes: with another track it does so more than once, and
      the track's title is what is read then. What does not go into one line, as what Music turns
-     the track to with large letters or beside the library, goes into a second. -->
+     the track to with large letters or beside the library, goes into a second. A device that does
+     not have the format has a mark before it. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/format"
     android:layout_width="wrap_content"
@@ -12,6 +13,7 @@
     android:background="@drawable/bg_badge"
     android:breakStrategy="simple"
     android:clickable="true"
+    android:drawablePadding="6dp"
     android:ellipsize="end"
     android:focusable="true"
     android:fontFamily="sans-serif-medium"

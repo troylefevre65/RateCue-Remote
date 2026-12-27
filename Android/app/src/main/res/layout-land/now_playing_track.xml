@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The track in words with the phone on its side: under them Music's shuffle and its repeat with
      the format in its small place between them, the rest of what RateCue says of the format when
-     that is asked for, and the notices. -->
+     that is asked for, a device that does not have that format, and the notices. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
@@ -37,6 +37,8 @@
         android:layout_marginTop="2dp" />
 
     <include layout="@layout/now_playing_format_details" />
+
+    <include layout="@layout/now_playing_device" />
 
     <LinearLayout
         android:id="@+id/notices"

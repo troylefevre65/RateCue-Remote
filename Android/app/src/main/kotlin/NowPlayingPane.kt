@@ -7,11 +7,13 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.transition.ChangeBounds
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -25,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import org.ratecue.remote.core.Backdrop
+import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.FormatWords
@@ -66,6 +69,10 @@ import kotlin.math.roundToInt
  *
  * With no track the picture's place says why there is none. Where that is that Music is not open
  * on the Mac, it has the button that opens it: [MusicOpener].
+ *
+ * A device that does not have the track's format is seen without a tap, in the way the listener
+ * chose in Settings: by a notice that stays or slides away, by a mark at the format alone, or not
+ * at all. The owner asked for the choice on Dec 27, 2026. [DeviceWatch] has when each is there.
  *
  * With `beside` it stands beside the library in a tablet's window, which has a line over the two
  * with the state of the connection and the way to Settings. What is becoming of a choice is then
@@ -117,6 +124,8 @@ class NowPlayingPane(
     private val formatNext: TextView = findViewById(R.id.format_next)
     private val formatDevice: TextView = findViewById(R.id.format_device)
     private val formatMatch: TextView = findViewById(R.id.format_match)
+    private val deviceCard: SlidingCard = findViewById(R.id.device_notice)
+    private val deviceWords: TextView = findViewById(R.id.device_words)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
     private val light = controller.options.light
@@ -135,6 +144,12 @@ class NowPlayingPane(
     private var movedIn: String? = null
     private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
+
+    /** What the card of the device was last given, while it is there. */
+    private var deviceGiven: DeviceWatch.Shown? = null
+
+    /** The device whose mark is at the format. */
+    private var markGiven: DeviceMatch? = null
     private var artworkDrawnBack = false
 
     /** What the picture's view was last given: a picture, the mark for there being none, or nothing. */
@@ -180,11 +195,16 @@ class NowPlayingPane(
         // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
         val showOrHide = View.OnClickListener {
             detailsAsked = !detailsAsked
+            controller.formatSeen(this, detailsAsked)
             (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+            // A notice that would have gone by itself gives its words to what was just opened.
+            device(slides = false)
             format(controller.state)
         }
         format.setOnClickListener(showOrHide)
         formatDetails.setOnClickListener(showOrHide)
+        deviceCard.onAway = controller::putDeviceAway
+        deviceCard.onClosing = { (playing as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, ChangeBounds()) } }
         back.setOnClickListener { controller.transport(TransportAction.Back) }
         next.setOnClickListener { controller.transport(TransportAction.Next) }
         // Music's shuffle and its repeat are asked for as what they are not now. A mark for a
@@ -300,11 +320,13 @@ class NowPlayingPane(
         hiddenAt?.let { if (!isKept(it)) upNext.forget() }
         hiddenAt = null
         controller.upNextShown(this)
+        controller.formatSeen(this, detailsAsked)
     }
 
     override fun hidden() {
         hiddenAt = controller.timer.tick()
         controller.upNextHidden(this)
+        controller.formatSeen(this, null)
         ticking?.cancel()
         ticking = null
         // The ground is left at the color it was on its way to, and not part of the way there.
@@ -387,6 +409,7 @@ class NowPlayingPane(
         this.link.setTextColor(color(if (link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         track(state)
+        device()
         format(state)
         notices(state)
         tick()
@@ -667,9 +690,11 @@ class NowPlayingPane(
      * with a button that puts it back. Nor does it say how sure the format is.
      *
      * The device stands behind the tap too, with RateCue's words on whether it has the track's
-     * format. [DeviceWatch] has when they are a notice.
+     * format. Where it has not, there is a mark before the format, unless the listener chose
+     * none. What the mark is for is said by those words, or by the notice while there is one.
      */
     private fun format(state: RemoteState?) {
+        mark(controller.deviceShown?.mark)
         if (state == null) {
             format.visibility = View.GONE
             formatDetails.visibility = View.GONE
@@ -717,7 +742,7 @@ class NowPlayingPane(
         // What Music has prepared, marked as that and not as what is playing.
         val next = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
         formats(formatNext, next)
-        val beside = DeviceWatch.behindTheTap(state, noticed = controller.deviceNotice != null)
+        val beside = DeviceWatch.behindTheTap(state, noticed = controller.deviceShown?.notice != null)
         val device = beside?.format?.let { context.getString(R.string.format_device, it) }
         formats(formatDevice, device)
         formats(formatMatch, beside?.match)
@@ -727,6 +752,42 @@ class NowPlayingPane(
         // Spoken as RateCue speaks it: the format, then its certainty.
         val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
         format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
+    }
+
+    /** Puts the mark for this device before the format, as high as the format's letters want it, or takes it away. */
+    private fun mark(of: DeviceMatch?) {
+        if (of == markGiven) return
+        markGiven = of
+        val side = (format.textSize * MARK_HIGH).roundToInt()
+        format.setCompoundDrawablesRelative(of?.let(::markOf)?.apply { setBounds(0, 0, side, side) }, null, null, null)
+    }
+
+    /** RateCue's mark of a warning for a device that differs, and a quiet one for a device that does so on purpose. */
+    private fun markOf(device: DeviceMatch): Drawable? =
+        context.getDrawable(if (device == DeviceMatch.OnPurpose) R.drawable.ic_not_equal else R.drawable.ic_warning)
+
+    /**
+     * RateCue's words on a device that does not have the track's format, in a card that the
+     * listener can put away. It is there while [DeviceWatch] has a notice. When that is over the
+     * card slides out, or with `slides` false gives way like what else is on the page.
+     */
+    private fun device(slides: Boolean = true) {
+        val now = controller.deviceShown?.takeIf { it.notice != null }
+        val before = deviceGiven
+        if (now == before) return
+        deviceGiven = now
+        val words = now?.notice
+        if (now == null || words == null) return if (settled && slides) deviceCard.go() else deviceCard.leave()
+        deviceWords.text = FormatWords.unbroken(words)
+        deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
+        deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(markOf(now.mark), null, null, null)
+        if (before != null) return
+        // It comes by itself, while the listener may look at something else. So its place opens first, and it is read out.
+        if (settled) {
+            (playing as? ViewGroup)?.let(TransitionManager::beginDelayedTransition)
+            deviceCard.tell(words)
+        }
+        deviceCard.come()
     }
 
     /** A line with a format in it, or none. */
@@ -739,13 +800,9 @@ class NowPlayingPane(
     private fun spoken(vararg parts: String?): String =
         parts.filterNotNull().map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ") + "."
 
-    /**
-     * RateCue's word on a device that does not have the track's format, and under it what the
-     * helper notes. The volume alone is something the app can put right, and has a button.
-     */
+    /** What the helper notes. The volume alone is something the app can put right, and has a button. */
     private fun notices(state: RemoteState?) {
-        val noted = state?.notices.orEmpty().mapNotNull { notice -> state?.let { Says.notice(notice, it) }?.let { it to Says.isAboutVolume(notice) } }
-        val wanted = listOfNotNull(controller.deviceNotice?.let { it to false }) + noted
+        val wanted = state?.notices.orEmpty().mapNotNull { notice -> state?.let { Says.notice(notice, it) }?.let { it to Says.isAboutVolume(notice) } }
         val words = wanted.map { it.first }
         if (words == shownNotices) return
         shownNotices = words
@@ -825,6 +882,9 @@ class NowPlayingPane(
 
         /** How long the transport or the accessory functions take to come into the other's place. */
         const val SWAP_TAKES = 160L
+
+        /** How high the mark before the format is, against the size of the format's letters. */
+        const val MARK_HIGH = 1.25f
         const val POSITION_STEPS = 1_000
         const val TICK_EVERY = 500L
 

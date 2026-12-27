@@ -16,6 +16,8 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import org.ratecue.remote.core.DeviceMatch
+import org.ratecue.remote.core.DeviceWay
 import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.Says
@@ -89,8 +91,46 @@ class SettingsActivity : Activity(), Controller.Watcher {
                 recreate()
             }
         }
+        // What a tap on a row lights up is cut off by the card's round corners.
+        findViewById<View>(R.id.ways).clipToOutline = true
+        for ((row, device) in listOf(R.id.way_differs to DeviceMatch.Differs, R.id.way_on_purpose to DeviceMatch.OnPurpose)) way(findViewById(row), device)
         pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
         forget.setOnClickListener { offerToForget() }
+    }
+
+    /** One of the two kinds of a device that does not have the track's format, and what was chosen to be seen of it. */
+    private fun way(row: View, device: DeviceMatch) {
+        val name = getString(named(device))
+        val chosen = getString(named(controller.deviceWays.of(device)))
+        row.findViewById<TextView>(R.id.way_name).text = name
+        row.findViewById<TextView>(R.id.way_chosen).text = chosen
+        row.contentDescription = getString(R.string.row_spoken, name, chosen)
+        row.accessibilityDelegate = Taps(R.string.way_choose)
+        row.setOnClickListener { offerWays(device) }
+    }
+
+    private fun named(device: DeviceMatch): Int = if (device == DeviceMatch.OnPurpose) R.string.way_on_purpose else R.string.way_differs
+
+    private fun named(way: DeviceWay): Int = when (way) {
+        DeviceWay.Stays -> R.string.way_stays
+        DeviceWay.Passes -> R.string.way_passes
+        DeviceWay.Mark -> R.string.way_mark
+        DeviceWay.Nothing -> R.string.way_nothing
+    }
+
+    /** Lists what can be seen of such a device. The one that is chosen counts at once, and closes the list. */
+    private fun offerWays(device: DeviceMatch) {
+        val ways = DeviceWay.entries
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(named(device))
+            .setSingleChoiceItems(ways.map { getString(named(it)) }.toTypedArray(), ways.indexOf(controller.deviceWays.of(device))) { _, at ->
+                controller.deviceWays = controller.deviceWays.with(device, ways[at])
+                way(findViewById(if (device == DeviceMatch.OnPurpose) R.id.way_on_purpose else R.id.way_differs), device)
+                question.close()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        question.ask(Question.Of.Way(device), dialog)
     }
 
     /** Opens a page in the device's own browser. This app goes on reaching nothing but the helper. */
@@ -151,7 +191,10 @@ class SettingsActivity : Activity(), Controller.Watcher {
         controller.settingsShown(true)
         changed()
         // It was open as the device was turned. Android keeps this until the screen is in front, and no longer.
-        if (lastNonConfigurationInstance == Question.Of.Forgetting) offerToForget()
+        when (val again = lastNonConfigurationInstance) {
+            Question.Of.Forgetting -> offerToForget()
+            is Question.Of.Way -> offerWays(again.device)
+        }
     }
 
     override fun onStop() {

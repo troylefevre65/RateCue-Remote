@@ -303,7 +303,25 @@ class RuleExamplesTests {
     @Test
     fun aDeviceThatDoesNotHaveTheTracksFormat() = holds(
         "device-watch", emptyMap(),
-        "notice" to { given -> words(DeviceWatch.notice(given.part("state")?.let(RemoteState::read), given.whole("since")!!.toLong())) },
+        "shown" to { given ->
+            val since = given.whole("since")!!.toLong()
+            DeviceWatch.shown(
+                given.part("state")?.let(RemoteState::read),
+                DeviceWays.read(given.part("ways")?.text("differs"), given.part("ways")?.text("onPurpose")),
+                since,
+                stood = given.whole("stood")?.toLong() ?: since,
+                up = given.whole("up")?.toLong(),
+                away = given.text("away"),
+                open = given.flag("open") ?: false,
+                lasts = given.whole("lasts")?.toLong() ?: DeviceWatch.LASTS,
+            )?.let { shown ->
+                buildJsonObject {
+                    put("mark", shown.mark.wire)
+                    shown.notice?.let { put("notice", it) }
+                }
+            } ?: JsonNull
+        },
+        "staysAway" to { given -> JsonPrimitive(DeviceWatch.staysAway(given.part("state")?.let(RemoteState::read), DeviceMatch.read(given.text("of"))!!)) },
         "behindTheTap" to { given ->
             DeviceWatch.behindTheTap(given.state(), given.flag("noticed")!!)?.let { said ->
                 buildJsonObject {

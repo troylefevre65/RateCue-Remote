@@ -6,11 +6,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** A device that does not have the playing track's format, and when that is said without a tap. */
+/** A device that does not have the playing track's format, and what is seen of it without a tap. */
 class DeviceTests {
     private val timer = FakeTimer()
     private var changes = 0
-    private val watch = DeviceWatch(timer) { changes += 1 }
+    private var ways = DeviceWays(differs = DeviceWay.Stays, onPurpose = DeviceWay.Mark)
+    private val watch = DeviceWatch(timer, { ways }) { changes += 1 }.apply { seen(onShow = true, open = false) }
 
     /** A state as the helper sends it, with a device at 44.1 kHz and 16 bits. */
     private fun state(match: String?, text: String? = null, player: String = "playing", switching: Boolean = true): RemoteState {
@@ -21,8 +22,22 @@ class DeviceTests {
     }
 
     private val words = "Device is at 44.1 kHz / 16-bit; track is 96 kHz / 24-bit"
+    private val others = "Device is at 44.1 kHz / 16-bit; track is 48 kHz / 24-bit"
+    private val held = "Device is at 44.1 kHz / 16-bit for the stream Music set aside; track is 96 kHz / 24-bit"
     private val same = state("matches", "Device matches the track format")
     private val other = state("differs", words)
+    private val meant = state("onPurpose", held)
+    private val paused = state(null, player = "paused")
+
+    private fun stays(notice: String?, of: DeviceMatch = DeviceMatch.Differs) = DeviceWatch.Shown(of, notice, passes = false)
+
+    private fun passes(notice: String?, of: DeviceMatch = DeviceMatch.Differs) = DeviceWatch.Shown(of, notice, passes = true)
+
+    /** Shows it other, and lets the time go by after which that is said. */
+    private fun differs(state: RemoteState = other) {
+        watch.state(state)
+        timer.pass(DeviceWatch.WAITS)
+    }
 
     @Test
     fun rateCuesWordComesWithTheDevice() {
@@ -38,27 +53,27 @@ class DeviceTests {
     }
 
     @Test
-    fun aDifferenceIsSaidOnceItHasStoodForFiveSeconds() {
+    fun aDifferenceIsSeenOnceItHasStoodForFiveSeconds() {
         watch.state(same)
         timer.pass(60_000)
-        assertNull(watch.notice)
+        assertNull(watch.shown)
         assertEquals(0, timer.waiting)
 
         watch.state(other)
         timer.pass(DeviceWatch.WAITS - 1)
-        assertNull(watch.notice)
+        assertNull(watch.shown)
         assertEquals(0, changes)
         // No state comes because the time is up. The screen is told.
         timer.pass(1)
-        assertEquals(words, watch.notice)
+        assertEquals(stays(words), watch.shown)
         assertEquals(1, changes)
         assertEquals(0, timer.waiting)
 
         // It stays for as long as it is so, and is gone with the state that has it otherwise.
         timer.pass(600_000)
-        assertEquals(words, watch.notice)
+        assertEquals(stays(words), watch.shown)
         watch.state(same)
-        assertNull(watch.notice)
+        assertNull(watch.shown)
         assertEquals(1, changes)
     }
 
@@ -67,61 +82,266 @@ class DeviceTests {
         for (track in 1..5) {
             watch.state(other)
             timer.pass(DeviceWatch.WAITS - 1)
-            assertNull(watch.notice, "track $track")
+            assertNull(watch.shown, "track $track")
             watch.state(same)
             timer.pass(200)
         }
         timer.pass(600_000)
-        assertNull(watch.notice)
+        assertNull(watch.shown)
         assertEquals(0, changes)
         assertEquals(0, timer.waiting)
     }
 
     @Test
-    fun theTimeCountsFromTheFirstStateAndTheWordsAreTheNewest() {
+    fun aNoticeOnShowHasRateCuesNewWordsAtOnce() {
         watch.state(other)
         timer.pass(3_000)
-        // A state comes for other reasons too. It has nobody wait longer.
-        val next = state("differs", "Device is at 44.1 kHz / 16-bit; track is 48 kHz / 24-bit")
-        watch.state(next)
-        timer.pass(1_999)
-        assertNull(watch.notice)
-        timer.pass(1)
-        assertEquals(next.device?.matchText, watch.notice)
-        // On show, it follows RateCue's words at once.
+        // The mark waits for the word alone, and a notice for the words as well.
+        watch.state(state("differs", others))
+        timer.pass(2_000)
+        assertEquals(stays(null), watch.shown)
+        timer.pass(3_000)
+        assertEquals(stays(others), watch.shown)
+        assertEquals(2, changes)
+        // On show, it follows them at once.
         watch.state(other)
-        assertEquals(words, watch.notice)
-        assertEquals(1, changes)
+        assertEquals(stays(words), watch.shown)
+        timer.pass(600_000)
+        assertEquals(stays(words), watch.shown)
+        assertEquals(2, changes)
     }
 
     @Test
     fun aPauseAndALostConnectionHaveItBeginAnew() {
-        for (between in listOf(state(null, player = "paused"), state("differs", words, player = "paused"), null)) {
+        for (between in listOf(paused, state("differs", words, player = "paused"), null)) {
             watch.state(other)
             timer.pass(4_000)
             watch.state(between)
             timer.pass(4_000)
-            assertNull(watch.notice)
+            assertNull(watch.shown)
             watch.state(other)
             timer.pass(4_000)
-            assertNull(watch.notice)
+            assertNull(watch.shown)
             timer.pass(1_000)
-            assertEquals(words, watch.notice)
+            assertEquals(stays(words), watch.shown)
             // What is on show goes at once too, and has to stand anew.
             watch.state(between)
-            assertNull(watch.notice)
+            assertNull(watch.shown)
         }
         assertEquals(3, changes)
         assertEquals(0, timer.waiting)
     }
 
     @Test
-    fun whatRateCueMeansAndWhatTheListenerChoseIsNoFault() {
-        // The device is ahead of the track on purpose, or at more bits. Or RateCue is not set to switch it.
-        for (meant in listOf(state("onPurpose", words), state("differs", words, switching = false), state("almost", words), state("differs"), state(null))) {
-            watch.state(meant)
+    fun aNoticeThatPassesGoesByItselfAndTheMarkStays() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        differs()
+        assertEquals(passes(words), watch.shown)
+        timer.pass(DeviceWatch.LASTS - 1)
+        assertEquals(passes(words), watch.shown)
+        timer.pass(1)
+        assertEquals(passes(null), watch.shown)
+        assertEquals(2, changes)
+        assertEquals(0, timer.waiting)
+
+        // The same is not said a second time while it goes on, nor after a pause or a lost connection.
+        for (between in listOf(other, paused, null)) {
+            watch.state(between)
+            timer.pass(20_000)
+            differs()
+            timer.pass(20_000)
+            assertEquals(passes(null), watch.shown)
+        }
+        // Once the device has had the track's format, it is.
+        watch.state(same)
+        differs()
+        assertEquals(passes(words), watch.shown)
+    }
+
+    @Test
+    fun newWordsHaveTheirTimeAndAreSaidThoughTheOldOnesWent() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        differs()
+        timer.pass(6_000)
+        watch.state(state("differs", others))
+        timer.pass(DeviceWatch.LASTS - 1)
+        assertEquals(passes(others), watch.shown)
+        timer.pass(1)
+        assertEquals(passes(null), watch.shown)
+
+        // They have to stand first, since the device may only be behind.
+        watch.state(other)
+        timer.pass(DeviceWatch.WAITS - 1)
+        assertEquals(passes(null), watch.shown)
+        timer.pass(1)
+        assertEquals(passes(words), watch.shown)
+        // And the ones before are news again by then.
+        watch.state(state("differs", others))
+        assertEquals(passes(others), watch.shown)
+    }
+
+    @Test
+    fun whatTheListenerPutAwayStaysAway() {
+        // With none on show there is none to put away.
+        watch.state(other)
+        watch.putAway()
+        timer.pass(DeviceWatch.WAITS)
+        assertEquals(stays(words), watch.shown)
+
+        watch.putAway()
+        assertEquals(stays(null), watch.shown)
+        timer.pass(600_000)
+        for (between in listOf(paused, null)) {
+            watch.state(between)
+            differs()
             timer.pass(600_000)
-            assertNull(watch.notice)
+            assertEquals(stays(null), watch.shown)
+        }
+
+        // Other words are said, and so are these again once RateCue has given another answer or the app was left.
+        differs(state("differs", others))
+        assertEquals(stays(others), watch.shown)
+        watch.putAway()
+        differs(meant)
+        differs(state("differs", others))
+        assertEquals(stays(others), watch.shown)
+        watch.putAway()
+        watch.left()
+        watch.state(null)
+        differs(state("differs", others))
+        assertEquals(stays(others), watch.shown)
+    }
+
+    @Test
+    fun eachOfTheTwoAnswersHasToStandAndHasAWayOfItsOwn() {
+        ways = DeviceWays(differs = DeviceWay.Stays, onPurpose = DeviceWay.Passes)
+        differs()
+        assertEquals(stays(words), watch.shown)
+
+        // What was seen of the one goes at once, and the other is seen five seconds later.
+        watch.state(meant)
+        assertNull(watch.shown)
+        timer.pass(DeviceWatch.WAITS - 1)
+        assertNull(watch.shown)
+        timer.pass(1)
+        assertEquals(passes(held, DeviceMatch.OnPurpose), watch.shown)
+        timer.pass(DeviceWatch.LASTS)
+        assertEquals(passes(null, DeviceMatch.OnPurpose), watch.shown)
+
+        // RateCue's option for it was switched off, and the device follows before it is spoken of.
+        watch.state(other)
+        assertNull(watch.shown)
+        timer.pass(DeviceWatch.WAITS - 1)
+        watch.state(same)
+        timer.pass(600_000)
+        assertNull(watch.shown)
+    }
+
+    @Test
+    fun theListenerMayHaveTheMarkAloneOrNothing() {
+        assertEquals(DeviceWays(DeviceWay.Passes, DeviceWay.Mark), DeviceWays())
+        differs(meant)
+        assertEquals(stays(null, DeviceMatch.OnPurpose), watch.shown)
+        ways = DeviceWays(DeviceWay.Nothing, DeviceWay.Nothing)
+        watch.chosen()
+        assertNull(watch.shown)
+        differs()
+        assertNull(watch.shown)
+        for (way in DeviceWay.entries) assertEquals(way, DeviceWay.read(way.wire))
+        assertNull(DeviceWay.read("flashes"))
+        assertNull(DeviceWay.read(null))
+    }
+
+    @Test
+    fun aNewChoiceIsSeenAtOnce() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        differs()
+        timer.pass(600_000)
+        assertEquals(passes(null), watch.shown)
+        // The words that went are said again, by the way that was chosen now.
+        ways = DeviceWays(differs = DeviceWay.Stays)
+        watch.chosen()
+        assertEquals(stays(words), watch.shown)
+        ways = DeviceWays(differs = DeviceWay.Mark)
+        watch.chosen()
+        assertEquals(stays(null), watch.shown)
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        watch.chosen()
+        assertEquals(passes(words), watch.shown)
+        timer.pass(DeviceWatch.LASTS)
+        assertEquals(passes(null), watch.shown)
+    }
+
+    @Test
+    fun theTimeOfANoticeRunsOnlyWhileItCanBeSeen() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        // The library is in front on a phone.
+        watch.seen(onShow = false, open = false)
+        differs()
+        timer.pass(600_000)
+        assertEquals(passes(null), watch.shown)
+        watch.seen(onShow = true, open = false)
+        assertEquals(passes(words), watch.shown)
+        timer.pass(3_000)
+        // It was not on show for its time, and is there again with Now Playing.
+        watch.seen(onShow = false, open = false)
+        timer.pass(600_000)
+        watch.seen(onShow = true, open = false)
+        assertEquals(passes(words), watch.shown)
+        timer.pass(DeviceWatch.LASTS)
+        assertEquals(passes(null), watch.shown)
+        // Seen to its end, it is not.
+        watch.seen(onShow = false, open = false)
+        watch.seen(onShow = true, open = false)
+        assertEquals(passes(null), watch.shown)
+    }
+
+    @Test
+    fun noneGoesByWhileTheWordsAreInFrontOfTheListener() {
+        ways = DeviceWays(differs = DeviceWay.Passes)
+        // Behind the tap they are there all the while, and have been read once that is closed.
+        watch.seen(onShow = true, open = true)
+        differs()
+        assertEquals(passes(null), watch.shown)
+        watch.seen(onShow = true, open = false)
+        timer.pass(600_000)
+        assertEquals(passes(null), watch.shown)
+
+        // One that is on show goes as the rest is opened.
+        watch.state(same)
+        differs()
+        assertEquals(passes(words), watch.shown)
+        watch.seen(onShow = true, open = true)
+        assertEquals(passes(null), watch.shown)
+        watch.seen(onShow = true, open = false)
+        assertEquals(passes(null), watch.shown)
+
+        // One that is to stay stays.
+        ways = DeviceWays(differs = DeviceWay.Stays)
+        watch.chosen()
+        watch.seen(onShow = true, open = true)
+        assertEquals(stays(words), watch.shown)
+    }
+
+    @Test
+    fun whoeverReadsSlowlyMayHaveItLonger() {
+        val slow = DeviceWatch(timer, { DeviceWays() }, lasts = { 30_000 }) { changes += 1 }
+        slow.seen(onShow = true, open = false)
+        slow.state(other)
+        timer.pass(DeviceWatch.WAITS + 29_999)
+        assertEquals(passes(words), slow.shown)
+        timer.pass(1)
+        assertEquals(passes(null), slow.shown)
+    }
+
+    @Test
+    fun whatTheListenerChoseAndWhatRateCueDoesNotSayIsNoFault() {
+        ways = DeviceWays(DeviceWay.Stays, DeviceWay.Stays)
+        // RateCue is not set to switch the device, or gives no word, or one that is not known here, or none with it.
+        for (state in listOf(state("differs", words, switching = false), state("onPurpose", held, switching = false), state("almost", words), state("differs"), state(null))) {
+            watch.state(state)
+            timer.pass(600_000)
+            assertNull(watch.shown)
         }
         assertEquals(0, changes)
         assertEquals(0, timer.waiting)
