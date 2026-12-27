@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import org.ratecue.remote.core.Arrangement
+import org.ratecue.remote.core.DeviceWays
 import org.ratecue.remote.core.Timer
 
 /** The app. It holds the one [Controller], which every screen shows and none owns. */
@@ -57,6 +58,11 @@ class Options(context: Context) {
     var light: Boolean
         get() = kept.getBoolean("light", false)
         set(value) = kept.edit().putBoolean("light", value).apply()
+
+    /** What is seen on Now Playing of a device that does not have the track's format. */
+    var deviceWays: DeviceWays
+        get() = DeviceWays.read(kept.getString("deviceDiffers", null), kept.getString("deviceOnPurpose", null))
+        set(value) = kept.edit().putString("deviceDiffers", value.differs.wire).putString("deviceOnPurpose", value.onPurpose.wire).apply()
 }
 
 /** The theme of the look that was chosen. */

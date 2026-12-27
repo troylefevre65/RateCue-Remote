@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote
 
-import android.annotation.SuppressLint
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -42,13 +41,9 @@ class MusicOpener(private val button: Button, private val then: View, private va
      * a screen reader was on it. The reader would go on from the first thing on the screen, and
      * that Music is starting would not be heard. So it is given `then`, and reads that out: it need
      * not be read out as news too. The focus of a device with keys goes the same way.
-     *
-     * Android's lint asks an app to leave a reader's place to the reader. Here that place is going.
      */
-    @SuppressLint("AccessibilityFocus")
     fun show(offered: Boolean): Boolean {
-        if (!offered && button.isFocused) then.requestFocus()
-        val passed = !offered && button.isAccessibilityFocused && then.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        val passed = !offered && button.givesWay(then)
         button.visibility = if (offered) View.VISIBLE else View.GONE
         val opening = controller.musicOpening
         if (opening != drawnOpening) {

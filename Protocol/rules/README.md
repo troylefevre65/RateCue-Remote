@@ -15,7 +15,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `home-network.json` | Which addresses an app goes to |
 | `seek-watch.json` | What the bar shows after the position was let go, until the helper's state has it |
 | `state-watch.json` | How long a track stays on show when a look at Music has failed |
-| `device-watch.json` | Whether the device has the track's format, in RateCue's words, and when that is said without a tap |
+| `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |
 | `playing-line.json` | Which line of a list is the track that plays |
 
 ## How a file is read

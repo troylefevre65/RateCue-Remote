@@ -3,11 +3,13 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.app.AlertDialog
+import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.Entry
 
 /**
  * What a screen asks in a window over itself: how to play a song, which playlist to add a track to,
- * whether Music's volume is to go to 100%, whether the helper is to be forgotten.
+ * whether Music's volume is to go to 100%, whether the helper is to be forgotten, what is to be
+ * seen of a device that does not have the track's format.
  *
  * One is open at a time. It is put away when its screen goes from sight, since what is chosen then
  * would be chosen unseen. When the device is turned Android makes the screen again, and the new one
@@ -27,6 +29,9 @@ class Question(private val activity: Activity) {
 
         /** Whether the helper is to be forgotten. */
         data object Forgetting : Of()
+
+        /** What is to be seen of a device that does not have the track's format, where RateCue says this of it. */
+        class Way(val device: DeviceMatch) : Of()
     }
 
     private var dialog: AlertDialog? = null

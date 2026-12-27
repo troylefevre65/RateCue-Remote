@@ -13,7 +13,7 @@
     android:paddingEnd="10dp"
     android:paddingBottom="8dp">
 
-    <TextView
+    <org.ratecue.remote.FormatLine
         android:id="@+id/notice_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
