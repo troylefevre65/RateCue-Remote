@@ -461,7 +461,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has nearly all that Apps 0.2.3 to 0.2.9 add, and [the choice of how a DAC that differs is shown](#how-a-dac-that-differs-is-shown). The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-563 tests pass: 460 of the rules in `core`, 93 of the connection, 87 of them over a real encrypted one, and 10 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+564 tests pass: 461 of the rules in `core`, 93 of the connection, 87 of them over a real encrypted one, and 10 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
