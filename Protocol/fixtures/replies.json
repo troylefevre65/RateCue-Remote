@@ -744,7 +744,7 @@
   "refusedUnauthorized" : {
     "error" : "unauthorized",
     "id" : 1,
-    "message" : "The helper does not know this handset.",
+    "message" : "The helper does not know this remote.",
     "ok" : false
   },
   "refusedUnsupportedProtocol" : {

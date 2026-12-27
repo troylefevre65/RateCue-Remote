@@ -90,7 +90,7 @@ public final class RemoteServer {
         let name: String
         switch who {
         case .thisMac: name = "A client on this Mac"
-        case let .handset(handset): name = "The handset \"\(handset.name)\""
+        case let .handset(handset): name = "The remote \"\(handset.name)\""
         }
         let reason: String
         switch why {
@@ -369,7 +369,7 @@ public final class RemoteServer {
 
     private func hello(token: String, version: Int, app: String, id: Int, client: Int, session: Session) {
         guard let who = gatekeeper.admit(token: token, from: session.scope) else {
-            refuse(id, client, RemoteError(.unauthorized, "The helper does not know this handset."))
+            refuse(id, client, RemoteError(.unauthorized, "The helper does not know this remote."))
             return
         }
         guard version == Wire.version else {
@@ -379,7 +379,7 @@ public final class RemoteServer {
         session.who = who
         switch who {
         case .thisMac: log("A client on this Mac said hello (\(app.prefix(40))). \(clientCount) connected.")
-        case let .handset(handset): log("The handset \"\(handset.name)\" said hello (\(app.prefix(40))). \(clientCount) connected.")
+        case let .handset(handset): log("The remote \"\(handset.name)\" said hello (\(app.prefix(40))). \(clientCount) connected.")
         }
         backend?.clientsChanged(count: clientCount)
         let answer: ([String: Any]) -> Void = { [weak self] state in
@@ -401,7 +401,7 @@ public final class RemoteServer {
         switch gatekeeper.pair(offered: offered, name: name, token: token, from: session.scope, at: now, date: Date()) {
         case let .success(handset):
             handsetsChanged(gatekeeper.handsets)
-            log("Paired the handset \"\(handset.name)\" (\(handset.id)).")
+            log("Paired the remote \"\(handset.name)\" (\(handset.id)).")
             send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
         case let .failure(error):
             if !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
@@ -436,11 +436,11 @@ public final class RemoteServer {
             }]), to: client)
         case let .forget(handsetID):
             guard gatekeeper.forget(id: handsetID) else {
-                send(Messages.failure(id: id, RemoteError(.badRequest, "No handset has that identifier.")), to: client)
+                send(Messages.failure(id: id, RemoteError(.badRequest, "No remote has that identifier.")), to: client)
                 return
             }
             handsetsChanged(gatekeeper.handsets)
-            log("The handset \(handsetID) was removed at the Mac.")
+            log("The remote \(handsetID) was removed at the Mac.")
             // A handset that was removed is told so, and its connections are closed.
             for (other, session) in sessions {
                 if case let .handset(handset)? = session.who, handset.id == handsetID {

@@ -8,7 +8,7 @@ These are requirements. They were written on Dec 21, 2026, before anything was b
 
 ## 1. Scope
 
-RateCue Remote controls Apple Music on one Mac from a handset on the same home network. It has three jobs:
+RateCue Remote controls Apple Music on one Mac from a remote on the same home network: a phone, a tablet or an Apple TV with its app. This page calls any of them a handset, as the protocol does. A listener reads "remote" everywhere. It has three jobs:
 
 1. **Transport.** Play, pause, skip, step back and move within a track, and show what is playing and what comes after it.
 2. **Search.** Find a song, an album or an artist in the Apple Music catalog or in the listener's own library, or look through the library by artist, album, genre, composer and playlist, and have Music play what was chosen, at once or after the track that plays.

@@ -402,7 +402,7 @@ public enum Messages {
         case "forget":
             guard let handset = fields["handset"] as? String, handset.count == 8,
                   handset.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else {
-                return bad("forget needs a handset's identifier.")
+                return bad("forget needs a remote's identifier.")
             }
             return .success((id, .forget(handset: handset)))
         case "openMusic": return .success((id, .openMusic))
