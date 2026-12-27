@@ -32,6 +32,7 @@ import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
+import org.ratecue.remote.core.OpenWatch
 import org.ratecue.remote.core.Outcome
 import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PictureWatch
@@ -514,6 +515,9 @@ class Controller(private val context: Context) : Session.Listener {
      */
     private val chatty = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
+    /** What the phone's log last had of whether Music is open and answers, in such a build. */
+    private var notedMusic: String? = null
+
     /** What the phone's log last had of Music's shuffle, in such a build. Null for a helper that does not say it, and before any state. */
     private var notedShuffle: Boolean? = null
 
@@ -672,6 +676,41 @@ class Controller(private val context: Context) : Session.Listener {
         repeatSent = true
         note { "music: asking for repeat ${mode.wire}" }
         ask(Request.Repeat(mode)) { repeatSent = false }
+    }
+
+    /** Music from a tap on "Open Music" until it is there. */
+    private val opens = OpenWatch(timer, late = {
+        note { "music: no state has it open ${OpenWatch.WAITS} ms after the answer" }
+        say(Says.MUSIC_NOT_OPENED_YET)
+    }, changed = ::tell)
+
+    /** Why there is no track to show, in words. Null where there is one, and with no state. */
+    val noTrack: String? get() = state?.let { Says.noTrack(it, opens.sinceClosed) }
+
+    /** True where Music is not open and the helper opens it when it is asked. A helper built before that says nothing of it, and there is no button. */
+    val canOpenMusic: Boolean get() = state?.music?.let { !it.running && it.canOpen } ?: false
+
+    /** True from a tap on "Open Music" until Music is open, or until it is known that nothing came of it. */
+    val musicOpening: Boolean get() = opens.opening
+
+    /**
+     * Has the helper open Music on the Mac. Nothing is played by it, and no choice that was
+     * refused is sent again. That Music is open is for the state to say. What the helper refuses
+     * is said in its own words.
+     */
+    fun openMusic() {
+        if (opens.opening) return
+        // That a song could not be played has been read, and is no longer all there is to say.
+        putAway()
+        opens.asked()
+        note { "music: asking the helper to open it" }
+        val began = timer.tick()
+        ask(Request.OpenMusic) { taken ->
+            note { "music: ${if (taken) "macOS was asked to open it" else "it was not opened"}, after ${timer.tick() - began} ms" }
+            opens.answered(taken)
+            tell()
+        }
+        tell()
     }
 
     /** True from a tap on the star until the helper has answered it. */
@@ -1700,6 +1739,7 @@ class Controller(private val context: Context) : Session.Listener {
         homes.forget()
         queue.forget()
         passcodes.forget()
+        opens.forget()
         albumAgain?.cancel()
         albumAgain = null
         album = null
@@ -1817,6 +1857,18 @@ class Controller(private val context: Context) : Session.Listener {
     /** Has a state shown, or that there is none. [StateWatch] says which, and when. */
     private fun show(state: RemoteState?) {
         this.state = state
+        opens.state(state)
+        val there = state?.let {
+            when {
+                !it.music.running -> if (it.music.canOpen) "it is not open, and the helper opens it when it is asked" else "it is not open"
+                it.says(Notices.MUSIC_NOT_ANSWERING) -> if (opens.sinceClosed != null) "it is open and does not answer yet" else "it is open and does not answer"
+                else -> "it is open and answers"
+            }
+        }
+        if (chatty && there != notedMusic) {
+            notedMusic = there
+            if (there != null) Log.d(TAG, "music: $there")
+        }
         if (chatty && state != null && state.music.shuffle != notedShuffle) {
             notedShuffle = state.music.shuffle
             val stands = when (state.music.shuffle) {

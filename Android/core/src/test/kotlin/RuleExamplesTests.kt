@@ -128,7 +128,7 @@ class RuleExamplesTests {
     fun whatTheAppSays() = holds(
         "says", mapOf("sentences" to sentences()),
         "link" to { given -> words(Says.link(link(given.part("link")!!), given.text("helper"))) },
-        "noTrack" to { given -> words(Says.noTrack(given.state())) },
+        "noTrack" to { given -> words(Says.noTrack(given.state(), given.whole("sinceClosed")?.toLong())) },
         "noFormat" to { given -> words(Says.noFormat(given.state())) },
         "idleFormat" to { given -> words(Says.idleFormat(given.state())) },
         "isAboutVolume" to { given -> JsonPrimitive(Says.isAboutVolume(given.text("notice")!!)) },

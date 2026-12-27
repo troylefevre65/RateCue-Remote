@@ -1,6 +1,6 @@
 {
   "rule": "Says",
-  "about": "What an app says in words. `state`, `error`, `event`, `line` and `entry` are written as the helper sends them, with only the parts that matter. `sentences` has the words that never change, each by the name it has in the code. `zone` is where the device is, by the name the time zone has everywhere. `searchFound` and `position` are for whoever has the screen read out, and stand nowhere on it.",
+  "about": "What an app says in words. `state`, `error`, `event`, `line` and `entry` are written as the helper sends them, with only the parts that matter. `sentences` has the words that never change, each by the name it has in the code. `zone` is where the device is, by the name the time zone has everywhere. `sinceClosed` is how many milliseconds ago a state last had Music closed, and is not there once Music has answered after that. `searchFound` and `position` are for whoever has the screen read out, and stand nowhere on it.",
   "cases": [
     {"of": "link", "given": {"link": {"is": "idle"}, "helper": "Hi-Fi Mac"}, "gives": "Not connected."},
     {"of": "link", "given": {"link": {"is": "looking", "failures": 0, "why": null}, "helper": "Hi-Fi Mac"}, "gives": "Looking for the helper…"},
@@ -16,6 +16,10 @@
     {"of": "noTrack", "given": {"state": {"music": {"running": true, "allowed": false, "player": "stopped"}}}, "gives": "macOS has not let the helper control Music. On the Mac, allow it in System Settings, under Privacy & Security, Automation."},
     {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "playing"}, "track": {"title": "Take Five"}}}, "gives": null},
     {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "stopped"}, "notices": ["musicNotAnswering"]}}, "gives": "Music is not answering the helper."},
+    {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "stopped"}, "notices": ["musicNotAnswering"]}, "sinceClosed": 0}, "gives": "Music is starting on the Mac. That can take a minute or more.", "why": "A state had Music closed so many milliseconds ago, so it was opened since then. One took 66 seconds to answer."},
+    {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "stopped"}, "notices": ["musicNotAnswering"]}, "sinceClosed": 179999}, "gives": "Music is starting on the Mac. That can take a minute or more."},
+    {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "stopped"}, "notices": ["musicNotAnswering"]}, "sinceClosed": 180000}, "gives": "Music is not answering the helper."},
+    {"of": "noTrack", "given": {"state": {"music": {"running": false, "player": "stopped", "canOpen": true}}, "sinceClosed": 0}, "gives": "Music is not open on the Mac.", "why": "The words are the same where the helper opens Music when it is asked. An app has a button beside them there."},
     {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "paused"}, "notices": ["musicNotResponding"]}}, "gives": "Music is paused with nothing loaded."},
     {"of": "noTrack", "given": {"state": {"music": {"running": true, "player": "stopped"}}}, "gives": "Nothing is playing."},
     {"of": "noFormat", "given": {"state": {"music": {"running": true, "player": "playing"}, "format": {"available": false}}}, "gives": "RateCue is not running on the Mac, or its status is more than five seconds old. Without it there is no format to show."},
@@ -206,6 +210,8 @@
     "listChanged": "The list changed on the Mac while it was being read.",
     "moreUpNext": "More comes after these.",
     "musicDoesNotKnow": "Music on the Mac says what plays next to the remotes it knows, and this one it does not know yet. That takes a passcode, typed in Music once.",
+    "musicNotOpenedYet": "Music has not opened on the Mac yet.",
+    "musicStarting": "Music is starting on the Mac. That can take a minute or more.",
     "nextLost": "The connection was lost before the helper answered. The track may play next, or may not.",
     "nextNoAnswer": "The helper did not answer. The track may play next, or may not.",
     "nextOlderHelper": "The helper on the Mac does not have Play next yet. Nothing was changed.",
