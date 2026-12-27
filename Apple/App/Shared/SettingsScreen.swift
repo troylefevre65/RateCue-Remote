@@ -18,6 +18,8 @@ struct SettingsScreen: View {
     private static let unknown = "Not known while not connected"
     private static let none = "\u{2014}"
     #if os(tvOS)
+    private static let ofPresentation =
+        "With Presentation Mode the screen saver stays away while Music plays, and for five minutes after. Once you have not touched the remote for a while, what plays is shown alone, and any touch brings the rest back. It moves about very slowly, since a screen left on for hours can keep a faint image of what it showed."
     private static let ofTheNotice =
         "The notice comes once it has been so for five seconds, and leaves a mark at the format. With RateCue's option for at least 24 bits, for example, the two are not meant to match. RateCue's words always stand beside the format."
     #else
@@ -59,17 +61,18 @@ struct SettingsScreen: View {
                         }
                 }
             }
-            part("Options") {
-                #if os(tvOS)
+            #if os(tvOS)
+            Section {
                 // The system's picker opens a page of its own there, and there is no room for one here. A click changes it.
-                Button { options.light.toggle() } label: {
-                    HStack {
-                        Text("Look")
-                        Spacer()
-                        Text(options.light ? "Light" : "Dark").foregroundColor(Look.dim)
-                    }
-                }
-                #else
+                option("Look", options.light ? "Light" : "Dark") { options.light.toggle() }
+                option("Presentation Mode", options.presentation ? "On" : "Off") { options.presentation.toggle() }
+            } header: {
+                name("Options")
+            } footer: {
+                Text(Self.ofPresentation).foregroundColor(Look.dim)
+            }
+            #else
+            part("Options") {
                 Picker("Look", selection: $options.light) {
                     Text("Dark").tag(false)
                     Text("Light").tag(true)
@@ -80,8 +83,8 @@ struct SettingsScreen: View {
                         Text("While this app is open. A screen left on for hours can keep a faint image of what it showed.").font(.footnote).foregroundColor(Look.dim)
                     }
                 }
-                #endif
             }
+            #endif
             Section {
                 Way("When the device and the track do not match", $options.deviceDiffers)
                 Way("When RateCue means them not to match", $options.deviceOnPurpose)
@@ -120,6 +123,18 @@ struct SettingsScreen: View {
         .onChange(of: controller.state) { if let state = $0 { last = state } }
         .onDisappear { controller.settings(shown: false) }
     }
+
+    #if os(tvOS)
+    private func option(_ title: String, _ value: String, _ change: @escaping () -> Void) -> some View {
+        Button(action: change) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(value).foregroundColor(Look.dim)
+            }
+        }
+    }
+    #endif
 
     private func part<Lines: View>(_ words: String, @ViewBuilder _ lines: () -> Lines) -> some View { Section { lines() } header: { name(words) } }
 

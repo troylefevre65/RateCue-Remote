@@ -2011,11 +2011,18 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 - **What was in front is the app's own to keep.** SwiftUI's `SceneStorage` is the system's way, and did not do. tvOS gives back what it keeps when SwiftUI no longer looks for it. iOS gave nothing back any more once the app had been put away in the app switcher, until the device was started again. Both were seen in simulators of version 27.3. So it is among the app's settings, from when the app is left until it is on show again.
 - **Whether the listener put the app away is told by its end, and not by its window.** Whoever throws the app out in the app switcher wants it to begin anew. An app that still runs is told that it ends, and one that the system ends out of sight is not. A window that is disconnected says nothing, since the system does that for the memory too: the session on the PC found it in Apple's pages. Nor does a window that is said to be discarded. Once the app was thrown out from the front, iOS 27.3 says so at every start, of the very window it opens a tenth of a second later. That is also why it gives nothing back that it keeps for a window.
 - **A state is sent when something is another than it was, and not otherwise.** So a time since something was seen counts from when it was last on show, and not from when the state came. Music had been closed for an hour, with one state for all of it, and was opened: by the state's own time it had been closed an hour ago, and was not said to be starting.
+- **The system has a search field lie over its own page,** also in a tab that is not in front. Whoever asks UIKit whether something is in front of the app's screen has to leave out both.
+- **What a press is for is settled as it ends.** A view that goes at the beginning of one takes the press with it, and Play/Pause did nothing. On a television's remote a finger lies on the pad before it clicks, so a view that goes at the touch has the click fall on what comes in its place.
 - **Two remotes at once show what one does not.** That is how [a wrong position](#the-helper-for-iphone-ipad-and-apple-tv) was seen, which every helper up to 0.3.10 gives a remote that joins another.
 
 **How it gets onto a device** is [written down](Apple/README.md#how-it-gets-onto-a-device) since Dec 26, as Apple's own pages have it. The owner said yes to TestFlight on the morning of that day, for the owner's own devices alone. **The first build is there since Dec 27, 2026:** 0.1.0, build 801, for iPhone and iPad and for Apple TV.
 
 **On devices since 12:47 PM that day:** the owner's iPhone, iPad and Apple TV, all three paired with the helper on the Hi-Fi Mac by 1:18 PM. The iPhone found no helper at first, because it was on a guest network, and the app did not say that this could be why. It does from the next build on. [Apple/README.md](Apple/README.md#what-was-seen-and-what-was-not) has more.
+
+**What the owner asked for with the app on the television,** in the first hour of it:
+
+- **Presentation Mode,** so that the screen saver does not come while music plays. It is built since that afternoon: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. It needs nothing of the helper. The app asks tvOS to leave the screen on, which is the one documented way for an app that plays no video, and the system's log in a simulator has the request and its end.
+- **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any. So they would have to come from somebody else, and which words go to whom for it is the owner's to say.
 
 **Not seen:** an evening of listening with it.
 

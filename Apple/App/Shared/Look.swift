@@ -6,6 +6,8 @@ import SwiftUI
 final class Options: ObservableObject {
     /// Off unless chosen: a screen left on for hours can keep a faint image of what it showed.
     @AppStorage("keepScreenOn") var keepScreenOn = false { willSet { objectWillChange.send() } }
+    /// An Apple TV's own way to do that: `PresentationWatch` has what it does.
+    @AppStorage("presentation") var presentation = false { willSet { objectWillChange.send() } }
     /// Dark unless chosen: the remote is used in a dark room.
     @AppStorage("light") var light = false { willSet { objectWillChange.send() } }
     /// What is seen on Now Playing of a device that does not have the track's format.

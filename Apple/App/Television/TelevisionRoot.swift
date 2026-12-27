@@ -18,6 +18,8 @@ struct RootView: View {
     @State private var link: OpenedLink?
     /// Another number has the Apple Music shelf begin from its first screen.
     @State private var run = 0
+    /// True while Now Playing has the list of what comes open, or the star.
+    @State private var opened = false
 
     private struct OpenedLink: Identifiable {
         let id = UUID()
@@ -26,7 +28,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: choose)) {
-            TelevisionPlaying { link = OpenedLink(text: "") }.tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
+            TelevisionPlaying(opened: $opened) { link = OpenedLink(text: "") }.tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
             // With no helper there is nothing to choose from.
             if controller.hasHelper {
                 // What was open in them is another helper's once the library has begun anew.
@@ -49,8 +51,7 @@ struct RootView: View {
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
         .saysWhatCame(controller)
         .goesOn($tab)
-        .onAppear { keepOn() }
-        .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
+        .presents(reads: tab != .playing || opened)
         // A removed remote has only the way back to its pairing.
         .onChange(of: controller.hasHelper) { if !$0, tab.shelf != nil { tab = .playing } }
     }
@@ -67,9 +68,6 @@ struct RootView: View {
             .tag(tab)
     }
 
-    /// The digits are to be read while somebody types them at the Mac.
-    private func keepOn() { UIApplication.shared.isIdleTimerDisabled = controller.passcodeUnderWay }
-
     /// What becomes of a choice, over the list it was made in.
     private struct Becoming: View {
         @EnvironmentObject private var controller: Controller
@@ -85,6 +83,8 @@ struct RootView: View {
 /// Now Playing across the room: the picture at the left, large, and beside it the names, the format, the position and the
 /// controls.
 struct TelevisionPlaying: View {
+    /// What it has open, for its root to know.
+    @Binding var opened: Bool
     let pair: () -> Void
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
@@ -118,6 +118,7 @@ struct TelevisionPlaying: View {
             controller.upNextHidden(by: id)
             controller.nowPlaying(inSight: false, by: id)
         }
+        .onChange(of: listed || accessories) { opened = $0 }
         // The list of playlists lies over this.
         .onChange(of: questions.adding == nil) { controller.nowPlaying(inSight: $0, by: id) }
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
@@ -244,7 +245,7 @@ struct TelevisionPlaying: View {
 }
 
 /// Where the track is, as a bar with the time gone at one end and the time left at the other.
-private struct TelevisionPosition: View {
+struct TelevisionPosition: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {

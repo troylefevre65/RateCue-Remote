@@ -108,6 +108,8 @@ struct Ground: View {
 struct FormatPill: View {
     @Binding var opened: Bool
     let voice: AccessibilityFocusState<OnDevice?>.Binding
+    /// To be read across the room, with nothing but the names beside it.
+    var large = false
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
@@ -135,15 +137,15 @@ struct FormatPill: View {
         let color = text == nil ? Look.dim : Look.format(state.format)
         let level = Says.noFormat(state) == nil ? FormatWords.level(state) : nil
         return words(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"), color, level)
-            .font(.footnote.weight(.semibold).monospacedDigit())
+            .font((large ? Font.system(size: 38) : .footnote).weight(.semibold).monospacedDigit())
             // With large letters it is made smaller, and never cut: it is what this app is for.
             .minimumScaleFactor(0.4)
             .multilineTextAlignment(.center)
             // In three lines the very largest would leave nothing for the names.
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .padding(.horizontal, 12).padding(.vertical, 5)
+            .padding(.horizontal, large ? 22 : 12).padding(.vertical, large ? 9 : 5)
             // As round as it can be with one line, and no rounder with two, so that no letter stands in a corner.
-            .background(RoundedRectangle(cornerRadius: 21, style: .circular).fill(color.opacity(0.14)))
+            .background(RoundedRectangle(cornerRadius: large ? 32 : 21, style: .circular).fill(color.opacity(0.14)))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
     }
@@ -344,6 +346,8 @@ struct NoticeList: View {
     /// What of it is here: RateCue's words on the device, the rest, or all.
     enum Which { case device, rest, all }
     var which = Which.all
+    /// False where nothing is to be clicked, and the words stand under others.
+    var acts = true
     @Binding var questions: Questions
     let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
@@ -353,7 +357,7 @@ struct NoticeList: View {
     @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: acts ? .center : .leading, spacing: 8) {
             if which != .rest, let device, let words = device.notice {
                 DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
@@ -361,15 +365,16 @@ struct NoticeList: View {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
                         (Look.amiss + Text("\u{A0}") + Text(letters.holding(words)).foregroundColor(Look.warning))
-                            .font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .font(.footnote).fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(words)
-                        if Says.isAboutVolume(name) {
+                        if acts, Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
                     }
                 }
             }
         }
+        .multilineTextAlignment(acts ? .center : .leading)
         .onAppear { device = controller.deviceShown }
         .onChange(of: controller.deviceShown) { shown in withAnimation(.easeInOut(duration: 0.3)) { device = shown } }
     }
@@ -415,7 +420,7 @@ private struct DeviceNotice: View {
     private var said: Text { Text(letters.holding(words)).foregroundColor(word == .differs ? Look.warning : Look.text) }
 
     #if os(tvOS)
-    private var notice: some View { (word.sign + Text("\u{A0}") + said).multilineTextAlignment(.center) }
+    private var notice: some View { word.sign + Text("\u{A0}") + said }
     #else
     private var notice: some View {
         HStack(spacing: 10) {
