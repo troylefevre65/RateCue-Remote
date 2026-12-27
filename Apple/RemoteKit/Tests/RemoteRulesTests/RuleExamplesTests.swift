@@ -117,7 +117,7 @@ import Testing
     private var saysOfTheMac: [String: Rule] {
         [
             "link": { words(Says.link(try link($0), helper: $0.text("helper"))) },
-            "noTrack": { words(Says.noTrack(try state($0))) },
+            "noTrack": { words(Says.noTrack(try state($0), sinceClosed: $0.whole("sinceClosed"))) },
             "position": { words(Says.position($0.number("at"), of: $0.number("duration")).nonEmpty) },
             "noFormat": { words(Says.noFormat(try state($0))) },
             "idleFormat": { words(Says.idleFormat(try state($0))) },
@@ -192,6 +192,7 @@ import Testing
             "emptyPlaylist": Says.emptyPlaylist, "helpersAccount": Says.helpersAccount, "homeEmpty": Says.homeEmpty,
             "homeNotAll": Says.homeNotAll, "homeNotPlayed": Says.homeNotPlayed, "homeOlderHelper": Says.homeOlderHelper,
             "listChanged": Says.listChanged, "moreUpNext": Says.moreUpNext, "musicDoesNotKnow": Says.musicDoesNotKnow,
+            "musicNotOpenedYet": Says.musicNotOpenedYet, "musicStarting": Says.musicStarting,
             "nextLost": Says.nextLost, "nextNoAnswer": Says.nextNoAnswer, "nextOlderHelper": Says.nextOlderHelper,
             "nextTaken": Says.nextTaken, "nothingButThis": Says.nothingButThis, "nothingUpNext": Says.nothingUpNext,
             "notStreamed": Says.notStreamed, "noAlbum": Says.noAlbum, "noAlbumsBy": Says.noAlbumsBy,

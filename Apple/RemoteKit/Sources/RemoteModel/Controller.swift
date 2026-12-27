@@ -135,6 +135,8 @@ public final class Controller: ObservableObject, SessionListener {
     lazy var passcodes = PasscodeWatch(clock: clock, send: { [weak self] in self?.askForPasscode($0) }, changed: { [weak self] in self?.tell() }) {
         [weak self] in self?.queue.mended()
     }
+    /// Music from a tap on Open Music until it is there.
+    private lazy var opens = OpenWatch(clock: clock, late: { [weak self] in self?.say(Says.musicNotOpenedYet) }) { [weak self] in self?.tell() }
     let chosen = ChosenCovers()
 
     // MARK: What the pictures need
@@ -299,6 +301,7 @@ public final class Controller: ObservableObject, SessionListener {
         releases = nil
         releasesSaid = nil
         releasesUnknown = false
+        opens.forget()
         putAwayTheLibrary()
     }
 
@@ -430,13 +433,49 @@ public final class Controller: ObservableObject, SessionListener {
         saidDone = done
         unsaying?.cancel()
         unsaying = clock.after(Self.saidFor) { [weak self] in
-            self?.said = nil
+            self?.unsay()
             self?.tell()
         }
         tell()
     }
 
+    private func unsay() {
+        said = nil
+        unsaying?.cancel()
+        unsaying = nil
+    }
+
     static let saidFor = 7_000
+
+    // MARK: Opening Music
+
+    /// Why there is no track to show, in words. Nil where there is one, and where there is no connection.
+    public var noTrack: String? { state.flatMap { Says.noTrack($0, sinceClosed: sinceClosed) } }
+    /// What plays, as it is read out.
+    public var playingSaid: String? { state.map { Says.playing($0, sinceClosed: sinceClosed) } }
+    /// How long ago a state last had Music closed, in milliseconds. Nil once Music has answered after that.
+    public var sinceClosed: Int? { opens.sinceClosed }
+
+    /// True while Music is closed at the Mac and the helper opens it when it is asked to. A helper built before that says nothing of
+    /// it, and there is no button.
+    public var canOpenMusic: Bool { state.map { !$0.music.running && $0.music.canOpen } ?? false }
+    /// True from a tap on Open Music until Music is open, or until it is known that nothing came of it.
+    public var musicOpening: Bool { opens.opening }
+
+    /// Has the helper open Music on the Mac. Nothing is played by it, and no choice that was refused is sent again. That Music is open
+    /// is for the state to say. What the helper refuses is said in its own words.
+    public func openMusic() {
+        guard canOpenMusic, !opens.opening else { return }
+        // That a song could not be played, or that Music had not opened yet, has been read and is no longer how it stands.
+        putAway()
+        unsay()
+        opens.asked()
+        ask(.openMusic) { [weak self] taken in
+            self?.opens.answered(taken: taken)
+            self?.tell()
+        }
+        tell()
+    }
 
     // MARK: The star
 
@@ -592,6 +631,9 @@ public final class Controller: ObservableObject, SessionListener {
 
     private func show(_ state: RemoteState?) {
         self.state = state
+        opens.state(state)
+        // It came after all, and what was said of it would stand beside its track.
+        if said == Says.musicNotOpenedYet, state?.music.running == true { unsay() }
         // The state that was waited for after a star, or one that ends the wait otherwise.
         if starWatch.state(state?.track?.artwork, favorite: state?.track?.favorite) {
             starWaiting?.cancel()

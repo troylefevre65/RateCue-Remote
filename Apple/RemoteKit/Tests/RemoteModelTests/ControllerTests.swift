@@ -196,7 +196,7 @@ final class HandDevice {
         remote.tell(.unanswered)
         remote.pass(StateWatch.waits)
         #expect(controller.state?.track == nil)
-        #expect(controller.state.flatMap(Says.noTrack) == "Music is not answering the helper.")
+        #expect(controller.noTrack == "Music is not answering the helper.")
         remote.tell(.second)
         #expect(controller.state?.track?.title == "Second Song")
     }

@@ -102,17 +102,22 @@ struct LineStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.45 : 1) }
 }
 
-/// A plain button in the look of the app: filled for the one that leads on, quiet for the others.
+/// A plain button in the look of the app: filled for the one that leads on, quiet for the others. While what it does is `underWay` it
+/// takes no other tap, and it is as readable as ever, for its words then say what is being done.
 struct RemoteButton: ButtonStyle {
     var main = false
     var grave = false
+    var underWay = false
 
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, main: main, grave: grave) }
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, main: main && !underWay, grave: grave, underWay: underWay)
+    }
 
     private struct Face: View {
         let configuration: Configuration
         let main: Bool
         let grave: Bool
+        let underWay: Bool
         @Environment(\.isEnabled) private var enabled
         @Environment(\.dynamicTypeSize) private var letters
         #if os(tvOS)
@@ -124,13 +129,13 @@ struct RemoteButton: ButtonStyle {
         var body: some View {
             Group { if letters.isAccessibilitySize { configuration.label.labelStyle(Beside()) } else { configuration.label } }
                 .font(.headline)
-                .foregroundColor(focused ? Look.background : main ? Look.onAccent : grave ? Look.warning : Look.accent)
+                .foregroundColor(focused ? Look.background : underWay ? Look.dim : main ? Look.onAccent : grave ? Look.warning : Look.accent)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 20).padding(.vertical, 6)
                 .frame(minHeight: Measure.touch)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.quiet))
-                .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
+                .opacity(underWay ? 1 : !enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
                 .scaleEffect(focused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
@@ -267,7 +272,9 @@ private struct WhatCame: ViewModifier {
             .onChange(of: controller.progress.map { "\($0.title): \($0.words)" }) { Aloud.settle($0, of: .choice) }
             .saysAloud(controller.finding.said)
             .onChange(of: controller.finding.query) { if $0 != nil { Aloud.say(controller.foundSaid) } }
-            .onChange(of: controller.state.map(Says.playing)) { _ in Aloud.say(news.plays(controller.state, chosen: controller.progress?.title)) }
+            .onChange(of: controller.playingSaid) { _ in
+                Aloud.say(news.plays(controller.state, sinceClosed: controller.sinceClosed, chosen: controller.progress?.title))
+            }
             .onChange(of: controller.linkSaid) { Aloud.settle(news.link(controller.link, $0), of: .link) }
     }
 }

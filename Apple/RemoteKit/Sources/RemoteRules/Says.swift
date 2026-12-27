@@ -26,8 +26,8 @@ public enum Says {
     }
 
     /// What plays, as it is read out: the track's names, or why there is no track.
-    public static func playing(_ state: RemoteState) -> String {
-        if let why = noTrack(state) { return why }
+    public static func playing(_ state: RemoteState, sinceClosed: Int? = nil) -> String {
+        if let why = noTrack(state, sinceClosed: sinceClosed) { return why }
         return state.track.map { [named($0), under($0)].filter { !$0.isEmpty }.joined(separator: ", ") } ?? ""
     }
 
@@ -39,17 +39,26 @@ public enum Says {
         return FormatWords.timeSaid(at) + (whole.map { " of \($0)" } ?? "")
     }
 
-    /// Why there is no track to show, when there is none. Nil when there is a track.
-    public static func noTrack(_ state: RemoteState) -> String? {
+    /// Why there is no track to show, when there is none. Nil when there is a track. `sinceClosed` is how long ago a state last had
+    /// Music closed, in milliseconds, and nil once Music has answered after that. A Music that does not answer yet is starting, and
+    /// nothing is wrong with it.
+    public static func noTrack(_ state: RemoteState, sinceClosed: Int? = nil) -> String? {
         if !state.music.running { return "Music is not open on the Mac." }
         if !state.music.allowed {
             return "macOS has not let the helper control Music. On the Mac, allow it in System Settings, under Privacy & Security, Automation."
         }
         if state.track != nil { return nil }
-        if state.says(Notices.musicNotAnswering) { return "Music is not answering the helper." }
+        if state.says(Notices.musicNotAnswering) {
+            return OpenWatch.isStarting(sinceClosed) ? musicStarting : "Music is not answering the helper."
+        }
         if state.says(Notices.musicNotResponding) { return "Music is paused with nothing loaded." }
         return "Nothing is playing."
     }
+
+    /// Said of a Music that is open and does not answer yet, whoever opened it. It promises no time.
+    public static let musicStarting = "Music is starting on the Mac. That can take a minute or more."
+    /// Said where macOS was asked to open Music, and no state has it open by `OpenWatch.waits`.
+    public static let musicNotOpenedYet = "Music has not opened on the Mac yet."
 
     /// Why the place of the format is empty, when RateCue's status gave none. Nil when it gave one.
     public static func noFormat(_ state: RemoteState) -> String? {

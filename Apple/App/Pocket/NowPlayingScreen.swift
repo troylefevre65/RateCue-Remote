@@ -29,9 +29,10 @@ struct NowPlayingScreen: View {
     /// When this last went from sight.
     @State private var left: Date?
     @State private var id = UUID()
-    /// How high what is said of the track is, and how high the controls under it are.
+    /// How high what is said of the track is, how high the controls under it are, and how high what is said in the picture's place.
     @State private var saidNeeds: CGFloat = 0
     @State private var controlsNeed: CGFloat = 0
+    @State private var insteadNeeds: CGFloat = 0
 
     /// How long after this went from sight Up Next is still open when it is come back to. From the library it is come back to
     /// as it was left. A phone taken up again after a while shows the picture.
@@ -50,6 +51,8 @@ struct NowPlayingScreen: View {
     private var onShow: Bool { seen && phase != .background }
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
+    /// True where there are words in the picture's place, and a button at times.
+    private var instead: Bool { controller.noTrack != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -97,7 +100,7 @@ struct NowPlayingScreen: View {
             if sideways {
                 let side = min(room.size.height, room.size.width * 0.5)
                 HStack(spacing: 24) {
-                    pane.frame(width: side)
+                    Group { if instead, insteadNeeds > room.size.height { Movable { pane } } else { pane } }.frame(width: side)
                     // As high as the picture where that is enough. So the controls stay where they are when there is more to say.
                     VStack(spacing: 0) {
                         if saidNeeds + controlsNeed > room.size.height {
@@ -125,11 +128,12 @@ struct NowPlayingScreen: View {
         let fit = height < 620 ? Fit.low : .ample
         let picture = pane.padding(.horizontal, listed ? 0 : 24)
         let said = said(fit).padding(.horizontal, 24)
+        let least = instead ? max(Self.least, insteadNeeds) : Self.least
         return VStack(spacing: fit.gap) {
-            if saidNeeds + controlsNeed + Self.least + 32 > height {
+            if saidNeeds + controlsNeed + least + 32 > height {
                 Movable {
                     VStack(spacing: 10) {
-                        picture.frame(height: listed ? max(Self.least, height * 0.5) : Self.least)
+                        picture.frame(height: listed ? max(least, height * 0.5) : least)
                         said
                     }
                 }
@@ -148,8 +152,10 @@ struct NowPlayingScreen: View {
     @ViewBuilder private var pane: some View {
         if listed {
             UpNextView().transition(.opacity)
-        } else if let why = controller.state.flatMap(Says.noTrack) {
-            Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
+        } else if instead {
+            NoTrack()
+                .tellsItsHeight()
+                .onPreferenceChange(High.self) { insteadNeeds = $0 }
                 .frame(maxWidth: 420, maxHeight: .infinity).frame(maxWidth: .infinity)
         } else {
             TrackPicture()

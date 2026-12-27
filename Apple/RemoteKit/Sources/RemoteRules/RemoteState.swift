@@ -56,14 +56,21 @@ public struct RemoteState: Equatable, Sendable {
         /// Music's own repeat. At `one` a track that ends begins again, whatever was chosen. Nil when
         /// Music was not read, and from a helper whose state does not say it. Nil is not off.
         public var repeats: MusicRepeat?
+        /// True from a helper that opens Music when it is asked to, where Music is closed. One built before that does not say it,
+        /// and a remote then offers nothing of the kind.
+        public var canOpen: Bool
 
-        public init(running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, shuffle: Bool? = nil, repeats: MusicRepeat? = nil) {
+        public init(
+            running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, shuffle: Bool? = nil, repeats: MusicRepeat? = nil,
+            canOpen: Bool = false
+        ) {
             self.running = running
             self.allowed = allowed
             self.player = player
             self.volume = volume
             self.shuffle = shuffle
             self.repeats = repeats
+            self.canOpen = canOpen
         }
     }
 
@@ -200,7 +207,8 @@ extension RemoteState {
                 player: music.text("player").flatMap(Player.init(rawValue:)) ?? .other,
                 volume: music.whole("volume"),
                 shuffle: music.flag("shuffle"),
-                repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:))
+                repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:)),
+                canOpen: music.flag("canOpen") ?? false
             ),
             track: fields.part("track").map(Track.init),
             format: fields.part("format").map(Format.init) ?? .none,

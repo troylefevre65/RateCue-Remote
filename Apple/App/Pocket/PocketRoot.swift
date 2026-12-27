@@ -228,41 +228,52 @@ struct PlayBar: View {
     let toPlaying: () -> Void
     @EnvironmentObject private var controller: Controller
     @Environment(\.displayScale) private var scale
+    @Environment(\.dynamicTypeSize) private var letters
+    @Environment(\.verticalSizeClass) private var height
+
+    /// True where the button that opens Music is under the words. Beside it very large ones would have room for one or two to a line.
+    /// A phone held on its side has that room, and none to spare under them.
+    private var opensUnder: Bool { letters.isAccessibilitySize && height != .compact }
 
     var body: some View {
         let progress = controller.progress
         let track = controller.state?.track
         // Beside Now Playing it is there while there is something to say of a choice, and no longer.
         if controller.hasHelper, !beside || progress != nil {
-            HStack(spacing: 12) {
-                Button {
-                    controller.putAway()
-                    if !beside { toPlaying() }
-                } label: {
-                    HStack(spacing: 12) {
-                        if !beside, track != nil { picture }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(title).font(.subheadline.weight(.semibold)).foregroundColor(Look.text).lineLimit(1)
-                            let said = words
-                            if !said.text.isEmpty {
-                                Text(said.text).font(.footnote).foregroundColor(said.color).lineLimit(said.lines).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    Button {
+                        controller.putAway()
+                        if !beside { toPlaying() }
+                    } label: {
+                        HStack(spacing: 12) {
+                            if !beside, track != nil { picture }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(title).font(.subheadline.weight(.semibold)).foregroundColor(Look.text).lineLimit(1)
+                                let said = words
+                                if !said.text.isEmpty {
+                                    Text(said.text).font(.footnote).foregroundColor(said.color).lineLimit(said.lines)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .lineStyle()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(Spoken.parts(title, words.text))
+                    .accessibilityHint(beside ? "" : "Goes to Now Playing.")
+                    if !opensUnder { openMusic }
+                    if progress == nil, track != nil, controller.canAct {
+                        let playing = controller.isPlaying
+                        mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
+                        mark("forward.fill", "Next track") { controller.transport(.next) }
+                    }
                 }
-                .lineStyle()
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(Spoken.parts(title, words.text))
-                .accessibilityHint(beside ? "" : "Goes to Now Playing.")
-                if progress == nil, track != nil, controller.canAct {
-                    let playing = controller.isPlaying
-                    mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
-                    mark("forward.fill", "Next track") { controller.transport(.next) }
-                }
+                if opensUnder { openMusic }
             }
             .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6)
             .frame(minHeight: 56)
@@ -273,13 +284,19 @@ struct PlayBar: View {
         }
     }
 
+    /// It is here also while the bar says that a song was refused because Music is not open. Where Now Playing is beside the library,
+    /// that has it.
+    @ViewBuilder private var openMusic: some View {
+        if !beside, controller.progress?.underWay != true { OpenMusic(asked: "Opening…") { BarButton(underWay: $0) } }
+    }
+
     private var title: String {
         if let progress = controller.progress { return progress.title }
         guard let track = controller.state?.track else { return "Now Playing" }
         return track.title.isEmpty ? Says.noTitle : track.title
     }
 
-    /// What plays is named on one line. What is becoming of a choice, and what was refused, has the lines it needs.
+    /// What plays is named on one line. What is becoming of a choice, what was refused, and why nothing plays have the lines they need.
     private var words: (text: String, color: Color, lines: Int) {
         if let progress = controller.progress {
             return (progress.words, progress.failed ? Look.warning : progress.underWay ? Look.accent : Look.dim, 4)
@@ -287,7 +304,21 @@ struct PlayBar: View {
         // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
         if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, 4) }
         guard let state = controller.state else { return (controller.linkSaid, Look.warning, 2) }
-        return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? Says.noTrack(state) ?? "", Look.dim, 1)
+        if let why = controller.noTrack { return (why, Look.dim, 4) }
+        return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? "", Look.dim, 1)
+    }
+
+    /// A button with words that stands in the bar, as `RemoteButton` elsewhere.
+    private struct BarButton: ButtonStyle {
+        let underWay: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .font(.footnote.weight(.semibold)).foregroundColor(underWay ? Look.dim : Look.onAccent).lineLimit(1).fixedSize()
+                .padding(.horizontal, 14).frame(minHeight: 32).background(Capsule().fill(underWay ? Look.quiet : Look.accent))
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
     }
 
     private var picture: some View {

@@ -40,6 +40,43 @@ struct TrackPicture: View {
     private func tell(_ side: CGFloat) { if controller.state?.track != nil { controller.pictureHasRoom(Int(side * scale)) } }
 }
 
+/// Why there is no track, in its picture's place, and the button that opens Music where Music is closed.
+struct NoTrack: View {
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        VStack(spacing: Measure.margin) {
+            Text(controller.noTrack ?? "").font(.title3).foregroundColor(Look.dim)
+            OpenMusic { RemoteButton(main: true, underWay: $0) }.frame(maxWidth: Measure.touch * 6)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Has the helper open Music. It is there while Music is closed at the Mac and the helper opens it when it is asked. Nothing else in
+/// the app opens Music, and nothing is played by it. From the tap until Music is there it reads `asked`, and `style` has how it looks
+/// then and before.
+struct OpenMusic<Style: ButtonStyle>: View {
+    var asked = "Opening Music…"
+    let style: (_ opening: Bool) -> Style
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        if controller.canOpenMusic {
+            let opening = controller.musicOpening
+            Button(opening ? asked : "Open Music") {
+                guard !opening else { return }
+                controller.openMusic()
+                // The words under the finger are others now, which is not said by itself.
+                Aloud.say(asked)
+            }
+            .buttonStyle(style(opening))
+            .notYet(opening, faint: false)
+        }
+    }
+}
+
 /// The ground takes a color from the picture: its average, made deep in the dark look and pale in the light one, so far
 /// that the dim words keep their contrast on it. It has given way to the look's own ground two thirds of the way down.
 struct Ground: View {
@@ -192,10 +229,11 @@ extension View {
         return disabled(off).opacity(closed || waits ? 0.35 : 1)
     }
 
-    /// The same for a button in the app's own style, which is fainter by itself while it is off.
-    @ViewBuilder func notYet(_ waits: Bool) -> some View {
+    /// The same for a button in the app's own style, which is fainter by itself while it is off. One that says what is being done is
+    /// not to be `faint`.
+    @ViewBuilder func notYet(_ waits: Bool, faint: Bool = true) -> some View {
         #if os(tvOS)
-        opacity(waits ? 0.45 : 1)
+        opacity(waits && faint ? 0.45 : 1)
         #else
         disabled(waits)
         #endif

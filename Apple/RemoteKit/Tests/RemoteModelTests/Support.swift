@@ -172,23 +172,25 @@ struct Playing {
     var shuffle = false
     var repeats = "off"
     var notices: [String] = []
+    /// Nil from a helper built before it opened Music.
+    var canOpen: Bool?
 
     static let nothing = Playing(title: nil, player: "stopped")
     /// Music is not open at the Mac.
     static let closed = Playing(title: nil, player: "stopped", running: false)
+    /// The same, and the helper opens it when it is asked.
+    static let closedAndCanOpen = Playing(title: nil, player: "stopped", running: false, canOpen: true)
     /// Music did not answer the helper's last look, so the state has nothing of it.
     static let unanswered = Playing(title: nil, player: "stopped", notices: [Notices.musicNotAnswering])
     static let second = Playing(title: "Second Song", picture: "track-2")
     static let ofAnotherAlbum = Playing(title: "A Far Song", album: "Another Made-up Album", picture: "track-9")
 
     var fields: JSONObject {
-        var state: JSONObject = [
-            "music": [
-                "running": .flag(running), "allowed": true, "player": .text(player),
-                "volume": 100, "shuffle": .flag(shuffle), "repeat": .text(repeats)
-            ],
-            "format": ["available": false], "notices": .list(notices.map(JSON.text))
+        var music: JSONObject = [
+            "running": .flag(running), "allowed": true, "player": .text(player), "volume": 100, "shuffle": .flag(shuffle), "repeat": .text(repeats)
         ]
+        music["canOpen"] = canOpen.map(JSON.flag)
+        var state: JSONObject = ["music": .object(music), "format": ["available": false], "notices": .list(notices.map(JSON.text))]
         if let title {
             var track: JSONObject = ["title": .text(title), "artist": .text(artist), "album": .text(album), "from": "catalog"]
             track["artwork"] = picture.map(JSON.text)

@@ -14,8 +14,8 @@ public struct News: Equatable, Sendable {
 
     /// The names of a track that has begun, or why there is none any more. `chosen` is what the listener chose last: what becomes of
     /// that is said with its name, and the track is not named once more.
-    public mutating func plays(_ state: RemoteState?, chosen: String? = nil) -> String? {
-        let now = state.map(Says.playing)
+    public mutating func plays(_ state: RemoteState?, sinceClosed: Int? = nil, chosen: String? = nil) -> String? {
+        let now = state.map { Says.playing($0, sinceClosed: sinceClosed) }
         defer { played = now }
         guard let played, let now, now != played else { return nil }
         return chosen != nil && chosen == state?.track.map(Says.named) ? nil : now

@@ -188,6 +188,12 @@ import Testing
         #expect(Says.noTrack(state(allowed: false, track: false))?.hasPrefix("macOS has not let the helper control Music.") == true)
         #expect(Says.noTrack(state(player: .stopped, track: false)) == "Nothing is playing.")
         #expect(Says.noTrack(state(track: false, notices: [Notices.musicNotAnswering])) == "Music is not answering the helper.")
+        // Soon after it was closed it is starting. Of any other state, that says nothing.
+        #expect(Says.noTrack(state(track: false, notices: [Notices.musicNotAnswering]), sinceClosed: 179_999) == Says.musicStarting)
+        #expect(Says.noTrack(state(track: false, notices: [Notices.musicNotAnswering]), sinceClosed: 180_000) == "Music is not answering the helper.")
+        #expect(Says.noTrack(state(player: .stopped, track: false), sinceClosed: 0) == "Nothing is playing.")
+        #expect(Says.noTrack(state(running: false, track: false), sinceClosed: 0) == "Music is not open on the Mac.")
+        #expect(Says.noTrack(state(), sinceClosed: 0) == nil)
         #expect(Says.noTrack(state(player: .paused, track: false, notices: [Notices.musicNotResponding])) == "Music is paused with nothing loaded.")
 
         #expect(Says.noFormat(state()) == nil)

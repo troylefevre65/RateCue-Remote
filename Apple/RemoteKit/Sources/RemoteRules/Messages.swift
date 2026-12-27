@@ -23,6 +23,11 @@ public enum Request: Equatable, Sendable {
     case pair(Proof, name: String)
 
     case state
+
+    /// Has the helper open Music on the Mac, where it is closed. Nothing is played, and the helper opens Music for this alone.
+    /// The answer says that macOS was asked. That Music is open is for the state to say.
+    case openMusic
+
     case transport(TransportAction)
     case seek(Double)
     case search(String, SearchScope, SearchKind, limit: Int? = nil)
@@ -102,6 +107,7 @@ public enum Request: Equatable, Sendable {
         case let .pair(.secret(secret), name): ["type": .text("pair"), "secret": .text(secret), "name": .text(Self.shortened(name))]
         case let .pair(.code(digits), name): ["type": .text("pair"), "code": .text(digits), "name": .text(Self.shortened(name))]
         case .state: ["type": .text("state")]
+        case .openMusic: ["type": .text("openMusic")]
         case let .transport(action): ["type": .text("transport"), "action": .text(action.rawValue)]
         case let .seek(position): ["type": .text("transport"), "action": .text("seek"), "position": .number(position)]
         case let .search(text, scope, kind, limit):
@@ -190,6 +196,8 @@ public enum Errors {
     public static let unsupportedProtocol = "unsupportedProtocol"
     public static let badRequest = "badRequest"
     public static let musicNotRunning = "musicNotRunning"
+    /// For `openMusic`: macOS did not open Music, and the words say why.
+    public static let musicNotOpened = "musicNotOpened"
     public static let musicRefused = "musicRefused"
     public static let musicTimeout = "musicTimeout"
     public static let musicVolumeZero = "musicVolumeZero"

@@ -95,7 +95,7 @@ struct TelevisionPlaying: View {
     @FocusState private var focus: Place?
 
     /// Where the focus is, as far as it is sent on from there or held.
-    private enum Place: Hashable { case way, play, upNext, mark(String) }
+    private enum Place: Hashable { case way, open, play, upNext, mark(String) }
 
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
@@ -115,6 +115,8 @@ struct TelevisionPlaying: View {
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
         // the track's start, and a second click would take it.
         .onChange(of: controller.passcodeUnderWay) { if $0, listed { focus = .upNext } }
+        // So does the button that opens Music, once Music is open.
+        .onChange(of: controller.canOpenMusic) { if !$0, focus == .open { focus = .play } }
     }
 
     private var content: some View {
@@ -124,8 +126,8 @@ struct TelevisionPlaying: View {
                 Group {
                     if listed {
                         UpNextView()
-                    } else if let why = controller.state.flatMap(Says.noTrack) {
-                        Text(why).font(.title3).foregroundColor(Look.dim).multilineTextAlignment(.center)
+                    } else if controller.noTrack != nil {
+                        NoTrack().focused($focus, equals: .open)
                     } else {
                         TrackPicture()
                     }

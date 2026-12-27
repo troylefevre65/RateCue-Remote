@@ -224,6 +224,18 @@ import Testing
         for more in ["", #","repeat":"sometimes""#, #","repeat":true"#] { #expect(try read(more) == nil, "\(more)") }
     }
 
+    /// A remote offers to open Music only where the helper says that it does.
+    @Test func thatTheHelperOpensMusicIsReadAndHowItIsAsked() throws {
+        func read(_ more: String) throws -> Bool {
+            let text = #"{"type":"state","music":{"running":false,"allowed":true,"player":"stopped"\#(more)}}"#
+            guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
+            return state.music.canOpen
+        }
+        #expect(try read(#","canOpen":true"#))
+        for more in ["", #","canOpen":false"#, #","canOpen":"yes""#, #","canOpen":1"#] { #expect(try !read(more), "\(more)") }
+        #expect(JSON(parsing: Request.openMusic.text(id: 44)) == .object(["id": 44, "type": "openMusic"]))
+    }
+
     @Test func aMessageOfALaterVersionIsReadAsFarAsItIsUnderstood() throws {
         func state(_ text: String) throws -> RemoteState {
             guard case let .state(state) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
