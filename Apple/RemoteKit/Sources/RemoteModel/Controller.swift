@@ -11,6 +11,7 @@ public struct Surroundings {
     /// Makes a connection that asks where to go each time it is opened.
     public var line: (@escaping () -> Endpoint?) -> any Line
     public var finder: any HelperFinding
+    public var network: NetworkWatch
     public var store: any PairingStore
     /// Where the pictures and the playlists last seen are kept. The system may empty it.
     public var caches: URL
@@ -22,12 +23,13 @@ public struct Surroundings {
     public var today: () -> Int
 
     public init(
-        clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, store: any PairingStore, caches: URL,
-        app: String, screen: Int, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
+        clock: any RunningClock, line: @escaping (@escaping () -> Endpoint?) -> any Line, finder: any HelperFinding, network: NetworkWatch = NetworkWatch(),
+        store: any PairingStore, caches: URL, app: String, screen: Int, today: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1_000) }
     ) {
         self.clock = clock
         self.line = line
         self.finder = finder
+        self.network = network
         self.store = store
         self.caches = caches
         self.app = app
@@ -38,10 +40,11 @@ public struct Surroundings {
     /// The device itself.
     public static func device(app: String, screen: Int) -> Surroundings {
         let clock = MainClock()
+        let network = NetworkWatch()
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("RateCueRemote")
         return Surroundings(
-            clock: clock, line: { HelperLine(clock: clock, endpoint: $0) }, finder: Finder(clock: clock), store: Vault(), caches: caches, app: app,
-            screen: screen
+            clock: clock, line: { HelperLine(clock: clock, away: { network.away }, endpoint: $0) }, finder: Finder(clock: clock), network: network,
+            store: Vault(), caches: caches, app: app, screen: screen
         )
     }
 }
@@ -62,7 +65,6 @@ public final class Controller: ObservableObject, SessionListener {
     let clock: any RunningClock
     let surroundings: Surroundings
     let keeper: Keeper
-    private let network = NetworkWatch()
 
     /// The helper this remote is paired with. Nil when it is paired with none.
     public private(set) var pairing: Pairing?
@@ -244,7 +246,7 @@ public final class Controller: ObservableObject, SessionListener {
             tell()
         }
         surroundings.finder.start()
-        network.start { [weak self] in self?.session.tryNow() }
+        surroundings.network.start { [weak self] in self?.session.tryNow() }
         if let pairing { session.start(token: pairing.token) }
     }
 
@@ -254,7 +256,7 @@ public final class Controller: ObservableObject, SessionListener {
         running = false
         session.stop()
         surroundings.finder.stop()
-        network.stop()
+        surroundings.network.stop()
     }
 
     /// Now Playing has come to lie over the library, where one of the two is seen at a time, or has gone from over

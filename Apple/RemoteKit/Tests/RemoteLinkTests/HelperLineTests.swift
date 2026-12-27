@@ -115,6 +115,23 @@ import Testing
         #expect(Date().timeIntervalSince(began) < 3)
     }
 
+    @Test func aDeviceThatIsNotOnWifiIsToldSo() async throws {
+        let helper = try MiniHelper(.one)
+        let port = helper.port
+        helper.stop()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        var away = true
+        let line = HelperLine(clock: MainClock(), away: { away }) { Endpoint(host: "127.0.0.1", port: port, certificate: TestIdentity.one.fingerprint) }
+        // It is asked at every try: the Wi-Fi may have come back, and the Mac be off.
+        for words in [HelperLine.notOnWifi, HelperLine.cannotBeReached] {
+            let heard = Heard()
+            line.open { heard.events.append($0) }
+            #expect(await comes { heard.isClosed })
+            #expect(heard.events == [.closed(words)])
+            away = false
+        }
+    }
+
     @Test func anAddressThatIsNotOfTheHomeNetworkIsNotTried() async throws {
         for host in ["8.8.8.8", "example.org", "", "2001:db8::1"] {
             let line = line(to: 47_826, TestIdentity.one.fingerprint, host: host)

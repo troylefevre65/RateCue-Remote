@@ -48,6 +48,8 @@ public protocol CertificateShowing: AnyObject {
 /// where it is now. Everything here is on the main queue.
 public final class HelperLine: Line, CertificateShowing {
     private let endpoint: () -> Endpoint?
+    /// True where the device is on no network that the helper could be on.
+    private let away: () -> Bool
     private let clock: any RunningClock
     private var connection: NWConnection?
     private var heard: ((LineEvent) -> Void)?
@@ -63,8 +65,9 @@ public final class HelperLine: Line, CertificateShowing {
         var isAnother = false
     }
 
-    public init(clock: any RunningClock, endpoint: @escaping () -> Endpoint?) {
+    public init(clock: any RunningClock, away: @escaping () -> Bool = { false }, endpoint: @escaping () -> Endpoint?) {
         self.clock = clock
+        self.away = away
         self.endpoint = endpoint
     }
 
@@ -201,7 +204,7 @@ public final class HelperLine: Line, CertificateShowing {
     private func ping() {
         pinging = clock.after(Self.pingEvery) { [weak self] in
             guard let self, let connection else { return }
-            guard !pongIsDue else { return end(Self.cannotBeReached) }
+            guard !pongIsDue else { return end(nobody) }
             pongIsDue = true
             let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
             metadata.setPongHandler(.main) { [weak self] error in if error == nil { self?.pongIsDue = false } }
@@ -218,6 +221,8 @@ public final class HelperLine: Line, CertificateShowing {
 
     public static let addressNotKnown = "The helper's address is not known."
     public static let cannotBeReached = "The helper cannot be reached."
+    /// Said in place of it where the device's own network is why, in the words of the app for Android.
+    public static let notOnWifi = "The helper cannot be reached: this device is not on Wi-Fi."
     public static let notThePairedHelper = "The Mac that answered is not the helper this remote is paired with."
     public static let notSecure = "No encrypted connection to the helper could be made."
     public static let refusedTheConnection = "The helper refused the connection."
@@ -235,7 +240,10 @@ public final class HelperLine: Line, CertificateShowing {
         case .tls?: Self.notSecure
         // The helper answers a handshake it does not take with a refusal, which comes as this.
         case .posix(.ECONNABORTED)?, .posix(.EPROTO)?: Self.refusedTheConnection
-        default: Self.cannotBeReached
+        default: nobody
         }
     }
+
+    /// Nobody answers.
+    private var nobody: String { away() ? Self.notOnWifi : Self.cannotBeReached }
 }

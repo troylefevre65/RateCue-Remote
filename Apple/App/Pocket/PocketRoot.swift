@@ -303,7 +303,7 @@ struct PlayBar: View {
         }
         // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
         if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, 4) }
-        guard let state = controller.state else { return (controller.linkSaid, Look.warning, 2) }
+        guard let state = controller.state else { return (controller.linkSaid, Look.warning, 4) }
         if let why = controller.noTrack { return (why, Look.dim, 4) }
         return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? "", Look.dim, 1)
     }
