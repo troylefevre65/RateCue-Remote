@@ -1507,7 +1507,7 @@ class LinkTests {
         val line = remote.search("so what").single()
         val second = putNextAndGoOn("so what", after = first)
         assertTrue(picture(second).contentEquals(before))
-        assertTrue(said.any { it == "A handset asked for the picture of \"So What\", and Music gave the one of \"Take Five\"." })
+        assertTrue(said.any { it == "A remote asked for the picture of \"So What\", and Music gave the one of \"Take Five\"." })
 
         // The cover its line named is its album's, and the track in the state has the line's words, by which the app finds that cover.
         val cover = assertNotNull(line.artwork)
@@ -1902,7 +1902,7 @@ class LinkTests {
         val helper = helper(clock = { System.currentTimeMillis() + ahead.get() })
         val remote = connected(helper)
         val playlists = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
-        fun asked() = said.filter { it.startsWith("A handset asked") }
+        fun asked() = said.filter { it.startsWith("A remote asked") }
         fun runOut() {
             // The length of the track that plays lands the clock as far into the next one.
             val length = assertNotNull(remote.state?.track?.duration)
@@ -1926,7 +1926,7 @@ class LinkTests {
         // A skip is asked for, and the log has it. So a log without such a line is one with nothing asked.
         assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
         remote.await("a skip should go to the fourth") { remote.state?.track?.title == mixed[3] }
-        assertEquals(listOf("A handset asked for next."), asked())
+        assertEquals(listOf("A remote asked for next."), asked())
 
         // A new position and the volume are in it too, and so is what was refused, with why.
         assertIs<Outcome.Done>(remote.ask(Request.Seek(30.0)))
@@ -1935,9 +1935,9 @@ class LinkTests {
         assertEquals(Errors.MUSIC_NOT_RUNNING, assertIs<Outcome.Refused>(remote.ask(Request.Transport(TransportAction.Next))).error.code)
         assertEquals(
             listOf(
-                "A handset asked for seek to 30.0 s.",
-                "A handset asked for Music's volume at 70, and was refused: volumeLocked.",
-                "A handset asked for next, and was refused: musicNotRunning.",
+                "A remote asked for seek to 30.0 s.",
+                "A remote asked for Music's volume at 70, and was refused: volumeLocked.",
+                "A remote asked for next, and was refused: musicNotRunning.",
             ),
             asked().drop(1),
         )
@@ -2004,7 +2004,7 @@ class LinkTests {
 
         // A star set at the Mac reaches the handset, and so does one taken off there.
         helper.change { mark(true) }
-        remote.await("a star set at the Mac should reach the handset") { star() == true }
+        remote.await("a star set at the Mac should reach the remote") { star() == true }
         helper.change { mark(false) }
         remote.await("and one taken off there") { star() == false }
 
@@ -2331,7 +2331,7 @@ class LinkTests {
         assertEquals(PlayStage.Playing, remote.play(playlists[1].item).last().stage)
         remote.await("the state should say that Music's shuffle is off") { shuffle() == false }
         helper.change { shuffle = true }
-        remote.await("a shuffle turned on at the Mac should reach the handset") { shuffle() == true }
+        remote.await("a shuffle turned on at the Mac should reach the remote") { shuffle() == true }
         assertEquals(PlayStage.Playing, remote.play(remote.search("pick up sticks").single().item).last().stage)
         remote.await("the track of the album should be playing") { remote.state?.track?.title == "Pick Up Sticks" }
         remote.await("and Music's shuffle should be off") { shuffle() == false }
@@ -2431,8 +2431,8 @@ class LinkTests {
         assertIs<Outcome.Done>(remote.ask(Request.OpenMusic))
         assertEquals(false, helper.change { musicRunning })
         assertIs<Outcome.Done>(remote.ask(Request.OpenMusic))
-        assertEquals(1, said.count { it == "A handset asked for Music to be opened. macOS was asked." })
-        assertEquals(1, said.count { it == "A handset asked for Music to be opened. It is being opened already." })
+        assertEquals(1, said.count { it == "A remote asked for Music to be opened. macOS was asked." })
+        assertEquals(1, said.count { it == "A remote asked for Music to be opened. It is being opened already." })
         // It runs before it answers, and the state says each.
         remote.await("Music should be open and not answering") { remote.state?.let { it.music.running && it.says(Notices.MUSIC_NOT_ANSWERING) } == true }
         remote.await("Music should answer") { remote.state?.let { it.music.running && !it.says(Notices.MUSIC_NOT_ANSWERING) } == true }
@@ -3024,7 +3024,7 @@ class LinkTests {
         assertEquals(HelperLine.NOT_THE_PAIRED_HELPER, (remote.link as Link.Looking).why)
         assertTrue(remote.links.none { it is Link.Connected })
         assertNull(remote.state)
-        assertEquals(0, helper.connected(), "The token was never sent: no handset said hello.")
+        assertEquals(0, helper.connected(), "The token was never sent: no remote said hello.")
     }
 
     @Test
@@ -3057,7 +3057,7 @@ class LinkTests {
         assertIs<PairingAttempt.Result.Paired>(paired.result)
         val shown = assertNotNull(paired.shown, "The connection says which certificate it took.")
         assertEquals(helper.fingerprint, shown)
-        assertEquals(pairing.check, shown.checkNumber, "The handset shows the number the Mac shows.")
+        assertEquals(pairing.check, shown.checkNumber, "The remote shows the number the Mac shows.")
     }
 
     @Test
