@@ -80,7 +80,7 @@ public struct RemoteState: Equatable, Sendable {
     public var standstill: Standstill?
 
     /// True when a listener would see no difference: nothing changed but the clock, and the position
-    /// is where the passing of time alone would have put it.
+    /// is about where the passing of time alone would have put it. `PlaceTold` has what about means.
     public func looksTheSame(as earlier: RemoteState) -> Bool {
         guard music == earlier.music, master == earlier.master, format == earlier.format, next == earlier.next, device == earlier.device,
               notices == earlier.notices, standstill == earlier.standstill else { return false }
@@ -92,11 +92,18 @@ public struct RemoteState: Equatable, Sendable {
             b.position = nil
             a.positionAt = b.positionAt
             guard a == b else { return false }
-            guard let position = now.position, let was = before.position else { return now.position == before.position }
-            let elapsed = music.player == .playing ? now.positionAt.timeIntervalSince(before.positionAt) : 0
-            return abs(position - (was + elapsed)) <= 1.5
+            guard let off = isAhead(of: earlier) else { return now.position == before.position }
+            return abs(off) <= PlaceTold.far
         default: return false
         }
+    }
+
+    /// How many seconds further on the track is than a remote has it that was told `earlier` and counts on from there. Less than 0
+    /// where it is behind that. Nil where one of the two has no position.
+    public func isAhead(of earlier: RemoteState) -> Double? {
+        guard let track, let before = earlier.track, let position = track.position, let was = before.position else { return nil }
+        let elapsed = music.player == .playing ? track.positionAt.timeIntervalSince(before.positionAt) : 0
+        return position - (was + elapsed)
     }
 
     public var json: [String: Any] {
