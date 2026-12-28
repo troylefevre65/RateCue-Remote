@@ -352,8 +352,12 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         pending.append((clock + linkTakes, { self.shown = album }))
     }
 
+    /// How long this Music takes over a stop, by the real clock.
+    public var holdsAStopFor = 0.0
+
     public func stop() throws {
         try note("stop")
+        if holdsAStopFor > 0 { Thread.sleep(forTimeInterval: holdsAStopFor) }
         guard !stuck else { return }
         state = .stopped
         current = nil
@@ -490,29 +494,76 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public var takesIntoTheLibraryIn = 3.0
     /// When set, what this Music says to a track it is asked to take into the library.
     public var refusesTheLibraryWith: Int?
-    /// When each track that was asked into the library is there, by its database identifier.
-    public private(set) var inTheLibraryFrom: [Int: Double] = [:]
+    /// When each track that was asked into the library is there, by the lasting identifier of the library's copy of
+    /// it. The track's database identifier would not do: a test has another track under the same number.
+    public private(set) var inTheLibraryFrom: [String: Double] = [:]
 
     public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
         try note("library \(databaseID)")
-        guard try nowPlaying().track?.databaseID == databaseID else { return .otherTrack }
+        guard let track = try nowPlaying().track, track.databaseID == databaseID else { return .otherTrack }
         if let refusesTheLibraryWith { return .refused(refusesTheLibraryWith) }
-        if inTheLibraryFrom[databaseID] == nil { inTheLibraryFrom[databaseID] = clock + takesIntoTheLibraryIn }
+        let asked = copy(of: track)
+        if inTheLibraryFrom[asked] == nil { inTheLibraryFrom[asked] = clock + takesIntoTheLibraryIn }
+        if isSilentAt == .intoTheLibrary { throw MusicError.timedOut }
         return .asked
     }
 
-    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
-        try note("add \(databaseID) to \(persistentID)")
+    /// What else this library has under the title, the artist and the album of whatever plays from outside it.
+    public var otherEditions: [LibraryTwin] = []
+    /// The library lists those before the track that was asked into it, or after it.
+    public var listsOtherEditionsFirst = true
+    /// When set, the error this Music gives to the question what its library has of a track.
+    public var libraryLookFailsWith: Int?
+    /// When set, the error this Music gives to the question whether a playlist has a track, once it has been told
+    /// to add this many.
+    public var playlistLookFailsWith: (number: Int, afterAdding: Int)?
+    /// What of an addition this Music leaves unanswered. It carries out what it is told all the same.
+    public enum Silence: CaseIterable, Sendable { case libraryLook, playlistLook, intoTheLibrary, add }
+    public var isSilentAt: Silence?
+    /// True for a Music that gives no error and adds nothing.
+    public var addsNothing = false
+    /// How long this Music takes to show in a playlist what it added.
+    public var showsWhatItAddedAfter = 0.0
+    private var added: [(playlist: String, track: String, at: Double)] = []
+
+    /// The library's copy of a track. One with no lasting identifier here is known by its title and its album.
+    private func copy(of track: TrackInfo) -> String {
+        track.persistentID.isEmpty ? String(format: "%016llX", UInt64(abs((track.title + "|" + track.album).hashValue % 0xFFFF_FFFF))) : track.persistentID
+    }
+
+    public func addable(trackWithDatabaseID databaseID: Int) throws -> AddableTrack {
         guard let track = try nowPlaying().track, track.databaseID == databaseID else { return .otherTrack }
-        guard let playlist = playlists.first(where: { $0.persistentID == persistentID }) else { return .noSuchPlaylist }
+        if isSilentAt == .libraryLook { throw MusicError.timedOut }
+        guard playsFromOutsideTheLibrary else { return .ofTheLibrary(persistentID: copy(of: track)) }
+        if let libraryLookFailsWith { return .unsure(libraryLookFailsWith) }
+        let isThere = (inTheLibraryFrom[copy(of: track)] ?? .infinity) <= clock
+        let its = isThere ? [LibraryTwin(persistentID: copy(of: track), duration: track.duration ?? 0)] : []
+        return .fromOutside(duration: track.duration ?? 0, twins: listsOtherEditionsFirst ? otherEditions + its : its + otherEditions)
+    }
+
+    public func look(intoPlaylist playlistID: String, forTrack persistentID: String?) throws -> PlaylistLook {
+        if isSilentAt == .playlistLook { throw MusicError.timedOut }
+        guard let playlist = playlists.first(where: { $0.persistentID == playlistID }) else { return .noSuchPlaylist }
         guard playlist.takesTracks else { return .takesNoTracks }
-        if playsFromOutsideTheLibrary, (inTheLibraryFrom[databaseID] ?? .infinity) > clock { return .notInLibrary }
-        // A track with no lasting identifier here is known by its title and its album.
-        let id = track.persistentID.isEmpty ? String(format: "%016llX", UInt64(abs((track.title + "|" + track.album).hashValue % 0xFFFF_FFFF))) : track.persistentID
-        if (playlistContents[persistentID] ?? []).contains(where: { $0.persistentID == id }) { return .alreadyThere }
+        guard let persistentID else { return .hasNot }
+        if let playlistLookFailsWith, added.count >= playlistLookFailsWith.afterAdding { return .unsure(playlistLookFailsWith.number) }
+        guard (playlistContents[playlistID] ?? []).contains(where: { $0.persistentID == persistentID }) else { return .hasNot }
+        return added.contains { $0.playlist == playlistID && $0.track == persistentID && clock < $0.at + showsWhatItAddedAfter } ? .hasNot : .has
+    }
+
+    public func addToPlaylist(_ playlistID: String, track persistentID: String?, whilePlaying databaseID: Int) throws -> PlaylistAddition {
+        try note("add \(persistentID ?? String(databaseID)) to \(playlistID)")
+        let track = try nowPlaying().track
+        if persistentID == nil, track?.databaseID != databaseID { return .otherTrack }
         if let refusesToAddWith { return .refused(refusesToAddWith) }
-        playlistContents[persistentID, default: []].append(LibraryEntry(persistentID: id, title: track.title, artist: track.artist, album: track.album))
-        return .added
+        guard let track, playlists.contains(where: { $0.persistentID == playlistID && $0.takesTracks }) else { return .refused(-1728) }
+        let id = persistentID ?? copy(of: track)
+        added.append((playlistID, id, clock))
+        if !addsNothing {
+            playlistContents[playlistID, default: []].append(LibraryEntry(persistentID: id, title: track.title, artist: track.artist, album: track.album))
+        }
+        if isSilentAt == .add { throw MusicError.timedOut }
+        return .taken
     }
 
     public func playNext(_ item: NextItem) throws {

@@ -145,18 +145,14 @@ enum HelperMain {
         let identity = try HelperIdentity.loadOrMake(log: { log($0) })
         let token = try HelperFile.newToken()
         let serverQueue = DispatchQueue(label: "org.ratecue.remote.server")
-        let kept = HandsetFile.load()
-        if let problem = kept.problem { log(problem) }
-        let server = RemoteServer(identity: identity, gatekeeper: Gatekeeper(localToken: token, handsets: kept.list), queue: serverQueue)
+        let server = RemoteServer(identity: identity, gatekeeper: Gatekeeper(localToken: token), queue: serverQueue)
         server.log = { log($0) }
+        server.goByTheHandsets()
         server.listenerFailed = { reason in
             // Nothing can reach a helper with no listener. It ends, and what started it starts it again.
             log("The listener failed (\(reason)). The helper is ending, to be started again.")
             HelperFile.remove()
             exit(1)
-        }
-        server.handsetsChanged = { list in
-            do { try HandsetFile.write(list) } catch { log("The list of remotes could not be kept: \(error)") }
         }
 
         // Music is talked to on the main thread only, which is where AppleScript must run.
@@ -220,10 +216,10 @@ enum HelperMain {
         try HelperFile(port: listening, token: token, certificate: identity.fingerprint).write()
         runtime.start()
         Self.runtime = runtime
-        let handsets = kept.list.handsets.count
+        let paired = serverQueue.sync { server.remotesPaired }.map { " \($0) remote\($0 == 1 ? "" : "s") paired." }
         log("ratecue-remote-helper \(RemoteServer.helperVersion)\(RemoteServer.helperCommit.map { " (\($0))" } ?? "") is listening on port \(listening), "
             + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
-            + " \(handsets) remote\(handsets == 1 ? "" : "s") paired.")
+            + (paired ?? " Which remotes are paired is not known."))
 
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)
@@ -293,7 +289,8 @@ enum HelperMain {
                 return
             }
             if state["open"] as? Bool != true {
-                print(json ? AtTheMac.closed : "The pairing closed with no remote paired.")
+                let problem = state["problem"] as? String
+                print(json ? AtTheMac.closed(problem: problem) : "The pairing closed with no remote paired.\(problem.map { " \($0)" } ?? "")")
                 client.close()
                 exit(2)
             }
@@ -328,7 +325,7 @@ enum HelperMain {
         if json {
             print(AtTheMac.status(
                 version: RemoteServer.helperVersion, build: RemoteServer.helperBuild, commit: RemoteServer.helperCommit,
-                running: running.map { ($0.processIdentifier, $0.port) }, handsets: HandsetFile.read().handsets.count
+                running: running.map { ($0.processIdentifier, $0.port) }, handsets: HandsetFile.look()?.handsets.count
             ))
             return
         }
@@ -343,7 +340,7 @@ enum HelperMain {
         )
         print("Its certificate's SHA-256: \(file.certificate)")
         print("Check number that an older app shows after a typed code: \(Fingerprint.checkNumber(forCertificate: file.certificate))")
-        print("Remotes paired: \(HandsetFile.read().handsets.count)")
+        print(HandsetFile.look().map { "Remotes paired: \($0.handsets.count)" } ?? AtTheMac.handsetsUnread)
     }
 
     /// How long `home --allow` waits for the person at the Mac to answer macOS, in seconds. The
@@ -797,24 +794,38 @@ enum HelperMain {
 
         // The remotes. Whether one on the network reaches the helper is not something this command
         // can look at: macOS does not say how the local network stands. A remote that is connected
-        // shows it, and so the count is given.
-        let list = (try? client.request(["type": "handsets"])["handsets"] as? [[String: Any]]) ?? []
-        let handsets = (paired: list.count, connected: list.filter { $0["connected"] as? Bool == true }.count)
-        say("")
-        if handsets.connected > 0 {
-            say("\(handsets.connected) of \(handsets.paired) paired remote\(handsets.paired == 1 ? "" : "s") is connected now: the network reaches the helper.")
-        } else if handsets.paired > 0 {
-            say("\(handsets.paired) remote\(handsets.paired == 1 ? " is" : "s are") paired, and none is connected now. Not looked at: whether a remote on the network reaches this helper. Open the remote, and run this again to see it connected.")
-        } else {
-            say("No remote is paired. Not looked at: whether a remote on the network reaches this helper, which the first pairing shows.")
+        // shows it, and so the count is given. While the helper cannot say which are paired it opens no pairing.
+        var handsets: (paired: Int, connected: Int)?
+        var handsetsProblem: String?
+        do {
+            let list = try client.request(["type": "handsets"])["handsets"] as? [[String: Any]] ?? []
+            let (paired, connected) = (list.count, list.filter { $0["connected"] as? Bool == true }.count)
+            handsets = (paired, connected)
+            say("")
+            if connected > 0 {
+                say("\(connected) of \(paired) paired remote\(paired == 1 ? "" : "s") is connected now: the network reaches the helper.")
+            } else if paired > 0 {
+                say("\(paired) remote\(paired == 1 ? " is" : "s are") paired, and none is connected now. Not looked at: whether a remote on the network reaches this helper. Open the remote, and run this again to see it connected.")
+            } else {
+                say("No remote is paired. Not looked at: whether a remote on the network reaches this helper, which the first pairing shows.")
+            }
+        } catch let RemoteClient.Failure.refused(_, message, _) {
+            handsetsProblem = message
+        } catch {
+            handsetsProblem = "The helper did not say which remotes are paired: \(error)."
         }
 
-        let ready = music == "allowed" && window && upNext != false && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
+        let ready = music == "allowed" && handsetsProblem == nil && window && upNext != false
+            && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
-            print(AtTheMac.setup(music: music, window: window, upNext: upNext, home: home, handsets: handsets, ready: ready))
+            print(AtTheMac.setup(
+                music: music, window: window, upNext: upNext, home: home, handsets: handsets, handsetsProblem: handsetsProblem, ready: ready
+            ))
         } else {
             say("")
-            for line in AtTheMac.setupEnding(music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home) { say(line) }
+            for line in AtTheMac.setupEnding(
+                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home, handsetsProblem: handsetsProblem
+            ) { say(line) }
         }
         if !ready {
             client.close()
