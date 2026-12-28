@@ -19,6 +19,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 import kotlin.concurrent.thread
 
 private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue Remote helper.
@@ -41,6 +42,10 @@ Options:
   --name NAME       the name the app is told at pairing. Default "Stand-in Mac".
   --commands FILE   also follow this file, and do each line added to it as a command.
   --no-window       do not open the pairing's QR code in the system's picture viewer.
+  --music FILE      have the music of this file in place of the stand-in's own, made up as that is:
+                    for pictures of the app. Android/pictures/music.json is such a file.
+  --covers DIR      the covers that go with it, each a file NAME.png by the name the music file has
+                    for it. An album without one has a cover drawn here.
 
 Commands, one a line:
   pair [HOST]       open a pairing: shows the QR code and the twelve digits to type, and of these
@@ -165,6 +170,8 @@ fun main(arguments: Array<String>) {
     var name = "Stand-in Mac"
     var commands: File? = null
     var window = true
+    var music: File? = null
+    var covers: File? = null
     var at = 0
     fun value(): String = arguments.getOrNull(++at) ?: fail("${arguments[at - 1]} needs a value.")
     while (at < arguments.size) {
@@ -179,6 +186,8 @@ fun main(arguments: Array<String>) {
             "--name" -> name = value()
             "--commands" -> commands = File(value())
             "--no-window" -> window = false
+            "--music" -> music = File(value())
+            "--covers" -> covers = File(value())
             "--help", "-h" -> {
                 print(USAGE)
                 return
@@ -190,6 +199,17 @@ fun main(arguments: Array<String>) {
 
     // Written to a file or a pipe, the output is UTF-8: a format has characters such as ≈ in it.
     if (System.console() == null) System.setOut(java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8"))
+
+    music?.let { file ->
+        val read = try {
+            MusicFile(file.readText())
+        } catch (error: Exception) {
+            fail("The music in ${file.name} was not read: ${error.message}")
+        }
+        Shelf.fill(read)
+        Pictures.given = read.covers.mapNotNull { (album, cover) -> File(covers, "$cover.png").takeIf { it.isFile }?.let { album to ImageIO.read(it) } }.toMap()
+        println("Music from ${file.name}: ${read.albums.size} albums, ${Pictures.given.size} of them with a cover.")
+    }
 
     home.mkdirs()
     val helper = StandInHelper(identity(home), name, handsets = readHandsets(home))

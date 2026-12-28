@@ -156,7 +156,11 @@ object Shelf {
         EXPLICIT,
     )
 
-    val catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles + plainSpoken + rudeAwakening
+    var catalog = listOf(timeOut, kindOfBlue, blueTrain, getzGilberto, bitchesBrew) + singles + plainSpoken + rudeAwakening
+        private set
+
+    /** The album Music has as the stand-in begins. */
+    val first: Album get() = catalog.first()
 
     /**
      * How many tracks an album's line counts. That of "Blue Train" counts two more than the album has
@@ -229,7 +233,8 @@ object Shelf {
     /** A made-up recording that Music has no artist and no album for. */
     private val ownedNameless = Owned(hex(0x5A3C_91E0_0000_6000), "Rehearsal Take", "", "", 143.0, 44_100, 16)
 
-    val library = ownedTimeOut + ownedKindOfBlue + ownedGetzGilberto + ownedTape + ownedCompilation + ownedNameless
+    var library = ownedTimeOut + ownedKindOfBlue + ownedGetzGilberto + ownedTape + ownedCompilation + ownedNameless
+        private set
 
     /**
      * More of a made-up library, for lists longer than a page: 30 invented groups, each with three
@@ -305,7 +310,7 @@ object Shelf {
      * first place to its fourth. After it comes one that Music fills by a rule, the one playlist
      * here that takes no track.
      */
-    val playlists = listOf(
+    var playlists = listOf(
         Playlist("00000000000000AB", "Evening", ownedKindOfBlue + ownedTimeOut),
         Playlist("00000000000000AC", "Sunday Morning", ownedGetzGilberto),
         // A name too long for one line, as a listener's own often is.
@@ -315,6 +320,7 @@ object Shelf {
         Playlist("00000000000000B0", "Along the Quay", ownedCompilation + ownedTape),
         Playlist("00000000000000B1", "Played This Week", ownedTimeOut, takesTracks = false),
     )
+        private set
 
     /**
      * One line of the made-up Home: an album of the catalog, a station, or something the helper
@@ -342,7 +348,7 @@ object Shelf {
      * the library and has no reference. The helper gives the albums and the stations, which it
      * plays, and leaves the rest out, unless it is set to name them.
      */
-    val home = listOf(
+    var home = listOf(
         Picked(
             "Picked for You",
             picks = listOf(
@@ -366,6 +372,7 @@ object Shelf {
             picks = listOf(station("Coltrane and Others", "ra.stand-in-coltrane"), station("Bossa Nova Hours", "ra.stand-in-bossa")),
         ),
     )
+        private set
 
     /** The station kept at the made-up Mac for the remotes: a made-up title and a made-up name of Apple Music's. */
     const val KEPT_STATION_TITLE = "The Stand-in's Station"
@@ -375,18 +382,28 @@ object Shelf {
      * What each station plays: an album of the catalog from its top, since something must sound
      * like a station here. A real station plays what Apple Music picks, track by track.
      */
-    val stations: Map<String, Album> = mapOf(
+    var stations: Map<String, Album> = mapOf(
         KEPT_STATION to kindOfBlue,
         "ra.stand-in-brubeck" to timeOut,
         "ra.stand-in-coltrane" to blueTrain,
         "ra.stand-in-bossa" to getzGilberto,
     )
+        private set
 
     /** An artist of the made-up catalog: a number, the name its albums have, and a genre in the service's word. */
     class Artist(val artistId: Int, val name: String, val genre: String)
 
     /** The catalog's artists, each as its albums name it. The numbers and the genre are made up. */
-    val artists: List<Artist> = catalog.map { it.artist }.distinct().mapIndexed { at, name -> Artist(20_425_617 + at, name, "Jazz") }
+    val artists: List<Artist> get() = catalog.map { it.artist }.distinct().mapIndexed { at, name -> Artist(20_425_617 + at, name, "Jazz") }
+
+    /** Puts the music of a file here in place of all of this. It is for before a helper is made, which begins with what is here then. */
+    fun fill(music: MusicFile) {
+        catalog = music.albums
+        library = music.library
+        playlists = music.playlists
+        home = music.home
+        stations = music.stations + (KEPT_STATION to music.albums.first())
+    }
 
     fun artist(artistId: Int): Artist? = artists.firstOrNull { it.artistId == artistId }
 

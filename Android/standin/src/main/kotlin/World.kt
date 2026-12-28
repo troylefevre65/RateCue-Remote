@@ -63,7 +63,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     class Refusal(val code: String, val message: String)
 
     /** What Music has lined up: the album, the playlist or the one track it was last handed. It starts with an album. */
-    var songs: List<Song> = lined(Shelf.timeOut)
+    var songs: List<Song> = lined(Shelf.first)
         private set
 
     /**
