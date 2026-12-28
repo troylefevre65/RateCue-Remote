@@ -2205,7 +2205,7 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 - **To end M6:** an evening of listening with no Remote Desktop.
 - **To end M8:** an evening of listening with the app on an iPhone, an iPad or an Apple TV.
 - **For [the question before a song put next](#before-a-song-put-next-makes-the-music-louder):** the word that the amplifier is turned down. Then two things are tried with the real Music: **Cancel**, and a song put next in a pause.
-- **For [the script's checks that play](#the-app-tried-by-a-script):** the word for a run on the phone, which plays on the Hi-Fi for some minutes and ends with Music paused, at a time when no other session drives that Music.
+- **For App 0.3.2,** the first Android app with that question: the word to publish it, and to put it on the phone and the tablet. It was asked for at the PC on Dec 27.
 - **For [lyrics on the Apple TV](#m8-the-apps-for-iphone-ipad-and-apple-tv):** which words of a track may go to whom.
 
 **Of Apple:**
