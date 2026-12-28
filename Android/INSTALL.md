@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases and is put on the phone by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This is written from Dec 25 to 27, 2026, for versions 0.2.0 to 0.3.1, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
+This is written from Dec 25 to 27, 2026, for version 0.2.0 and later, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and shows the format that RateCue reads there. [Getting it](../README.md#getting-it) has where both are to be had, and [the helper's own page](../INSTALL.md) how the helper is installed.
 
@@ -18,7 +18,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
    <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
 
-2. The newest is the first, as "App 0.3.1 (build 15)". At the end of its text tap **Assets**, which opens the list of its files.
+2. The newest is the first. Its name is "App" with a version and a build number, as in "App 0.3.1 (build 15)". At the end of its text tap **Assets**, which opens the list of its files.
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 
