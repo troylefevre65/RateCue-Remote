@@ -19,7 +19,8 @@ import Foundation
 /// all twelve were found at the first asking, nine with times for their lines and three as tracks
 /// in which nothing is sung. An answer took 0.4 to 0.7 seconds. A length 2 seconds off was found
 /// and one 3 seconds longer was not, a title in capitals was found, and a track that does not
-/// exist was answered with 404.
+/// exist was answered with 404. Of eleven well-known songs by two artists or more, nine were found
+/// as they are named, one without its album, and one under the first of its six artists alone.
 public enum LRCLIBRecords {
     /// Its name for a program: `from` in what it gives, and what a request lets the helper ask it by.
     public static let name = "lrclib"
@@ -52,8 +53,9 @@ public enum LRCLIBRecords {
     /// The questions for a track, in the order they are put, each only where the one before found
     /// no record. First the track as Music names it. Then without its album, since the same
     /// recording stands on other albums too. Then with what stands in brackets taken out of its
-    /// title, as "(Remastered)", where there is such a thing. The length is in each of them, so no
-    /// other recording of the song is taken for this one.
+    /// title, as "(Remastered)", where there is such a thing. And then under the first of its
+    /// artists alone, where it names several. The length is in each of them, so no other recording
+    /// of the song is taken for this one.
     ///
     /// Empty for a track that LRCLIB is not asked for: one with no title or no artist, and one whose
     /// length Music did not say or that LRCLIB takes no question for.
@@ -66,7 +68,22 @@ public enum LRCLIBRecords {
         if !album.isEmpty { questions.append(Question(title: title, artist: artist, album: nil, seconds: seconds)) }
         let bare = withoutBrackets(title)
         if !bare.isEmpty, bare != title { questions.append(Question(title: bare, artist: artist, album: nil, seconds: seconds)) }
+        let first = firstArtist(of: artist)
+        if first != artist { questions.append(Question(title: bare.isEmpty ? title : bare, artist: first, album: nil, seconds: seconds)) }
         return questions
+    }
+
+    /// The first of several artists, as "Somebody" of "Somebody & Somebody Else", of "Somebody,
+    /// Another & A Third" and of "Somebody feat. Another". The name as it is where it names one,
+    /// and where nothing would be left of it. A band with such a sign in its name is asked for
+    /// under its whole name first, and this comes only where that found no record.
+    static func firstArtist(of artist: String) -> String {
+        var first = artist
+        for sign in [" & ", ", ", " feat. ", " feat ", " featuring ", " with ", " and ", " x ", " X "] {
+            if let found = first.range(of: sign, options: .caseInsensitive) { first = String(first[..<found.lowerBound]) }
+        }
+        first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+        return first.isEmpty ? artist : first
     }
 
     /// The address a question is asked at. Every sign that is no letter or digit of ASCII is

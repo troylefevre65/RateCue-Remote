@@ -9,6 +9,8 @@ import RemoteCore
 ///
 /// - **One request at a time,** and the next no sooner than 0.3 seconds after the one before has
 ///   ended. It asks for 200 to 500 ms.
+/// - **A track is given up on** where its questions have taken 20 seconds and there is another to
+///   put. A request has nine at the most, and a remote waits 30 for its answer.
 /// - **After a 429 it is left alone** for as long as its `Retry-After` says and up to three tenths
 ///   more. A track looked for in that time is not asked for, whoever calls.
 /// - **It is told which program asks,** in `User-Agent`, which it requires of every client.
@@ -36,6 +38,8 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
 
     /// The least time between the end of one request and the beginning of the next, in seconds.
     public static let apart: TimeInterval = 0.3
+    /// After how long no further question is put for a track, in seconds.
+    public static let longEnough: TimeInterval = 20
     /// The most an answer may weigh. One with a time for every word of a long song had 30 KB.
     static let mostBytes = 2 * 1_024 * 1_024
 
@@ -70,8 +74,10 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
     }
 
     public func lyrics(of track: SungTrack, while wanted: () -> Bool) -> LyricsAnswer {
+        let began = now()
         for question in LRCLIBRecords.questions(for: track) {
             guard wanted() else { return .notNow(why: "given up") }
+            guard now().timeIntervalSince(began) <= Self.longEnough else { return .notNow(why: "LRCLIB took too long") }
             if let left = leftAlone() { return .notNow(why: "LRCLIB is left alone, as it asked", after: left) }
             guard let url = LRCLIBRecords.url(for: question) else { continue }
             keepApart()

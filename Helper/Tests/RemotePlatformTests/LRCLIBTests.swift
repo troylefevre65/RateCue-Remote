@@ -103,6 +103,33 @@ final class FakeLRCLIB: @unchecked Sendable {
         #expect(fake.asked.count == 6)
     }
 
+    @Test func aTrackByTwoIsAskedForUnderTheFirstNameWhereNothingElseFoundIt() {
+        let two = SungTrack(title: "First Light (Live)", artist: "The Harbor Trio & Ada Quill", album: "Tidewater", duration: 331)
+        let fake = FakeLRCLIB([FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.words])
+        #expect(fake.service.lyrics(of: two) { true } == Self.found)
+        #expect(fake.asked.map { $0.query ?? "" } == [
+            "track_name=First%20Light%20%28Live%29&artist_name=The%20Harbor%20Trio%20%26%20Ada%20Quill&album_name=Tidewater&duration=331",
+            "track_name=First%20Light%20%28Live%29&artist_name=The%20Harbor%20Trio%20%26%20Ada%20Quill&duration=331",
+            "track_name=First%20Light&artist_name=The%20Harbor%20Trio%20%26%20Ada%20Quill&duration=331",
+            "track_name=First%20Light&artist_name=The%20Harbor%20Trio&duration=331"
+        ])
+    }
+
+    @Test func aTrackIsGivenUpOnWhereItsQuestionsTakeLongerThanARemoteWaits() {
+        let two = SungTrack(title: "First Light (Live)", artist: "The Harbor Trio & Ada Quill", album: "Tidewater", duration: 331)
+        let fake = FakeLRCLIB([FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.words])
+        // Each answer comes after eight seconds. The fourth question would be put after 24.6, and a remote waits 30 for all of it.
+        fake.takes = 8
+        let service = fake.service
+        #expect(service.lyrics(of: two) { true } == .notNow(why: "LRCLIB took too long"))
+        #expect(fake.asked.count == 3)
+        // Quick answers are all waited for.
+        fake.takes = 0.4
+        fake.set([FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.none, FakeLRCLIB.words])
+        #expect(service.lyrics(of: two) { true } == Self.found)
+        #expect(fake.asked.count == 7)
+    }
+
     @Test func twoRequestsAreAThirdOfASecondApartAndNoMoreThanThat() {
         let fake = FakeLRCLIB([FakeLRCLIB.words, FakeLRCLIB.words, FakeLRCLIB.words])
         let service = fake.service

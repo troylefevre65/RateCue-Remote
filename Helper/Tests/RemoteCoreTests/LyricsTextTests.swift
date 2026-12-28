@@ -127,6 +127,32 @@ import Testing
         #expect(LRCLIBRecords.questions(for: SungTrack(title: "(Untitled)", artist: "The Harbor Trio", album: "", duration: 60)).map(\.title) == ["(Untitled)"])
     }
 
+    @Test func aTrackByTwoIsAskedForUnderTheFirstNameLast() {
+        let two = SungTrack(title: "First Light (Live)", artist: "The Harbor Trio & Ada Quill", album: "Tidewater", duration: 331)
+        #expect(LRCLIBRecords.questions(for: two) == [
+            .init(title: "First Light (Live)", artist: "The Harbor Trio & Ada Quill", album: "Tidewater", seconds: 331),
+            .init(title: "First Light (Live)", artist: "The Harbor Trio & Ada Quill", album: nil, seconds: 331),
+            .init(title: "First Light", artist: "The Harbor Trio & Ada Quill", album: nil, seconds: 331),
+            .init(title: "First Light", artist: "The Harbor Trio", album: nil, seconds: 331)
+        ])
+        // With nothing in brackets the title is as it is, and with no album there is one question less.
+        #expect(LRCLIBRecords.questions(for: SungTrack(title: "First Light", artist: "Ada Quill, Elin Marsh & Orrin Vale", album: "", duration: 331)) == [
+            .init(title: "First Light", artist: "Ada Quill, Elin Marsh & Orrin Vale", album: nil, seconds: 331),
+            .init(title: "First Light", artist: "Ada Quill", album: nil, seconds: 331)
+        ])
+        // A title that is nothing but brackets stays as it is there too.
+        #expect(LRCLIBRecords.questions(for: SungTrack(title: "(Untitled)", artist: "Ada Quill & Elin Marsh", album: "", duration: 60)).map(\.title) == ["(Untitled)", "(Untitled)"])
+        for (artist, first) in [
+            ("Ada Quill feat. Elin Marsh", "Ada Quill"), ("Ada Quill Feat Elin Marsh", "Ada Quill"), ("Ada Quill featuring Elin Marsh", "Ada Quill"),
+            ("Ada Quill with Elin Marsh", "Ada Quill"), ("Ada Quill and Elin Marsh", "Ada Quill"), ("Ada Quill x Elin Marsh", "Ada Quill"),
+            ("Ada Quill, Elin Marsh, Orrin Vale & The Tin Lanterns", "Ada Quill"), ("AC, DC", "AC"),
+            // One name, and what would leave nothing of a name.
+            ("Ada Quill", "Ada Quill"), ("Quill&Marsh", "Quill&Marsh"), ("& Sons", "& Sons"), (" & Sons", " & Sons"), ("Andrew", "Andrew")
+        ] {
+            #expect(LRCLIBRecords.firstArtist(of: artist) == first, "\(artist)")
+        }
+    }
+
     @Test func aTrackThatCannotBeHeldToARecordIsNotAskedFor() {
         func asked(_ title: String, _ artist: String, _ duration: Double?) -> Int {
             LRCLIBRecords.questions(for: SungTrack(title: title, artist: artist, album: "Tidewater", duration: duration)).count
