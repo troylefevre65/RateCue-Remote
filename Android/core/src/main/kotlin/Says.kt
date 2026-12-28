@@ -662,4 +662,31 @@ object Says {
 
     /** What is said under a track that a list goes past and a tap still sends. Null for any other line. */
     fun goesPast(entry: Entry): String? = UNTICKED.takeIf { entry.passedOver == PassedOver.Unticked }
+
+    /**
+     * The first screen, before any pairing. Whoever has the app from a store may have nothing on
+     * the Mac yet, and the app does nothing without that. So the screen says what else it takes and
+     * where that is to be had, as the owner asked on Dec 27, 2026, and pairing is its second step.
+     */
+    const val FIRST_WHAT = "RateCue Remote controls Apple Music on a Mac. It plays nothing itself."
+    const val FIRST_INSTALL = "On the Mac, install two free apps"
+
+    /** What each of the two is for. Both sentences begin with the app's name, which a screen may show in bold. */
+    const val FIRST_HELPER = "RateCue Remote Helper controls Music for this remote, which does nothing without it."
+    const val FIRST_RATE_CUE =
+        "RateCue reads the sample rate and bit depth of what plays, and can set the DAC to match. Without it this remote shows no format."
+
+    /** The installer takes no other Mac, which is better known before anybody goes to one. */
+    const val FIRST_WHICH_MAC = "The helper needs a Mac with Apple silicon and macOS 15 or later."
+
+    /** Said over the project's address, and on the button that hands the address on. */
+    const val FIRST_WHERE = "Both are at"
+    const val FIRST_SEND = "Send the address to the Mac"
+    const val FIRST_PAIR = "Pair this remote"
+
+    /** The project's front page, as it is shown to be typed at the Mac. */
+    const val PROJECT_PAGE = "github.com/troylefevre65/RateCue-Remote"
+
+    /** What is sent to the Mac, and what a tap on the address opens: that page where it says how to get the two. The project's files come before that on it. */
+    const val PROJECT_LINK = "https://$PROJECT_PAGE#getting-it"
 }

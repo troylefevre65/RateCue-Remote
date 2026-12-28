@@ -88,10 +88,7 @@ class NowPlayingPane(
     private val said: TextView = findViewById(R.id.said)
     private val choice: TextView = findViewById(R.id.choice)
     private val playing: View = findViewById(R.id.playing)
-    private val unpaired: View = findViewById(R.id.unpaired)
-    private val unpairedTitle: TextView = findViewById(R.id.unpaired_title)
-    private val unpairedText: TextView = findViewById(R.id.unpaired_text)
-    private val pair: Button = findViewById(R.id.pair)
+    private val unpaired = Unpaired(activity, findViewById(R.id.unpaired))
     private val artwork: ArtworkView = findViewById(R.id.artwork)
     private val noTrack: View = findViewById(R.id.no_track)
     private val nothing: TextView = findViewById(R.id.nothing)
@@ -188,7 +185,7 @@ class NowPlayingPane(
         library.setOnClickListener { moves.toLibrary() }
         // What is said of a choice that has ended is put away with a tap.
         choice.setOnClickListener { controller.putAway() }
-        pair.setOnClickListener { activity.startActivity(Intent(activity, PairActivity::class.java)) }
+
         detailsAsked = saved?.getBoolean(DETAILS) == true
         // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
         val showOrHide = View.OnClickListener {
@@ -370,28 +367,11 @@ class NowPlayingPane(
         // With no helper there is nothing to choose from.
         library.visibility = if (paired == null || link == Link.Removed) View.INVISIBLE else View.VISIBLE
 
-        // Not paired, or no longer: say which, and offer the one thing to do.
+        // Not paired, or no longer: say which, and what to do.
         if (paired == null || link == Link.Removed) {
             playing.visibility = View.GONE
-            unpaired.visibility = View.VISIBLE
+            unpaired.show(link, paired?.helper, controller.pairingUnreadable)
             this.link.say("")
-            when {
-                link == Link.Removed -> {
-                    unpairedTitle.setText(R.string.removed_title)
-                    unpairedText.text = Says.link(link, paired?.helper)
-                    pair.setText(R.string.pair_again)
-                }
-                controller.pairingUnreadable -> {
-                    unpairedTitle.setText(R.string.unreadable_title)
-                    unpairedText.setText(R.string.unreadable_text)
-                    pair.setText(R.string.pair_again)
-                }
-                else -> {
-                    unpairedTitle.setText(R.string.not_paired_title)
-                    unpairedText.setText(R.string.not_paired_text)
-                    pair.setText(R.string.pair)
-                }
-            }
             // With no helper there is no picture, and the ground is the look's own. The picture's
             // view is given its picture anew when there is a helper again.
             pictureGiven = Unit
@@ -400,7 +380,7 @@ class NowPlayingPane(
             tick()
             return
         }
-        unpaired.visibility = View.GONE
+        unpaired.hide()
         playing.visibility = View.VISIBLE
         this.link.say(Says.link(link, paired.helper), news = settled)
         this.link.setTextColor(color(if (link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))

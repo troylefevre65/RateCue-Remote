@@ -64,7 +64,14 @@
     <string name="full_volume_title" formatted="false">Set Music\'s volume to 100%?</string>
     <string name="cancel">Cancel</string>
     <string name="not_paired_title">This remote is not paired</string>
-    <string name="not_paired_text">RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin.</string>
+    <!-- What the Mac needs is said before the first pairing, in the sentences of Says.kt. Here is how a step is written, and the two apps' names, which are in bold there. -->
+    <string name="step">%1$d. %2$s</string>
+    <string name="helper_app">RateCue Remote Helper</string>
+    <string name="ratecue_app">RateCue</string>
+    <!-- What a tap on the project's address does. A screen reader says it after "Double-tap to". -->
+    <string name="first_where_tap">open the page</string>
+    <!-- What a mail with the address is about. -->
+    <string name="first_send_subject">RateCue Remote: the two apps for the Mac</string>
     <string name="unreadable_title">The pairing can no longer be read</string>
     <string name="unreadable_text">This device\'s key store no longer gives the key that kept this remote\'s token. Pair it again.</string>
     <string name="pair">Pair with the helper</string>
@@ -128,7 +135,7 @@
     <string name="pair_helper_label">The helper</string>
     <string name="pair_looking">Looking for helpers on this network…</string>
     <!-- %1$s is pair_same_network. The apps for Apple's devices say the same. -->
-    <string name="pair_still_looking">Still looking for helpers. %1$s</string>
+    <string name="pair_still_looking">Still looking for helpers. The Mac has to have the RateCue Remote helper. %1$s</string>
     <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>

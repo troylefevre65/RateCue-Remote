@@ -39,6 +39,10 @@
     <dimen name="badge">14sp</dimen>
     <dimen name="call_out">14sp</dimen>
 
+    <!-- What the Mac needs, before the first pairing: its sentences, and what is under them in smaller letters. -->
+    <dimen name="first_words">15sp</dimen>
+    <dimen name="first_under">13sp</dimen>
+
     <!-- What plays, shown alone: how far it is from the screen's edges, the room between the picture and the words, and the letters, which are read from further away. -->
     <dimen name="alone_margin">24dp</dimen>
     <dimen name="alone_gap">20dp</dimen>

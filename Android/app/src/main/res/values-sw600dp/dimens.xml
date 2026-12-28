@@ -9,6 +9,8 @@
     <dimen name="track_times">14sp</dimen>
     <dimen name="badge">15sp</dimen>
     <dimen name="call_out">15sp</dimen>
+    <dimen name="first_words">17sp</dimen>
+    <dimen name="first_under">15sp</dimen>
     <dimen name="alone_margin">40dp</dimen>
     <dimen name="alone_gap">36dp</dimen>
     <dimen name="alone_title">36sp</dimen>
