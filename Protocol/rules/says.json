@@ -221,6 +221,7 @@
     {"of": "helperRelease", "given": {"updates": {"helper": {"newest": {"version": "0.3.10"}, "newer": false}}}, "gives": "No newer helper is released."}
   ],
   "sentences": {
+    "addLost": "The connection was lost before the helper answered. The playlist itself says whether the track was added.",
     "addUnanswered": "The helper did not answer. The playlist itself says whether the track was added.",
     "afterThose": "Then",
     "artistsOlderHelper": "The helper on the Mac does not find artists yet. It finds songs and albums.",

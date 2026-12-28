@@ -9,19 +9,33 @@ enum Direct {
     static func command(_ arguments: inout [String], country: String) throws {
         guard let command = arguments.first else { throw RemoteCtl.Problem("direct needs a command. Run remotectl --help.") }
         arguments.removeFirst()
+        // What changes something in Music, or reads one thing of it, takes its words and no more: `RemoteCtl.only` has why.
+        let named = "direct \(command)"
         switch command {
-        case "now": try now()
+        case "now":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try now()
         case "search": try search(&arguments, country: country)
         case "album": try album(arguments, country: country)
         case "play": try play(&arguments, country: country)
-        case "pause": try MusicApp().pause()
-        case "stop": try MusicApp().stop()
-        case "next": try MusicApp().nextTrack()
-        case "back": try MusicApp().backTrack()
+        case "pause":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try MusicApp().pause()
+        case "stop":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try MusicApp().stop()
+        case "next":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try MusicApp().nextTrack()
+        case "back":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try MusicApp().backTrack()
         case "repeat":
+            try RemoteCtl.only(1...1, arguments, for: named)
             guard let mode = arguments.first.flatMap(SongRepeat.init(rawValue:)) else { throw RemoteCtl.Problem("direct repeat needs off, one or all.") }
             try MusicApp().setRepeat(mode)
         case "counts":
+            try RemoteCtl.only(0...0, arguments, for: named)
             let counts = try MusicApp().libraryCounts()
             print("tracks \(counts.tracks), streams \(counts.streams), playlists \(counts.playlists)")
         case "library": try library(&arguments)
@@ -29,9 +43,15 @@ enum Direct {
         case "playlist": try playlist(&arguments)
         case "choose-playlist": try choosePlaylist(&arguments, country: country)
         case "look": try look(arguments)
-        case "picture": try picture()
-        case "changes": changes(for: arguments.first.flatMap(Double.init) ?? 600)
+        case "picture":
+            try RemoteCtl.only(0...0, arguments, for: named)
+            try picture()
+        case "changes":
+            try RemoteCtl.only(0...1, arguments, for: named)
+            if let given = arguments.first, Double(given) == nil { throw RemoteCtl.Problem("direct changes takes a number of seconds, and \"\(given)\" is not one.") }
+            changes(for: arguments.first.flatMap(Double.init) ?? 600)
         case "alert":
+            try RemoteCtl.only(0...0, arguments, for: named)
             // Music is asked nothing: the system's list of windows is read.
             print(MusicApp().showsAnAlert ? "Music is showing an alert. The helper sends it nothing that plays." : "Music shows no alert.")
         default: throw RemoteCtl.Problem("Unknown command \"direct \(command)\". Run remotectl --help.")
@@ -129,9 +149,20 @@ enum Direct {
 
     static func play(_ arguments: inout [String], country: String) throws {
         var settings = PlaySettings()
-        if let settle = try RemoteCtl.option("--settle", in: &arguments).flatMap(Double.init) { settings.linkSettle = settle }
+        if let given = try RemoteCtl.option("--settle", in: &arguments) {
+            guard let settle = Double(given) else { throw RemoteCtl.Problem("--settle takes a number of seconds, and \"\(given)\" is not one. Nothing was asked.") }
+            settings.linkSettle = settle
+        }
+        try RemoteCtl.only(1...2, arguments, for: "direct play")
         guard let albumID = arguments.first.flatMap(Int.init) else { throw RemoteCtl.Problem("play needs an album id.") }
-        let trackID = arguments.dropFirst().first.flatMap(Int.init)
+        // A track that is no number is not passed over: the whole album would play in its place.
+        var trackID: Int?
+        if arguments.count == 2 {
+            guard let given = Int(arguments[1]) else {
+                throw RemoteCtl.Problem("direct play takes a track id after the album's, and \"\(arguments[1])\" is not one. Nothing was asked.")
+            }
+            trackID = given
+        }
         let album = try SearchService(country: country).album(albumID)
         let request = try PlayRequest.make(album: album, trackID: trackID, country: country)
         let outcome = try PlaySequence(settings: settings).run(request, music: MusicApp(), pacing: RealPacing(), straight: straight(), report: { stage in
@@ -153,6 +184,7 @@ enum Direct {
     /// playlist goes on. It prints no title: a track is named by its place in what Music did.
     static func choosePlaylist(_ arguments: inout [String], country: String) throws {
         let thenNext = RemoteCtl.flag("--next", in: &arguments)
+        try RemoteCtl.only(1...3, arguments, for: "direct choose-playlist")
         let reference: ItemReference
         switch arguments.count {
         case 1: reference = .playlist(persistentID: arguments[0])

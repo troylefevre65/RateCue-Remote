@@ -167,6 +167,8 @@ Commands, one a line:
                     to its 0.11.0
   slider on|off     whether a volume other than 100 may be asked for
   lag MILLISECONDS  how long after a command the changed state is sent
+  cut               close every connection and say nothing of why, as when the home network goes
+                    for a moment. What a remote had asked for before that is still done
   state             say what the made-up Mac is doing
   quit              tell the remotes the helper is stopping, and stop
 """
@@ -316,6 +318,7 @@ private class Console(
                     println("${helper.connected()} connected.")
                 }
                 "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No remote has that identifier.")
+                "cut" -> helper.cut()
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
                 "volume" -> {

@@ -12,6 +12,7 @@ import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
+import org.ratecue.remote.core.AddWatch
 import org.ratecue.remote.core.AlbumListing
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
@@ -903,9 +904,10 @@ class Controller(private val context: Context) : Session.Listener {
      */
     val takers: List<Entry>? get() = playlists?.filter { it.takesTracks }
 
+    private val adds = AddWatch()
+
     /** True from the choice of a playlist until the helper has answered it. No other is chosen meanwhile. */
-    var addAsked = false
-        private set
+    val addAsked: Boolean get() = adds.isAsked
 
     /** The accessory functions have come on show. The playlists may have changed at the Mac, so they are asked for again. */
     fun accessoriesShown() = wantPlaylists()
@@ -915,22 +917,22 @@ class Controller(private val context: Context) : Session.Listener {
      * app changes in the listener's library, after the star, and the owner asked for it on Dec 24,
      * 2026. `ref` is the name of the track's picture as the state gave it when the playlists were
      * offered: a choice made after Music has gone on to another track adds nothing, and the helper
-     * says so. What it answers is said in its own words.
+     * says so. What it answers is said in its own words, and [AddWatch] has what is said where no
+     * answer came.
      */
     fun addToPlaylist(ref: String, playlist: Entry) {
-        if (addAsked) return
-        addAsked = true
+        if (!adds.asks()) return
         // The log has the picture's name and the playlist's count of tracks, and no name of either.
         note { "add: asking for $ref, to a playlist of ${playlist.trackCount?.let(Says::tracks) ?: "a count not said"}" }
         val began = timer.tick()
         commandAt = began
         session.request(Request.AddToPlaylist(ref, playlist.item)) { outcome ->
-            addAsked = false
+            val unanswered = adds.ended(outcome)
             note {
                 val came = when (outcome) {
                     is Outcome.Done -> if (outcome.reply.addedToLibrary) "added, and to the library" else "added"
                     is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
-                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else if (outcome.sent) "no answer, the connection went" else "not sent, no connection"
                 }
                 "add: $came, after ${timer.tick() - began} ms"
             }
@@ -941,8 +943,7 @@ class Controller(private val context: Context) : Session.Listener {
                     wantPlaylists()
                 }
                 is Outcome.Refused -> say(Says.notAdded(outcome.error))
-                // With no connection, the line at the top of the screen already says so.
-                is Outcome.Lost -> if (outcome.connected) say(Says.ADD_UNANSWERED)
+                is Outcome.Lost -> unanswered?.let { say(it) }
             }
             tell()
         }
@@ -1625,7 +1626,7 @@ class Controller(private val context: Context) : Session.Listener {
         // With nothing searched for, the Apple Music list is the start page: Home, and the playlists under it.
         if (atHome && choosing > 0) {
             homes.wanted()
-            wantPlaylistsForTheStart()
+            wantPlaylistsInTime()
         }
         tell()
     }
@@ -1751,28 +1752,34 @@ class Controller(private val context: Context) : Session.Listener {
      * when there are none to show or those there are came ten minutes ago, and then not at the
      * hello, not just after a command of the listener's and not while a choice is under way. The
      * list of playlists itself asks each time it comes in front.
+     *
+     * After an add to a playlist that was cut off they are asked for in the same way, whichever
+     * screen is in front: one of them has a track more by now, or has not.
      */
-    private fun wantPlaylistsForTheStart() {
+    private fun wantPlaylistsInTime() {
         startAsking?.cancel()
         startAsking = null
         if (playlistsAsking) return
         val now = timer.tick()
         val wait = StartAsking.wait(
-            have = playlists != null,
+            have = playlists != null && !adds.isCutOff,
             age = playlistsCame?.let { System.currentTimeMillis() - it },
             sinceHello = connectedAt?.let { now - it },
             sinceCommand = commandAt?.let { now - it },
             busy = progress?.underWay == true,
         ) ?: return
         if (wait == 0L) {
-            note { "playlists: asked for by the start page, which had ${if (playlists == null) "none" else "some that were old"}" }
+            note {
+                val why = if (adds.isCutOff) "after an add that was cut off" else "by the start page, which had ${if (playlists == null) "none" else "some that were old"}"
+                "playlists: asked for $why"
+            }
             wantPlaylists()
             return
         }
         // After the wait the page looks again: a tap may have come meanwhile, or the page may have gone.
         startAsking = timer.after(wait) {
             startAsking = null
-            if (atHome && choosing > 0) wantPlaylistsForTheStart()
+            if (adds.isCutOff || atHome && choosing > 0) wantPlaylistsInTime()
         }
     }
 
@@ -1815,6 +1822,7 @@ class Controller(private val context: Context) : Session.Listener {
                     val listed = outcome.reply.playlists
                     playlists = listed
                     if (listed != null) {
+                        adds.looked()
                         val came = System.currentTimeMillis()
                         playlistsCame = came
                         keepThePlaylists(outcome.reply, came)
@@ -1889,7 +1897,7 @@ class Controller(private val context: Context) : Session.Listener {
         when (place) {
             Place.Playlists -> if (playlistsFailed) wantPlaylists()
             Place.Library -> if (searchFailed) look(submitted = true)
-            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylistsForTheStart()
+            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylistsInTime()
         }
         // The library's lists and a playlist's tracks are Music's to give too.
         inFront?.let { if (it.failed) again(it, unasked = true) }
@@ -2012,6 +2020,8 @@ class Controller(private val context: Context) : Session.Listener {
             lyricsWatch.connected()
             passcodes.connected()
             resume()
+            // An add went out on the connection before this one, and had no answer. The playlists say what came of it.
+            if (adds.isCutOff) wantPlaylistsInTime()
         } else {
             connectedAt = null
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.

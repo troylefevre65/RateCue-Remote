@@ -1491,11 +1491,12 @@ import Testing
     @Test func aPlaylistIsNotBegunAgainForAChoiceThatIsOverOrIntoAnAlert() throws {
         let evening = ItemReference.playlist(persistentID: "00000000000000AB")
         let begun = ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"]
-        // The sequence asks whether it is over before it asks Music anything, and once more when
-        // Music has said how its shuffle stands: the second time at one and the same moment.
+        // The sequence asks whether it is over before each question to Music about what is playing, and
+        // once more when Music has said how its shuffle stands: the second time at one and the same moment.
         func onceMusicHasSaid(_ music: FakeMusic, _ then: @escaping () -> Bool) -> () -> Bool {
             var askedAt = -1.0
             return {
+                guard music.sent.contains("play playlist 00000000000000AB") else { return false }
                 defer { askedAt = music.now() }
                 return music.now() == askedAt ? then() : false
             }
@@ -1514,6 +1515,34 @@ import Testing
             })
         #expect(shown.outcome.failure == .musicShowsAnAlert)
         #expect(alerted.sent == begun)
+    }
+
+    /// Music can take seconds over the question whether it has what was chosen, and somebody can choose
+    /// something else meanwhile, or pause, or have Music put up an alert.
+    @Test(arguments: [
+        ItemReference.library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB"),
+        .playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+    ], ["over", "alert"])
+    func whatHappensWhileMusicIsAskedForAChoiceOfTheLibraryEndsItWithNothingSent(reference: ItemReference, what: String) throws {
+        let music = musicWithThreeInThePlaylist()
+        let on = FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])
+        music.startPlaying(on)
+        music.repeats = .one
+        var isOver = false
+        music.whileItCounts = { if what == "over" { isOver = true } else { music.showsAnAlert = true } }
+        var stages: [PlayStage] = []
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let result = try service.play(
+            reference, album: nil, country: "us", shuffle: true, isCancelled: { isOver }, report: { stages.append($0) }
+        )
+        let failure = what == "over" ? PlayFailure.replaced : .musicShowsAnAlert
+        #expect(result.outcome.failure == failure)
+        #expect(stages == [.failed(failure)])
+        // Questions alone: Music's repeat and shuffle stay as they were, and what plays goes on.
+        #expect(music.sent.allSatisfy { $0.hasPrefix("look for ") || $0.hasPrefix("playlist tracks ") }, "\(music.sent)")
+        #expect(try music.nowPlaying().track?.title == "Naima")
+        #expect(music.state == .playing)
     }
 
     @Test func aPlaylistThatDoesNotStartIsWaitedForOnce() throws {

@@ -495,6 +495,9 @@ object Says {
     /** A request to add that got no answer may have been taken. The app does not know which. */
     const val ADD_UNANSWERED = "The helper did not answer. The playlist itself says whether the track was added."
 
+    /** The same for one whose connection went after it was sent. One that was never sent is said as a choice to play is. */
+    const val ADD_LOST = "The connection was lost before the helper answered. The playlist itself says whether the track was added."
+
     // MARK: The check for updates
 
     /** A build in words: its version, then its build's number and its commit where they are said. */

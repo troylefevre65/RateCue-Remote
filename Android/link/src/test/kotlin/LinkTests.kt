@@ -2,6 +2,7 @@
 package org.ratecue.remote.link
 
 import okhttp3.tls.HandshakeCertificates
+import org.ratecue.remote.core.AddWatch
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.DeviceMatch
@@ -2236,6 +2237,39 @@ class LinkTests {
         Thread.sleep(500)
         assertFalse(assertIs<Outcome.Done>(add(next, sunday)).reply.addedToLibrary)
         assertEquals("Moment's Notice", listed(sunday.item).lines.last().title)
+    }
+
+    @Test
+    fun anAddThatWasCutOffIsDoneAtTheMacAllTheSameAndThePlaylistHasTheTrackOnce() {
+        val helper = helper()
+        helper.libraryTakes = 700
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val sunday = playlists()[1]
+        assertEquals(7, sunday.trackCount)
+        // A track from outside the library, which the helper waits for: the connection has time to go meanwhile.
+        remote.play(remote.search("blue train", kind = SearchKind.Albums).single().item)
+        remote.await("the album's first track should be playing") { remote.state?.track?.title == "Blue Train" }
+        val outside = assertNotNull(remote.state?.track?.artwork)
+
+        val watch = AddWatch()
+        val ended = ArrayBlockingQueue<Outcome>(1)
+        assertTrue(watch.asks())
+        remote.timer.run { remote.request(Request.AddToPlaylist(outside, sunday.item)) { ended.put(it) } }
+        remote.await("the helper should have been asked") { said.any { it.startsWith("A remote asked for a track from outside the library.") } }
+        helper.cut()
+        val cut = assertNotNull(ended.poll(5, TimeUnit.SECONDS))
+        assertEquals(Outcome.Lost(connected = false, sent = true), cut)
+        assertEquals(Says.ADD_LOST, watch.ended(cut))
+        assertTrue(watch.isCutOff)
+
+        // The helper went on with it, and the remote is connected again by itself. The playlist says what came of it.
+        remote.await("the helper should have added the track") { said.any { it.startsWith("A remote added the track") } }
+        remote.await("the remote should be connected again") { remote.links.count { it is Link.Connected } == 2 && remote.state != null }
+        assertEquals(8, playlists()[1].trackCount)
+        val lines = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(sunday.item, 0, 100))).reply.playlist).page.lines
+        assertEquals(1, lines.count { it.title == "Blue Train" })
+        assertEquals("Blue Train", lines.last().title)
     }
 
     @Test

@@ -570,7 +570,12 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         }))
     }
 
+    /// What happens while this Music is asked whether it has what was chosen, which can take the real one
+    /// seconds.
+    public var whileItCounts: (() -> Void)?
+
     public func tracksToPlay(for reference: ItemReference) throws -> Int {
+        whileItCounts?()
         switch reference {
         case let .library(persistentID):
             try note("look for library \(persistentID)")
