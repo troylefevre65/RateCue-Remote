@@ -2971,6 +2971,26 @@ class LinkTests {
         helper.change { report = World.Report.DecoderConfirmed }
         remote.await("RateCue should be sure again") { device()?.match == DeviceMatch.Matches }
 
+        // A device that offers one depth alone is at the track's rate with it, and RateCue has nothing to change.
+        // From its 0.11.5 its words say what the device has. The app shows them as they come, with the device's format before them.
+        val depth = assertNotNull(remote.state?.format?.bitDepth)
+        val offered = if (depth == 16) 24 else 16
+        helper.change { deviceOffers = offered }
+        remote.await("the device should have its own depth") { device()?.bitDepth == offered }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate, with $offered bits for the track's $depth", device()?.matchText)
+        assertEquals(
+            DeviceWatch.Said(device()?.let(FormatWords::device), device()?.matchText),
+            DeviceWatch.behindTheTap(assertNotNull(remote.state), false),
+        )
+        // One that does not say its depth has none in the state, and the words say that it is not known.
+        helper.change { deviceSaysDepth = false }
+        remote.await("the device should say no depth") { device().let { it != null && it.bitDepth == null } }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate; its bit depth is not known", device()?.matchText)
+        helper.change { deviceOffers = null; deviceSaysDepth = true }
+        remote.await("the device should have the track's format again") { device()?.matchText == "Device matches the track format" }
+
         // With the option for it on, a track that Music turns down has the device at 24 bits, which RateCue means.
         while (remote.state?.format?.bitDepth != 16) {
             val before = remote.state?.track?.title
