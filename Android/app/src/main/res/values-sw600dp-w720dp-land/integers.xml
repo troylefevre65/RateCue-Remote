@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Under the library on a large tablet held upright they have more room. -->
+<resources>
+    <integer name="under_names">0</integer>
+    <integer name="under_names_gives">1</integer>
+</resources>

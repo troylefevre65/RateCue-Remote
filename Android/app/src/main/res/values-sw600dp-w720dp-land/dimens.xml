@@ -2,7 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   Now Playing under the library, on a large tablet held upright: the picture beside the words. The
-  transport's places to tap are 300dp with their gaps, and about 390dp are left for them.
+  transport's places to tap are 300dp with their gaps, and about 390dp are left for them. A small
+  tablet's whole window on its side is such a room too, and the page with a track's words has the
+  transport in it.
 -->
 <resources>
     <dimen name="album_cover">72dp</dimen>
@@ -14,4 +16,5 @@
     <!-- The height is the picture's limit here, as on a phone. -->
     <dimen name="words_wide">0dp</dimen>
     <item name="words_share" type="dimen" format="float">11</item>
+    <dimen name="lyrics_beside">300dp</dimen>
 </resources>

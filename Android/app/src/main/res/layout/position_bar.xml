@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The position in the track: a thin line under the picture, the time gone at its start and
-     the time left at its end. -->
+<!-- The position in the track: a thin line, with the time gone under its start and the time left
+     under its end. A screen on its side has it under the picture on Now Playing, and the page with
+     the track's words has it on every screen. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <SeekBar

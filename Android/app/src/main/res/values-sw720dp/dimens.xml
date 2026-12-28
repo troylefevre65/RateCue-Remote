@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A large tablet stands further away than a small one, and has the room for words to be read along from there. -->
+<resources>
+    <dimen name="lyrics_timed">40sp</dimen>
+    <dimen name="lyrics_plain">28sp</dimen>
+    <dimen name="lyrics_cover">148dp</dimen>
+</resources>

@@ -227,7 +227,7 @@ class LyricsWatch(private val timer: Timer, private val send: (Asking) -> Unit, 
         /** The question to the listener, before the Mac tells that service what plays. */
         const val LEAVE_TITLE = "Get lyrics from LRCLIB?"
         const val OF_LRCLIB =
-            "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays."
+            "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays, one of your own library too."
 
         /** The two answers. The first is the one that is ready, and with it nothing is sent. */
         const val LEAVE_NO = "Not now"
@@ -235,7 +235,7 @@ class LyricsWatch(private val timer: Timer, private val send: (Asking) -> Unit, 
 
         /** What Settings says under the switch that takes the answer back, or gives it. */
         const val OF_THE_SWITCH =
-            "The lyrics come from LRCLIB, a free service on the web. While the page with the lyrics is open, the Mac sends it the title, artist, album and length of each track that plays. Lyrics that the Mac has looked up already are shown either way."
+            "The lyrics come from LRCLIB, a free service on the web. With this on, the Mac sends it the title, artist, album and length of each track that plays while the lyrics are open here, one of your own library too. With it off, nothing new is looked up for this device. Lyrics that the Mac has already are shown either way."
     }
 }
 

@@ -32,4 +32,7 @@
     <dimen name="part_title">24sp</dimen>
     <dimen name="part_byline">18sp</dimen>
     <dimen name="album_cover">112dp</dimen>
+    <dimen name="lyrics_timed">32sp</dimen>
+    <dimen name="lyrics_plain">24sp</dimen>
+    <dimen name="lyrics_cover">128dp</dimen>
 </resources>

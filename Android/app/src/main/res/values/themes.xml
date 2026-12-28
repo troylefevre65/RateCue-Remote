@@ -15,6 +15,7 @@
         <item name="remotePanel">@color/dark_panel</item>
         <item name="remoteText">@color/dark_text</item>
         <item name="remoteTextDim">@color/dark_text_dim</item>
+        <item name="remoteTextFaint">@color/dark_text_faint</item>
         <item name="remoteAccent">@color/dark_accent</item>
         <item name="remoteOnAccent">@color/dark_on_accent</item>
         <item name="remoteConfirmed">@color/dark_confirmed</item>
@@ -42,6 +43,7 @@
         <item name="remotePanel">@color/light_panel</item>
         <item name="remoteText">@color/light_text</item>
         <item name="remoteTextDim">@color/light_text_dim</item>
+        <item name="remoteTextFaint">@color/light_text_faint</item>
         <item name="remoteAccent">@color/light_accent</item>
         <item name="remoteOnAccent">@color/light_on_accent</item>
         <item name="remoteConfirmed">@color/light_confirmed</item>
