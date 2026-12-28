@@ -9,7 +9,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
-- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, the button that opens Music on the Mac, which needs helper 0.3.13 or later, and the explicit songs in a search and a cover for every line of Up Next, which need helper 0.3.14 or later. How far Music turns a station's track down or up needs RateCue 0.11.0 or later besides. Whether the DAC has the track's own format needs helper 0.3.15 or later and RateCue 0.11.1 or later. Two things need App 0.3.1 and a helper later than 0.3.16, and neither is released yet: that the app says so when Music does not play a track it has come to, and a pairing by typed digits with nothing to choose and nothing to compare.
+- **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, the button that opens Music on the Mac, which needs helper 0.3.13 or later, and the explicit songs in a search and a cover for every line of Up Next, which need helper 0.3.14 or later. How far Music turns a station's track down or up needs RateCue 0.11.0 or later besides. Whether the DAC has the track's own format needs helper 0.3.15 or later and RateCue 0.11.1 or later. Two things need helper 0.3.17 or later and App 0.3.1, which is not released yet: that the app says so when Music does not play a track it has come to, and a pairing by typed digits with nothing to choose and nothing to compare. How every track was mastered needs a RateCue later than 0.11.3 and a helper later than 0.3.17 besides, and neither is released yet. The loudest tracks of a station are called out without them.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and where there is none the Mac has digits to type instead.
 
 ## 1. Download the file, on the phone
@@ -75,6 +75,16 @@ Music gives its list to the remotes it knows and to nobody else. Until it knows 
 2. On the Mac, select **RateCue Remote** below **Devices** in Music's sidebar, and type them there. **Do not press Return or Enter after them:** Music 1.7.3 quits when its OK is pressed with a key. When Music says "Your Remote is now able to control Music.", click **OK** with the mouse.
 
 The list then comes by itself. If Music has quit all the same, open it again: it had taken the remote before, and asks for no digits.
+
+## 5. For a tablet on a stand
+
+With App 0.3.1 or later a tablet or a phone can stand somewhere and show what plays. In the app's Settings turn on **Presentation Mode**. It is off as the app comes.
+
+The screen then stays on while Music plays, and for five minutes after. Once nobody has touched it for fifteen seconds it shows the picture, the names, the format and the position alone. Any touch brings the rest back, and does nothing else.
+
+The first time, Android puts a note of its own over it, "Viewing full screen". Tap **Got it**, and it does not come again.
+
+**Leave the charger plugged in,** since a screen that is lit uses the battery. **Keep the screen on,** just above it in Settings, is for another case: with it the screen stays on for as long as the app is open, whether Music plays or not.
 
 ## If the helper cannot be reached
 
