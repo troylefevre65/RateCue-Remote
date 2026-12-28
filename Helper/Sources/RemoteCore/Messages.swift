@@ -25,7 +25,14 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicWentOn
     /// For `addToPlaylist`: Music has not added the track to the playlist.
     case notAdded
+    /// For `addToPlaylist`: Music was told to add the track, and whether the playlist has it could not be
+    /// seen. An app reads the playlist again after it.
+    case notConfirmed
     case tooManyHandsets
+    /// For `hello`, `pair`, and what is done with the list of remotes at the Mac: the helper could not
+    /// read that list, or not write it, and nothing was changed. It is never `unauthorized`, after which an
+    /// app takes the remote for removed and stops asking.
+    case handsetsUnavailable
     /// For `home`: macOS has not let the helper use Apple Music, and nothing was sent to Apple.
     case homeNotAllowed
     /// For `home`: Apple was asked, or could not be, and there is no Home to give.

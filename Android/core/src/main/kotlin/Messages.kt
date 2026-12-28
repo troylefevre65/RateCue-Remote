@@ -386,6 +386,14 @@ object Errors {
 
     /** For `addToPlaylist`: Music has not added the track. The playlist has it already, is gone, or is one Music fills, or Music would not. The words say which. */
     const val NOT_ADDED = "notAdded"
+
+    /**
+     * For `addToPlaylist`: Music was told to add the track, and the helper could not see that the
+     * playlist has it. The words say why. It may have been added all the same, so the playlists are
+     * read again: [AddWatch]. Every helper after 0.3.18 looks for the track before it says that it
+     * is there.
+     */
+    const val NOT_CONFIRMED = "notConfirmed"
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
 
@@ -393,6 +401,14 @@ object Errors {
     const val MUSIC_WENT_ON = "musicWentOn"
     const val VOLUME_LOCKED = "volumeLocked"
     const val TOO_MANY_HANDSETS = "tooManyHandsets"
+
+    /**
+     * For `hello` and `pair`: the helper cannot read its list of the paired remotes just now, or
+     * cannot write it. It says nothing against this remote, whose pairing stands. So the session
+     * goes on trying, as it does after every refusal of a `hello` but [UNAUTHORIZED] and
+     * [UNSUPPORTED_PROTOCOL].
+     */
+    const val HANDSETS_UNAVAILABLE = "handsetsUnavailable"
 
     /** For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. */
     const val HOME_NOT_ALLOWED = "homeNotAllowed"

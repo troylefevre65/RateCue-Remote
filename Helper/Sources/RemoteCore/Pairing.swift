@@ -274,6 +274,8 @@ public struct Gatekeeper: Sendable {
     public private(set) var window: PairingWindow?
     /// The handset the last pairing made, for the person at the Mac to see.
     public private(set) var lastPaired: Handset?
+    /// Why the last pairing made none although a remote had its code, for the same person.
+    public private(set) var lastProblem: String?
 
     public init(localToken: String, handsets: HandsetList = HandsetList()) {
         self.localToken = localToken
@@ -295,7 +297,17 @@ public struct Gatekeeper: Sendable {
         let window = PairingWindow(code: code, secret: secret, opened: now)
         self.window = window
         lastPaired = nil
+        lastProblem = nil
         return window
+    }
+
+    /// Goes by the list the helper has kept.
+    public mutating func know(_ handsets: HandsetList) { self.handsets = handsets }
+
+    /// Ends the pairing that is open, for a reason the person at the Mac is told.
+    public mutating func endPairing(because problem: String) {
+        window = nil
+        lastProblem = problem
     }
 
     public func pairingIsOpen(at now: Double) -> Bool { window?.isOpen(at: now) ?? false }
