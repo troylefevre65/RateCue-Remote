@@ -26,10 +26,10 @@ public enum LouderNext {
     /// What is asked before a song is put next, by the state as the helper sends it. Nil where the song can go
     /// to the helper at once.
     public static func asks(_ state: [String: Any]) -> Question? {
-        guard let music = state["music"] as? [String: Any], let player = music["player"] as? String else { return nil }
-        let isPaused = player == PlayerState.paused.rawValue
+        guard let music = state["music"] as? [String: Any], music["running"] as? Bool == true, let player = music["player"] as? String else { return nil }
         // With no track there is nothing to put the song after, and the helper says so.
-        guard isPaused || player == PlayerState.playing.rawValue else { return nil }
+        guard player != PlayerState.stopped.rawValue else { return nil }
+        let isPaused = player == PlayerState.paused.rawValue
         let ending = "Turn your amplifier down first."
         guard let level = music["soundCheckLevel"] as? Int, level > 0 else {
             guard music["station"] as? Bool == true else { return nil }
