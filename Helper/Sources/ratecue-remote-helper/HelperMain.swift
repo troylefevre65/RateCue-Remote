@@ -736,6 +736,7 @@ enum HelperMain {
         // What Music plays next. It tells that to the remotes it knows, and the helper is made one of
         // them here, unless it was said not to be.
         var upNext: Bool?
+        var upNextSays: String?
         if wantsUpNext, music == "allowed" {
             var told = whatIsNext(client)
             if told.notPaired {
@@ -744,6 +745,7 @@ enum HelperMain {
                 told = whatIsNext(client, after: added, opens: opens)
             }
             upNext = told.tracks != nil
+            upNextSays = told.says
             say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")
         }
 
@@ -812,8 +814,7 @@ enum HelperMain {
             print(AtTheMac.setup(music: music, window: window, upNext: upNext, home: home, handsets: handsets, ready: ready))
         } else {
             say("")
-            say(ready ? "Music, Music's window\(home == nil ? "" : " and Home") are in order. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
-                : "Something is left, as said above. Run this again when it is done: ratecue-remote-helper setup")
+            for line in AtTheMac.setupEnding(music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home) { say(line) }
         }
         if !ready {
             client.close()

@@ -27,6 +27,48 @@ import Testing
         #expect(stopped["processIdentifier"] == nil)
     }
 
+    /// What the setup says at its end to somebody at a terminal. QA's review found on Dec 28, 2026 that it said "Something is left"
+    /// whatever was left, so that a helper with which a remote works looked like one that was not installed.
+    @Test func theSetupSaysApartWhatIsInstalledWhatCanBePairedAndWhatARemoteWorksWithout() throws {
+        let installed = "Installed: the helper is running."
+        let pair = "Ready to pair: macOS lets the helper control Music. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
+        let again = "Run this again when one is done: ratecue-remote-helper setup"
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, upNext: true, home: (true, "allowed", true, nil)) == [
+            installed, pair, "Play Next, Up Next and Apple Music's Home are in order as well."
+        ])
+        // Apple gives no Home, as on every Mac that day: a remote can be paired all the same, and that is said first.
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, upNext: true, home: (true, "allowed", false, "Apple does not know this helper yet.")) == [
+            installed, pair, "A remote works without this, which is not set up:", "  Apple Music's Home: Apple does not know this helper yet.", again
+        ])
+        // All three are left, each by its name and with what is left for it.
+        #expect(AtTheMac.setupEnding(
+            music: "allowed", window: false, upNext: false, upNextSays: "Music does not know the helper yet.", home: (true, "denied", nil, nil)
+        ) == [
+            installed, pair, "A remote works without these, which are not set up:",
+            "  Play Next: the helper does not have the access to Music's window.", "  Up Next: Music does not know the helper yet.",
+            "  Apple Music's Home: macOS has not let the helper use Apple Music.", again
+        ])
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, upNext: false, home: nil)[3] == "  Up Next: Music does not tell the helper what it plays next.")
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, home: (true, "allowed", nil, nil))[3] == "  Apple Music's Home: Apple gave no Home.")
+        // What was left alone is not spoken of.
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, home: nil) == [installed, pair, "Play Next is in order as well."])
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, upNext: true, home: nil).last == "Play Next and Up Next are in order as well.")
+        // Without Music no remote does anything, and nothing is said of what it would work without.
+        for (music, why) in [
+            ("refused", "macOS has not let the helper control Music"), ("notRunning", "Music is not open, so macOS has not been asked about it"),
+            ("notAnswering", "Music has not answered")
+        ] {
+            #expect(AtTheMac.setupEnding(music: music, window: false, upNext: false, home: (true, "allowed", false, "x")) == [
+                installed, "Not ready to pair yet: \(why). Run this again when that is done: ratecue-remote-helper setup"
+            ])
+        }
+        // For a program the same is one field: a remote can be paired where the helper may control Music, whatever else is left.
+        let left = try read(AtTheMac.setup(music: "allowed", window: false, upNext: false, home: (true, "allowed", false, "x"), handsets: (0, 0), ready: false))
+        #expect((left["setup"] as? [String: Any])?["canPair"] as? Bool == true && (left["setup"] as? [String: Any])?["ready"] as? Bool == false)
+        let refused = try read(AtTheMac.setup(music: "refused", window: true, home: nil, handsets: (0, 0), ready: false))
+        #expect((refused["setup"] as? [String: Any])?["canPair"] as? Bool == false)
+    }
+
     @Test func handsetsAreListedWithWhatTheHelperSaysOfEach() throws {
         let line = AtTheMac.handsets([
             ["id": "5a1b2c3d", "name": "Living room remote", "pairedAt": "2026-12-22T16:13:19.000Z", "connected": true, "token": "not to be printed"]
