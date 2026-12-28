@@ -2220,9 +2220,7 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 
 **Of the sessions,** at a time when nobody listens:
 
-- **To end M3:** `remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac, where `ratecue-remote-helper pair` opens the pairing. And the same before it is paired, when it is to get nothing. That a paired remote controls Music there has been seen with the owner's own devices since.
+- **To end M3:** a remote that is not paired gets nothing, tried from another Mac: `remotectl` on the development Mac asks the helper on the Hi-Fi Mac for something that only reads. Its pairing there is left out. The digits stand on that Mac's screen alone, and five of the owner's devices have paired with that helper since, with two kinds of app.
 - **For what plays from a list:** a track that is not ticked, chosen by itself, and one with no file, refused. The Hi-Fi Mac's playlist for it [has none with no file any more](#public-since-dec-24-2026).
-- **For [Shuffle](#shuffle-for-a-playlist):** whether each track of a shuffled playlist plays once.
-- **For [Play Next](#play-next):** a track of the library and one of a playlist put next, each known as such.
-- **For [why Music closed on Dec 22](#for-the-helper-from-the-lists-on-the-phone)** while a phone read the library's lists: the helper's log and a report of macOS's from that afternoon, if the Hi-Fi Mac still has them.
+- **For [Play Next](#play-next):** a track of a playlist put next, known as such, and what [the protocol](PROTOCOL.md#play-next) lists as not seen.
 - **For [a track that Music does not play](PROTOCOL.md#a-track-that-music-does-not-play):** whether a skip gets Music on, for which the network has to be off as Music asks for a station's next track.
