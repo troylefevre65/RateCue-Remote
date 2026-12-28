@@ -6,6 +6,31 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 **It is on the owner's own devices and on no others,** an iPhone, an iPad and an Apple TV, by TestFlight since Dec 27, 2026. It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one the owner chose.
 
+## How it looks
+
+**Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 937. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
+
+### iPhone
+
+![Four iPhones side by side. The first shows the songs that a search of Apple Music found for the word night, each with its cover. The second shows Now Playing, with a large cover, the position in the track, the format 96 kHz / 24-bit in green and the words Dynamic master: −16 LUFS. The third shows Up Next in the cover's place. The fourth asks "This will make the music louder", with the buttons Cancel and Put it next.](Screenshots/iphone.jpg)
+
+| Searching Apple Music | Now Playing | Up Next | A question first |
+| --- | --- | --- | --- |
+| Songs, albums or artists. A tap plays, and the three dots have **Play next**. | The format is green where RateCue has it confirmed. Under it stands how the track was mastered. | What Music plays after this track, as the Mac has it. | Music turns a station's loud tracks down. A song put next ends that at once, so the app asks before it. |
+
+### iPad
+
+![Two iPads on their side, each with the library on the left and Now Playing on the right. The first is dark, with the albums that a search found. The second is light, with a playlist of twelve tracks, the one that plays marked in blue, and with a star and Add to a playlist in the place of the controls.](Screenshots/ipad.jpg)
+
+The library and Now Playing stand side by side where the window has room for both. The app begins with the dark look, and Settings has the light one. A tap on the picture puts the star and **Add to a playlist** in the place of the controls, as on the right, and another tap brings the controls back.
+
+### Apple TV
+
+![Four television screens. The first shows Now Playing with its controls, and RateCue's words on the format beside it. The second shows a search of Apple Music for the word night. The third shows a playlist, with the track that plays marked. The fourth shows only what plays: a cover, 44.1 kHz / 16-bit with an arrow down to 32%, and the words Loudness war: −6 LUFS, 14.3 of 16 bits.](Screenshots/appletv.jpg)
+
+- **Above:** Now Playing, with all that RateCue says of the format, since there is no tap to look behind. Beside it a search of Apple Music.
+- **Below:** a playlist. Beside it what plays, alone, as Presentation Mode shows it. That track is of the loudness war, and Music turns it down to 32%.
+
 ## One app for the three
 
 One Xcode project with one target makes one app, in SwiftUI, from **iOS 15.2 and tvOS 15.2** on. An old iPhone or iPad that is kept as a remote is what the app is for, and Xcode 27 builds for nothing older than 15. In 15.0 and 15.1 a list takes no notice of a bar that lies over its foot, and an alert may come without its words, by [Apple's release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-15_2-release-notes). What runs 15.0 runs 15.2 as well.
@@ -60,6 +85,7 @@ Apple/
     Television/             Apple TV: its tabs, Now Playing across a room, and what plays alone
     PrivacyInfo.xcprivacy   what the app declares to Apple that it uses of a device, and why
   RemoteKit/                a Swift package with everything below the screens
+  Screenshots/              the pictures on this page and on the front page
   draw-icons.swift          draws the icons, from the measures of the Android app's and the helper's
 ```
 
