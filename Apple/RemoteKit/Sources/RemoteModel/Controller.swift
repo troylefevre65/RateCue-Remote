@@ -513,11 +513,12 @@ public final class Controller: ObservableObject, SessionListener {
         }
     }
 
+    /// Says these words, for as long as they take to read.
     func say(_ words: String, done: Bool = false) {
         said = words
         saidDone = done
         unsaying?.cancel()
-        unsaying = clock.after(Self.saidFor) { [weak self] in
+        unsaying = clock.after(Says.staysFor(words)) { [weak self] in
             self?.unsay()
             self?.tell()
         }
@@ -529,8 +530,6 @@ public final class Controller: ObservableObject, SessionListener {
         unsaying?.cancel()
         unsaying = nil
     }
-
-    static let saidFor = 7_000
 
     // MARK: Opening Music
 

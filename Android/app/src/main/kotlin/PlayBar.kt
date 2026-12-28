@@ -121,14 +121,16 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             said = refused
             if (!controller.saidDone) color = R.attr.remoteWarning
         }
-        // What plays is named on one line. What is becoming of a choice, what was refused, and why there is no track, has the lines it needs.
-        words.atMost(if (progress != null || refused != null || track == null) 4 else 1)
+        // What plays is named on one line. What is becoming of a choice, what was refused, and why there is no track, has every line it needs.
+        // The helper's longest words say last what is to be done at the Mac, and with four lines at most a phone cut that off.
+        words.atMost(if (progress != null || refused != null || track == null) Int.MAX_VALUE else 1)
         words.text = said
         words.setTextColor(context.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE
 
         // The playing track's picture, small. With no track there is none, and the words begin where it would be. Beside Now Playing it is there, and large.
-        val shown: Any? = if (track == null || beside) null else controller.artwork ?: R.drawable.ic_no_picture
+        // While the bar names a choice there is none either: it would be another song's than the one that is named.
+        val shown: Any? = if (track == null || beside || progress != null) null else controller.artwork ?: R.drawable.ic_no_picture
         if (shown != pictureGiven) {
             pictureGiven = shown
             when (shown) {

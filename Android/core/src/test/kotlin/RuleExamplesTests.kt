@@ -180,6 +180,7 @@ class RuleExamplesTests {
         "notAdded" to { given -> words(Says.notAdded(given.error())) },
         "noReleases" to { given -> words(Says.noReleases(given.error())) },
         "unanswered" to { given -> words(Says.unanswered(given.flag("connected")!!)) },
+        "staysFor" to { given -> JsonPrimitive(Says.staysFor(given.text("words")!!)) },
         "toSearch" to { given -> words(Says.toSearch(given.scope())) },
         "nothingFound" to { given ->
             val kind = SearchKind.entries.first { it.wire == given.text("kind") }

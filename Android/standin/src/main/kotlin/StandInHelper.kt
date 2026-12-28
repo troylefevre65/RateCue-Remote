@@ -691,6 +691,13 @@ class StandInHelper(
     var playlistWithin = PLAYLIST_WITHIN
 
     /**
+     * What the helper says of a track to put next while macOS keeps it from Music's window, where
+     * that is done: [WINDOW_SHUT] or [WINDOW_WITHHELD]. Null while it may use the window.
+     */
+    @Volatile
+    var windowRefusal: String? = null
+
+    /**
      * The most requests one connection may send in two seconds, as the helper has it. A test that
      * asks faster than a handset does sets it higher.
      */
@@ -1678,6 +1685,7 @@ class StandInHelper(
                 World.lined(listOf(owned)).single()
             }
         }
+        windowRefusal?.let { return fail(client, id, "musicRefused", it) }
         if (!world.putNext(song)) {
             fail(client, id, "playFailed", "Nothing is playing to put it after.")
             return
@@ -2926,6 +2934,10 @@ class StandInHelper(
 
         /** The helper's words where Music was told to add a track and the playlist does not show it. */
         const val ADD_NOT_SEEN = "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again."
+
+        /** The helper's words where macOS has not let it use Music's window, which are its longest for something chosen to play, and where macOS is still asking. */
+        const val WINDOW_SHUT = "macOS has not let the helper use Music's window, where a track is put next. It is allowed at the Mac, in Privacy & Security: under System & App Protection Override on macOS 27.3, and under Accessibility before it."
+        const val WINDOW_WITHHELD = "macOS is keeping the helper from Music's window, where a track is put next. Its question about RateCue Remote Helper and Music may be waiting on the Mac's screen."
 
         /** How long the helper waits for Music to have the track in the library before it answers that it was not there. */
         const val LIBRARY_WITHIN = 12_000L

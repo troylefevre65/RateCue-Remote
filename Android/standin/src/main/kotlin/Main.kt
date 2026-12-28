@@ -80,6 +80,9 @@ Commands, one a line:
                     it, which is longer than the helper waits, until adding taken
   adding unseen     Music takes three seconds to have an added track in the playlist, which is longer
                     than the helper looks for it there, until adding taken
+  window shut|withheld|open  whether macOS lets the helper use Music's window, where a track is put
+                    next: not at all, not while a question of its own waits on the Mac's screen, or
+                    as it begins. A refusal has the helper's own words, which are its longest
   music quit|open|refuse|allow|silent|answer|stuck
   music halts [twice]  Music comes to the next track by itself and does not play it, as after an
                     error at Apple's end. The helper says so, and a play or a skip from a remote
@@ -403,6 +406,12 @@ private class Console(
                     "late" -> helper.libraryTakes = StandInHelper.LIBRARY_LATE
                     "unseen" -> helper.playlistTakes = StandInHelper.PLAYLIST_LATE
                     else -> return say("adding takes refused, late, unseen or taken.")
+                }
+                "window" -> helper.windowRefusal = when (argument) {
+                    "shut" -> StandInHelper.WINDOW_SHUT
+                    "withheld" -> StandInHelper.WINDOW_WITHHELD
+                    "open" -> null
+                    else -> return say("window takes shut, withheld or open.")
                 }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }

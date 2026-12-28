@@ -593,6 +593,21 @@ object Says {
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
 
     /**
+     * How long words stay that the app says and takes away again by itself, in milliseconds. The
+     * more of them there are, the longer: two seconds to find them and sixty milliseconds for each
+     * letter, seven seconds at least and twenty at most. The pace is a choice, and nothing was
+     * measured for it. An accent and a sign outside the usual ones count as the one letter they are
+     * written with.
+     */
+    fun staysFor(words: String): Long =
+        (TO_FIND_THEM + FOR_A_LETTER * words.codePointCount(0, words.length)).coerceIn(STAYS_AT_LEAST, STAYS_AT_MOST)
+
+    private const val TO_FIND_THEM = 2_000L
+    private const val FOR_A_LETTER = 60L
+    private const val STAYS_AT_LEAST = 7_000L
+    private const val STAYS_AT_MOST = 20_000L
+
+    /**
      * What a search that found nothing says: what was looked for, and where. `everyKind` is true
      * for a search of the library that the helper answered for artists and albums as well as for
      * songs. A helper built before Dec 24, 2026 searches the library for songs alone.
