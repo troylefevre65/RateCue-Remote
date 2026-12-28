@@ -158,6 +158,11 @@ Commands, one a line:
   switching on|off  whether RateCue itself switches the device
   device stays|follows  whether the device stays at the format it has, whatever RateCue sets it to,
                     as one does that does not offer a track's rate
+  device bits 16|24|32  the one bit depth the device offers, whatever the track has. At the track's
+                    rate RateCue then has nothing to change, and says what the device has, as from
+                    its 0.11.5
+  device bits unsaid  a device that does not say which bit depth it has
+  device bits every  one that offers every track's depth and says it, as it begins
   room on|off       whether RateCue sets the device to 24 bits for a track whose level Music changes
   match said|unsaid whether RateCue says if the device has the track's format, which it does not up
                     to its 0.11.0
@@ -515,7 +520,13 @@ private class Console(
                 "device" -> when (argument) {
                     "stays" -> helper.change { settle(); deviceStays = true }
                     "follows" -> helper.change { deviceStays = false }
-                    else -> return say("device takes stays or follows.")
+                    "bits" -> when (val bits = words.getOrNull(2)?.lowercase()) {
+                        "every" -> helper.change { deviceOffers = null; deviceSaysDepth = true }
+                        "unsaid" -> helper.change { deviceSaysDepth = false }
+                        "16", "24", "32" -> helper.change { deviceOffers = bits.toInt(); deviceSaysDepth = true }
+                        else -> return say("device bits takes 16, 24, 32, every or unsaid.")
+                    }
+                    else -> return say("device takes stays, follows or bits.")
                 }
                 "match" -> when (argument) {
                     "said" -> helper.change { saysMatch = true }

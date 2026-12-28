@@ -245,6 +245,20 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
     private var deviceRateHz = 44_100
     private var deviceBitDepth = 24
 
+    /**
+     * The one bit depth the device offers, whatever the track has: a DAC with 16 bits alone, or one
+     * with 24 and no fewer. Null for one that offers every track's depth. RateCue has nothing to
+     * change on such a device once it is at the track's rate. From its 0.11.5 its words say what the
+     * device has then, where up to 0.11.4 they said that it matches the track's format.
+     */
+    var deviceOffers: Int? = null
+
+    /** False for a device that does not say which bit depth it has. */
+    var deviceSaysDepth = true
+
+    /** The bit depth the device says it has. */
+    private val deviceDepth: Int? get() = if (deviceSaysDepth) deviceOffers ?: deviceBitDepth else null
+
     val song: Song? get() = index?.let(songs::get)
 
     /** Music "paused" with nothing loaded, where stop and play do nothing. Seen twice in the M1 trials. */
@@ -663,7 +677,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 putJsonObject("device") {
                     put("rateHz", deviceRateHz)
                     put("switching", switchesDevice)
-                    put("bitDepth", deviceBitDepth)
+                    deviceDepth?.let { put("bitDepth", it) }
                     if (matchSaid && saysMatch && shownPlayer == Player.Playing && playing != null) {
                         match(playing)?.let { (word, words) ->
                             put("match", word)
@@ -728,12 +742,18 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      */
     private fun match(playing: Song): Pair<String, String>? {
         if (!said(playing).confirmed) return null
-        val isAt = "Device is at ${rate(deviceRateHz)} / $deviceBitDepth-bit"
-        val trackIs = "track is " + text(playing, playing.bitDepth)
+        val depth = deviceDepth
+        val track = playing.bitDepth
+        val isAt = "Device is at ${rate(deviceRateHz)}" + depth?.let { " / $it-bit" }.orEmpty()
+        val trackIs = "track is " + text(playing, track)
         return when {
+            deviceRateHz != playing.rateHz -> "differs" to "$isAt; $trackIs"
             // Of a lossy stream the rate alone is compared.
-            deviceRateHz == playing.rateHz && (playing.bitDepth ?: deviceBitDepth) == deviceBitDepth -> "matches" to "Device matches the track format"
-            deviceRateHz == playing.rateHz && hasRoom && deviceBitDepth == 24 -> "onPurpose" to "$isAt, with room for Music's changes of level; $trackIs"
+            track == null || track == depth -> "matches" to "Device matches the track format"
+            // RateCue has nothing to change on a device that does not say its depth, or that offers no other. The words say what it has.
+            depth == null -> "matches" to "Device has the track's sample rate; its bit depth is not known"
+            deviceOffers != null -> "matches" to "Device has the track's sample rate, with $depth bits for the track's $track"
+            hasRoom && depth == 24 -> "onPurpose" to "$isAt, with room for Music's changes of level; $trackIs"
             else -> "differs" to "$isAt; $trackIs"
         }
     }
