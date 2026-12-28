@@ -758,6 +758,15 @@ class StandInHelper(
     }
 
     /**
+     * Closes every connection and says nothing of why, as a remote has it when the home network
+     * goes for a moment. The helper stays, and goes on with what it was asked for.
+     */
+    fun cut() = ask {
+        log("Every connection is cut. What was asked for goes on.")
+        for (client in clients.values) drop(client, after = 0)
+    }
+
+    /**
      * Changes the made-up Mac, as a person at it would: quits Music, turns RateCue off, sets the
      * volume. The changed state is sent to the handsets at once.
      */

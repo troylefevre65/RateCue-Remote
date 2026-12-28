@@ -67,8 +67,11 @@ sealed class Outcome {
     /** The helper answered that it would not, or could not. */
     data class Refused(val error: RemoteError) : Outcome()
 
-    /** No answer came: there is no connection, or the helper did not reply in time. */
-    data class Lost(val connected: Boolean) : Outcome()
+    /**
+     * No answer came: there is no connection, or the helper did not reply in time. `sent` is true
+     * for a request that went out. The Mac may have done what that one asked for all the same.
+     */
+    data class Lost(val connected: Boolean, val sent: Boolean = connected) : Outcome()
 }
 
 /**
@@ -301,7 +304,7 @@ class Session(
         waiting.clear()
         for (one in asked) {
             one.timeout.cancel()
-            one.done(Outcome.Lost(connected = false))
+            one.done(Outcome.Lost(connected = false, sent = true))
         }
         if (state != null) {
             state = null

@@ -384,6 +384,57 @@ import Testing
         #expect(!controller.addAsked)
     }
 
+    @Test func anAddWhoseConnectionWentBeforeTheAnswerIsNotTakenForOneThatWasNeverSent() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        #expect(remote.asked("addToPlaylist").count == 1)
+        remote.lose()
+        #expect(controller.said == "The connection was lost before the helper answered. The playlist itself says whether the track was added.")
+        #expect(!controller.saidDone && !controller.addAsked)
+        // On the next connection the playlists are read again, and the track is not sent a second time: that could add it twice.
+        remote.pass(500)
+        remote.greet()
+        #expect(remote.asked("addToPlaylist").isEmpty)
+        #expect(remote.asked("playlists").count == 1)
+        // Once, and not at every connection after it.
+        remote.answer("playlists", ["playlists": .list([])])
+        remote.reconnect()
+        #expect(remote.asked("playlists").isEmpty)
+    }
+
+    @Test func anAddThatCouldNotBeSentIsSaidToHaveAskedNothing() {
+        remote.connect()
+        remote.lose()
+        controller.add("track-1", to: first)
+        #expect(controller.said == "Not connected to the helper, so nothing was asked.")
+        #expect(!controller.addAsked)
+        remote.pass(500)
+        remote.greet()
+        #expect(remote.asked("addToPlaylist").isEmpty && remote.asked("playlists").isEmpty, "Nothing was sent, so there is nothing to look for.")
+    }
+
+    @Test func oneThatWasCutOffIsStillLookedForWhenTheNextOneCouldNotBeSent() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.lose()
+        // Chosen once more before the helper is back: it cannot be sent, and says so. The first one may have been done all the same.
+        controller.add("track-1", to: first)
+        #expect(controller.said == "Not connected to the helper, so nothing was asked.")
+        remote.pass(500)
+        remote.greet()
+        #expect(remote.asked("addToPlaylist").isEmpty)
+        #expect(remote.asked("playlists").count == 1, "The playlists say what came of the first.")
+    }
+
+    @Test func anAddThatWasSentBeforeDoesNotMakeTheNextOneLookSent() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.answer("addToPlaylist")
+        remote.lose()
+        controller.add("track-1", to: first)
+        #expect(controller.said == "Not connected to the helper, so nothing was asked.")
+    }
+
     @Test func aHelperWithoutAddToPlaylistIsSaidInPlainWords() {
         remote.connect()
         controller.add("track-1", to: first)

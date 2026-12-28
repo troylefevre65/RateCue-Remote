@@ -79,6 +79,25 @@ import RemoteTestSupport
         #expect(rig.musicQueue.sync { music.commands } == before)
     }
 
+    /// `trial run` is the command that plays the most, with the Music of the Mac it is run on. So this names a plan that is not there:
+    /// should the words not be refused, the command ends at the missing file, and plays nothing either way.
+    @Test func aTrialReadsItsWordsBeforeItPlaysAnything() throws {
+        let home = AtTheMacCommandTests.Home()
+        try FileManager.default.createDirectory(at: home.folder, withIntermediateDirectories: true)
+        for words in [
+            ["trial", "run", "no-such-plan.json", "--dry-run"], ["trial", "run", "no-such-plan.json", "record.json", "more"],
+            ["trial", "run", "no-such-plan.json", "record.json", "--settle", "soon"], ["trial", "run", "no-such-plan.json", "record.json", "--listen", "x"],
+            ["trial", "run", "no-such-plan.json", "record.json", "--listen", "-3"], ["trial", "prepare", "no-such-queries.json", "--plan"]
+        ] {
+            let ran = try Self.ran(words, in: home)
+            #expect(ran.status == 1, "\(words)")
+            #expect(ran.said.contains("has no option") || ran.said.contains("is one too many") || ran.said.contains("is not one"), "\(words) said \(ran.said)")
+            #expect(ran.printed.isEmpty, "\(words) printed \(ran.printed)")
+        }
+        let left = (try? FileManager.default.contentsOfDirectory(atPath: home.folder.path)) ?? []
+        #expect(!left.contains("--dry-run") && !left.contains("record.json") && !left.contains("--plan"), "\(left)")
+    }
+
     /// With --json a program reads what is printed line by line. Until Dec 28, 2026 the reply was spread over many lines, and the events of a
     /// choice were printed between them in words.
     @Test func forAProgramEveryLineThatIsPrintedIsOneObject() throws {

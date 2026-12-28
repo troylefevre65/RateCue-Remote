@@ -437,6 +437,8 @@ public enum Says {
 
     /// A request to add that got no answer may have been taken. The app does not know which.
     public static let addUnanswered = "The helper did not answer. The playlist itself says whether the track was added."
+    /// The same for one whose connection went after it was sent. One that was never sent is said as a choice to play is.
+    public static let addLost = "The connection was lost before the helper answered. The playlist itself says whether the track was added."
 
     // MARK: What it takes at the Mac
 
