@@ -468,7 +468,7 @@ Why the milestone is open, as it stood on the evening of Dec 27, 2026:
 
 Not seen yet with the real helper. The milestone does not wait for these:
 
-- **An album, one of its tracks, a track further down a playlist, and a song of the library,** chosen from the phone or the tablet. Each plays on the Hi-Fi, so it is seen when the owner chooses one.
+- **A track in the middle of an album, one further down a playlist, and a song of the library,** chosen from the phone or the tablet. Each plays on the Hi-Fi, so it is seen when the owner chooses one. **An album was very likely chosen so** on Dec 27, by the reading of the Hi-Fi Mac's session: App 0.3.0 connected at 12:32:47 PM while Music stood still, an album of Apple Music's began 13 seconds later, and Music went on through four of its tracks. The helper's log names no request, so it is not certain.
 - **A search of the library that finds something,** on the phone. The one made there found nothing, and said so.
 - **The phone's own keyboard over the list, the phone on its side, and what fails,** with the library on the phone. Those were seen on emulators at its size.
 - **What an evening's searching costs** of the twenty searches a minute that the helper allows. The owner has typed searches there since Dec 22, and nobody has counted them.
