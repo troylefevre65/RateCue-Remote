@@ -884,13 +884,15 @@ The mend is the helper's, and is in helper 0.3.16, released at 08:50 that mornin
 
 **Not seen:** any of it on a real device, or from a real helper.
 
-**The question before a song is put next,** from 19:38 to 20:06 that evening, on the phone of 360 by 640 dp with Android 7.0, the twin of the owner's tablet with Android 16 and a phone with Android 17, against the stand-in, whose Music has each track of a station at a level of its own:
+**The question before a song is put next,** from 19:38 to 20:21 that evening, on the phone of 360 by 640 dp with Android 7.0, the twin of the owner's tablet with Android 16 and a phone with Android 17, against the stand-in, whose Music has each track of a station at a level of its own:
 
 - **With a station's track at 58%** the question came in the words of the shared rule, with "about 5 dB". On the phone with Android 7.0 Cancel, Back and a tap beside it sent the helper nothing, by the stand-in's own log. **Put it next** sent the song, the track that played went to 100%, and a second song was put next with no question.
 - **With the level fallen to 32% while the question was open** Put it next brought it once more, with "about 10 dB", and sent nothing.
 - **With Music paused, and behind a station whose level the helper did not give,** it came with "may" on all three. The level was given again while the second stood open: it came once more with its number, and the next answer sent the song.
 - **Turned on its side, and in letters 1.3 times and twice the usual size,** it was there again and all of it was in sight.
 - **By a keyboard** Enter chooses Cancel and sends nothing, on all three, whether the question was opened by keys or by touch. In the first build Enter did nothing with Android 16 and 17, since the keys were at neither of the two buttons. Cancel has them now, and so it is with the questions before the volume goes to 100% and before a helper is forgotten.
+- **Two quick taps,** 0.17 seconds or less from the first to the second, on Play next left the question open. On Put it next, with the level fallen to 32% in the meantime, they left the second question open. Nothing was sent, on all three. The development Mac's session had thought of that for the apps for Apple's devices, and of the next.
+- **Another app in front, the screen dark, and the device turned meanwhile:** the question was there again each time, on all three, and **Put it next** then sent the song. After more than five minutes in another app it was gone. A pairing link for another helper, left again with Back, brought it back, and with that helper paired it was gone.
 - **What plays does not come over it.** It stood open for more than a minute on the tablet's twin, with Presentation Mode on and a track playing, and nothing was shown alone.
 - **TalkBack on the tablet's twin** read its title and its words as it opened, and Cancel and Put it next after them.
 
