@@ -52,13 +52,9 @@ final class LyricsLookup {
         // What is here already is told to every remote: nothing leaves the Mac for it.
         if let had = kept.value(for: sung.key, at: clock()) { return reply(Messages.reply(id: id, ["lyrics": had.json])) }
         guard ask.contains(service.name) else { return refuse(.lyricsNotAllowed) }
-        if waiting[sung] != nil {
-            waiting[sung]?.append((id, reply))
-            return
-        }
-        if let error = refusalWhileLeftAlone() { return refuse(error) }
-        waiting[sung] = [(id, reply)]
-        queue.async { self.ask(service, for: sung, named: track.artwork) }
+        waiting[sung, default: []].append((id, reply))
+        // The first to ask has it looked up, for all who ask until it is.
+        if waiting[sung]?.count == 1 { queue.async { self.ask(service, for: sung, named: track.artwork) } }
     }
 
     /// What a remote is told while the service is left alone. Nil when it can be asked.
@@ -71,11 +67,12 @@ final class LyricsLookup {
 
     /// Asks the service, on the queue for that, and answers whoever waits.
     private func ask(_ service: any LyricsService, for sung: SungTrack, named name: String) {
-        // Its turn may come only now that another track's words were looked for. Music may have gone on
-        // meanwhile, and the service may have said that it is to be left alone.
+        // Its turn may have come only now that another track's words were looked for. Music may have gone on
+        // meanwhile, and the service may have failed, or said that it is to be left alone.
         let inVain: RemoteError? = serverQueue.sync { isOn(sung) ? refusalWhileLeftAlone() : .lyricsOfAnotherTrack }
         if let inVain { return serverQueue.async { self.answerWhoeverWaits(for: sung) { Messages.failure(id: $0, inVain) } } }
 
+        // Once it is not wanted it stays so, for a service that asks twice, wherever Music has gone since.
         var gaveUp = false
         let began = clock()
         let answer = service.lyrics(of: sung) {

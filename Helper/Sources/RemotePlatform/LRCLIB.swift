@@ -134,14 +134,14 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        // Eight seconds at the most, for all of it. A track is asked for three times at the most, with 0.3 seconds between, and a remote
-        // waits 30 seconds for its answer.
         configuration.timeoutIntervalForRequest = 8
-        configuration.timeoutIntervalForResource = 8
+        // Three questions, one after the other, then stay within the 30 seconds that a remote waits.
+        configuration.timeoutIntervalForResource = 9
         // The answer is taken on a queue of this request's own, which is given a thread whatever else the program does.
+        let queue = DispatchQueue(label: "lrclib.answer")
         let answers = OperationQueue()
         answers.maxConcurrentOperationCount = 1
-        answers.underlyingQueue = DispatchQueue(label: "lrclib.answer")
+        answers.underlyingQueue = queue
         let session = URLSession(configuration: configuration, delegate: StaysThere(), delegateQueue: answers)
         defer { session.invalidateAndCancel() }
 

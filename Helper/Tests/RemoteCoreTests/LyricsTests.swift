@@ -35,6 +35,7 @@ import Testing
 
     @Test func aLineIsOneLineOfText() {
         #expect(tidied([line(nil, "  one\r\nline\tof\u{0}text\n")]) == [line(nil, "one line of text")])
+        #expect(tidied([line(nil, "one\u{2028}line")]) == [line(nil, "one line")])
         #expect(tidied([line(nil, "caf\u{E9} \u{1F3B7} \u{65E5}\u{672C}")]) == [line(nil, "caf\u{E9} \u{1F3B7} \u{65E5}\u{672C}")])
         #expect(Lyrics(from: "lrclib", credit: " made\nup ", lines: []).tidied.credit == "made up")
         #expect(Lyrics(from: "lrclib", credit: "\n", lines: []).tidied.credit == nil)
@@ -78,7 +79,7 @@ import Testing
             SungTrack(title: track.title, artist: track.artist, album: "Live", duration: track.duration),
             SungTrack(title: track.title, artist: track.artist, album: track.album, duration: 402),
             SungTrack(title: track.title, artist: track.artist, album: track.album, duration: nil),
-            SungTrack(title: "Take", artist: "Five" + track.artist, album: track.album, duration: track.duration)
+            SungTrack(title: "Take ", artist: "Five" + track.artist, album: track.album, duration: track.duration)
         ]
         #expect(Set((others + [track]).map(\.key)).count == others.count + 1)
     }
