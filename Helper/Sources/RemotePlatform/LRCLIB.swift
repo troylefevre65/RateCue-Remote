@@ -136,7 +136,11 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 10
-        let session = URLSession(configuration: configuration, delegate: StaysThere(), delegateQueue: nil)
+        // The answer is taken on a queue of this request's own, which is given a thread whatever else the program does.
+        let answers = OperationQueue()
+        answers.maxConcurrentOperationCount = 1
+        answers.underlyingQueue = DispatchQueue(label: "lrclib.answer")
+        let session = URLSession(configuration: configuration, delegate: StaysThere(), delegateQueue: answers)
         defer { session.invalidateAndCancel() }
 
         final class Box: @unchecked Sendable {
