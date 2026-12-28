@@ -24,6 +24,17 @@ import kotlin.test.assertTrue
  * has been made to read it.
  */
 class FixtureTests {
+    /**
+     * The examples of `lyrics`. The app for Apple's devices has a page with the words of a track. This
+     * one has none, and never asks for them. They are named here so that any other example still fails
+     * until this app can read it.
+     */
+    private val lyricsAsked = setOf("lyrics", "lyricsWithNobodyToAsk")
+    private val lyricsAnswered = setOf("lyrics", "lyricsNoneKnown", "lyricsNothingSung", "lyricsWithoutTimes")
+    private val lyricsRefused = mapOf(
+        "refusedLyricsNotAllowed" to "lyricsNotAllowed", "refusedLyricsOfAnotherTrack" to Errors.WRONG_TRACK, "refusedLyricsUnavailable" to "lyricsUnavailable",
+    )
+
     private fun reference(vararg fields: Pair<String, Any>) = ItemReference(buildJsonObject {
         for ((key, value) in fields) if (value is Int) put(key, value) else put(key, value.toString())
     })
@@ -93,7 +104,7 @@ class FixtureTests {
         )
         val kept = Fixtures.read("requests.json")
         // This one is for the helper: a field of a later version, which it must ignore.
-        assertEquals(written.keys + "withAFieldOfALaterVersion", kept.keys)
+        assertEquals(written.keys + lyricsAsked + "withAFieldOfALaterVersion", kept.keys)
         for ((name, text) in written) {
             val made = kotlinx.serialization.json.Json.parseToJsonElement(text)
             assertTrue(Fixtures.same(made, kept[name]), "requests.json: $name is not what the app writes: $text")
@@ -118,9 +129,12 @@ class FixtureTests {
                 "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs",
                 "searchSongsBeforeTheOriginals", "searchSongsOfBothEditions", "state", "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
-            ),
+            ) + lyricsAnswered + lyricsRefused.keys,
             replies.keys,
         )
+        // An answer that this app does not know is one like any other: nothing in it is an error, and a refusal has its code.
+        for (name in lyricsAnswered) assertTrue(reply(name, replies).ok, name)
+        for ((name, code) in lyricsRefused) assertEquals(code, reply(name, replies).error?.code, name)
 
         val paired = reply("paired", replies)
         assertTrue(paired.ok)
