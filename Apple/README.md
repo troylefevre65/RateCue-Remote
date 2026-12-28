@@ -10,23 +10,25 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 **Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 937. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
 
+The music is that of [the pictures of the app for Android](../Android/pictures/README.md), so that both apps show the same records. [The front page](../README.md) has both of them at the same second of the same track.
+
 ### iPhone
 
-![Four iPhones side by side. The first shows the songs that a search of Apple Music found for the word night, each with its cover. The second shows Now Playing, with a large cover, the position in the track, the format 96 kHz / 24-bit in green and the words Dynamic master: −16 LUFS. The third shows Up Next in the cover's place. The fourth asks "This will make the music louder", with the buttons Cancel and Put it next.](Screenshots/iphone.jpg)
+![Four iPhones side by side. The first shows the songs that a search of Apple Music found for the word light, each with its cover. The second shows Now Playing, with a large cover, the position in the track, the format 96 kHz / 24-bit in green and the words Dynamic master: −17 LUFS. The third shows Up Next in the cover's place, with a song that was put next above those that follow. The fourth asks "This will make the music louder", with the buttons Cancel and Put it next.](Screenshots/iphone.jpg)
 
 | Searching Apple Music | Now Playing | Up Next | A question first |
 | --- | --- | --- | --- |
-| Songs, albums or artists. A tap plays, and the three dots have **Play next**. | The format is green where RateCue has it confirmed. Under it stands how the track was mastered. | What Music plays after this track, as the Mac has it. | Music turns a station's loud tracks down. A song put next ends that at once, so the app asks before it. |
+| Songs, albums or artists. A tap plays, and the three dots have **Play next**. | The format is green where RateCue has it confirmed. Under it stands how the track was mastered. | First what was put next, then what Music plays after it, as the Mac has it. | Music turns a station's loud tracks down. A song put next ends that at once, so the app asks before it. |
 
 ### iPad
 
-![Two iPads on their side, each with the library on the left and Now Playing on the right. The first is dark, with the albums that a search found. The second is light, with a playlist of twelve tracks, the one that plays marked in blue, and with a star and Add to a playlist in the place of the controls.](Screenshots/ipad.jpg)
+![Two iPads on their side, each with the library on the left and Now Playing on the right. The first is dark, with the albums that a search found. The second is light, with a playlist of ten tracks, the one that plays marked in blue, and with its format, 192 kHz / 24-bit, a star and Add to a playlist in the place of the controls.](Screenshots/ipad.jpg)
 
 The library and Now Playing stand side by side where the window has room for both. The app begins with the dark look, and Settings has the light one. A tap on the picture puts the star and **Add to a playlist** in the place of the controls, as on the right, and another tap brings the controls back.
 
 ### Apple TV
 
-![Four television screens. The first shows Now Playing with its controls, and RateCue's words on the format beside it. The second shows a search of Apple Music for the word night. The third shows a playlist, with the track that plays marked. The fourth shows only what plays: a cover, 44.1 kHz / 16-bit with an arrow down to 32%, and the words Loudness war: −6 LUFS, 14.3 of 16 bits.](Screenshots/appletv.jpg)
+![Four television screens. The first shows Now Playing with its controls, and RateCue's words on the format beside it. The second shows a search of Apple Music for the word light. The third shows a playlist, with the track that plays marked. The fourth shows only what plays: a cover, 44.1 kHz / 16-bit with an arrow down to 32%, and the words Loudness war: −6 LUFS, 14.3 of 16 bits.](Screenshots/appletv.jpg)
 
 - **Above:** Now Playing, with all that RateCue says of the format, since there is no tap to look behind. Beside it a search of Apple Music.
 - **Below:** a playlist. Beside it what plays, alone, as Presentation Mode shows it. That track is of the loudness war, and Music turns it down to 32%.
