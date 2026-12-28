@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Presentation Mode, for an Apple TV that shows what plays while nobody touches its remote.
+/// Presentation Mode, for a device that shows what plays while nobody touches it.
 ///
-/// An Apple TV counts from the last touch of its remote until its screen saver comes, and until it goes to sleep. Whoever listens
-/// touches nothing. So the app holds both off while Music plays, and for `lingers` after it did: choosing the next record is no reason
-/// for either. Then the Apple TV's own settings count again.
+/// A phone and a tablet count from the last touch until their screen goes out, and an Apple TV from the last one of its remote until its
+/// screen saver comes, and until it goes to sleep. Whoever listens touches nothing. So the app holds that off while Music plays, and for
+/// `lingers` after it did: choosing the next record is no reason for it. Then the device's own settings count again.
 ///
-/// Once the remote has been left alone for a while, what plays is shown alone, without the tabs and the controls. Any touch brings them
-/// back. It begins only while Music plays, never over something that waits for an answer, and it stays through a pause.
+/// Once it has been left alone for a while, what plays is shown alone, without the controls. Any touch brings them back. It begins only
+/// while Music plays, never over something that waits for an answer, and it stays through a pause.
 ///
 /// The listener turns it on. Nothing of it is so before.
 public final class PresentationWatch {
@@ -16,7 +16,7 @@ public final class PresentationWatch {
     private let changed: () -> Void
     private var waiting: (any Pending)?
 
-    /// True while the screen saver and the sleep are held off.
+    /// True while the screen is kept on, and a screen saver and the sleep are held off.
     public private(set) var keepsOn = false
     /// True while what plays is shown alone.
     public private(set) var isAlone = false
@@ -25,7 +25,7 @@ public final class PresentationWatch {
     private var hasTrack = false
     /// When Music last played. Nil until it has.
     private var playedAt: Int?
-    /// Since when the remote has been left alone with something to show.
+    /// Since when it has been left alone with something to show.
     private var since = 0
     private var wasReady = false
 
@@ -54,7 +54,7 @@ public final class PresentationWatch {
         look()
     }
 
-    /// The remote was touched, or something else says that somebody is at it.
+    /// The screen or the remote was touched, or something else says that somebody is there.
     public func touched() {
         since = clock.tick()
         end()
@@ -93,7 +93,7 @@ public final class PresentationWatch {
     /// How long after Music last played the screen is kept on, in milliseconds.
     public static let lingers = 300_000
 
-    /// How long the remote is left alone on Now Playing before what plays is shown alone, in milliseconds.
+    /// How long it is left alone on Now Playing before what plays is shown alone, in milliseconds.
     public static let waits = 15_000
 
     /// The same where somebody may be reading.

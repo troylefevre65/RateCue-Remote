@@ -199,6 +199,15 @@ public final class PictureWatch {
         known.asked = known.settled ? Self.usedUp : 0
     }
 
+    /// The picture on show was asked for in a smaller size than it is drawn in from now on, and is asked
+    /// for once more. A track with none on show is not: its next asking is in the new size.
+    public func larger() {
+        guard let known, current != nil, shown != nil else { return }
+        again?.cancel()
+        again = nil
+        send(known, turn)
+    }
+
     /// Makes the next asking of the track, if one is left: the first at once, the next two after their
     /// waits, and more after those only while no picture is on show.
     private func next(_ same: Known) {

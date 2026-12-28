@@ -19,6 +19,7 @@ extension Controller {
         // helper, and so nothing asked of Music.
         if let kept = keeper.read(Self.playingFile, most: KeptPicture.most).flatMap({ KeptPicture(reading: $0, helper: mark) }), let picture = Picture(kept.picture) {
             lastPicture = picture
+            lastSize = max(picture.image.width, picture.image.height)
             playingKept = kept
             pictures.keep(ref: kept.ref, words: kept.words, mark: kept.mark)
         }
@@ -82,22 +83,33 @@ extension Controller {
     /// has given way to a notice for a while is not asked for in a smaller size.
     public func pictureHasRoom(_ side: Int) { pictureRoom = max(pictureRoom, side) }
 
+    /// What plays is shown alone, with room for a picture this many pixels wide. One that came for less room is
+    /// asked for once more, since it would be blurred there for as long as its track plays. The next track's is
+    /// asked for in this size from the start.
+    public func pictureStandsAlone(_ side: Int) {
+        pictureHasRoom(side)
+        if artwork != nil, Wire.artworkSize(drawn: pictureRoom) > lastSize { pictures.larger() }
+    }
+
     /// Asks the helper for a picture, as large as the screen draws it. `PictureWatch` says when to, and whether
     /// what comes is shown.
     func askForPicture(_ asking: PictureWatch.Asking) {
-        let of = asking.of
-        session.request(.artwork(ref: of.ref, size: Wire.artworkSize(drawn: pictureRoom > 0 ? pictureRoom : surroundings.screen))) { [weak self] outcome in
+        let (of, size) = (asking.of, Wire.artworkSize(drawn: pictureRoom > 0 ? pictureRoom : surroundings.screen))
+        session.request(.artwork(ref: of.ref, size: size)) { [weak self] outcome in
             guard let self else { return }
-            guard case let .done(reply) = outcome, let sent = reply.artworkData else { return answered(asking, nil) }
+            guard case let .done(reply) = outcome, let sent = reply.artworkData else { return answered(asking, nil, size) }
             keeper.then { [weak self] in
                 let picture = Data(base64Encoded: sent, options: .ignoreUnknownCharacters).flatMap(Picture.init)
-                DispatchQueue.main.async { self?.answered(asking, picture) }
+                DispatchQueue.main.async { self?.answered(asking, picture, size) }
             }
         }
     }
 
-    private func answered(_ asking: PictureWatch.Asking, _ picture: Picture?) {
-        if pictures.answered(asking, mark: picture?.mark) {
+    private func answered(_ asking: PictureWatch.Asking, _ picture: Picture?, _ size: Int) {
+        let shows = pictures.answered(asking, mark: picture?.mark)
+        // The same picture given again is known in this size too.
+        if shows || picture != nil && picture == lastPicture { lastSize = size }
+        if shows {
             artwork = picture
             lastPicture = picture
             tell()

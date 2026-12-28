@@ -51,7 +51,7 @@ struct RootView: View {
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
         .saysWhatCame(controller)
         .goesOn($tab)
-        .presents(reads: tab != .playing || opened)
+        .presents(OnStage(reads: tab != .playing || opened))
         // A removed remote has only the way back to its pairing.
         .onChange(of: controller.hasHelper) { if !$0, tab.shelf != nil { tab = .playing } }
     }
@@ -151,7 +151,7 @@ struct TelevisionPlaying: View {
                 LinkWords().font(.callout).lineLimit(3)
                 names
                 if let state = controller.state { format(state) }
-                TelevisionPosition().opacity(track == nil ? 0 : 1)
+                PositionLine.television.opacity(track == nil ? 0 : 1)
                 controls
                 SaidLines()
             }
@@ -264,39 +264,9 @@ struct TelevisionPlaying: View {
     }
 }
 
-/// Where the track is, as a bar with the time gone at one end and the time left at the other.
-struct TelevisionPosition: View {
-    @EnvironmentObject private var controller: Controller
-
-    var body: some View {
-        let duration = controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil }
-        TimelineView(.animation(minimumInterval: 0.5, paused: !controller.isPlaying)) { _ in
-            let at = controller.position
-            VStack(spacing: 10) {
-                GeometryReader { room in
-                    let part = duration.flatMap { all in at.map { min(max($0 / all, 0), 1) } } ?? 0
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Look.dim.opacity(0.28))
-                        Capsule().fill(Look.text).frame(width: room.size.width * part)
-                    }
-                }
-                .frame(height: 8)
-                HStack {
-                    Text(at.map(FormatWords.time) ?? "")
-                    Spacer()
-                    Text(FormatWords.left(at, of: duration))
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundColor(Look.dim)
-            }
-            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise, and would read
-            // the bar out where it is not shown.
-            .accessibilityElement()
-            .accessibilityLabel("Position in the track")
-            .accessibilityValue(Says.position(controller.position, of: duration))
-            .accessibilityHidden(controller.state?.track == nil)
-        }
-    }
+extension PositionLine {
+    /// As the TV has it.
+    static var television: PositionLine { PositionLine(bar: 8, font: .caption) }
 }
 
 /// A round button of Now Playing, or with `wide` a long one with words. The one that is chosen is bright, and one that

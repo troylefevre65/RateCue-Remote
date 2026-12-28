@@ -15,6 +15,8 @@ struct NowPlayingScreen: View {
     var seen = true
     /// True while Settings or the pairing does.
     var covered = false
+    /// Something of this is open that takes a while to read, for its root to know.
+    @Binding var opened: Bool
     var toLibrary: () -> Void = {}
     var toSettings: () -> Void = {}
     var toPairing: () -> Void = {}
@@ -82,6 +84,7 @@ struct NowPlayingScreen: View {
         .onChange(of: onShow) { $0 ? shown() : hidden() }
         .onChange(of: inSight) { controller.nowPlaying(inSight: $0, by: id) }
         .onChange(of: format) { controller.formatOpened($0) }
+        .onChange(of: listed || accessories || format) { opened = $0 }
     }
 
     private func shown() {

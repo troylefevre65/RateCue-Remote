@@ -164,6 +164,8 @@ public final class Controller: ObservableObject, SessionListener {
     // MARK: What the pictures need
 
     var lastPicture: Picture?
+    /// The size that picture was asked for in, by its longer side in pixels.
+    var lastSize = 0
     var playingKept: KeptPicture?
     /// The longer side of the largest room a track's picture has had on the screen, in pixels.
     var pictureRoom = 0

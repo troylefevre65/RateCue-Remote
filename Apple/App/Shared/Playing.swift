@@ -4,6 +4,8 @@ import SwiftUI
 
 /// The picture of the playing track, or a faint mark that says none came.
 struct TrackPicture: View {
+    /// True where what plays is shown alone: one that came for less room is asked for once more.
+    var alone = false
     @EnvironmentObject private var controller: Controller
     @Environment(\.displayScale) private var scale
 
@@ -37,7 +39,11 @@ struct TrackPicture: View {
         .accessibilityLabel(controller.artwork == nil ? "No picture came for this track" : "Picture of the playing track")
     }
 
-    private func tell(_ side: CGFloat) { if controller.state?.track != nil { controller.pictureHasRoom(Int(side * scale)) } }
+    private func tell(_ side: CGFloat) {
+        guard controller.state?.track != nil else { return }
+        let pixels = Int(side * scale)
+        if alone { controller.pictureStandsAlone(pixels) } else { controller.pictureHasRoom(pixels) }
+    }
 }
 
 /// Why there is no track, in its picture's place, and the button that opens Music where Music is closed.
@@ -108,8 +114,8 @@ struct Ground: View {
 struct FormatPill: View {
     @Binding var opened: Bool
     let voice: AccessibilityFocusState<OnDevice?>.Binding
-    /// To be read across the room, with nothing but the names beside it.
-    var large = false
+    /// The size of its letters where it is to be read across the room, with nothing but the names beside it. Nil for its small place.
+    var size: CGFloat?
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
@@ -137,15 +143,15 @@ struct FormatPill: View {
         let color = text == nil ? Look.dim : Look.format(state.format)
         let level = Says.noFormat(state) == nil ? FormatWords.level(state) : nil
         return words(text ?? (Says.noFormat(state) == nil ? "\u{2014}" : "No format"), color, level)
-            .font((large ? Font.system(size: 38) : .footnote).weight(.semibold).monospacedDigit())
+            .font((size.map { Font.system(size: $0) } ?? .footnote).weight(.semibold).monospacedDigit())
             // With large letters it is made smaller, and never cut: it is what this app is for.
             .minimumScaleFactor(0.4)
             .multilineTextAlignment(.center)
             // In three lines the very largest would leave nothing for the names.
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .padding(.horizontal, large ? 22 : 12).padding(.vertical, large ? 9 : 5)
+            .padding(.horizontal, size.map { ($0 * 0.58).rounded() } ?? 12).padding(.vertical, size.map { ($0 * 0.24).rounded() } ?? 5)
             // As round as it can be with one line, and no rounder with two, so that no letter stands in a corner.
-            .background(RoundedRectangle(cornerRadius: large ? 32 : 21, style: .circular).fill(color.opacity(0.14)))
+            .background(RoundedRectangle(cornerRadius: size.map { ($0 * 0.84).rounded() } ?? 21, style: .circular).fill(color.opacity(0.14)))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
     }
@@ -218,15 +224,52 @@ struct FormatRest: View {
 /// alone. Whoever has the format read out has it in the words that belong to the format.
 struct CallOut: View {
     let state: RemoteState
-    /// To be read across the room.
-    var large = false
+    /// The size of its letters where it is to be read across the room.
+    var size: CGFloat?
 
     var body: some View {
         if Says.noFormat(state) == nil, let words = Loudness.callOut(state) {
             Text(words)
-                .font((large ? Font.system(size: 34) : .footnote).weight(.semibold).monospacedDigit())
+                .font((size.map { Font.system(size: $0) } ?? .footnote).weight(.semibold).monospacedDigit())
                 .foregroundColor(Loudness.praises(state) ? Look.text : Look.level)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Where the track is, to be looked at alone: a bar this high, with the time gone at one end and the time left at the other.
+struct PositionLine: View {
+    let bar: CGFloat
+    let font: Font
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        let duration = controller.state?.track?.duration.flatMap { $0 > 0 ? $0 : nil }
+        TimelineView(.animation(minimumInterval: 0.5, paused: !controller.isPlaying)) { _ in
+            let at = controller.position
+            VStack(spacing: bar * 1.25) {
+                GeometryReader { room in
+                    let part = duration.flatMap { all in at.map { min(max($0 / all, 0), 1) } } ?? 0
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Look.dim.opacity(0.28))
+                        Capsule().fill(Look.text).frame(width: room.size.width * part)
+                    }
+                }
+                .frame(height: bar)
+                HStack {
+                    Text(at.map(FormatWords.time) ?? "")
+                    Spacer()
+                    Text(FormatWords.left(at, of: duration))
+                }
+                .font(font.monospacedDigit())
+                .foregroundColor(Look.dim)
+            }
+            // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise, and would read
+            // the bar out where it is not shown.
+            .accessibilityElement()
+            .accessibilityLabel("Position in the track")
+            .accessibilityValue(Says.position(controller.position, of: duration))
+            .accessibilityHidden(controller.state?.track == nil)
         }
     }
 }
@@ -366,8 +409,11 @@ struct NoticeList: View {
     /// What of it is here: what is said of the track, which is the first two, the rest, or all.
     enum Which { case track, rest, all }
     var which = Which.all
-    /// False where nothing is to be clicked, and the words stand under others.
+    /// False where nothing is to be clicked or put away.
     var acts = true
+    /// Where its words stand: in the middle under a picture, and at the left under others that begin there.
+    var side = HorizontalAlignment.center
+    var font = Font.footnote
     @Binding var questions: Questions
     let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
@@ -379,11 +425,11 @@ struct NoticeList: View {
     @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
-        VStack(alignment: acts ? .center : .leading, spacing: 8) {
+        VStack(alignment: side, spacing: 8) {
             // They are there for as long as the helper has them, and no tap puts them away: they say why nothing is heard.
             if which != .rest, let standstill { line(standstill.text, amiss: !standstill.over).place(.standstill).transition(.opacity) }
             if which != .rest, let device, let words = device.notice {
-                DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
+                DeviceNotice(word: device.mark, words: words, acts: acts, font: font).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
             if which != .track, let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
@@ -396,7 +442,7 @@ struct NoticeList: View {
                 }
             }
         }
-        .multilineTextAlignment(acts ? .center : .leading)
+        .multilineTextAlignment(side == .center ? .center : .leading)
         .onAppear { (device, standstill) = (controller.deviceShown, controller.state?.standstill) }
         .onChange(of: controller.deviceShown) { shown in withAnimation(.easeInOut(duration: 0.3)) { device = shown } }
         .onChange(of: controller.state?.standstill) { now in withAnimation(.easeInOut(duration: 0.3)) { standstill = now } }
@@ -404,16 +450,18 @@ struct NoticeList: View {
 
     private func line(_ words: String, amiss: Bool = true) -> some View {
         let said = Text(letters.holding(words)).foregroundColor(amiss ? Look.warning : Look.text)
-        return (amiss ? Look.amiss + Text("\u{A0}") + said : said).font(.footnote).fixedSize(horizontal: false, vertical: true).accessibilityLabel(words)
+        return (amiss ? Look.amiss + Text("\u{A0}") + said : said).font(font).fixedSize(horizontal: false, vertical: true).accessibilityLabel(words)
     }
 }
 
 /// RateCue's words on a device that does not have the track's format, with the mark that stands at the format. On an iPhone and an iPad
-/// they are on a card: a tap puts it away, and so does a finger that slides it out. On the TV there is nothing to click, and they are
-/// like what else is noted there.
+/// they are on a card: a tap puts it away, and so does a finger that slides it out. On the TV, and wherever what plays is shown alone,
+/// there is nothing to click, and they are like what else is noted there.
 private struct DeviceNotice: View {
     let word: DeviceMatch
     let words: String
+    let acts: Bool
+    let font: Font
     @EnvironmentObject private var controller: Controller
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var letters
@@ -425,7 +473,7 @@ private struct DeviceNotice: View {
 
     var body: some View {
         notice
-            .font(.footnote)
+            .font(font)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement()
             .accessibilityLabel(words)
@@ -447,14 +495,18 @@ private struct DeviceNotice: View {
 
     private var said: Text { Text(letters.holding(words)).foregroundColor(word == .differs ? Look.warning : Look.text) }
 
+    private var plain: Text { word.sign + Text("\u{A0}") + said }
+
     #if os(tvOS)
-    private var notice: some View { word.sign + Text("\u{A0}") + said }
+    private var notice: some View { plain }
     #else
-    private var notice: some View {
+    @ViewBuilder private var notice: some View { if acts { card } else { plain } }
+
+    private var card: some View {
         HStack(spacing: 10) {
             // The largest letters have the card's whole width.
             if letters.isAccessibilitySize {
-                (word.sign + Text("\u{A0}") + said).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                plain.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 word.sign
                 said.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)

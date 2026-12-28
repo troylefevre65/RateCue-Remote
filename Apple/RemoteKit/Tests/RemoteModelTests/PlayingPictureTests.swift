@@ -63,6 +63,60 @@ import Testing
         #expect(asked == ["track-1 1000"])
     }
 
+    // MARK: What plays, shown alone
+
+    @Test func aPictureThatCameForLessRoomIsAskedForOnceMoreWhereItStandsAlone() async {
+        controller.pictureHasRoom(500)
+        remote.connect()
+        await settle(red)
+        remote.pass(8_000)
+        await give(red)
+        #expect(asked.isEmpty)
+        controller.pictureStandsAlone(990)
+        #expect(asked == ["track-1 1000"])
+        await give(blue)
+        #expect(shown == KeptPicture.mark(of: blue), "The same cover in another size is another picture, by its mark.")
+        controller.pictureStandsAlone(990)
+        controller.pictureStandsAlone(700)
+        #expect(asked.isEmpty, "It has come in that size.")
+        remote.tell(.ofAnotherAlbum)
+        #expect(asked == ["track-9 1000"])
+    }
+
+    @Test func oneThatTheHelperHasNoLargerIsNotAskedForAtEveryLook() async {
+        controller.pictureHasRoom(500)
+        remote.connect()
+        await settle(red)
+        remote.pass(8_000)
+        await give(red)
+        controller.pictureStandsAlone(990)
+        #expect(asked == ["track-1 1000"])
+        await give(red)
+        controller.pictureStandsAlone(990)
+        #expect(asked.isEmpty)
+    }
+
+    @Test func withNoPictureOnShowNothingMoreIsAskedForItsSize() {
+        controller.pictureStandsAlone(990)
+        #expect(asked.isEmpty)
+        remote.connect()
+        #expect(asked == ["track-1 1000"])
+        controller.pictureStandsAlone(1_190)
+        #expect(asked == ["track-1 1000"], "The one that was asked for is still to come.")
+    }
+
+    /// It is known by its own size then: nobody kept the one it was asked for in.
+    @Test func thePictureKeptFromBeforeIsAskedForOnceMoreWhereItIsSmall() async {
+        remote.connect()
+        await settle(red)
+        await remote.startAgain()
+        remote.connect()
+        #expect(shown == KeptPicture.mark(of: red))
+        #expect(asked.isEmpty)
+        controller.pictureStandsAlone(990)
+        #expect(asked == ["track-1 1000"])
+    }
+
     @Test func aJPEGIsAPictureAndWhatIsNoneIsNotShown() async {
         remote.connect()
         await give(Data("no picture".utf8))

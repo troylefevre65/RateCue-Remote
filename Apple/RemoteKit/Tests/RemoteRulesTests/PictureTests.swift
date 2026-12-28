@@ -449,6 +449,52 @@ import Testing
         #expect(askings == [Step(takeFive, 0), Step(takeFive, 1), Step(takeFive, 0), Step(takeFive, 1), Step(takeFive, 2)])
     }
 
+    @Test func aPictureThatIsDrawnLargerIsAskedForOnceMore() {
+        watch.track(takeFive)
+        answer(timeOut)
+        clock.pass(PictureWatch.again[0])
+        answer(timeOut)
+        clock.pass(PictureWatch.again[1])
+        answer(timeOut)
+        #expect(asked.count == 3)
+        watch.larger()
+        #expect(asked.count == 4)
+        // The same cover in another size is another picture, by its mark.
+        let timeOutLarge = 12
+        #expect(answer(timeOutLarge))
+        clock.pass(600_000)
+        #expect(asked.count == 4)
+        // The next track of the album has the larger one.
+        #expect(watch.track(blueRondo) == .returns)
+        #expect(!answer(timeOutLarge))
+    }
+
+    @Test func aPictureThatIsNoLargerAtTheHelperIsAskedForOnceMoreAndStays() {
+        watch.track(takeFive)
+        answer(timeOut)
+        // Before its second asking came due. That one is made now, and the third follows as ever.
+        watch.larger()
+        #expect(askings.last == Step(takeFive, 1))
+        #expect(!answer(timeOut))
+        #expect(watch.settled(takeFive) == timeOut)
+        clock.pass(600_000)
+        #expect(asked.count == 3)
+    }
+
+    @Test func withNoPictureOnShowNothingIsAskedForItsSize() {
+        watch.larger()
+        #expect(asked.isEmpty)
+        watch.track(takeFive)
+        answer(nil)
+        watch.larger()
+        #expect(asked.count == 1, "It is asked about again in a moment as it is.")
+        clock.pass(PictureWatch.again[0])
+        #expect(answer(timeOut))
+        watch.track(nil)
+        watch.larger()
+        #expect(asked.count == 2)
+    }
+
     @Test func anotherTrackBetweenMeansThePictureDoesNotReturn() {
         watch.track(takeFive)
         answer(timeOut)

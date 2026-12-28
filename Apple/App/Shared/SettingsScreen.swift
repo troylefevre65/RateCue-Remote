@@ -23,6 +23,8 @@ struct SettingsScreen: View {
     private static let ofTheNotice =
         "The notice comes once it has been so for five seconds, and leaves a mark at the format. With RateCue's option for at least 24 bits, for example, the two are not meant to match. RateCue's words always stand beside the format."
     #else
+    private static let ofPresentation =
+        "The screen stays on while Music plays, and for five minutes after. Once nobody has touched it for a while, what plays is shown alone, and any touch brings the rest back. It moves about very slowly, since a screen left on for hours can keep a faint image of what it showed."
     private static let ofTheNotice =
         "The notice comes once it has been so for five seconds, and leaves a mark at the format. You can also slide it away with a finger. With RateCue's option for at least 24 bits, for example, the two are not meant to match. A tap on the format always shows RateCue's words."
     #endif
@@ -81,6 +83,12 @@ struct SettingsScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Keep the screen on")
                         Text("While this app is open. A screen left on for hours can keep a faint image of what it showed.").font(.footnote).foregroundColor(Look.dim)
+                    }
+                }
+                Toggle(isOn: $options.presentation) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Presentation Mode")
+                        Text(Self.ofPresentation).font(.footnote).foregroundColor(Look.dim)
                     }
                 }
             }

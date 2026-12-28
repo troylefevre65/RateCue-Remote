@@ -12,6 +12,8 @@ struct RootView: View {
     /// Now Playing is over the library, where only one of the two is seen.
     @State private var playing = true
     @State private var sheet: Sheet?
+    /// Now Playing has the list of what comes open, the star, or what stands behind the tap on the format.
+    @State private var opened = false
 
     /// What lies over the window, one at a time. The next takes the place of the one that is open. So a pairing link has its turn at
     /// once, though it comes from the iPhone's own camera while Settings or the pairing screen is open.
@@ -50,7 +52,7 @@ struct RootView: View {
                     .accessibilitySortPriority(1)
                 NowPlayingScreen(
                     beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
-                    covered: sheet != nil, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
+                    covered: sheet != nil, opened: $opened, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
                 )
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
@@ -70,6 +72,7 @@ struct RootView: View {
                     .accessibilitySortPriority(2)
                 }
             }
+            .presents(onStage(beside, places.library.offsetBy(dx: room.frame(in: .global).minX, dy: room.frame(in: .global).minY)))
             .onAppear { controller.library(covered: !beside && playing) }
             .onChange(of: !beside && playing) { controller.library(covered: $0) }
         }
@@ -91,10 +94,18 @@ struct RootView: View {
         }
         .saysWhatCame(controller)
         .goesOn($playing)
-        .onAppear(perform: keepOn)
-        .onChange(of: options.keepScreenOn) { _ in keepOn() }
-        // The digits are to be read across the room while somebody types them at the Mac.
-        .onChange(of: controller.passcodeUnderWay) { _ in keepOn() }
+    }
+
+    /// Somebody may be reading in Settings, in the library, and where Now Playing has something open. Over Settings what plays may come
+    /// after a while, and over a pairing it may not.
+    private func onStage(_ beside: Bool, _ library: CGRect) -> OnStage {
+        var screen = OnStage(reads: sheet != nil || opened || !beside && !playing, list: beside && sheet == nil ? library : nil)
+        switch sheet {
+        case .settings: screen.pages = 1
+        case .pairing, .link: screen.waits = true
+        case nil: break
+        }
+        return screen
     }
 
     private func turn(to playing: Bool) {
@@ -139,8 +150,6 @@ struct RootView: View {
             }
         }
     }
-
-    private func keepOn() { UIApplication.shared.isIdleTimerDisabled = options.keepScreenOn || controller.passcodeUnderWay }
 }
 
 /// The library: its three shelves along the foot, and over them the bar with what plays.
