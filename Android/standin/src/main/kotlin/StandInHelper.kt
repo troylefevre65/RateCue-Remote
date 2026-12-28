@@ -377,11 +377,16 @@ class StandInHelper(
 
     /**
      * False while the helper cannot read its list of the paired remotes. It then lets none in and
-     * pairs none, and says why under a name of its own: "unauthorized" would tell a remote that it
-     * was removed. Each time one asks, the helper tries again.
+     * says why under a name of its own: "unauthorized" would tell a remote that it was removed.
+     * Each time one asks, the helper tries again. No pairing can be opened at the Mac meanwhile,
+     * so a new remote is told what it is told wherever none is open.
      */
     @Volatile
     var readsItsList = true
+
+    /** False while the helper cannot write that list, as on a full disk. A remote is then not paired, and is told so, and the pairing is over. */
+    @Volatile
+    var writesItsList = true
 
     /**
      * The helpers there have been, in the order they were built, by the words the command `helper`
@@ -607,6 +612,18 @@ class StandInHelper(
     /** How long the helper waits for Music to have the track in the library. A test sets it shorter. */
     @Volatile
     var libraryWithin = LIBRARY_WITHIN
+
+    /**
+     * How long Music takes to have a track in a playlist after it was told to add it, in
+     * milliseconds. It had one there at once each time it was looked at. The helper looks for the
+     * track for [playlistWithin] before it says that it is there.
+     */
+    @Volatile
+    var playlistTakes = 0L
+
+    /** How long the helper looks for a track in the playlist that Music was told to add it to. A test sets it shorter. */
+    @Volatile
+    var playlistWithin = PLAYLIST_WITHIN
 
     /**
      * The most requests one connection may send in two seconds, as the helper has it. A test that
@@ -1049,7 +1066,7 @@ class StandInHelper(
         // Anything that is not the open pairing's secret or code is refused in the same words, so
         // that a guess learns nothing from the answer.
         val now = tick()
-        val open = window?.takeIf { it.isOpen(now) }
+        val open = window?.takeIf { it.isOpen(now) && readsItsList }
         val matches = open != null && (same(offered, open.secret) or same(offered, open.code))
         if (open == null || !matches) {
             if (open != null) {
@@ -1060,14 +1077,14 @@ class StandInHelper(
             refuse(client, id, "unauthorized", "No pairing is open for this.")
             return
         }
-        if (!readsItsList) {
-            log("A remote was not paired: the list of remotes cannot be read.")
-            refuse(client, id, "handsetsUnavailable", LIST_NOT_READ)
-            return
-        }
         open.used = true
         if (handsets.size >= MOST_HANDSETS) {
             refuse(client, id, "tooManyHandsets", "The helper has $MOST_HANDSETS remotes paired already. Remove one at the Mac.")
+            return
+        }
+        if (!writesItsList) {
+            log("A remote was not paired: the list of remotes could not be written.")
+            refuse(client, id, "handsetsUnavailable", LIST_NOT_WRITTEN)
             return
         }
         val token = hex(ByteArray(32).also(random::nextBytes))
@@ -1398,7 +1415,9 @@ class StandInHelper(
                     !world.addsTracks -> fail(client, id, "notAdded", "Music did not add the track to the playlist. It gave its error -1728.")
                     else -> {
                         val song = world.song
-                        fun add(toLibrary: Boolean) {
+                        val shows = playlistTakes
+                        val looks = playlistWithin
+                        fun take(toLibrary: Boolean) {
                             val has = world.add(playlist, song)
                             // What was read of the playlist is let go, so that the next `playlist` for it has the track. No event follows.
                             readPlaylists.remove(playlist.persistentId)
@@ -1406,7 +1425,17 @@ class StandInHelper(
                                 "A remote added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now." +
                                     if (toLibrary) " Music put the track in the library first." else "",
                             )
-                            reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
+                            if (shows <= looks) reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
+                        }
+                        fun add(toLibrary: Boolean) {
+                            // A Music that is later than the helper looks has the track there after all, and the helper has said by then that it could not see it.
+                            if (shows > looks) {
+                                later(looks) {
+                                    log("A remote had Music add a track to a playlist, which does not show it.")
+                                    fail(client, id, "notConfirmed", ADD_NOT_SEEN + if (toLibrary) " Music was asked to put the track in the library, and that was not undone." else "")
+                                }
+                            }
+                            if (shows > 0L) later(shows) { take(toLibrary) } else take(toLibrary)
                         }
                         val takes = libraryTakes
                         val within = libraryWithin
@@ -2663,8 +2692,12 @@ class StandInHelper(
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
 
-        /** The helper's words where it cannot read its list of the paired remotes. */
+        /** The helper's words where it cannot read its list of the paired remotes: to a remote that says hello, and at the Mac to whoever opens a pairing. */
         const val LIST_NOT_READ = "The helper cannot read its list of remotes on the Mac. It lets none in until it can, and tries each time one asks."
+        const val NO_PAIRING = "The helper cannot read its list of remotes on the Mac. No remote can be paired until it can."
+
+        /** The helper's words to a remote that it did not pair, since it could not write the list with that one on it. */
+        const val LIST_NOT_WRITTEN = "The helper could not write its list of remotes on the Mac. No remote was paired."
 
         /** The helper's words for a track that Music came to and does not play, and for a Music that has let go of it. */
         const val DOES_NOT_PLAY = "Music came to this track and does not play it. Play goes on to the next one."
@@ -2714,6 +2747,13 @@ class StandInHelper(
 
         /** The same for a Music that is late with it: longer than the helper waits. */
         const val LIBRARY_LATE = 14_000L
+
+        /** How long the helper looks for a track in the playlist that Music was told to add it to, in milliseconds, and a Music that takes longer. */
+        const val PLAYLIST_WITHIN = 2_000L
+        const val PLAYLIST_LATE = 3_000L
+
+        /** The helper's words where Music was told to add a track and the playlist does not show it. */
+        const val ADD_NOT_SEEN = "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again."
 
         /** How long the helper waits for Music to have the track in the library before it answers that it was not there. */
         const val LIBRARY_WITHIN = 12_000L

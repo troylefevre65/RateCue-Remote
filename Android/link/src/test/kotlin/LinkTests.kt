@@ -2256,7 +2256,7 @@ class LinkTests {
         val cut = assertNotNull(ended.poll(5, TimeUnit.SECONDS))
         assertEquals(Outcome.Lost(connected = false, sent = true), cut)
         assertEquals(Says.ADD_LOST, watch.ended(cut))
-        assertTrue(watch.isCutOff)
+        assertTrue(watch.isInDoubt)
 
         // The helper went on with it, and the remote is connected again by itself. The playlist says what came of it.
         remote.await("the helper should have added the track") { said.any { it.startsWith("A remote added the track") } }
@@ -2265,6 +2265,35 @@ class LinkTests {
         val lines = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(sunday.item, 0, 100))).reply.playlist).page.lines
         assertEquals(1, lines.count { it.title == "Blue Train" })
         assertEquals("Blue Train", lines.last().title)
+    }
+
+    @Test
+    fun anAddThatMusicIsLateToShowIsNotConfirmedAndThePlaylistHasTheTrackAfterAll() {
+        val helper = helper()
+        helper.playlistWithin = 100
+        helper.playlistTakes = 500
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val sunday = playlists()[1]
+        assertEquals(7, sunday.trackCount)
+
+        val watch = AddWatch()
+        assertTrue(watch.asks())
+        val unseen = remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))
+        val error = assertIs<Outcome.Refused>(unseen).error
+        assertEquals(Errors.NOT_CONFIRMED, error.code)
+        assertEquals(
+            "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again.",
+            Says.notAdded(error),
+        )
+        assertNull(watch.ended(unseen))
+        assertTrue(watch.isInDoubt)
+
+        // The playlists say what came of it, once Music has it there. A second try is then told so, and adds nothing.
+        remote.await("the playlist should have the track after all") { said.any { it.startsWith("A remote added the track") } }
+        assertEquals(8, playlists()[1].trackCount)
+        assertEquals(Errors.NOT_ADDED, assertIs<Outcome.Refused>(remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))).error.code)
+        assertEquals(8, playlists()[1].trackCount)
     }
 
     @Test
@@ -3515,15 +3544,21 @@ class LinkTests {
     }
 
     @Test
-    fun aHelperThatCannotReadItsListOfRemotesPairsNoneAndSaysWhy() {
+    fun aHelperThatCannotWriteItsListOfRemotesPairsNoneAndSaysWhy() {
         val helper = helper()
-        helper.readsItsList = false
+        helper.writesItsList = false
         val secret = Proof.Secret(helper.openPairing().secret)
         val refused = assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result)
         // Under any name but "unauthorized" the app says the helper's words alone, and nothing of a code that may be mistyped.
         assertEquals(Errors.HANDSETS_UNAVAILABLE, refused.code)
-        assertEquals(StandInHelper.LIST_NOT_READ, refused.message)
+        assertEquals(StandInHelper.LIST_NOT_WRITTEN, refused.message)
         assertEquals(0, helper.handsets().size)
+
+        // That pairing is over, and one opened once the list can be written goes through.
+        helper.writesItsList = true
+        assertEquals(Errors.UNAUTHORIZED, assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result).code)
+        assertIs<PairingAttempt.Result.Paired>(pair(endpoint(helper), Proof.Secret(helper.openPairing().secret)).result)
+        assertEquals(1, helper.handsets().size)
     }
 
     @Test
