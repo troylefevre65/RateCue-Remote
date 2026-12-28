@@ -112,6 +112,10 @@ struct TelevisionLyrics: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ComesLate(late: controller.lyrics == .asking))
                 .id(words)
+        } else {
+            // Something has to be there. With nothing in it this half has no width, what plays moves to the middle, and the page
+            // under this one shows at both sides: seen in a simulator on Dec 28, 2026, behind the question.
+            Color.clear
         }
     }
 
