@@ -30,7 +30,7 @@ param(
 $ErrorActionPreference = "Stop"
 # Asked before anything is sent anywhere: a phone or a tablet that somebody has is none of these.
 foreach ($name in $Phone, $Tablet, $SmallTablet) { if ($name -notmatch "^emulator-\d+$") { throw "STOP: $name is not an emulator." } }
-$checks = "phone", "tablet", "small-tablet", "devices", "compose"
+$checks = "phone", "tablet", "small-tablet", "devices", "front-page", "compose"
 $Target = "emulator"
 $Serial = $Phone
 . (Join-Path $PSScriptRoot "../checks/device.ps1")
@@ -114,6 +114,18 @@ function Save-Capture([string]$name, [string]$track, [int]$from, [int]$for = 3, 
     Send-StandIn "pause"
 }
 
+# The phone and the tablet at the same second of one track, which a search on the tablet has found.
+function Save-Pair([string]$name, [string]$word, [string]$track, [string]$master) {
+    try {
+        Use-Emulator $Phone
+        Use-Emulator $Tablet
+        Send-StandIn "master $master"
+        Search-AppleMusic $word
+        Send-Play $track
+        Save-Capture "$name-tablet" $track 71 -beside $Phone -besideName "$name-phone"
+    } finally { foreach ($one in $Phone, $Tablet) { $script:sel = @("-s", $one); Reset-Emulator } }
+}
+
 # Sees to it that Presentation Mode is on in Settings, and goes back to Now Playing.
 function Show-PresentationMode {
     Open-Settings
@@ -191,16 +203,11 @@ if (Wanted "small-tablet") {
     } finally { Reset-Emulator "1600x2680" }
 }
 
-if (Wanted "devices") {
-    try {
-        Use-Emulator $Phone
-        Use-Emulator $Tablet
-        Send-StandIn "master -18.9 -2.4 -13.0"
-        Search-AppleMusic "rain"
-        Send-Play "Waltz for a Rainy Sunday"
-        Save-Capture "devices-tablet" "Waltz for a Rainy Sunday" 71 -beside $Phone -besideName "devices-phone"
-    } finally { foreach ($one in $Phone, $Tablet) { $sel = @("-s", $one); Reset-Emulator } }
-}
+if (Wanted "devices") { Save-Pair "devices" "rain" "Waltz for a Rainy Sunday" "-18.9 -2.4 -13.0" }
+
+# No picture in this folder is made of these two. They are for the front page's, which has all devices
+# at this second of this track, and is put together on the development Mac.
+if (Wanted "front-page") { Save-Pair "first-light" "light" "First Light" "-17.2 -1.3 -11.4" }
 
 if (Wanted "compose") {
     foreach ($picture in "devices", "phone", "tablet") {

@@ -12,7 +12,8 @@ They show the app as it runs, to whoever comes upon the project. Each is several
 - **The numbers are made up too:** the formats, how loud a track was mastered, and how far Music turns it down. They show what the app says of such a track. Nobody measured them.
 - **The app is the released one.** On Dec 28, 2026 that was App 0.3.1. It ran on an emulated phone and an emulated large tablet, both with Android 17, and on an emulated 8.7-inch one with Android 16, with [the stand-in](../README.md#trying-it-without-a-mac) in the helper's place.
 - **The ground is that of [the pictures of the apps for iPhone, iPad and Apple TV](../../Apple/README.md#how-it-looks),** so that all of them look like one family. Those are taken on the development Mac, and with the music of this folder as well: a script there reads `music.json` and draws the covers. So a change of either is said to its session.
-- **[The front page](../../README.md) has both apps on one picture,** all at the same second of "First Light". The development Mac puts it together. Its Android phone and tablet are two plain captures that the PC took for it with App 0.3.1.
+- **[The front page](../../README.md) has both apps on one picture,** all at the same second of "First Light". The development Mac puts it together. Its Android phone and tablet are two plain captures that the PC took for it with App 0.3.1. The script's part `front-page` takes them, as `first-light-phone.png` and `first-light-tablet.png`.
+- **A new cover has plain letters:** each `<text>` with its place, size, weight, slant, spacing and colour in its own attributes. The script on the development Mac draws the letters by itself, and a `<tspan>`, a `transform` or a style on a group round them would not come through.
 
 ## Taking them again
 
@@ -26,8 +27,8 @@ A release that changes one of these screens wants new pictures. A script takes t
    standin/build/install/standin/bin/standin --name "Living Room" --no-window --commands build/commands.txt --music pictures/music.json --covers build/covers
    ```
 
-2. **Start three emulators, each with the released app:** a phone of 1080 by 2400, a tablet of 2560 by 1600 that lies on its side, and a small one of 800 by 1340 at 213 dpi. For each run `adb -s NAME reverse tcp:47826 tcp:47826`, type `pair 127.0.0.1` to the stand-in, and hand the link over [as with any emulator](../README.md#trying-it-without-a-mac).
-3. **Take the captures.** The script taps its way through the app, puts the captures together, and writes the three pictures into this folder. `-Only` takes some of its parts alone: `phone`, `tablet`, `small-tablet`, `devices`, `compose`.
+2. **Start three emulators, each with the released app:** a phone of 1080 by 2400, a tablet of 2560 by 1600 that lies on its side, and a small one of 800 by 1340 at 213 dpi. For each run `adb -s NAME reverse tcp:47826 tcp:47826`, type `pair 127.0.0.1` to the stand-in, and hand the link over [as with any emulator](../README.md#trying-it-without-a-mac). Give them a minute after their start: once, half a minute after it, the bar at the top had two satellites where the Wi-Fi's sign belongs.
+3. **Take the captures.** The script taps its way through the app, puts the captures together, and writes the three pictures into this folder. `-Only` takes some of its parts alone: `phone`, `tablet`, `small-tablet`, `devices`, `front-page`, `compose`.
 
    ```sh
    pwsh pictures/take-pictures.ps1 -Commands build/commands.txt -Phone emulator-5554 -Tablet emulator-5556 -SmallTablet emulator-5558
