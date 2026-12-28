@@ -239,7 +239,7 @@ struct PocketLyrics: View {
                         LyricRows(
                             sheet: sheet, sung: controller.positionForWords.flatMap { sheet.row(at: $0) },
                             goes: !going.place.isMoved && !going.place.isHeld && read == nil, moved: going.place.isMoved, read: $read,
-                            chosen: choose, felt: felt
+                            top: going.place.top, stands: { going.place.stands(at: $0) }, chosen: choose, felt: felt
                         )
                     }
                     .id(track?.artwork)
@@ -305,13 +305,28 @@ private struct LyricRows: View {
     /// The listener looks for something in them, and all of them are brighter.
     let moved: Bool
     let read: AccessibilityFocusState<Int?>.Binding
+    /// Words without times: the row the listener put at the top, for a page that comes anew, as on an iPad that was turned.
+    let top: Int?
+    /// They were moved to where this row is at the top.
+    let stands: (Int?) -> Void
     /// The listener chose a row. It is told where in the track that is begun, in seconds.
     let chosen: (Double) -> Void
     let felt: (Feels.Felt) -> Void
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Where the rows of words without times end. Nothing is drawn by it, so a change of it draws nothing anew.
+    @State private var page = Page()
+
+    private final class Page { var ends: [Int: Double] = [:] }
+
+    private struct Ends: PreferenceKey {
+        static let defaultValue: [Int: Double] = [:]
+        static func reduce(value: inout [Int: Double], nextValue: () -> [Int: Double]) { value.merge(nextValue()) { $1 } }
+    }
 
     /// How far down the row that is sung stands, as a part of the height.
     private static let height = 0.38
+    /// How much of the height the words fade away in at the top. What is above the end of that is not read.
+    private static let edge = 0.07
 
     /// The row that is to be in its place. Nil while the words stay where they are. Before the first row is sung, it is the one that is
     /// waited for.
@@ -327,20 +342,29 @@ private struct LyricRows: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, room.size.height * (sheet.isTimed ? Self.height : 0.04))
                     .padding(.bottom, room.size.height * (sheet.isTimed ? 1 - Self.height : 0.08))
-                    .background(Feels(felt: felt))
+                    .coordinateSpace(name: Self.all)
+                    .onPreferenceChange(Ends.self) { page.ends = $0 }
+                    .background(Feels { what in
+                        if case let .moved(to) = what, !sheet.isTimed { stands(LyricsPlace.row(at: to + room.size.height * Self.edge, in: page.ends)) }
+                        felt(what)
+                    })
                 }
-                // They begin where the music is, on a device that was turned too.
-                .onAppear { if sheet.isTimed { rows.scrollTo(sung ?? 0, anchor: Self.place) } }
+                // They begin where the music is, and without times where the listener had put them, on a device that was turned too.
+                .onAppear {
+                    if sheet.isTimed { rows.scrollTo(sung ?? 0, anchor: Self.place) } else if let top { rows.scrollTo(top, anchor: UnitPoint(x: 0, y: Self.edge)) }
+                }
                 .onChange(of: wanted) { row in
                     guard let row else { return }
                     withAnimation(still ? nil : .easeInOut(duration: 0.45)) { rows.scrollTo(row, anchor: Self.place) }
                 }
             }
         }
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: Self.edge), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
     }
 
     private static var place: UnitPoint { UnitPoint(x: 0, y: height) }
+    /// The name of all the rows together, from the top of the first to the foot of the last.
+    private static let all = "all the rows"
 
     @ViewBuilder private func line(_ row: LyricsSheet.Row) -> some View {
         if sheet.isTimed, let at = row.at {
@@ -374,6 +398,7 @@ private struct LyricRows: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 3)
+                .background(GeometryReader { Color.clear.preference(key: Ends.self, value: [row.id: $0.frame(in: .named(Self.all)).maxY]) })
                 .accessibilityFocused(read, equals: row.id)
                 .accessibilityHidden(row.text.isEmpty)
         }
@@ -385,7 +410,8 @@ private struct LyricRows: View {
 ///
 /// SwiftUI says none of this before iOS 17, so it looks for the system's own view that moves the page, which is over this one.
 private struct Feels: UIViewRepresentable {
-    enum Felt { case held(Bool), moved }
+    /// `moved` has how much of the page is above its window now, in points.
+    enum Felt { case held(Bool), moved(Double) }
     let felt: (Felt) -> Void
 
     func makeUIView(context _: Context) -> Feeler { Feeler() }
@@ -423,7 +449,7 @@ private struct Feels: UIViewRepresentable {
             self.finger = finger
             // Where the page moves by itself none of the three is so.
             watching = found.observe(\.contentOffset) { [weak self] page, _ in
-                if page.isTracking || page.isDragging || page.isDecelerating { self?.felt(.moved) }
+                if page.isTracking || page.isDragging || page.isDecelerating { self?.felt(.moved(page.contentOffset.y + page.adjustedContentInset.top)) }
             }
         }
 

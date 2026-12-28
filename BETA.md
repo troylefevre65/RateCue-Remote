@@ -10,13 +10,17 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 
 **The list is closed,** since all four have said yes. Nobody begins a feature that is not on it.
 
+**Features are locked since 3:57 PM MST on Dec 28, 2026,** when the last line of the list came in. The tag `feature-lock` is on `19aadee` here and on `2492d80` in RateCue's repository.
+
 ## What still goes in
+
+**All of it is in,** and the list is kept as the record.
 
 | What | Where it stands | Whose |
 | --- | --- | --- |
-| Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | In `main` with [pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162). Tried on emulated devices, against a stand-in whose words are made up | The PC |
-| The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | Built, and tried on an iPad in a simulator with a made-up Music. It is a screen, on rules that are in `main` | The development Mac |
-| RateCue 0.11.5, with what is in its `main` by then. It brings mends and clearer words, and no feature. RateCue is locked with it | Being prepared, after [134](https://github.com/troylefevre65/RateCue/pull/134) | The Hi-Fi Mac |
+| Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | In `main` with [pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162), and [released](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.0-e1b06ec) in App 0.4.0 at 4:20 PM on Dec 28. Tried on emulated devices, against a stand-in whose words are made up | The PC |
+| The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | In `main` with [pull request 176](https://github.com/troylefevre65/RateCue-Remote/pull/176), and at TestFlight in build 1097. Tried on an iPad in a simulator, against the helper's own code with a made-up Music | The development Mac |
+| RateCue 0.11.5, with what is in its `main` by then. It brings mends and clearer words, and no feature. RateCue is locked with it | [Released](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.5) at 4:04 PM on Dec 28 | The Hi-Fi Mac |
 
 **The two tablets are one line:** either has the page, or neither. An app in which the lyrics were not seen with the real helper and the real LRCLIB, its question to the listener among it, goes into the beta without the button for them. The Apple TV's is held to the same.
 

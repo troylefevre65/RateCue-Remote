@@ -231,6 +231,10 @@ public final class LyricsPlace {
     /// True while a finger is on them.
     public private(set) var isHeld = false
 
+    /// The row that the listener put at the top of words without times. They do not move by themselves, so a page that is laid out anew,
+    /// as when an iPad is turned, begins there again. Nil where nobody moved them, and with another track.
+    public private(set) var top: Int?
+
     public init(clock: any RunningClock, changed: @escaping () -> Void) {
         self.clock = clock
         self.changed = changed
@@ -273,6 +277,13 @@ public final class LyricsPlace {
         changed()
     }
 
+    /// Words without times were moved to where this row is at the top. Nothing is drawn by it, so nobody is told.
+    public func stands(at row: Int?) { if let row { top = row } }
+
+    /// The row at the top of a page that begins at `point` of all there is: the first that ends below it. `ends` has where each row ends.
+    /// Nil where none does.
+    public static func row(at point: Double, in ends: [Int: Double]) -> Int? { ends.filter { $0.value > point }.map(\.key).min() }
+
     private func waits(_ isTimed: Bool) {
         waiting?.cancel()
         waiting = isTimed && !isHeld ? clock.after(Self.waits) { [weak self] in self?.back() } : nil
@@ -282,6 +293,7 @@ public final class LyricsPlace {
     public func back() {
         waiting?.cancel()
         waiting = nil
+        top = nil
         guard chosen != nil || isMoved else { return }
         chosen = nil
         isMoved = false

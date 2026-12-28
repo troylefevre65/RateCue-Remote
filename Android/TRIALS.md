@@ -980,6 +980,8 @@ It has not met the real helper, and no released helper answers so.
 
 **Not looked at:** Settings and what plays alone on the large tablet, a screen reader, a change of track while such words stand, and the real RateCue 0.11.5, which was not released when this was written.
 
+**App 0.4.0 over App 0.3.2, as the owner's tablet was to get it,** at 16:05 that day, against the stand-in, on an emulated tablet of 8.7 inches with Android 16. The released 0.3.2 was put there anew and paired, and the file built at `fb65c7d` went over it. It opened connected, with **Lyrics** under the track's names. A tap on that brought the question first, and the stand-in's log had no lookup until it was answered. After **Get lyrics** it had one, and the words stood with the sung line bright.
+
 **How long words at the top of the screen stay,** from 16:08 to 16:12 that day, against the stand-in, whose Music was late with an added track, so that the app said the helper's words for an add that was not confirmed. App 0.4.0 took every sentence away after seven seconds. The source at `98fb7eb` keeps a longer one for longer. Each time is by looks at the app's own list of views, some forty a second:
 
 | Sentence | Device | App 0.4.0 | With the change |
@@ -991,6 +993,12 @@ It has not met the real helper, and no released helper answers so.
 | 194 letters, five lines | The phone | Not timed. By the pictures of 14:52 that day it was gone after seven seconds, on a phone with Android 17 | 13.6 s |
 
 Not seen: a real helper's words, a device that is not emulated, and whether the pace is right for a reader.
+
+**The pictures of App 0.4.0,** from 16:23 to 16:28 that day, by [their script](pictures/README.md#taking-them-again), on three emulated devices. It took thirteen captures, two of them of the page with the lyrics, which it had not taken before. Held against those of App 0.3.2, pixel by pixel:
+
+- **The phone's six are as they were,** but for the knob of the position on one of them, which stands two pixels further on.
+- **The four with Now Playing on a tablet have the button.** On the large tablet on its side it stands beside the line of Up Next. On the small one upright, where Up Next is at the top, it has a line of its own, and the cover is a little smaller for it.
+- **The one of what plays alone has the same on it,** in another place on the screen, since all of it moves about there.
 
 ## The tests
 
