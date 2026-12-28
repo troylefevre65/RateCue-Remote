@@ -52,6 +52,7 @@ RateCue-Remote/
   PROTOCOL.md          the contract between the helper and a remote
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
+  COMPARISON.md        other ways to play Apple Music on a Hi-Fi, and where each one stops
   CLAUDE.md            for the sessions that work here: what is not asked of the owner
   Trials/
     M1/                the record of milestone M1, with what was played and what Music did
@@ -75,7 +76,7 @@ RateCue-Remote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
+Today there are the six documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
 
 ## What it rests on
 
@@ -91,6 +92,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Protocol](PROTOCOL.md): how a remote finds, pairs with and talks to the helper.
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
+- [Other ways to play Apple Music on a Hi-Fi](COMPARISON.md): Sonos, Bluesound, Eversolo, Apple TV and Lysoniq, where each one stops, and where this stops.
 
 ## Status
 
