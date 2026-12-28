@@ -413,6 +413,19 @@ import Testing
         #expect(remote.asked("addToPlaylist").isEmpty && remote.asked("playlists").isEmpty, "Nothing was sent, so there is nothing to look for.")
     }
 
+    @Test func oneThatWasCutOffIsStillLookedForWhenTheNextOneCouldNotBeSent() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.lose()
+        // Chosen once more before the helper is back: it cannot be sent, and says so. The first one may have been done all the same.
+        controller.add("track-1", to: first)
+        #expect(controller.said == "Not connected to the helper, so nothing was asked.")
+        remote.pass(500)
+        remote.greet()
+        #expect(remote.asked("addToPlaylist").isEmpty)
+        #expect(remote.asked("playlists").count == 1, "The playlists say what came of the first.")
+    }
+
     @Test func anAddThatWasSentBeforeDoesNotMakeTheNextOneLookSent() {
         remote.connect()
         controller.add("track-1", to: first)

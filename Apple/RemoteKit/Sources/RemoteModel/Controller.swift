@@ -652,7 +652,9 @@ public final class Controller: ObservableObject, SessionListener {
             // are read again once the helper is back. It is never sent a second time by itself: that could add the track twice. One
             // that was never sent has changed nothing, and that is said. QA's review found on Dec 28, 2026 that the two looked alike.
             case .lost:
-                addLost = !addGoingOut
+                // Set where it went out, and never taken back here: one that was cut off is still to be looked for when the
+                // next one could not be sent. The PC's session found that the second took the mark of the first away.
+                if !addGoingOut { addLost = true }
                 say(addGoingOut ? Says.playNotConnected : Says.addLost)
             }
             tell()
