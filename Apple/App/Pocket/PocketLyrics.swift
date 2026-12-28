@@ -35,6 +35,8 @@ struct PocketLyrics: View {
     /// When the page came. A question that is put while it still comes is not shown.
     @State private var cameAt = Date()
     @State private var id = UUID()
+    /// How high what is said under the picture is, where the page is on its side.
+    @State private var saidNeeds: CGFloat = 0
     @AccessibilityFocusState private var voice: OnDevice?
     /// The row VoiceOver is at.
     @AccessibilityFocusState private var read: Int?
@@ -43,6 +45,8 @@ struct PocketLyrics: View {
     private static let settles = 0.7
     /// How far all of it moves about, as a part of the window.
     private static let drifts: CGFloat = 0.01
+    /// The least height the picture is worth showing at beside the words.
+    private static let least: CGFloat = 120
 
     private var sheet: LyricsSheet? { controller.lyrics.sheet }
     /// The services on the web that the listener has said yes to on this iPad.
@@ -127,16 +131,22 @@ struct PocketLyrics: View {
                 }
                 .barSize()
                 .clearOfTheCorner()
-                // Where the picture, the names, the format and the notices need more than the height there is, they move under the
-                // finger, and the position and the transport stay where they are.
+                // The picture gives way to what is said under it, as the rest of what RateCue says behind a tap, down to a small one.
+                // Where even that needs more than the height there is, all of it moves under the finger, and the position and the
+                // transport stay where they are.
                 GeometryReader { high in
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 10) {
-                            TrackPicture().aspectRatio(1, contentMode: .fit)
-                            names(.center)
-                            formatLines(.center)
-                            NoticeList(acts: false, questions: .constant(Questions()), voice: $voice)
-                            SaidLines()
+                            TrackPicture().aspectRatio(1, contentMode: .fit).frame(maxHeight: max(Self.least, high.size.height - saidNeeds - 10))
+                            VStack(spacing: 10) {
+                                names(.center)
+                                formatLines(.center)
+                                NoticeList(acts: false, questions: .constant(Questions()), voice: $voice)
+                                SaidLines()
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .tellsItsHeight()
+                            .onPreferenceChange(High.self) { saidNeeds = $0 }
                         }
                         .frame(maxWidth: .infinity, minHeight: high.size.height)
                     }
@@ -202,7 +212,7 @@ struct PocketLyrics: View {
     private func formatLines(_ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: 4) {
             FormatPill(opened: $format, voice: $voice)
-            FormatRest(opened: $format)
+            FormatRest(opened: $format, side: side)
             if !format, let state = controller.state, state.track != nil {
                 CallOut(state: state).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { format = true } }
             }
