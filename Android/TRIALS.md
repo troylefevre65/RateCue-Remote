@@ -873,6 +873,8 @@ The mend is the helper's, and is in helper 0.3.16, released at 08:50 that mornin
 
 **App 0.3.1 is released,** since 18:14 that day, at the owner's word, from `main` at `e2a595b`, with the code of the file built at `497eddf`. It went onto the owner's tablet at 18:14:45 and onto the owner's phone at 18:15:05, at the owner's word, over the released 0.3.0, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the released 0.3.0 on the emulated phones with Android 7.0 and 17 and on the twin of the owner's tablet with Android 16, all at once, and passed the 19 checks from 18:16 to 18:20.
 
+**The sentence on the bits, which says since `36751bd` that they are worked out,** at 19:01 that evening, on the phone of 360 by 640 dp with Android 7.0. The longest words that can stand behind the tap on the format were there, with a loud master, its peaks, its loudest passage and a track turned down to 32%. In letters of the usual size and 1.3 times that, all of them were in sight over the transport, and no number stood apart from its unit. App 0.3.1 has the sentence as it was before.
+
 **Not seen:** any of it on a real device, or from a real helper.
 
 ## The tests

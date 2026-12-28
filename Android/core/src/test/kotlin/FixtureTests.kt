@@ -570,7 +570,7 @@ class FixtureTests {
         assertEquals("23.2 of 24 bits get through", Loudness.callOut(state))
         assertEquals(
             "Mastered at −11.3 LUFS, with its peaks 11.5 dB above its average and 8.8 dB above its loudest passage. " +
-                "Music turns it down to 58%, so 23.2 of its 24 bits reach the device. With Sound Check off, Music does this with stations only.",
+                "Music turns it down to 58%, so by arithmetic 23.2 of its 24 bits reach the device. With Sound Check off, Music does this with stations only.",
             Says.level(state),
         )
         assertEquals(emptyList(), state.notices)

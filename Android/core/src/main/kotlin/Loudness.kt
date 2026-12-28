@@ -18,9 +18,9 @@ import kotlin.math.roundToInt
  * track down to tells of the loudest ones: Music brings the tracks of a station to one loudness, so
  * one that it turns down by 10 dB was mastered 10 dB above that.
  *
- * **The bits.** Turned down, every sample is multiplied, and what comes of it is rounded to the
+ * **The bits.** Turned down, every sample is multiplied, and what comes of it has to fit the
  * device's bits. Every 6 dB cost one, counted from the device's. A device that has more of them than
- * the track has room for that, and then none is lost.
+ * the track has room for that. This is arithmetic: nobody has measured what reaches a device.
  *
  * All of it is worked out of numbers in the helper's state, and none of it is a format. The apps for
  * Apple's devices have the same rule, and the tests of both read `Protocol/rules/loudness.json`.
