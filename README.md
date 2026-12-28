@@ -2,9 +2,9 @@
 
 **A remote control for Apple Music on a Hi-Fi Mac, with search and the playing format**
 
-RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a phone, a tablet or an Apple TV you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
+RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a phone, a tablet or an Apple TV you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. A tablet and an Apple TV can show [the lyrics](Apple/README.md#lyrics) as well. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
-![Five devices with RateCue Remote, all at the same second of the same track: a television, and in front of it an iPad, an iPhone, an Android phone and an Android tablet. Each shows the track's cover, its format, 96 kHz / 24-bit, in green, and the words Dynamic master: −17 LUFS. The iPad and the tablet have a search of Apple Music beside it.](Apple/Screenshots/devices.jpg)
+![Five devices with RateCue Remote, all at the same second of the same track: a television, and in front of it an iPad, an iPhone, an Android phone and an Android tablet. Each shows the track's cover, its format, 96 kHz / 24-bit, in green, and the words Dynamic master: −17 LUFS. The iPad and the tablet have a search of Apple Music beside it, and a button for the lyrics.](Apple/Screenshots/devices.jpg)
 
 *The phone and the tablet at the right have the app for Android, which [can be had now](Android/INSTALL.md). The television, the iPad and the iPhone have the one for Apple's devices, which is [being made](Apple/README.md) and is not released. There are more pictures of [the app for Android](Android/README.md#how-it-looks) and of [the app for Apple's devices](Apple/README.md#how-it-looks). Every song, artist and cover in them is made up.*
 
