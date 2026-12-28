@@ -1830,6 +1830,7 @@ The owner asked for it on the afternoon of Dec 27, 2026, after a track that Musi
 - **How it stands:** the helper's half is in `main`, and the app for iPhone, iPad and Apple TV has its own in its source, where [its page](Apple/README.md#one-app-for-the-three) has what was seen of it. RateCue's half is the Hi-Fi Mac's, and Android's is the PC's.
 - **Checked:** the helper's 744 tests, 4 of them new, against a stand-in for RateCue. A helper built from them, with a made-up Music and a made-up RateCue, gave the three numbers to the app on an iPhone and an Apple TV in simulators, and the line and the words behind the tap were right for the loudness war, for a dynamic master and for the loudness alone.
 - **Not seen yet:** the numbers from a real RateCue, on a real remote. No released RateCue gives them.
+- **The bits are said to be worked out,** in the app for Android since `36751bd`, after App 0.3.1: "…, so by arithmetic 14.3 of its 16 bits reach the device." The owner asked that evening that RateCue's texts keep a reason apart from what was seen, and nobody has measured what reaches a DAC. [The shared examples](Protocol/rules/says.json) have it for every app.
 
 #### A change of track that looked like a pause
 
