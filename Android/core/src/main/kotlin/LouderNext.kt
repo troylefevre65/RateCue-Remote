@@ -9,10 +9,10 @@ import kotlin.math.roundToInt
  * once.
  *
  * Music turns tracks of a station down by itself. A song put next is none of the station's, and
- * Music leaves it alone, and from that moment on the track that is playing too. Music's log has two
- * such rises, of 4.7 dB and of 2.7. By arithmetic a track that Music has at 32% would come out 9.9 dB
- * louder, for which an amplifier gives about ten times the power, and so the owner asked on Dec 27,
- * 2026 that a remote says it first.
+ * Music leaves it alone, and from that moment on the track that is playing too. Music's log has four
+ * such rises, of 4.7, 2.7, 3.0 and 1.2 dB. By arithmetic a track that Music has at 32% would come out
+ * 9.9 dB louder, for which an amplifier gives about ten times the power, and so the owner asked on
+ * Dec 27, 2026 that a remote says it first.
  *
  * How much louder it gets is worked out of the level alone. Where there is none, as in a track's
  * first moments or with RateCue closed, it is asked without a number while the helper knows that a
