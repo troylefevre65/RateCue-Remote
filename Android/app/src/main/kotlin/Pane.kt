@@ -68,6 +68,9 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     protected var settled = false
         private set
 
+    /** True where somebody may be reading, and so leaves the device alone for longer. What plays is then shown alone later. */
+    open val reads: Boolean get() = true
+
     /** False once what the pane shows is no longer there to show. It is then put away. */
     open val stands: Boolean get() = true
 

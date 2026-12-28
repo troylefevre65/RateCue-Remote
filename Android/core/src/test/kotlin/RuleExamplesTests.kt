@@ -103,6 +103,13 @@ class RuleExamplesTests {
         "timeSaid" to { given -> words(FormatWords.timeSaid(given.number("seconds")!!)) },
     )
 
+    @Test
+    fun howATrackWasMasteredAndWhatIsLeftOfItsBits() = holds(
+        "loudness", emptyMap(),
+        "callOut" to { given -> words(Loudness.callOut(given.state())) },
+        "praises" to { given -> JsonPrimitive(Loudness.praises(given.state())) },
+    )
+
     private fun link(link: JsonObject): Link = when (link.text("is")) {
         "idle" -> Link.Idle
         "looking" -> Link.Looking(link.whole("failures")!!, link.text("why"))
@@ -330,6 +337,34 @@ class RuleExamplesTests {
                     said.match?.let { put("match", it) }
                 }
             } ?: JsonNull
+        },
+    )
+
+    /** Each example is a run of things that happen, and what is so after them. */
+    @Test
+    fun whatPlaysShownAlone() = holds(
+        "presentation-watch", emptyMap(),
+        "after" to { given ->
+            val timer = FakeTimer()
+            var free = true
+            val watch = PresentationWatch(timer, mayBegin = { free }, changed = {})
+            for (step in given.list("steps")!!.map { it as JsonObject }) {
+                val (what, how) = step.entries.single()
+                when (what) {
+                    "on" -> watch.isOn = step.flag(what)!!
+                    "music" -> watch.music(plays = how.asText == "plays", hasTrack = how.asText != "none")
+                    "touched" -> watch.touched()
+                    "reads" -> watch.reads = step.flag(what)!!
+                    "held" -> watch.isHeld = step.flag(what)!!
+                    "free" -> free = step.flag(what)!!
+                    "pass" -> timer.pass(step.whole(what)!!.toLong())
+                    else -> error("No step is called $what.")
+                }
+            }
+            buildJsonObject {
+                put("keepsOn", watch.keepsOn)
+                put("isAlone", watch.isAlone)
+            }
         },
     )
 

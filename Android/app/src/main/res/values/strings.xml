@@ -217,6 +217,11 @@
     <string name="value_no">No</string>
     <string name="keep_screen_on">Keep the screen on</string>
     <string name="keep_screen_on_note">While this app is open. A screen left on for hours can keep a faint image of what it showed.</string>
+    <!-- The app for the Apple TV has the same, in nearly the same words. -->
+    <string name="presentation">Presentation Mode</string>
+    <string name="presentation_note">The screen stays on while Music plays, and for five minutes after. Once nobody has touched it for a while, what plays is shown alone, and any touch brings the rest back. It moves about very slowly, since a screen left on for hours can keep a faint image of what it showed.</string>
+    <!-- Said by a screen reader after "Double-tap to". -->
+    <string name="presentation_back">bring the rest back</string>
     <string name="look">Look</string>
     <string name="look_dark">Dark</string>
     <string name="look_light">Light</string>

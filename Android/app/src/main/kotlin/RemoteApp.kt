@@ -54,6 +54,14 @@ class Options(context: Context) {
         get() = kept.getBoolean("keepScreenOn", false)
         set(value) = kept.edit().putBoolean("keepScreenOn", value).apply()
 
+    /**
+     * Presentation Mode: the screen stays on while Music plays, and what plays is shown alone once
+     * nobody has touched it for a while. The owner asked for it on Dec 27, 2026. Off unless chosen.
+     */
+    var presentation: Boolean
+        get() = kept.getBoolean("presentation", false)
+        set(value) = kept.edit().putBoolean("presentation", value).apply()
+
     /** Dark unless chosen: the remote is used in a dark room. */
     var light: Boolean
         get() = kept.getBoolean("light", false)
@@ -70,13 +78,18 @@ val Activity.look: Int get() = if (controller.options.light) R.style.Theme_Remot
 
 /** Gives a screen the look that was chosen, and keeps it on when that was chosen. Called before the screen's views are made. */
 fun Activity.dress() {
-    val options = controller.options
     setTheme(look)
-    if (options.keepScreenOn) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    } else {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
+    staysOn(controller.options.keepScreenOn)
+}
+
+/**
+ * Keeps the screen on while this one is in front, or leaves it to the device's own setting. Android
+ * lays the window out anew each time it is told, so it is told only where that is another than before.
+ */
+fun Activity.staysOn(on: Boolean) {
+    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    if ((window.attributes.flags and flag != 0) == on) return
+    if (on) window.addFlags(flag) else window.clearFlags(flag)
 }
 
 /** True where the app's window is a tablet's, which the library and Now Playing share. */

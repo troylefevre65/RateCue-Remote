@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  What plays, shown alone over the whole of the app's window: the picture, the names, the format
+  with the rest of what RateCue says of it, the position, and what is to be noted. Nothing here is
+  to be tapped, and a touch anywhere brings back what is under it. For whoever goes by another way
+  than a touch, the whole of it is one thing that does so.
+
+  The ground stays where it is, and what lies on it moves about by a little.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/alone"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:elevation="24dp"
+    android:outlineProvider="none">
+
+    <org.ratecue.remote.AlonePlace
+        android:id="@+id/alone_place"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <org.ratecue.remote.ArtworkView
+            android:id="@+id/artwork"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/remoteSurface"
+            android:elevation="6dp"
+            android:importantForAccessibility="no" />
+
+        <org.ratecue.remote.WholeLines
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/title"
+                style="@style/Alone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="?attr/remoteText"
+                android:textSize="@dimen/alone_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/byline"
+                style="@style/Alone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="?attr/remoteAccent"
+                android:textSize="@dimen/alone_byline" />
+
+            <!-- The format in its small place, and under it the rest, which on Now Playing is behind a tap. -->
+            <LinearLayout
+                style="@style/Alone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
+
+                <org.ratecue.remote.FormatLine
+                    android:id="@+id/format"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:breakStrategy="simple"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:hyphenationFrequency="none"
+                    android:paddingStart="14dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="6dp"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="@dimen/alone_format" />
+            </LinearLayout>
+
+            <!-- How the track was mastered and how many of its bits get through, where that is to be called out. It has its room with every track, so that nothing moves when it comes. -->
+            <org.ratecue.remote.FormatLine
+                android:id="@+id/format_call_out"
+                style="@style/Alone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="?attr/remoteLevel"
+                android:textSize="@dimen/alone_words"
+                android:visibility="invisible" />
+
+            <LinearLayout
+                android:id="@+id/format_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/format_certainty"
+                    style="@style/Alone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="@dimen/alone_words" />
+
+                <org.ratecue.remote.FormatLine
+                    android:id="@+id/format_level"
+                    style="@style/Alone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/remoteLevel"
+                    android:textSize="@dimen/alone_words" />
+
+                <org.ratecue.remote.FormatLine
+                    android:id="@+id/format_next"
+                    style="@style/Alone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="@dimen/alone_words" />
+
+                <org.ratecue.remote.FormatLine
+                    android:id="@+id/format_device"
+                    style="@style/Alone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="@dimen/alone_words" />
+
+                <org.ratecue.remote.FormatLine
+                    android:id="@+id/format_match"
+                    style="@style/Alone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="@dimen/alone_words" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/position"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:importantForAccessibility="no"
+                android:progressBackgroundTint="?attr/remoteTextDim"
+                android:progressTint="?attr/remoteText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/elapsed"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="@dimen/alone_times" />
+
+                <TextView
+                    android:id="@+id/length"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="@dimen/alone_times" />
+            </LinearLayout>
+
+            <!-- What is to be noted: filled in by AlonePane, a line for each. It is the last, and hangs under the rest. -->
+            <LinearLayout
+                android:id="@+id/notices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </org.ratecue.remote.WholeLines>
+    </org.ratecue.remote.AlonePlace>
+</FrameLayout>

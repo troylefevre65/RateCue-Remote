@@ -2,17 +2,11 @@
 package org.ratecue.remote
 
 import android.app.Activity
-import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.transition.ChangeBounds
 import android.transition.TransitionManager
 import android.view.Gravity
@@ -22,11 +16,9 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import org.ratecue.remote.core.Backdrop
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Entry
@@ -100,7 +92,7 @@ class NowPlayingPane(
     private val unpairedTitle: TextView = findViewById(R.id.unpaired_title)
     private val unpairedText: TextView = findViewById(R.id.unpaired_text)
     private val pair: Button = findViewById(R.id.pair)
-    private val artwork: ImageView = findViewById(R.id.artwork)
+    private val artwork: ArtworkView = findViewById(R.id.artwork)
     private val noTrack: View = findViewById(R.id.no_track)
     private val nothing: TextView = findViewById(R.id.nothing)
     private val opener = MusicOpener(findViewById(R.id.open_music), then = nothing, controller)
@@ -122,11 +114,7 @@ class NowPlayingPane(
     private val addWords: TextView = findViewById(R.id.add_words)
     private val format: FormatLine = findViewById(R.id.format)
     private val formatDetails: View = findViewById(R.id.format_details)
-    private val formatCertainty: TextView = findViewById(R.id.format_certainty)
-    private val formatLevel: TextView = findViewById(R.id.format_level)
-    private val formatNext: FormatLine = findViewById(R.id.format_next)
-    private val formatDevice: FormatLine = findViewById(R.id.format_device)
-    private val formatMatch: FormatLine = findViewById(R.id.format_match)
+    private val formatPlace = FormatPlace(root)
     private val sight = Sight(formatDetails)
     private val deviceCard: SlidingCard = findViewById(R.id.device_notice)
     private val deviceWords: FormatLine = findViewById(R.id.device_words)
@@ -134,7 +122,6 @@ class NowPlayingPane(
     private val standstillWords: FormatLine = standstill.findViewById(R.id.notice_text)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
-    private val light = controller.options.light
     private var dragging = false
 
     /** While the position is being moved by steps: what asks for it when no further one comes. */
@@ -163,10 +150,6 @@ class NowPlayingPane(
     /** What the card of the device was last given, while it is there. */
     private var deviceGiven: DeviceWatch.Shown? = null
 
-    /** What stands at the format: the mark before it, the format, and what stands after it. */
-    private var badgeGiven: Triple<DeviceMatch?, String, String?>? = null
-    private var artworkDrawnBack = false
-
     /** What the picture's view was last given: a picture, the mark for there being none, or nothing. */
     private var pictureGiven: Any? = Unit
 
@@ -185,19 +168,19 @@ class NowPlayingPane(
     /** The person tapped the format for the rest of what RateCue says of it, and has not put it away. */
     private var detailsAsked = false
 
-    /** The ground behind the screen: the picture's color at its top, going down into the look's own. */
-    private val ground = GradientDrawable().apply { orientation = GradientDrawable.Orientation.TOP_BOTTOM }
-
-    /** The color the top of the ground has now, the one it is on its way to, and the way there. */
-    private var groundShown = 0
-    private var groundWanted: Int? = null
-    private var grounding: ValueAnimator? = null
+    /**
+     * The ground behind the screen. The bar over the screen takes its color too, where the phone
+     * still lets an app color that bar: from Android 15 the app is drawn under it, and the ground is
+     * seen there.
+     */
+    @Suppress("DEPRECATION")
+    private val ground = Ground(behind, controller.options.light) { activity.window.statusBarColor = it }
 
     override val name: Int get() = R.string.now_playing
 
+    override val reads: Boolean get() = upNext.open || detailsAsked || accessoriesShown
+
     init {
-        behind.background = ground
-        paint(color(R.attr.remoteBackground))
         if (beside) findViewById<View>(R.id.top).visibility = View.GONE
 
         findViewById<View>(R.id.settings).setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
@@ -215,6 +198,7 @@ class NowPlayingPane(
             if (!detailsAsked && sight.back(formatDetails, slowly = true)) playing.postDelayed(::details, Sight.BACK_IN) else details()
         }
         format.setOnClickListener(showOrHide)
+        formatPlace.callOut.setOnClickListener(showOrHide)
         formatDetails.setOnClickListener(showOrHide)
         deviceCard.onAway = controller::putDeviceAway
         deviceCard.onOut = { if (sight.back(deviceCard, slowly = true)) Sight.BACK_IN else 0L }
@@ -225,7 +209,7 @@ class NowPlayingPane(
         // setting the helper has not said is not shown, and so is not tapped.
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
-        (artwork as? ArtworkView)?.onSwept = ::swept
+        artwork.onSwept = ::swept
         // The picture is asked for as large as it is drawn. Its frame has the room for it, also before it
         // comes. With no track the words under it are gone, and the frame has more than a picture gets.
         (artwork.parent as View).addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
@@ -330,7 +314,7 @@ class NowPlayingPane(
     override fun shown() {
         super.shown()
         // The bar over the window may have had another screen's color since.
-        paint(groundShown)
+        ground.again()
         hiddenAt?.let { if (!isKept(it)) upNext.forget() }
         hiddenAt = null
         controller.upNextShown(this)
@@ -343,8 +327,7 @@ class NowPlayingPane(
         controller.formatSeen(this, null)
         ticking?.cancel()
         ticking = null
-        // The ground is left at the color it was on its way to, and not part of the way there.
-        grounding?.end()
+        ground.settle()
         // The transport is what the screen has when it is come back to: after another screen, and
         // after the phone has slept. A phone that is turned keeps what it had.
         if (!activity.isChangingConfigurations) accessoriesAsked = false
@@ -412,7 +395,7 @@ class NowPlayingPane(
             // With no helper there is no picture, and the ground is the look's own. The picture's
             // view is given its picture anew when there is a helper again.
             pictureGiven = Unit
-            backdrop(null)
+            ground.picture(null)
             upNext(null)
             tick()
             return
@@ -457,7 +440,7 @@ class NowPlayingPane(
         val news = settled && knew
         knew = state != null
         title.say(track?.title.orEmpty(), news)
-        byline.say(track?.let { listOf(it.artist, it.album).filter(String::isNotBlank).joinToString(" — ") }.orEmpty(), news)
+        byline.say(track?.let(Says::under).orEmpty(), news)
         // With no track their lines are given to what says why there is none, and to the notices.
         title.visibility = if (track == null) View.GONE else View.VISIBLE
         byline.visibility = if (byline.text.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -472,12 +455,8 @@ class NowPlayingPane(
         val picture: Any? = if (track == null) null else controller.artwork ?: R.drawable.ic_no_picture
         if (picture != pictureGiven) {
             pictureGiven = picture
-            when (picture) {
-                is Bitmap -> artwork.setImageBitmap(picture)
-                is Int -> artwork.setImageResource(picture)
-                else -> artwork.setImageBitmap(null)
-            }
-            backdrop(picture)
+            artwork.show(picture)
+            ground.picture(picture)
         }
         val pictured = when (picture) {
             null -> null
@@ -487,13 +466,7 @@ class NowPlayingPane(
         artwork.contentDescription = pictured?.let {
             context.getString(if (accessoriesShown) R.string.artwork_tap_for_controls else R.string.artwork_tap_for_more, it)
         }
-        // The picture draws back a little while its track does not play.
-        val drawnBack = track != null && !isPlaying
-        if (drawnBack != artworkDrawnBack) {
-            artworkDrawnBack = drawnBack
-            val scale = if (drawnBack) DRAWN_BACK else 1f
-            artwork.animate().scaleX(scale).scaleY(scale).setDuration(DRAW_BACK_TAKES).start()
-        }
+        artwork.drawnBack = track != null && !isPlaying
 
         val duration = track?.duration
         val movable = canAct && duration != null && duration > 0
@@ -654,118 +627,7 @@ class NowPlayingPane(
         }.start()
     }
 
-    /**
-     * Gives the ground the color of this picture, or the look's own ground for no picture and for
-     * the mark that says there is none. The color comes over a moment, and is not switched.
-     */
-    private fun backdrop(picture: Any?) {
-        val plain = color(R.attr.remoteBackground)
-        val wanted = (picture as? Bitmap)?.let(::tint) ?: plain
-        if (wanted == groundWanted) return
-        groundWanted = wanted
-        grounding?.cancel()
-        grounding = ValueAnimator.ofArgb(groundShown, wanted).apply {
-            duration = BACKDROP_TAKES
-            addUpdateListener { paint(it.animatedValue as Int) }
-            start()
-        }
-    }
-
-    /** The picture's color for this look, from a few points of it. Null when it cannot be had, and the ground is then plain. */
-    private fun tint(picture: Bitmap): Int? = try {
-        val small = Bitmap.createScaledBitmap(picture, SAMPLES, SAMPLES, true)
-        val points = IntArray(SAMPLES * SAMPLES)
-        small.getPixels(points, 0, SAMPLES, 0, 0, SAMPLES, SAMPLES)
-        if (small !== picture) small.recycle()
-        Backdrop.tint(points, light)
-    } catch (_: RuntimeException) {
-        null
-    }
-
-    /**
-     * Draws the ground with this color at its top, going down into the look's own by the middle
-     * of the screen. The bar over the screen takes the color too, where the phone still lets an
-     * app color that bar: from Android 15 the app is drawn under it, and the ground is seen there.
-     */
-    @Suppress("DEPRECATION")
-    private fun paint(top: Int) {
-        groundShown = top
-        val plain = color(R.attr.remoteBackground)
-        ground.colors = intArrayOf(top, Backdrop.between(top, plain, 0.5), plain, plain)
-        activity.window.statusBarColor = top
-    }
-
-    /**
-     * The format is RateCue's. Its text and its certainty are shown as they came: the format in
-     * its small place, and the rest when it is tapped. When RateCue gave none, none is shown, and
-     * why is said without a tap.
-     *
-     * Where Music turns the track down or up by itself, how far stands after the format, and a tap
-     * has it in words. It has a color of its own, which the owner asked for on Dec 26, 2026, so
-     * that nobody takes it for Music's volume slider: that is a notice in the warning's color,
-     * with a button that puts it back. Nor does it say how sure the format is.
-     *
-     * The device stands behind the tap too, with RateCue's words on whether it has the track's
-     * format. Where it has not, there is a mark before the format, unless the listener chose
-     * none. What the mark is for is said by those words, or by the notice while there is one.
-     */
-    private fun format(state: RemoteState?) {
-        val mark = controller.deviceShown?.mark
-        if (state == null) {
-            format.visibility = View.GONE
-            formatDetails.visibility = View.GONE
-            return
-        }
-        format.visibility = View.VISIBLE
-        val given = state.format
-        val why = Says.noFormat(state)
-        if (why != null) {
-            badge(mark, context.getString(R.string.format_none), null)
-            format.setTextColor(color(R.attr.remoteTextDim))
-            formatCertainty.text = why
-            formatCertainty.visibility = View.VISIBLE
-            formatLevel.visibility = View.GONE
-            formatNext.visibility = View.GONE
-            formatDevice.visibility = View.GONE
-            formatMatch.visibility = View.GONE
-            formatDetails.visibility = View.VISIBLE
-            format.contentDescription = spoken(context.getString(R.string.format_spoken, context.getString(R.string.format_none)), why)
-            return
-        }
-        val text = given.text
-        badge(mark, text ?: context.getString(R.string.format_dash), FormatWords.level(state))
-        format.setTextColor(
-            color(
-                when {
-                    text == null -> R.attr.remoteTextDim
-                    given.confirmed -> R.attr.remoteConfirmed
-                    else -> R.attr.remoteEstimate
-                },
-            ),
-        )
-        // While Music does not play RateCue has no format, and the line says so in place of
-        // RateCue's word for a format it could not find.
-        val certainty = Says.idleFormat(state) ?: given.certainty
-        formatCertainty.text = certainty.orEmpty()
-        formatCertainty.visibility = if (certainty.isNullOrBlank()) View.GONE else View.VISIBLE
-        val levelled = Says.level(state)
-        formatLevel.text = levelled
-        formatLevel.visibility = if (levelled == null) View.GONE else View.VISIBLE
-
-        // What Music has prepared, marked as that and not as what is playing.
-        val next = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
-        formats(formatNext, next)
-        val beside = DeviceWatch.behindTheTap(state, noticed = controller.deviceShown?.notice != null)
-        val device = beside?.format?.let { context.getString(R.string.format_device, it) }
-        formats(formatDevice, device)
-        formats(formatMatch, beside?.match)
-        val more = !certainty.isNullOrBlank() || levelled != null || next != null || beside != null
-        formatDetails.visibility = if (detailsAsked && more) View.VISIBLE else View.GONE
-
-        // Spoken as RateCue speaks it: the format, then its certainty.
-        val said = if (text == null) context.getString(R.string.format_none) else context.getString(R.string.format_spoken, text)
-        format.contentDescription = spoken(said, certainty, levelled, next, device, beside?.match)
-    }
+    private fun format(state: RemoteState?) = formatPlace.show(state, controller.deviceShown, open = detailsAsked)
 
     /** Opens the rest of what RateCue says of the format, or closes it, as was asked for. */
     private fun details() {
@@ -776,31 +638,6 @@ class NowPlayingPane(
         // A screen reader has all of it from the format itself.
         if (detailsAsked && !context.isReadOut) sight.bring(formatDetails)
     }
-
-    /**
-     * Puts the format in its small place, with the mark of a device that does not have it before
-     * it and what Music turns the track to after it. They are the words of one line, and in large
-     * letters or beside the library they go on in as many lines as they need. The mark is one of
-     * the words: beside them it took its room from every line, and the format was cut short. It
-     * stands in the format's first line, or over it where that line has no room for it.
-     */
-    private fun badge(mark: DeviceMatch?, words: String, level: String?) {
-        val given = Triple(mark, words, level)
-        if (given == badgeGiven) return
-        badgeGiven = given
-        val drawn = mark?.let(::markOf)
-        fun way(format: String, gap: String) = SpannableStringBuilder().apply {
-            drawn?.let { append("\uFFFC", MarkSpan(it, MARK_HIGH), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(gap) }
-            append(format)
-            level?.let { append("  ").append(it, ForegroundColorSpan(color(R.attr.remoteLevel)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        }
-        val ways = FormatWords.ways(words)
-        format.put(ways.dropLast(1).map { way(it, gap = "\u00A0\u00A0") } + ways.map { way(it, gap = "  ") })
-    }
-
-    /** RateCue's mark of a warning for a device that differs, and a quiet one for a device that does so on purpose. */
-    private fun markOf(device: DeviceMatch): Drawable? =
-        context.getDrawable(if (device == DeviceMatch.OnPurpose) R.drawable.ic_not_equal else R.drawable.ic_warning)
 
     /**
      * RateCue's words on a device that does not have the track's format, in a card that the
@@ -823,7 +660,7 @@ class NowPlayingPane(
         }
         deviceWords.words = words
         deviceWords.setTextColor(color(if (now.mark == DeviceMatch.OnPurpose) R.attr.remoteText else R.attr.remoteWarning))
-        deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(markOf(now.mark), null, null, null)
+        deviceWords.setCompoundDrawablesRelativeWithIntrinsicBounds(context.markOf(now.mark), null, null, null)
         if (before != null) return
         // It comes by itself, while the listener may look at something else. So its place opens first, and it is read out.
         if (settled) {
@@ -834,16 +671,6 @@ class NowPlayingPane(
         // One that stays can be gone to at any time. And a screen reader reads it out, wherever the page stands.
         if (now.passes && !context.isReadOut) sight.bring(deviceCard)
     }
-
-    /** A line with a format in it, or none. */
-    private fun formats(line: FormatLine, words: String?) {
-        line.words = words.orEmpty()
-        line.visibility = if (words == null) View.GONE else View.VISIBLE
-    }
-
-    /** The parts as sentences, one after another, for a screen reader. */
-    private fun spoken(vararg parts: String?): String =
-        parts.filterNotNull().map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ") + "."
 
     /**
      * That Music came to a track and did not play it, in the helper's words, for as long as the
@@ -898,19 +725,9 @@ class NowPlayingPane(
         }
     }
 
-    /**
-     * The time gone, and the time left with a minus before it. Both are of whole seconds, so that
-     * they add up to the track's length. With no position the length itself is shown.
-     */
     private fun times(at: Double?, duration: Double?) {
         elapsed.say(at?.let(FormatWords::time).orEmpty())
-        length.say(
-            when {
-                duration == null || duration <= 0 -> ""
-                at == null -> FormatWords.time(duration)
-                else -> "−" + FormatWords.time((Math.floor(duration) - Math.floor(at)).coerceAtLeast(0.0))
-            },
-        )
+        length.say(FormatWords.timeLeft(at, duration))
     }
 
     /**
@@ -954,26 +771,15 @@ class NowPlayingPane(
 
         /** How long the transport or the accessory functions take to come into the other's place. */
         const val SWAP_TAKES = 160L
-
-        /** How high the mark before the format is, against the size of the format's letters. */
-        const val MARK_HIGH = 1.25f
         const val POSITION_STEPS = 1_000
         const val TICK_EVERY = 500L
 
         /** How long after the last step of a key or a screen reader the position is asked for, in milliseconds. */
         const val STEPPED = 500L
 
-        /** The size of the picture while its track does not play, against its size while it does. */
-        const val DRAWN_BACK = 0.86f
-        const val DRAW_BACK_TAKES = 220L
-
         /** How far a swept picture gives way, in dp, how faint it goes, and how long each way takes. */
         const val SWEPT_BY = 36
         const val SWEPT_FADES_TO = 0.4f
         const val SWEEP_TAKES = 140L
-
-        /** How long the ground takes to come to a new picture's color, and how many points across and down the color is taken from. */
-        const val BACKDROP_TAKES = 450L
-        const val SAMPLES = 12
     }
 }

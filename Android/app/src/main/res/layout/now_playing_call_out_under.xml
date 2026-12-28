@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The same line under the names, for the largest letters on a screen held upright. There it takes
+     two lines, and over the names it would push them out of sight. It has no room where there is
+     nothing to say. On a screen on its side the names are over the format, and it stays there. -->
+<org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/format_call_out_under"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:breakStrategy="simple"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center_horizontal"
+    android:hyphenationFrequency="none"
+    android:importantForAccessibility="no"
+    android:textColor="?attr/remoteLevel"
+    android:textSize="@dimen/call_out"
+    android:visibility="gone" />

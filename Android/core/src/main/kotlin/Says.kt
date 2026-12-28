@@ -70,10 +70,35 @@ object Says {
      * Null while it does nothing. It is no fault and no notice: with a station it is so for nearly
      * every track, no setting of Music's is known that stops it, and the way around it is to play
      * the album or a playlist. So the words name stations, and the app offers nothing to set.
+     *
+     * How the track was mastered comes before that where it is known, for no player brings back what
+     * a loud master took, and it is said of a track that Music leaves alone too. What the level costs
+     * of the track's bits comes last. [Loudness] has the rule of both.
      */
-    fun level(state: RemoteState): String? = state.turnedTo?.let {
-        "Music turns this track ${if (it < 100) "down" else "up"} to $it% to even out its loudness. " +
-            "With Sound Check off, it does this with stations only."
+    fun level(state: RemoteState): String? {
+        val master = master(state)
+        val to = state.turnedTo ?: return master
+        val turned = "${if (to < 100) "down" else "up"} to $to%"
+        val does = if (master == null) "Music turns this track $turned to even out its loudness" else "$master Music turns it $turned"
+        val cost = Loudness.kept(state)?.let { ", so ${it.text} of its ${it.of} bits reach the device" }.orEmpty()
+        return "$does$cost. With Sound Check off, Music does this with stations only."
+    }
+
+    /**
+     * How the playing track was mastered. Where RateCue does not say, only one of the loudest is
+     * known, and that by what Music turns it down to. The peaks of so loud a master go to full scale
+     * and little further. How far its quiet passages lie below its average is another matter, and
+     * nothing is said of that.
+     */
+    private fun master(state: RemoteState): String? {
+        val war = Loudness.war(state)
+        val master = state.mastered ?: return war?.let { "Loudness war: mastered at about −$it LUFS, with its peaks only about $it dB above its average." }
+        val named = if (war != null) "Loudness war: mastered" else if (Loudness.praises(state)) "Dynamic master: mastered" else "Mastered"
+        val peaks = Loudness.peaks(state)?.let {
+            val loudest = it.aboveLoudest?.takeIf { above -> above > 0 }?.let { above -> " and ${Loudness.written(above)} dB above its loudest passage" }.orEmpty()
+            ", with its peaks ${if (war != null) "only " else ""}${Loudness.written(it.above)} dB above its average$loudest"
+        }.orEmpty()
+        return "$named at ${Loudness.written(Loudness.tenths(master.loudness))} LUFS$peaks."
     }
 
     /** True for a notice that is about Music's own volume, which the app offers to set to 100%. */
@@ -193,6 +218,9 @@ object Says {
 
     /** The line under such a title: whose it is, and its album. */
     fun under(line: UpNextLine): String = listOfNotNull(line.artist.takeIf { it.isNotBlank() }, line.album).joinToString(" — ")
+
+    /** What stands under the title of the track that plays: who it is by, and the album it is on. */
+    fun under(track: RemoteState.Track): String = listOf(track.artist, track.album).filter(String::isNotBlank).joinToString(" — ")
 
     /**
      * What Now Playing says after the words Up Next: the title of the track that comes, that none

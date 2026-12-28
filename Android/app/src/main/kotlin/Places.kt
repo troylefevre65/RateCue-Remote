@@ -2,6 +2,9 @@
 package org.ratecue.remote
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.os.SystemClock
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -10,11 +13,13 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
+import java.util.WeakHashMap
 import kotlin.math.floor
 
 /**
@@ -61,8 +66,10 @@ class UpNextFrame(context: Context, attributes: AttributeSet?) : FrameLayout(con
 /**
  * Writes the words of a view smaller where they would be wider than their place, and in their own
  * size wherever there is room for it. Android does this by itself, and only since Android 8.
+ * `least` is the smallest share of that size: words that would have to be smaller keep it, and go on
+ * in another line.
  */
-internal class Fitting(private val view: TextView) {
+internal class Fitting(private val view: TextView, private val least: Float = 0f) {
     /** The size they have where there is room for it. */
     private val largest = view.textSize
     private val measuring = TextPaint()
@@ -70,11 +77,13 @@ internal class Fitting(private val view: TextView) {
     /** To be called before the view measures itself. None of the pieces is then wider than its place. */
     fun into(widthSpec: Int, pieces: List<String>) {
         if (View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.UNSPECIFIED) return
-        val size = size(View.MeasureSpec.getSize(widthSpec) - view.compoundPaddingLeft - view.compoundPaddingRight, pieces)
+        // A hair less than there is: since Android 15 a line is broken by the letters' own outlines, which can be wider than their places.
+        val room = View.MeasureSpec.getSize(widthSpec) - view.compoundPaddingLeft - view.compoundPaddingRight - view.resources.displayMetrics.density
+        val size = size(room, pieces).let { if (it < largest * least) largest else it }
         if (size != view.textSize) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
-    private fun size(room: Int, pieces: List<String>): Float {
+    private fun size(room: Float, pieces: List<String>): Float {
         measuring.set(view.paint)
         var size = largest
         while (size > 1f) {
@@ -202,5 +211,140 @@ class Side(context: Context, attributes: AttributeSet?) : FrameLayout(context, a
             onTouched?.invoke()
         }
         return super.onInterceptTouchEvent(event)
+    }
+}
+
+/**
+ * Lines of words where nobody can move them to read the rest. All of them are in sight, whatever
+ * there is to say: where they need more height than there is, every one of them is written smaller
+ * by the same part. Letters much under their size are not to be read from where one stands, and
+ * what then has no room yet is left out from the end, a line as a whole or not at all.
+ */
+class WholeLines(context: Context, attributes: AttributeSet?) : LinearLayout(context, attributes) {
+    /** The size each line has of its own. */
+    private val sizes = WeakHashMap<TextView, Float>()
+    private var measuring = false
+
+    /** From where on nothing is drawn: the top of the first line that would be cut. */
+    private var cut = Int.MAX_VALUE
+    private val place = Rect()
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val room = if (MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(heightSpec)
+        val lines = lines(this)
+        measuring = true
+        for (percent in PERCENT) {
+            for (line in lines) {
+                val size = sizes.getOrPut(line) { line.textSize } * percent / 100
+                if (size != line.textSize) line.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+            }
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (measuredHeight <= room) break
+        }
+        measuring = false
+        if (measuredHeight > room) setMeasuredDimension(measuredWidth, room)
+    }
+
+    /** Words that are written in another size while they are measured are measured right then, and ask for no further round. */
+    override fun requestLayout() {
+        if (!measuring) super.requestLayout()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        cut = Int.MAX_VALUE
+        for (line in lines(this)) {
+            place.set(0, 0, line.width, line.height)
+            offsetDescendantRectToMyCoords(line, place)
+            if (place.bottom > height) cut = minOf(cut, place.top)
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (cut >= height) return super.dispatchDraw(canvas)
+        canvas.save()
+        canvas.clipRect(0, 0, width, cut)
+        super.dispatchDraw(canvas)
+        canvas.restore()
+    }
+
+    /** The lines that are shown, from the first to the last. */
+    private fun lines(of: ViewGroup): List<TextView> = (0 until of.childCount).map(of::getChildAt).filter { it.visibility != GONE }.flatMap {
+        when (it) {
+            is ViewGroup -> lines(it)
+            is TextView -> listOf(it)
+            else -> emptyList()
+        }
+    }
+
+    private companion object {
+        /** The parts of their size that the letters are tried in, in percent. */
+        val PERCENT = 100 downTo 60 step 8
+    }
+}
+
+/**
+ * What plays where it is shown alone: its picture, and its words beside it, or under it on a screen
+ * that is held upright. The two are in the middle of the room there is.
+ *
+ * The last of the words' parts is for what comes and goes, the notices. It hangs under the rest,
+ * which stays where it is meanwhile, as long as there is room for it there.
+ */
+class AlonePlace(context: Context, attributes: AttributeSet?) : ViewGroup(context, attributes) {
+    private val beside = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    private val margin = resources.getDimensionPixelSize(R.dimen.alone_margin)
+    private val gap = resources.getDimensionPixelSize(R.dimen.alone_gap)
+
+    /** The side of the square that is the picture's, whatever shape the picture has. */
+    private var square = 0
+
+    private val picture: View get() = getChildAt(0)
+    private val words: ViewGroup get() = getChildAt(1) as ViewGroup
+
+    init {
+        keepClear(0, 0, 0, 0)
+    }
+
+    /** Keeps what is shown away from the screen's edges, and from this much at each where the screen has a camera in it. */
+    fun keepClear(left: Int, top: Int, right: Int, bottom: Int) {
+        val (l, t, r, b) = listOf(left, top, right, bottom).map { maxOf(margin, it) }
+        if (l != paddingLeft || t != paddingTop || r != paddingRight || b != paddingBottom) setPadding(l, t, r, b)
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec))
+        val wide = maxOf(measuredWidth - paddingLeft - paddingRight, 0)
+        val high = maxOf(measuredHeight - paddingTop - paddingBottom, 0)
+        if (beside) {
+            square = minOf(high, (wide * PICTURE_WIDE).toInt())
+            measure(words, wide - square - gap, high)
+        } else {
+            measure(words, wide, (high * WORDS_HIGH).toInt())
+            square = maxOf(minOf(wide, high - words.measuredHeight - gap), 0)
+        }
+        val most = MeasureSpec.makeMeasureSpec(square, MeasureSpec.AT_MOST)
+        picture.measure(most, most)
+    }
+
+    private fun measure(words: View, wide: Int, high: Int) =
+        words.measure(MeasureSpec.makeMeasureSpec(maxOf(wide, 0), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(high, MeasureSpec.AT_MOST))
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val wide = width - paddingLeft - paddingRight
+        val high = height - paddingTop - paddingBottom
+        val over = if (beside) 0 else square + gap
+        val hangs = words.getChildAt(words.childCount - 1).measuredHeight
+        val from = paddingTop + minOf((high - over - (words.measuredHeight - hangs)) / 2, high - over - words.measuredHeight)
+        val x = paddingLeft + (if (beside) 0 else (wide - square) / 2) + (square - picture.measuredWidth) / 2
+        val y = (if (beside) paddingTop + (high - square) / 2 else from) + (square - picture.measuredHeight) / 2
+        picture.layout(x, y, x + picture.measuredWidth, y + picture.measuredHeight)
+        val start = if (beside) paddingLeft + square + gap else paddingLeft
+        words.layout(start, from + over, start + words.measuredWidth, from + over + words.measuredHeight)
+    }
+
+    private companion object {
+        /** The most of the width that the picture has with the words beside it, and the most of the height that the words have under it. */
+        const val PICTURE_WIDE = 0.58f
+        const val WORDS_HIGH = 0.5f
     }
 }

@@ -2,6 +2,7 @@
 package org.ratecue.remote
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Outline
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -24,6 +25,15 @@ import kotlin.math.abs
 class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(context, attributes) {
     /** Told of a sweep across the picture: true for one to the left. While it is null the picture takes no touch. */
     var onSwept: ((toTheLeft: Boolean) -> Unit)? = null
+
+    /** Drawn back a little, as the picture is while its track does not play. */
+    var drawnBack = false
+        set(value) {
+            if (value == field) return
+            field = value
+            val scale = if (value) DRAWN_BACK else 1f
+            animate().scaleX(scale).scaleY(scale).setDuration(DRAW_BACK_TAKES).start()
+        }
 
     /** True once the present touch has turned out to be a tap. */
     private var tapped = false
@@ -59,6 +69,13 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
             }
         }
         clipToOutline = true
+    }
+
+    /** Shows a picture, or the mark that says there is none, which is given as the number of its drawing. With null it is empty. */
+    fun show(picture: Any?) = when (picture) {
+        is Bitmap -> setImageBitmap(picture)
+        is Int -> setImageResource(picture)
+        else -> setImageBitmap(null)
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -106,5 +123,9 @@ class ArtworkView(context: Context, attributes: AttributeSet?) : ImageView(conte
 
         /** In dp. A move across the picture shorter than this is not a sweep. */
         const val SWEEP = 56
+
+        /** The size of the picture while its track does not play, against its size while it does. */
+        const val DRAWN_BACK = 0.86f
+        const val DRAW_BACK_TAKES = 220L
     }
 }

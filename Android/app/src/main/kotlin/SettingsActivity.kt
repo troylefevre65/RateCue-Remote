@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -34,7 +33,7 @@ import java.util.TimeZone
  * The state of a piece is what the helper last said of it while connected. Not connected, the
  * screen says that it does not know, and shows nothing from before.
  */
-class SettingsActivity : Activity(), Controller.Watcher {
+class SettingsActivity : PresentingActivity() {
     private lateinit var link: TextView
     private lateinit var rows: LinearLayout
     private lateinit var pair: Button
@@ -80,7 +79,13 @@ class SettingsActivity : Activity(), Controller.Watcher {
         keepOn.isChecked = options.keepScreenOn
         keepOn.setOnCheckedChangeListener { _, on ->
             options.keepScreenOn = on
-            dress()
+            changed()
+        }
+        val presentation = findViewById<Switch>(R.id.presentation)
+        presentation.isChecked = controller.presentationOn
+        presentation.setOnCheckedChangeListener { _, on ->
+            controller.presentationOn = on
+            changed()
         }
         val look = findViewById<RadioGroup>(R.id.look)
         look.check(if (options.light) R.id.look_light else R.id.look_dark)
@@ -205,7 +210,9 @@ class SettingsActivity : Activity(), Controller.Watcher {
         controller.hidden()
     }
 
-    override fun changed() {
+    override val reads: Boolean get() = true
+
+    override fun update() {
         val controller = controller
         val paired = controller.pairing
         val state = controller.state
