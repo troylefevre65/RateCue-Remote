@@ -424,8 +424,12 @@ public final class RemoteServer {
             log("Paired the remote \"\(handset.name)\" (\(handset.id)).")
             send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
         case let .failure(error):
-            if !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
-            refuse(id, client, error)
+            // The remote is told the same as with no pairing open, so that a guess learns nothing. The log is this Mac's
+            // own, and says which of the two it was.
+            // A remote too many had the code, and the pairing ends with it as well.
+            let wrongCode = error.code == .unauthorized
+            refuse(id, client, error, told: wrongCode ? "was refused: it has not the code of the pairing that is open." : nil)
+            if wrongCode, !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
         }
     }
 
@@ -501,8 +505,8 @@ public final class RemoteServer {
         listener?.service?.name ?? Host.current().localizedName ?? "RateCue Remote helper"
     }
 
-    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError) {
-        if let session = sessions[client], session.who == nil { sayItGotNothing(session, "was refused with \"\(error.message)\"") }
+    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError, told why: String? = nil) {
+        if let session = sessions[client], session.who == nil { sayItGotNothing(session, why ?? "was refused with \"\(error.message)\"") }
         send(Messages.failure(id: id, error), to: client)
         drop(client, after: 0.2)
     }

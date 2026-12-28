@@ -47,6 +47,50 @@ import Testing
         ])
     }
 
+    /// The remote is told the same in both cases. Whoever reads the log is to know a code mistyped from a pairing that ran out.
+    @Test func aWrongCodeIsToldFromNoPairingInTheLogAlone() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let code = try #require(try rig.openPairing()["code"] as? String)
+        rig.treatConnectionsAsFromTheHomeNetwork()
+        var lines: [String] = []
+        rig.serverQueue.sync { rig.server.log = { lines.append($0) } }
+        let wrong = code == "000000" ? "000001" : "000000"
+        var answers: Set<String> = []
+        for _ in 0...PairingWindow.mostWrongTries {
+            let guesser = rig.connection()
+            defer { guesser.close() }
+            do {
+                try guesser.request(["type": "pair", "code": wrong, "name": "x"], timeout: 5)
+                answers.insert("paired")
+            } catch let RemoteClient.Failure.refused(code, message, _) { answers.insert("\(code): \(message)") }
+        }
+        #expect(answers == ["unauthorized: No pairing is open for this."])
+        // The Mac's own client that opened the pairing leaves meanwhile, and has a line for that.
+        #expect(rig.serverQueue.sync { lines.filter { !$0.hasPrefix("A client on this Mac") } } == [
+            "A connection from the home network was refused: it has not the code of the pairing that is open.",
+            "The pairing was ended by wrong tries.",
+            "A connection from the home network was refused with \"No pairing is open for this.\""
+        ])
+    }
+
+    @Test func aRemoteTooManyHasNoWrongCodeInTheLog() throws {
+        var list = HandsetList()
+        for number in 1...HandsetList.most { _ = list.add(name: "Remote \(number)", token: "token \(number)", at: Date(timeIntervalSince1970: 0)) }
+        let rig = try Rig(handsets: list)
+        defer { rig.stop() }
+        let digits = try #require(try rig.openPairing()["code"] as? String)
+        rig.treatConnectionsAsFromTheHomeNetwork()
+        var lines: [String] = []
+        rig.serverQueue.sync { rig.server.log = { lines.append($0) } }
+        let another = rig.connection()
+        defer { another.close() }
+        #expect(code { try another.request(["type": "pair", "code": digits, "name": "x"]) } == "tooManyHandsets")
+        #expect(rig.serverQueue.sync { lines.filter { !$0.hasPrefix("A client on this Mac") } } == [
+            "A connection from the home network was refused with \"The helper has 16 remotes paired already. Remove one at the Mac.\""
+        ])
+    }
+
     @Test func oneThatSaysNothingIsClosedAndTheLogSaysSo() throws {
         let (rig, lines) = try rig(helloWithin: 0.3)
         defer { rig.stop() }
