@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one. The app's library, which is M6, was begun the same day at the owner's asking, and on the phone it has read its lists from that helper.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. M3 ended on Dec 27. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one. The app's library, which is M6, was begun the same day at the owner's asking, and on the phone it has read its lists from that helper.
 
 ## What this rests on
 
@@ -130,7 +130,7 @@ Bonjour, the certificate, pairing, tokens, the list of handsets, and the launch 
 
 Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-Fi Mac, and an unpaired one gets nothing.
 
-**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part was begun the next day and is under it. The milestone is not ended.
+**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part was begun the next day and is under it. **The milestone ended on Dec 27, 2026,** as [the end of this section](#how-m3-ended) has it.
 
 - **The helper listened on every interface, port 47826, over TLS,** with a certificate of its own that it made with the system's `openssl` and keeps in files only its account can read. The system's `openssl` and `curl` both completed a handshake with it.
 - **`remotectl` found it by Bonjour,** by the first 16 digits of its certificate's SHA-256.
@@ -153,14 +153,18 @@ Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-F
 - **The phone said hello seven times in the eleven minutes from the pairing,** to 9:24, leaving and coming back between.
 - **Twice of those seven it was told that Music was not answering,** at 9:15:52 and 9:16:34: the helper's look at Music had taken more than three seconds. No look ran out its ten. Music was playing the first time and paused the second. Asked directly at 9:23, Music gave its state and the track's picture in 0.2 seconds each. What held the looks was found the same morning: [answers from Music were going missing in the helper](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing), and it has been changed.
 
-Not done, and why the milestone is open:
-
-- **`remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac** and controlling Music there, which is how the milestone is worded. The paired remote so far is the phone.
-- **A paired remote seen, from the Mac's side, to control Music.** The helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client: those were taps that had waited in the helper, as [the record of that morning](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing) has it. With the change the helper's log names a command it does not send. One it sends is still not written down.
-- **A device that has not paired.** That one other than the helper's own Mac gets nothing was not tried.
-- **A login, and removing.** The launch agent was started by the install. That it starts at the next login, and what `uninstall.sh` leaves, were not seen.
-
 **Updated twice the same morning,** at 10:00 and 10:24, with the helper running. The first time `install.sh` failed with `Bootstrap failed: 5: Input/output error` and left no helper running: it had asked launchd to start the new helper while the old one was still ending. The agent was started by hand, and the script now waits. The second time it ran through. macOS did not ask its three questions again: the firewall let the phone in as an application it knew, and Music answered the first look.
+
+#### How M3 ended
+
+What was still open after Dec 22 was seen by the evening of Dec 27, 2026:
+
+- **A paired remote controls Music, seen from the Mac's side.** On Dec 24, 2026 Music's own log had [what was tapped on the phone](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone): a track put next, and a playlist shuffled. On Dec 22 it could not be told: the helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client: those were taps that had waited in the helper, as [the record of that morning](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing) has it. With the change the helper's log names a command it does not send. One it sends is still not written down.
+- **It is not `remotectl` that is paired there,** as the milestone is worded, but five of the owner's own devices, with the apps for Android and for Apple's devices. The digits of a pairing stand on that Mac's screen alone, so `remotectl` on the development Mac was left out.
+- **A remote that is not paired gets nothing.** Tried from the development Mac at 10:51 PM on Dec 27, against helper 0.3.18 on the Hi-Fi Mac, over the home network, by a program that speaks the protocol by itself, with a connection for each try. The state, the playlists, the library's artists and the list of remotes were each asked for with no `hello`, and each was refused with `unauthorized`, "Say hello first.", and the connection closed within 0.3 seconds. A `hello` with a made-up token was refused with "The helper does not know this remote." A connection that said nothing was closed after 5.9 seconds. One with an `Origin`, as a web page has, and one that named no protocol were answered with HTTP 400. As the check that the program sees an answer where there is one, it said a good `hello` to its own Mac's helper and had the state.
+- **The log says so now.** The helper wrote nothing of any of these, so a remote it does not know could not be told from one that never reached it. From the next release on it has a line for each reason, once a minute at most, and nothing in it of what was sent. A wrong code while a pairing is open has a line of its own there. The remote is told the same as with no pairing open, so that a guess learns nothing.
+- **A login.** After a restart of the Hi-Fi Mac on Dec 23, 2026 the launch agent started the helper by itself, by the helper's log.
+- **Removing.** `uninstall.sh --forget-everything` leaves nothing of the helper's own, and without that word its two folders stay, as the script says. Tried on Dec 27 at the development Mac, 49 times with the word and once without, in a home made up for it, each time with a helper that ran and with a stand-in for `launchctl` that ended it as launchd does. The helper that is installed at that Mac has its files in those four places alone: the app, the launch agent and the two folders. [The guide](INSTALL.md#removing) says what macOS and Music keep.
 
 ### Hardening, for a Mac with nobody at it
 
@@ -301,7 +305,7 @@ Not done:
 
 - **The owner's listening,** which is what ends the milestone. The record says [what to listen for](Trials/M4/README.md#what-to-listen-for).
 - **A play through the helper on the Hi-Fi Mac.** The trials talk to Music directly, with the same play sequence. The helper was started there once and answered the state, a search and an album.
-- **What M3 still needs there** is in [M3](#m3-the-network). The helper was installed with its launch agent on Dec 22, and a phone paired with it.
+- **What M3 needed there** is in [M3](#how-m3-ended). The helper was installed with its launch agent on Dec 22, and a phone paired with it.
 
 ### M5. The Android app: transport and format
 
@@ -773,7 +777,7 @@ Seen on Dec 22 from the phone, and read in the helper's source. Neither can be t
 
 Seen on Dec 22 from the phone, with the build that has the library's lists, against the helper on the Hi-Fi Mac. None of it can be looked into from the PC the app is built on.
 
-- **Music stopped being open while lists were read.** The phone had asked for the library's lists for three minutes: about a dozen `library` requests, one of them with `fresh`, each for a first page. The app's log has the state without Music at 13:48:20 by the phone's clock. In the minute before it the list of albums had been read again with `fresh`, and the list of songs asked for. A `playlists` request at 13:48:41 was refused with `musicNotRunning`. The state had Music open with nothing playing at 13:51:08, and a track playing by 13:51:33. The phone sent no `play` and no `transport` in that time, and nobody at the PC knows who closed Music or opened it. To look for on the Mac: the helper's log from 13:45 to 13:52, and a crash report of Music's for that time. If Music closed by itself there, the reading of the library while a track of Apple Music plays is the first thing to try again.
+- **Music stopped being open while lists were read.** The phone had asked for the library's lists for three minutes: about a dozen `library` requests, one of them with `fresh`, each for a first page. The app's log has the state without Music at 13:48:20 by the phone's clock. In the minute before it the list of albums had been read again with `fresh`, and the list of songs asked for. A `playlists` request at 13:48:41 was refused with `musicNotRunning`. The state had Music open with nothing playing at 13:51:08, and a track playing by 13:51:33. The phone sent no `play` and no `transport` in that time, and nobody at the PC knows who closed Music or opened it. To look for on the Mac: the helper's log from 13:45 to 13:52, and a crash report of Music's for that time. If Music closed by itself there, the reading of the library while a track of Apple Music plays is the first thing to try again. **Looked for on Dec 27, 2026, and the reason is not to be found any more.** RateCue had lost Music at 13:48:19, and had it back at 13:50:55 with nothing playing. The helper's log from 13:38 to 14:05 has the phone coming and going, and no look at Music that failed. macOS's own log there does not reach back to that day. The oldest of its reports is from 16:34, so whether there was one of Music's is not known. **It has not come again with the lists:** from Dec 25 to 27 every list of the library was read there in 31 trials, 16 of them while a track played, and Music stayed open in each.
 - **A genre came under a name of Music's own making:** `MZGenre.Music.SingerSongwriter`, one of the eight. The app lists it as it came. Whether Music's window shows that name is not known here.
 - **Four tracks in a row had no picture after Music was opened again.** For `track-5875`, which was playing by 13:51:33, `artwork` was refused with "There is no picture for that." ten times in its first two minutes. The next three the app's log has were refused in the same words: `track-5891`, twice in the four seconds the phone had it before the track changed, `track-5906`, five times in 51 seconds, and `track-5918`, three times in 11. Then `track-5929` had its picture with the first asking, in 0.6 s, and so had `track-870`, the first track of one of the listener's playlists, in 0.8 s. The phone was not connected from 13:56:18 to 13:57:12, and what played then is not in its log. Whether Music had a picture for any of the four is not known here, nor whether a Music that was just opened has none for its first tracks.
 
@@ -940,9 +944,10 @@ The owner asked for it on the evening of Dec 27, 2026: a remote is to say that a
 - **The helper itself refuses nothing.** An app from before the question goes on putting a song next with no word, and an answer in the place of the song would leave it with no way on.
 - **Checked:** the helper's tests, nine of them new, with the shared examples among them. `remotectl` was gone through against a made-up Music at a level of 32% and of 58%, and behind a station with no level: a no and nobody at the terminal sent nothing, a yes put the song next, and a level that fell while the question stood had it asked once more.
 - **In the Android app,** since the same evening. The question stands between **Play next** and the helper, on a phone and on a tablet, wherever a song is chosen. [Its page](Android/README.md#the-library) says how it goes, and [the record](Android/TRIALS.md#dec-27-2026) what was seen of it on emulated devices. No released app has it yet.
-- **In a pause RateCue gives no level,** up to its 0.11.3. So with Music paused a remote asks in the words for a level nobody knows, where a remote had the station begin, and not at all behind a station begun at the Mac. From 0.11.4 on RateCue gives it then too, by the Hi-Fi Mac's session.
+- **In a pause RateCue gives no level,** up to its 0.11.3. So with Music paused a remote asks in the words for a level nobody knows, where a remote had the station begin, and not at all behind a station begun at the Mac. From 0.11.4 on RateCue gives it then too. **Seen at the Hi-Fi Mac on Dec 27, 2026 at 10:42 PM:** Music was paused for five seconds, and RateCue 0.11.4 and helper 0.3.18 went on giving the track's 49%.
 - **With a real station the music got louder by as much as the rule says.** Nobody made a trial of it: the owner was listening on the evening of Dec 27, 2026, and the Hi-Fi Mac's session found it in the logs. There were RateCue 0.11.4, helper 0.3.18, macOS 27.3.1 and Music 1.7.3. At 9:01:24 PM a song was put next from a remote with the Apple app's build 937, which asks, behind a track that Music had at 71%. By the rule the question says "about 3 dB louder" there. 0.76 seconds later the track went from 0.708 to 1, which is 3.0 dB, and the remotes had the new level 0.03 seconds after Music had logged it. When the song had ended, at 9:09:07, the station's next track began at 1 and was turned down after 0.36 seconds, by 7.0 dB.
-- **Not seen:** what stood on the device's screen, that Cancel changes nothing, and what comes of a song put next in a pause. The last wants the amplifier turned down first, and the owner's word that it is.
+- **By the level of the real Music the question names the right number, and Cancel sends nothing.** Tried at the Hi-Fi Mac at 10:43 PM the same evening, against helper 0.3.18, by a program on that Mac that goes through the three apps' screens with their own RemoteKit, of `dd10ad7`. Music had the track that played at 49%. The question was "This will make the music louder", by 6 dB, and that is what the level gives by arithmetic. After **Cancel** nothing had been sent. After **Put it next** the song was sent once. The program keeps such a request back, so neither the helper nor Music heard of it.
+- **Not seen:** what stands on a device's own screen, and what comes of a song put next in a pause. The last wants the amplifier turned down first, and the owner's word that it is.
 
 #### Shuffle for a playlist
 
@@ -1116,6 +1121,12 @@ Not done:
 - **The stand-in for Music has all of this** where a test asks for it.
 - **Checked:** the helper's 480 tests, thirteen of them new. With each of eighteen rules taken out in a copy, a test fails.
 - **Heard at the Hi-Fi Mac on Dec 26 at 1:11 PM,** by a build of `main`, when the owner said that Music was free. The setting was on and the station played. The playlist was begun twice, was heard 4.3 seconds after the choice, and played from its first track in its order.
+
+**On Dec 24 a shuffled playlist went through 74 of its tracks, and at most one of them was picked twice.** Read on Dec 27, 2026 from what StreamWatch had kept at the Hi-Fi Mac, by the tracks' numbers, of the playlist that the owner had [shuffled from the phone](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone) on Dec 24:
+
+- **From 9:45 AM to 4:01 PM Music began 74 different tracks of it.** The playlist had 129, two of them not ticked. By arithmetic, a Music that picked at random each time would have brought about 18 of 75 again.
+- **Two came a second time.** One came back because the listener had gone back a track. The other came again after four and a half hours. Music gave it at first under a number that the playlist does not hold today, and later in the same play under the one it had in the morning. So it may have been put next, or have stood in the playlist twice. Which it was is not known.
+- **The playlist went on after tracks put next,** which came between its own six times that day, up to three in a row.
 
 **A tap on the mark for shuffle showed nothing while a station played.** The Hi-Fi Mac's session wrote it down the same night: Music leaves its shuffle off then, whatever it is sent, and gives no error. The helper answered the request as done, the state stayed as it was, and to a listener that is a fault of the app. The state does not say that a station plays, so no app could have told.
 
@@ -1395,7 +1406,7 @@ The Hi-Fi Mac's session ran the helper against Music three times on Dec 23, 2026
 **Music passes over tracks that a list shows like any other.**
 
 - **A playlist of 23 tracks played from its top went to places 1, 3, 7 and 8.** Asked of Music by AppleScript, with no title read: places 2 and 4 are not ticked (`enabled` is false), and places 5 and 6 are tracks Music holds as files (`file track`) whose `location` is `missing value`. All four are in the cloud as uploaded or unknown. The other nineteen are ticked shared tracks.
-- **Play Next for a track with no file was answered `ok` and put nothing next.** Both tracks the Hi-Fi Mac's session used for a track of the library and for a playlist's track were such tracks, chosen by position. So Play Next for a track of the library that Music can play, and for a playlist's track that it can, was still not seen. A track was put next from the phone [the next morning](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone), and which kind it was is not known.
+- **Play Next for a track with no file was answered `ok` and put nothing next.** Both tracks the Hi-Fi Mac's session used for a track of the library and for a playlist's track were such tracks, chosen by position. So Play Next for a track of the library that Music can play, and for a playlist's track that it can, was still not seen. A track was put next from the phone [the next morning](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone), and which kind it was is not known. One of the library was put next on Dec 25, and Music played it, as [the protocol](PROTOCOL.md#play-next) has it.
 - **Since Dec 24 a list says which they are,** with [`passedOver`](PROTOCOL.md#the-library) on the track: `unticked` or `noFile`. Music is asked for the tick of every track, and for where the file of each of its file tracks is, in the same reading as the names.
 - **A track with no file is no longer sent to Music,** to play or to play next. The helper asks Music about the one track before it stops anything, and answers `playFailed` in words. A track that is not ticked is sent as before: whether Music plays one chosen by itself was not tried.
 
@@ -1440,7 +1451,7 @@ Pull requests 47, 48 and 49 were merged that morning at the owner's word, and `m
 
 **The documents, the same morning,** on the development Mac: this page's lists of what is needed and decided, the README, the specification, the protocol's accounts of what has been run, the installation guide and `remotectl`'s own help were brought level with the above. Each had Play Next and Shuffle as waiting for the helper, or as not tried.
 
-**Not seen.** The night's changes against Music: a playlist's first track playing on, the shown way for a track further down, a track with no file refused, and a track not ticked chosen by itself. They wait for the release built from `main` on the Hi-Fi Mac, and for a Music the owner is not listening to. Which kind of track the phone put next, and what is heard at that change. Whether each track of a shuffled playlist plays once.
+**Not seen.** The night's changes against Music: a playlist's first track playing on, the shown way for a track further down, a track with no file refused, and a track not ticked chosen by itself. They wait for the release built from `main` on the Hi-Fi Mac, and for a Music the owner is not listening to. Which kind of track the phone put next, and what is heard at that change. Whether each track of a shuffled playlist plays once, which [that morning's own playlist](#shuffle-for-a-playlist) answered when it was looked at on Dec 27.
 
 #### The helper looks for an alert in Music
 
@@ -2210,7 +2221,7 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 - **To end M5:** a week of listening with the app for Android in place of iTunes Remote.
 - **To end M6:** an evening of listening with no Remote Desktop.
 - **To end M8:** an evening of listening with the app on an iPhone, an iPad or an Apple TV.
-- **For [the question before a song put next](#before-a-song-put-next-makes-the-music-louder):** the word that the amplifier is turned down. Then two things are tried with the real Music: **Cancel**, and a song put next in a pause.
+- **For [the question before a song put next](#before-a-song-put-next-makes-the-music-louder):** the word that the amplifier is turned down. Then a song is put next in a pause, with the real Music.
 - **For App 0.3.2,** the first Android app with that question: the word to publish it, and to put it on the phone and the tablet. It was asked for at the PC on Dec 27.
 - **For [lyrics on the Apple TV](#m8-the-apps-for-iphone-ipad-and-apple-tv):** which words of a track may go to whom.
 
@@ -2220,7 +2231,6 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 
 **Of the sessions,** at a time when nobody listens:
 
-- **To end M3:** a remote that is not paired gets nothing, tried from another Mac: `remotectl` on the development Mac asks the helper on the Hi-Fi Mac for something that only reads. Its pairing there is left out. The digits stand on that Mac's screen alone, and five of the owner's devices have paired with that helper since, with two kinds of app.
 - **For what plays from a list:** a track that is not ticked, chosen by itself, and one with no file, refused. The Hi-Fi Mac's playlist for it [has none with no file any more](#public-since-dec-24-2026).
 - **For [Play Next](#play-next):** a track of a playlist put next, known as such, and what [the protocol](PROTOCOL.md#play-next) lists as not seen.
 - **For [a track that Music does not play](PROTOCOL.md#a-track-that-music-does-not-play):** whether a skip gets Music on, for which the network has to be off as Music asks for a station's next track.
