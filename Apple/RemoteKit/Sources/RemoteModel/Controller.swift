@@ -239,6 +239,8 @@ public final class Controller: ObservableObject, SessionListener {
     private var addGoingOut = false
     /// True from an asking to add that lost its connection after it was sent, until the playlists are read again on the next one.
     private var addLost = false
+    /// From an add that the helper could not confirm until the playlists are read again for it.
+    private var addLooks: (any Pending)?
     /// What the helper last said of the releases. Nil until it has, and from a helper that has no such check.
     public private(set) var releases: Releases?
     /// Why there is nothing of releases to say, in the helper's words.
@@ -651,7 +653,7 @@ public final class Controller: ObservableObject, SessionListener {
                 // Music was told to add, and the helper could not see what came of it. Its words send the listener to the playlist,
                 // so the playlists are read again: the Hi-Fi Mac's session asked for that on Dec 28, 2026. After any other refusal
                 // nothing was added, and there is nothing to read.
-                if error.code == Errors.notConfirmed { wantPlaylists() }
+                if error.code == Errors.notConfirmed { lookAfterAnAdd() }
             case .lost(connected: true): say(Says.addUnanswered)
             // There is no connection. One that was sent may have been done at the Mac all the same, so it is said, and the playlists
             // are read again once the helper is back. It is never sent a second time by itself: that could add the track twice. One
@@ -667,6 +669,21 @@ public final class Controller: ObservableObject, SessionListener {
         addGoingOut = false
         tell()
     }
+
+    /// Reads the playlists again a while after an add that could not be confirmed, and not at once: the helper has looked for two
+    /// seconds by then, and Music may be later than that with a track it took. The app for Android waits as long. Where the connection
+    /// has gone by then, they are read on the next one.
+    private func lookAfterAnAdd() {
+        addLooks?.cancel()
+        addLooks = clock.after(Self.looksAfterAnAdd) { [weak self] in
+            guard let self else { return }
+            addLooks = nil
+            if link.isConnected { wantPlaylists() } else { addLost = true }
+        }
+    }
+
+    /// How long after such an add the playlists are read again, in milliseconds.
+    static let looksAfterAnAdd = 5_000
 
     // MARK: The check for updates
 
