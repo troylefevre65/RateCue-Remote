@@ -201,6 +201,8 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
+    /// Whether the place in the track is off from where the remotes have it.
+    private var placeTold = PlaceTold()
     private var lastStateAt = 0.0
     private var clients = 0
     /// How old a state may be and still be the first thing a client is told.
@@ -501,7 +503,8 @@ public final class HelperRuntime: RemoteBackend {
     /// Keeps `state` as the last one told when it differs from that one, and sends it when there are
     /// clients besides the `greeted`, who have it in their answer to hello. On the server's queue.
     private func tell(_ state: RemoteState, greeted: Int) {
-        if let last = lastState, state.looksTheSame(as: last) { return }
+        if let last = lastState, state.looksTheSame(as: last), !placeTold.isOff(by: state.isAhead(of: last) ?? 0) { return }
+        placeTold.wasTold()
         if let standstill = state.standstill, standstill != lastState?.standstill { server.log("The remotes are told: \(standstill.text)") }
         lastState = state
         guard clients > greeted else { return }
