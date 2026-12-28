@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<rect width="1200" height="1200" fill="#1c1012"/>
+<path d="M600 850L-899.8 826.4L-893 704.9Z" fill="#f6b02c"/>
+<path d="M600 850L-883.9 630.9L-861.3 511.3Z" fill="#e4572e"/>
+<path d="M600 850L-842.6 439.1L-804.5 323.5Z" fill="#b3263a"/>
+<path d="M600 850L-776.6 254.3L-723.8 144.6Z" fill="#e4572e"/>
+<path d="M600 850L-687.1 79.7L-620.4 -22.1Z" fill="#f6b02c"/>
+<path d="M600 850L-575.5 -81.7L-496.1 -174Z" fill="#e4572e"/>
+<path d="M600 850L-443.9 -227.2L-353.1 -308.3Z" fill="#b3263a"/>
+<path d="M600 850L-294.3 -354.2L-193.8 -422.8Z" fill="#e4572e"/>
+<path d="M600 850L-129.5 -460.7L-20.8 -515.5Z" fill="#f6b02c"/>
+<path d="M600 850L47.8 -544.7L162.7 -584.8Z" fill="#e4572e"/>
+<path d="M600 850L234.6 -604.8L353.7 -629.6Z" fill="#b3263a"/>
+<path d="M600 850L427.6 -640.1L549 -649.1Z" fill="#e4572e"/>
+<path d="M600 850L623.6 -649.8L745.1 -643Z" fill="#f6b02c"/>
+<path d="M600 850L819.1 -633.9L938.7 -611.3Z" fill="#e4572e"/>
+<path d="M600 850L1010.9 -592.6L1126.5 -554.5Z" fill="#b3263a"/>
+<path d="M600 850L1195.7 -526.6L1305.4 -473.8Z" fill="#e4572e"/>
+<path d="M600 850L1370.3 -437.1L1472.1 -370.4Z" fill="#f6b02c"/>
+<path d="M600 850L1531.7 -325.5L1624 -246.1Z" fill="#e4572e"/>
+<path d="M600 850L1677.2 -193.9L1758.3 -103.1Z" fill="#b3263a"/>
+<path d="M600 850L1804.2 -44.3L1872.8 56.2Z" fill="#e4572e"/>
+<path d="M600 850L1910.7 120.5L1965.5 229.2Z" fill="#f6b02c"/>
+<path d="M600 850L1994.7 297.8L2034.8 412.7Z" fill="#e4572e"/>
+<path d="M600 850L2054.8 484.6L2079.6 603.7Z" fill="#b3263a"/>
+<path d="M600 850L2090.1 677.6L2099.1 799Z" fill="#e4572e"/>
+<circle cx="600" cy="850" r="214" fill="#1c1012"/><circle cx="600" cy="850" r="186" fill="#ffd564"/>
+<path d="M0 940Q320 800 600 860T1200 900V1200H0Z" fill="#1c1012"/>
+<g fill="#1c1012"><path d="M584 862V742h32v120z"/><path d="M560 744h80l-14-34h-52z"/></g><path d="M600 604c44 46 38 78 18 104h-36c-20-26-26-58 18-104z" fill="#fff1c4"/>
+<text x="600" y="1070" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="128" font-weight="900" letter-spacing="4" fill="#fbe7c6">SIGNAL FIRES</text>
+<text x="600" y="1134" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="36" font-weight="600" letter-spacing="13" fill="#f6b02c">THE TIN LANTERNS</text>
+</svg>

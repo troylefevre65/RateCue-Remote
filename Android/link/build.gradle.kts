@@ -25,4 +25,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // The made-up music that the pictures of the app are taken with.
+    systemProperty("ratecue.pictures", rootProject.file("pictures").path)
+    inputs.dir(rootProject.file("pictures/covers"))
+    inputs.file(rootProject.file("pictures/music.json"))
 }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<rect width="1200" height="1200" fill="#f2eadb"/>
+<g fill="none" stroke="#24343f" stroke-width="4" opacity=".85"><path d="M-20 560C260 420 420 760 700 640S1060 430 1220 560"/><path d="M-20 622C260 482 420 800 700 684S1060 500 1220 626"/><path d="M-20 684C260 544 420 840 700 728S1060 570 1220 692"/><path d="M-20 746C260 606 420 880 700 772S1060 640 1220 758"/><path d="M-20 808C260 668 420 920 700 816S1060 710 1220 824"/></g>
+<circle cx="178" cy="556" r="30" fill="#24343f"/><path d="M205 556v-170" stroke="#24343f" stroke-width="7"/>
+<circle cx="330" cy="640" r="44" fill="#c5523a"/>
+<circle cx="476" cy="744" r="30" fill="#24343f"/><path d="M503 744v-170" stroke="#24343f" stroke-width="7"/>
+<circle cx="612" cy="700" r="66" fill="#e0a43c"/>
+<circle cx="760" cy="660" r="30" fill="#24343f"/><path d="M787 660v-170" stroke="#24343f" stroke-width="7"/>
+<circle cx="884" cy="700" r="38" fill="#3f7463"/>
+<circle cx="1034" cy="560" r="30" fill="#24343f"/><path d="M1061 560v-170" stroke="#24343f" stroke-width="7"/>
+<text x="96" y="176" font-family="Georgia, 'Times New Roman', serif" font-size="78" fill="#24343f">Field Notes</text>
+<text x="96" y="256" font-family="Georgia, 'Times New Roman', serif" font-size="78" fill="#24343f">for Piano</text>
+<text x="98" y="1104" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="36" letter-spacing="3" fill="#24343f">Elin Marsh</text>
+<path d="M98 1036h120" stroke="#c5523a" stroke-width="8"/>
+</svg>

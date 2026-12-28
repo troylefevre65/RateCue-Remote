@@ -6,6 +6,10 @@ This is written from Dec 25 to 27, 2026, for version 0.2.0 and later, for somebo
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and shows the format that RateCue reads there. [Getting it](../README.md#getting-it) has where both are to be had, and [the helper's own page](../INSTALL.md) how the helper is installed.
 
+![A tablet and a phone with the app, both at the same track. Each shows its cover and its format, 96 kHz / 24-bit, in green. The tablet has a search of Apple Music beside it.](pictures/devices.jpg)
+
+*The app on a tablet and on a phone. Every song, artist and cover here is made up. [More pictures](README.md#how-it-looks).*
+
 ## What you need
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
