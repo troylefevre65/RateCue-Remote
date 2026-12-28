@@ -284,7 +284,8 @@ public struct PlaySequence {
     /// Before the stop Music is asked whether it has what was chosen. A stop with nothing to start
     /// after it ends what the listener had on and leaves silence. So a playlist with no tracks ends
     /// as `emptyPlaylist`, and a track or a playlist Music no longer has ends with Music's own error,
-    /// each with nothing sent.
+    /// each with nothing sent. So does a choice that is over by then, and one that finds Music showing an
+    /// alert: Music can take seconds over those questions.
     ///
     /// Music's shuffle is set after that question and before the stop, when the choice asks for
     /// another setting than Music has. Music then starts a shuffled playlist on a track of its own
@@ -298,11 +299,12 @@ public struct PlaySequence {
         unanswered.count = 0
         let begun = pacing.now()
         let deadline = begun + settings.longest
-        let asked = isCancelled
-        let isCancelled = { asked() || pacing.now() >= deadline }
+        func isOver() -> Bool { isCancelled() || pacing.now() >= deadline }
         do {
             guard try music.tracksToPlay(for: reference) > 0 else { throw NothingToPlay() }
             let way = try wayThroughThePlaylist(to: reference, shuffled: shuffle.musicPicksTheFirst, music: music, straight: straight)
+            if isOver() { throw Replaced() }
+            try notIntoAnAlert(music)
             if shuffle.endsRepeatOfOne { try music.setRepeat(.off) }
             if let setting = shuffle.before { try music.setShuffle(setting) }
             report(.starting)
@@ -321,12 +323,12 @@ public struct PlaySequence {
                 begins = try playWhole(
                     persistentID, shuffle: shuffle.asked, startWithin: settings.startTimeout,
                     offHoldsAfter: shuffle.asked == true ? settings.shuffleSettle : .infinity, music: music, pacing: pacing,
-                    outcome: &outcome, isCancelled: isCancelled
+                    outcome: &outcome, isCancelled: isOver
                 ) != nil
             case let .playlistTrack(playlistID, trackID, index):
                 try startPlaylistTrack(
                     playlistID: playlistID, trackID: trackID, index: index, way: way, shuffle: shuffle, straight: straight,
-                    music: music, pacing: pacing, outcome: &outcome, isCancelled: isCancelled
+                    music: music, pacing: pacing, outcome: &outcome, isCancelled: isOver
                 )
                 chosen = trackID
             case .catalog: preconditionFailure("A catalog item is played with run(_:).")
@@ -336,7 +338,7 @@ public struct PlaySequence {
             }
             var shuffleNow: Bool?
             // A playlist that has not begun by now is not waited for a second time.
-            let heard = !begins ? nil : try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isCancelled, where: { now in
+            let heard = !begins ? nil : try waitFor(music: music, pacing: pacing, timeout: settings.soundTimeout, isCancelled: isOver, where: { now in
                 shuffleNow = now.shuffle
                 return now.state == .playing && (now.position ?? 0) > 0 ? now.track : nil
             })
@@ -360,7 +362,7 @@ public struct PlaySequence {
             outcome.failure = .musicShowsAnAlert
             outcome.played = false
         } catch is Replaced {
-            outcome.failure = asked() ? .replaced : .tookTooLong
+            outcome.failure = isCancelled() ? .replaced : .tookTooLong
         } catch is NothingToPlay {
             outcome.failure = .emptyPlaylist
         }
@@ -424,9 +426,9 @@ public struct PlaySequence {
             if let before, before.isTheSame(as: track), position >= was.position ?? 0 { return nil }
             return track
         }
-        if endsRepeatOfOne { try music.setRepeat(.off) }
         if isCancelled() { throw Replaced() }
         try notIntoAnAlert(music)
+        if endsRepeatOfOne { try music.setRepeat(.off) }
         report(.starting)
         let linkAt = pacing.now()
         try music.openLocation(link)

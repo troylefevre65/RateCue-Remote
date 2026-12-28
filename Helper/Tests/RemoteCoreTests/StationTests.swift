@@ -171,7 +171,9 @@ import Testing
 
     private func start(_ music: FakeMusic, isCancelled: () -> Bool = { false }) throws -> (outcome: PlayOutcome, stages: [PlayStage]) {
         var stages: [PlayStage] = []
-        let outcome = try PlaySequence().runStation(Self.link, music: music, pacing: music, isCancelled: isCancelled, report: { stages.append($0) })
+        let outcome = try PlaySequence().runStation(
+            Self.link, music: music, pacing: music, endsRepeatOfOne: music.repeats == .one, isCancelled: isCancelled, report: { stages.append($0) }
+        )
         return (outcome, stages)
     }
 
@@ -282,7 +284,8 @@ import Testing
         let (outcome, _) = try start(music)
         #expect(outcome.failure == .musicShowsAnAlert)
         #expect(music.sent == ["open \(Self.link.text)"])
-        // And with an alert up before it, not even the link.
+        // And with an alert up before it, not even the link, nor an end to the repeat of one track.
+        music.repeats = .one
         let (again, stages) = try start(music)
         #expect(again.failure == .musicShowsAnAlert)
         #expect(stages == [.failed(.musicShowsAnAlert)])
@@ -298,6 +301,7 @@ import Testing
         #expect(music.sent == ["open \(Self.link.text)"])
         // Replaced before it began, nothing is sent.
         let untouched = self.music()
+        untouched.repeats = .one
         #expect(try start(untouched, isCancelled: { true }).outcome.failure == .replaced)
         #expect(untouched.sent.isEmpty)
     }

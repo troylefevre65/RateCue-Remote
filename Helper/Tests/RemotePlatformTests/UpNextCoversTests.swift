@@ -66,7 +66,7 @@ final class Shelf: CatalogSearching, @unchecked Sendable {
         return albums.filter { !leftOut.contains($0.albumID) && [$0.title, "\($0.artist) \($0.title)"].contains(text) }
     }
 
-    func album(_ albumID: Int) throws -> CatalogAlbum { try note("album \(albumID)"); throw CatalogParser.Failure.noAlbum }
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum { try note("album \(albumID)"); throw CatalogParser.Failure.noAlbum }
 
     func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {
         try note("albums numbered \(albumIDs)")

@@ -109,7 +109,7 @@ final class LeavingOutCatalog: CatalogSearching, @unchecked Sendable {
         return CatalogArtistAlbums(artistID: artistID, name: "The Tin Lanterns", albums: [Self.album(11, "Plain Spoken", .explicit), Self.album(12, "Plain Spoken", .clean), Self.album(13, "Wicks")])
     }
 
-    func album(_ albumID: Int) throws -> CatalogAlbum {
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum {
         note("album \(albumID)")
         return CatalogAlbum(albumID: 12, title: "Plain Spoken", artist: "The Tin Lanterns", edition: .clean, tracks: [Self.cleanPlain, Self.song(122, "Murmur", on: "Plain Spoken")])
     }
