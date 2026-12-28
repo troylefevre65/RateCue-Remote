@@ -47,6 +47,25 @@ import Testing
         #expect(told(rig).contains("stop"))
     }
 
+    /// A Music that is paused with nothing loaded is told to stop before anything is asked, so that it reads as stopped. The
+    /// questions come after that stop, so the time is held against once more before what follows them.
+    @Test func theStopForAMusicThatLooksStuckLeavesTheCheckStanding() throws {
+        let (rig, client, log) = try rig(counting: 0.8)
+        defer { rig.stop() }
+        defer { client.close() }
+        rig.musicQueue.sync { rig.music.pausedWithNothingLoaded = true }
+        let events = try HelperTests().play(Self.evening, on: client)
+        #expect(events.last?["stage"] as? String == "failed")
+        #expect(events.last?["reason"] as? String == "musicTimeout")
+        // The one stop that tells such a Music from one that does not act, and nothing after the count.
+        #expect(told(rig) == ["stop"])
+        #expect(log().contains { $0.hasPrefix("Music was busy for ") && $0.hasSuffix(" seconds. Not sent: a choice.") })
+
+        // The same at a Music that counts at once: it is stopped, and then started.
+        rig.musicQueue.sync { rig.music.whileItCounts = nil; rig.music.pausedWithNothingLoaded = true }
+        #expect(try HelperTests().play(Self.evening, on: client).last?["stage"] as? String == "playing")
+    }
+
     @Test func aTrackThatIsLookedForTooLongIsNotPutNext() throws {
         let (rig, client, log) = try rig(counting: 0.8)
         defer { rig.stop() }

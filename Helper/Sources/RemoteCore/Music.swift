@@ -245,6 +245,9 @@ public protocol MusicControlling {
     // The play sequence.
     func openLocation(_ link: MusicLink) throws
     func stop() throws
+    /// The stop for a Music that is paused with nothing loaded, which then reads as stopped: `MusicFitness.check`
+    /// sends it. It ends nothing that a listener hears. To Music it is the same command as `stop`.
+    func stopWhatLooksStuck() throws
     func play() throws
     func pause() throws
     func nextTrack() throws
@@ -311,6 +314,10 @@ public protocol MusicControlling {
     /// the track or the playlist. For a track Music holds as a file and has no file for, it throws
     /// `MusicError.trackHasNoFile`.
     func tracksToPlay(for reference: ItemReference) throws -> Int
+}
+
+public extension MusicControlling {
+    func stopWhatLooksStuck() throws { try stop() }
 }
 
 /// Time, as the play sequence sees it. The tests hand it a clock of their own.

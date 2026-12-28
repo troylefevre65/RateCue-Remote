@@ -145,6 +145,8 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public var libraryHoldsFor = 0.0
     /// True for the state Music does not come out of.
     public var stuck = false
+    /// True for a Music that is paused with nothing loaded, until it is told to stop: it then reads as stopped.
+    public var pausedWithNothingLoaded = false
     /// How many questions about what is playing go unanswered, each taking this long, as a Music
     /// that has just been opened does.
     public var readsUnanswered = 0
@@ -326,7 +328,7 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
             sleep(unansweredTakes)
             throw MusicError.timedOut
         }
-        if stuck { return NowPlaying(state: .paused, volume: volume, shuffle: shuffleSaid, repeats: repeats) }
+        if stuck || pausedWithNothingLoaded { return NowPlaying(state: .paused, volume: volume, shuffle: shuffleSaid, repeats: repeats) }
         return playing()
     }
 
@@ -358,6 +360,7 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public func stop() throws {
         try note("stop")
         if holdsAStopFor > 0 { Thread.sleep(forTimeInterval: holdsAStopFor) }
+        pausedWithNothingLoaded = false
         guard !stuck else { return }
         state = .stopped
         current = nil
@@ -522,6 +525,9 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public var isSilentAt: Silence?
     /// True for a Music that gives no error and adds nothing.
     public var addsNothing = false
+    /// When set, the error this Music gives to an add that it carries out all the same, as when the connection to it
+    /// ends while the add is out.
+    public var addsAndGivesTheError: Int?
     /// How long this Music takes to show in a playlist what it added.
     public var showsWhatItAddedAfter = 0.0
     private var added: [(playlist: String, track: String, at: Double)] = []
@@ -563,6 +569,7 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
             playlistContents[playlistID, default: []].append(LibraryEntry(persistentID: id, title: track.title, artist: track.artist, album: track.album))
         }
         if isSilentAt == .add { throw MusicError.timedOut }
+        if let addsAndGivesTheError { return .refused(addsAndGivesTheError) }
         return .taken
     }
 

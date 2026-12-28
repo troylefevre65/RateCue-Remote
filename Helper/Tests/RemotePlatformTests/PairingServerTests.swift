@@ -329,6 +329,56 @@ import Testing
         #expect(HandsetFile.look(at: kept.url)?.handsets.map(\.name) == ["Old phone"])
     }
 
+    /// A file that could not be read when the helper started, and is damaged when it can be. The log says that, and where it went.
+    @Test func aListThatIsDamagedWhenItCanBeReadIsSaidInTheLog() throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let mac = try rig.client()
+        defer { mac.close() }
+        #expect(HelperTestsSupport.code { try mac.request(["type": "handsets"]) } == "handsetsUnavailable")
+        try kept.letTheFileBeRead(true)
+        try Data("no list".utf8).write(to: kept.url)
+        #expect(try names(mac) == [])
+        let said = rig.serverQueue.sync { log }
+        #expect(said.filter {
+            $0.hasPrefix("The list of remotes is damaged. It was kept as handsets.unreadable-") && $0.hasSuffix(".json, and every remote has to pair again.")
+        }.count == 1, "\(said)")
+        #expect(!said.contains { $0.hasPrefix("The list of remotes could be read now.") })
+        // The file is aside, and the remote that was on it is let in no longer.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: kept.folder.path).contains { $0.hasPrefix("handsets.unreadable-") })
+        let remote = rig.connection()
+        defer { remote.close() }
+        #expect(HelperTestsSupport.code { try remote.hello(token: Kept.token) } == "unauthorized")
+    }
+
+    /// A file that can be read now, is damaged, and cannot be moved aside: the new reason is in the log once, however often it is asked for.
+    @Test func aNewReasonForAListThatCannotBeReadIsSaidOnce() throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let mac = try rig.client()
+        defer { mac.close() }
+        try kept.letTheFileBeRead(true)
+        try Data("no list".utf8).write(to: kept.url)
+        // Nothing can be moved in a folder that takes no change.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: kept.folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: kept.folder.path) }
+        for asking in 1...3 {
+            #expect(HelperTestsSupport.code { try mac.request(["type": "handsets"]) } == "handsetsUnavailable")
+            // The system's words name the file it could not make, by the second: so the next second is waited for once.
+            if asking == 1 { Thread.sleep(forTimeInterval: 1.05) }
+        }
+        let said = rig.serverQueue.sync { log }
+        #expect(said.filter { $0.hasPrefix("The list of remotes is damaged, and could not be moved aside: ") }.count == 1, "\(said)")
+        // The file is where it was.
+        #expect(FileManager.default.fileExists(atPath: kept.url.path))
+    }
+
     /// Whoever asks first once it can be read.
     @Test(arguments: ["hello", "pairingOpen", "handsets", "forget"]) func aListThatCanBeReadAgainIsReadAtTheNextAsking(first: String) throws {
         let kept = try Kept()
