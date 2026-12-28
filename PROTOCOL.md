@@ -32,7 +32,7 @@ The state's field `standstill` was added on Dec 27, 2026, with a `play` and a `n
 
 The state's field `music.station` was added on Dec 27, 2026, for the question a remote asks [before it puts a song next](#what-a-remote-asks-first). The helper's tests run it against a stand-in for Music. Helper 0.3.18, of the same day, is the first that has it. It has not been seen with a real station.
 
-The request `lyrics` was added on Dec 28, 2026, after the owner had said yes that morning to where the words come from. The helper's tests run it against stand-ins for Music and for the service that has the words. That service was tried by itself that day, at the development Mac. No released helper has the request yet, and it has not been run with the real Music. [The words of a track](#the-words-of-a-track) has them.
+The request `lyrics` was added on Dec 28, 2026, after the owner had said yes that morning to where the words come from. The helper's tests run it against stand-ins for Music and for the service that has the words. That service was tried by itself that day, at the development Mac. Helper 0.3.19, of the same day, is the first that has the request. It was run once with the real Music that afternoon, at the Hi-Fi Mac, from the command line: 52 lines came from LRCLIB, each with its time, in 0.4 seconds. [The words of a track](#the-words-of-a-track) has them.
 
 The state's field `master` was added on Dec 27, 2026, at the owner's asking: how loud the track was mastered, so that a remote can call it out. The helper's tests run it against a stand-in for RateCue. RateCue 0.11.4 and helper 0.3.18, of the same day, are the first released ones that have the numbers, and none had come from a real RateCue by then. [The state](#6-events) has it.
 
