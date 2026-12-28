@@ -106,10 +106,11 @@ struct TelevisionLyrics: View {
         going.place.back()
     }
 
-    /// The line that is sung, or that was gone to, for VoiceOver.
+    /// The line that is sung, with any that is begun with it, or the one that was gone to. For VoiceOver.
     private var spoken: String {
         guard let sheet else { return controller.lyrics.inPlace ?? "" }
-        return sheet.row(going.chosen ?? sung)?.text ?? ""
+        if let chosen = going.chosen { return sheet.row(chosen)?.text ?? "" }
+        return sheet.rows.filter { sheet.isSung($0, with: sung) }.map(\.text).joined(separator: "\n")
     }
 
     /// Where the listener went, for the page to show.
