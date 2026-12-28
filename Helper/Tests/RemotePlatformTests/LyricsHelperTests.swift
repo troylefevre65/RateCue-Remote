@@ -315,6 +315,36 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
         #expect(service.told.map(\.title) == ["Take Five", "Three to Get Ready"])
     }
 
+    @Test func theCommandPrintsTheWordsOnlyWhereItIsToldTo() throws {
+        let service = FakeLyrics()
+        let music = FakeMusic()
+        music.begin(Self.album, at: 30, length: 324.5)
+        let rig = try Rig(music: music, lyrics: service)
+        defer { rig.stop() }
+        let home = AtTheMacCommandTests.Home()
+        try home.stand(rig)
+
+        let counted = try home.remotectl(["lyrics"])
+        #expect(counted.status == 0)
+        #expect(counted.lines == ["Lines of lyrics from lrclib: 3, each with its time."])
+        #expect(try home.remotectl(["lyrics", "--words"]).lines == [
+            "  12.40  This line is made up", "  17.00  ", "  26.50  And so is this one", "Lines of lyrics from lrclib: 3, each with its time."
+        ])
+        #expect(service.told.count == 1)
+        // The word is for this command alone, and is not passed over for another.
+        #expect(try home.remotectl(["state", "--words"]).status == 1)
+
+        for (number, (answer, line)) in [
+            (LyricsAnswer.noneKnown, "lrclib has no lyrics for this track."),
+            (.words(Lyrics(from: "lrclib", lines: [], isInstrumental: true)), "Nothing is sung in this track, as lrclib has it."),
+            (.words(Lyrics(from: "lrclib", lines: [.init(text: "This line is made up")])), "Lines of lyrics from lrclib: 1, without times.")
+        ].enumerated() {
+            service.set(answer)
+            rig.musicQueue.sync { music.begin(Self.album, at: 30, length: 400 + Double(number)) }
+            #expect(try home.remotectl(["lyrics"]).lines == [line])
+        }
+    }
+
     @Test func aHelperWithNobodyToAskSaysSo() throws {
         let music = FakeMusic()
         music.begin(Self.album, at: 30, length: 324.5)
