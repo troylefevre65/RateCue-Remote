@@ -13,7 +13,7 @@ RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening
 **On the Mac that plays the music,** with macOS 15 or later, two free apps:
 
 1. **RateCue Remote Helper** controls Music for the remotes, which do nothing without it. [Three commands in Terminal](INSTALL.md#the-short-way) install it, on a Mac with Apple silicon.
-2. **RateCue** reads the sample rate and bit depth of what plays, and can set the DAC to match. [Download it](https://github.com/troylefevre65/RateCue#get-the-preview), move it to Applications and open it. Without it a remote controls Music all the same, and shows no format.
+2. **RateCue** reads the sample rate and bit depth of what plays, and can set the DAC to match. [Download it](https://github.com/troylefevre65/RateCue#get-the-preview), move it to Applications and open it. Then open Music and turn on **Monitor Apple Music** in RateCue's menu, which is off when RateCue is new, and say yes when macOS asks whether RateCue may control Music. Once the Mac's menu bar shows the format of what plays, a remote shows it too. Without RateCue a remote controls Music all the same, and shows no format.
 
 **In your hand, the app,** on the same home network as the Mac: for an Android phone or tablet with Android 6.0 or later. [Its page](Android/INSTALL.md) has how the file is put on the device. The one for iPhone, iPad and Apple TV is [being made](Apple/README.md), and is not released.
 
