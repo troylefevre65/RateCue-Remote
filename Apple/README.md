@@ -8,7 +8,7 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 ## How it looks
 
-**Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 937. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
+**Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 1097. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
 
 The music is that of [the pictures of the app for Android](../Android/pictures/README.md), so that both apps show the same records. [The front page](../README.md) has both of them at the same second of the same track.
 
@@ -32,6 +32,12 @@ The library and Now Playing stand side by side where the window has room for bot
 
 - **Above:** Now Playing, with all that RateCue says of the format, since there is no tap to look behind. Beside it a search of Apple Music.
 - **Below:** a playlist. Beside it what plays, alone, as Presentation Mode shows it. That track is of the loudness war, and Music turns it down to 32%.
+
+### Lyrics
+
+![A television and an iPad on its side with the words of the same song, both at 0:23. At the left of each are the cover, the track's names, the format 96 kHz / 24-bit in green and the position in the track. At the right the words go by in large letters: the line "You said the road would still be here tonight" is bright, and the others are dim.](Screenshots/lyrics.jpg)
+
+An Apple TV and an iPad show the words of the track that plays, and the line that is sung is bright. They come from LRCLIB, a free service on the web, and each device asks before the first time whether the Mac may tell it what plays. The words on the picture are made up, like the song, and are those on [the picture of the tablets with Android](../Android/README.md#lyrics-on-a-tablet). The line at their foot says so. With a real helper it is "Lyrics from LRCLIB". [What the page does](#one-app-for-the-three) stands below.
 
 ## One app for the three
 
