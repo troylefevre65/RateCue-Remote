@@ -14,7 +14,7 @@ import Testing
 /// and a program on them has answered nobody for 14 seconds.
 final class LoopbackProgram: @unchecked Sendable {
     let port: UInt16
-    private let descriptor: Int32
+    fileprivate let descriptor: Int32
 
     init(pause: Double = 0, answer: @escaping (String) -> [Data]) throws {
         descriptor = socket(AF_INET, SOCK_STREAM, 0)
@@ -54,9 +54,13 @@ final class LoopbackProgram: @unchecked Sendable {
         }
     }
 
+    /// From now on nothing takes a connection at its port. The number of the socket stays taken, by a file that is nothing. Were it
+    /// closed, the next socket would get it, and this program's own thread may come to `accept` only then: it would take the
+    /// connections of another test's program, and give them its own answers.
     func stop() {
-        shutdown(descriptor, SHUT_RDWR)
-        close(descriptor)
+        let nothing = open("/dev/null", O_RDONLY | O_CLOEXEC)
+        dup2(nothing, descriptor)
+        close(nothing)
     }
 
     static func http(_ status: Int, _ body: Data, length: Int? = nil) -> Data {
@@ -65,8 +69,7 @@ final class LoopbackProgram: @unchecked Sendable {
 }
 
 @Suite struct LoopbackTests {
-    /// Asks the program, with time enough for a busy Mac. On Dec 28, 2026 an answer of this program did not come within the three seconds
-    /// that are waited where nothing else is said: the tests began just after a build, with another build beside them.
+    /// Asks the program, with time enough for a busy Mac: these tests are about what comes, and not about when.
     private func get(_ program: LoopbackProgram, _ path: String, most: Int = Loopback.mostBytes) throws -> Loopback.Answer {
         try Loopback.get(port: program.port, path: path, within: 60, most: most)
     }
@@ -101,6 +104,19 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(try get(program, "/slow").body == Data("ok".utf8))
         program.stop()
         #expect(throws: Loopback.Failure.noConnection) { try get(program, "/slow") }
+    }
+
+    /// Else its thread could take the connections of the program that has the number next.
+    @Test func aProgramThatWasStoppedKeepsItsNumberFromTheNextSocket() throws {
+        let program = try LoopbackProgram { _ in [] }
+        program.stop()
+        // The file under it is the one that takes nothing in and gives nothing out.
+        var file = stat()
+        #expect(fstat(program.descriptor, &file) == 0 && file.st_mode & S_IFMT == S_IFCHR)
+        #expect(throws: Loopback.Failure.noConnection) { try get(program, "/any") }
+        // Once more does no harm, and takes nothing from anybody.
+        program.stop()
+        #expect(fstat(program.descriptor, &file) == 0 && file.st_mode & S_IFMT == S_IFCHR)
     }
 
     private static let inTwoPieces = [Data("HTTP/1.1 200 OK\r\n".utf8), Data("Content-Length: 2\r\n\r\nok".utf8)]
