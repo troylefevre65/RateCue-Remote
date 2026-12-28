@@ -90,6 +90,10 @@ public enum Request: Equatable, Sendable {
     /// minutes of its last look.
     case updates(fresh: Bool = false)
 
+    /// The words of the track that plays. `ref` is as for the star. They are asked for while a page shows them. `ask` names the
+    /// services on the web that the listener has said the helper may ask for them, and is left out where there is none.
+    case lyrics(ref: String, ask: [String] = [])
+
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
 
@@ -139,6 +143,7 @@ public enum Request: Equatable, Sendable {
         case let .favorite(ref, on): ["type": .text("favorite"), "ref": .text(ref), "on": .flag(on)]
         case let .addToPlaylist(ref, playlist): ["type": .text("addToPlaylist"), "ref": .text(ref), "playlist": .object(playlist.fields)]
         case let .updates(fresh): Self.with(["type": .text("updates")], "fresh", fresh ? .flag(true) : nil)
+        case let .lyrics(ref, ask): Self.with(["type": .text("lyrics"), "ref": .text(ref)], "ask", ask.isEmpty ? nil : .list(ask.map(JSON.text)))
         case let .artwork(ref, size): ["type": .text("artwork"), "ref": .text(ref), "size": .whole(size)]
         case let .musicVolume(percent): ["type": .text("musicVolume"), "percent": .whole(percent)]
         }
@@ -196,6 +201,10 @@ public enum Errors {
     public static let unsupportedProtocol = "unsupportedProtocol"
     public static let badRequest = "badRequest"
     public static let musicNotRunning = "musicNotRunning"
+    /// For `lyrics`: the words would come from a service on the web, and the request did not say that it may be asked. Nothing was sent.
+    public static let lyricsNotAllowed = "lyricsNotAllowed"
+    /// For `lyrics`: the service gave no answer, or is left alone for a while. `retryAfter` says for how long, where that is known.
+    public static let lyricsUnavailable = "lyricsUnavailable"
     /// For `openMusic`: macOS did not open Music, and the words say why.
     public static let musicNotOpened = "musicNotOpened"
     public static let musicRefused = "musicRefused"
@@ -332,6 +341,9 @@ public struct Reply: Equatable, Sendable {
     public var upNext: UpNextListing? { fields.part("upNext").flatMap(UpNextListing.init) }
     public var passcode: Passcode? { fields.part("musicPairing").flatMap(Passcode.init) }
     public var releases: Releases? { fields.part("updates").map(Releases.init) }
+
+    /// The words of a track, in the reply to `lyrics`. With no lines none are known for it. Nil is a reply with no list.
+    public var lyrics: Lyrics? { fields.part("lyrics").flatMap(Lyrics.init) }
 
     /// True in the reply to `addToPlaylist` when Music put the track in the library as well: a track of
     /// Apple Music that was not there, which Music adds to no playlist from outside.

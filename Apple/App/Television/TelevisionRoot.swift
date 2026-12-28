@@ -20,6 +20,8 @@ struct RootView: View {
     @State private var run = 0
     /// True while Now Playing has the list of what comes open, or the star.
     @State private var opened = false
+    /// True while the words of the track lie over it.
+    @State private var lyrics = false
 
     private struct OpenedLink: Identifiable {
         let id = UUID()
@@ -28,7 +30,8 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: choose)) {
-            TelevisionPlaying(opened: $opened) { link = OpenedLink(text: "") }.tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
+            TelevisionPlaying(opened: $opened, lyrics: $lyrics) { link = OpenedLink(text: "") }
+                .tabItem { Label("Now Playing", systemImage: "play.circle") }.tag(Tab.playing)
             // With no helper there is nothing to choose from.
             if controller.hasHelper {
                 // What was open in them is another helper's once the library has begun anew.
@@ -52,9 +55,13 @@ struct RootView: View {
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($tab)
-        .presents(OnStage(reads: tab != .playing || opened))
+        .presents(OnStage(reads: tab != .playing || opened, follows: lyrics))
         // A removed remote has only the way back to its pairing.
-        .onChange(of: controller.hasHelper) { if !$0, tab.shelf != nil { tab = .playing } }
+        .onChange(of: controller.hasHelper) {
+            guard !$0 else { return }
+            lyrics = false
+            if tab.shelf != nil { tab = .playing }
+        }
     }
 
     private func choose(_ next: Tab) {
@@ -68,15 +75,15 @@ struct RootView: View {
             .tabItem { Label(title, systemImage: mark) }
             .tag(tab)
     }
+}
 
-    /// What becomes of a choice, over the list it was made in.
-    private struct Becoming: View {
-        @EnvironmentObject private var controller: Controller
+/// What becomes of a choice, over the list it was made in, and what the helper would not do, over the page it was asked on.
+struct Becoming: View {
+    @EnvironmentObject private var controller: Controller
 
-        var body: some View {
-            if controller.said != nil || controller.progress != nil {
-                SaidLines().padding(.horizontal, 40).padding(.vertical, 18).background(.regularMaterial, in: Capsule()).transition(.opacity)
-            }
+    var body: some View {
+        if controller.said != nil || controller.progress != nil {
+            SaidLines().padding(.horizontal, 40).padding(.vertical, 18).background(.regularMaterial, in: Capsule()).transition(.opacity)
         }
     }
 }
@@ -86,6 +93,8 @@ struct RootView: View {
 struct TelevisionPlaying: View {
     /// What it has open, for its root to know.
     @Binding var opened: Bool
+    /// The words of the track lie over it.
+    @Binding var lyrics: Bool
     let pair: () -> Void
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
@@ -110,6 +119,7 @@ struct TelevisionPlaying: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
         .asks($questions)
+        .fullScreenCover(isPresented: $lyrics) { TelevisionLyrics { lyrics = false } }
         .onAppear {
             controller.upNextShown(by: id)
             controller.nowPlaying(inSight: questions.adding == nil, by: id)
@@ -233,6 +243,7 @@ struct TelevisionPlaying: View {
                 SettingMark(which: .repeats)
                 if track != nil {
                     mark("star.circle", accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist", on: accessories) { accessories.toggle() }
+                    mark("quote.bubble", "Lyrics") { lyrics = true }
                     if controller.upNextKnown {
                         Button {
                             upNext.toggle()

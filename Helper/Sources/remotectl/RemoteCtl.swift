@@ -74,6 +74,12 @@ enum RemoteCtl {
           up-next                            List what Music has lined up after the track that plays,
                                              the next one first. A track that was put next says so,
                                              and so does one that Music picked itself.
+          lyrics [--words]                   Say how many lines of lyrics there are for the track that
+                                             plays, whether each has its time, and who has them. With
+                                             --words the lyrics are printed. Where the helper has not
+                                             looked them up yet it asks LRCLIB, a free service on the
+                                             web, and sends it the track's title, artist, album and
+                                             length.
           artwork <file.jpg> [--size <n>]    Save the current track's picture, <n> pixels across at
                                              most: \(Wire.usualPicture) unless given, and up to \(Wire.pictureSizes.upperBound).
           cover <album id> <file.jpg> [--size <n>]
@@ -183,6 +189,8 @@ enum RemoteCtl {
         guard !shuffled || command == "choose-playlist" else { throw Problem("--shuffle is for choose-playlist, with a playlist's id alone.") }
         let louder = flag("--louder", in: &arguments)
         guard !louder || command.hasPrefix("choose-next") else { throw Problem("--louder is for choose-next and its two kin.") }
+        printsWords = flag("--words", in: &arguments)
+        guard !printsWords || command == "lyrics" else { throw Problem("--words is for lyrics.") }
         switch command {
         case "state": request = ["type": "state"]
         case "watch": request = ["type": "state"]
@@ -274,6 +282,14 @@ enum RemoteCtl {
             asking.close()
             guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
             request = ["type": "favorite", "ref": ref, "on": word == "on"]
+        case "lyrics":
+            // The track is named as the state names it, as for the star. That the service may be asked is said
+            // by whoever runs this, whom the help tells what is sent.
+            let asking = try connect()
+            let state = try asking.request(["type": "state"])["state"] as? [String: Any]
+            asking.close()
+            guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
+            request = ["type": "lyrics", "ref": ref, "ask": [LRCLIBRecords.name]]
         case "add-to-playlist":
             guard let playlist = arguments.first, LibraryEntry.isPersistentID(playlist) else {
                 throw Problem("add-to-playlist needs a playlist's identifier, from: remotectl playlists")
@@ -345,6 +361,9 @@ enum RemoteCtl {
 
     /// True when --json was given: a reply is printed as it came.
     nonisolated(unsafe) static var printsJSON = false
+
+    /// True when --words was given: the lyrics themselves are printed, and not only how many lines there are.
+    nonisolated(unsafe) static var printsWords = false
 
     /// True when --paired was given: use the pairing even when a helper runs on this Mac.
     nonisolated(unsafe) static var usePairing = false
@@ -541,6 +560,19 @@ enum RemoteCtl {
             print(tracks.isEmpty ? "Nothing is lined up." : "\(tracks.count) lined up" + (upNext["more"] as? Bool == true ? ", and more after them." : "."))
         } else if let updates = reply["updates"] as? [String: Any] {
             for line in UpdatesWords.lines(updates) { print(line) }
+        } else if let lyrics = reply["lyrics"] as? [String: Any] {
+            let lines = lyrics["lines"] as? [[String: Any]] ?? []
+            let from = lyrics["from"] as? String ?? "?"
+            if printsWords {
+                for line in lines { print(((line["at"] as? Double).map { String(format: "%7.2f  ", $0) } ?? "") + (line["text"] as? String ?? "")) }
+            }
+            if lyrics["instrumental"] as? Bool == true {
+                print("Nothing is sung in this track, as \(from) has it.")
+            } else if lines.isEmpty {
+                print("\(from) has no lyrics for this track.")
+            } else {
+                print("Lines of lyrics from \(from): \(lines.count), \(lines.contains { $0["at"] != nil } ? "each with its time" : "without times").")
+            }
         } else if let home = reply["home"] as? [String: Any] {
             let sections = home["sections"] as? [[String: Any]] ?? []
             var lines = 0

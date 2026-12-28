@@ -37,6 +37,22 @@ import RemoteTestSupport
             return process
         }
 
+        /// Runs `remotectl` to its end with this folder as its home: how it ended, and the lines it printed.
+        func remotectl(_ arguments: [String]) throws -> (status: Int32, lines: [String]) {
+            let program = try #require(AtTheMacCommandTests.built("remotectl"), "the package has not built remotectl")
+            let process = Process()
+            process.executableURL = program
+            process.arguments = arguments
+            process.environment = ["CFFIXED_USER_HOME": folder.path]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            let printed = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return (process.terminationStatus, printed.split(separator: "\n").map(String.init))
+        }
+
         /// Runs the command to its end: how it ended, and the JSON object on each line it printed.
         func run(_ arguments: [String]) throws -> (status: Int32, lines: [[String: Any]]) {
             let process = try #require(command(arguments), "the package has not built ratecue-remote-helper")
@@ -48,15 +64,18 @@ import RemoteTestSupport
         }
     }
 
-    /// `ratecue-remote-helper` as the package built it, which stands beside the tests' bundle.
-    static let program: URL? = {
+    /// `ratecue-remote-helper` as the package built it.
+    static let program = built("ratecue-remote-helper")
+
+    /// A command as the package built it, which stands beside the tests' bundle.
+    static func built(_ name: String) -> URL? {
         let beside = Bundle.allBundles.filter { $0.bundlePath.hasSuffix(".xctest") }.map { $0.bundleURL.deletingLastPathComponent() }
         // Without a bundle to go by: the build folder of the package this file is in.
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         return (beside + [package.appendingPathComponent(".build/debug")])
-            .map { $0.appendingPathComponent("ratecue-remote-helper") }
+            .map { $0.appendingPathComponent(name) }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
-    }()
+    }
 
     static func object(_ line: some StringProtocol) throws -> [String: Any] {
         try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], "not a JSON object: \(line)")

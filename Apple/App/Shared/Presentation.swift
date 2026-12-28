@@ -7,6 +7,8 @@ import SwiftUI
 struct OnStage: Equatable {
     /// Somebody may be reading: a list is open, or Settings.
     var reads = false
+    /// The words of the track are open, and somebody reads along.
+    var follows = false
     /// The part of the window that has a list beside Now Playing, while nothing lies over it. Whoever touched that last may be reading.
     var list: CGRect?
     /// Something of the screen's own waits for the listener, as a pairing does.
@@ -104,7 +106,12 @@ final class Stage: ObservableObject {
     weak var window: UIWindow?
     /// True while a finger lies on that window.
     var isHeld = false
-    var screen = OnStage() { didSet { tellReads() } }
+    var screen = OnStage() {
+        didSet {
+            watch.follows = screen.follows
+            tellReads()
+        }
+    }
     /// True where the list beside Now Playing was touched last.
     private var inList = false
     /// Where a pointer was last.

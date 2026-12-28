@@ -319,6 +319,8 @@ public final class Session {
         // The cover of a line of Up Next may take the helper four questions to Apple's search service, some two or three seconds. It
         // looks for one after the other, for those of this remote, three at a time, and for those of another.
         case .artwork: 30_000
+        // Of a track that has just begun the helper asks Music nothing for up to fifteen seconds.
+        case .lyrics: 30_000
         default: usualAnswerWithin
         }
     }

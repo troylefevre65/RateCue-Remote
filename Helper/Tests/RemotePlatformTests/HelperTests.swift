@@ -288,7 +288,8 @@ final class Rig {
         door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
         search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
         libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
-        libraryNumbersNotAskedAgainFor: Double? = nil, clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
+        libraryNumbersNotAskedAgainFor: Double? = nil, lyrics: (any LyricsService)? = nil,
+        clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -336,6 +337,8 @@ final class Rig {
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
         if let playEndsRepeatOfOne { parts.playEndsRepeatOfOne = playEndsRepeatOfOne }
         parts.home = home
+        // Nobody outside the Mac has any lyrics, unless a test says who does.
+        parts.lyrics = lyrics
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
         parts.upNext = upNext

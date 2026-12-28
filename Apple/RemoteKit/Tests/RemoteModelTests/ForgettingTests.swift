@@ -166,6 +166,16 @@ import Testing
         #expect(remote.asked("artwork").count == 1)
     }
 
+    @Test func theLyricsOfOneHelperAreNotShownForTheNext() {
+        remote.connect()
+        controller.lyrics(shown: true)
+        remote.answer("lyrics", ["lyrics": ["lines": [["at": 1, "text": "A line that is made up"]]]])
+        #expect(controller.lyrics.sheet != nil)
+        #expect(controller.keep(another))
+        remote.connect()
+        #expect(controller.lyrics == .asking && remote.asked("lyrics").count == 1)
+    }
+
     @Test func theCoversChosenAtOneHelperAreNotAskedOfAnotherAtTheNextStart() async {
         remote.connect(.nothing)
         controller.play(.read(Listed.song("First Song", cover: "cover-5")))

@@ -54,6 +54,23 @@ import Testing
         #expect(watch.keepsOn)
     }
 
+    @Test func aPageThatIsReadAlongWithTheMusicKeepsItOnByItself() {
+        plays()
+        watch.follows = true
+        #expect(watch.keepsOn && around.changes == 1)
+        clock.pass(3_600_000)
+        #expect(watch.keepsOn && !watch.isAlone, "What plays is shown alone in Presentation Mode only.")
+        pauses()
+        clock.pass(PresentationWatch.lingers - 1)
+        #expect(watch.keepsOn)
+        clock.pass(1)
+        #expect(!watch.keepsOn, "Nothing plays that could be read along with.")
+        plays()
+        #expect(watch.keepsOn)
+        watch.follows = false
+        #expect(!watch.keepsOn && clock.waiting == 0)
+    }
+
     @Test func aPauseBetweenTwoRecordsStartsTheFiveMinutesAnewEachTime() {
         watch.isOn = true
         for _ in 1...4 {

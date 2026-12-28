@@ -137,6 +137,24 @@ import Testing
         #expect(refusal(#"{"type":"favorite","id":9,"ref":"track-0","on":true}"#)?.error.code == .badRequest)
     }
 
+    @Test func aRequestForTheLyricsNamesTheTrackAndWhoMayBeAsked() throws {
+        #expect(try request(#"{"type":"lyrics","id":40,"ref":"track-4102","ask":["lrclib"]}"#).request == .lyrics(databaseID: 4102, ask: ["lrclib"]))
+        // With nobody named, nobody outside the Mac is asked. That is how a remote asks whose listener has not said yes.
+        #expect(try request(#"{"type":"lyrics","id":40,"ref":"track-4102"}"#).request == .lyrics(databaseID: 4102, ask: []))
+        #expect(try request(#"{"type":"lyrics","id":40,"ref":"track-4102","ask":[]}"#).request == .lyrics(databaseID: 4102, ask: []))
+        // One that this helper does not know is no fault of the remote's: it may be a later version's.
+        #expect(try request(#"{"type":"lyrics","id":40,"ref":"track-4102","ask":["another"]}"#).request == .lyrics(databaseID: 4102, ask: ["another"]))
+        // Anything else in its place is not taken for a yes.
+        for ask in ["true", "\"lrclib\"", "[1]", "null", "{\"lrclib\":true}"] {
+            #expect(refusal(#"{"type":"lyrics","id":40,"ref":"track-4102","ask":\#(ask)}"#)?.error.code == .badRequest, "ask: \(ask)")
+        }
+        for ref in ["", #","ref":"track-0""#, #","ref":"cover-193085545""#, #","ref":4102"#] {
+            #expect(refusal(#"{"type":"lyrics","id":40\#(ref),"ask":["lrclib"]}"#)?.error.code == .badRequest, "ref: \(ref)")
+        }
+        // Only the helper's own Mac is let in by the socket for some requests. This is not one of them.
+        #expect(!Request.lyrics(databaseID: 4102, ask: ["lrclib"]).isForTheMacOnly)
+    }
+
     @Test func theCheckForUpdatesIsAskedForByAnyoneAndItsSwitchIsTheMacs() throws {
         #expect(try request(#"{"type":"updates","id":9}"#).request == .updates(fresh: false))
         #expect(try request(#"{"type":"updates","id":9,"fresh":true}"#).request == .updates(fresh: true))

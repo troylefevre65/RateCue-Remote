@@ -32,6 +32,8 @@ The state's field `standstill` was added on Dec 27, 2026, with a `play` and a `n
 
 The state's field `music.station` was added on Dec 27, 2026, for the question a remote asks [before it puts a song next](#what-a-remote-asks-first). The helper's tests run it against a stand-in for Music. Helper 0.3.18, of the same day, is the first that has it. It has not been seen with a real station.
 
+The request `lyrics` was added on Dec 28, 2026, after the owner had said yes that morning to where the words come from. The helper's tests run it against stand-ins for Music and for the service that has the words. That service was tried by itself that day, at the development Mac. No released helper has the request yet, and it has not been run with the real Music. [The words of a track](#the-words-of-a-track) has them.
+
 The state's field `master` was added on Dec 27, 2026, at the owner's asking: how loud the track was mastered, so that a remote can call it out. The helper's tests run it against a stand-in for RateCue. RateCue 0.11.4 and helper 0.3.18, of the same day, are the first released ones that have the numbers, and none had come from a real RateCue by then. [The state](#6-events) has it.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
@@ -167,6 +169,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `play` | `item`, a reference from a result, an album's track, a playlist, a playlist's track or a line of Home | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. [A station](#a-station) has what is different for one. |
 | `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
 | `artwork` | `ref`, from the state or from a result; `size` in pixels, from 32 to 1200, and 600 where there is none | `mime`, `data` in base64 | Returns a picture as a JPEG, no larger than `size` pixels on its longer side: the current track's, by the `ref` the state gives, or the cover of an album, by the `artwork` that a result or a line of [Up Next](#up-next) gives. For a picture that is Music's, of a track that has just begun, the answer waits until the track has played for five seconds, and for some tracks there is none before 15. [The picture](#the-picture) has the rest. |
+| `lyrics` | `ref`, the `artwork` the state gives for the track that plays; `ask`, a list of the services that may be asked, `lrclib` being the one there is | `lyrics` with its `lines` | Gives the words of the track that plays, line by line. It changes nothing, and Music is not asked. [The words of a track](#the-words-of-a-track) has the rest. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
@@ -352,6 +355,36 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **A request that comes sooner is kept, and answered when the track is that far in.** A handset asks for a new track's picture the moment the state names it. It has the picture some five seconds into the track, in the one answer. A request is kept eight seconds at most, and only while the track goes on playing. So an answer to `artwork` may take eight seconds where it took under one. For a track of the cloud library the first request comes too soon to be kept, and is answered at once that there is no picture. The app asks again 2.5 seconds after that answer and 8 seconds after the next, and that third request is answered with the picture about 15 seconds into the track.
 - **Otherwise the answer is `badRequest`, "There is no picture for that."** That is for a `ref` that is not the playing track's, a track that is paused or stays at its start, one about to end, one Music has no picture for, one it stopped answering over within the last ten minutes, and a request that would be kept longer than eight seconds. The words are the same for each. The helper's log says which it was, once for each track and reason. A handset that asks again later has the picture then, if Music has one.
 - **While Music is not answering** the answer is `musicTimeout` at once, as for every request that goes to Music.
+
+### The words of a track
+
+For a page that shows the lyrics as the track goes on. The three sessions agreed on the form on Dec 27, 2026. On the morning of Dec 28 the owner said yes to the helper asking LRCLIB for them, [a free service on the web](https://lrclib.net), for the tracks of the owner's own library too.
+
+```json
+{"type": "lyrics", "id": 53, "ref": "track-4102", "ask": ["lrclib"]}
+```
+
+```json
+{"id": 53, "ok": true, "lyrics": {"from": "lrclib", "credit": "Lyrics from LRCLIB", "lines": [
+  {"at": 12.4, "text": "This line is made up"},
+  {"at": 17, "text": ""},
+  {"at": 26.5, "text": "And so is this one"}]}}
+```
+
+- **`ask` is the listener's yes.** It names the services that the helper may ask, and `lrclib` is the only one there is. LRCLIB is told the title, the artist, the album and the length of the track, and which program asks, since it requires that of every one: `User-Agent: RateCue Remote Helper v<version> (https://github.com/troylefevre65/RateCue-Remote)`, the same from every Mac that has the helper. It is told nothing else: no number of Music's or of Apple's, no cover, and nothing of the Mac or the listener. The address in that line has the name of the project's GitHub account in it, so for the one whose account that is, the last does not hold. It sees the address that the request comes from, as any site does. A remote asks its listener once, keeps the answer, and sends `ask` after a yes alone.
+- **Without `ask` nothing leaves the Mac.** The answer is `lyricsNotAllowed`, and a remote then asks its listener. What the helper has already it gives to every remote. A name in `ask` that the helper does not know is passed over.
+- **`ref` is the `artwork` the state gives for the track that plays,** handed back unchanged, as for [the star](#the-star). When Music has gone on to another track the answer is `wrongTrack`, and so it is when Music goes on while the words are being looked up.
+- **That name can be another song's later.** It has a number of Music's in it, and Music gives its numbers anew when it is opened again. On the Hi-Fi Mac one number was a song on Dec 25 and 26, 2026, and another song on the evening of Dec 27, with Music opened again in between. So whoever keeps the words of a track keeps them by its title, its artist and its album too, as the helper does.
+- **`at` is where in the track a line begins, in seconds.** Every line has it, or none has. The lines come in that order, and two may begin at once.
+- **A line with a time and an empty `text` is a stretch with no singing.** Among lines without times it is the room between two verses.
+- **`lines` is empty where no words are known for the track.** That is an answer and no error. It is empty as well where the service says that nothing is sung in the track, and `instrumental` is then true.
+- **`from` says who had the words,** for a program to read. `credit` is there where somebody is to be named, and has the words that a remote shows beside the lyrics.
+- **Music is asked for nothing.** The track is the one that the helper's last look at Music found. So the words can come as soon as the state has named the track, and while Music is paused.
+- **One asking is for all the remotes, and for a day.** The helper keeps in its memory what the service said of the last 200 tracks, and where it said that it has no words as well.
+- **`lyricsUnavailable` has `retryAfter`,** in seconds, where the service gave no answer or said that it is asked too often. The helper leaves it alone for that long, whoever asks and whatever plays: ten seconds, or as long as the service said. A helper that has nobody to ask gives the same answer without `retryAfter`.
+- **A remote waits 30 seconds.** The words of twelve well-known songs took 0.4 to 0.7 seconds each when LRCLIB was tried at the development Mac on Dec 28, 2026. Where it has no record of a track, the helper asks once more without the album, then without what stands in brackets in the title, and then under the first of the track's artists alone, where it names several. It puts no further question once the track has taken 20 seconds. Of eleven well-known songs by two artists or more, tried that day, nine were found as they are named, one without its album, and one under the first of its six artists.
+- **The helper's log has how many lines came and how long that took,** with the track by its number. It has no title and none of the words.
+- **A helper built before Dec 28, 2026 answers `badRequest`,** "The helper does not know the request …".
 
 ### Shuffle
 
@@ -770,7 +803,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `searchUnavailable` | Apple's search service did not answer. |
 | `searchLimited` | Too many searches in a short time. `retryAfter` gives seconds. |
 | `notStreamable` | The result cannot be played from Apple Music. |
-| `wrongTrack` | Music is playing something other than what was chosen. Or, for `favorite` and `addToPlaylist`, something other than the track the request named, or nothing, and nothing was marked or added. |
+| `wrongTrack` | Music is playing something other than what was chosen. Or, for `favorite` and `addToPlaylist`, something other than the track the request named, or nothing, and nothing was marked or added. For `lyrics` it is the same: Music is not on that track, or went on while its words were looked up. |
 | `notAdded` | For `addToPlaylist`: Music has not added the track. The playlist has it already, Music no longer has the playlist, Music fills the playlist by a rule of its own, Music would not add it, or the track was asked into the library and was not there in time. `message` says which. |
 | `playFailed` | The play sequence ended without Music playing, or reached the longest time it is allowed: 30 seconds and 2 more for each skip. Or there was nothing to play, and Music was sent nothing: a playlist with no tracks, a track or a playlist Music no longer has, or a track Music has no file for. Or Music is showing an alert of its own on the Mac's screen, and nothing that plays is sent into one: that is also the answer to a `transport`, a `shuffle`, a `repeat`, a `favorite` and an `addToPlaylist` then. Or, for `playNext`, the track was not put next. Or, for `shuffle` and `repeat`, Music let the setting go by. `message` says why. |
 | `musicWentOn` | For a station: Music was handed its link and goes on with what it was playing, as it does when that station is on already. It comes as the `reason` of a `failed` stage. It is no fault of anybody's, and a handset says it in plain words. Helper 0.3.5 says `playFailed` here. |
@@ -780,6 +813,8 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `upNextUnavailable` | For `upNext`: Music did not say what it plays next, or the helper was started with no way to ask. Or, for `musicPairing`, the helper could not make itself known to Music. |
 | `musicNotPaired` | For `upNext`: Music does not know the helper as one of its remotes, and tells its list to those alone. `musicPairing` is what mends it, or the helper's setup at the Mac. |
 | `musicNotOpened` | For `openMusic`: macOS did not open Music, or the helper was started with no way to have it opened. |
+| `lyricsNotAllowed` | For `lyrics`: the request does not name the service that has them in `ask`, and nothing was sent to it. |
+| `lyricsUnavailable` | For `lyrics`: the service did not answer, or is left alone for a while, with `retryAfter` in seconds. Or the helper has nobody to ask. |
 | `updatesOff` | For `updates`: the check for updates is turned off at the Mac, and nothing was asked of anybody. |
 | `updatesUnavailable` | For `updates`: the releases could not be looked at. The place did not answer, was asked too often, with `retryAfter` in seconds, or gave no list. `message` says which. |
 | `homeUnavailable` | For `home`: there is no Home to give. Music is signed in to no account, Apple Music's privacy notice has not been agreed to at the Mac, the account has no subscription, Apple did not answer, or the helper was started with no way to it. `message` says which. With a station kept at the Mac it is a `note`, as above. |

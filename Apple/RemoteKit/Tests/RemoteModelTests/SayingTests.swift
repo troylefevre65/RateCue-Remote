@@ -83,6 +83,21 @@ import Testing
         #expect(controller.position == 40, "What a person at the Mac does is shown at once again.")
     }
 
+    @Test func theWordsGoByAPlaceCloseByAtOnceAndTheBarByTheState() {
+        let before = Playing(position: 17.5, duration: 300, readAt: "2026-12-27T12:00:00.000Z", player: "paused")
+        remote.connect(before)
+        controller.seek(to: 18.6)
+        #expect(controller.position == 17.5 && controller.positionForWords == 18.6)
+        remote.answer("transport")
+        remote.pass(400)
+        #expect(controller.positionForWords == 18.6)
+        remote.tell(Playing(position: 18.62, duration: 300, readAt: "2026-12-27T12:00:00.400Z", player: "paused"))
+        #expect(controller.position == 18.62 && controller.positionForWords == 18.62)
+        controller.seek(to: 17.9)
+        remote.refuse("transport", Errors.musicRefused, "Music did not take the command.")
+        #expect(controller.positionForWords == 18.62)
+    }
+
     @Test func aRefusedPlaceIsLetGoAtOnce() {
         remote.connect(Playing(position: 12, duration: 300))
         controller.seek(to: 180, in: "track-1")

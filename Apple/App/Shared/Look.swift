@@ -8,6 +8,9 @@ final class Options: ObservableObject {
     @AppStorage("keepScreenOn") var keepScreenOn = false { willSet { objectWillChange.send() } }
     /// Keeps it on while Music plays, and shows what plays alone after a while. `PresentationWatch` has when.
     @AppStorage("presentation") var presentation = false { willSet { objectWillChange.send() } }
+    /// Whether the Mac may ask LRCLIB, a service on the web, for the lyrics of what plays, and so tell it what plays. Off until the
+    /// listener says yes on this device: the page with the lyrics asks once, and Settings has it from then on.
+    @AppStorage("lyricsFromLRCLIB") var lyricsFromLRCLIB = false { willSet { objectWillChange.send() } }
     /// Dark unless chosen: the remote is used in a dark room.
     @AppStorage("light") var light = false { willSet { objectWillChange.send() } }
     /// What is seen on Now Playing of a device that does not have the track's format.

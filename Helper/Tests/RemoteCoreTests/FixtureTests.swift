@@ -222,6 +222,21 @@ import Testing
             ] as [String: Any]])),
             "musicPairingAdded": fields(Messages.reply(id: 46, ["musicPairing": ["open": false, "added": true]])),
             "refusedMusicNotOpened": fields(Messages.failure(id: 49, .musicNotOpened)),
+            // The words of the track that plays, all of them made up: with a time for each line, with none, of
+            // a track that nobody is known to have words for, and of one in which nothing is sung.
+            "lyrics": fields(Messages.reply(id: 53, ["lyrics": Lyrics(from: LRCLIBRecords.name, credit: LRCLIBRecords.credit, lines: [
+                Lyrics.Line(at: 12.4, text: "This line is made up"), Lyrics.Line(at: 17, text: ""), Lyrics.Line(at: 26.5, text: "And so is this one")
+            ]).tidied.json])),
+            "lyricsWithoutTimes": fields(Messages.reply(id: 53, ["lyrics": Lyrics(from: LRCLIBRecords.name, credit: LRCLIBRecords.credit, lines: [
+                Lyrics.Line(text: "This line is made up"), Lyrics.Line(text: ""), Lyrics.Line(text: "And so is this one")
+            ]).tidied.json])),
+            "lyricsNoneKnown": fields(Messages.reply(id: 53, ["lyrics": Lyrics(from: LRCLIBRecords.name, lines: []).tidied.json])),
+            "lyricsNothingSung": fields(Messages.reply(id: 53, [
+                "lyrics": Lyrics(from: LRCLIBRecords.name, credit: LRCLIBRecords.credit, lines: [], isInstrumental: true).tidied.json
+            ])),
+            "refusedLyricsNotAllowed": fields(Messages.failure(id: 54, .lyricsNotAllowed)),
+            "refusedLyricsUnavailable": fields(Messages.failure(id: 53, .lyricsUnavailable(retryAfter: 60))),
+            "refusedLyricsOfAnotherTrack": fields(Messages.failure(id: 53, .lyricsOfAnotherTrack)),
             "refusedUpdatesOff": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.turnedOff))),
             "refusedUpdatesUnavailable": fields(Messages.failure(id: 43, RemoteError(UpdatesFailure.limited(retryAfter: 1_200)))),
             "refusedHomeUnavailable": fields(Messages.failure(id: 34, RemoteError(HomeFailure.noAnswer("no answer in 20 seconds"))))
@@ -299,7 +314,7 @@ import Testing
 
     @Test func everyExampleRequestIsRead() throws {
         let requests = try #require(Self.read("requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 53)
+        #expect(requests.count >= 55)
         for (name, message) in requests {
             let text = Messages.text(message)
             if case let .failure(unreadable) = Messages.decode(text) {
@@ -310,7 +325,7 @@ import Testing
 
     @Test func everyExampleOfABadRequestIsRefused() throws {
         let requests = try #require(Self.read("refused-requests.json") as? [String: [String: Any]])
-        #expect(requests.count >= 46)
+        #expect(requests.count >= 50)
         for (name, message) in requests {
             if case .success = Messages.decode(Messages.text(message)) {
                 Issue.record("\(name) was read as a request.")
