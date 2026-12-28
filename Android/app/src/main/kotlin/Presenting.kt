@@ -94,7 +94,6 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     // MARK: What says that somebody is there
 
     private fun touched() {
-
         controller.presentation.touched()
         // What the touch opened or closed has done so after a moment.
         window.decorView.apply {

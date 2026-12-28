@@ -442,8 +442,8 @@ class PairActivity : Activity(), Controller.Watcher {
             }
             is PairingAttempt.Result.Failed -> goBack(
                 when (val why = result.why ?: HelperLine.CANNOT_BE_REACHED) {
-                    // Where nothing more is known, the network is the first thing to look at.
-                    HelperLine.CANNOT_BE_REACHED -> "$why ${getString(R.string.pair_same_network)}"
+                    // Where nothing more is known, the network is the first thing to look at. A Mac that was reached and then lost is on it.
+                    HelperLine.CANNOT_BE_REACHED -> if (ended.shown != null) why else "$why ${getString(R.string.pair_same_network)}"
                     HelperLine.NOT_THE_NAMED_HELPER -> {
                         val away = ended.away.mapNotNull { it.found?.name }
                         if (away.isEmpty()) why else "$why ${Says.away(away)}"

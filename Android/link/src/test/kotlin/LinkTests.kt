@@ -3329,22 +3329,42 @@ class LinkTests {
         assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, away, nobody()).result)
     }
 
-    @Test
-    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+    /** Something with a helper's certificate that is connected to, reads what it is asked, says `words` and hangs up. */
+    private fun <T> saying(words: String, then: (at: Endpoint, certificate: Fingerprint) -> T): T {
         val identity = StandInHelper.newIdentity()
-        val digits = TypedCode("123456", Fingerprint.of(identity.certificate.encoded)).digits
         val tls = HandshakeCertificates.Builder().heldCertificate(identity).build().sslContext().serverSocketFactory
-        tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { full ->
+        return tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { there ->
             thread(isDaemon = true) {
-                full.accept().use {
+                there.accept().use {
                     val asked = it.getInputStream().bufferedReader()
                     while (!asked.readLine().isNullOrEmpty()) Unit
-                    it.getOutputStream().write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    it.getOutputStream().write(words.toByteArray())
                 }
             }
-            val ended = typed(digits, endpoint(helper()), Endpoint("127.0.0.1", full.localPort, null))
+            then(Endpoint("127.0.0.1", there.localPort, null), Fingerprint.of(identity.certificate.encoded))
+        }
+    }
+
+    @Test
+    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+        saying("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n") { full, certificate ->
+            val ended = typed(TypedCode("123456", certificate).digits, endpoint(helper()), full)
             assertEquals(PairingAttempt.Result.Failed(HelperLine.REFUSED_THE_CONNECTION), ended.result)
-            assertEquals(full.localPort, ended.with.at.port)
+            assertEquals(full.port, ended.with.at.port)
+        }
+    }
+
+    @Test
+    fun aHelperThatWasReachedAndThenLostIsToldFromOneThatCouldNotBeReached() {
+        // The words are the same, and only of the second is the network the first thing to look at.
+        saying("") { lost, certificate ->
+            val digits = TypedCode("123456", certificate).digits
+            val ended = typed(digits, lost)
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), ended.result)
+            assertEquals(certificate, ended.shown)
+            val never = typed(digits, nobody())
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), never.result)
+            assertNull(never.shown)
         }
     }
 
