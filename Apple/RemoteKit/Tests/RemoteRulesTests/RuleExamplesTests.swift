@@ -246,7 +246,7 @@ import Testing
     /// The words that never change, each under the name it has in both apps.
     @Test func theSentencesOfTheApps() throws {
         let here = [
-            "addUnanswered": Says.addUnanswered, "afterThose": Says.afterThose, "artistsOlderHelper": Says.artistsOlderHelper,
+            "addLost": Says.addLost, "addUnanswered": Says.addUnanswered, "afterThose": Says.afterThose, "artistsOlderHelper": Says.artistsOlderHelper,
             "artistOlderHelper": Says.artistOlderHelper, "asking": Says.asking, "askingAgain": Says.askingAgain,
             "autoplay": Says.autoplay, "autoplayWhy": Says.autoplayWhy, "beforeFullVolume": Says.beforeFullVolume,
             "cleanVersion": Says.cleanVersion, "explicit": Says.explicit, "explicitMark": Says.explicitMark,
