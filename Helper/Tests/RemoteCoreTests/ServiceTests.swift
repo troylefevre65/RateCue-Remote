@@ -635,9 +635,15 @@ import Testing
         #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.morning) == false)
         #expect(music.sent.filter { $0.hasPrefix("library ") }.count == 1)
         #expect(music.playlistContents[Self.morning]?.map(\.persistentID) == [try #require(music.playlistContents[Self.evening]?.last).persistentID])
-        // Where another edition has come into the library since, there are two that were not there before.
+        // Where another edition has come into the library since, there are two that were not there before. Two exact
+        // lengths tell them apart, and the one that plays is known still: it is in that playlist already.
         music.otherEditions = [Self.otherEdition]
-        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.morning) }?.message.hasPrefix("The library has 2 tracks ") == true)
+        let said = error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.morning) }?.message
+        if length == 328.887 {
+            #expect(said == "The track is in that playlist already. Nothing was added.")
+        } else {
+            #expect(said?.hasPrefix("The library has 2 tracks ") == true, "\(said ?? "no error")")
+        }
     }
 
     @Test func whatWasAskedIntoTheLibraryIsKnownOfThatTrackAlone() throws {
@@ -658,6 +664,71 @@ import Testing
         ))
         #expect(music.sent == sent)
         #expect(music.playlistContents[Self.evening]?.map(\.title) == ["So What", "Blue in Green", "Take Five"])
+    }
+
+    /// Music said that it took nothing. An edition that comes into the library by another way is then no copy of the track.
+    @Test func whatMusicDidNotTakeIsNotRememberedAsAskedIn() throws {
+        let (music, service, databaseID) = try outside([], length: 330)
+        music.refusesTheLibraryWith = -10006
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            .hasPrefix("Music did not take the track into the library") == true)
+        // An edition comes into the library by another way, and its length in whole seconds says nothing.
+        music.refusesTheLibraryWith = nil
+        music.otherEditions = [LibraryTwin(persistentID: "00000000000000C2", duration: 330)]
+        let sent = music.sent
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+            .notAdded,
+            "The library has a track with this title, artist and album, and Music does not say whether that is the one that plays. Nothing was added. It can be added at the Mac."
+        ))
+        #expect(music.sent == sent)
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+    }
+
+    /// On the way by what was there before, too: a track that has come with another edition's length is not the one that was asked in.
+    @Test func whatCameWithAnotherEditionsLengthIsNotTheOneThatWasAskedIn() throws {
+        let (music, service, databaseID) = try outside([])
+        music.takesIntoTheLibraryIn = 60
+        let notThere = "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist."
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            == notThere + " Asking again adds it once Music has it.")
+        // Another edition comes into the library by another way, before the one that was asked for.
+        music.otherEditions = [Self.otherEdition]
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            == notThere + " The library has another edition of it, which was left alone. Asking again adds it once Music has it.")
+        #expect(!music.sent.contains { $0.hasPrefix("add ") })
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+        // Once Music has the one that was asked for, that one goes in.
+        music.sleep(60)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        let added = try #require(music.playlistContents[Self.evening]?.last)
+        #expect(added.title == "Take Five")
+        #expect(added.persistentID != Self.otherEdition.persistentID)
+        #expect(music.sent.filter { $0.hasPrefix("library ") }.count == 2)
+    }
+
+    /// An error of Music's says that something went wrong, and not always that nothing was added.
+    @Test func anErrorToTheAddIsHeldAgainstThePlaylist() throws {
+        // It added the track all the same, and the playlist shows it.
+        var (music, service, databaseID) = try outside([Self.itself])
+        music.addsAndGivesTheError = -609
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        #expect(music.playlistContents[Self.evening]?.count == 3)
+        #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
+        // It added nothing: the playlist does not show the track, and the words have what Music gave.
+        (music, service, databaseID) = try outside([Self.itself])
+        music.refusesToAddWith = -10006
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error -10006."))
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+        // It does not say what the playlist has after it, so nobody knows.
+        (music, service, databaseID) = try outside([Self.itself])
+        music.addsAndGivesTheError = -609
+        music.playlistLookFailsWith = (-1700, 1)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+            .notConfirmed,
+            "Music gave its error -609 when it was told to add the track, and then did not say whether the playlist has it. Look there before adding it again."
+        ))
+        #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
     }
 
     @Test func editionsThatCannotBeToldApartAreRefused() throws {

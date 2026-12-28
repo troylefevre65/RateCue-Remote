@@ -274,7 +274,7 @@ public enum MusicFitness {
         var now = try music.nowPlaying()
         try checkTheVolume(now)
         guard looksStuck(now) else { return now }
-        try music.stop()
+        try music.stopWhatLooksStuck()
         now = try music.nowPlaying()
         if looksStuck(now) {
             throw RemoteError(

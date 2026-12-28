@@ -44,9 +44,18 @@ public struct MusicService {
     /// identifiers. The library's copy of it is the one that is not among those. So it is known when the track is added
     /// to a second playlist, or asked for again because Music was slow, also where its length would not tell.
     private final class AskedIntoTheLibrary {
-        private var last: (databaseID: Int, words: [String], before: Set<String>)?
+        typealias Remembered = (databaseID: Int, words: [String], before: Set<String>)
+        private var last: Remembered?
 
-        func remember(_ track: TrackInfo, before: Set<String>) { last = (track.databaseID, Self.words(track), before) }
+        /// Remembers the track, and gives what was remembered until then, for `putBack`.
+        func remember(_ track: TrackInfo, before: Set<String>) -> Remembered? {
+            defer { last = (track.databaseID, Self.words(track), before) }
+            return last
+        }
+
+        /// For an asking that Music said it did not take: what was remembered before it stands again. An asking that
+        /// Music left unanswered stays remembered, since Music may have taken the track all the same.
+        func putBack(_ earlier: Remembered?) { last = earlier }
 
         func before(_ track: TrackInfo) -> Set<String>? {
             guard let last, last.databaseID == track.databaseID, last.words == Self.words(track) else { return nil }
@@ -141,13 +150,17 @@ public struct MusicService {
             var butTheLibrary = ""
             if toAdd.isMissing {
                 let before = toAdd.others
-                askedIn.remember(track, before: before)
+                // Before Music is asked: one that does not answer in time may have taken the track all the same.
+                let earlier = askedIn.remember(track, before: before)
                 switch try inTime(orSay: "Music was asked to put the track in the library, and did not answer in time. Nothing was added to the playlist.", {
                     try music.addToLibrary(trackWithDatabaseID: databaseID)
                 }) {
                 case .asked: break
-                case .otherTrack: throw Self.movedOn()
+                case .otherTrack:
+                    askedIn.putBack(earlier)
+                    throw Self.movedOn()
                 case let .refused(number):
+                    askedIn.putBack(earlier)
                     throw RemoteError(.notAdded, "Music did not take the track into the library, and it adds to a playlist only what is there. It gave its error \(number).")
                 }
                 askedIntoTheLibrary = true
@@ -176,7 +189,18 @@ public struct MusicService {
             case .taken: break
             case .otherTrack: throw Self.movedOn(asked: butTheLibrary)
             case let .refused(number):
-                throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).\(butTheLibrary)")
+                // An error says that something went wrong, and not always that nothing was added: the connection to
+                // Music can end while the add is out. So the playlist is looked at once.
+                switch try? music.look(intoPlaylist: playlistID, forTrack: toAdd.track) {
+                case .has: return askedIntoTheLibrary
+                case .hasNot, .noSuchPlaylist, .takesNoTracks:
+                    throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).\(butTheLibrary)")
+                case .unsure, nil:
+                    throw RemoteError(
+                        .notConfirmed,
+                        "Music gave its error \(number) when it was told to add the track, and then did not say whether the playlist has it. Look there before adding it again.\(butTheLibrary)"
+                    )
+                }
             }
             // Music gives no error for some things it does not do. It had the track there at once on Dec 24, 2026.
             let told = pacing.now()
@@ -216,7 +240,9 @@ public struct MusicService {
         case let .fromOutside(duration, twins):
             let match: LibraryTwin.Match
             if let before {
-                let new = twins.filter { !before.contains($0.persistentID) }
+                // The one that was not there before is the one that was asked in, unless its length shows another
+                // edition, which has come into the library by another way.
+                let new = twins.filter { !before.contains($0.persistentID) && !LibraryTwin.showTwoEditions($0.duration, duration) }
                 match = new.count > 1 ? .unclear(new.count) : new.first.map { .one(persistentID: $0.persistentID) } ?? .none
             } else {
                 match = LibraryTwin.match(for: duration, among: twins)

@@ -16,6 +16,18 @@ import Testing
         #expect(LibraryTwin.match(for: 216.935, among: twins) == .none)
     }
 
+    /// Two exact lengths that are apart show two editions. A length in whole seconds, or none, shows nothing.
+    @Test func onlyTwoExactLengthsThatAreApartShowTwoEditions() {
+        #expect(LibraryTwin.showTwoEditions(216.839, 216.887))
+        #expect(LibraryTwin.showTwoEditions(216.887, 216.898))
+        #expect(!LibraryTwin.showTwoEditions(216.887, 216.896))
+        #expect(!LibraryTwin.showTwoEditions(216.887, 216.8875))
+        #expect(!LibraryTwin.showTwoEditions(216, 216.887))
+        #expect(!LibraryTwin.showTwoEditions(216.887, 217))
+        #expect(!LibraryTwin.showTwoEditions(0, 216.887))
+        #expect(!LibraryTwin.showTwoEditions(216.887, 0))
+    }
+
     @Test func anotherEditionByItselfIsNotTakenForIt() {
         #expect(LibraryTwin.match(for: 216.887, among: [Self.clean]) == .none)
         #expect(LibraryTwin.match(for: 216.887, among: []) == .none)

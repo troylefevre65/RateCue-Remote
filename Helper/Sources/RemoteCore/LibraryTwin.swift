@@ -44,6 +44,10 @@ public struct LibraryTwin: Equatable, Sendable {
         return possible == 0 ? .none : .unclear(possible)
     }
 
+    /// Whether two lengths show two editions: both are exact, and they are further apart than one edition's are. A
+    /// length in whole seconds, or none, shows nothing either way.
+    public static func showTwoEditions(_ a: Double, _ b: Double) -> Bool { isExact(a) && isExact(b) && abs(a - b) > sameWithin }
+
     /// Whether two lengths, of which one at least is not exact, can be of one edition.
     private static func couldBe(_ a: Double, _ b: Double) -> Bool {
         if a <= 0 || b <= 0 { return true }
