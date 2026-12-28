@@ -22,6 +22,9 @@ import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.LouderNext
 import org.ratecue.remote.core.Loudness
+import org.ratecue.remote.core.Lyrics
+import org.ratecue.remote.core.LyricsSheet
+import org.ratecue.remote.core.LyricsWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
@@ -30,6 +33,7 @@ import org.ratecue.remote.core.PairingLink
 import org.ratecue.remote.core.Passcode
 import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PassedOver
+import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayStage
 import org.ratecue.remote.core.Player
@@ -56,6 +60,7 @@ import org.ratecue.remote.core.UpNextRow
 import org.ratecue.remote.core.UpNextWatch
 import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
+import org.ratecue.remote.standin.MadeUpWords
 import org.ratecue.remote.standin.Shelf
 import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
@@ -2296,6 +2301,188 @@ class LinkTests {
         assertNull(Says.noReleases(older))
     }
 
+    /** Asks for the words of a track, by the name of its picture, and names the services that may be asked. */
+    private fun Remote.words(ref: String, vararg ask: String): Outcome = ask(Request.Lyrics(ref, ask.toList()))
+
+    private fun lyrics(outcome: Outcome): Lyrics = assertNotNull(assertIs<Outcome.Done>(outcome).reply.lyrics)
+
+    @Test
+    fun theWordsAreLookedUpForARemoteThatSaysSoAndThenGivenToEveryRemote() {
+        val helper = helper()
+        val living = connected(helper, "Living room")
+        val kitchen = connected(helper, "Kitchen")
+        val first = assertNotNull(living.state?.track?.artwork)
+
+        // Without the listener's word nothing is looked up. The name of a service that the helper does not have is no such word.
+        for (asked in listOf(kitchen.words(first), kitchen.words(first, "another"))) {
+            val refused = assertIs<Outcome.Refused>(asked).error
+            assertEquals(Errors.LYRICS_NOT_ALLOWED, refused.code)
+            assertFalse(refused.unknownRequest)
+        }
+        assertEquals(0, helper.lookups)
+
+        // Music stands still, and the words come all the same. Nothing is played for them.
+        assertEquals(Player.Paused, living.state?.music?.player)
+        val words = lyrics(living.words(first, "another", LyricsWatch.LRCLIB))
+        assertEquals("lrclib", words.from)
+        assertEquals(StandInHelper.CREDIT, words.credit)
+        assertEquals(MadeUpWords.timed(assertNotNull(living.state?.track?.duration)).map { Lyrics.Line(it.at, it.text) }, words.lines)
+        assertEquals(MadeUpWords.FIRST_AT, words.lines.first().at)
+        assertTrue(assertNotNull(LyricsSheet.of(words)).isTimed)
+        assertEquals(1, helper.lookups)
+        assertEquals(Player.Paused, living.state?.music?.player)
+
+        // What was looked up for one is there for every one, whether it has said so or not, and is not looked up again.
+        assertEquals(words, lyrics(kitchen.words(first)))
+        assertEquals(words, lyrics(living.words(first, LyricsWatch.LRCLIB)))
+        assertEquals(1, helper.lookups)
+
+        // The words of a track that Music has left are not given. Those of the next one nobody has looked up yet.
+        assertIs<Outcome.Done>(living.ask(Request.Transport(TransportAction.Next)))
+        kitchen.await("the next track should be there") { kitchen.state?.track?.artwork.let { it != null && it != first } }
+        val second = assertNotNull(kitchen.state?.track?.artwork)
+        val late = assertIs<Outcome.Refused>(living.words(first, LyricsWatch.LRCLIB)).error
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track.", late.message)
+        assertEquals(Errors.LYRICS_NOT_ALLOWED, assertIs<Outcome.Refused>(kitchen.words(second)).error.code)
+        assertEquals(1, helper.lookups)
+    }
+
+    @Test
+    fun thatATrackHasNoWordsIsAnAnswerAndAServiceThatIsSilentIsLeftAlone() {
+        val helper = helper()
+        val remote = connected(helper)
+        val track = assertNotNull(remote.state?.track?.artwork)
+        fun words() = remote.words(track, LyricsWatch.LRCLIB)
+        fun has(words: StandInHelper.Words) {
+            helper.forgetWords()
+            helper.words = words
+        }
+
+        has(StandInHelper.Words.Plain)
+        val plain = lyrics(words())
+        assertTrue(plain.lines.isNotEmpty() && plain.lines.all { it.at == null })
+        assertFalse(assertNotNull(LyricsSheet.of(plain)).isTimed)
+
+        has(StandInHelper.Words.None)
+        assertEquals(Lyrics(emptyList(), credit = null, from = "lrclib"), lyrics(words()))
+
+        has(StandInHelper.Words.Unsung)
+        assertEquals(Lyrics(emptyList(), StandInHelper.CREDIT, "lrclib", nothingSung = true), lyrics(words()))
+
+        // Asked again while it is left alone, the service hears nothing of it.
+        has(StandInHelper.Words.Down)
+        val before = helper.lookups
+        for (time in 1..2) {
+            val silent = assertIs<Outcome.Refused>(words()).error
+            assertEquals(Errors.LYRICS_UNAVAILABLE, silent.code)
+            assertEquals("The lyrics could not be looked up just now.", silent.message)
+            assertTrue(assertNotNull(silent.retryAfter) in 9..10)
+        }
+        assertEquals(before + 1, helper.lookups)
+
+        // Music that goes on while the words are looked up has them given up.
+        has(StandInHelper.Words.Timed)
+        helper.wordsTake = 400
+        val answers = ArrayBlockingQueue<Outcome>(2)
+        fun asks() = remote.timer.run { remote.request(Request.Lyrics(track, listOf(LyricsWatch.LRCLIB))) { answers.put(it) } }
+        fun answer() = answers.poll(15, TimeUnit.SECONDS) ?: fail("The words were never answered.")
+        asks()
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        assertEquals(Errors.WRONG_TRACK, assertIs<Outcome.Refused>(answer()).error.code)
+
+        // Two that ask while the service has not answered yet have one lookup between them.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Previous)))
+        remote.await("the first track should be there again") { remote.state?.track?.artwork == track }
+        val earlier = helper.lookups
+        asks()
+        asks()
+        assertEquals(lyrics(answer()), lyrics(answer()))
+        assertEquals(earlier + 1, helper.lookups)
+
+        // A helper that has nobody to ask says so, and gives no time after which it would be otherwise.
+        has(StandInHelper.Words.Nobody)
+        val nobody = assertIs<Outcome.Refused>(words()).error
+        assertEquals(Errors.LYRICS_UNAVAILABLE, nobody.code)
+        assertNull(nobody.retryAfter)
+
+        // The name of a list's cover is no track's, and an older helper does not know the request.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.words("cover-193085545", LyricsWatch.LRCLIB)).error.code)
+        helper.knowsLyrics = false
+        assertTrue(assertIs<Outcome.Refused>(words()).error.unknownRequest)
+    }
+
+    @Test
+    fun thePageAsksItsListenerOnceAndASecondDeviceHasWhatTheFirstOneHadLookedUp() {
+        val helper = helper()
+
+        /** A remote with its page of lyrics open, as the app has it. */
+        class Page(val remote: Remote) {
+            private lateinit var watch: LyricsWatch
+
+            @Volatile
+            var shown: LyricsWatch.Shown = LyricsWatch.Shown.Nothing
+
+            init {
+                remote.timer.ask {
+                    watch = LyricsWatch(
+                        remote.timer,
+                        send = { asking -> remote.request(Request.Lyrics(asking.ref, asking.ask)) { watch.answered(asking, it) } },
+                        changed = { shown = watch.shown },
+                    )
+                    watch.isOpen = true
+                }
+            }
+
+            /** Tells the page what Music is on, as each state does. */
+            fun looks() = remote.timer.ask {
+                val track = remote.state?.track
+                watch.track(track?.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) }, remote.state?.music?.player == Player.Playing)
+                shown = watch.shown
+            }
+
+            fun says(yes: Boolean) = remote.timer.ask { watch.asks = if (yes) listOf(LyricsWatch.LRCLIB) else emptyList() }
+
+            fun hasWords() = shown is LyricsWatch.Shown.Words
+        }
+
+        val living = Page(connected(helper, "Living room"))
+        val kitchen = Page(connected(helper, "Kitchen"))
+
+        /** Has Music go on, and both remotes know of it. */
+        fun next() {
+            val before = assertNotNull(living.remote.state?.track?.artwork)
+            assertIs<Outcome.Done>(living.remote.ask(Request.Transport(TransportAction.Next)))
+            for (page in listOf(living, kitchen)) {
+                page.remote.await("the next track should be there") { page.remote.state?.track?.artwork.let { it != null && it != before } }
+                page.looks()
+            }
+        }
+        living.looks()
+        living.remote.await("the listener should be asked first") { living.shown == LyricsWatch.Shown.Leave }
+        assertEquals(0, helper.lookups)
+        living.says(yes = true)
+        living.remote.await("the words should come after a yes") { living.hasWords() }
+
+        // The other device has said nothing. It has the words of this track, and is asked itself for the next one.
+        kitchen.looks()
+        kitchen.remote.await("a second device should have the words that are there") { kitchen.hasWords() }
+        assertEquals(living.shown, kitchen.shown)
+
+        // The service takes its time, so that the second device asks for the next track before its words are there.
+        helper.wordsTake = 1_000
+        next()
+        kitchen.remote.await("the second listener should be asked") { kitchen.shown == LyricsWatch.Shown.Leave }
+        living.remote.await("the first one is not asked again") { living.hasWords() }
+        assertEquals(2, helper.lookups)
+
+        // A yes that is taken back: nothing is looked up for this device any more.
+        living.says(yes = false)
+        next()
+        living.remote.await("the listener should be asked again") { living.shown == LyricsWatch.Shown.Leave }
+        assertEquals(2, helper.lookups)
+    }
+
     @Test
     fun aHelperBuiltBeforeShuffleSaysItDoesNotKnowItAndPlaysNothing() {
         val helper = helper()
@@ -2580,7 +2767,7 @@ class LinkTests {
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
             helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
-            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn, helper.tellsOfStations,
+            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn, helper.tellsOfStations, helper.knowsLyrics,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
