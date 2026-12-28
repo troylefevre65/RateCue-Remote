@@ -2,7 +2,7 @@
 
 The remote itself, on Apple's own devices. It is to do what [the Android app](../Android/README.md) does on a phone and on a tablet: pair with the helper, show what plays with the format as RateCue reports it, control Music, search Apple Music and the library on the Mac, go through the library's lists and the playlists, choose what plays, and show Up Next. It speaks [the protocol](../PROTOCOL.md) as it stands.
 
-**It is being made, and is not released.** The owner asked for it on the evening of Dec 25, 2026. [Pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands, and [the plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what was found out on the way.
+**It is being made, and is not released.** The owner asked for it on the evening of Dec 25, 2026. Its source is in `main` since the evening of Dec 27, at the owner's word. [Pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32) has who does what and how it stands, and [the plan](../PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has what was found out on the way.
 
 **It is on the owner's own devices and on no others,** an iPhone, an iPad and an Apple TV, by TestFlight since Dec 27, 2026. It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one the owner chose.
 
@@ -126,7 +126,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## What was seen, and what was not
 
-As of half past four in the afternoon of Dec 27, 2026.
+As of the evening of Dec 27, 2026.
 
 - **On real devices, by TestFlight, since 12:47 PM on Dec 27, 2026:** the owner's iPhone and Apple TV, with 27.4, and since 1:14 PM the iPad, with 27.3, had build 801. By 1:18 PM all three were paired with the helper on the Hi-Fi Mac, by the owner. **All three have build 937 since 8:59 PM that evening,** by Apple's record. **At 9:01 PM a song was put next from one of them,** behind a station's track that Music had at 71%. By Music's log that track got 3.0 dB louder within a second, and about 3 dB is what the question says there by its rule. Nobody at the Macs knows what was on the device's screen. The Hi-Fi Mac's session found it in the logs, and no trial had been made for it. What else is new in the build had not been looked at there when this was written.
   - **The Apple TV was the first,** 38 seconds after the pairing was opened at the Mac. By the helper's log it had a cover a second after its first hello and one at each change of track, and it came back by itself each time the app was opened again. It showed the format of a real RateCue's, with the quiet mark of a DAC that is at another format on purpose.

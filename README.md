@@ -79,7 +79,9 @@ RateCue-Remote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Protocol/rules`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it, and `Apple/` as far as [M8](PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has.
+Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
+
+Since the evening of Dec 27, 2026 there is `Apple/` too, as far as [M8](PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has taken it, and `Protocol/rules` has the rules that the apps share.
 
 ## What it rests on
 
