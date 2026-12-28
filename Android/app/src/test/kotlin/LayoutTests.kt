@@ -49,6 +49,23 @@ class LayoutTests {
     }
 
     /**
+     * A sentence is shown whole. The helper's longest have over two hundred letters, and say last
+     * what is to be done at the Mac. Up to App 0.4.0 the bar at the foot of the library had four
+     * lines for them, and a phone cut that off. So what has a limit of lines is on one of these
+     * lists: a name, a field to type in, or a word or two.
+     */
+    @Test
+    fun onlyNamesFieldsAndShortWordsHaveALimitOfLines() {
+        val names = listOf("album_artist", "album_title", "bar_title", "byline", "part_by", "part_title", "row_title", "row_under", "title", "up_next_top", "up_next_under")
+        val fields = listOf("address", "code", "name", "port", "search")
+        // The words under the star and under Add to playlist have the room of the transport, whose place they take.
+        val short = listOf("add_words", "lyrics", "row_beside", "row_number", "star_words", "up_next_digits")
+        val limits = listOf("maxLines", "singleLine", "lines", "maxHeight")
+        val limited = views.filter { (_, view) -> limits.any { view.hasAttribute("android:$it") } }.map { (_, view) -> view.getAttribute("android:id").removePrefix("@+id/") }
+        assertEquals((names + fields + short).sorted(), limited.distinct().sorted())
+    }
+
+    /**
      * A device that is set to swipes shows no Back of its own, so what opens over another screen
      * has a way out on it. Settings and pairing had none until Dec 26, 2026. They move as a whole
      * under the finger, and the way out may not go with them.
