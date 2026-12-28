@@ -132,15 +132,14 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
         // Left to itself the system names the languages this Mac is set to, which says something of
         // the listener. Seen on Dec 28, 2026 with a server on the same Mac: "en-US,en;q=0.9".
         let request = Outside.request(url, from: client, accept: "application/json")
-        // Nine seconds at the most for one request. No further question is put for a track after 20 seconds, so the last
-        // of them ends within the 30 seconds that a remote waits.
-        let configuration = Outside.keepingNothing(request: 8, resource: 9)
         // The answer is taken on a queue of this request's own, which is given a thread whatever else the program does.
         let queue = DispatchQueue(label: "lrclib.answer")
         let answers = OperationQueue()
         answers.maxConcurrentOperationCount = 1
         answers.underlyingQueue = queue
-        let session = URLSession(configuration: configuration, delegate: StaysThere(), delegateQueue: answers)
+        // Nine seconds at the most for one request. No further question is put for a track after 20 seconds, so the last
+        // of them ends within the 30 seconds that a remote waits.
+        let session = URLSession(configuration: Outside.keepingNothing(request: 8, resource: 9), delegate: StaysThere(), delegateQueue: answers)
         defer { session.invalidateAndCancel() }
 
         final class Box: @unchecked Sendable {

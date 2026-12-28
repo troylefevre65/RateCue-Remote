@@ -58,6 +58,22 @@ import Testing
         Self.nothingOfTheMac(in: server.requests, first: "GET /image/thumb/Music/v4/aa/bb/cover.jpg/600x600bb.jpg HTTP/1.1", accept: "*/*")
     }
 
+    /// A task that is made from an address alone, on a session of `Outside.keepingNothing`. `main` asked the search and the
+    /// cover so until Dec 28, 2026, and the system then wrote its own two lines.
+    @Test func aTaskMadeFromAnAddressAloneSaysNothingOfTheMacEither() throws {
+        let server = try AnswersOnThisMac(answer: LRCLIBWireTests.answer("200 OK", ["Set-Cookie: seen=yes; Path=/"], body: "{}"))
+        defer { server.stop() }
+        let url = try #require(URL(string: "http://127.0.0.1:\(server.port)/anything?at=all"))
+        for _ in 1...2 {
+            let session = URLSession(configuration: Outside.keepingNothing(request: 8, resource: 12))
+            defer { session.invalidateAndCancel() }
+            let done = DispatchSemaphore(value: 0)
+            session.dataTask(with: url) { _, _, _ in done.signal() }.resume()
+            #expect(done.wait(timeout: .now() + 10) == .success)
+        }
+        Self.nothingOfTheMac(in: server.requests, first: "GET /anything?at=all HTTP/1.1", accept: "*/*")
+    }
+
     @Test func theReleasesAreAskedForInTheSameWay() throws {
         let server = try AnswersOnThisMac(answer: LRCLIBWireTests.answer("200 OK", ["Set-Cookie: seen=yes; Path=/", "Content-Type: application/json; charset=utf-8"], body: "[]"))
         defer { server.stop() }
@@ -93,6 +109,7 @@ import Testing
         #expect(!configuration.httpShouldSetCookies)
         #expect(configuration.httpCookieAcceptPolicy == .never)
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.httpAdditionalHeaders as? [String: String] == ["User-Agent": "ratecue-remote-helper", "Accept-Language": "en"])
         #expect(configuration.timeoutIntervalForRequest == 8)
         #expect(configuration.timeoutIntervalForResource == 12)
         // With no time for the whole given, the system's own stays.
@@ -109,11 +126,20 @@ import Testing
             .filter { $0.pathExtension == "swift" }
         try #require(files.count > 20, "The helper's sources were not found at \(sources.path).")
         try #require(files.contains { $0.lastPathComponent == "Outside.swift" })
+        var sessions = 0
         for file in files where file.lastPathComponent != "Outside.swift" {
             let text = try String(contentsOf: file, encoding: .utf8)
             for made in ["URLRequest(", "URLSessionConfiguration", "URLSession.shared", "Data(contentsOf: URL(string", "NSURLConnection"] {
                 #expect(!text.contains(made), "\(file.lastPathComponent) has \(made), and a request is made in Outside.swift alone.")
             }
+            // And every session is one of `Outside.keepingNothing`, whatever its task is made from. The Hi-Fi Mac's session found
+            // that `URLSession(configuration: .ephemeral)` has none of the words above.
+            let made = text.components(separatedBy: "URLSession(").dropFirst()
+            sessions += made.count
+            for rest in made {
+                #expect(rest.hasPrefix("configuration: Outside.keepingNothing("), "\(file.lastPathComponent) makes a session of its own: URLSession(\(rest.prefix(40))")
+            }
         }
+        #expect(sessions == 4, "The search, the covers, the releases and the lyrics each make one, and \(sessions) were found.")
     }
 }

@@ -7,7 +7,8 @@ import Foundation
 /// Left to itself the system puts two things of the Mac into a request. `Accept-Language` names the
 /// languages the Mac is set to, in the listener's order. `User-Agent` names the program with its
 /// build, and the versions of the system's network library and of its kernel, which say which macOS
-/// the Mac has. So the helper writes both itself, here, and every request is made here.
+/// the Mac has. So the helper writes both itself, here, and every request and every session is
+/// made here.
 public enum Outside {
     /// The helper as a program, for a service that needs no more of it: no version, and nothing of
     /// the Mac. GitHub answers no request without a `User-Agent`.
@@ -31,11 +32,17 @@ public enum Outside {
 
     /// How such a request is sent: no cookie is taken or sent, and no answer is kept on the Mac.
     /// `request` is how long an answer may stand still, and `resource` how long it may take in all.
+    ///
+    /// It has the helper's name and the one language too, for a task that is made from an address
+    /// alone, with no request of `request(_:from:accept:)`: the Hi-Fi Mac's session found on
+    /// Dec 28, 2026 that such a task would have the system's own two lines again. What a request
+    /// says itself goes over what stands here, so LRCLIB still gets the name it requires.
     public static func keepingNothing(request: TimeInterval, resource: TimeInterval? = nil) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpAdditionalHeaders = ["User-Agent": program, "Accept-Language": language]
         configuration.timeoutIntervalForRequest = request
         if let resource { configuration.timeoutIntervalForResource = resource }
         return configuration
