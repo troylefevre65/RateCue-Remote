@@ -186,15 +186,17 @@ struct FormatPill: View {
 /// format it says why, and that is not behind a tap.
 struct FormatRest: View {
     @Binding var opened: Bool
+    /// Where its lines stand: in the middle under a format that is in the middle, and at the left under one that begins there.
+    var side = HorizontalAlignment.center
     @EnvironmentObject private var controller: Controller
     @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
         if let state = controller.state, opened || Says.noFormat(state) != nil {
-            VStack(spacing: 2) { ForEach(Self.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) } }
+            VStack(alignment: side, spacing: 2) { ForEach(Self.lines(state, noticed: controller.deviceShown?.notice != nil), id: \.self) { Text(letters.holding($0)) } }
                 .font(.footnote)
                 .foregroundColor(Look.dim)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(side == .center ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 #if !os(tvOS)
                 // In large letters the format itself may be out of sight by the end of it.
@@ -418,6 +420,8 @@ struct NoticeList: View {
     /// Where its words stand: in the middle under a picture, and at the left under others that begin there.
     var side = HorizontalAlignment.center
     var font = Font.footnote
+    /// False where there is nothing to do about what is noted, as on the page with a track's words: that is on Now Playing.
+    var acts = true
     @Binding var questions: Questions
     let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
@@ -439,7 +443,7 @@ struct NoticeList: View {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
                         line(words)
-                        if !alone, Says.isAboutVolume(name) {
+                        if !alone, acts, Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
                     }

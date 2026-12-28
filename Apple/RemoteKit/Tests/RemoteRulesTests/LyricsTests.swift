@@ -507,4 +507,82 @@ import Testing
         clock.pass(600_000)
         #expect(place.chosen == 2)
     }
+
+    // MARK: Under a finger, on a screen that is touched. The app for Android has the same four, case for case.
+
+    @Test func wordsThatAFingerMovedGoBackToTheMusicOnceTheyAreLeftAlone() {
+        let clock = HandClock()
+        var changes = 0
+        let place = LyricsPlace(clock: clock) { changes += 1 }
+        place.held(true, isTimed: true)
+        place.held(true, isTimed: true)
+        #expect(changes == 1, "A finger that is down is told once.")
+        place.moved(isTimed: true)
+        #expect(place.isMoved)
+        #expect(changes == 2)
+        // However long the finger is on them, they stay under it.
+        clock.pass(60_000)
+        #expect(place.isMoved)
+        place.held(false, isTimed: true)
+        // They go on for a moment from the swipe, and the time counts from the end of that.
+        clock.pass(700)
+        place.moved(isTimed: true)
+        #expect(changes == 3, "That they are moved is told once, however often they move: only the finger's going was new.")
+        clock.pass(LyricsPlace.waits - 1)
+        #expect(place.isMoved)
+        let told = changes
+        clock.pass(1)
+        #expect(!place.isMoved)
+        #expect(changes == told + 1)
+        #expect(clock.waiting == 0)
+    }
+
+    @Test func aFingerThatMovedNothingLeavesThemWithTheMusic() {
+        let clock = HandClock()
+        let place = LyricsPlace(clock: clock) {}
+        place.held(true, isTimed: true)
+        #expect(place.isHeld)
+        place.held(false, isTimed: true)
+        #expect(!place.isHeld && !place.isMoved)
+        #expect(clock.waiting == 0)
+    }
+
+    @Test func aLineThatWasChosenAndAnotherTrackBringThemBackAtOnce() {
+        let clock = HandClock()
+        var changes = 0
+        let place = LyricsPlace(clock: clock) { changes += 1 }
+        place.moved(isTimed: true)
+        place.back()
+        #expect(!place.isMoved)
+        #expect(clock.waiting == 0)
+        let told = changes
+        place.back()
+        #expect(changes == told)
+    }
+
+    @Test func wordsWithoutTimesStayWhereAFingerPutThem() {
+        let clock = HandClock()
+        let place = LyricsPlace(clock: clock) {}
+        place.held(true, isTimed: false)
+        place.moved(isTimed: false)
+        place.held(false, isTimed: false)
+        clock.pass(600_000)
+        #expect(place.isMoved)
+        #expect(clock.waiting == 0)
+    }
+
+    /// A finger that comes down again before the five seconds are over holds them for as long as it is there.
+    @Test func aFingerThatComesDownAgainHoldsThemOnceMore() {
+        let clock = HandClock()
+        let place = LyricsPlace(clock: clock) {}
+        place.moved(isTimed: true)
+        clock.pass(LyricsPlace.waits - 1)
+        place.held(true, isTimed: true)
+        #expect(clock.waiting == 0)
+        clock.pass(60_000)
+        #expect(place.isMoved)
+        place.held(false, isTimed: true)
+        clock.pass(LyricsPlace.waits)
+        #expect(!place.isMoved)
+    }
 }

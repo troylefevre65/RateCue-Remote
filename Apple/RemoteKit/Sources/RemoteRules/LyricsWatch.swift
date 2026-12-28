@@ -214,6 +214,9 @@ public final class LyricsWatch {
 }
 
 /// Which row stands in the middle: the one that is sung, or for a while the one that the listener went to.
+///
+/// On a television the listener goes from row to row, and one of them is `chosen`. On a screen that is touched a finger moves the words
+/// like any page, and they are `isMoved` until they go with the music again. The app for Android has the second half under the same name.
 public final class LyricsPlace {
     private let clock: any RunningClock
     private let changed: () -> Void
@@ -221,6 +224,12 @@ public final class LyricsPlace {
 
     /// The row the listener went to. Nil while the page goes with the music.
     public private(set) var chosen: Int?
+
+    /// True from when a finger moved the words until they go with the music again.
+    public private(set) var isMoved = false
+
+    /// True while a finger is on them.
+    public private(set) var isHeld = false
 
     public init(clock: any RunningClock, changed: @escaping () -> Void) {
         self.clock = clock
@@ -240,12 +249,42 @@ public final class LyricsPlace {
         changed()
     }
 
+    /// A finger has come down on the words, or has gone from them. While it is on them they stay under it, however long.
+    public func held(_ on: Bool, isTimed: Bool) {
+        guard on != isHeld else { return }
+        isHeld = on
+        if on {
+            waiting?.cancel()
+            waiting = nil
+        } else if isMoved {
+            waits(isTimed)
+        }
+        changed()
+    }
+
+    /// A finger has moved the words by some way, or they still go on from that. The time until they go back counts from the last of it.
+    ///
+    /// With times they go back to the music by themselves once they have been left alone for `waits`. Words without times stay where they
+    /// were put, since there is nothing to go back to.
+    public func moved(isTimed: Bool) {
+        waits(isTimed)
+        guard !isMoved else { return }
+        isMoved = true
+        changed()
+    }
+
+    private func waits(_ isTimed: Bool) {
+        waiting?.cancel()
+        waiting = isTimed && !isHeld ? clock.after(Self.waits) { [weak self] in self?.back() } : nil
+    }
+
     /// Back to the music: the listener chose the row, or another track plays.
     public func back() {
         waiting?.cancel()
         waiting = nil
-        guard chosen != nil else { return }
+        guard chosen != nil || isMoved else { return }
         chosen = nil
+        isMoved = false
         changed()
     }
 

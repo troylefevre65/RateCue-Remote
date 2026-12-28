@@ -209,16 +209,6 @@ private struct LyricLines: View {
     }
 }
 
-/// Words that are not seen for the first moments. What they say has passed by then as a rule.
-private struct ComesLate: ViewModifier {
-    let late: Bool
-    @State private var isThere = false
-
-    func body(content: Content) -> some View {
-        content.opacity(late && !isThere ? 0 : 1).onAppear { withAnimation(.easeIn(duration: 0.4).delay(2)) { isThere = true } }
-    }
-}
-
 /// Takes the remote for a page that has nothing to choose with the focus: up and down, also of a finger that is drawn over it, and the
 /// click. All else goes on to whom it is for, so that the Menu button leads back.
 ///

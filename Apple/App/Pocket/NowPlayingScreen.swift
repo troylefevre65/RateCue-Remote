@@ -20,6 +20,8 @@ struct NowPlayingScreen: View {
     var toLibrary: () -> Void = {}
     var toSettings: () -> Void = {}
     var toPairing: () -> Void = {}
+    /// To the words of the track that plays, where the device has a page with them.
+    var toLyrics: () -> Void = {}
     @EnvironmentObject private var controller: Controller
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var letters
@@ -248,7 +250,14 @@ struct NowPlayingScreen: View {
                 if accessories, track != nil { Accessories(questions: $questions).transition(.opacity) } else { Transport(high: fit.controls - 12).transition(.opacity) }
             }
             .frame(minHeight: fit.controls)
-            if track != nil, controller.upNextKnown { comes }
+            // What comes after the track, and on an iPad the way to its words beside that: they have the whole window there, as on an
+            // Android tablet. An iPhone has no such page.
+            if track != nil, controller.upNextKnown || LyricsPage.isHere {
+                HStack(spacing: 4) {
+                    if controller.upNextKnown { comes }
+                    if LyricsPage.isHere { lyrics }
+                }
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .tellsItsHeight()
@@ -268,6 +277,24 @@ struct NowPlayingScreen: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityHidden(track == nil)
+    }
+
+    /// The way to the words of the track, which the Apple TV's app has under the same name.
+    private var lyrics: some View {
+        Button(action: toLyrics) {
+            Label("Lyrics", systemImage: "quote.bubble")
+                .labelStyle(.titleAndIcon)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .lineStyle()
+        .foregroundColor(Look.accent)
+        .barSize()
+        .accessibilityHint("Shows the words of this track.")
     }
 
     /// The track that comes after this one. A tap opens the list of what is queued, in the picture's place.
