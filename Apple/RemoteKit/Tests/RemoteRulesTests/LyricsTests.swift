@@ -571,6 +571,48 @@ import Testing
         #expect(clock.waiting == 0)
     }
 
+    /// An iPad that is turned lays the page out anew, and words without times were at their top again: the PC's session named it on
+    /// Dec 28, 2026 as the one difference from the app for Android, which keeps their place.
+    @Test func wordsWithoutTimesBeginAgainWhereTheyWerePutWhenThePageIsLaidOutAnew() {
+        let clock = HandClock()
+        var changes = 0
+        let place = LyricsPlace(clock: clock) { changes += 1 }
+        #expect(place.top == nil, "Nobody has moved them, so they begin at the top.")
+        place.moved(isTimed: false)
+        place.stands(at: 7)
+        place.stands(at: 9)
+        #expect(place.top == 9)
+        #expect(changes == 1, "That they were moved is told. Where they stand draws nothing.")
+        // Moved so far that no row is found at the top, they stay where they were last.
+        place.stands(at: nil)
+        #expect(place.top == 9)
+        clock.pass(600_000)
+        #expect(place.top == 9)
+        // With another track they begin at their top.
+        place.back()
+        #expect(place.top == nil)
+    }
+
+    /// Somebody who has them read out may have moved nothing by hand, and another track's words begin at their top all the same.
+    @Test func anotherTracksWordsBeginAtTheirTopWhoeverMovedTheLast() {
+        var changes = 0
+        let place = LyricsPlace(clock: HandClock()) { changes += 1 }
+        place.stands(at: 4)
+        place.back()
+        #expect(place.top == nil)
+        #expect(changes == 0)
+    }
+
+    @Test func theRowAtTheTopIsTheFirstThatEndsBelowIt() {
+        let ends = [0: 40.0, 1: 80.0, 2: 160.0, 3: 200.0]
+        #expect(LyricsPlace.row(at: 0, in: ends) == 0)
+        #expect(LyricsPlace.row(at: 39.9, in: ends) == 0)
+        #expect(LyricsPlace.row(at: 40, in: ends) == 1, "One that ends there is gone from sight.")
+        #expect(LyricsPlace.row(at: 100, in: ends) == 2, "A long row of which a part is in sight is still the one.")
+        #expect(LyricsPlace.row(at: 200, in: ends) == nil)
+        #expect(LyricsPlace.row(at: 10, in: [:]) == nil)
+    }
+
     /// A finger that comes down again before the five seconds are over holds them for as long as it is there.
     @Test func aFingerThatComesDownAgainHoldsThemOnceMore() {
         let clock = HandClock()
