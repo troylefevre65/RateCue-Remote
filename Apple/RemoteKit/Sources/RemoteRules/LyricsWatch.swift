@@ -13,8 +13,8 @@
 /// page then has the question. What the helper has already it gives all the same.
 ///
 /// That no words are known for a track is no fault, and the page then waits for the next one. Where the asking itself failed it is made
-/// again by itself, a few times and with a while between: nobody is to get up for it. Of a track that stands still the helper asks Music
-/// nothing. That is no fault either, however long it lasts, and the track is asked for again once Music goes on.
+/// again by itself, a few times and with a while between: nobody is to get up for it. What still has none after that is asked for once
+/// more when Music goes on after a pause. The helper asks Music for nothing, so the words come while Music stands still too.
 ///
 /// A helper built before the request says that it does not know it, and is not asked again until there is a new connection, behind which
 /// the helper may be another.
@@ -155,7 +155,6 @@ public final class LyricsWatch {
         case let .refused(error) where error.isUnknownRequest: older = true
         // Music has gone on, and the state that says so is on its way.
         case let .refused(error) where error.code == Errors.wrongTrack: if counts { wait(Self.waits) }
-        case let .refused(error) where error.code == Errors.musicNotPlaying: if counts { stands(error.message) }
         // Nothing was sent anywhere. Where this device named no service, the listener is asked. Where it named one, the helper has none of
         // that name, and its words say what it has.
         case let .refused(error) where error.code == Errors.lyricsNotAllowed:
@@ -178,13 +177,6 @@ public final class LyricsWatch {
         let times = (fault?.times ?? 0) + 1
         fault = (words, true, times)
         if times < Self.tries { wait(max(Self.waits, (seconds ?? 0) * 1_000)) }
-    }
-
-    /// Music stands still, and is asked for nothing of the track. `track` has it asked for again once Music goes on. It may have gone on
-    /// while the answer was on its way.
-    private func stands(_ words: String) {
-        fault = (words, false, 0)
-        if plays { wait(Self.waits) }
     }
 
     /// There is a new connection. The helper behind it may be another build than the one that had no words. What plays is told after this.

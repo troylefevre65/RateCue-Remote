@@ -211,33 +211,23 @@ import Testing
         #expect(rig.watch.shown == Self.sung && rig.askings.count == 2)
     }
 
-    private static let stands = refused("musicNotPlaying", "Music is asked for the lyrics when it plays.")
 
-    @Test func whatIsNotToBeHadInAPauseIsAskedForWhenMusicGoesOn() {
+    @Test func musicGoingOnAsksOnlyForWhatIsMissing() {
         let rig = Rig()
-        rig.track("track-1", plays: false)
-        rig.answer(Self.stands)
-        #expect(rig.watch.shown == .said("Music is asked for the lyrics when it plays.", failed: false))
-        rig.clock.pass(3_600_000)
-        #expect(rig.askings.count == 1 && rig.clock.waiting == 0, "A pause can be long, and nothing is asked in it.")
-        rig.track("track-1")
-        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
-        // A state that has nothing new asks nothing more.
-        rig.track("track-1")
-        #expect(rig.askings.count == 2)
         rig.answer(Self.words)
         rig.track("track-1", plays: false)
         rig.track("track-1")
-        #expect(rig.askings.count == 2 && rig.watch.shown == Self.sung)
-    }
-
-    @Test func whereMusicWentOnWhileThatAnswerWasOnItsWayItIsAskedForAfterAWhile() {
-        let rig = Rig()
-        rig.answer(Self.stands)
-        rig.clock.pass(9_999)
-        #expect(rig.askings.count == 1)
-        rig.clock.pass(1)
-        #expect(rig.askings.count == 2)
+        #expect(rig.askings.count == 1 && rig.watch.shown == Self.sung)
+        // A state that has nothing new asks nothing more, and neither does a pause while an answer is on its way.
+        rig.track("track-2")
+        rig.track("track-2")
+        rig.track("track-2", plays: false)
+        rig.track("track-2")
+        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
+        // The words come in a pause as at any time: the helper asks Music for nothing.
+        rig.track("track-2", plays: false)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung)
     }
 
     @Test func whatWasLeftAfterAFewTriesIsAskedForOnceMoreAfterAPause() {

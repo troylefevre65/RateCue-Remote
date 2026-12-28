@@ -98,15 +98,15 @@ import Testing
         #expect(remote.asked("lyrics").count == 1)
     }
 
-    @Test func inAPauseTheyAreAskedForOnceMusicGoesOn() {
+    @Test func theyComeWhileMusicIsPausedToo() {
         remote.connect(Playing(player: "paused"))
         controller.lyrics(shown: true)
-        remote.refuse("lyrics", "musicNotPlaying", "Music is asked for the lyrics when it plays.")
-        #expect(controller.lyrics == .said("Music is asked for the lyrics when it plays.", failed: false))
-        remote.pass(300_000)
-        #expect(remote.asked("lyrics").isEmpty)
+        #expect(remote.asked("lyrics").count == 1)
+        remote.answer("lyrics", Self.one)
+        #expect(controller.lyrics == Self.shown)
+        // Music goes on, and nothing more is asked for the track.
         remote.tell(Playing())
-        #expect(remote.asked("lyrics").count == 1 && controller.lyrics == .asking)
+        #expect(remote.asked("lyrics").isEmpty && controller.lyrics == Self.shown)
     }
 
     @Test func anOlderHelperIsSaidToBeOne() {

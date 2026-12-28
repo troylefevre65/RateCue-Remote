@@ -201,8 +201,6 @@ public enum Errors {
     public static let unsupportedProtocol = "unsupportedProtocol"
     public static let badRequest = "badRequest"
     public static let musicNotRunning = "musicNotRunning"
-    /// For `lyrics`: Music stands still, and is asked for nothing of the track then. It is no fault of anybody's.
-    public static let musicNotPlaying = "musicNotPlaying"
     /// For `lyrics`: the words would come from a service on the web, and the request did not say that it may be asked. Nothing was sent.
     public static let lyricsNotAllowed = "lyricsNotAllowed"
     /// For `lyrics`: the service gave no answer, or is left alone for a while. `retryAfter` says for how long, where that is known.
