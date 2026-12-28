@@ -438,6 +438,26 @@ public enum Says {
     /// A request to add that got no answer may have been taken. The app does not know which.
     public static let addUnanswered = "The helper did not answer. The playlist itself says whether the track was added."
 
+    // MARK: What it takes at the Mac
+
+    /// The first screen, for whoever has the app alone, as one who comes from an app store has. First what the Mac needs, and the page
+    /// that has it. A sentence about an app begins with the app's name.
+    public static let firstWhat = "RateCue Remote controls Apple Music on a Mac. It plays nothing itself."
+    public static let firstInstall = "On the Mac, install two free apps"
+    public static let firstHelper = "RateCue Remote Helper controls Music for this remote, which does nothing without it."
+    public static let firstRateCue =
+        "RateCue reads the sample rate and bit depth of what plays, and can set the DAC to match. Without it this remote shows no format."
+    public static let firstWhere = "Both are at"
+    /// The page as it is typed at the Mac.
+    public static let projectPage = "github.com/troylefevre65/RateCue-Remote"
+    /// The same for a browser, at the part that says how to get each piece. GitHub shows a list of files above it.
+    public static let projectLink = "https://github.com/troylefevre65/RateCue-Remote#getting-it"
+    /// On the button that hands the page on.
+    public static let firstSend = "Send the address to the Mac"
+    public static let firstWhichMac = "The helper needs a Mac with Apple silicon and macOS 15 or later."
+    /// Then the pairing.
+    public static let firstPair = "Pair this remote"
+
     // MARK: The check for updates
 
     /// A build in words: its version, then its build's number and its commit where they are said.

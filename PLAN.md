@@ -1943,6 +1943,17 @@ Built in the night of Dec 26, 2026, by the Hi-Fi Mac's session. The question the
 - **Helper 0.3.16 is the first that has it.**
 - **Not seen:** such a track played at the Hi-Fi Mac with this helper, with a remote connected. It waits for a time when nobody listens, or for the listener to play one.
 
+#### The first screen, for who has the app alone
+
+**The owner asked for it on Dec 27, 2026,** at about 5:20 PM: "If the Remote Apps are installed first from the app/play stores, that first screen needs to inform about how to acquire the companion pieces." The screen said that the remote is not paired and named a Mac that runs the helper, and nowhere said where that or RateCue is to be had.
+
+- **Two steps, the same in every app:** the two free apps for the Mac with what each is for and where they are, and then the pairing. The PC's session wrote them, and the words are in [`says.json`](Protocol/rules/says.json), under the names that begin with `first`.
+- **The address is the project's page,** which is short enough to be typed at a Mac. What it says can change without a new app. What is sent to the Mac opens at [Getting it](README.md#getting-it), since GitHub shows a list of files above that.
+- **The pairing form says it too,** where no helper is found for a while: the Mac has to have one.
+- **What it does not mend:** the helper takes three commands in Terminal. For somebody who comes from an app store that is much to ask. An app that is downloaded and opened, and then installs itself, would be better, and is not made.
+
+No app of this project is in a store, and none is to go there without the owner's word.
+
 #### The typed digits name the helper
 
 Built on Dec 27, 2026, by the development Mac's session. The owner had just paired an iPhone, an iPad and an Apple TV, and noticed that the check number was the same on each.

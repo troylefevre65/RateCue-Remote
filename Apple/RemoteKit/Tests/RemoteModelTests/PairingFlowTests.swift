@@ -420,7 +420,7 @@ import Testing
     @Test func whyThereAreNoHelpersIsSaidInTheirPlace() {
         #expect(flow.noHelpers == "Looking for helpers on this network\u{2026}")
         device.finding.late = true
-        #expect(flow.noHelpers == "Still looking for helpers. This device has to be on the same network as the Mac, and not on a guest network.")
+        #expect(flow.noHelpers == "Still looking for helpers. The Mac has to have the RateCue Remote helper. This device has to be on the same network as the Mac, and not on a guest network.")
         device.finding.refused = true
         #expect(flow.noHelpers.hasPrefix("This device does not let the app use the local network."))
     }

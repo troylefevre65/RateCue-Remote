@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import RemoteTestSupport
 import Testing
 @testable import RemoteRules
 
@@ -129,6 +130,29 @@ import Testing
         try holds("loudness", ["callOut": { words(Loudness.callOut(try state($0))) }, "praises": { .flag(Loudness.praises(try state($0))) }])
     }
 
+    /// Each example is a run of things that happen, and what is so after them.
+    @MainActor @Test func whatPlaysShownAlone() throws {
+        try holds("presentation-watch", ["after": { given in
+            let clock = HandClock()
+            var isFree = true
+            let watch = PresentationWatch(clock: clock, mayBegin: { isFree }, changed: {})
+            for step in try #require(given.list("steps")).compactMap(\.asObject) {
+                let what = try #require(step.count == 1 ? step.keys.first : nil)
+                switch what {
+                case "on": watch.isOn = try flag(step, what)
+                case "music": watch.music(plays: try text(step, what) == "plays", hasTrack: try text(step, what) != "none")
+                case "touched": watch.touched()
+                case "reads": watch.reads = try flag(step, what)
+                case "held": watch.isHeld = try flag(step, what)
+                case "free": isFree = try flag(step, what)
+                case "pass": clock.pass(try whole(step, what))
+                default: throw Fixtures.NotThere(name: what)
+                }
+            }
+            return .object(["keepsOn": .flag(watch.keepsOn), "isAlone": .flag(watch.isAlone)])
+        }])
+    }
+
     @Test func whatTheAppSaysOfTheMacAndOfWhatPlays() throws {
         try holds("says", saysOfTheMac.merging(saysOfUpNext) { $1 }.merging(saysOfRefusals) { $1 }.merging(saysOfLists) { $1 })
     }
@@ -213,6 +237,10 @@ import Testing
             "artistOlderHelper": Says.artistOlderHelper, "asking": Says.asking, "askingAgain": Says.askingAgain,
             "autoplay": Says.autoplay, "autoplayWhy": Says.autoplayWhy, "beforeFullVolume": Says.beforeFullVolume,
             "cleanVersion": Says.cleanVersion, "explicit": Says.explicit, "explicitMark": Says.explicitMark,
+            "firstHelper": Says.firstHelper, "firstInstall": Says.firstInstall, "firstPair": Says.firstPair,
+            "firstRateCue": Says.firstRateCue, "firstSend": Says.firstSend, "firstWhat": Says.firstWhat,
+            "firstWhere": Says.firstWhere, "firstWhichMac": Says.firstWhichMac,
+            "projectLink": Says.projectLink, "projectPage": Says.projectPage,
             "emptyPlaylist": Says.emptyPlaylist, "helpersAccount": Says.helpersAccount, "homeEmpty": Says.homeEmpty,
             "homeNotAll": Says.homeNotAll, "homeNotPlayed": Says.homeNotPlayed, "homeOlderHelper": Says.homeOlderHelper,
             "listChanged": Says.listChanged, "moreUpNext": Says.moreUpNext, "musicDoesNotKnow": Says.musicDoesNotKnow,

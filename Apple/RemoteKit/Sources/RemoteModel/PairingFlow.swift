@@ -52,7 +52,7 @@ public final class PairingFlow: ObservableObject {
     /// What stands in their place while there is none.
     public var noHelpers: String {
         if controller.networkRefused { return HelperLine.localNetworkNotAllowed }
-        return controller.noneFound ? "Still looking for helpers. \(Self.sameNetwork)" : "Looking for helpers on this network\u{2026}"
+        return controller.noneFound ? "Still looking for helpers. The Mac has to have the RateCue Remote helper. \(Self.sameNetwork)" : "Looking for helpers on this network\u{2026}"
     }
 
     /// The one of them that is asked first, and with six digits alone: the one that was tapped, or the only one there is.

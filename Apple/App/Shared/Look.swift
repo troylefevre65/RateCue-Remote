@@ -120,9 +120,11 @@ struct RemoteButton: ButtonStyle {
     var main = false
     var grave = false
     var underWay = false
+    /// Of a button that does not lead on. On a ground that is itself quiet its words would be hard to read with a second one.
+    var ground = Look.quiet
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration, main: main && !underWay, grave: grave, underWay: underWay)
+        Face(configuration: configuration, main: main && !underWay, grave: grave, underWay: underWay, ground: ground)
     }
 
     private struct Face: View {
@@ -130,6 +132,7 @@ struct RemoteButton: ButtonStyle {
         let main: Bool
         let grave: Bool
         let underWay: Bool
+        let ground: Color
         @Environment(\.isEnabled) private var enabled
         @Environment(\.dynamicTypeSize) private var letters
         #if os(tvOS)
@@ -146,7 +149,7 @@ struct RemoteButton: ButtonStyle {
                 .padding(.horizontal, 20).padding(.vertical, 6)
                 .frame(minHeight: Measure.touch)
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : Look.quiet))
+                .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(focused ? Look.text : main ? Look.accent : ground))
                 .opacity(underWay ? 1 : !enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
                 .scaleEffect(focused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)

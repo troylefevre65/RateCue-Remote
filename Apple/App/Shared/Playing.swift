@@ -611,37 +611,6 @@ private struct Takers: View {
     }
 }
 
-/// What stands in Now Playing's place while there is no helper: which of the two it is, and the one thing to do.
-struct NoHelper: View {
-    let pair: () -> Void
-    @EnvironmentObject private var controller: Controller
-    #if os(tvOS)
-    private static let width: CGFloat = 960
-    #else
-    private static let width: CGFloat = 520
-    #endif
-
-    var body: some View {
-        let removed = controller.link == .removed
-        ScrollView {
-            VStack(spacing: Measure.margin) {
-                Image(systemName: "hifispeaker.and.homepod").font(.system(size: Measure.touch * 1.1)).foregroundColor(Look.dim).accessibilityHidden(true)
-                Text(removed ? "This remote was removed" : "This remote is not paired").font(.title2.bold()).foregroundColor(Look.text)
-                Text(
-                    removed ? Says.link(.removed, helper: controller.pairing?.helper)
-                        : "RateCue Remote controls Apple Music on a Mac that runs the RateCue Remote helper, and shows the format RateCue reports. Pair it with that Mac to begin."
-                )
-                .foregroundColor(Look.dim)
-                .fixedSize(horizontal: false, vertical: true)
-                Button(removed ? "Pair again" : "Pair with the helper", action: pair).buttonStyle(RemoteButton(main: true)).frame(maxWidth: Self.width * 0.65).padding(.top, 8)
-            }
-            .multilineTextAlignment(.center)
-            .padding(24).padding(.top, 72)
-            .frame(maxWidth: Self.width).frame(maxWidth: .infinity)
-        }
-    }
-}
-
 /// How the connection stands, in a line: dim while there is one, and in the warning's color otherwise.
 struct LinkWords: View {
     @EnvironmentObject private var controller: Controller
