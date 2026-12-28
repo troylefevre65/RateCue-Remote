@@ -2106,7 +2106,7 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 **What the owner asked for with the app on the television,** in the first hour of it:
 
 - **Presentation Mode,** so that the screen saver does not come while music plays. It is built since that afternoon: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. It needs nothing of the helper. The app asks tvOS to leave the screen on, which is the one documented way for an app that plays no video, and the system's log in a simulator has the request and its end. **The iPhone and the iPad have it too since that evening,** by the same rule, as the app for Android has it.
-- **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any. So they would have to come from somebody else, and which words go to whom for it is the owner's to say.
+- **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any. So they would have to come from somebody else, and which words go to whom for it is the owner's to say. Music's scripting has a place for the words of a track in the library. How many of the owner's tracks have any there is not known yet. **The page is built since that night,** on a branch, and was gone through with lines that are all made up: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. [The protocol](PROTOCOL.md#the-words-of-a-track) has what it asks the helper for, as the three sessions agreed on it. No helper answers that yet, and the page goes into no build before one does.
 
 **Not seen:** an evening of listening with it.
 
@@ -2223,7 +2223,7 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 - **To end M8:** an evening of listening with the app on an iPhone, an iPad or an Apple TV.
 - **For [the question before a song put next](#before-a-song-put-next-makes-the-music-louder):** the word that the amplifier is turned down. Then a song is put next in a pause, with the real Music.
 - **For App 0.3.2,** the first Android app with that question: the word to publish it, and to put it on the phone and the tablet. It was asked for at the PC on Dec 27.
-- **For [lyrics on the Apple TV](#m8-the-apps-for-iphone-ipad-and-apple-tv):** which words of a track may go to whom.
+- **For [lyrics on the Apple TV](#m8-the-apps-for-iphone-ipad-and-apple-tv):** which words of a track may go to whom. The page that shows them is built.
 
 **Of Apple:**
 

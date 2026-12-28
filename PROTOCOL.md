@@ -167,6 +167,7 @@ Started with `--this-mac-only`, the helper listens on `127.0.0.1` alone, on a po
 | `play` | `item`, a reference from a result, an album's track, a playlist, a playlist's track or a line of Home | | Starts the play sequence, in the order of what was chosen. The reply says only that it was accepted. `play` events follow. [A station](#a-station) has what is different for one. |
 | `playShuffled` | `item`, a playlist's reference | | Plays the playlist in an order of Music's making. Answered as `play` is, with `play` events after it. [Shuffle](#shuffle) has the rest. |
 | `artwork` | `ref`, from the state or from a result; `size` in pixels, from 32 to 1200, and 600 where there is none | `mime`, `data` in base64 | Returns a picture as a JPEG, no larger than `size` pixels on its longer side: the current track's, by the `ref` the state gives, or the cover of an album, by the `artwork` that a result or a line of [Up Next](#up-next) gives. For a picture that is Music's, of a track that has just begun, the answer waits until the track has played for five seconds, and for some tracks there is none before 15. [The picture](#the-picture) has the rest. |
+| `lyrics` | `ref`, the `artwork` the state gives for the track that plays | `lyrics` with its `lines` | Gives the words of the track that plays, line by line. No helper answers it yet. [The words of a track](#the-words-of-a-track) has the rest. |
 | `musicVolume` | `percent` | | Sets Music's volume. Only `100` is accepted unless the helper's own setting allows the slider. |
 | `shuffle` | `on`, true or false | | Turns Music's shuffle on or off. What is playing goes on. [Shuffle](#shuffle) has the rest. |
 | `repeat` | `mode`: `off`, `one` or `all` | | Sets Music's repeat. What is playing goes on. [Shuffle](#shuffle) has the rest. |
@@ -352,6 +353,29 @@ A helper built before these two requests answers each `badRequest`, "The helper 
 - **A request that comes sooner is kept, and answered when the track is that far in.** A handset asks for a new track's picture the moment the state names it. It has the picture some five seconds into the track, in the one answer. A request is kept eight seconds at most, and only while the track goes on playing. So an answer to `artwork` may take eight seconds where it took under one. For a track of the cloud library the first request comes too soon to be kept, and is answered at once that there is no picture. The app asks again 2.5 seconds after that answer and 8 seconds after the next, and that third request is answered with the picture about 15 seconds into the track.
 - **Otherwise the answer is `badRequest`, "There is no picture for that."** That is for a `ref` that is not the playing track's, a track that is paused or stays at its start, one about to end, one Music has no picture for, one it stopped answering over within the last ten minutes, and a request that would be kept longer than eight seconds. The words are the same for each. The helper's log says which it was, once for each track and reason. A handset that asks again later has the picture then, if Music has one.
 - **While Music is not answering** the answer is `musicTimeout` at once, as for every request that goes to Music.
+
+### The words of a track
+
+For the [page on the Apple TV](Apple/README.md#one-app-for-the-three) that shows them as the track goes on. Agreed between the three sessions on Dec 27, 2026. **No helper answers it yet:** where the words may come from is [the owner's to say](PLAN.md#what-is-needed).
+
+```json
+{"type": "lyrics", "id": 40, "ref": "track-4102"}
+```
+
+```json
+{"id": 40, "ok": true, "lyrics": {"from": "track", "lines": [
+  {"at": 12.4, "text": "This line is made up"},
+  {"at": 17.0, "text": ""},
+  {"at": 26.5, "text": "And so is this one"}]}}
+```
+
+- **`ref` is the `artwork` the state gives for the track that plays,** handed back unchanged, as for [the star](#the-star). When Music has gone on to another track the answer is `wrongTrack`.
+- **`at` is where in the track a line begins, in seconds.** Every line has it, or none has. The lines come in that order, and two may begin at once.
+- **A line with a time and an empty `text` is a stretch with no singing.** Among lines without times it is the room between two verses.
+- **`lines` is empty where no words are known for the track.** That is an answer and no error.
+- **`from` says where the words are from,** for a program to read. `track` is what Music itself has with the track. `credit` is there where somebody is to be named, and has the words that a remote shows beside the lyrics.
+- **The answer can take some 15 seconds,** for a track that has just begun: Music is asked for the words when it is asked for [the picture](#the-picture), and no sooner. A remote waits 30 seconds.
+- **The helper's log has how many lines came and how long it took,** and none of the words.
 
 ### Shuffle
 
