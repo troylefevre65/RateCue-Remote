@@ -418,6 +418,8 @@ struct NoticeList: View {
     /// Where its words stand: in the middle under a picture, and at the left under others that begin there.
     var side = HorizontalAlignment.center
     var font = Font.footnote
+    /// False where there is nothing to do about what is noted, as on the page with a track's words: that is on Now Playing.
+    var acts = true
     @Binding var questions: Questions
     let voice: AccessibilityFocusState<OnDevice?>.Binding
     @EnvironmentObject private var controller: Controller
@@ -439,7 +441,7 @@ struct NoticeList: View {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
                         line(words)
-                        if !alone, Says.isAboutVolume(name) {
+                        if !alone, acts, Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
                     }

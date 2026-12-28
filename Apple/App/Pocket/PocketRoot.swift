@@ -14,6 +14,10 @@ struct RootView: View {
     @State private var sheet: Sheet?
     /// Now Playing has the list of what comes open, the star, or what stands behind the tap on the format.
     @State private var opened = false
+    /// The words of the track that plays have the window, on an iPad.
+    @State private var lyrics = false
+    /// What is to lie over the window once those words have gone from it.
+    @State private var after: Sheet?
 
     /// What lies over the window, one at a time. The next takes the place of the one that is open. So a pairing link has its turn at
     /// once, though it comes from the iPhone's own camera while Settings or the pairing screen is open.
@@ -52,7 +56,8 @@ struct RootView: View {
                     .accessibilitySortPriority(1)
                 NowPlayingScreen(
                     beside: beside, sideways: beside ? arrangement.playing.sideways : arrangement.library.sideways, seen: beside || playing,
-                    covered: sheet != nil, opened: $opened, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings }, toPairing: { sheet = .pairing }
+                    covered: sheet != nil || lyrics, opened: $opened, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings },
+                    toPairing: { sheet = .pairing }, toLyrics: { lyrics = true }
                 )
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
@@ -79,8 +84,23 @@ struct RootView: View {
         // The keyboard takes no height from the window: with less of it the library and Now Playing would part, and the field that was
         // just tapped would be gone.
         .ignoresSafeArea(.keyboard)
-        .onChange(of: controller.hasHelper) { if !$0 { playing = true } }
-        .onOpenURL { sheet = .link(UUID(), $0.absoluteString) }
+        .onChange(of: controller.hasHelper) {
+            guard !$0 else { return }
+            playing = true
+            // With no helper there are no words, and Now Playing says what to do.
+            lyrics = false
+        }
+        // A pairing link has its turn at once. The words go first: one page comes over the window at a time.
+        .onOpenURL {
+            let link = Sheet.link(UUID(), $0.absoluteString)
+            if lyrics { (after, lyrics) = (link, false) } else { sheet = link }
+        }
+        .fullScreenCover(isPresented: $lyrics) {
+            if let next = after { (after, sheet) = (nil, next) }
+            Aloud.begin("Now Playing")
+        } content: {
+            PocketLyrics { lyrics = false }.preferredColorScheme(options.light ? .light : .dark)
+        }
         .sheet(item: $sheet) { which in
             Group {
                 switch which {
@@ -100,7 +120,7 @@ struct RootView: View {
     /// Somebody may be reading in Settings, in the library, and where Now Playing has something open. Over Settings what plays may come
     /// after a while, and over a pairing it may not.
     private func onStage(_ beside: Bool, _ library: CGRect) -> OnStage {
-        var screen = OnStage(reads: sheet != nil || opened || !beside && !playing, list: beside && sheet == nil ? library : nil)
+        var screen = OnStage(reads: sheet != nil || opened || !beside && !playing, follows: lyrics, list: beside && sheet == nil && !lyrics ? library : nil)
         switch sheet {
         case .settings: screen.pages = 1
         case .pairing, .link: screen.waits = true

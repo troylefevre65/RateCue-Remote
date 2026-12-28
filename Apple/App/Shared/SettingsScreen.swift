@@ -101,6 +101,18 @@ struct SettingsScreen: View {
                     }
                 }
             }
+            // The page with the lyrics asks for this once. Here it can be taken back, and given. An iPad has that page, and an iPhone has
+            // neither it nor this.
+            if LyricsPage.isHere {
+                part("Lyrics") {
+                    Toggle(isOn: $options.lyricsFromLRCLIB) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Lyrics from LRCLIB")
+                            Text(LyricsWatch.ofTheSwitch).font(.footnote).foregroundColor(Look.dim)
+                        }
+                    }
+                }
+            }
             #endif
             Section {
                 Way("When the device and the track do not match", $options.deviceDiffers)
