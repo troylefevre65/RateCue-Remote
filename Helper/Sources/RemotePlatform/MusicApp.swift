@@ -634,6 +634,11 @@ public final class MusicApp: MusicControlling {
 
         -- Adds the track of the library with this lasting identifier to a playlist, or with none the
         -- playing track, while it is still the one with that database identifier.
+        --
+        -- The playlist is found first and the track then added to what was found: those are the two
+        -- lines that added a track with the real Music on Dec 24, 2026. A track of the library was
+        -- asked for by its lasting identifier on Dec 28, 2026, as a question alone: Music gave that
+        -- track, and error -1728 for an identifier that is not there.
         on addtoplaylist(thePlaylistID, theTrackID, theID)
             ensure()
             tell application "Music"
@@ -645,7 +650,8 @@ public final class MusicApp: MusicControlling {
                         else
                             set t to (first track of library playlist 1 whose persistent ID is theTrackID)
                         end if
-                        duplicate t to (first user playlist whose persistent ID is thePlaylistID)
+                        set p to (first user playlist whose persistent ID is thePlaylistID)
+                        duplicate t to p
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return "refused " & theNumber
