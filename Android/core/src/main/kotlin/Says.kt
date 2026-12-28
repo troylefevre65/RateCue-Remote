@@ -73,14 +73,15 @@ object Says {
      *
      * How the track was mastered comes before that where it is known, for no player brings back what
      * a loud master took, and it is said of a track that Music leaves alone too. What the level costs
-     * of the track's bits comes last. [Loudness] has the rule of both.
+     * of the track's bits comes last, and is said to be worked out: nobody has measured what reaches
+     * a device. [Loudness] has the rule of both.
      */
     fun level(state: RemoteState): String? {
         val master = master(state)
         val to = state.turnedTo ?: return master
         val turned = "${if (to < 100) "down" else "up"} to $to%"
         val does = if (master == null) "Music turns this track $turned to even out its loudness" else "$master Music turns it $turned"
-        val cost = Loudness.kept(state)?.let { ", so ${it.text} of its ${it.of} bits reach the device" }.orEmpty()
+        val cost = Loudness.kept(state)?.let { ", so by arithmetic ${it.text} of its ${it.of} bits reach the device" }.orEmpty()
         return "$does$cost. With Sound Check off, Music does this with stations only."
     }
 
