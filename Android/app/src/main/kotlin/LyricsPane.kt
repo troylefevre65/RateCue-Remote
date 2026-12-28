@@ -37,8 +37,9 @@ import kotlin.math.ceil
  * too, with the same rules and the same sentences.
  *
  * Words with times go by with the music, and a tap on a row goes to it in the track. The listener
- * can move them, and [LyricsPlace] has when they go back to the music. For whoever has the screen
- * read out they stay where they were put, for a row that is read may not go from under the reader.
+ * can move them, and [LyricsPlace] has when they go back to the music. They stand still while a
+ * screen reader is at one of the rows: with that row gone from sight it would go to another and
+ * read it out over the song.
  *
  * The screen stays on while this page is open and Music plays, whether Presentation Mode is on or
  * not, and what plays is not shown alone over it: whoever reads along touches nothing. So all of
@@ -110,17 +111,14 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
             if (title.visibility == View.VISIBLE) controller.pictureHasRoom(minOf(right - left, bottom - top))
         }
         words.goOnAt(saved?.getIntArray(SPOT))
-        words.onHeld = { place.held(it, goesBack) }
-        words.onMoved = { place.moved(goesBack) }
+        words.onHeld = { place.held(it, sheet?.isTimed == true) }
+        words.onMoved = { place.moved(sheet?.isTimed == true) }
         words.onChosen = { at ->
             controller.seek(at)
             place.back()
             follow()
         }
     }
-
-    /** Whether words that the listener has moved go back to the music by themselves. */
-    private val goesBack: Boolean get() = sheet?.isTimed == true && !context.isReadOut
 
     override fun save(state: Bundle) {
         state.putBoolean(DETAILS, detailsAsked)
@@ -302,7 +300,7 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
         following = null
         val sheet = sheet ?: return
         val at = controller.positionForWords()
-        words.show(sheet, at?.let(sheet::rowAt), goes = !place.isMoved && !place.isHeld, moved = place.isMoved)
+        words.show(sheet, at?.let(sheet::rowAt), goes = !place.isMoved && !place.isHeld && !words.isRead, moved = place.isMoved)
         if (at == null || !sheet.isTimed || controller.state?.music?.player != Player.Playing) return
         val next = sheet.nextAfter(at)?.let { ceil(it * 1_000).toLong() } ?: LOOKS_EVERY
         following = controller.timer.after(next.coerceIn(1, LOOKS_EVERY)) { follow() }

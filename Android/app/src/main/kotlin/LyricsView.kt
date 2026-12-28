@@ -82,6 +82,9 @@ class LyricsView(context: Context, attributes: AttributeSet?) : ScrollView(conte
 
     private val isTimed: Boolean get() = sheet?.isTimed == true
 
+    /** True while a screen reader is at one of the rows. */
+    val isRead: Boolean get() = lines.any { it.view.isAccessibilityFocused }
+
     /**
      * Shows these words. `sung` is the place of the row that is sung now, and `goes` says whether
      * the words follow it. With `moved` the listener looks for something in them, and all of them
