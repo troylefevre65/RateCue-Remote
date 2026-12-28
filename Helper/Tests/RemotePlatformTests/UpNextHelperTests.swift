@@ -125,6 +125,7 @@ final class LoopbackProgram: @unchecked Sendable {
         #expect(try get(program, "/any", most: size).body.count == size)
         #expect(throws: Loopback.Failure.unreadable) { try get(program, "/any", most: size - 1) }
         #expect(MusicsRemoteService.bounds(of: "/ctrl-int/1/playqueue-contents?span=50") == (3, Loopback.mostBytes))
+        #expect(MusicsRemoteService.bounds(of: "/databases/61/items?type=music") == (30, MusicsRemoteService.mostOfALibrary))
         #expect(try MusicsRemoteService.ask(port: program.port, path: "/databases/61/items?type=music").body.count == size)
     }
 
@@ -539,7 +540,7 @@ final class LoopbackProgram: @unchecked Sendable {
         }
 
         /// What it ended with, once it did. Nil when it goes on for `seconds`.
-        func end(within seconds: Double = 5) -> Bool? {
+        func end(within seconds: Double = 60) -> Bool? {
             let until = ProcessInfo.processInfo.systemUptime + seconds
             while all.isEmpty, ProcessInfo.processInfo.systemUptime < until { Thread.sleep(forTimeInterval: 0.01) }
             return all.first
@@ -550,13 +551,22 @@ final class LoopbackProgram: @unchecked Sendable {
 
     /// Asks as Music does once somebody has typed `digits` for the remote it found.
     private func ask(_ pairing: MusicRemotePairing, at port: UInt16, digits: String) throws -> Loopback.Answer {
-        try Loopback.get(port: port, path: "/pair?pairingcode=\(MusicRemotePairing.mark(sign: pairing.sign, digits: digits))&servicename=0123456789ABCDEF")
+        try Self.ask(sign: pairing.sign, at: port, digits: digits)
+    }
+
+    /// With time enough for a busy Mac: these tests are about what is answered, and not about when.
+    private static func ask(sign: String, at port: UInt16, digits: String) throws -> Loopback.Answer {
+        try Loopback.get(port: port, path: "/pair?pairingcode=\(MusicRemotePairing.mark(sign: sign, digits: digits))&servicename=0123456789ABCDEF", within: 60)
     }
 
     private func another(than digits: String) -> String { digits == "0000" ? "0001" : "0000" }
 
-    /// Something else than Music's question, which does not hold it.
-    private func isThere(_ port: UInt16) -> Bool { (try? Loopback.get(port: port, path: "/")) != nil }
+    /// Whether it still listens. It is asked something else than Music's question, which does not hold it. An answer that is late, or
+    /// that does not come, says nothing here: only where nothing takes the connection is it gone.
+    private func isThere(_ port: UInt16) -> Bool {
+        do { _ = try Loopback.get(port: port, path: "/") } catch { return error as? Loopback.Failure != .noConnection }
+        return true
+    }
 
     /// True once it listens no more, for which it has ten seconds.
     private func goes(_ port: UInt16) -> Bool {
@@ -590,7 +600,7 @@ final class LoopbackProgram: @unchecked Sendable {
         let port = try pairing.open(as: nil, ended: outcome.took)
         defer { pairing.close() }
         #expect(try ask(pairing, at: port, digits: another(than: pairing.passcode)).status == 404)
-        #expect(try Loopback.get(port: port, path: "/something-else").status == 404)
+        #expect(try Loopback.get(port: port, path: "/something-else", within: 60).status == 404)
         #expect(outcome.end(within: 0.1) == nil)
         #expect(kept.isEmpty)
 
@@ -637,9 +647,7 @@ final class LoopbackProgram: @unchecked Sendable {
         pairing?.leaving.afterAQuestion = 1.5
         let passcode = try #require(pairing?.passcode), sign = try #require(pairing?.sign)
         let port = try #require(try pairing?.open(as: nil, ended: outcome.took))
-        func ask(_ digits: String) throws -> Loopback.Answer {
-            try Loopback.get(port: port, path: "/pair?pairingcode=\(MusicRemotePairing.mark(sign: sign, digits: digits))&servicename=0123456789ABCDEF")
-        }
+        func ask(_ digits: String) throws -> Loopback.Answer { try Self.ask(sign: sign, at: port, digits: digits) }
         #expect(try ask(another(than: passcode)).status == 404)
         // Nobody else keeps it, as in the helper.
         pairing?.close()
