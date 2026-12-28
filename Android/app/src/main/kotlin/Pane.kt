@@ -31,6 +31,9 @@ interface Moves {
     /** To the library itself, which was just given something to search for. What is open over it is put away. */
     fun toSearch()
 
+    /** To the words of the track that plays, which have the window to themselves on every device. */
+    fun toLyrics()
+
     /** Back to what the screen was opened from. */
     fun back()
 }

@@ -151,6 +151,37 @@
                     android:textColor="?attr/remoteTextDim"
                     android:textSize="13sp" />
 
+                <!-- Whether the Mac may ask the service on the web for the words of what plays. It is here where the app has a page with them. -->
+                <LinearLayout
+                    android:id="@+id/lyrics_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="12dp">
+
+                    <Switch
+                        android:id="@+id/lyrics_option"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/lyrics_option"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="17sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/lyrics_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="16dp"
+                    android:textColor="?attr/remoteTextDim"
+                    android:textSize="13sp" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

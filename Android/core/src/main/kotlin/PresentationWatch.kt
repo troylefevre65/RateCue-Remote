@@ -50,6 +50,18 @@ class PresentationWatch(private val timer: Timer, private val mayBegin: () -> Bo
             touched()
         }
 
+    /**
+     * True while a page is open that is read along with the music, as the words of a track are.
+     * Nobody touches anything there either, so the screen is kept on as in Presentation Mode,
+     * whether that is turned on or not. Nothing else of it is so.
+     */
+    var follows = false
+        set(value) {
+            if (value == field) return
+            field = value
+            look()
+        }
+
     /** True where somebody may be reading: in a list, in Settings, or where Now Playing has something open. It takes longer there. */
     var reads = false
         set(value) {
@@ -89,7 +101,7 @@ class PresentationWatch(private val timer: Timer, private val mayBegin: () -> Bo
         pending = null
         val now = timer.tick()
         val until = playedAt?.plus(LINGERS)
-        keepsOn = isOn && (plays || until != null && now < until)
+        keepsOn = (isOn || follows) && (plays || until != null && now < until)
         val stays = isOn && hasTrack && !isHeld
         if (!stays) isAlone = false
         // The wait begins once everything is there for it, and not with a touch from before.

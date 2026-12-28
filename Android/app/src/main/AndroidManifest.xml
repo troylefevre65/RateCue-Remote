@@ -75,6 +75,12 @@
             android:exported="false"
             android:label="@string/album_title" />
 
+        <!-- The words of the track that plays. It has the window to itself on a tablet too. -->
+        <activity
+            android:name=".LyricsActivity"
+            android:exported="false"
+            android:label="@string/lyrics" />
+
         <!-- One screen of the library's lists. Several lie one behind the other, each opened from a line of the one before. -->
         <activity
             android:name=".BrowseActivity"

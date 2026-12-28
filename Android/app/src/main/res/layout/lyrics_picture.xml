@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The playing track's picture beside its words. It is not tapped: what a tap on it does is on Now
+     Playing. Its ground is under a mark for there being no picture, and gives it its shadow. -->
+<org.ratecue.remote.ArtworkView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/artwork"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="?attr/remoteSurface"
+    android:contentDescription="@string/artwork"
+    android:elevation="6dp"
+    tools:ignore="Overdraw" />

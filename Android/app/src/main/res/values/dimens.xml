@@ -76,6 +76,16 @@
     -->
     <dimen name="camera_high">320dp</dimen>
 
+    <!--
+      The words of a track: with times, to be read along with the music, and without. Beside them
+      on a screen on its side is what plays, as wide as the transport's places to tap need it, and
+      on one held upright the picture is over them.
+    -->
+    <dimen name="lyrics_timed">26sp</dimen>
+    <dimen name="lyrics_plain">20sp</dimen>
+    <dimen name="lyrics_beside">256dp</dimen>
+    <dimen name="lyrics_cover">72dp</dimen>
+
     <!-- The names over a list or an album, and the album's cover. -->
     <dimen name="part_title">22sp</dimen>
     <dimen name="part_byline">17sp</dimen>

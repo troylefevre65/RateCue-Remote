@@ -56,12 +56,15 @@ class LayoutTests {
     @Test
     fun whatOpensOverAnotherScreenHasAWayOutOnIt() {
         fun withOne(id: String) = views.filter { (_, view) -> view.getAttribute("android:id") == "@+id/$id" }
-        // Now Playing has a "back" too, and that one is for the track before.
-        val back = withOne("back").map { it.first } - "layout/now_playing_transport.xml"
+        // The transport has a "back" too, and that one is for the track before.
+        val back = withOne("back").map { it.first } - "layout/transport.xml"
         assertEquals(listOf("layout-land/album.xml", "layout-land/browse.xml", "layout/album.xml", "layout/browse.xml"), back.sorted())
         val leave = withOne("leave")
-        assertEquals(listOf("layout/pair.xml", "layout/settings.xml"), leave.map { it.first }.sorted())
-        val moving = leave.filter { (_, view) -> generateSequence(view.parentNode) { it.parentNode }.any { it.nodeName == "ScrollView" } }
+        assertEquals(listOf("layout/lyrics_leave.xml", "layout/pair.xml", "layout/settings.xml"), leave.map { it.first }.sorted())
+        // The page with a track's words has its way out from a file of its own.
+        val given = views.filter { (_, view) -> view.getAttribute("layout") == "@layout/lyrics_leave" }
+        assertEquals(listOf("layout-land/lyrics.xml", "layout/lyrics.xml"), given.map { it.first }.sorted())
+        val moving = (leave + given).filter { (_, view) -> generateSequence(view.parentNode) { it.parentNode }.any { it.nodeName == "ScrollView" } }
         assertEquals(emptyList(), moving.map { it.first })
     }
 }

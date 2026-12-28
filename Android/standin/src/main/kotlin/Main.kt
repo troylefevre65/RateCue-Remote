@@ -110,7 +110,15 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters|tellsofstations  answer as a helper built before
+  lyrics timed|plain|none|unsung  what the service on the web has for a track, once a remote has said
+                    that it may be asked: words with a time for every line, words without times, no
+                    words, or that nothing is sung in it. All the words are made up here, and nobody
+                    is asked for them. What was looked up is kept, until lyrics forgotten
+  lyrics down [N]   the service does not answer, and is left alone for N seconds, 10 unless told
+  lyrics nobody     this helper has nobody to ask
+  lyrics late N|prompt  the service takes N seconds to answer, 60 at most, or a third of one
+  lyrics forgotten  forget what was looked up, as a helper that was started anew
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters|tellsofstations|lyrics  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -128,8 +136,9 @@ Commands, one a line:
                     track to, as one that says that and not whether the device has the track's
                     format, as one that says that too and leaves a Music that did not play a track
                     as it is, as one that goes past that track and does not say how a track was
-                    mastered, as one that says that and not that a station plays, or as one with
-                    everything. The last nineteen say which commit they were built from
+                    mastered, as one that says that and not that a station plays, as one that says
+                    that and has no lyrics, or as one with everything. The last twenty say which
+                    commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -463,6 +472,21 @@ private class Console(
                     "small" -> println("The library has ${helper.largeLibrary(false)} tracks.")
                     "add" -> println("Added \"${helper.addToLibrary()}\".")
                     else -> return say("library takes large, small or add.")
+                }
+                "lyrics" -> when (argument) {
+                    "timed" -> helper.words = StandInHelper.Words.Timed
+                    "plain" -> helper.words = StandInHelper.Words.Plain
+                    "none" -> helper.words = StandInHelper.Words.None
+                    "unsung" -> helper.words = StandInHelper.Words.Unsung
+                    "nobody" -> helper.words = StandInHelper.Words.Nobody
+                    "down" -> {
+                        helper.leftAloneFor = words.getOrNull(2)?.let { it.toIntOrNull()?.takeIf { long -> long in 1..600 } ?: return say("lyrics down takes a number of seconds, 1 to 600.") } ?: 10
+                        helper.words = StandInHelper.Words.Down
+                    }
+                    "late" -> helper.wordsTake = words.getOrNull(2)?.toLongOrNull()?.takeIf { it in 1..60 }?.let { it * 1_000 } ?: return say("lyrics late needs a number of seconds, 60 at most.")
+                    "prompt" -> helper.wordsTake = StandInHelper.WORDS_TAKE
+                    "forgotten" -> helper.forgetWords()
+                    else -> return say("lyrics takes timed, plain, none, unsung, down, nobody, late, prompt or forgotten.")
                 }
                 "helper" -> helper.answerAs(
                     StandInHelper.Built.entries.firstOrNull { it.word == argument }

@@ -24,16 +24,6 @@ import kotlin.test.assertTrue
  * has been made to read it.
  */
 class FixtureTests {
-    /**
-     * The examples of `lyrics`. The app for Apple's devices has a page with the words of a track. This
-     * one has none, and never asks for them. They are named here so that any other example still fails
-     * until this app can read it.
-     */
-    private val lyricsAsked = setOf("lyrics", "lyricsWithNobodyToAsk")
-    private val lyricsAnswered = setOf("lyrics", "lyricsNoneKnown", "lyricsNothingSung", "lyricsWithoutTimes")
-    private val lyricsRefused = mapOf(
-        "refusedLyricsNotAllowed" to "lyricsNotAllowed", "refusedLyricsOfAnotherTrack" to Errors.WRONG_TRACK, "refusedLyricsUnavailable" to "lyricsUnavailable",
-    )
 
     private fun reference(vararg fields: Pair<String, Any>) = ItemReference(buildJsonObject {
         for ((key, value) in fields) if (value is Int) put(key, value) else put(key, value.toString())
@@ -99,12 +89,14 @@ class FixtureTests {
             "musicPairingOpen" to Request.MusicPairing(open = true).text(47),
             "musicPairingClose" to Request.MusicPairing(open = false).text(48),
             "openMusic" to Request.OpenMusic.text(49),
+            "lyrics" to Request.Lyrics("track-4102", listOf(LyricsWatch.LRCLIB)).text(53),
+            "lyricsWithNobodyToAsk" to Request.Lyrics("track-4102").text(54),
             "pairBySecret" to Request.Pair(Proof.Secret("0123456789abcdef0123456789abcdef"), "Living room remote").text(1),
             "pairByCode" to Request.Pair(Proof.Code("123456"), "Living room remote").text(1),
         )
         val kept = Fixtures.read("requests.json")
         // This one is for the helper: a field of a later version, which it must ignore.
-        assertEquals(written.keys + lyricsAsked + "withAFieldOfALaterVersion", kept.keys)
+        assertEquals(written.keys + "withAFieldOfALaterVersion", kept.keys)
         for ((name, text) in written) {
             val made = kotlinx.serialization.json.Json.parseToJsonElement(text)
             assertTrue(Fixtures.same(made, kept[name]), "requests.json: $name is not what the app writes: $text")
@@ -122,19 +114,19 @@ class FixtureTests {
             setOf(
                 "accepted", "addedToAPlaylistAndTheLibrary", "album", "albumOfTheCleanEdition", "artist", "artwork", "hello", "home",
                 "homeWithKeptStations", "homeWithKeptStationsAlone", "homeWithWhatIsNotPlayed",
-                "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum", "musicPairing", "musicPairingAdded",
+                "libraryAlbumsOfAnArtist", "libraryArtists", "libraryGenres", "librarySongsOfAnAlbum",
+                "lyrics", "lyricsNoneKnown", "lyricsNothingSung", "lyricsWithoutTimes", "musicPairing", "musicPairingAdded",
                 "paired", "playlist", "playlistWithTracksPassedOver", "playlists", "playlistsThatTakeATrack",
-                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable", "refusedMusicNotOpened", "refusedMusicNotPaired", "refusedNotAdded",
+                "refusedAddedToNoTrack", "refusedHomeNotAllowed", "refusedHomeUnavailable",
+                "refusedLyricsNotAllowed", "refusedLyricsOfAnotherTrack", "refusedLyricsUnavailable",
+                "refusedMusicNotOpened", "refusedMusicNotPaired", "refusedNotAdded",
                 "refusedPairing", "refusedSearchLimited", "refusedTrackHasNoFile", "refusedUnauthorized", "refusedUnsupportedProtocol",
                 "refusedUpNextUnavailable", "refusedUpdatesOff", "refusedUpdatesUnavailable", "refusedVolumeLocked",
                 "searchAlbums", "searchArtists", "searchLibrary", "searchLibraryAlbums", "searchLibraryArtists", "searchSongs",
                 "searchSongsBeforeTheOriginals", "searchSongsOfBothEditions", "state", "upNext", "upNextWithNothing", "updates", "updatesWithANewerHelperAndAnApp",
-            ) + lyricsAnswered + lyricsRefused.keys,
+            ),
             replies.keys,
         )
-        // An answer that this app does not know is one like any other: nothing in it is an error, and a refusal has its code.
-        for (name in lyricsAnswered) assertTrue(reply(name, replies).ok, name)
-        for ((name, code) in lyricsRefused) assertEquals(code, reply(name, replies).error?.code, name)
 
         val paired = reply("paired", replies)
         assertTrue(paired.ok)
@@ -588,6 +580,47 @@ class FixtureTests {
             Says.level(state),
         )
         assertEquals(emptyList(), state.notices)
+    }
+
+    /** The helper's answers to `lyrics`, and what the page makes of each. The lines in them are made up. */
+    @Test
+    fun theWordsOfATrackAreRead() {
+        val replies = Fixtures.read("replies.json")
+        val timed = assertNotNull(reply("lyrics", replies).lyrics)
+        assertEquals(
+            Lyrics(
+                listOf(Lyrics.Line(12.4, "This line is made up"), Lyrics.Line(17.0, ""), Lyrics.Line(26.5, "And so is this one")),
+                credit = "Lyrics from LRCLIB", from = LyricsWatch.LRCLIB,
+            ),
+            timed,
+        )
+        val sheet = assertNotNull(LyricsSheet.of(timed))
+        assertTrue(sheet.isTimed)
+        assertEquals("Lyrics from LRCLIB", sheet.credit)
+        // Nothing is sung before the first line, nor for the nine seconds before the second.
+        assertEquals(listOf("", "This line is made up", "", "And so is this one"), sheet.rows.map { it.text })
+
+        val plain = assertNotNull(reply("lyricsWithoutTimes", replies).lyrics)
+        assertEquals(listOf(Lyrics.Line(null, "This line is made up"), Lyrics.Line(null, ""), Lyrics.Line(null, "And so is this one")), plain.lines)
+        assertEquals(false, LyricsSheet.of(plain)?.isTimed)
+
+        val none = assertNotNull(reply("lyricsNoneKnown", replies).lyrics)
+        assertEquals(Lyrics(emptyList(), from = LyricsWatch.LRCLIB), none)
+        assertNull(LyricsSheet.of(none))
+        assertEquals(
+            Lyrics(emptyList(), credit = "Lyrics from LRCLIB", from = LyricsWatch.LRCLIB, nothingSung = true),
+            reply("lyricsNothingSung", replies).lyrics,
+        )
+
+        val notAllowed = assertNotNull(reply("refusedLyricsNotAllowed", replies).error)
+        assertEquals(Errors.LYRICS_NOT_ALLOWED, notAllowed.code)
+        assertNull(notAllowed.retryAfter)
+        assertFalse(notAllowed.unknownRequest)
+        assertEquals(
+            RemoteError(Errors.LYRICS_UNAVAILABLE, "The lyrics could not be looked up just now.", 60),
+            reply("refusedLyricsUnavailable", replies).error,
+        )
+        assertEquals(Errors.WRONG_TRACK, reply("refusedLyricsOfAnotherTrack", replies).error?.code)
     }
 
     private fun event(name: String, events: Map<String, JsonObject>): Incoming = Messages.read(events.getValue(name).toString())

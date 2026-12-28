@@ -48,7 +48,7 @@
                     android:layout_weight="1"
                     tools:ignore="NestedWeights" />
 
-                <include layout="@layout/now_playing_scrubber" />
+                <include layout="@layout/position_bar" />
             </LinearLayout>
 
             <LinearLayout

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The words of the track that plays, on a screen on its side: at one side what plays, as Now
+  Playing has it, and at the other the words, which have most of the window. The arrow at the top
+  leads back. A tablet that is set to swipes shows no Back of its own.
+
+  Where the picture, the names, the format and the notices need more than the height there is, they
+  move under the finger, and the position and the transport stay where they are. That part is as
+  much wider at both sides as the picture's shadow and the scroll bar need.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:clipChildren="false"
+    android:fitsSystemWindows="true"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="@dimen/lyrics_beside"
+        android:layout_height="match_parent"
+        android:layout_marginStart="24dp"
+        android:layout_marginBottom="8dp"
+        android:clipChildren="false"
+        android:orientation="vertical">
+
+        <!-- The arrow reaches into the margin, and its mark is where the picture begins. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-14dp"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal">
+
+            <include layout="@layout/lyrics_leave" />
+
+            <include layout="@layout/lyrics_link" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginStart="-12dp"
+            android:layout_marginEnd="-12dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fadeScrollbars="false"
+            android:fadingEdgeLength="20dp"
+            android:fillViewport="true"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:requiresFadingEdge="vertical"
+            android:scrollbarStyle="outsideOverlay">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    tools:ignore="NestedWeights">
+
+                    <include
+                        layout="@layout/lyrics_picture"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="end"
+                    android:gravity="center_horizontal"
+                    android:maxLines="2"
+                    android:textColor="?attr/remoteText"
+                    android:textSize="@dimen/track_title"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/byline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center_horizontal"
+                    android:maxLines="2"
+                    android:textColor="?attr/remoteAccent"
+                    android:textSize="@dimen/track_byline" />
+
+                <include
+                    layout="@layout/now_playing_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="2dp" />
+
+                <include layout="@layout/now_playing_call_out" />
+
+                <include layout="@layout/now_playing_format_details" />
+
+                <LinearLayout
+                    android:id="@+id/notices"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+
+        <include layout="@layout/position_bar" />
+
+        <include layout="@layout/transport" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="16dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <include layout="@layout/lyrics_words" />
+    </LinearLayout>
+</LinearLayout>

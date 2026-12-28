@@ -11,7 +11,7 @@ import org.ratecue.remote.core.LouderNext
  * What a screen asks in a window over itself: how to play a song, whether it is to be put next
  * though that makes the music louder, which playlist to add a track to, whether Music's volume is
  * to go to 100%, whether the helper is to be forgotten, what is to be seen of a device that does
- * not have the track's format.
+ * not have the track's format, whether a service on the web may be asked for the words of what plays.
  *
  * One is open at a time. It is put away when its screen goes from sight, since what is chosen then
  * would be chosen unseen. When the device is turned Android makes the screen again, and the new one
@@ -44,6 +44,9 @@ class Question(private val activity: Activity) {
 
         /** What is to be seen of a device that does not have the track's format, where RateCue says this of it. */
         class Way(val device: DeviceMatch) : Of()
+
+        /** Whether the helper may ask a service on the web for the words of what plays. */
+        data object Lyrics : Of()
     }
 
     private var dialog: AlertDialog? = null

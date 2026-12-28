@@ -231,6 +231,65 @@ class StandInHelper(
     @Volatile
     var tellsOfStations = true
 
+    /** False to answer as a helper up to 0.3.18, which has no lyrics. */
+    @Volatile
+    var knowsLyrics = true
+
+    /** What the made-up service has for a track that it is asked about. */
+    enum class Words {
+        /** Lines with a time each. */
+        Timed,
+
+        /** Lines without times. */
+        Plain,
+
+        /** It has no words for the track. */
+        None,
+
+        /** It says that nothing is sung in the track. */
+        Unsung,
+
+        /** It does not answer, and the helper leaves it alone for [leftAloneFor] seconds. */
+        Down,
+
+        /** There is no such service: a helper that has nobody to ask. */
+        Nobody,
+    }
+
+    @Volatile
+    var words = Words.Timed
+
+    /** How long the service is left alone after it did not answer, in seconds. */
+    @Volatile
+    var leftAloneFor = 10
+
+    /** How long the service takes to answer, in milliseconds. */
+    @Volatile
+    var wordsTake = WORDS_TAKE
+
+    /**
+     * What the service said of the tracks it was asked about, by title, artist, album and length.
+     * Every remote is given it, whether it says that the service may be asked or not.
+     */
+    private val sung = LinkedHashMap<List<Any?>, JsonObject>()
+
+    /** The requests that wait for the service, by the same four. The first of them had it asked, for all of them. */
+    private val waitForWords = HashMap<List<Any?>, MutableList<Pair<Client, Int>>>()
+
+    /** Until when the service is left alone, in the time of [tick]. */
+    private var wordsLeftAloneUntil = 0L
+
+    /** How often the service was asked. */
+    @Volatile
+    var lookups = 0
+        private set
+
+    /** Forgets what the service said, as a helper that was started anew. */
+    fun forgetWords() = ask {
+        sung.clear()
+        wordsLeftAloneUntil = 0L
+    }
+
     /**
      * False to answer as a helper up to 0.3.16, which says nothing of a Music that came to a track
      * and does not play it, and sends it a play as to any other. A later one says so in its state,
@@ -465,8 +524,11 @@ class StandInHelper(
         /** Passes on how the track was mastered, as RateCue reads it in Music's log. None was released with it when this was written. */
         Masters("masters"),
 
-        /** Says that a station plays, where a remote had it begin one. None was released with it either. */
+        /** 0.3.18, of the evening of Dec 27, 2026: says that a station plays, where a remote had it begin one. */
         TellsOfStations("tellsofstations"),
+
+        /** Has the words of the track that plays. None was released with it when this was written. */
+        Lyrics("lyrics"),
     }
 
     /** Answers from now on as that helper did. */
@@ -495,6 +557,7 @@ class StandInHelper(
         goesPast = built >= Built.GoesPast
         passesTheMasterOn = built >= Built.Masters
         tellsOfStations = built >= Built.TellsOfStations
+        knowsLyrics = built >= Built.Lyrics
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -502,6 +565,8 @@ class StandInHelper(
             foundByWords.clear()
             namedByNumber.clear()
             foundByNumber.clear()
+            sung.clear()
+            wordsLeftAloneUntil = 0L
         }
     }
 
@@ -1383,6 +1448,25 @@ class StandInHelper(
                         )
                     }
                 }
+            }
+            "lyrics" -> {
+                if (!knowsLyrics) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                val ref = (fields["ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith(TRACK) }
+                if (ref == null) {
+                    fail(client, id, "badRequest", "lyrics needs ref, the playing track's name from the state.")
+                    return
+                }
+                // The listener's word on who may be told of the track. What cannot be read as such is not guessed at.
+                val named = (fields["ask"] ?: JsonArray(emptyList())) as? JsonArray
+                val may = named?.mapNotNull { one -> (one as? JsonPrimitive)?.takeIf { it.isString }?.content }
+                if (may == null || may.size != named.size) {
+                    fail(client, id, "badRequest", "lyrics takes ask, a list of the services that may be asked.")
+                    return
+                }
+                lyrics(client, id, ref, LRCLIB in may)
             }
             "addToPlaylist" -> {
                 if (!knowsAdding) {
@@ -2593,6 +2677,85 @@ class StandInHelper(
     }
 
     /** Sends the state to every handset when a listener would see a difference. */
+    /**
+     * Answers with the words of the track that Music is on. Music is asked for nothing, so they come
+     * while it stands still, and while a play sequence is under way. What was looked up before goes
+     * to every remote, and the service is asked for one alone whose listener said that it may be.
+     */
+    private fun lyrics(client: Client, id: Int, ref: String, may: Boolean) {
+        if (words == Words.Nobody) {
+            fail(client, id, "lyricsUnavailable", "This helper has no way to look lyrics up.")
+            return
+        }
+        fun hasGoneBy(): Boolean {
+            world.settle()
+            return world.artworkRef() != ref
+        }
+        val song = if (hasGoneBy()) null else world.song
+        if (song == null) {
+            fail(client, id, "wrongTrack", "Music has gone on to another track.")
+            return
+        }
+        val key = listOf(song.title, song.artist, song.album, song.duration)
+        val had = sung[key]
+        when {
+            had != null -> reply(client, id) { put("lyrics", had) }
+            !may -> fail(
+                client, id, "lyricsNotAllowed",
+                "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.",
+            )
+            tick() < wordsLeftAloneUntil -> notNow(client, id)
+            key in waitForWords -> waitForWords.getValue(key).add(client to id)
+            else -> {
+                waitForWords[key] = arrayListOf(client to id)
+                lookups += 1
+                val has = words
+                later(wordsTake) {
+                    val waited = waitForWords.remove(key).orEmpty()
+                    when {
+                        has == Words.Down -> {
+                            wordsLeftAloneUntil = tick() + leftAloneFor * 1_000L
+                            log("The words of a track could not be had. Whoever has them is left alone for $leftAloneFor seconds.")
+                            for ((who, asked) in waited) notNow(who, asked)
+                        }
+                        hasGoneBy() -> for ((who, asked) in waited) fail(who, asked, "wrongTrack", "Music has gone on to another track.")
+                        else -> {
+                            val found = written(has, song.duration)
+                            sung[key] = found
+                            log("The words of a track were looked up, for a remote that said they may be. Lines: ${(found["lines"] as JsonArray).size}.")
+                            for ((who, asked) in waited) reply(who, asked) { put("lyrics", found) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** That the service is left alone, and for how many seconds more. */
+    private fun notNow(client: Client, id: Int) = fail(client, id, "lyricsUnavailable", "The lyrics could not be looked up just now.") {
+        put("retryAfter", ((wordsLeftAloneUntil - tick() + 999) / 1_000).coerceAtLeast(1))
+    }
+
+    /** The words as the reply to `lyrics` has them. Where none are known nobody is named beside them. */
+    private fun written(has: Words, duration: Double): JsonObject = buildJsonObject {
+        val lines = when (has) {
+            Words.Timed -> MadeUpWords.timed(duration)
+            Words.Plain -> MadeUpWords.plain()
+            else -> emptyList()
+        }
+        put("from", LRCLIB)
+        if (lines.isNotEmpty() || has == Words.Unsung) put("credit", CREDIT)
+        put("lines", buildJsonArray {
+            for (line in lines) {
+                add(buildJsonObject {
+                    line.at?.let { put("at", it) }
+                    put("text", line.text)
+                })
+            }
+        })
+        if (has == Words.Unsung) put("instrumental", true)
+    }
+
     private fun announce() {
         val state = state()
         if (looksTheSame(state, lastSaid)) return
@@ -2676,6 +2839,15 @@ class StandInHelper(
     private fun tick(): Long = System.nanoTime() / 1_000_000
 
     companion object {
+        /** The one service that a remote may say yes to. The stand-in asks nobody: the words are made up, in [MadeUpWords]. */
+        const val LRCLIB = "lrclib"
+
+        /** What stands beside the words: that they are made up. */
+        const val CREDIT = "Made-up lyrics, from the stand-in"
+
+        /** How long the made-up service takes to answer, in milliseconds. */
+        const val WORDS_TAKE = 300L
+
         /** The helper's words for a track Music has no file for, to a `play` and to a `playNext` alike. */
         const val NO_FILE_FOR_IT = "Music has no file for that track, and does not play it. Nothing was sent to Music."
 

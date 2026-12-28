@@ -177,6 +177,8 @@ class Session(
             is Request.AddToPlaylist -> ADD_WITHIN
             // A cover may have to be looked for first, behind others.
             is Request.Artwork -> ARTWORK_WITHIN
+            // The helper may put four questions to the service that has the words, one after the other.
+            is Request.Lyrics -> LYRICS_WITHIN
             else -> ANSWER_WITHIN
         }
         val timeout = timer.after(within) { waiting.remove(id)?.done?.invoke(Outcome.Lost(connected = true)) }
@@ -357,6 +359,12 @@ class Session(
          * after the other: for those of this handset, three at a time, and for those of another.
          */
         const val ARTWORK_WITHIN = 30_000L
+
+        /**
+         * The same for `lyrics`. The helper puts no further question to the service that has them
+         * once a track has taken twenty seconds, and the last one may take nine.
+         */
+        const val LYRICS_WITHIN = 30_000L
 
         /**
          * How long to wait before each new try, in milliseconds. The last is repeated, so that a

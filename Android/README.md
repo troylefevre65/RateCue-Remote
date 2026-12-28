@@ -18,6 +18,7 @@ As of Dec 28, 2026, App 0.3.2 is released. It is on the owner's phone, which has
 - **It finds the helper again by itself** for as long: after half a second, then after longer waits up to five seconds, and at once when the network is back. Since the evening of Dec 25, 2026 it also asks the network anew after every eighth try in a row that reached nobody. Bonjour tells of a helper once, with the address it had then, so a Mac that was given another address was looked for at the old one until the app was put away and opened again. A tablet on its stand is not put away. `Whereabouts`, in `core`, has the rule, and the apps for Apple's devices have it too. What comes while a try is under way, be it an address or the network, is tried as soon as that try has failed, and not after the wait.
 - **It leaves an older Android's own search alone,** since App 0.2.5, of Dec 26, 2026. Before Android 14 the system looks for a service in the program that also keeps the device's network, `netd`. A search that ends while an answer to it is being read can bring that program down, and [that happened to the owner's phone](TRIALS.md#dec-26-2026) with App 0.2.4: it had Wi-Fi by its own word, and nothing got out of it until it was started again. So below Android 14 the app asks the home network itself. It sends one plain question to everybody there, as [RFC 6762](https://datatracker.ietf.org/doc/html/rfc6762#section-6.7) has it for one who does not speak all of Bonjour, and each Mac answers the one who asked. It asks at once, after one second, after two more, and then every five, and a helper that leaves three questions in a row without an answer is gone from the list. It asks nothing while it is connected and no screen lists the helpers. `Bonjour` and `Asking`, in `core`, have the question and when it is asked, and `Asker`, in `link`, sends it. **From Android 14 on the search is Android's,** which has a program of its own for it there, and each helper that was found is followed, so that a new address comes by itself (`NsdFinder`, `Follower`).
 - **It says so when the device's own network is the reason** that the helper is not reached, since the same release: "this device is not on Wi-Fi", or, once nothing has got out of it for five seconds though Android says that it has Wi-Fi, "this device's Wi-Fi lets nothing out. Turn Wi-Fi off and on again." (`WayOut`). Until then both read as if the Mac were away.
+- **It asks before a service on the web is told what plays.** The app itself asks nobody but the helper. The helper has the words of a song from LRCLIB, and asks there only for a remote whose listener has said yes. [The page with the lyrics](#lyrics-on-a-tablet) has the question.
 - **No analytics, no Google services, no account.** Its permissions are the network and, for the QR code alone, the camera.
 
 ## How it looks
@@ -237,6 +238,21 @@ A tablet has room for the library and Now Playing together, and shows both. That
 
 `Arrangement`, in `core`, says how a window is shared, by its size alone. In the app a `Pane` is a screen apart from its window. A phone has one of them to a window, and `TabletPane` has two in one.
 
+### Lyrics, on a tablet
+
+The owner asked for it on Dec 28, 2026, and it is in the app's source since that day. No released app has it yet. [The app for the Apple TV](../Apple/README.md#one-app-for-the-three) has such a page since the same day, with the same rules and the same sentences. **Lyrics**, under the names on Now Playing, opens it. A phone has no such button: [lyrics on a phone wait until after the first beta](../BETA.md#what-waits-until-after-the-beta).
+
+- **What plays stands beside the words:** at the left with the tablet on its side, and above them with the tablet upright. It is what Now Playing has: the picture, the names, the format with its marks, the notices, the position and the controls. A tap on the picture does nothing here. An arrow at the top left leads back, and so does Back.
+- **The words go by with the music.** The line that is sung is bright, and the others are dim. A stretch of five seconds or more with no singing has a note in its place. A tap on a line has Music go on from there.
+- **A finger moves them, and they go back by themselves.** Left alone for five seconds they are with the music again. Words that come without times stand still, and stay where they were put.
+- **The screen stays on while the page is open and Music plays,** with Presentation Mode or without, since whoever reads along touches nothing. What plays is not shown alone over it. The page moves about by a little instead, as that does.
+- **The words come from the helper,** [for the track that plays](../PROTOCOL.md#the-words-of-a-track), and the helper has them from LRCLIB, a free service on the web. LRCLIB is told the title, artist, album and length of each track it is asked for, one of the listener's own library too. The app asks while the page is open and at no other time, and keeps what came for the last twenty tracks.
+- **So the page asks its listener first, once on each device:** "Get lyrics from LRCLIB?". **Not now** and Back lead to Now Playing, and nothing is sent. After **Get lyrics** the words come. On a tablet Settings has a switch that takes the answer back, or gives it. Lyrics that the helper has looked up already it gives either way.
+- **Where there are no words the page says why:** that none are known for the track, that nothing is sung in it, or what kept the helper from asking. Where the asking itself failed, it is made again by itself, a few times.
+- **The helper has the words since its 0.3.19,** which was released on Dec 28, 2026. Of an older one the page says "The helper on the Mac is older than this, and has no lyrics. A newer one does."
+
+`LyricsSheet`, `LyricsWatch` and `LyricsPlace`, in `core`, have the rules.
+
 ### The track's picture
 
 **It is asked for as large as it is drawn,** since the afternoon of Dec 25, 2026: the longer side of its place on the screen, rounded up to a hundred, and 1200 pixels at most. Until then the app asked for 600. The helper in `main` gives 1200 since that afternoon. One released before gives 600 and no error, and the app draws what comes.
@@ -300,6 +316,7 @@ The app was gone through with TalkBack, Android's own screen reader, on Dec 26, 
 - **Where what was tapped goes, the reader is given what came in its place.** Each step of a pairing says its name: "Point the camera at the QR code on the Mac.", "Compare the check number", or why a code was refused. For Up Next's passcode the reader is put at the words over the digits, the digits come next and are read one by one, and once they are typed at the Mac the reader is told of the list. Until that day Android gave the focus to the first thing on the screen, the reader went there with it, and the digits were never heard. As **Open Music** goes, with Music open, the reader is given the words that say how Music stands. As the notice of a DAC that differs goes, put away or by itself, a reader that was on it is given the format, which has RateCue's words from then on.
 - **What is typed for a pairing is told as digits,** since App 0.3.1, so that a speech engine can say them one by one and not as one number of twelve figures. The gaps between the groups of three are drawn, and a reader is given none of them.
 - **A question is read whole as it opens,** its title and its words. The two ways on come after it, first the one that changes nothing. So the question before a song is put next says how much louder the music gets, and to turn the amplifier down, before it names a button. It was heard on an emulated small tablet on the evening of Dec 27, 2026.
+- **The words of a song stand still while the reader is at one of them.** They would go on with the music, and a reader whose line has gone from sight goes to another and reads it out over the song. Once it has left them they go with the music again. A line says "Double-tap to play from here", and a stretch with no singing is "No singing". That the lyrics are asked for, and that a track has none, is read out by itself. It was heard on an emulated small tablet, held upright, on Dec 28, 2026.
 - **A line of a list is one thing,** with all that stands on it. While a screen reader is on, Android has a list select one of its lines. That one was read as "selected" and more than once, and `Rows`, the app's own list, keeps it from the reader.
 
 ## Where things are
@@ -308,12 +325,13 @@ The app was gone through with TalkBack, Android's own screen reader, on Dec 26, 
 Android/
   core/      Kotlin with no Android in it: the protocol's messages, the state, the session and its
              reconnecting, pairing, the rules for a search, a choice, a list that comes in pages, Home,
-             the start page, Up Next and its passcode, the track's picture, the covers of a list and of
-             what was chosen, and the words the app says. Tested on this computer.
+             the start page, Up Next and its passcode, the words of a song, the track's picture, the
+             covers of a list and of what was chosen, and the words the app says. Tested on this
+             computer.
   link/      The connection: a WebSocket over TLS that accepts the paired helper's certificate only.
   standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
-  app/       The app: six screens on the platform's own views, and a tablet's window that has the library
-             and Now Playing in one.
+  app/       The app: seven screens on the platform's own views, and a tablet's window that has the
+             library and Now Playing in one.
   checks/    Two scripts that try the app on a device with nobody at it. Not part of the app.
   pictures/  The pictures of the app, the made-up music on them, and the script that takes them.
 ```
@@ -538,7 +556,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has much of what Apps 0.2.3 to 0.3.2 add, [the first screen](#before-the-first-pairing), [the choice of how a DAC that differs is shown](#how-a-dac-that-differs-is-shown), the twelve digits, [the words for a track that Music does not play](#when-music-does-not-play-a-track) and [the question before the music gets louder](#the-library) among it. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-627 tests pass: 499 of the rules in `core`, 116 of the connection, 106 of them over a real encrypted one, and 12 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+675 tests pass: 544 of the rules in `core`, 119 of the connection, 109 of them over a real encrypted one, and 12 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
@@ -553,6 +571,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - **The passcode for Up Next,** from the app's screen to a real Music.
 - **Presentation Mode for more than the 82 minutes** it had on the owner's phone on the evening of Dec 27, 2026, and what hours of it do to a screen. Nor was it seen on a tablet that is not emulated.
 - **The question before a song is put next, on a device that is not emulated.** App 0.3.2 is the first released Android app that has it. The apps for Apple's devices ask by the same rule, and its number was right for a real station: a song was put next from one of them at 21:01 on Dec 27, 2026, behind a track at 71%, for which the rule says "about 3 dB", and by the real Music's log the track came out 3.0 dB louder. With the code of those apps and the real Music's level the Hi-Fi Mac's session saw at 22:43 that nothing is sent after **Cancel**, and the song once after **Put it next**. This app has done the same against the stand-in alone. How a paused track goes on after a song is put next is still to be heard, by any of the apps, and waits until the owner has said that the amplifier is turned down.
+- **[The lyrics](#lyrics-on-a-tablet) of a real helper.** Helper 0.3.19 is the first released one that has them, and no released Android app has the page yet. So nobody has seen on Android whether a line lights up as it is heard. Nor was the page seen on a tablet that is not emulated.
 - **What a tap on the format says of a real track's master:** how loud it is, and how far its peaks stand above that. The line that calls out the loud ones and the dynamic ones was seen on the owner's phone, as above.
 - **A pairing by typed digits with the real helper, to its end.** Helper 0.3.17 is the first that shows twelve of them, and is on the Hi-Fi Mac since 15:58 on Dec 27, 2026. By the older way the helper took a code that was typed on the owner's tablet on Dec 26, 2026, and the check number was not confirmed after it, [as above](#with-the-real-helper).
 - **A track that Music does not play, as a real helper tells of it.** Helper 0.3.17, of that afternoon, is the first that does, and the app has not met such a track there. What a skip does to a real Music that stands there has not been seen by anybody.

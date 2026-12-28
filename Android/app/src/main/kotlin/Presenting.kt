@@ -50,11 +50,14 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     /** True where somebody may be reading: see [Pane.reads]. */
     protected abstract val reads: Boolean
 
+    /** False for a screen that is itself for nobody to touch, and that what plays may not be shown over. */
+    protected open val mayBeCovered: Boolean get() = true
+
     /** Shows what there is now. */
     protected abstract fun update()
 
     // Whoever has the screen read out, or goes through it with a switch, needs the controls, and touches nothing that the app is told of.
-    final override val isFree: Boolean get() = hasWindowFocus() && !touching && !isReadOut && !isSwitched
+    final override val isFree: Boolean get() = mayBeCovered && hasWindowFocus() && !touching && !isReadOut && !isSwitched
 
     final override fun changed() {
         val watch = controller.presentation

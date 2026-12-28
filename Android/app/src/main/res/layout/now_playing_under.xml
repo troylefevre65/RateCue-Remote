@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- What stands under the track's names in a tablet's window: what comes after the track, where the
+     library is beside Now Playing, and the way to the track's words. They are in a row, or one
+     under the other where the names have a narrow place. On a phone neither is here. The
+     backgrounds are seen only under a finger, so they cover nothing that was drawn before them. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center_horizontal"
+    android:baselineAligned="false"
+    android:gravity="center"
+    android:orientation="@integer/under_names"
+    tools:ignore="Orientation">
+
+    <include
+        layout="@layout/now_playing_up_next_under"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_weight="@integer/under_names_gives"
+        tools:ignore="InefficientWeight" />
+
+    <TextView
+        android:id="@+id/lyrics"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:drawableStart="@drawable/ic_lyrics"
+        android:drawablePadding="6dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:singleLine="true"
+        android:text="@string/lyrics"
+        android:textColor="?attr/remoteAccent"
+        android:textSize="@dimen/up_next_title"
+        android:visibility="gone"
+        tools:ignore="Overdraw" />
+</LinearLayout>

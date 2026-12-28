@@ -14,7 +14,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 
 | What | Where it stands | Whose |
 | --- | --- | --- |
-| Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | [Pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162), tried on emulated devices | The PC |
+| Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | In `main` with [pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162). Tried on emulated devices, against a stand-in whose words are made up | The PC |
 | The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | Built, and tried on an iPad in a simulator with a made-up Music. It is a screen, on rules that are in `main` | The development Mac |
 | RateCue 0.11.5, with what is in its `main` by then. It brings mends and clearer words, and no feature. RateCue is locked with it | Being prepared, after [134](https://github.com/troylefevre65/RateCue/pull/134) | The Hi-Fi Mac |
 

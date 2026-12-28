@@ -81,7 +81,16 @@ class TabletPane(
         }
         val now = views(R.layout.now_playing, playingSide, arrangement.playing)
         // Side by side, the ground takes the picture's color behind the library too.
-        playing = NowPlayingPane(activity, now, this, beside, behind = if (beside) root else now, saved = saved?.getBundle(PLAYING), stepsChanged = stepsChanged)
+        playing = NowPlayingPane(
+            activity,
+            now,
+            this,
+            beside,
+            behind = if (beside) root else now,
+            offersLyrics = true,
+            saved = saved?.getBundle(PLAYING),
+            stepsChanged = stepsChanged,
+        )
         place(playing, playingSide)
         root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
 
@@ -259,6 +268,8 @@ class TabletPane(
         kept.remove(trail.first())
         cut(1)
     }
+
+    override fun toLyrics() = activity.openLyrics()
 
     override fun back() {
         if (trail.size > 1) cut(trail.size - 1) else toNowPlaying()

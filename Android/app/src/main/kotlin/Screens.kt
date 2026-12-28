@@ -18,7 +18,8 @@ import org.ratecue.remote.core.Arrangement
  *
  * On a tablet the first screen has the whole of the app's window, and the others are not opened. A
  * phone that folds becomes a tablet when it is opened out, with such a screen in front. That screen
- * then gives way to the first, which finds what was open and shows it on the library's side.
+ * then gives way to the first, which finds what was open and shows it on the library's side. A
+ * screen that is a `wholeWindow` on a tablet too, as the one with the words is, stays in front.
  */
 abstract class PaneActivity : PresentingActivity(), Moves {
     private var light = false
@@ -36,6 +37,9 @@ abstract class PaneActivity : PresentingActivity(), Moves {
     /** True for the screen the app starts on, and for no other. */
     protected open val first: Boolean get() = false
 
+    /** True for a screen that has the whole window on a tablet too, and opens over the first there. */
+    protected open val wholeWindow: Boolean get() = false
+
     /** True when what the screen showed is to be put away with it. It is not where a tablet's window has taken it over. */
     protected open val closes: Boolean get() = !controller.sided
 
@@ -43,7 +47,7 @@ abstract class PaneActivity : PresentingActivity(), Moves {
         dress()
         light = controller.options.light
         super.onCreate(savedInstanceState)
-        if (!first && onTablet) {
+        if (!first && !wholeWindow && onTablet) {
             giveWay()
             return
         }
@@ -154,7 +158,15 @@ abstract class PaneActivity : PresentingActivity(), Moves {
         }
     }
 
+    override fun toLyrics() = openLyrics()
+
     override fun back() = finish()
+}
+
+/** Opens the words of the track that plays, over what is there. A second tap opens them no second time. */
+internal fun Activity.openLyrics() {
+    startActivity(Intent(this, LyricsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    slide(toTheRight = true)
 }
 
 /**
@@ -260,6 +272,22 @@ class AlbumActivity : PaneActivity() {
     override fun pane(saved: Bundle?): Pane = AlbumPane(this, views(R.layout.album), this)
 
     /** The results an album was opened from are to its left. */
+    override fun finish() {
+        super.finish()
+        slide(toTheRight = false)
+    }
+}
+
+/** The words of the track that plays, over the whole window. */
+class LyricsActivity : PaneActivity() {
+    override fun pane(saved: Bundle?): Pane = LyricsPane(this, views(R.layout.lyrics), this, saved)
+
+    override val wholeWindow: Boolean get() = true
+
+    // Whoever reads along touches nothing. What plays, shown alone, would take the words from them.
+    override val mayBeCovered: Boolean get() = false
+
+    /** Now Playing is to its left. */
     override fun finish() {
         super.finish()
         slide(toTheRight = false)

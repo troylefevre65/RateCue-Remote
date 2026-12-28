@@ -17,20 +17,16 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWatch
 import org.ratecue.remote.core.Entry
-import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Player
 import org.ratecue.remote.core.RemoteState
 import org.ratecue.remote.core.Says
-import org.ratecue.remote.core.Timer
 import org.ratecue.remote.core.TransportAction
-import kotlin.math.roundToInt
 
 /**
  * Now Playing: what Music plays, the transport controls, and the format as RateCue reports it.
@@ -72,7 +68,8 @@ import kotlin.math.roundToInt
  * With `beside` it stands beside the library in a tablet's window, which has a line over the two
  * with the state of the connection and the way to Settings. What is becoming of a choice is then
  * said beside it, where the choice was made. `behind` is the view whose ground takes the
- * picture's color: the pane's own, or the whole of that window.
+ * picture's color: the pane's own, or the whole of that window. With `offersLyrics` the way to the
+ * track's words is under its names, as it is on a tablet: they have the whole window there.
  */
 class NowPlayingPane(
     activity: Activity,
@@ -80,6 +77,7 @@ class NowPlayingPane(
     moves: Moves,
     private val beside: Boolean = false,
     private val behind: View = root,
+    private val offersLyrics: Boolean = false,
     saved: Bundle? = null,
     private val stepsChanged: () -> Unit,
 ) : Pane(activity, root) {
@@ -95,14 +93,11 @@ class NowPlayingPane(
     private val opener = MusicOpener(findViewById(R.id.open_music), then = nothing, controller)
     private val title: TextView = findViewById(R.id.title)
     private val byline: TextView = findViewById(R.id.byline)
-    private val position: SeekBar = findViewById(R.id.position)
-    private val elapsed: TextView = findViewById(R.id.elapsed)
-    private val length: TextView = findViewById(R.id.length)
-    private val back: ImageButton = findViewById(R.id.back)
-    private val play: ImageButton = findViewById(R.id.play)
-    private val next: ImageButton = findViewById(R.id.next)
+    private val lyrics: View = findViewById(R.id.lyrics)
+    private val scrubber = Scrubber(root, controller)
     private val shuffleMark: ImageButton = findViewById(R.id.shuffle)
     private val repeatMark: ImageButton = findViewById(R.id.repeat)
+    private val controls = Transport(root, controller)
     private val transport: View = findViewById(R.id.transport)
     private val accessories: View = findViewById(R.id.accessories)
     private val star: ImageButton = findViewById(R.id.star)
@@ -119,20 +114,9 @@ class NowPlayingPane(
     private val standstillWords: FormatLine = standstill.findViewById(R.id.notice_text)
     private val notices: LinearLayout = findViewById(R.id.notices)
 
-    private var dragging = false
-
-    /** While the position is being moved by steps: what asks for it when no further one comes. */
-    private var stepping: Timer.Pending? = null
-
-    /** What a screen reader is told of the position: the time, and only the moves the listener makes. */
-    private val timed = TimeBar(words = ::positionInWords, moving = { dragging || stepping != null })
-
     /** True when the helper's state was on show before this one. What the track is called now, where it differs, has then just changed. */
     private var knew = false
 
-    /** The track the position was taken hold of in, by the name of its picture. */
-    private var movedIn: String? = null
-    private var ticking: Timer.Pending? = null
     private var shownNotices: List<String>? = null
 
     /** What the line about a Music that did not play a track was last given, while it is there. */
@@ -183,6 +167,7 @@ class NowPlayingPane(
         findViewById<View>(R.id.settings).setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
         // The library is to the left of Now Playing: the way to it is a way back.
         library.setOnClickListener { moves.toLibrary() }
+        lyrics.setOnClickListener { moves.toLyrics() }
         // What is said of a choice that has ended is put away with a tap.
         choice.setOnClickListener { controller.putAway() }
 
@@ -200,8 +185,6 @@ class NowPlayingPane(
         deviceCard.onAway = controller::putDeviceAway
         deviceCard.onOut = { if (sight.back(deviceCard, slowly = true)) Sight.BACK_IN else 0L }
         deviceCard.onClosing = { (playing as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, ChangeBounds()) } }
-        back.setOnClickListener { controller.transport(TransportAction.Back) }
-        next.setOnClickListener { controller.transport(TransportAction.Next) }
         // Music's shuffle and its repeat are asked for as what they are not now. A mark for a
         // setting the helper has not said is not shown, and so is not tapped.
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
@@ -227,56 +210,6 @@ class NowPlayingPane(
         add.setOnClickListener { offerPlaylists() }
         // The star is asked for as what it is not now. One the helper has not said is not shown, and so is not tapped.
         star.setOnClickListener { controller.state?.track?.favorite?.let { controller.favorite(!it) } }
-        play.setOnClickListener {
-            // Play or pause is said outright, by what the screen shows. A toggle sent twice, or
-            // sent on an old state, would undo itself.
-            val isPlaying = controller.state?.music?.player == Player.Playing
-            controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
-        }
-        position.max = POSITION_STEPS
-        position.accessibilityDelegate = timed
-        position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                val duration = controller.state?.track?.duration ?: return
-                times(duration * progress / POSITION_STEPS, duration)
-                if (!dragging) stepped()
-            }
-
-            override fun onStartTrackingTouch(bar: SeekBar) {
-                stepping?.cancel()
-                stepping = null
-                dragging = true
-                movedIn = controller.state?.track?.artwork
-            }
-
-            override fun onStopTrackingTouch(bar: SeekBar) {
-                dragging = false
-                letGo()
-            }
-        })
-    }
-
-    /**
-     * A key or a screen reader moved the position by a step, a twentieth of the track, with no
-     * finger to let it go. It is asked for once no further step has come for a moment, so that a
-     * key held down asks once.
-     */
-    private fun stepped() {
-        if (stepping == null) movedIn = controller.state?.track?.artwork
-        stepping?.cancel()
-        stepping = controller.timer.after(STEPPED) {
-            stepping = null
-            letGo()
-        }
-    }
-
-    /** Asks for the position where the bar was left, unless Music has gone on to another track since it was taken hold of. */
-    private fun letGo() {
-        val track = controller.state?.track
-        val duration = track?.duration
-        if (duration != null && track.artwork == movedIn) controller.seek(duration * position.progress / POSITION_STEPS)
-        tick()
     }
 
     override fun save(state: Bundle) {
@@ -322,8 +255,7 @@ class NowPlayingPane(
         hiddenAt = controller.timer.tick()
         controller.upNextHidden(this)
         controller.formatSeen(this, null)
-        ticking?.cancel()
-        ticking = null
+        scrubber.hidden()
         ground.settle()
         // The transport is what the screen has when it is come back to: after another screen, and
         // after the phone has slept. A phone that is turned keeps what it had.
@@ -377,7 +309,7 @@ class NowPlayingPane(
             pictureGiven = Unit
             ground.picture(null)
             upNext(null)
-            tick()
+            scrubber.changed(canAct = false)
             return
         }
         unpaired.hide()
@@ -391,7 +323,6 @@ class NowPlayingPane(
         device()
         standstill(state)
         notices(state)
-        tick()
     }
 
     /** Shows what comes after the track, and says when that has come to be a step to go back by, or no longer is one. */
@@ -405,13 +336,8 @@ class NowPlayingPane(
         val track = state?.track
         upNext(state)
         val canAct = state != null && state.music.running && state.music.allowed
-        for (button in listOf(back, play, next)) {
-            button.isEnabled = canAct
-            button.alpha = if (canAct) 1f else 0.35f
-        }
-        val isPlaying = state?.music?.player == Player.Playing
-        play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
-        play.contentDescription = context.getString(if (isPlaying) R.string.pause else R.string.play)
+        controls.changed(canAct)
+        scrubber.changed(canAct)
         modes(state, canAct)
         accessories(state, canAct)
 
@@ -424,6 +350,7 @@ class NowPlayingPane(
         // With no track their lines are given to what says why there is none, and to the notices.
         title.visibility = if (track == null) View.GONE else View.VISIBLE
         byline.visibility = if (byline.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        lyrics.visibility = if (offersLyrics && track != null) View.VISIBLE else View.GONE
 
         // With no track, the place of its picture says why there is none.
         val why = if (state == null) "" else controller.noTrack
@@ -446,13 +373,7 @@ class NowPlayingPane(
         artwork.contentDescription = pictured?.let {
             context.getString(if (accessoriesShown) R.string.artwork_tap_for_controls else R.string.artwork_tap_for_more, it)
         }
-        artwork.drawnBack = track != null && !isPlaying
-
-        val duration = track?.duration
-        val movable = canAct && duration != null && duration > 0
-        position.isEnabled = movable
-        position.visibility = if (track == null) View.INVISIBLE else View.VISIBLE
-        if (track == null) times(null, null)
+        artwork.drawnBack = track != null && state.music.player != Player.Playing
     }
 
     /**
@@ -705,39 +626,6 @@ class NowPlayingPane(
         }
     }
 
-    private fun times(at: Double?, duration: Double?) {
-        elapsed.say(at?.let(FormatWords::time).orEmpty())
-        length.say(FormatWords.timeLeft(at, duration))
-    }
-
-    /**
-     * Where the track is, as a screen reader says it, at the moment it asks. While the listener
-     * moves the position it is the time it was moved to, and no more: a step may follow at once,
-     * and is said only after what was said of the one before.
-     */
-    private fun positionInWords(): String {
-        val duration = controller.state?.track?.duration
-        if (duration != null && (dragging || stepping != null)) return FormatWords.timeSaid(duration * position.progress / POSITION_STEPS)
-        return Says.position(controller.position(), duration)
-    }
-
-    /** Moves the position on while Music plays. The helper does not stream it: it is worked out from when it was read. */
-    private fun tick() {
-        ticking?.cancel()
-        ticking = null
-        val state = controller.state
-        val track = state?.track ?: return
-        val now = controller.position()
-        val duration = track.duration
-        if (!dragging && stepping == null) {
-            times(now, duration)
-            timed.byItself = true
-            position.progress = if (now != null && duration != null && duration > 0) (now / duration * POSITION_STEPS).roundToInt().coerceIn(0, POSITION_STEPS) else 0
-            timed.byItself = false
-        }
-        if (state.music.player == Player.Playing) ticking = controller.timer.after(TICK_EVERY) { tick() }
-    }
-
     private companion object {
         const val DETAILS = "details"
         const val ACCESSORIES = "accessories"
@@ -751,11 +639,6 @@ class NowPlayingPane(
 
         /** How long the transport or the accessory functions take to come into the other's place. */
         const val SWAP_TAKES = 160L
-        const val POSITION_STEPS = 1_000
-        const val TICK_EVERY = 500L
-
-        /** How long after the last step of a key or a screen reader the position is asked for, in milliseconds. */
-        const val STEPPED = 500L
 
         /** How far a swept picture gives way, in dp, how faint it goes, and how long each way takes. */
         const val SWEPT_BY = 36

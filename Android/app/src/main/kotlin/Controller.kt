@@ -37,6 +37,7 @@ import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
 import org.ratecue.remote.core.LouderNext
+import org.ratecue.remote.core.LyricsWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.OpenWatch
@@ -263,6 +264,31 @@ class Controller(private val context: Context) : Session.Listener {
             options.presentation = value
             presentation.isOn = value
         }
+
+    /** The words of the track that plays, for as long as their page is open. */
+    private val lyricsWatch = LyricsWatch(timer, ::askForLyrics, ::tell).apply { asks = servicesFor(options.lyricsFromLRCLIB) }
+
+    /** What there is to show of them. */
+    val lyrics: LyricsWatch.Shown get() = lyricsWatch.shown
+
+    /**
+     * Whether the listener has said on this device that the helper may ask LRCLIB, a service on the
+     * web, for the words of what plays. The app asks nobody but the helper. It counts at once.
+     */
+    var lyricsFromLRCLIB: Boolean
+        get() = options.lyricsFromLRCLIB
+        set(value) {
+            options.lyricsFromLRCLIB = value
+            lyricsWatch.asks = servicesFor(value)
+        }
+
+    private fun servicesFor(allowed: Boolean): List<String> = if (allowed) listOf(LyricsWatch.LRCLIB) else emptyList()
+
+    /** The page with the words has come on show, or has gone. It is read along with the music, and the screen stays on for it. */
+    fun lyricsShown(on: Boolean) {
+        lyricsWatch.isOpen = on
+        presentation.follows = on
+    }
 
     private fun presents() {
         note { "presentation: the screen is ${if (presentation.keepsOn) "kept on" else "left to the device"}, and what plays is ${if (presentation.isAlone) "shown alone" else "shown with the rest"}" }
@@ -684,7 +710,7 @@ class Controller(private val context: Context) : Session.Listener {
     /** A place that is no number, which is what a track with no length would give, is not asked for. */
     fun seek(position: Double) {
         if (!position.isFinite() || position < 0) return
-        val turn = seeks.letGo(position, state?.track?.artwork, timer.tick())
+        val turn = seeks.letGo(position, state?.track?.artwork, timer.tick(), state?.track?.positionAtMillis)
         seekWaiting?.cancel()
         ask(Request.Seek(position)) { taken ->
             seeks.answered(turn, taken, timer.tick())
@@ -1008,6 +1034,14 @@ class Controller(private val context: Context) : Session.Listener {
         return seeks.shown(state?.positionAt(now, session.clock), state?.track?.artwork, now)
     }
 
+    /** The same for the words, to which a second matters. After a tap on one of them it goes on from there at once. */
+    fun positionForWords(): Double? {
+        val now = timer.tick()
+        val track = state?.track
+        val plays = state?.music?.player == Player.Playing
+        return seeks.forWords(state?.positionAt(now, session.clock), track?.artwork, track?.positionAtMillis, plays, now)
+    }
+
     // MARK: Choosing what to play
 
     /**
@@ -1307,6 +1341,28 @@ class Controller(private val context: Context) : Session.Listener {
             }
         }
         if (id != null) note { "up next: asked for, as request $id" }
+    }
+
+    /** Asks the helper for the words of the track. [LyricsWatch] says when to, and whether the answer still counts. */
+    private fun askForLyrics(asking: LyricsWatch.Asking) {
+        val began = timer.tick()
+        val id = session.request(Request.Lyrics(asking.ref, asking.ask)) { outcome ->
+            lyricsWatch.answered(asking, outcome)
+            // How much came and from whom, and not a word of it.
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> outcome.reply.lyrics?.let {
+                        val how = if (it.nothingSung) "nothing is sung" else "${it.lines.size} lines, ${it.lines.count { line -> line.at != null }} with a time"
+                        "$how, from ${it.from ?: "nobody named"}"
+                    } ?: "an answer with no lines in it"
+                    is Outcome.Refused ->
+                        if (outcome.error.unknownRequest) "the helper does not have it" else "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not asked, no connection"
+                }
+                "lyrics: $came, after ${timer.tick() - began} ms"
+            }
+        }
+        if (id != null) note { "lyrics: asked for, as request $id, ${if (asking.ask.isEmpty()) "with no service named" else "naming ${asking.ask.joinToString(", ")}"}" }
     }
 
     // MARK: The library's lists
@@ -1873,6 +1929,7 @@ class Controller(private val context: Context) : Session.Listener {
         playlistsFailed = false
         homes.forget()
         queue.forget()
+        lyricsWatch.forget()
         passcodes.forget()
         opens.forget()
         albumAgain?.cancel()
@@ -1970,6 +2027,7 @@ class Controller(private val context: Context) : Session.Listener {
             if (settingsOnShow) wantReleases()
             homes.connected()
             queue.connected()
+            lyricsWatch.connected()
             passcodes.connected()
             resume()
             // An add went out on the connection before this one, and had no answer. The playlists say what came of it.
@@ -2050,8 +2108,15 @@ class Controller(private val context: Context) : Session.Listener {
             starWaiting = null
         }
         picture()
+        words()
         state?.let(queue::state)
         tell()
+    }
+
+    /** Has the words follow to the track that plays now. The helper knows it by its own picture's name, whichever cover stands here. */
+    private fun words() {
+        val of = state?.track?.let { track -> track.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) } }
+        lyricsWatch.track(of, plays = state?.music?.player == Player.Playing)
     }
 
     /** Has the playing track's picture asked for when the track has changed. The old one is not shown for the new track. */
