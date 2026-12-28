@@ -39,6 +39,36 @@ import Testing
         #expect(calls.first?.line == "Music was slow, 3.0 seconds: the picture.")
     }
 
+    @Test func whatIsAskedForLateIsHeldBackBeforeItsFirstChangeAndNotAfterIt() throws {
+        struct TooLate: Error {}
+        let music = FakeMusic()
+        music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"]))
+        let timed = TimedMusic(music, clock: music.now) { _ in }
+        var asked = 0
+        var isLate = true
+        timed.beforeTheFirstChange = {
+            asked += 1
+            if isLate { throw TooLate() }
+        }
+        // A question changes nothing, and may come at any time.
+        _ = try timed.nowPlaying()
+        _ = try timed.userPlaylists()
+        _ = try timed.look(intoPlaylist: "00000000000000AB", forTrack: nil)
+        #expect(asked == 0)
+        // Late, nothing of it is sent, whatever is tried next.
+        #expect(throws: TooLate.self) { try timed.setShuffle(true) }
+        #expect(throws: TooLate.self) { try timed.stop() }
+        #expect(asked == 2)
+        #expect(music.sent == ["playlists"])
+        // In time, it is asked once, and what follows belongs to what has begun.
+        isLate = false
+        try timed.stop()
+        isLate = true
+        try timed.setShuffle(true)
+        #expect(asked == 3)
+        #expect(music.sent == ["playlists", "stop", "shuffle on"])
+    }
+
     @Test func anErrorOfMusicsOwnIsAnAnswer() throws {
         let music = FakeMusic()
         music.startPlaying(FakeMusic.Album(title: "Kind of Blue", tracks: ["So What"]))
