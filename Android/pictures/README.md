@@ -11,7 +11,8 @@ They show the app as it runs, to whoever comes upon the project. Each is several
 - **The music on them is made up.** No album, no artist and no title in [`music.json`](music.json) is anybody's, and the [covers](covers) were drawn for it. A picture that everybody can see is not to have a real album's cover on it, nor anything of the owner's library.
 - **The numbers are made up too:** the formats, how loud a track was mastered, and how far Music turns it down. They show what the app says of such a track. Nobody measured them.
 - **The app is the released one.** On Dec 28, 2026 that was App 0.3.1. It ran on an emulated phone and an emulated large tablet, both with Android 17, and on an emulated 8.7-inch one with Android 16, with [the stand-in](../README.md#trying-it-without-a-mac) in the helper's place.
-- **The ground is that of [the pictures of the apps for iPhone, iPad and Apple TV](../../Apple/README.md#how-it-looks),** so that all of them look like one family. Those are taken on the development Mac.
+- **The ground is that of [the pictures of the apps for iPhone, iPad and Apple TV](../../Apple/README.md#how-it-looks),** so that all of them look like one family. Those are taken on the development Mac, and with the music of this folder as well: a script there reads `music.json` and draws the covers. So a change of either is said to its session.
+- **[The front page](../../README.md) has both apps on one picture,** all at the same second of "First Light". The development Mac puts it together. Its Android phone and tablet are two plain captures that the PC took for it with App 0.3.1.
 
 ## Taking them again
 
