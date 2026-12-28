@@ -65,14 +65,6 @@ public enum AtTheMac {
         return line(["home": fields])
     }
 
-    /// `setup --json`: how each thing the helper needs from macOS stands when the command ends.
-    /// `music` is `allowed`, `refused`, `notRunning` or `notAnswering`. `home` is absent when Home
-    /// was left alone. `ready` is true when nothing is left for the person at the Mac.
-    /// `apple` under `home` is whether Apple gave Home when the setup asked for it once, which it
-    /// does when Home is on and macOS lets the helper use Apple Music. `says` has the helper's
-    /// words when Apple gave none. `handsets` is how many are paired and how many are connected
-    /// now: the setup does not look at whether a remote on the network reaches the helper, and a
-    /// connected one is what shows it. `ready` is false while Apple refuses.
     /// What the setup says at its end to somebody at a terminal, in three steps that are told apart: that the helper is
     /// installed, whether a remote can be paired, and what a remote works without. Until Dec 28, 2026 it said "Something is
     /// left" for all of them alike, so that an install looked failed where Apple gave no Home, which is every Mac that day.
@@ -111,6 +103,15 @@ public enum AtTheMac {
             + left.map { "  " + $0 } + ["Run this again when one is done: ratecue-remote-helper setup"]
     }
 
+    /// `setup --json`: how each thing the helper needs from macOS stands when the command ends.
+    /// `music` is `allowed`, `refused`, `notRunning` or `notAnswering`. `home` is absent when Home
+    /// was left alone. `ready` is true when nothing is left for the person at the Mac.
+    /// `apple` under `home` is whether Apple gave Home when the setup asked for it once, which it
+    /// does when Home is on and macOS lets the helper use Apple Music. `says` has the helper's
+    /// words when Apple gave none. `handsets` is how many are paired and how many are connected
+    /// now: the setup does not look at whether a remote on the network reaches the helper, and a
+    /// connected one is what shows it. `ready` is false while Apple refuses. `canPair` is true where
+    /// macOS lets the helper control Music, whatever else is left: a remote works then.
     /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
     /// left alone.
     public static func setup(
