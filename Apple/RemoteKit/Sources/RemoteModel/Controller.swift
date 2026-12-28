@@ -728,7 +728,9 @@ public final class Controller: ObservableObject, SessionListener {
             starWaiting = nil
         }
         picture()
-        words.track(state?.track?.artwork)
+        words.track(state?.track.flatMap { track in
+            track.artwork.map { PictureWatch.Of(ref: $0, title: track.title, artist: track.artist, album: track.album) }
+        }, plays: isPlaying)
         if let state { queue.state(state) }
         tell()
     }

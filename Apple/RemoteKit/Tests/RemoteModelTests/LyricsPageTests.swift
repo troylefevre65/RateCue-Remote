@@ -55,6 +55,28 @@ import Testing
         #expect(remote.asked("lyrics").count == 1, "Asked for once the state says what plays, and not before.")
     }
 
+    @Test func aNumberThatNamesAnotherSongByNowHasNotTheFirstOnesWords() {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        remote.answer("lyrics", Self.one)
+        // Music was closed and opened again, and gives its numbers anew.
+        remote.tell(.closed)
+        remote.tell(Playing(title: "Another Song", artist: "Somebody Else", album: "Another Album"))
+        #expect(controller.lyrics == .asking)
+        #expect(remote.asked("lyrics").count == 1)
+    }
+
+    @Test func inAPauseTheyAreAskedForOnceMusicGoesOn() {
+        remote.connect(Playing(player: "paused"))
+        controller.lyrics(shown: true)
+        remote.refuse("lyrics", "musicNotPlaying", "Music is asked for the lyrics when it plays.")
+        #expect(controller.lyrics == .said("Music is asked for the lyrics when it plays.", failed: false))
+        remote.pass(300_000)
+        #expect(remote.asked("lyrics").isEmpty)
+        remote.tell(Playing())
+        #expect(remote.asked("lyrics").count == 1 && controller.lyrics == .asking)
+    }
+
     @Test func anOlderHelperIsSaidToBeOne() {
         remote.connect(Playing())
         controller.lyrics(shown: true)

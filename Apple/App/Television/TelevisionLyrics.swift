@@ -157,7 +157,7 @@ private struct LyricLines: View {
 
     private func line(_ row: LyricsSheet.Row) -> some View {
         let isChosen = sheet.isTimed && row.id == chosen
-        let bright = !sheet.isTimed || row.id == sung
+        let bright = !sheet.isTimed || sheet.isSung(row, with: sung)
         return Group {
             if row.text.isEmpty {
                 // Between two verses of words without times there is room, and nothing in it.

@@ -94,11 +94,15 @@ public struct LyricsSheet: Equatable, Sendable {
         return rows
     }
 
-    /// The place of the row that is sung at this position in the track. Nil before the first, and for words without times.
+    /// The place of the row that is sung at this position in the track. Where two are begun at once it is the first of them, so that both
+    /// are read from there down. Nil before the first row, and for words without times.
     public func row(at position: Double) -> Int? {
-        guard isTimed else { return nil }
-        return rows.lastIndex { ($0.at ?? .infinity) <= position + Self.ahead }
+        guard isTimed, let last = rows.last(where: { ($0.at ?? .infinity) <= position + Self.ahead }) else { return nil }
+        return rows.firstIndex { $0.at == last.at }
     }
+
+    /// True for the row that is sung, which is the one at the place `sung`, and for another that is begun with it.
+    public func isSung(_ row: Row, with sung: Int?) -> Bool { isTimed && self.row(sung).map { $0.at == row.at } ?? false }
 
     /// The row at this place. Nil where there is none, as for a place that is from another track's words.
     public func row(_ place: Int?) -> Row? { place.flatMap { rows.indices.contains($0) ? rows[$0] : nil } }

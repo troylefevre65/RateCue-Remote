@@ -75,6 +75,15 @@ import Testing
         #expect(try Self.sheet(Self.line(1, "One"), Self.line(4, "Two"), Self.line(4.15, "Three")).row(at: position) == row)
     }
 
+    @Test func rowsThatAreBegunTogetherAreSungTogether() throws {
+        let sheet = try Self.sheet(Self.line(1, "One"), Self.line(4, "Two"), Self.line(4, "Two too"), Self.line(9, "Three"))
+        func sung(at position: Double) -> [String] { sheet.rows.filter { sheet.isSung($0, with: sheet.row(at: position)) }.map(\.text) }
+        #expect(sung(at: 0) == [] && sung(at: 2) == ["One"] && sung(at: 5) == ["Two", "Two too"] && sung(at: 9) == ["Three"])
+        #expect(sheet.row(at: 5) == 1, "The first of the two has the place, and the other stands below it.")
+        let plain = try Self.sheet(Self.line(nil, "One"), Self.line(nil, "Two"))
+        #expect(!plain.isSung(plain.rows[0], with: 0), "Without times nobody knows.")
+    }
+
     // MARK: When they are asked for
 
     /// The watch with what it sent, and a clock moved by hand.
@@ -87,8 +96,13 @@ import Testing
 
         /// With a track, and the page open.
         init(open: Bool = true) {
-            watch.track("track-1")
+            track("track-1")
             watch.isOpen = open
+        }
+
+        /// Music is on the track whose picture has this name, or on none, and plays or stands still.
+        func track(_ name: String?, _ title: String = "A Made-up Song", plays: Bool = true) {
+            watch.track(name.map { PictureWatch.Of(ref: $0, title: title, artist: "The Made-up Quartet", album: "A Made-up Album") }, plays: plays)
         }
 
         /// How the last asking ended, or an earlier one.
@@ -111,21 +125,21 @@ import Testing
         #expect(rig.refs == ["track-1"] && rig.watch.shown == .asking)
         rig.answer(Self.words)
         #expect(rig.watch.shown == Self.sung && rig.changes == 1)
-        rig.watch.track("track-1")
-        rig.watch.track("track-2")
+        rig.track("track-1")
+        rig.track("track-2")
         #expect(rig.refs == ["track-1", "track-2"] && rig.watch.shown == .asking)
         rig.answer(Self.noWords)
         #expect(rig.watch.shown == .none)
         // Going back to a track, and opening the page again, asks nothing. That there are none is kept as well.
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.watch.shown == Self.sung)
-        rig.watch.track("track-2")
+        rig.track("track-2")
         rig.watch.isOpen = false
         rig.watch.isOpen = true
         #expect(rig.watch.shown == .none && rig.askings.count == 2)
         // With the page closed a new track asks nothing until it is opened.
         rig.watch.isOpen = false
-        rig.watch.track("track-3")
+        rig.track("track-3")
         #expect(rig.askings.count == 2)
         rig.watch.isOpen = true
         #expect(rig.refs.last == "track-3")
@@ -133,22 +147,22 @@ import Testing
 
     @Test func withNothingPlayingThereIsNothing() {
         let rig = Rig()
-        rig.watch.track(nil)
+        rig.track(nil)
         #expect(rig.watch.shown == .nothing && rig.askings.count == 1)
     }
 
     @Test func anAnswerThatComesLateIsForItsOwnTrack() {
         let rig = Rig()
-        rig.watch.track("track-2")
+        rig.track("track-2")
         rig.answer(0, Self.words)
         #expect(rig.watch.shown == .asking)
         rig.answer(1, Self.noWords)
         #expect(rig.watch.shown == .none)
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.watch.shown == Self.sung && rig.askings.count == 2)
         // One that failed says nothing of the track that plays by then.
-        rig.watch.track("track-3")
-        rig.watch.track("track-4")
+        rig.track("track-3")
+        rig.track("track-4")
         rig.answer(2, Self.refused("musicTimeout", "Music did not answer."))
         #expect(rig.watch.shown == .asking)
     }
@@ -178,6 +192,60 @@ import Testing
         #expect(rig.watch.shown == Self.sung)
     }
 
+    @Test func aNameThatIsAnotherSongsByNowIsAnotherTrack() {
+        let rig = Rig()
+        rig.answer(Self.words)
+        // Music was closed and opened again, and gives its numbers anew.
+        rig.track("track-1", "Another Made-up Song")
+        #expect(rig.watch.shown == .asking && rig.refs == ["track-1", "track-1"])
+        rig.answer(Self.noWords)
+        #expect(rig.watch.shown == .none)
+        rig.track("track-1")
+        #expect(rig.watch.shown == Self.sung && rig.askings.count == 2)
+    }
+
+    private static let stands = refused("musicNotPlaying", "Music is asked for the lyrics when it plays.")
+
+    @Test func whatIsNotToBeHadInAPauseIsAskedForWhenMusicGoesOn() {
+        let rig = Rig()
+        rig.track("track-1", plays: false)
+        rig.answer(Self.stands)
+        #expect(rig.watch.shown == .said("Music is asked for the lyrics when it plays.", failed: false))
+        rig.clock.pass(3_600_000)
+        #expect(rig.askings.count == 1 && rig.clock.waiting == 0, "A pause can be long, and nothing is asked in it.")
+        rig.track("track-1")
+        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
+        // A state that has nothing new asks nothing more.
+        rig.track("track-1")
+        #expect(rig.askings.count == 2)
+        rig.answer(Self.words)
+        rig.track("track-1", plays: false)
+        rig.track("track-1")
+        #expect(rig.askings.count == 2 && rig.watch.shown == Self.sung)
+    }
+
+    @Test func whereMusicWentOnWhileThatAnswerWasOnItsWayItIsAskedForAfterAWhile() {
+        let rig = Rig()
+        rig.answer(Self.stands)
+        rig.clock.pass(9_999)
+        #expect(rig.askings.count == 1)
+        rig.clock.pass(1)
+        #expect(rig.askings.count == 2)
+    }
+
+    @Test func whatWasLeftAfterAFewTriesIsAskedForOnceMoreAfterAPause() {
+        let rig = Rig()
+        for _ in 0..<3 {
+            rig.answer(Self.refused("musicTimeout", "Music did not answer."))
+            rig.clock.pass(10_000)
+        }
+        #expect(rig.askings.count == 3)
+        rig.track("track-1", plays: false)
+        #expect(rig.askings.count == 3 && rig.watch.shown == .said("Music did not answer.", failed: true))
+        rig.track("track-1")
+        #expect(rig.askings.count == 4 && rig.watch.shown == .asking)
+    }
+
     @Test func aPageThatWasClosedAsksNoMore() {
         let rig = Rig()
         rig.answer(Self.refused("musicTimeout", "Music did not answer."))
@@ -196,7 +264,7 @@ import Testing
         let rig = Rig()
         rig.answer(Self.refused("wrongTrack", "Music has gone on to another track."))
         #expect(rig.watch.shown == .asking)
-        rig.watch.track("track-2")
+        rig.track("track-2")
         #expect(rig.refs == ["track-1", "track-2"])
         // Where the state says nothing of another track, it is asked for once more after a while.
         rig.answer(Self.refused("wrongTrack", "Music has gone on to another track."))
@@ -208,12 +276,12 @@ import Testing
         let rig = Rig()
         rig.answer(Self.refused("badRequest", "The helper does not know the request \"lyrics\"."))
         #expect(rig.watch.shown == .said(LyricsWatch.olderHelper, failed: false))
-        rig.watch.track("track-2")
+        rig.track("track-2")
         rig.clock.pass(600_000)
         #expect(rig.askings.count == 1 && rig.watch.shown == .said(LyricsWatch.olderHelper, failed: false))
-        rig.watch.track(nil)
+        rig.track(nil)
         rig.watch.connected()
-        rig.watch.track("track-2")
+        rig.track("track-2")
         #expect(rig.refs == ["track-1", "track-2"] && rig.watch.shown == .asking)
     }
 
@@ -221,17 +289,17 @@ import Testing
         let rig = Rig()
         rig.answer(.lost(connected: false))
         #expect(rig.watch.shown == .asking, "It is no fault of the asking.")
-        rig.watch.track(nil)
+        rig.track(nil)
         rig.clock.pass(60_000)
         #expect(rig.refs == ["track-1"] && rig.watch.shown == .nothing)
         rig.watch.connected()
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.refs == ["track-1", "track-1"])
         // What came is still there after the next one, and is not asked for again.
         rig.answer(Self.words)
-        rig.watch.track(nil)
+        rig.track(nil)
         rig.watch.connected()
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.askings.count == 2 && rig.watch.shown == Self.sung)
     }
 
@@ -249,7 +317,7 @@ import Testing
         rig.answer(Self.words)
         rig.watch.forget()
         #expect(rig.watch.shown == .nothing)
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
     }
 
@@ -257,13 +325,13 @@ import Testing
         let rig = Rig()
         rig.answer(Self.words)
         for number in 2...21 {
-            rig.watch.track("track-\(number)")
+            rig.track("track-\(number)")
             rig.answer(Self.words)
         }
         #expect(rig.askings.count == 21)
-        rig.watch.track("track-2")
+        rig.track("track-2")
         #expect(rig.askings.count == 21)
-        rig.watch.track("track-1")
+        rig.track("track-1")
         #expect(rig.askings.count == 22)
     }
 

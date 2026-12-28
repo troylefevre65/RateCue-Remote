@@ -5,16 +5,23 @@
 /// They are asked for while their page is open and at no other time, once for each track. What came is kept for the last tracks, so that
 /// going back to one, or closing the page and opening it again, asks nothing.
 ///
+/// A track is known by its title, its artist and its album as well as by the name of its picture. That name is a number of Music's, and
+/// Music gives its numbers anew when it is opened again: what was kept under the name alone would then stand beside another song.
+///
 /// That no words are known for a track is no fault, and the page then waits for the next one. Where the asking itself failed it is made
-/// again by itself, a few times and with a while between: nobody is to get up for it.
+/// again by itself, a few times and with a while between: nobody is to get up for it. Of a track that stands still the helper asks Music
+/// nothing. That is no fault either, however long it lasts, and the track is asked for again once Music goes on.
 ///
 /// A helper built before the request says that it does not know it, and is not asked again until there is a new connection, behind which
 /// the helper may be another.
 public final class LyricsWatch {
-    /// One asking of the helper, for the track whose picture has this name.
+    /// One asking of the helper, for this track.
     public struct Asking: Equatable, Sendable {
-        public let ref: String
+        let of: PictureWatch.Of
         let turn: Int
+
+        /// The name of the track's picture, by which the helper knows it.
+        public var ref: String { of.ref }
     }
 
     public enum Shown: Equatable, Sendable {
@@ -45,14 +52,16 @@ public final class LyricsWatch {
     private let send: (Asking) -> Void
     private let changed: () -> Void
 
-    /// The name of the playing track's picture. Nil with nothing playing.
-    private var ref: String?
+    /// The track that Music is on. Nil where it is on none.
+    private var of: PictureWatch.Of?
+    /// Whether Music plays it, or stands still.
+    private var plays = false
     private var turn = 0
     private var underWay: Asking?
     /// What came for the last tracks, the newest last.
-    private var kept: [(ref: String, sheet: LyricsSheet?)] = []
-    /// What went wrong with the present track, and how often it did.
-    private var fault: (words: String, times: Int)?
+    private var kept: [(of: PictureWatch.Of, sheet: LyricsSheet?)] = []
+    /// Why the present track has none, whether something went wrong, and how often it did.
+    private var fault: (words: String, failed: Bool, times: Int)?
     private var again: (any Pending)?
     private var older = false
 
@@ -72,27 +81,32 @@ public final class LyricsWatch {
     }
 
     public var shown: Shown {
-        guard let ref else { return .nothing }
-        if let had = kept.last(where: { $0.ref == ref }) { return had.sheet.map(Shown.sheet) ?? .none }
+        guard let of else { return .nothing }
+        if let had = kept.last(where: { $0.of == of }) { return had.sheet.map(Shown.sheet) ?? .none }
         if older { return .said(Self.olderHelper, failed: false) }
-        if let fault { return .said(fault.words, failed: true) }
+        if let fault { return .said(fault.words, failed: fault.failed) }
         return .asking
     }
 
-    /// What plays now, by the name of its picture as the state has it. Without a connection there is no state, and so there is no track.
-    public func track(_ ref: String?) {
-        guard ref != self.ref else { return }
-        self.ref = ref
+    /// What Music is on now, as the state has it, and whether it plays. Without a connection there is no state, and so there is no track.
+    public func track(_ of: PictureWatch.Of?, plays: Bool) {
+        let goesOn = plays && !self.plays
+        self.plays = plays
+        if of != self.of {
+            self.of = of
+            underWay = nil
+        } else if !goesOn {
+            return
+        }
         fault = nil
-        underWay = nil
         ask()
     }
 
     private func ask() {
         wait(nil)
-        guard isOpen, !older, underWay == nil, let ref, !kept.contains(where: { $0.ref == ref }) else { return }
+        guard isOpen, !older, underWay == nil, let of, !kept.contains(where: { $0.of == of }) else { return }
         turn += 1
-        let asking = Asking(ref: ref, turn: turn)
+        let asking = Asking(of: of, turn: turn)
         underWay = asking
         send(asking)
     }
@@ -108,10 +122,11 @@ public final class LyricsWatch {
         if counts { underWay = nil }
         switch outcome {
         case let .done(reply):
-            if let lyrics = reply.lyrics { keep(LyricsSheet(lyrics), for: asking.ref) } else if counts { failed(Says.noList) }
+            if let lyrics = reply.lyrics { keep(LyricsSheet(lyrics), for: asking.of) } else if counts { failed(Says.noList) }
         case let .refused(error) where error.isUnknownRequest: older = true
         // Music has gone on, and the state that says so is on its way.
         case let .refused(error) where error.code == Errors.wrongTrack: if counts { wait(Self.waits) }
+        case let .refused(error) where error.code == Errors.musicNotPlaying: if counts { stands(error.message) }
         case let .refused(error): if counts { failed(error.message, after: error.retryAfter) }
         case .lost(connected: true): if counts { failed(Says.unanswered(connected: true)) }
         case .lost: break
@@ -119,16 +134,23 @@ public final class LyricsWatch {
         changed()
     }
 
-    private func keep(_ sheet: LyricsSheet?, for ref: String) {
-        kept.removeAll { $0.ref == ref }
-        kept.append((ref, sheet))
+    private func keep(_ sheet: LyricsSheet?, for of: PictureWatch.Of) {
+        kept.removeAll { $0.of == of }
+        kept.append((of, sheet))
         if kept.count > Self.keeps { kept.removeFirst() }
     }
 
     private func failed(_ words: String, after seconds: Int? = nil) {
         let times = (fault?.times ?? 0) + 1
-        fault = (words, times)
+        fault = (words, true, times)
         if times < Self.tries { wait(max(Self.waits, (seconds ?? 0) * 1_000)) }
+    }
+
+    /// Music stands still, and is asked for nothing of the track. `track` has it asked for again once Music goes on. It may have gone on
+    /// while the answer was on its way.
+    private func stands(_ words: String) {
+        fault = (words, false, 0)
+        if plays { wait(Self.waits) }
     }
 
     /// There is a new connection. The helper behind it may be another build than the one that had no words. What plays is told after this.
@@ -140,7 +162,7 @@ public final class LyricsWatch {
         fault = nil
         older = false
         underWay = nil
-        ref = nil
+        of = nil
         wait(nil)
     }
 

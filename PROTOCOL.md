@@ -370,11 +370,13 @@ For the [page on the Apple TV](Apple/README.md#one-app-for-the-three) that shows
 ```
 
 - **`ref` is the `artwork` the state gives for the track that plays,** handed back unchanged, as for [the star](#the-star). When Music has gone on to another track the answer is `wrongTrack`.
+- **That name can be another song's later.** It has a number of Music's in it, and Music gives its numbers anew when it is opened again. On the Hi-Fi Mac one number was a song on Dec 25 and 26, 2026, and another song on the evening of Dec 27, with Music opened again in between. So whoever keeps the words of a track keeps them by its title, its artist and its album too, as the helper and both apps do with a picture.
 - **`at` is where in the track a line begins, in seconds.** Every line has it, or none has. The lines come in that order, and two may begin at once.
 - **A line with a time and an empty `text` is a stretch with no singing.** Among lines without times it is the room between two verses.
 - **`lines` is empty where no words are known for the track.** That is an answer and no error.
 - **`from` says where the words are from,** for a program to read. `track` is what Music itself has with the track. `credit` is there where somebody is to be named, and has the words that a remote shows beside the lyrics.
 - **The answer can take some 15 seconds,** for a track that has just begun: Music is asked for the words when it is asked for [the picture](#the-picture), and no sooner. A remote waits 30 seconds.
+- **In a pause the answer is `musicNotPlaying`,** unless the helper has the words already: Music is asked for nothing of a track that stands still. A remote shows the `message`, as no fault, and asks again once Music goes on.
 - **The helper's log has how many lines came and how long it took,** and none of the words.
 
 ### Shuffle
@@ -786,6 +788,7 @@ A reply with `ok` false has an `error` from this list and a `message` in plain w
 | `unsupportedProtocol` | The helper does not speak the version asked for. `protocols` lists the ones it does. |
 | `badRequest` | A field is missing or has a value the helper does not accept. |
 | `musicNotRunning` | Music is not open. The helper opens it for `openMusic` and for no other request. |
+| `musicNotPlaying` | For `lyrics`: Music stands still, and is asked for nothing of the track then. It is no fault of anybody's, and a remote asks again once Music goes on. |
 | `musicRefused` | macOS has not let the helper control Music. Or, for `playNext`, has not let it use Music's window. `message` says which. |
 | `musicTimeout` | Music did not answer within 10 seconds, and may still act on what it was sent. Or nothing was sent: Music was not answering already, or a command had waited five seconds for its turn. `message` says which. |
 | `musicVolumeZero` | Music's own volume is at 0, where Music does not start playing. |

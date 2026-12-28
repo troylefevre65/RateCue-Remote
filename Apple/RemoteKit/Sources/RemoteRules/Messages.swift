@@ -200,6 +200,8 @@ public enum Errors {
     public static let unsupportedProtocol = "unsupportedProtocol"
     public static let badRequest = "badRequest"
     public static let musicNotRunning = "musicNotRunning"
+    /// For `lyrics`: Music stands still, and is asked for nothing of the track then. It is no fault of anybody's.
+    public static let musicNotPlaying = "musicNotPlaying"
     /// For `openMusic`: macOS did not open Music, and the words say why.
     public static let musicNotOpened = "musicNotOpened"
     public static let musicRefused = "musicRefused"
