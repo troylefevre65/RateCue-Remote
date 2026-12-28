@@ -65,6 +65,8 @@ import Testing
             "musicPairingOpen": (.musicPairing(open: true), 47),
             "musicPairingClose": (.musicPairing(open: false), 48),
             "openMusic": (.openMusic, 49),
+            "lyrics": (.lyrics(ref: "track-4102", ask: [LyricsWatch.lrclib]), 53),
+            "lyricsWithNobodyToAsk": (.lyrics(ref: "track-4102"), 54),
             "pairBySecret": (.pair(.secret("0123456789abcdef0123456789abcdef"), name: "Living room remote"), 1),
             "pairByCode": (.pair(.code("123456"), name: "Living room remote"), 1)
         ]
@@ -76,6 +78,35 @@ import Testing
             #expect(JSON(parsing: text)?.asObject == kept[name], "requests.json: \(name) is not what is written: \(text)")
             #expect(text.utf8.count <= Wire.longestRequest)
         }
+    }
+
+    /// The helper's answers to `lyrics`, and what the page makes of each. The lines in them are made up.
+    @Test func theWordsOfATrackAreRead() throws {
+        let replies = try Fixtures.read("replies.json")
+        let timed = try #require(try Fixtures.reply("lyrics", in: replies).lyrics)
+        #expect(timed == Lyrics(
+            lines: [.init(at: 12.4, text: "This line is made up"), .init(at: 17, text: ""), .init(at: 26.5, text: "And so is this one")],
+            credit: "Lyrics from LRCLIB", from: LyricsWatch.lrclib
+        ))
+        let sheet = try #require(LyricsSheet(timed))
+        #expect(sheet.isTimed && sheet.credit == "Lyrics from LRCLIB")
+        // The singing begins after 12 seconds, and the nine without any have a row of their own.
+        #expect(sheet.rows.map(\.text) == ["", "This line is made up", "", "And so is this one"])
+
+        let plain = try #require(try Fixtures.reply("lyricsWithoutTimes", in: replies).lyrics)
+        #expect(plain.lines == [.init(text: "This line is made up"), .init(text: ""), .init(text: "And so is this one")])
+        #expect(LyricsSheet(plain)?.isTimed == false)
+
+        let none = try #require(try Fixtures.reply("lyricsNoneKnown", in: replies).lyrics)
+        #expect(none == Lyrics(lines: [], from: LyricsWatch.lrclib) && LyricsSheet(none) == nil)
+        let nothingSung = try #require(try Fixtures.reply("lyricsNothingSung", in: replies).lyrics)
+        #expect(nothingSung == Lyrics(lines: [], credit: "Lyrics from LRCLIB", from: LyricsWatch.lrclib, isInstrumental: true))
+
+        let notAllowed = try #require(try Fixtures.reply("refusedLyricsNotAllowed", in: replies).error)
+        #expect(notAllowed.code == Errors.lyricsNotAllowed && notAllowed.retryAfter == nil && !notAllowed.isUnknownRequest)
+        let unavailable = try #require(try Fixtures.reply("refusedLyricsUnavailable", in: replies).error)
+        #expect(unavailable == RemoteError(code: Errors.lyricsUnavailable, message: "The lyrics could not be looked up just now.", retryAfter: 60))
+        #expect(try Fixtures.reply("refusedLyricsOfAnotherTrack", in: replies).error?.code == Errors.wrongTrack)
     }
 
     @Test func pairingAndHelloAreRead() throws {
