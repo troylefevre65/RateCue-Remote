@@ -140,7 +140,7 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 
 ## How it gets onto a device
 
-**By TestFlight, at the owner's word of Dec 26, 2026.** The first build went up on Dec 27: 0.1.0, build 801, from `d69a66d`, for iPhone and iPad at 12:31 PM and for Apple TV at 12:32 PM. The second, build 937 from `186cae8`, went up at 8:55 PM and 8:56 PM that evening, at the owner's word, and could be had two minutes later. It has all that this page dates to that afternoon and evening. The third, build 1097 from `9249e37`, went up on Dec 28 at 3:50 PM and 3:52 PM, at the owner's word of that afternoon. It is the first with the lyrics, on an Apple TV and on an iPad, and it reads the playlists again after an add that the helper could not confirm. These are the ways there are, as Apple's own pages had them on the night before that word.
+**By TestFlight, at the owner's word of Dec 26, 2026.** The first build went up on Dec 27: 0.1.0, build 801, from `d69a66d`, for iPhone and iPad at 12:31 PM and for Apple TV at 12:32 PM. The second, build 937 from `186cae8`, went up at 8:55 PM and 8:56 PM that evening, at the owner's word, and could be had two minutes later. It has all that this page dates to that afternoon and evening. The third, build 1097 from `9249e37`, went up on Dec 28 at 3:50 PM and 3:52 PM, at the owner's word of that afternoon, and was with the owner's group by 3:53 PM, by Apple's record. It is the first with the lyrics, on an Apple TV and on an iPad, and it reads the playlists again after an add that the helper could not confirm. These are the ways there are, as Apple's own pages had them on the night before that word.
 
 | Way | Which devices | What it takes | How long it runs |
 | --- | --- | --- | --- |
