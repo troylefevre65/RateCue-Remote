@@ -68,6 +68,14 @@ import Testing
                 installed, "Not ready to pair yet: \(why). Run this again when that is done: ratecue-remote-helper setup"
             ])
         }
+        // Where the helper cannot say which remotes are paired it opens no pairing, and nobody is invited to one.
+        let unread = "The helper cannot read its list of remotes on the Mac."
+        #expect(AtTheMac.setupEnding(music: "allowed", window: true, upNext: true, home: (true, "allowed", true, nil), handsetsProblem: unread) == [
+            installed, "Not ready to pair yet: \(unread) Run this again when that is done: ratecue-remote-helper setup"
+        ])
+        #expect(AtTheMac.setupEnding(music: "refused", window: true, home: nil, handsetsProblem: unread) == [
+            installed, "Not ready to pair yet: macOS has not let the helper control Music. \(unread) Run this again when that is done: ratecue-remote-helper setup"
+        ])
         // For a program the same is one field: a remote can be paired where the helper may control Music, whatever else is left.
         let left = try read(AtTheMac.setup(music: "allowed", window: false, upNext: false, home: (true, "allowed", false, "x"), handsets: (0, 0), ready: false))
         #expect((left["setup"] as? [String: Any])?["canPair"] as? Bool == true && (left["setup"] as? [String: Any])?["ready"] as? Bool == false)
@@ -80,6 +88,10 @@ import Testing
         let setup = try #require(line["setup"] as? [String: Any])
         #expect(setup["handsets"] == nil)
         #expect(setup["handsetsProblem"] as? String == "The list of remotes in the helper's folder cannot be read.")
+        // No pairing can be opened then, so neither field says that all is in order.
+        #expect(setup["canPair"] as? Bool == false && setup["ready"] as? Bool == false)
+        let told = try read(AtTheMac.setup(music: "allowed", window: true, home: nil, handsets: nil, handsetsProblem: "The helper's words.", ready: true))
+        #expect((told["setup"] as? [String: Any])?["handsetsProblem"] as? String == "The helper's words.")
     }
 
     @Test func handsetsAreListedWithWhatTheHelperSaysOfEach() throws {

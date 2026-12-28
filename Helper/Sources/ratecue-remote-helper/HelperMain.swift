@@ -794,13 +794,14 @@ enum HelperMain {
 
         // The remotes. Whether one on the network reaches the helper is not something this command
         // can look at: macOS does not say how the local network stands. A remote that is connected
-        // shows it, and so the count is given.
+        // shows it, and so the count is given. While the helper cannot say which are paired it opens no pairing.
         var handsets: (paired: Int, connected: Int)?
-        say("")
+        var handsetsProblem: String?
         do {
             let list = try client.request(["type": "handsets"])["handsets"] as? [[String: Any]] ?? []
             let (paired, connected) = (list.count, list.filter { $0["connected"] as? Bool == true }.count)
             handsets = (paired, connected)
+            say("")
             if connected > 0 {
                 say("\(connected) of \(paired) paired remote\(paired == 1 ? "" : "s") is connected now: the network reaches the helper.")
             } else if paired > 0 {
@@ -809,17 +810,22 @@ enum HelperMain {
                 say("No remote is paired. Not looked at: whether a remote on the network reaches this helper, which the first pairing shows.")
             }
         } catch let RemoteClient.Failure.refused(_, message, _) {
-            say(message)
+            handsetsProblem = message
         } catch {
-            say("The helper did not say which remotes are paired: \(error)")
+            handsetsProblem = "The helper did not say which remotes are paired: \(error)."
         }
 
-        let ready = music == "allowed" && window && upNext != false && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
+        let ready = music == "allowed" && handsetsProblem == nil && window && upNext != false
+            && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
-            print(AtTheMac.setup(music: music, window: window, upNext: upNext, home: home, handsets: handsets, ready: ready))
+            print(AtTheMac.setup(
+                music: music, window: window, upNext: upNext, home: home, handsets: handsets, handsetsProblem: handsetsProblem, ready: ready
+            ))
         } else {
             say("")
-            for line in AtTheMac.setupEnding(music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home) { say(line) }
+            for line in AtTheMac.setupEnding(
+                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home, handsetsProblem: handsetsProblem
+            ) { say(line) }
         }
         if !ready {
             client.close()

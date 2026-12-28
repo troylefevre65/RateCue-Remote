@@ -77,19 +77,23 @@ public enum AtTheMac {
     /// installed, whether a remote can be paired, and what a remote works without. Until Dec 28, 2026 it said "Something is
     /// left" for all of them alike, so that an install looked failed where Apple gave no Home, which is every Mac that day.
     /// QA's review found it. `upNext` and `home` are nil where they were left alone, and are then not spoken of.
+    /// `handsetsProblem` is why the helper cannot say which remotes are paired. It opens no pairing then, so nobody is
+    /// invited to one.
     public static func setupEnding(
         music: String, window: Bool, upNext: Bool? = nil, upNextSays: String? = nil,
-        home: (on: Bool, leave: String, apple: Bool?, says: String?)?
+        home: (on: Bool, leave: String, apple: Bool?, says: String?)?, handsetsProblem: String? = nil
     ) -> [String] {
         let lines = ["Installed: the helper is running."]
-        guard music == "allowed" else {
-            let why: String
-            switch music {
-            case "refused": why = "macOS has not let the helper control Music"
-            case "notRunning": why = "Music is not open, so macOS has not been asked about it"
-            default: why = "Music has not answered"
-            }
-            return lines + ["Not ready to pair yet: \(why). Run this again when that is done: ratecue-remote-helper setup"]
+        var why: [String] = []
+        switch music {
+        case "allowed": break
+        case "refused": why.append("macOS has not let the helper control Music.")
+        case "notRunning": why.append("Music is not open, so macOS has not been asked about it.")
+        default: why.append("Music has not answered.")
+        }
+        if let handsetsProblem { why.append(handsetsProblem) }
+        guard why.isEmpty else {
+            return lines + ["Not ready to pair yet: \(why.joined(separator: " ")) Run this again when that is done: ratecue-remote-helper setup"]
         }
         let pair = "Ready to pair: macOS lets the helper control Music. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
         var left: [String] = []
@@ -119,22 +123,23 @@ public enum AtTheMac {
     /// words when Apple gave none. `handsets` is how many are paired and how many are connected
     /// now: the setup does not look at whether a remote on the network reaches the helper, and a
     /// connected one is what shows it. It is nil where the helper cannot say, and `handsetsProblem` is there
-    /// for it, as in `status`. `ready` is false while Apple refuses. `canPair` is true where
-    /// macOS lets the helper control Music, whatever else is left: a remote works then.
+    /// for it, as in `status`: no pairing can be opened then, and `canPair` and `ready` are false. `ready` is false
+    /// while Apple refuses too. `canPair` is true where macOS lets the helper control Music, whatever
+    /// else is left: a remote works then.
     /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
     /// left alone.
     public static func setup(
         music: String, window: Bool, upNext: Bool? = nil, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
-        handsets: (paired: Int, connected: Int)?, ready: Bool
+        handsets: (paired: Int, connected: Int)?, handsetsProblem: String? = nil, ready: Bool
     ) -> String {
         // `canPair` says that a remote works, whatever else is left: Play Next, Up Next and Home are what it works without.
         var fields: [String: Any] = [
-            "music": music, "window": window, "ready": ready, "canPair": music == "allowed"
+            "music": music, "window": window, "ready": ready && handsets != nil, "canPair": music == "allowed" && handsets != nil
         ]
         if let handsets {
             fields["handsets"] = ["paired": handsets.paired, "connected": handsets.connected]
         } else {
-            fields["handsetsProblem"] = handsetsUnread
+            fields["handsetsProblem"] = handsetsProblem ?? handsetsUnread
         }
         if let upNext { fields["upNext"] = upNext }
         if let home {
