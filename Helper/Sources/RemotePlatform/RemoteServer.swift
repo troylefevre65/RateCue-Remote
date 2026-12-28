@@ -142,7 +142,9 @@ public final class RemoteServer {
     /// Set where the list of handsets could not be read as the helper started. It is called on the queue each
     /// time that list is needed, until it gives one. Up to then a remote is told of that, and not that the
     /// helper does not know it: an app would take it for removed, and stop asking.
-    private var readHandsets: (() -> HandsetList?)?
+    private var readHandsets: (() -> (list: HandsetList?, problem: String?))?
+    /// What the log last had of a list that could not be read, so that a reason is said once and not at every asking.
+    private var saidOfTheList: String?
     /// Where a connection comes from. The tests replace it, since every test connection is from this Mac.
     public var scope: (NWEndpoint) -> PeerScope = RemoteServer.scope(of:)
     /// Called on the queue when the listener has failed after it had started, as it may when the
@@ -455,7 +457,8 @@ public final class RemoteServer {
     public func goByTheHandsets(in url: URL = HandsetFile.url) {
         let kept = HandsetFile.load(from: url)
         if let problem = kept.problem { log(problem) }
-        if let list = kept.list { gatekeeper.know(list) } else { readHandsets = { HandsetFile.load(from: url).list } }
+        saidOfTheList = kept.problem.map(Self.reason)
+        if let list = kept.list { gatekeeper.know(list) } else { readHandsets = { HandsetFile.load(from: url) } }
         keepHandsets = { try HandsetFile.write($0, to: url) }
     }
 
@@ -463,14 +466,26 @@ public final class RemoteServer {
     /// said of it, and `so` for what that means.
     private func readTheList(_ so: String) -> RemoteError? {
         guard let readHandsets else { return nil }
-        guard let handsets = readHandsets() else {
+        let kept = readHandsets()
+        guard let handsets = kept.list else {
+            // Another reason than the log has: a file that can be read now and is damaged, and cannot be moved aside.
+            if let problem = kept.problem, Self.reason(problem) != saidOfTheList {
+                log(problem)
+                saidOfTheList = Self.reason(problem)
+            }
             return RemoteError(.handsetsUnavailable, "The helper cannot read its list of remotes on the Mac. \(so)")
         }
         self.readHandsets = nil
         gatekeeper.know(handsets)
-        log("The list of remotes could be read now. Remotes paired: \(handsets.handsets.count).")
+        // A list that comes with something to say was damaged and has been moved aside. That, where it went, and that
+        // every remote has to pair again, is what the log needs then.
+        log(kept.problem ?? "The list of remotes could be read now. Remotes paired: \(handsets.handsets.count).")
         return nil
     }
+
+    /// The reason in what `HandsetFile.load` says, without the system's words after it: those name a file by the
+    /// second, and so differ from one reading to the next.
+    private static func reason(_ problem: String) -> String { String(problem.prefix { $0 != ":" }) }
 
     /// Keeps the list as it is to be. Where that fails, what is said of it, and `nothing` for what was not done.
     private func keep(_ handsets: HandsetList, _ nothing: String) -> RemoteError? {

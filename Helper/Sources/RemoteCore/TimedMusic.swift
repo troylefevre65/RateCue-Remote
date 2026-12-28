@@ -58,6 +58,8 @@ public final class TimedMusic: MusicControlling {
     /// where it is too late for the command, and then nothing of it is sent. A command begins with
     /// questions, and Music can take seconds over those: how many tracks a playlist has, for one. Set
     /// for a command when its turn has come, and taken away when it is through. On the thread that talks to Music.
+    ///
+    /// One change does not let it go: the stop for a Music that looks stuck, which comes before those questions.
     public var beforeTheFirstChange: (() throws -> Void)?
 
     /// The same as `timed`, for what changes something in Music.
@@ -107,6 +109,13 @@ public final class TimedMusic: MusicControlling {
     public func nowPlaying() throws -> NowPlaying { try timed("what is playing") { try music.nowPlaying() } }
     public func openLocation(_ link: MusicLink) throws { try change("open a link") { try music.openLocation(link) } }
     public func stop() throws { try change("stop") { try music.stop() } }
+
+    /// Held against the time as every change is, and the check stays for the change that follows. This stop comes
+    /// before a command's questions, and it is over those that Music can take seconds.
+    public func stopWhatLooksStuck() throws {
+        try beforeTheFirstChange?()
+        try timed("stop") { try music.stopWhatLooksStuck() }
+    }
     public func play() throws { try change("play") { try music.play() } }
     public func pause() throws { try change("pause") { try music.pause() } }
     public func nextTrack() throws { try change("next track") { try music.nextTrack() } }
