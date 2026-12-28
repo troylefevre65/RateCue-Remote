@@ -333,15 +333,16 @@ struct PlayBar: View {
         return track.title.isEmpty ? Says.noTitle : track.title
     }
 
-    /// What plays is named on one line. What is becoming of a choice, what was refused, and why nothing plays have the lines they need.
-    private var words: (text: String, color: Color, lines: Int) {
+    /// What plays is named on one line. What is becoming of a choice, what was refused, and why nothing plays have the lines they need: the
+    /// bar is narrow, and after four lines the helper's longer words were cut in letters of the common size.
+    private var words: (text: String, color: Color, lines: Int?) {
         if let progress = controller.progress {
-            return (progress.words, progress.failed ? Look.warning : progress.underWay ? Look.accent : Look.dim, 4)
+            return (progress.words, progress.failed ? Look.warning : progress.underWay ? Look.accent : Look.dim, nil)
         }
         // What the helper would not do for a tap on the bar's own marks, for the moment it is said.
-        if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, 4) }
-        guard let state = controller.state else { return (controller.linkSaid, Look.warning, 4) }
-        if let why = controller.noTrack { return (why, Look.dim, 4) }
+        if let said = controller.said { return (said, controller.saidDone ? Look.text : Look.warning, nil) }
+        guard let state = controller.state else { return (controller.linkSaid, Look.warning, nil) }
+        if let why = controller.noTrack { return (why, Look.dim, nil) }
         return (state.track.map { [$0.artist, $0.album].filter { !$0.isEmpty }.joined(separator: " \u{2014} ") } ?? "", Look.dim, 1)
     }
 

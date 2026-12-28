@@ -209,7 +209,8 @@ import Testing
             "unlisted": { words(Says.unlisted(try error($0))) },
             "unlistedArtist": { words(Says.unlistedArtist(try error($0))) },
             "notAdded": { words(Says.notAdded(try error($0))) },
-            "noReleases": { words(Says.noReleases(try error($0))) }
+            "noReleases": { words(Says.noReleases(try error($0))) },
+            "staysFor": { .whole(Says.staysFor(try text($0, "words"))) }
         ]
     }
 

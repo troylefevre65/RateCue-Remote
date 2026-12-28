@@ -366,6 +366,31 @@ import Testing
         #expect(controller.said == nil)
     }
 
+    /// Until Dec 28, 2026 everything that was said went after seven seconds, and the helper's longest words were not read by then.
+    @Test func longWordsStayForAsLongAsTheyTakeToRead() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        let long = "Music was told to add the track and gave no error, and then did not say whether the playlist has it. Look there before adding it again."
+            + " Music was asked to put the track in the library, and that was not undone."
+        remote.refuse("addToPlaylist", Errors.notConfirmed, long)
+        remote.pass(7_000)
+        #expect(controller.said == long)
+        remote.pass(7_539)
+        #expect(controller.said == long)
+        remote.pass(1)
+        #expect(controller.said == nil)
+        // Short words that come over long ones have their own time, and not what was left of the others'.
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", Errors.notConfirmed, long)
+        remote.pass(1_000)
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", Errors.notAdded, "The track is in that playlist already. Nothing was added.")
+        remote.pass(6_999)
+        #expect(controller.said == "The track is in that playlist already. Nothing was added.")
+        remote.pass(1)
+        #expect(controller.said == nil)
+    }
+
     @Test func aTrackThatWentIntoTheLibraryAsWellIsSaidToHave() {
         remote.connect()
         controller.add("track-1", to: first)

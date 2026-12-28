@@ -354,6 +354,11 @@ public enum Says {
     /// A request with no answer, where the screen has no result to show for it.
     public static func unanswered(connected: Bool) -> String { connected ? "The helper did not answer." : "Not connected to the helper." }
 
+    /// How long words stay that the app says and takes away again by itself, in milliseconds. The more of them there are, the longer: two
+    /// seconds to find them and sixty milliseconds for each letter, seven seconds at least and twenty at most. The pace is a choice, and
+    /// nothing was measured for it. The app for Android has the same, and both read the same examples of it.
+    public static func staysFor(_ words: String) -> Int { min(max(2_000 + 60 * words.unicodeScalars.count, 7_000), 20_000) }
+
     // MARK: The library's lists
 
     /// What a line is called. The helper gives an empty title to the artist and to the album of the

@@ -715,7 +715,14 @@ struct SaidLines: View {
         }
     }
 
+    /// As many lines as they need. After four of them the helper's longest words were cut in larger letters, and with that what to do about
+    /// it: where there is no room for all of Now Playing, it moves under a finger. A television has the room, and no finger.
     private func words(_ words: String, _ color: Color) -> some View {
-        Text(words).font(.footnote).foregroundColor(color).multilineTextAlignment(Measure.words).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+        #if os(tvOS)
+        let most: Int? = 4
+        #else
+        let most: Int? = nil
+        #endif
+        return Text(words).font(.footnote).foregroundColor(color).multilineTextAlignment(Measure.words).lineLimit(most).fixedSize(horizontal: false, vertical: true)
     }
 }
