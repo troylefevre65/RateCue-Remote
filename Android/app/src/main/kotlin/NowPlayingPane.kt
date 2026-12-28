@@ -583,7 +583,7 @@ class NowPlayingPane(
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.set_to_full) { _, _ -> controller.fullVolume() }
             .create()
-        question.ask(Question.Of.FullVolume, dialog)
+        question.ask(Question.Of.FullVolume, dialog, carefully = true)
     }
 
     private fun mode(mark: ImageButton, said: Boolean, on: Boolean, canAct: Boolean) {

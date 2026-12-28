@@ -100,7 +100,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters|tellsofstations  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -118,8 +118,8 @@ Commands, one a line:
                     track to, as one that says that and not whether the device has the track's
                     format, as one that says that too and leaves a Music that did not play a track
                     as it is, as one that goes past that track and does not say how a track was
-                    mastered, or as one with everything. The last eighteen say which commit they
-                    were built from
+                    mastered, as one that says that and not that a station plays, or as one with
+                    everything. The last nineteen say which commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own

@@ -96,7 +96,11 @@ abstract class Pane(protected val activity: Activity, val root: View) {
 
     /** Asks again what the pane before had open as the device was turned. This one is on show, and has what there is to show. */
     open fun ask(again: Question.Of) {
-        if (again is Question.Of.Song) ways.offer(again.song)
+        when (again) {
+            is Question.Of.Song -> ways.offer(again.song)
+            is Question.Of.Louder -> ways.ask(again.song, again.asked)
+            else -> Unit
+        }
     }
 
     /** The pane was put away for good, and is not to be made again for a turned screen. */
