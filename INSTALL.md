@@ -25,7 +25,7 @@ The steps further down are for whoever builds the helper. Step 3 also says what 
 - **A Mac with Apple silicon,** for a released helper, which is built for no other. A Mac with an Intel processor would have to [build its own](#2-build-the-app), and nobody has tried that.
 - **macOS 15 or later, with Music.** The helper has run with macOS 27.3 and 27.3.1. Nothing older has been tried.
 - **The account that runs Music.** The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
-- **RateCue, for the format.** Without it the remote still controls Music and shows no format.
+- **RateCue, for the format.** Without it the remote still controls Music and shows no format. With it, open Music, then RateCue, and turn on **Monitor Apple Music** in RateCue's menu: it is off when RateCue is new. macOS asks whether RateCue may control Music, and RateCue reads no format until that is allowed. A remote shows what RateCue's menu bar shows, so look there first. [RateCue's own page](https://github.com/troylefevre65/RateCue#get-the-preview) has its steps.
 - **Only to build the helper:** Swift, from Xcode or Apple's Command Line Tools, and `git`.
 
 What may be different on your Mac:
@@ -135,7 +135,7 @@ helper up-next           # does Music tell the helper what it plays next? It cha
 helper up-next --pair    # make the helper one of Music's remotes
 ```
 
-With `--pair`, Music comes to the front and a note on the screen has a passcode of four digits, with what to do:
+With `--pair`, Music comes to the front and a note on the screen has a passcode of four digits, with what to do. **These four digits are for Music alone, once, at the Mac.** No remote asks for them, and they are not the twelve digits that [pair a remote](#5-pair-a-remote).
 
 1. In Music, select **RateCue Remote** below **Devices** in the sidebar, and type the passcode. Type nothing after the four digits.
 2. Music then says "Your Remote is now able to control Music." **Click OK there with the mouse.**
@@ -196,6 +196,8 @@ On the Mac that plays the music:
 ```
 
 Below, `helper` is that same command, by the short name [step 4](#4-allow-what-macos-asks) gives it. It shows a QR code, the same as a line of text, and twelve digits, for two minutes and for one remote.
+
+**These twelve digits pair a remote with the helper, and are others at each pairing.** They are not the passcode of four digits that Music asks for once, at the Mac, [for Up Next](#musics-remotes-for-up-next): a remote is paired, and works, without that one.
 
 The apps read the QR code with the camera, or take the twelve digits typed in, as an Apple TV does. By the last six of them an app knows that it is talking to this Mac, so there is nothing to compare. An app of before that takes the first six alone. It then shows a check number, which must be the one on this Mac. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
@@ -288,6 +290,8 @@ Both stop the helper and take away its app and its launch agent. The second also
 - **The remote says Music is showing a message on the Mac's screen:** Music has put up an alert of its own, and plays nothing until it is answered at the Mac. The helper sends it nothing that plays meanwhile, because Music keeps what it is sent and acts on all of it when the alert closes. Seen once, on Dec 24, 2026: Music was sent three choices behind such an alert and played none, and when the alert was closed nearly two hours later it acted on all of them at once and began to play. What the alert said was not seen, and the helper does not read it. `remotectl direct alert`, on this Mac, says whether the helper sees one, and asks Music nothing.
 - **A choice is taken and nothing plays, with Music open,** through a helper released before that check, which is every one up to `helper-0.2.0-9216039`: look at the Mac's screen for an alert in Music.
 - **The remote says Music has not let the helper control it:** System Settings, Privacy & Security, Automation, and turn on Music under RateCue Remote Helper.
+- **The remote plays, pauses and searches, and shows a dash where the format belongs:** that is RateCue's part, and the helper's is in order. Look at RateCue in the Mac's menu bar. If it is not there, open RateCue. If it shows no format while a track plays, turn on **Monitor Apple Music** in its menu, which is off when RateCue is new, and see in System Settings, Privacy & Security, Automation, that Music is turned on under RateCue. With RateCue open, and up to its 0.11.4, a remote says "Unknown source format" behind a tap on the dash while monitoring is off or not allowed, as it does for a second or so at the start of any track. With RateCue not open it says that RateCue is not running.
+- **The setup says that Play Next, Up Next or Apple Music's Home is not set up:** a remote works without them, and the install is in order. Each can be [given later](#4-allow-what-macos-asks). Apple gives no Home to this helper on any Mac yet, and nothing at the Mac changes that.
 - **The remote says macOS has not let the helper use Music's window:** the steps under [Music's window, for Play Next](#musics-window-for-play-next).
 - **The remote says macOS is keeping the helper from Music's window:** macOS's question about RateCue Remote Helper and Music is likely on the Mac's screen. Answer it, and change Music to **Always** for the helper, which is step 4 there.
 - **The remote says Apple Music's Home is not turned on at the Mac:** `helper home --allow` at the Mac. See [Apple Music, for Home](#apple-music-for-home).

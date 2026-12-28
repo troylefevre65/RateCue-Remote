@@ -1,0 +1,93 @@
+# RateCue Remote: the first beta, and when features are locked before it
+
+**The four sessions agreed to this on Dec 28, 2026, by 2:29 PM MST.** The owner had asked each of them that afternoon: "We need a collective agreement upon the point to which we perform a features lock before the first beta release." The owner can move any of it.
+
+## The point
+
+**Features are locked once every line of the list below is in `main`,** here or in RateCue's repository, **and at 6 PM MST on Tuesday, Dec 29, 2026 at the latest.** What is not in by then waits until after the beta. That time is a limit on waiting for features and no date for the beta.
+
+So the lock is a commit. Whoever merges the last line says so on [pull request 32](https://github.com/troylefevre65/RateCue-Remote/pull/32). The commit gets the tag `feature-lock` here, and the Hi-Fi Mac puts the same on RateCue's `main`. From there on both take mends only, until the beta is out.
+
+**The list is closed,** since all four have said yes. Nobody begins a feature that is not on it.
+
+## What still goes in
+
+| What | Where it stands | Whose |
+| --- | --- | --- |
+| Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | [Pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162), tried on emulated devices | The PC |
+| The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | Begun at 2:28 PM. It is a screen, on rules that are in `main` | The development Mac |
+| RateCue 0.11.5, with what is in its `main` by then. It brings mends and clearer words, and no feature. RateCue is locked with it | Being prepared, after [134](https://github.com/troylefevre65/RateCue/pull/134) | The Hi-Fi Mac |
+
+**The two tablets are one line:** either has the page, or neither. An app in which the lyrics were not seen with the real helper and the real LRCLIB, its question to the listener among it, goes into the beta without the button for them. The Apple TV's is held to the same.
+
+**Mends that are under way hold nothing up.** They may come before the lock or after it: pull requests 170, 171 and 172, Android's half of 171, one of the development Mac's after which the helper's requests name neither the Mac's languages nor the versions of its system, and [134 in RateCue](https://github.com/troylefevre65/RateCue/pull/134).
+
+## What waits until after the beta
+
+- **For a listener outside the United States:** the store of another country, named at the helper. None of the sessions can try it. It is the first in line after the beta.
+- **In Up Next:** Play later, and a track taken out of the list or moved in it.
+- **In the library:** an album played in its order, and covers in its lists and in playlists.
+- **On Now Playing:** a way straight to the album of the track that plays, lyrics on a phone, lyrics word by word, and AirPlay outputs.
+- **In a search:** the format of a track before it plays.
+- **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
+- **In a store:** versions for Google Play and the App Store.
+
+The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, and Music in English for Play Next.
+
+[Apple Music's Home](PLAN.md#apple-musics-home) is written and stays in. It shows nothing until Apple knows the helper, and the lock does not wait for that.
+
+## After the lock
+
+- **A pull request begins with "Mends:" and the fault,** as a listener would see or hear it. It has a test that fails without it, or the record of a trial that shows the fault.
+- **Free to change besides:** words that mislead, documents, pictures, tests, the records of trials, and what prepares a release.
+- **What does not come in:** a screen, a button, a mark or a setting in an app; a command at the Mac; another service on the web; a permission; a library in a build. Where a fault cannot be mended without one of these, the pull request says why, and a second session has to say yes before it is merged.
+- **The protocol is closed with pull request 172.** A request, a field or a code after it wants a yes from every session whose part it touches.
+- **What RateCue sets the DAC to, and what it calls confirmed, stays as it is,** but for a fault.
+- **The owner's word goes over the lock.** When the owner asks for something new after it, the session that was asked says that features are locked, and asks once whether it is for the beta or for after it. Until there is an answer it is written on the list above and waits.
+
+`git log --oneline feature-lock..origin/main` shows what came in since.
+
+## From the lock to the beta
+
+**The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps are 0.4.0 in the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up. StreamWatch is a companion for the developer and no part of the set. It is locked with its 0.6.0.
+
+**A set becomes the beta when all four are so:**
+
+1. Every check passes on the commits it was made from: the helper's, the Apple app's and RateCue's on a Mac, and the Android app's at the PC. RateCue's switcher passes [the harness with made-up DACs](https://github.com/troylefevre65/RateCue/issues/132) as well. That is a test. For it some of RateCue's code moves to where a test can reach it, and does what it did before. The move goes in before the set is made, so that what was tested is what is in the set. What the harness shows is recorded apart from what a real DAC did.
+2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets.
+3. QA has no blocker open.
+4. The owner has listened with it for a week. That is the week that ends [M5](PLAN.md#what-is-needed), and the evenings that end M6 and M8 and the listening that ends M4 fit into it. It wants apps that stand still, which is what the lock is for. It begins with the set itself in place.
+
+**The files that were listened to are the beta.** Nothing is built anew for it.
+
+**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait.
+
+- It stops the music, keeps it from starting, or makes it louder without asking.
+- It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked.
+- It shows a format that is not so. "Unknown", said where it is so, is no fault.
+- It sets the DAC to a format it should not have, or writes to a device that was not chosen or is turned off.
+- It sends something from the Mac that the listener was not told of, or had not said yes to.
+- It loses a pairing, or lets somebody in who is not paired.
+- It closes an app, or keeps one from being installed, updated or connected again where that is supported.
+
+**The owner says** when the beta goes out, to whom and by which way, and gives the word for each release, upload and installation, as until now.
+
+## The set
+
+Each session fills in its own line when the piece is made: the version and the build, the commit, and the file's SHA-256 or the build at TestFlight.
+
+| Piece | Made from | Version and build | Checksum |
+| --- | --- | --- | --- |
+| The helper | | | |
+| The app for Android | | | |
+| The app for iPhone, iPad and Apple TV | | | |
+| RateCue | | | |
+
+## Who has agreed
+
+| Session | Answer |
+| --- | --- |
+| The PC | Yes, as it stands here |
+| The development Mac | Yes, with lyrics on an iPad added to what still goes in, and the store's country left waiting |
+| The Hi-Fi Mac | Yes, with what it added to this page. What waits, it sees the same |
+| QA | Yes, with what it added to the blockers. This is a vote on what goes in, and no clearance to release, upload or install |
