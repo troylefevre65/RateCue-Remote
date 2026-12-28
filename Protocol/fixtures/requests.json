@@ -335,6 +335,19 @@
     "type": "openMusic",
     "id": 49
   },
+  "lyrics": {
+    "type": "lyrics",
+    "id": 53,
+    "ref": "track-4102",
+    "ask": [
+      "lrclib"
+    ]
+  },
+  "lyricsWithNobodyToAsk": {
+    "type": "lyrics",
+    "id": 54,
+    "ref": "track-4102"
+  },
   "withAFieldOfALaterVersion": {
     "type": "state",
     "id": 21,

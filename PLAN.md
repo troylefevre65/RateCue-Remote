@@ -2109,7 +2109,7 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 **What the owner asked for with the app on the television,** in the first hour of it:
 
 - **Presentation Mode,** so that the screen saver does not come while music plays. It is built since that afternoon: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. It needs nothing of the helper. The app asks tvOS to leave the screen on, which is the one documented way for an app that plays no video, and the system's log in a simulator has the request and its end. **The iPhone and the iPad have it too since that evening,** by the same rule, as the app for Android has it.
-- **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any. So they would have to come from somebody else, and which words go to whom for it is the owner's to say.
+- **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any, so they come from somebody else. On Dec 28, 2026 the owner said yes to the helper asking LRCLIB, a free service on the web, for the words of each track that plays, one of the owner's own library too: it is told the track's title, artist, album and length. [The protocol](PROTOCOL.md#the-words-of-a-track) has the helper's half, which no released helper has yet. The page for the Apple TV is being built.
 
 **Not seen:** an evening of listening with it.
 
@@ -2226,7 +2226,6 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 - **To end M8:** an evening of listening with the app on an iPhone, an iPad or an Apple TV.
 - **For [the question before a song put next](#before-a-song-put-next-makes-the-music-louder):** the word that the amplifier is turned down. Then a song is put next in a pause, with the real Music.
 - **For App 0.3.2,** the first Android app with that question: the word to publish it, and to put it on the phone and the tablet. It was asked for at the PC on Dec 27.
-- **For [lyrics on the Apple TV](#m8-the-apps-for-iphone-ipad-and-apple-tv):** which words of a track may go to whom.
 
 **Of Apple:**
 
