@@ -390,4 +390,30 @@ class DeviceTests {
         assertEquals(DeviceWatch.Said("44.1 kHz / 16-bit", null), DeviceWatch.behindTheTap(state(null), false))
         assertNull(DeviceWatch.behindTheTap(other.copy(device = null), false))
     }
+
+    @Test
+    fun shownAloneTheWordsForADifferenceComeOnceItIsSeen() {
+        val format = DeviceWatch.Said("44.1 kHz / 16-bit", null)
+        val matches = DeviceWatch.Said("44.1 kHz / 16-bit", "Device matches the track format")
+        assertEquals(matches, DeviceWatch.standingAlone(same, watch.shown))
+        // At a change of track the device follows a moment later, and no long words come and go for that.
+        watch.state(other)
+        timer.pass(DeviceWatch.WAITS - 1)
+        assertEquals(format, DeviceWatch.standingAlone(other, watch.shown))
+        watch.state(same)
+        assertEquals(matches, DeviceWatch.standingAlone(same, watch.shown))
+        // One that goes on differing is said to, and so is one that RateCue holds there on purpose.
+        for ((state, said) in listOf(other to words, state("onPurpose", held) to held)) {
+            watch.state(state)
+            assertEquals(format, DeviceWatch.standingAlone(state, watch.shown))
+            timer.pass(DeviceWatch.WAITS)
+            assertEquals(said, DeviceWatch.standingAlone(state, watch.shown)?.match)
+        }
+        // Whoever wants to see nothing of it has the format alone, and so has everybody where RateCue does not say.
+        ways = DeviceWays(DeviceWay.Nothing, DeviceWay.Nothing)
+        watch.chosen()
+        assertEquals(format, DeviceWatch.standingAlone(other, watch.shown))
+        assertEquals(format, DeviceWatch.standingAlone(state(null), null))
+        assertNull(DeviceWatch.standingAlone(other.copy(device = null), null))
+    }
 }

@@ -64,6 +64,10 @@ enum RemoteCtl {
           choose-next-library <id>           Put a library track after the one that plays.
           choose-next-playlist <id> <track id> <place>
                                              Put a track of a playlist after the one that plays.
+                                             All three say so and ask first where that makes the music
+                                             louder at once: Music can turn a station's track down, and
+                                             a track put next ends that. With --louder they say it and
+                                             do not ask.
           open-music                         Open Music on the helper's Mac when it is not open, behind
                                              what is in front there, and wait until it answers. Nothing
                                              is played.
@@ -177,6 +181,8 @@ enum RemoteCtl {
         // passed over for another choice, which would then play in its order unremarked.
         let shuffled = flag("--shuffle", in: &arguments)
         guard !shuffled || command == "choose-playlist" else { throw Problem("--shuffle is for choose-playlist, with a playlist's id alone.") }
+        let louder = flag("--louder", in: &arguments)
+        guard !louder || command.hasPrefix("choose-next") else { throw Problem("--louder is for choose-next and its two kin.") }
         switch command {
         case "state": request = ["type": "state"]
         case "watch": request = ["type": "state"]
@@ -309,6 +315,7 @@ enum RemoteCtl {
 
         let client = try connect()
         defer { client.close() }
+        if command.hasPrefix("choose-next") { try askBeforeItGetsLouder(client, isToldTo: louder) }
         let reply = try client.request(request, onEvent: { printEvent($0) })
         if command == "watch" {
             printJSON(reply["state"] ?? reply)
@@ -319,6 +326,21 @@ enum RemoteCtl {
         }
         printReply(command, reply)
         try afterReply?(reply, client)
+    }
+
+    /// Says that a track put next makes the music louder, where it does, and asks whether it is to be put next
+    /// all the same: `LouderNext` has when, and in which words. With nobody at a terminal to answer, nothing is
+    /// sent. It is all written beside what the command prints, which a program may read.
+    static func askBeforeItGetsLouder(_ client: RemoteClient, isToldTo: Bool) throws {
+        func write(_ text: String) { FileHandle.standardError.write(Data(text.utf8)) }
+        let mayGo = try LouderNext.mayGo({ try client.request(["type": "state"])["state"] as? [String: Any] ?? [:] }, answer: { question in
+            write("\(question.title). \(question.words)\n")
+            if isToldTo { return true }
+            guard isatty(STDIN_FILENO) == 1 else { throw Problem("Nothing was sent to Music. With --louder the track is put next all the same.") }
+            write("\(LouderNext.answers[1])? [y/N] ")
+            return ["y", "yes"].contains(readLine()?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")
+        })
+        guard mayGo else { throw Problem("Nothing was sent to Music.") }
     }
 
     /// True when --json was given: a reply is printed as it came.

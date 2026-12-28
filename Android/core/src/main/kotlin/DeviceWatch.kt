@@ -241,5 +241,14 @@ class DeviceWatch(
             val match = device.matchText?.takeUnless { noticed } ?: return Said(format, null)
             return Said(format.takeUnless { it in match }, match)
         }
+
+        /**
+         * The same where what plays is shown alone, with nothing to tap. RateCue's words for a
+         * device at another format stand there from when it is `seen` without a tap: at a change of
+         * track it may be at one for a moment, and long words would come and go. Until then its
+         * format stands by itself.
+         */
+        fun standingAlone(state: RemoteState, seen: Shown?): Said? =
+            behindTheTap(state, noticed = seen == null && state.device?.match != DeviceMatch.Matches)
     }
 }

@@ -245,6 +245,7 @@ public final class HelperRuntime: RemoteBackend {
     private var lastPlayedAt = -Double.infinity
     private var between = BetweenTracks()
     private var standstill = Standstill()
+    private var station = StationWatch()
     private var afterAnError = AfterAnError()
     /// How soon Music is looked at again after a look that fell between two tracks.
     static let looksAgainAfter = 0.4
@@ -1635,6 +1636,7 @@ public final class HelperRuntime: RemoteBackend {
                             }
                         }
                     )
+                    self.station.chose(reference, result.outcome.failure)
                     switch result.outcome.straight {
                     case .stayed?: self.log("Music did not go straight to the track chosen, and stayed where it was. The track was started without that.")
                     case .elsewhere?: self.log("Music was sent straight to the track chosen and went to another. The track was started without that.")
@@ -2100,12 +2102,15 @@ public final class HelperRuntime: RemoteBackend {
         ticksSincePoll = 0
         let music: Result<NowPlaying, MusicError>
         var isBetweenTracks = false
+        var isAStation = false
         do {
             let now = try self.music.nowPlaying()
             noteWhatPlays(now)
             let seen = Clocks.continuous()
             isBetweenTracks = between.take(now, at: seen)
             standstill.take(now, at: seen)
+            station.take(now, at: seen)
+            isAStation = station.plays(now)
             if now.state == .playing { lastPlayedAt = seen }
             music = .success(now)
         } catch let error as MusicError {
@@ -2120,6 +2125,7 @@ public final class HelperRuntime: RemoteBackend {
             lastPlayedAt = -.infinity
             between.standsStill()
             standstill.forget()
+            station.forget()
         // A look that failed says nothing of what Music does, and the state has no track until one
         // succeeds. Until Dec 26, 2026 a Music that answered with an error was taken for one that
         // had stopped, and the next look came at the fifth tick.
@@ -2139,7 +2145,7 @@ public final class HelperRuntime: RemoteBackend {
         }
         let state = StateBuilder.make(
             music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
-            opensMusic: parts.openMusic != nil, standstill: standstill.told(at: Clocks.continuous())
+            opensMusic: parts.openMusic != nil, standstill: standstill.told(at: Clocks.continuous()), station: isAStation
         )
         return (state, isBetweenTracks)
     }

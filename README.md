@@ -124,7 +124,7 @@ swift run remotectl search take five         # search Apple Music
 swift run remotectl library albums           # the library's albums; also artists, songs, genres, composers
 swift run remotectl playlists                # the listener's playlists, each with the id that playlist takes
 swift run remotectl choose 193085545 193085790   # play that track of that album
-swift run remotectl choose-next 193085545 193085790   # put it after the track that plays
+swift run remotectl choose-next 193085545 193085790   # put it after the track that plays; asks first where that makes the music louder
 swift run remotectl up-next                  # what Music plays next, once Music knows the helper as a remote
 swift run remotectl open-music               # open Music when it is not open, and wait until it answers
 swift run remotectl --help

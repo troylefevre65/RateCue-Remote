@@ -12,6 +12,8 @@ public struct RemoteState: Equatable, Sendable {
         /// The level that Music gives the track by itself, in percent, by RateCue's status: 100 leaves
         /// the samples alone. Nil without a track, and when RateCue gives none.
         public var soundCheckLevel: Int?
+        /// True while a station plays, as far as the helper knows: `StationWatch` has it.
+        public var station = false
         /// True while Music's shuffle is on. Nil when Music was not read.
         public var shuffle: Bool?
         /// How Music's repeat stands. Nil when Music was not read.
@@ -101,6 +103,7 @@ public struct RemoteState: Equatable, Sendable {
         var music: [String: Any] = ["running": self.music.running, "allowed": self.music.allowed, "player": self.music.player.rawValue]
         if let volume = self.music.volume { music["volume"] = volume }
         if let level = self.music.soundCheckLevel { music["soundCheckLevel"] = level }
+        if self.music.station { music["station"] = true }
         if let shuffle = self.music.shuffle { music["shuffle"] = shuffle }
         if let repeats = self.music.repeats { music["repeat"] = repeats.rawValue }
         if self.music.canOpen { music["canOpen"] = true }
@@ -159,10 +162,11 @@ public enum StateBuilder {
     /// `stuckIsConfirmed` is false when Music has only just been seen "paused" with nothing loaded.
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
     /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks. `standstill`
-    /// is what there is to tell of a track that Music came to and did not play.
+    /// is what there is to tell of a track that Music came to and did not play. `station` is true where the
+    /// helper has it that a station plays.
     public static func make(
         music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
-        opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil
+        opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil, station: Bool = false
     ) -> RemoteState {
         var notices: [String] = []
         if showsAnAlert { notices.append("musicShowsAlert") }
@@ -189,6 +193,7 @@ public enum StateBuilder {
                 position: playing?.position, positionAt: now, fromCatalog: info.fromCatalog,
                 artwork: "track-\(info.databaseID)", favorite: info.favorite
             )
+            musicState.station = station
         }
 
         var format = RemoteState.Format(available: false)
