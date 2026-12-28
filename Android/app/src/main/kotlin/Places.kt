@@ -44,6 +44,37 @@ class Column(context: Context, attributes: AttributeSet?) : FrameLayout(context,
 }
 
 /**
+ * Words, and under them a foot with what there is to do, which is whole and in sight whatever the
+ * words need. They have the rest of the room, and are in a view that moves them under the finger
+ * where that is too little. Where it is more than the two need, they are in the middle of it together.
+ */
+class Footed(context: Context, attributes: AttributeSet?) : ViewGroup(context, attributes) {
+    private val words: View get() = getChildAt(0)
+    private val foot: View get() = getChildAt(1)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val wide = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthSpec), MeasureSpec.EXACTLY)
+        val room = if (MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(heightSpec)
+        foot.measure(wide, atMost(room))
+        words.measure(wide, atMost(if (room == Int.MAX_VALUE) room else room - foot.measuredHeight))
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), resolveSize(words.measuredHeight + foot.measuredHeight, heightSpec))
+    }
+
+    private fun atMost(room: Int) =
+        if (room == Int.MAX_VALUE) MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED) else MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST)
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val from = (height - words.measuredHeight - foot.measuredHeight) / 2
+        val between = from + words.measuredHeight
+        words.layout(0, from, width, between)
+        foot.layout(0, between, width, between + foot.measuredHeight)
+    }
+
+    /** It moves nothing itself, so what is on it shows a touch at once. */
+    override fun shouldDelayChildPressedState(): Boolean = false
+}
+
+/**
  * The panel Up Next is on. It always has a height of its own to give to the list in it.
  *
  * On a very low screen the middle of Now Playing scrolls, and what is in it is asked how high it
@@ -102,7 +133,12 @@ internal class Fitting(private val view: TextView, private val least: Float = 0f
  * beside the library on a 7-inch tablet the last of the four once stood alone on a second line.
  */
 class OneLine(context: Context, attributes: AttributeSet?) : TextView(context, attributes) {
-    private val fitting = Fitting(this)
+    private var fitting = Fitting(this)
+
+    /** Has words that would have to be smaller than this share of their size keep it, and go on in another line. */
+    fun goesOnBelow(least: Float) {
+        fitting = Fitting(this, least)
+    }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         fitting.into(widthSpec, listOf(text.toString()))

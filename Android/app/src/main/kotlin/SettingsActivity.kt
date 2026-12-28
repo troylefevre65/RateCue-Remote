@@ -2,9 +2,7 @@
 package org.ratecue.remote
 
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -69,7 +67,7 @@ class SettingsActivity : PresentingActivity() {
         pair = findViewById(R.id.pair)
         forget = findViewById(R.id.forget)
         updatePage = findViewById(R.id.update_page)
-        updatePage.setOnClickListener { newerApp?.let(::browse) }
+        updatePage.setOnClickListener { newerApp?.let(::open) }
         updatesNow = findViewById(R.id.updates_now)
         // The helper looks at the releases again, where it has not just done so. Nothing is fetched or installed.
         updatesNow.setOnClickListener { controller.wantReleases(fresh = true) }
@@ -138,17 +136,11 @@ class SettingsActivity : PresentingActivity() {
         question.ask(Question.Of.Way(device), dialog)
     }
 
-    /** Opens a page in the device's own browser. This app goes on reaching nothing but the helper. */
-    private fun browse(page: String) {
-        try {
-            // In a task of the browser's own. Some browsers would else come to stand on this app's screens, and the app's
-            // mark on the launcher would then bring the page and not the remote.
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            // An old device kept as a remote may have no browser left. The address is said, to be opened elsewhere.
-            notOpened = page
-            changed()
-        }
+    /** Opens the page of the newer app. An old device kept as a remote may have no browser left: the address is said then, to be opened elsewhere. */
+    private fun open(page: String) {
+        if (browse(page)) return
+        notOpened = page
+        changed()
     }
 
     private fun offerToForget() {
