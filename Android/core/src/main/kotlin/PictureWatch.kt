@@ -179,6 +179,18 @@ class PictureWatch(private val timer: Timer, private val ask: (Asking) -> Unit) 
     }
 
     /**
+     * The picture on show was asked for in a smaller size than it is drawn in from now on, and is
+     * asked for once more. A track with none on show is not: its next asking is in the new size.
+     */
+    fun larger() {
+        val same = known ?: return
+        if (current == null || shown == null) return
+        again?.cancel()
+        again = null
+        send(same, turn)
+    }
+
+    /**
      * Makes the next asking of the track, if one is left: the first at once, the next two after
      * their waits, and more after those only while no picture is on show.
      */

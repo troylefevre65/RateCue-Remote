@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.ratecue.remote.core.Player
+import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.TransportAction
 import kotlin.math.roundToInt
 
@@ -106,7 +107,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             track != null -> {
                 title.text = track.title
                 named = track.title
-                said = listOf(track.artist, track.album).filter(String::isNotBlank).joinToString(" — ")
+                said = Says.under(track)
             }
             else -> {
                 // With no connection the line at the top says so, and there is nothing to add here.

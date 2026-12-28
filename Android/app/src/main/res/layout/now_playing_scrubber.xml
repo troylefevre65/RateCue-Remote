@@ -50,4 +50,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="-6dp" />
+
+    <include layout="@layout/now_playing_call_out" />
 </merge>

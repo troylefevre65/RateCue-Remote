@@ -76,6 +76,26 @@ class ValueTests {
     }
 
     @Test
+    fun howATrackWasMasteredIsReadWhereTheLoudnessIsOneThatATrackCanHave() {
+        fun said(master: String?, player: String = "playing"): RemoteState {
+            val more = master?.let { ",\"master\":$it" }.orEmpty()
+            return RemoteState.read(read("""{"music":{"running":true,"player":"$player"},"notices":[]$more}""") as JsonObject)!!
+        }
+        val whole = """{"loudness":-6,"loudestPassage":-2.5,"truePeak":0.84375}"""
+        assertEquals(RemoteState.Master(-6.0, 0.84375, -2.5), said(whole).master)
+        // The other two may be missing, or be no numbers, and the loudness counts all the same.
+        assertEquals(RemoteState.Master(-23.0, null, null), said("""{"loudness":-23}""").master)
+        assertEquals(RemoteState.Master(-23.0, null, null), said("""{"loudness":-23,"truePeak":"0","loudestPassage":null}""").master)
+        // Without a loudness there is nothing to say, and silence and more than full scale are none.
+        for (nothing in listOf("""{"truePeak":-0.5}""", """{"loudness":"-6"}""", """{"loudness":0}""", """{"loudness":3}""", """{"loudness":-70}""", "-6", "null", null)) {
+            assertNull(said(nothing).master, "$nothing")
+        }
+        // It is the track's, and while Music does not play it there is no format beside it that it could be said of.
+        assertNull(said(whole, player = "paused").mastered)
+        assertEquals(said(whole).master, said(whole).mastered)
+    }
+
+    @Test
     fun aRefusalThatSaysNothingIsPutInWords() {
         for (more in listOf("", ""","message":" """", ""","message":7""")) {
             val reply = assertIs<Incoming.Reply>(Messages.read("""{"id":1,"ok":false,"error":"playFailed"$more}"""))
@@ -220,6 +240,18 @@ class ValueTests {
         assertEquals("1:02:07", FormatWords.time(3_727.0))
         assertEquals("0:00", FormatWords.time(-3.0))
         assertEquals("0:00", FormatWords.time(Double.NaN))
+    }
+
+    @Test
+    fun theTimeGoneAndTheTimeLeftAddUpToTheTracksLength() {
+        assertEquals("−3:50", FormatWords.timeLeft(98.4, 328.832))
+        assertEquals("1:38", FormatWords.time(98.4))
+        assertEquals("5:28", FormatWords.time(328.832))
+        assertEquals("−0:00", FormatWords.timeLeft(330.0, 328.832))
+        // With no position it is the length, and nothing for a track with none.
+        assertEquals("5:28", FormatWords.timeLeft(null, 328.832))
+        assertEquals("", FormatWords.timeLeft(12.0, null))
+        assertEquals("", FormatWords.timeLeft(12.0, 0.0))
     }
 
     @Test

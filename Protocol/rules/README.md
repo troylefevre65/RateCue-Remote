@@ -8,6 +8,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | --- | --- |
 | `says.json` | What an app says in words, on the screen and to whoever has it read out, and the sentences that never change |
 | `format-words.json` | A format as RateCue writes it, a position and a length, as they are written and as they are read out |
+| `loudness.json` | How a track was mastered, where that is to be called out, and how many of its bits reach the device |
 | `up-next-page.json` | The opened list of Up Next, what stands in its place, and a track's place in it |
 | `start-page.json` | The start page, and when it asks for the playlists |
 | `arrangement.json` | How the library and Now Playing share a window |
@@ -18,6 +19,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `state-watch.json` | How long a track stays on show when a look at Music has failed |
 | `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |
 | `playing-line.json` | Which line of a list is the track that plays |
+| `presentation-watch.json` | Presentation Mode: how long the screen is kept on, and when what plays is shown alone |
 
 ## How a file is read
 

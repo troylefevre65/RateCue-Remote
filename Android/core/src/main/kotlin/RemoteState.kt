@@ -96,6 +96,8 @@ data class RemoteState(
      * every other time, and from a helper up to 0.3.16, which does nothing about it.
      */
     val standstill: Standstill? = null,
+    /** How the playing track was mastered. Null from a helper up to 0.3.17 and a RateCue up to 0.11.3, and where RateCue does not say. */
+    val master: Master? = null,
 ) {
     data class Music(
         val running: Boolean,
@@ -200,7 +202,20 @@ data class RemoteState(
         val over: Boolean,
     )
 
+    /** How a track was mastered, as Music's log has it and RateCue reads it there. [Loudness] has what is said of it. */
+    data class Master(
+        /** How loud the whole of it is, in LUFS. It is below zero, and the nearer to that the louder. */
+        val loudness: Double,
+        /** The highest that its peaks go, in decibels from full scale, which a loud master's go past. */
+        val truePeak: Double?,
+        /** How loud its loudest three seconds are, in LUFS. */
+        val loudestPassage: Double?,
+    )
+
     fun says(notice: String): Boolean = notice in notices
+
+    /** How the playing track was mastered. Null while Music does not play, as [turnedTo] is, and for the same reason. */
+    val mastered: Master? get() = master?.takeIf { music.player == Player.Playing }
 
     /**
      * What Music turns the playing track down or up to by itself, in percent. Null where it leaves
@@ -238,6 +253,7 @@ data class RemoteState(
                 device = fields.part("device")?.let(::device),
                 notices = fields.list("notices").orEmpty().mapNotNull { it.asText },
                 standstill = fields.part("standstill")?.let(::standstill),
+                master = fields.part("master")?.let(::master),
             )
         }
 
@@ -283,6 +299,10 @@ data class RemoteState(
                 matchText = fields.text("matchText")?.takeIf { it.isNotBlank() },
             )
         }
+
+        /** Null for a loudness that no track has. */
+        private fun master(fields: JsonObject): Master? =
+            fields.number("loudness")?.takeIf { it > -70 && it < 0 }?.let { Master(it, fields.number("truePeak"), fields.number("loudestPassage")) }
 
         /** Null where there are no words to show. */
         private fun standstill(fields: JsonObject): Standstill? =

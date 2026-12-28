@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote.core
 
+import kotlin.math.floor
+
 /**
  * A format in words, in RateCue's form. The format of the playing track comes from the helper as
  * text already. This writes the two the helper gives as numbers, the next track's and the
@@ -77,6 +79,17 @@ object FormatWords {
         val minutes = whole % 3_600 / 60
         val rest = (whole % 60).toString().padStart(2, '0')
         return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
+    }
+
+    /**
+     * The time that is left of a track, with a minus before it. It is of whole seconds, as the time
+     * gone is, so that the two add up to the track's length. With no position it is that length, and
+     * nothing for a track with none.
+     */
+    fun timeLeft(at: Double?, duration: Double?): String = when {
+        duration == null || duration <= 0 -> ""
+        at == null -> time(duration)
+        else -> "−" + time((floor(duration) - floor(at)).coerceAtLeast(0.0))
     }
 
     /**

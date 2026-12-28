@@ -20,6 +20,7 @@ import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.Loudness
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
@@ -60,6 +61,7 @@ import org.ratecue.remote.standin.World
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.math.log10
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -2576,7 +2578,7 @@ class LinkTests {
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
             helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
-            helper.passesTheMatchOn, helper.goesPast,
+            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
@@ -2801,6 +2803,55 @@ class LinkTests {
         helper.change { volume = 90 }
         remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
         assertNull(level())
+    }
+
+    @Test
+    fun howATrackWasMasteredComesWithTheStateForAnAlbumToo() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+        // It is there for the track at once, and counts while Music plays, as the level does.
+        assertNotNull(remote.state?.master)
+        assertNull(remote.state?.mastered)
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("the album should be playing") { remote.state?.mastered != null }
+        assertEquals(100, remote.state?.music?.soundCheckLevel)
+
+        // Music brings the tracks of a station to one loudness, so what it turns each of them to goes with its master.
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(home.sections[0].lines.single().item)).last().stage)
+        val praised = ArrayList<Boolean>()
+        val tracks = Shelf.stations.getValue(Shelf.KEPT_STATION).tracks
+        for (track in tracks) {
+            remote.await("the station should play \"${track.title}\"") { remote.state?.track?.title == track.title }
+            val state = assertNotNull(remote.state)
+            val turned = 20 * log10(assertNotNull(state.music.soundCheckLevel) / 100.0)
+            assertEquals(-16.0, assertNotNull(state.mastered).loudness + turned, 0.1, track.title)
+            praised.add(Loudness.praises(state))
+            if (track !== tracks.last()) assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        }
+        // Some of them are dynamic masters, and some are not.
+        assertEquals(setOf(true, false), praised.toSet(), "$praised")
+
+        // The numbers are RateCue's. A master as loud as this one has Music turn it down to 32%.
+        helper.change { masterOfAll = World.Master(-6.0, 0.84375, -2.5) }
+        remote.await("the master should be the one that was set") { remote.state?.master == RemoteState.Master(-6.0, 0.84375, -2.5) }
+        assertEquals(32, remote.state?.turnedTo)
+        assertEquals("Loudness war: −6 LUFS · 22.3 of 24 bits", Loudness.callOut(assertNotNull(remote.state)))
+        // The peaks may be missing.
+        helper.change { masterOfAll = World.Master(-23.0) }
+        remote.await("the master should have no peaks") { remote.state?.master == RemoteState.Master(-23.0, null, null) }
+
+        // A RateCue up to 0.11.3 does not say it, and a helper up to 0.3.17 does not pass it on.
+        helper.change { saysMaster = false }
+        remote.await("RateCue should not say it") { remote.state?.master == null }
+        helper.change { saysMaster = true }
+        remote.await("RateCue should say it") { remote.state?.master != null }
+        helper.answerAs(StandInHelper.Built.GoesPast)
+        helper.change { volume = 90 }
+        remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
+        assertNull(remote.state?.master)
+        assertNotNull(remote.state?.music?.soundCheckLevel)
     }
 
     @Test
@@ -3278,22 +3329,42 @@ class LinkTests {
         assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), typed(digits, away, nobody()).result)
     }
 
-    @Test
-    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+    /** Something with a helper's certificate that is connected to, reads what it is asked, says `words` and hangs up. */
+    private fun <T> saying(words: String, then: (at: Endpoint, certificate: Fingerprint) -> T): T {
         val identity = StandInHelper.newIdentity()
-        val digits = TypedCode("123456", Fingerprint.of(identity.certificate.encoded)).digits
         val tls = HandshakeCertificates.Builder().heldCertificate(identity).build().sslContext().serverSocketFactory
-        tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { full ->
+        return tls.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { there ->
             thread(isDaemon = true) {
-                full.accept().use {
+                there.accept().use {
                     val asked = it.getInputStream().bufferedReader()
                     while (!asked.readLine().isNullOrEmpty()) Unit
-                    it.getOutputStream().write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    it.getOutputStream().write(words.toByteArray())
                 }
             }
-            val ended = typed(digits, endpoint(helper()), Endpoint("127.0.0.1", full.localPort, null))
+            then(Endpoint("127.0.0.1", there.localPort, null), Fingerprint.of(identity.certificate.encoded))
+        }
+    }
+
+    @Test
+    fun theNamedHelperThatRefusesTheConnectionIsNoMistypedDigit() {
+        saying("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n") { full, certificate ->
+            val ended = typed(TypedCode("123456", certificate).digits, endpoint(helper()), full)
             assertEquals(PairingAttempt.Result.Failed(HelperLine.REFUSED_THE_CONNECTION), ended.result)
-            assertEquals(full.localPort, ended.with.at.port)
+            assertEquals(full.port, ended.with.at.port)
+        }
+    }
+
+    @Test
+    fun aHelperThatWasReachedAndThenLostIsToldFromOneThatCouldNotBeReached() {
+        // The words are the same, and only of the second is the network the first thing to look at.
+        saying("") { lost, certificate ->
+            val digits = TypedCode("123456", certificate).digits
+            val ended = typed(digits, lost)
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), ended.result)
+            assertEquals(certificate, ended.shown)
+            val never = typed(digits, nobody())
+            assertEquals(PairingAttempt.Result.Failed(HelperLine.CANNOT_BE_REACHED), never.result)
+            assertNull(never.shown)
         }
     }
 

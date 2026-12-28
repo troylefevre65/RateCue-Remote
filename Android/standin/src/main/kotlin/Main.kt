@@ -53,6 +53,11 @@ Commands, one a line:
                     it begins, each track of a station has a level of its own, and the tracks of an
                     album or a playlist are left alone
   level said|unsaid whether RateCue says that level, which it does not up to its 0.10.2
+  master LOUDNESS [PEAK [PASSAGE]]  how every track was mastered: how loud it is in LUFS, how high
+                    its peaks go in decibels from full scale, and how loud its loudest passage is
+  master own        each track has a master of its own, as it begins, and a station's tracks are
+                    turned to a level that goes with it
+  master said|unsaid  whether RateCue says how a track was mastered, which it does not up to its 0.11.3
   shuffle on|off    set Music's own shuffle, as a person at the Mac would. Music says that it
                     is off while a station or an album of Apple Music is on
   repeat off|one|all  set Music's own repeat, as a person at the Mac would
@@ -70,7 +75,7 @@ Commands, one a line:
                     error at Apple's end. The helper says so, and a play or a skip from a remote
                     goes past that track. With twice, Music does not play the one after it either
   music goeson|stays  whether the helper goes past such a track by itself after four seconds, and
-                    says for twenty that Music went on. No helper does so yet
+                    says for twenty that Music went on, much as one from 0.3.17 on does
   music slips N     one look at Music comes to nothing: the state is without its track for N
                     milliseconds, 250 unless told
   music keeps|takes whether Music goes on with the album it had when a play sequence hands it another
@@ -95,7 +100,7 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast  answer as a helper built before
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -112,7 +117,8 @@ Commands, one a line:
                     as one with a cover for every line there that does not say what Music turns a
                     track to, as one that says that and not whether the device has the track's
                     format, as one that says that too and leaves a Music that did not play a track
-                    as it is, or as one with everything. The last seventeen say which commit they
+                    as it is, as one that goes past that track and does not say how a track was
+                    mastered, or as one with everything. The last eighteen say which commit they
                     were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
@@ -294,6 +300,16 @@ private class Console(
                     else -> {
                         val percent = argument?.toIntOrNull()?.takeIf { it in 1..400 } ?: return say("level takes a number of percent, 1 to 400, own, said or unsaid.")
                         helper.change { levelOfAll = percent }
+                    }
+                }
+                "master" -> when (argument) {
+                    "own" -> helper.change { masterOfAll = null }
+                    "said" -> helper.change { saysMaster = true }
+                    "unsaid" -> helper.change { saysMaster = false }
+                    else -> {
+                        val numbers = words.drop(1).map { it.toDoubleOrNull() }
+                        if (numbers.isEmpty() || numbers.size > 3 || null in numbers) return say("master takes one to three numbers, as -6 0.8 -2.5, or own, said or unsaid.")
+                        helper.change { masterOfAll = World.Master(numbers.first()!!, numbers.getOrNull(1), numbers.getOrNull(2)) }
                     }
                 }
                 "shuffle" -> {
@@ -567,6 +583,7 @@ private class Console(
         line.append(" | ")
         line.append(if (format?.word("available") == "true") "${format.word("text") ?: "no format"} (${format.word("certainty")})" else "RateCue is not running")
         part("device")?.word("match")?.let { line.append(", the device $it") }
+        part("master")?.word("loudness")?.let { line.append(", mastered at $it LUFS") }
         part("next")?.let { line.append(" | next ${it.word("stage")}") }
         (state["notices"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { notices -> line.append(" | notices: ${notices.joinToString { (it as JsonPrimitive).content }}") }
         return line.toString()

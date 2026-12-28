@@ -23,6 +23,12 @@ class FormatLine(context: Context, attributes: AttributeSet? = null) : TextView(
     /** The one of them that is on the line. */
     private var given: CharSequence? = null
     private var measuring = false
+    private var fitting: Fitting? = null
+
+    /** Has the letters written smaller where that keeps all the words on one line, down to this share of their size. */
+    fun staysOnOneLine(least: Float) {
+        fitting = Fitting(this, least)
+    }
 
     /**
      * The words, as they came. A screen reader is given them so: the hyphen that no line is broken
@@ -53,6 +59,7 @@ class FormatLine(context: Context, attributes: AttributeSet? = null) : TextView(
             // A hair less than there is: since Android 15 a line is broken by the letters' own outlines, which can be wider than their places.
             val room = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight - resources.displayMetrics.density
             measuring = true
+            fitting?.into(widthMeasureSpec, listOf(ways.first().toString()))
             give(ways.firstOrNull { fits(it, room) } ?: ways.last())
             measuring = false
         }

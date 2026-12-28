@@ -11,6 +11,9 @@ import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * A made-up Mac for the app to talk to: Music with an album lined up, and RateCue's report of what
@@ -48,6 +51,12 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         val fromCatalog: Boolean = true,
     ) {
         val lossy: Boolean get() = bitDepth == null
+    }
+
+    /** How a track was mastered, in the numbers of Music's log: how loud it is and its loudest passage in LUFS, and how high its peaks go in decibels from full scale. */
+    class Master(val loudness: Double, val truePeak: Double? = null, val loudestPassage: Double? = null) {
+        /** What Music turns such a track to where it evens out how loud the tracks are, in percent. */
+        val evened: Int get() = (100 * 10.0.pow((EVENED_TO - loudness) / 20)).roundToInt()
     }
 
     /** Why Music would not do as asked: an error of the protocol, and words for the screen. */
@@ -179,8 +188,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
 
     /**
      * What Music turns the track to by itself, in percent, and 100 where it leaves the track
-     * alone. It evens out how loud the tracks of a station are, each by a number of its own, and
-     * leaves those of an album and of a playlist alone. A track put next in a station is left
+     * alone. It evens out how loud the tracks of a station are, each by how loud it was mastered,
+     * and leaves those of an album and of a playlist alone. A track put next in a station is left
      * alone too, and so is the one before it from that moment on. That is how the Hi-Fi Mac's
      * Music had it on Dec 26, 2026, with Sound Check off in its settings. Null with no track, and
      * where RateCue does not say.
@@ -190,8 +199,29 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
             val place = index?.takeIf { saysLevel } ?: return null
             levelOfAll?.let { return it }
             val isLeftAlone = !isStation || songs.subList(place, minOf(place + 2, songs.size)).any { it in wasPutNext }
-            return if (isLeftAlone) 100 else LEVELS[Math.floorMod(songs[place].title.hashCode(), LEVELS.size)]
+            return if (isLeftAlone) 100 else mastering(songs[place]).evened
         }
+
+    /** How every track was mastered, whatever Music plays. Null while each of them has a master of its own. */
+    var masterOfAll: Master? = null
+
+    /** False for a RateCue up to 0.11.3, whose status does not have [master]. */
+    var saysMaster = true
+
+    /**
+     * How the track was mastered. Music's log has it for the tracks of an album too, which Music
+     * leaves alone. Null with no track, and where RateCue does not say.
+     */
+    val master: Master? get() = index?.takeIf { saysMaster }?.let { mastering(songs[it]) }
+
+    /** Where a level was set for every track, the master is one that Music would turn to it, with peaks that go to full scale. */
+    private fun mastering(song: Song): Master {
+        masterOfAll?.let { return it }
+        val level = levelOfAll ?: return MASTERS[Math.floorMod(song.title.hashCode(), MASTERS.size)]
+        fun tenth(number: Double) = (number * 10).roundToInt() / 10.0
+        val loudness = tenth(EVENED_TO - 20 * log10(level / 100.0))
+        return Master(loudness, truePeak = 0.5, loudestPassage = tenth(loudness + 3.6))
+    }
 
     var rateCueRunning = true
     var report = Report.DecoderConfirmed
@@ -555,8 +585,9 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * state said how Music's shuffle stands, and `repeatSaid` for one built before it said how
      * Music's repeat stands, and `starSaid` for one built before it said whether the track is a
      * favorite. `opens` is false for one built before it opened Music for a handset,
-     * `levelSaid` for one built before it passed on what Music turns the track to, and `matchSaid`
-     * for one built before it passed on whether the device has the track's format.
+     * `levelSaid` for one built before it passed on what Music turns the track to, `matchSaid`
+     * for one built before it passed on whether the device has the track's format, and
+     * `masterSaid` for one built before it passed on how the track was mastered.
      */
     fun state(
         shuffleSaid: Boolean = true,
@@ -565,6 +596,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         opens: Boolean = true,
         levelSaid: Boolean = true,
         matchSaid: Boolean = true,
+        masterSaid: Boolean = true,
     ): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
@@ -597,6 +629,14 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                     put("from", if (playing.fromCatalog) "catalog" else "library")
                     put("artwork", artworkRef())
                     if (starSaid && saysFavorites) put("favorite", starOf(playing) in starred)
+                }
+            }
+            // RateCue's as well, and it goes with the track.
+            if (playing != null && rateCueRunning && masterSaid) master?.let {
+                putJsonObject("master") {
+                    put("loudness", it.loudness)
+                    it.truePeak?.let { peak -> put("truePeak", peak) }
+                    it.loudestPassage?.let { passage -> put("loudestPassage", passage) }
                 }
             }
             putJsonObject("format") {
@@ -699,8 +739,18 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         /** How long before a track's end Music is taken to have buffered the next one. */
         const val PREBUFFERED_BEFORE_THE_END = 30.0
 
-        /** What the tracks of a station are turned to, in percent: numbers from the Hi-Fi Mac's log of Dec 26, 2026, and a track that is as loud as it should be. */
-        private val LEVELS = listOf(58, 129, 71, 36, 100, 84)
+        /** How loud Music has every track of a station, in LUFS. */
+        private const val EVENED_TO = -16.0
+
+        /**
+         * How the made-up tracks were mastered. In a station Music turns them to 58, 129, 71, 36, 100
+         * and 84%: numbers from the Hi-Fi Mac's log of Dec 26, 2026, and a track that is as loud as it
+         * should be. The fourth is of the loudness war, and the second and the fifth are dynamic.
+         */
+        private val MASTERS = listOf(
+            Master(-11.3, -0.4, -7.9), Master(-18.2, -1.2, -12.1), Master(-13.0, -0.2, -9.6),
+            Master(-7.1, 0.6, -5.2), Master(-16.0, -0.9, -10.6), Master(-14.5, -0.6, -8.7),
+        )
 
         private val form = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 

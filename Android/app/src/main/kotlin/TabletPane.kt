@@ -101,6 +101,9 @@ class TabletPane(
         sides()
     }
 
+    // The side that was touched last says whether somebody reads.
+    override val reads: Boolean get() = ahead || playing.reads
+
     // MARK: What is made
 
     private fun views(layout: Int, into: ViewGroup, room: Arrangement.Room): View =

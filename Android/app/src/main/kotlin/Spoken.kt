@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.ratecue.remote
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
@@ -39,6 +40,12 @@ fun View.readOut(isRead: Boolean) {
 /** Whether a screen reader has the touches, and reads out what is on the screen. */
 val Context.isReadOut: Boolean
     get() = (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+
+/** Whether a service has the device's keys, as Switch Access does for whoever goes through the screen with a switch or two. */
+val Context.isSwitched: Boolean
+    get() = (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+        ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).orEmpty()
+        .any { it.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0 }
 
 /** Has words read out for what the screen shows without any, such as that a list has opened. */
 fun View.tell(words: String) {

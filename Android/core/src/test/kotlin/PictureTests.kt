@@ -466,6 +466,55 @@ class PictureTests {
     }
 
     @Test
+    fun aPictureThatIsDrawnLargerIsAskedForOnceMore() {
+        watch.track(takeFive)
+        answer(timeOut)
+        timer.pass(PictureWatch.AGAIN[0])
+        answer(timeOut)
+        timer.pass(PictureWatch.AGAIN[1])
+        answer(timeOut)
+        assertEquals(3, asked.size)
+        watch.larger()
+        assertEquals(4, asked.size)
+        // The same cover in another size is another picture, by its mark.
+        val timeOutLarge = 12
+        assertTrue(answer(timeOutLarge))
+        timer.pass(600_000)
+        assertEquals(4, asked.size)
+        // The next track of the album has the larger one.
+        assertEquals(Then.RETURNS, watch.track(blueRondo))
+        assertFalse(answer(timeOutLarge))
+    }
+
+    @Test
+    fun aPictureThatIsNoLargerAtTheHelperIsAskedForOnceMoreAndStays() {
+        watch.track(takeFive)
+        answer(timeOut)
+        // Before its second asking came due. That one is made now, and the third follows as ever.
+        watch.larger()
+        assertEquals(takeFive to 1, askings().last())
+        assertFalse(answer(timeOut))
+        assertEquals(timeOut, watch.settled(takeFive))
+        timer.pass(600_000)
+        assertEquals(3, asked.size)
+    }
+
+    @Test
+    fun withNoPictureOnShowNothingIsAskedForItsSize() {
+        watch.larger()
+        assertEquals(0, asked.size)
+        watch.track(takeFive)
+        answer(null)
+        watch.larger()
+        assertEquals(1, asked.size, "It is asked about again in a moment as it is.")
+        timer.pass(PictureWatch.AGAIN[0])
+        assertTrue(answer(timeOut))
+        watch.track(null)
+        watch.larger()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun anotherTrackBetweenMeansThePictureDoesNotReturn() {
         watch.track(takeFive)
         answer(timeOut)
