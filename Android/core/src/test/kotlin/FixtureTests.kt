@@ -565,6 +565,14 @@ class FixtureTests {
         )
         assertEquals(RemoteState.Upcoming("prebuffered", 44_100, 16, false), state.next)
         assertEquals(RemoteState.Device(96_000, 24, switching = true, DeviceMatch.Matches, "Device matches the track format"), state.device)
+        // How the track was mastered goes with what Music turns it to: it brings one of -11.25 LUFS down by 4.75 dB, to -16.
+        assertEquals(RemoteState.Master(loudness = -11.25, truePeak = 0.25, loudestPassage = -8.5), state.master)
+        assertEquals("23.2 of 24 bits get through", Loudness.callOut(state))
+        assertEquals(
+            "Mastered at −11.3 LUFS, with its peaks 11.5 dB above its average and 8.8 dB above its loudest passage. " +
+                "Music turns it down to 58%, so 23.2 of its 24 bits reach the device. With Sound Check off, Music does this with stations only.",
+            Says.level(state),
+        )
         assertEquals(emptyList(), state.notices)
     }
 
@@ -622,6 +630,7 @@ class FixtureTests {
         assertNull(withoutRateCue.device)
         assertEquals(listOf(Notices.MUSIC_VOLUME_BELOW_FULL, Notices.RATECUE_NOT_RUNNING), withoutRateCue.notices)
         assertEquals("Take Five", withoutRateCue.track?.title)
+        assertNull(withoutRateCue.master)
 
         // Music stands at a track that it came to by itself and does not play. Any other state leaves that out.
         val stands = assertIs<Incoming.State>(event("stateMusicDoesNotPlayTheTrack", events)).state
