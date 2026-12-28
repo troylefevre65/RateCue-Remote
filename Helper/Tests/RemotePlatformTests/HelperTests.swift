@@ -157,20 +157,27 @@ final class FakeCatalog: CatalogSearching {
     func songs(ofAlbums albumIDs: [Int], while wanted: () -> Bool) throws -> [CatalogTrack] { count(); return [] }
 }
 
-/// RateCue's status as a RateCue writes it that knows the level Music gives the track.
+/// RateCue's status as a RateCue writes it that knows the level Music gives the track, and how the track
+/// was mastered.
 final class SaidByRateCue: @unchecked Sendable {
     private let lock = NSLock()
     private var level: Int
+    private var loudness: Double?
 
-    init(level: Int) { self.level = level }
+    init(level: Int, loudness: Double? = nil) {
+        self.level = level
+        self.loudness = loudness
+    }
 
     func set(level: Int) { lock.withLock { self.level = level } }
+    func set(loudness: Double) { lock.withLock { self.loudness = loudness } }
 
     var status: RateCueStatus? {
-        let level = lock.withLock { self.level }
+        let (level, loudness) = lock.withLock { (self.level, self.loudness) }
+        let master = loudness.map { ", \"masterLoudness\": \($0), \"masterTruePeak\": 0.5" } ?? ""
         return try? RateCueStatus.parse(Data("""
             {"schemaVersion": 2, "snapshotAt": "2026-12-26T12:00:00Z", "processIdentifier": 1, "musicVolume": 100,
-             "soundCheckLevel": \(level), "switchesDevice": true, "deviceRateHz": 44100, "deviceBitDepth": 24}
+             "soundCheckLevel": \(level), "switchesDevice": true, "deviceRateHz": 44100, "deviceBitDepth": 24\(master)}
             """.utf8))
     }
 }
@@ -2032,6 +2039,31 @@ func code(_ body: () throws -> Void) -> String? {
                 if event["type"] as? String == "state", (event["music"] as? [String: Any])?["soundCheckLevel"] as? Int == 100 { told = event }
             }
             #expect((told?["track"] as? [String: Any])?["title"] as? String == "Lamp Light")
+        }
+        #expect(rig.sent.isEmpty)
+    }
+
+    /// RateCue can have the master's record a moment after the rest of the state is out.
+    @Test func everyHandsetIsToldHowTheTrackWasMasteredAsSoonAsRateCueKnows() throws {
+        let said = SaidByRateCue(level: 100)
+        let rig = try Rig(rateCue: { said.status })
+        defer { rig.stop() }
+        rig.music.begin(FakeMusic.Album(title: "Wicks", tracks: ["Lamp Light"], artist: "The Tin Lanterns"), at: 60, length: 200)
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        let before = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        #expect(before["master"] == nil)
+
+        said.set(loudness: -8.25)
+        for handset in [client, other] {
+            var told: [String: Any]?
+            while told == nil, let event = handset.nextEvent(timeout: 5) {
+                if event["type"] as? String == "state", let master = event["master"] as? [String: Any] { told = master }
+            }
+            #expect(told?["loudness"] as? Double == -8.25)
+            #expect(told?["truePeak"] as? Double == 0.5)
         }
         #expect(rig.sent.isEmpty)
     }

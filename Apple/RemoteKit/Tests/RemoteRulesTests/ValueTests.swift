@@ -316,6 +316,7 @@ import Testing
         #expect(try state(JSON.object(later).written) == RemoteState(
             atMillis: at,
             music: .init(running: true, player: .playing, volume: 100, soundCheckLevel: 58, shuffle: false, repeats: .off),
+            master: .init(loudness: -11.25, truePeak: 0.25, loudestPassage: -8.5),
             track: .init(
                 title: "Take Five", artist: "The Dave Brubeck Quartet", album: "Time Out", duration: 328.832, position: 12.5, positionAtMillis: at,
                 fromCatalog: true, artwork: "track-13976", favorite: false

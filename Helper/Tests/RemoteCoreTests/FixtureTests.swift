@@ -97,7 +97,8 @@ import Testing
              "displayRateHz": 96000, "displayBitDepth": 24, "displayLossy": false, "certaintyLevel": "decoderConfirmed",
              "certainty": "Confirmed by Music's decoder", "deviceRateHz": 96000, "deviceBitDepth": 24, "switchesDevice": true,
              "deviceMatch": "matches", "deviceMatchText": "Device matches the track format",
-             "musicVolume": 100, "soundCheckLevel": 58, "upcoming": {"stage": "prebuffered", "rateHz": 44100, "bitDepth": 16}}
+             "musicVolume": 100, "soundCheckLevel": 58, "masterLoudness": -11.25, "masterLoudestPassage": -8.5, "masterTruePeak": 0.25,
+             "upcoming": {"stage": "prebuffered", "rateHz": 44100, "bitDepth": 16}}
             """.utf8))
     }
 

@@ -68,6 +68,8 @@ public struct RemoteState: Equatable, Sendable {
 
     public var at: Date
     public var music: Music
+    /// How the track was mastered, by RateCue's status. Nil without a track, and when RateCue gives none.
+    public var master: RateCueStatus.Master?
     public var track: Track?
     public var format: Format
     public var next: RateCueStatus.Upcoming?
@@ -78,7 +80,7 @@ public struct RemoteState: Equatable, Sendable {
     /// True when a listener would see no difference: nothing changed but the clock, and the position
     /// is where the passing of time alone would have put it.
     public func looksTheSame(as earlier: RemoteState) -> Bool {
-        guard music == earlier.music, format == earlier.format, next == earlier.next, device == earlier.device,
+        guard music == earlier.music, master == earlier.master, format == earlier.format, next == earlier.next, device == earlier.device,
               notices == earlier.notices, standstill == earlier.standstill else { return false }
         switch (track, earlier.track) {
         case (nil, nil): return true
@@ -103,6 +105,12 @@ public struct RemoteState: Equatable, Sendable {
         if let repeats = self.music.repeats { music["repeat"] = repeats.rawValue }
         if self.music.canOpen { music["canOpen"] = true }
         var state: [String: Any] = ["at": Messages.stamp(at), "music": music, "notices": notices]
+        if let master {
+            var fields: [String: Any] = ["loudness": master.loudness]
+            if let loudestPassage = master.loudestPassage { fields["loudestPassage"] = loudestPassage }
+            if let truePeak = master.truePeak { fields["truePeak"] = truePeak }
+            state["master"] = fields
+        }
         if let track {
             var fields: [String: Any] = [
                 "title": track.title, "artist": track.artist, "album": track.album,
@@ -185,6 +193,7 @@ public enum StateBuilder {
 
         var format = RemoteState.Format(available: false)
         var device: RemoteState.Device?
+        var master: RateCueStatus.Master?
         if let rateCue {
             format = RemoteState.Format(
                 available: true, text: rateCue.text, rateHz: rateCue.rateHz, bitDepth: rateCue.bitDepth,
@@ -197,7 +206,10 @@ public enum StateBuilder {
                     match: rateCue.deviceMatch, matchText: rateCue.deviceMatchText
                 )
             }
-            if track != nil { musicState.soundCheckLevel = rateCue.soundCheckLevel }
+            if track != nil {
+                musicState.soundCheckLevel = rateCue.soundCheckLevel
+                master = rateCue.master
+            }
             if rateCue.switchesDevice, !rateCue.otherRateSwitchers.isEmpty { notices.append("otherRateSwitcher") }
             if !rateCue.logHelperRunning { notices.append("logHelperNotRunning") }
         } else {
@@ -212,7 +224,7 @@ public enum StateBuilder {
         // RateCue's menu gives the next track's format only while Music plays, and so does the remote.
         let next = musicState.player == .playing ? rateCue?.next : nil
         return RemoteState(
-            at: now, music: musicState, track: track, format: format, next: next, device: device,
+            at: now, music: musicState, master: master, track: track, format: format, next: next, device: device,
             notices: notices.sorted(), standstill: standstill
         )
     }

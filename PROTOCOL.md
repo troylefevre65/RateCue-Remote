@@ -30,6 +30,8 @@ The twelve digits of a pairing, as `digits` in what the helper gives its own Mac
 
 The state's field `standstill` was added on Dec 27, 2026, with a `play` and a `next` that go past a track Music does not play. Since the same day the helper can have Music go on by itself, and `over` is true for some seconds after that. Helper 0.3.17 is the first that has all of it. The helper's tests run all of it against a stand-in for Music. What Music makes of a skip there has not been seen. [A track that Music does not play](#a-track-that-music-does-not-play) has them.
 
+The state's field `master` was added on Dec 27, 2026, at the owner's asking: how loud the track was mastered, so that a remote can call it out. The helper's tests run it against a stand-in for RateCue. No released RateCue gives the numbers yet, and none had come from a real one by then. [The state](#6-events) has it.
+
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
 ## 1. Shape
@@ -686,6 +688,7 @@ The values below are made up to show the shape.
   "type": "state",
   "at": "2026-12-21T16:22:05.120Z",
   "music": {"running": true, "allowed": true, "player": "playing", "volume": 100, "soundCheckLevel": 58, "shuffle": false, "repeat": "off"},
+  "master": {"loudness": -11.25, "loudestPassage": -8.5, "truePeak": 0.25},
   "track": {
     "title": "…", "artist": "…", "album": "…",
     "duration": 324.0, "position": 1.5, "positionAt": "2026-12-21T16:22:05.100Z",
@@ -707,6 +710,7 @@ The values below are made up to show the shape.
 - `music.allowed` is false when macOS has refused the helper control of Music.
 - `music.canOpen` is true while Music is not open and the helper opens it when asked. It is absent otherwise. [Opening Music](#opening-music) has the rest.
 - `music.soundCheckLevel` is the level that Music gives the track by itself, in whole percent: 58 where it multiplies every sample by 0.58, 129 where it turns a quiet track up, and 100 where it leaves the samples alone. Music calls this Sound Check, and `music.volume` does not show it. The number is RateCue's `soundCheckLevel`, which RateCue reads in Music's log. It is absent when there is no track, and when RateCue gives none: a RateCue up to 0.10.2 never gives it, and a helper up to 0.3.13 does not pass it on. **It is no notice,** because Music does this to nearly every track of a station, with Sound Check off in its settings too. The level can change inside a track: when a track is put next while a station plays, the one that is playing goes to 100 in the same second.
+- `master` is how loud the track is as it left its mastering, before Music's own level. It stands beside `music` because Music does nothing here: `soundCheckLevel` is not in these numbers, and no level of Music's changes them. `loudness` is that of the whole track, in LUFS, and is always there. `loudestPassage` is that of its loudest three seconds, in LUFS. `truePeak` is its highest peak, between the samples too, in decibels against full scale, and above 0 it is over full scale. That peak need not lie in the loudest three seconds. They are RateCue's `masterLoudness`, `masterLoudestPassage` and `masterTruePeak`, which RateCue reads in Music's log, and they are passed on as they come, not rounded: a loudness in steps of a quarter, a peak in steps of 1/32. The last two are absent where RateCue has none. `master` is absent when there is no track, and when RateCue gives no loudness: a RateCue up to 0.11.3 never gives it, and a helper up to 0.3.17 does not pass it on. **It is no notice either.** The helper calls no track loud: from which numbers on a remote does, and in what words, is in [`Protocol/rules`](Protocol/rules).
 - `music.shuffle` is Music's shuffle, on or off. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `music.repeat` is Music's repeat: `off`, `one` or `all`. It is absent when Music was not read. [Shuffle](#shuffle) has the rest.
 - `track` is absent when Music has no current track.

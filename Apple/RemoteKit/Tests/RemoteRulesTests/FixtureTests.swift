@@ -117,6 +117,7 @@ import Testing
         #expect(track.favorite == false)
         #expect(state.format.available)
         #expect(state.format.text != nil)
+        #expect(state.master == .init(loudness: -11.25, truePeak: 0.25, loudestPassage: -8.5))
     }
 
     private let timeOut = reference(["source": "catalog", "albumId": 193085545])
