@@ -149,6 +149,8 @@ public final class Controller: ObservableObject, SessionListener {
     public internal(set) var held: Held?
     /// The same question once more, on its way.
     var askingAgain: (any Pending)?
+    /// When the app went from sight. Nil while it is on show.
+    var leftAt: Int?
     /// What Music has queued. It is not asked for while a play sequence is under way.
     lazy var queue = UpNextWatch(clock: clock, busy: { [weak self] in self?.plays.progress?.underWay == true }, send: { [weak self] in self?.askForUpNext($0) }) {
         [weak self] in self?.tell()
@@ -269,6 +271,8 @@ public final class Controller: ObservableObject, SessionListener {
             return
         }
         running = true
+        if let leftAt, clock.tick() - leftAt > Self.waitsOutOfSight { letGo() }
+        leftAt = nil
         // The system may have started the app before the device was first unlocked, when no pairing can be read.
         if pairing == nil {
             readThePairing()
@@ -283,6 +287,7 @@ public final class Controller: ObservableObject, SessionListener {
     public func hidden() {
         guard running else { return }
         running = false
+        leftAt = clock.tick()
         session.stop()
         surroundings.finder.stop()
         surroundings.network.stop()

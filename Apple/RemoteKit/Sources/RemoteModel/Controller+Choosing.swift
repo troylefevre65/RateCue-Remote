@@ -569,6 +569,8 @@ extension Controller {
         public let id = UUID()
         public let question: LouderNext.Question
         let entry: Entry
+        /// When it was asked.
+        let at: Int
     }
 
     /// Has a song play after the track that plays, with what Music was on going on after it. Where that makes the music louder the listener
@@ -580,15 +582,18 @@ extension Controller {
     }
 
     /// The listener chose to go on. Another track may play by now, so what was asked is held against that, and is asked once more where the
-    /// music would get louder than was said.
+    /// music would get louder than was said. So it is after an answer that came sooner than anybody reads, as from a second tap on what
+    /// asked it.
     public func putNext(_ asked: Held) {
         letGo()
-        guard asksAgain(asked) != nil else { return putNext(asked.entry) }
+        let unread = clock.tick() - asked.at < Self.asksAgainAfter
+        guard unread || asksAgain(asked) != nil else { return putNext(asked.entry) }
         // The question that was answered has to be off the screen before another can come, and a second tap is not to answer both.
         askingAgain = clock.after(Self.asksAgainAfter) { [weak self] in
             guard let self else { return }
             askingAgain = nil
-            if let question = asksAgain(asked) { ask(question, of: asked.entry) } else { putNext(asked.entry) }
+            let question = unread ? state.flatMap(LouderNext.asks) : asksAgain(asked)
+            if let question { ask(question, of: asked.entry) } else { putNext(asked.entry) }
         }
     }
 
@@ -604,11 +609,14 @@ extension Controller {
     }
 
     static let asksAgainAfter = 700
+    /// How long a question waits for its answer with the app out of sight. Its words are of the track that played as it was asked, and nobody
+    /// may know any more which song it was for.
+    static let waitsOutOfSight = 300_000
 
     private func asksAgain(_ asked: Held) -> LouderNext.Question? { state.flatMap { LouderNext.asksAgain($0, said: asked.question) } }
 
     private func ask(_ question: LouderNext.Question, of entry: Entry) {
-        held = Held(question: question, entry: entry)
+        held = Held(question: question, entry: entry, at: clock.tick())
         tell()
     }
 

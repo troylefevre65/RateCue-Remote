@@ -257,6 +257,11 @@ import Testing
 
     private var asked: Int? { controller.held?.question.rise }
     private var putNext: Int { remote.asked("playNext").count }
+    /// The question that is on the screen, once somebody can have read it.
+    private func read() throws -> Controller.Held {
+        remote.pass(700)
+        return try #require(controller.held)
+    }
 
     @Test func aSongThatMakesTheMusicLouderWaitsForTheListener() throws {
         remote.connect(Playing(level: 32))
@@ -290,13 +295,13 @@ import Testing
     @Test func theAnswerCountsWheneverTheQuestionGoes() throws {
         remote.connect(Playing(level: 32))
         controller.playNext(song)
-        var held = try #require(controller.held)
+        var held = try read()
         controller.letGo(held)
         controller.putNext(held)
         #expect(putNext == 1)
         remote.answer("playNext")
         controller.playNext(song)
-        held = try #require(controller.held)
+        held = try read()
         controller.putNext(held)
         controller.letGo(held)
         #expect(putNext == 1 && controller.held == nil)
@@ -323,7 +328,7 @@ import Testing
         remote.connect(Playing(level: 58))
         controller.playNext(song)
         #expect(asked == 5)
-        let first = try #require(controller.held)
+        let first = try read()
         remote.tell(Playing(title: "Third Song", picture: "track-3", level: 32))
         #expect(controller.held == first, "What is on the screen stays as it is.")
         controller.putNext(first)
@@ -333,7 +338,22 @@ import Testing
         #expect(controller.held == nil, "The one that was answered is still going from the screen.")
         remote.pass(1)
         #expect(asked == 10 && putNext == 0)
+        controller.putNext(try read())
+        #expect(putNext == 1)
+    }
+
+    /// A second tap on what asked it may meet its button.
+    @Test func anAnswerThatNobodyCanHaveReadForIsAskedOnceMore() throws {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        remote.pass(699)
         controller.putNext(try #require(controller.held))
+        #expect(controller.held == nil && putNext == 0)
+        remote.pass(699)
+        #expect(controller.held == nil)
+        remote.pass(1)
+        #expect(asked == 10 && putNext == 0)
+        controller.putNext(try read())
         #expect(putNext == 1)
     }
 
@@ -341,7 +361,7 @@ import Testing
         remote.connect(Playing(level: 58))
         controller.playNext(song)
         remote.tell(Playing(level: 32))
-        controller.putNext(try #require(controller.held))
+        controller.putNext(try read())
         remote.tell(Playing(level: 100))
         #expect(putNext == 0)
         remote.pass(700)
@@ -352,7 +372,7 @@ import Testing
         remote.connect(Playing(level: 58))
         controller.playNext(song)
         remote.tell(Playing(level: 32))
-        controller.putNext(try #require(controller.held))
+        controller.putNext(try read())
         controller.playNext(.read(Listed.song("Third Song", 3)))
         let second = try #require(controller.held)
         remote.pass(700)
@@ -370,12 +390,31 @@ import Testing
         #expect(putNext == 0)
     }
 
+    /// The app may be left for a moment to turn the amplifier down with another one.
+    @Test func outOfSightAQuestionWaitsForFiveMinutes() throws {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        let first = try #require(controller.held)
+        controller.hidden()
+        remote.pass(300_000)
+        controller.shown()
+        #expect(controller.held == first)
+        remote.pass(300_001)
+        controller.hidden()
+        controller.shown()
+        #expect(controller.held == first, "What counts is the time out of sight, and each time by itself.")
+        controller.hidden()
+        remote.pass(300_001)
+        controller.shown()
+        #expect(controller.held == nil && putNext == 0, "Its words are of a track that has gone by.")
+    }
+
     @Test func withoutAConnectionTheAnswerIsSaidAsForEverySong() throws {
         remote.connect(Playing(level: 32))
         controller.playNext(song)
         remote.lose()
         #expect(asked == 10, "The connection may be back by the answer.")
-        controller.putNext(try #require(controller.held))
+        controller.putNext(try read())
         #expect(words == Says.playNotConnected && controller.progress?.failed == true)
     }
 }

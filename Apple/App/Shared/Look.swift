@@ -52,25 +52,23 @@ enum Look {
 }
 
 /// The way out of a question, and the first of its buttons. On the TV it is the one in focus when the question comes, so that a second
-/// click that was meant for what asked it does nothing. The Menu button does what it does.
+/// click that was meant for what asked it does nothing. The Menu button does what it does, and so does Return on a keyboard.
 struct WayBack: View {
     var words = "Cancel"
 
     var body: some View {
+        #if os(tvOS)
         Button(words, role: .cancel) {}
+        #else
+        Button(words, role: .cancel) {}.keyboardShortcut(.defaultAction)
+        #endif
     }
 }
 
 extension View {
-    /// For the view that a question hangs on. On the TV the button in focus is white, and words in the app's light blue could hardly be read
-    /// on it. With no color of the app's the system writes them in black.
-    @ViewBuilder func asksInSystemColors() -> some View {
-        #if os(tvOS)
-        tint(nil)
-        #else
-        self
-        #endif
-    }
+    /// For the view that a question hangs on. The button that is ready is filled, white on the TV and blue on the others, and words in the
+    /// app's own blue can hardly be read on either. With no color of the app's the system writes them in one that can.
+    func asksInSystemColors() -> some View { tint(nil) }
 }
 
 /// Words that say why there is nothing to show. A tap on them asks again, where asking may help, and a mark at their end says so.
