@@ -477,7 +477,7 @@ Music can turn a station's track down by itself, and a track put next ends that 
 - **When somebody chooses to go on it looks once more,** since another track may play by then. It asks again where the rise is greater than it said, or can no longer be told.
 - **The words and the numbers are one rule for all the remotes,** and [its examples](Protocol/rules/louder-next.json) are what their tests read. `remotectl choose-next` goes by it too: with nobody at a terminal to answer it sends nothing, and with `--louder` it says it and goes on.
 - **What is not asked about.** A track put next in Music's own window is not the helper's to stop. The station's next track after one put next can begin at full level, and is turned down about a second in: by 5.5 and 5.0 dB, the two times that was seen. And whatever is chosen to play after a station begins at its own level, which can be louder than the station was.
-- **Not known:** what a track put next does with Sound Check turned on in Music's settings, and how a paused track goes on after it. Nobody has seen either. A remote asks there all the same, and with Music paused it says "may".
+- **Not known:** what a track put next does with Sound Check turned on in Music's settings, how a paused track goes on after it, and what comes of it while Music fast forwards or rewinds. Nobody has seen any of them. A remote asks there all the same, and with Music paused it says "may".
 
 ### Up Next
 
