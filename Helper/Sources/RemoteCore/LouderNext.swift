@@ -41,10 +41,10 @@ public enum LouderNext {
         let rise = 20 * log10(100 / Double(level))
         guard rise >= asksFrom else { return nil }
         let whole = Int(rise.rounded())
-        let words = isPaused
-            ? "Music has this track at \(level)%. Putting a song next makes it about \(whole) dB louder once it goes on."
-            : "Music is playing this track at \(level)%. Putting a song next makes it about \(whole) dB louder at once."
-        return Question(rise: whole, title: "This will make the music louder", words: "\(words) \(ending)")
+        // Nobody has seen how a paused track goes on after it.
+        return isPaused
+            ? Question(rise: whole, title: "This may make the music louder", words: "Music has this track at \(level)%. Putting a song next may make it about \(whole) dB louder once it goes on. \(ending)")
+            : Question(rise: whole, title: "This will make the music louder", words: "Music is playing this track at \(level)%. Putting a song next makes it about \(whole) dB louder at once. \(ending)")
     }
 
     /// What is asked once more when somebody chose to go on, since another track may play by then. Nil where what
