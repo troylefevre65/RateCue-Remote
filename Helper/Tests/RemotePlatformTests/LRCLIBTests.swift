@@ -212,11 +212,16 @@ final class Counted: @unchecked Sendable {
 }
 
 /// A server on this Mac alone that answers each request with the same lines, and keeps what it was
-/// sent. It stands in for LRCLIB where a test is about what goes over the wire.
+/// sent. With no answer to give it takes the request and says nothing, for as long as it runs. It
+/// stands in for LRCLIB where a test is about what goes over the wire.
 final class AnswersOnThisMac: @unchecked Sendable {
     private let listener: NWListener
+    /// A queue of its own, which is given a thread while the tests beside this one block as many as the Mac has cores. On the shared
+    /// queue the server was not ready within five seconds when all of the helper's tests ran at once.
+    private let queue = DispatchQueue(label: "answers-on-this-mac")
     private let lock = NSLock()
     private var received: [String] = []
+    private var held: [NWConnection] = []
 
     /// What it was sent so far, one text for each request.
     var requests: [String] {
@@ -227,7 +232,7 @@ final class AnswersOnThisMac: @unchecked Sendable {
 
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
-    init(answer: String) throws {
+    init(answer: String?) throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
@@ -235,28 +240,39 @@ final class AnswersOnThisMac: @unchecked Sendable {
         listener.stateUpdateHandler = { state in
             if case .ready = state { ready.signal() }
         }
+        let queue = self.queue
         listener.newConnectionHandler = { [weak self] connection in
-            connection.start(queue: .global())
+            connection.start(queue: queue)
             self?.read(connection, so: Data(), answer: answer)
         }
-        listener.start(queue: .global())
-        _ = ready.wait(timeout: .now() + 5)
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 20) == .success, listener.port != nil else { throw NotReady() }
     }
 
-    private func read(_ connection: NWConnection, so far: Data, answer: String) {
+    private func read(_ connection: NWConnection, so far: Data, answer: String?) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             let all = far + (data ?? Data())
             guard all.range(of: Data("\r\n\r\n".utf8)) == nil, !isComplete, error == nil else {
                 self?.lock.lock()
                 self?.received.append(String(decoding: all, as: UTF8.self))
+                if answer == nil { self?.held.append(connection) }
                 self?.lock.unlock()
+                guard let answer else { return }
                 return connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
             }
             self?.read(connection, so: all, answer: answer)
         }
     }
 
-    func stop() { listener.cancel() }
+    struct NotReady: Error {}
+
+    func stop() {
+        listener.cancel()
+        lock.lock()
+        held.forEach { $0.cancel() }
+        held = []
+        lock.unlock()
+    }
 }
 
 /// What a request to LRCLIB is on the wire, read by a server on this Mac in LRCLIB's place.
@@ -304,13 +320,15 @@ final class AnswersOnThisMac: @unchecked Sendable {
     }
 
     @Test func anAnswerThatDoesNotComeIsGivenUpOnWhenTheTrackIsNotWanted() throws {
-        // A server that takes the request and says nothing.
-        let silent = try AnswersOnThisMac(answer: "")
+        // A server that takes the request and says nothing. Left to itself the request would wait 8 seconds.
+        let silent = try AnswersOnThisMac(answer: nil)
         defer { silent.stop() }
         let url = try #require(URL(string: "http://127.0.0.1:\(silent.port)/api/get?track_name=First%20Light"))
         let began = Date()
         let asked = Counted()
-        #expect(LRCLIB.overTheNetwork(url, client: "a test") { asked.next() < 4 } == nil)
-        #expect(Date().timeIntervalSince(began) < 2)
+        #expect(LRCLIB.overTheNetwork(url, client: "a test") { asked.next() < 8 } == nil)
+        let took = Date().timeIntervalSince(began)
+        #expect(took > 0.3 && took < 6, "\(took)")
+        #expect(silent.requests.count == 1)
     }
 }
