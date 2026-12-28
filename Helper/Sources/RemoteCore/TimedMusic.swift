@@ -7,6 +7,9 @@ import Foundation
 ///
 /// It also remembers whether Music answered the last call. Music is asked from one thread, the one
 /// that talks to it. `leftUnanswered` may be read from any thread.
+///
+/// And it holds what somebody asked for against the time that has gone by, once more before the first
+/// thing that changes something in Music: `beforeTheFirstChange`.
 public final class TimedMusic: MusicControlling {
     /// A call to Music that took `TimedMusic.slowAfter` seconds or more, or that Music left unanswered.
     public struct SlowCall: Equatable, Sendable {
@@ -51,6 +54,19 @@ public final class TimedMusic: MusicControlling {
         lock.unlock()
     }
 
+    /// Asked before the first thing that a command changes in Music, and let go once that may be sent. It throws
+    /// where it is too late for the command, and then nothing of it is sent. A command begins with
+    /// questions, and Music can take seconds over those: how many tracks a playlist has, for one. Set
+    /// for a command when its turn has come, and taken away when it is through. On the thread that talks to Music.
+    public var beforeTheFirstChange: (() throws -> Void)?
+
+    /// The same as `timed`, for what changes something in Music.
+    private func change<T>(_ what: String, _ work: () throws -> T) throws -> T {
+        try beforeTheFirstChange?()
+        beforeTheFirstChange = nil
+        return try timed(what, work)
+    }
+
     private let music: any MusicControlling
     private let clock: () -> Double
     private let report: (SlowCall) -> Void
@@ -89,42 +105,50 @@ public final class TimedMusic: MusicControlling {
     // MARK: MusicControlling
 
     public func nowPlaying() throws -> NowPlaying { try timed("what is playing") { try music.nowPlaying() } }
-    public func openLocation(_ link: MusicLink) throws { try timed("open a link") { try music.openLocation(link) } }
-    public func stop() throws { try timed("stop") { try music.stop() } }
-    public func play() throws { try timed("play") { try music.play() } }
-    public func pause() throws { try timed("pause") { try music.pause() } }
-    public func nextTrack() throws { try timed("next track") { try music.nextTrack() } }
-    public func playPause() throws { try timed("play or pause") { try music.playPause() } }
-    public func backTrack() throws { try timed("back") { try music.backTrack() } }
-    public func previousTrack() throws { try timed("previous track") { try music.previousTrack() } }
-    public func seek(to seconds: Double) throws { try timed("a new position") { try music.seek(to: seconds) } }
-    public func setVolume(_ percent: Int) throws { try timed("a new volume") { try music.setVolume(percent) } }
-    public func setShuffle(_ on: Bool) throws { try timed(on ? "shuffle on" : "shuffle off") { try music.setShuffle(on) } }
-    public func setRepeat(_ mode: SongRepeat) throws { try timed("repeat \(mode.rawValue)") { try music.setRepeat(mode) } }
+    public func openLocation(_ link: MusicLink) throws { try change("open a link") { try music.openLocation(link) } }
+    public func stop() throws { try change("stop") { try music.stop() } }
+    public func play() throws { try change("play") { try music.play() } }
+    public func pause() throws { try change("pause") { try music.pause() } }
+    public func nextTrack() throws { try change("next track") { try music.nextTrack() } }
+    public func playPause() throws { try change("play or pause") { try music.playPause() } }
+    public func backTrack() throws { try change("back") { try music.backTrack() } }
+    public func previousTrack() throws { try change("previous track") { try music.previousTrack() } }
+    public func seek(to seconds: Double) throws { try change("a new position") { try music.seek(to: seconds) } }
+    public func setVolume(_ percent: Int) throws { try change("a new volume") { try music.setVolume(percent) } }
+    public func setShuffle(_ on: Bool) throws { try change(on ? "shuffle on" : "shuffle off") { try music.setShuffle(on) } }
+    public func setRepeat(_ mode: SongRepeat) throws { try change("repeat \(mode.rawValue)") { try music.setRepeat(mode) } }
     public func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool {
-        try timed(on ? "favourite on" : "favourite off") { try music.setFavorite(on, ofTrack: databaseID) }
+        try change(on ? "favourite on" : "favourite off") { try music.setFavorite(on, ofTrack: databaseID) }
     }
 
     public var windowAllowed: Bool { music.windowAllowed }
     public var showsAnAlert: Bool { music.showsAnAlert }
-    public func playNext(_ item: NextItem) throws { try timed("play next") { try music.playNext(item) } }
+    public func playNext(_ item: NextItem) throws { try change("play next") { try music.playNext(item) } }
 
-    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
-        try timed("add to a playlist") { try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID) }
+    public func addable(trackWithDatabaseID databaseID: Int) throws -> AddableTrack {
+        try timed("the library, for a track to add") { try music.addable(trackWithDatabaseID: databaseID) }
+    }
+
+    public func look(intoPlaylist playlistID: String, forTrack persistentID: String?) throws -> PlaylistLook {
+        try timed("a playlist, for a track to add") { try music.look(intoPlaylist: playlistID, forTrack: persistentID) }
+    }
+
+    public func addToPlaylist(_ playlistID: String, track persistentID: String?, whilePlaying databaseID: Int) throws -> PlaylistAddition {
+        try change("add to a playlist") { try music.addToPlaylist(playlistID, track: persistentID, whilePlaying: databaseID) }
     }
 
     public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
-        try timed("add to the library") { try music.addToLibrary(trackWithDatabaseID: databaseID) }
+        try change("add to the library") { try music.addToLibrary(trackWithDatabaseID: databaseID) }
     }
 
     public func userPlaylists() throws -> [LibraryEntry] { try timed("the playlists") { try music.userPlaylists() } }
 
     public func playLibraryTrack(persistentID: String) throws {
-        try timed("play a track of the library") { try music.playLibraryTrack(persistentID: persistentID) }
+        try change("play a track of the library") { try music.playLibraryTrack(persistentID: persistentID) }
     }
 
     public func playPlaylist(persistentID: String) throws {
-        try timed("play a playlist") { try music.playPlaylist(persistentID: persistentID) }
+        try change("play a playlist") { try music.playPlaylist(persistentID: persistentID) }
     }
 
     public func libraryTracks() throws -> [LibraryTrack] { try timed("the library") { try music.libraryTracks() } }
@@ -134,7 +158,7 @@ public final class TimedMusic: MusicControlling {
     }
 
     public func playPlaylistTrack(playlistID: String, trackID: String, index: Int) throws {
-        try timed("play a playlist from one of its tracks") {
+        try change("play a playlist from one of its tracks") {
             try music.playPlaylistTrack(playlistID: playlistID, trackID: trackID, index: index)
         }
     }

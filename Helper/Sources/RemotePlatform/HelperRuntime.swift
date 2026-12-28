@@ -583,16 +583,19 @@ public final class HelperRuntime: RemoteBackend {
         case let .addToPlaylist(databaseID, playlistID):
             // Not a new choice: what plays goes on, and this waits its turn as the star does.
             onMusic(id, reply, command: "add to a playlist") {
-                let tookItIn = try self.logged(addingTrack: databaseID) {
+                var tookItIn: Bool?
+                // What was read of the playlist is no longer what Music has, nor what was read of
+                // the library when the track went into that first. A refusal may have changed either too.
+                defer {
+                    self.keep {
+                        $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
+                        if tookItIn != false { $0.keptLibrary = nil }
+                    }
+                }
+                tookItIn = try self.logged(addingTrack: databaseID) {
                     try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
                 }
-                // What was read of the playlist is no longer what Music has, nor what was read of
-                // the library when the track went into that first.
-                self.keep {
-                    $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
-                    if tookItIn { $0.keptLibrary = nil }
-                }
-                return tookItIn ? ["addedToLibrary": true] : [:]
+                return tookItIn == true ? ["addedToLibrary": true] : [:]
             }
         case let .favorite(databaseID, on):
             // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as
@@ -1642,6 +1645,8 @@ public final class HelperRuntime: RemoteBackend {
                     self.queueLook()
                     return
                 }
+                self.holdToItsTime("a choice", asked: asked, queued: queued)
+                defer { self.music.beforeTheFirstChange = nil }
                 self.setSequenceRunning(true)
                 defer { self.setSequenceRunning(false) }
                 self.nothingStandsAnyMore()
@@ -1915,6 +1920,8 @@ public final class HelperRuntime: RemoteBackend {
                 self.queueLook()
                 return
             }
+            if let command { self.holdToItsTime(command, asked: asked, queued: queued) }
+            defer { if command != nil { self.music.beforeTheFirstChange = nil } }
             do {
                 guard let answer = try work() else { return }
                 reply(Messages.reply(id: id, answer))
@@ -2004,6 +2011,14 @@ public final class HelperRuntime: RemoteBackend {
             return RemoteError(.musicTimeout, "Music was busy, and the command waited too long to be sent.")
         }
         return nil
+    }
+
+    /// Has a command that is about to begin asked once more whether it is in time, before the first thing it
+    /// changes in Music. It begins with questions, and Music can take long over those. On the Music queue.
+    private func holdToItsTime(_ command: String, asked: Double, queued: Double) {
+        music.beforeTheFirstChange = { [unowned self] in
+            if let refusal = refusal(of: command, asked: asked, queued: queued) { throw refusal }
+        }
     }
 
     private static func words(for action: TransportAction) -> String {

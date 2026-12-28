@@ -217,6 +217,8 @@ public enum Errors {
     public static let wrongTrack = "wrongTrack"
     /// For `addToPlaylist`: Music has not added the track, and the words say why.
     public static let notAdded = "notAdded"
+    /// For `addToPlaylist`: Music was told to add the track, and the helper could not see what came of it. The playlist says.
+    public static let notConfirmed = "notConfirmed"
     public static let playFailed = "playFailed"
     public static let replaced = "replaced"
     /// For a station: Music was handed its link and goes on with what it was playing, as it does when
