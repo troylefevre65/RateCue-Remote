@@ -17,7 +17,7 @@ struct TelevisionLyrics: View {
     private var sheet: LyricsSheet? { controller.lyrics.sheet }
     private var track: RemoteState.Track? { controller.state?.track }
     /// The row that is sung now.
-    private var sung: Int? { controller.position.flatMap { sheet?.row(at: $0) } }
+    private var sung: Int? { controller.positionForWords.flatMap { sheet?.row(at: $0) } }
 
     var body: some View {
         HStack(alignment: .center, spacing: 90) {

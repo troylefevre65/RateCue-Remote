@@ -435,11 +435,18 @@ public final class Controller: ObservableObject, SessionListener {
     // MARK: The position
 
     /// Where the playing track is now, worked out from when the helper read it, or where the position was just put.
-    public var position: Double? {
+    public var position: Double? { place { seeks.shown($0, in: $1.artwork, now: $2) } }
+
+    /// The same for words that go by with the music, to which a second matters.
+    public var positionForWords: Double? {
+        place { seeks.forWords($0, in: $1.artwork, readAt: $1.positionAtMillis, plays: isPlaying, now: $2) }
+    }
+
+    private func place(_ shown: (_ position: Double?, _ track: RemoteState.Track, _ now: Int) -> Double?) -> Double? {
         guard let state, let track = state.track else { return nil }
         if let stepping, stepping.track == track.artwork { return stepping.to }
         let now = clock.tick()
-        return seeks.shown(state.position(at: now, clock: session.clock), in: track.artwork, now: now)
+        return shown(state.position(at: now, clock: session.clock), track, now)
     }
 
     /// The position was let go at this place, which was taken hold of in the `track` whose picture has this name. When Music
@@ -450,7 +457,7 @@ public final class Controller: ObservableObject, SessionListener {
     public func seek(to position: Double) {
         guard position.isFinite, position >= 0 else { return }
         noMoreSteps()
-        let turn = seeks.letGo(at: position, in: state?.track?.artwork, now: clock.tick())
+        let turn = seeks.letGo(at: position, in: state?.track?.artwork, readAt: state?.track?.positionAtMillis, now: clock.tick())
         seekWaiting?.cancel()
         tell()
         ask(.seek(position)) { [weak self] taken in

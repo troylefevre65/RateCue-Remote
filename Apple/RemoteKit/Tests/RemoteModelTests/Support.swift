@@ -167,6 +167,8 @@ struct Playing {
     /// Where Music has the track, and how long it is, in seconds.
     var position: Double?
     var duration: Double?
+    /// When the helper read that, by its own clock.
+    var readAt: String?
     var player = "playing"
     /// What Music turns the track down or up to, in percent, and whether a station plays.
     var level: Int?
@@ -203,6 +205,7 @@ struct Playing {
             track["artwork"] = picture.map(JSON.text)
             track["favorite"] = favorite.map(JSON.flag)
             track["position"] = position.map(JSON.number)
+            track["positionAt"] = readAt.map(JSON.text)
             track["duration"] = duration.map(JSON.number)
             state["track"] = .object(track)
         }
