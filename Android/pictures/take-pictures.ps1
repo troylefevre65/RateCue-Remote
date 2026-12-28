@@ -30,7 +30,7 @@ param(
 $ErrorActionPreference = "Stop"
 # Asked before anything is sent anywhere: a phone or a tablet that somebody has is none of these.
 foreach ($name in $Phone, $Tablet, $SmallTablet) { if ($name -notmatch "^emulator-\d+$") { throw "STOP: $name is not an emulator." } }
-$checks = "phone", "tablet", "small-tablet", "devices", "front-page", "compose"
+$checks = "phone", "tablet", "small-tablet", "lyrics", "devices", "front-page", "compose"
 $Target = "emulator"
 $Serial = $Phone
 . (Join-Path $PSScriptRoot "../checks/device.ps1")
@@ -146,6 +146,15 @@ function Show-PresentationMode {
     Send-Back
 }
 
+# Opens the page with the words of the track. It asks its question once on each device, and here the answer is yes: the words are the stand-in's own.
+function Show-Lyrics {
+    Show-NowPlaying
+    Send-TapAt "lyrics" 1.5
+    $yes = (Get-Xml).SelectSingleNode("//node[@resource-id='android:id/button1']")
+    if ($yes) { Send-Tap (Get-Box $yes) "any" 1.5 }
+    if (-not (Find-Id (Get-Xml) "lyrics_words")) { throw "STOP: the page with the words did not open." }
+}
+
 if (Wanted "phone") {
     try {
         Use-Emulator $Phone
@@ -207,6 +216,29 @@ if (Wanted "small-tablet") {
     } finally { Reset-Emulator "1600x2680" }
 }
 
+if (Wanted "lyrics") {
+    Send-StandIn "helper lyrics"
+    Send-StandIn "lyrics timed"
+    try {
+        Use-Emulator $Tablet
+        Send-StandIn "master -17.2 -1.3 -11.4"
+        Search-AppleMusic "light"
+        Send-Play "First Light"
+        Show-Lyrics
+        Save-Capture "lyrics-side" "First Light" 20
+        Send-Back
+    } finally { Reset-Emulator }
+    try {
+        Use-Emulator $SmallTablet "1600x2680" 426
+        Send-StandIn "master -18.4 -1.6 -12.2"
+        Search-AppleMusic "crossing"
+        Send-Play "Night Crossing"
+        Show-Lyrics
+        Save-Capture "lyrics-upright" "Night Crossing" 64
+        Send-Back
+    } finally { Reset-Emulator "1600x2680" }
+}
+
 if (Wanted "devices") { Save-Pair "devices" "rain" "Waltz for a Rainy Sunday" "-18.9 -2.4 -13.0" }
 
 # No picture in this folder is made of these two. They are for the front page's, which has all devices
@@ -214,7 +246,7 @@ if (Wanted "devices") { Save-Pair "devices" "rain" "Waltz for a Rainy Sunday" "-
 if (Wanted "front-page") { Save-Pair "first-light" "light" "First Light" "-17.2 -1.3 -11.4" }
 
 if (Wanted "compose") {
-    foreach ($picture in "devices", "phone", "tablet") {
+    foreach ($picture in "devices", "phone", "tablet", "lyrics") {
         & node (Join-Path $PSScriptRoot "render.js") "android-$picture" $Out (Join-Path $PSScriptRoot "$picture.jpg")
         if ($LASTEXITCODE -ne 0) { throw "STOP: the $picture picture was not put together." }
     }
