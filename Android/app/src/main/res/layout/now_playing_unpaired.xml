@@ -1,47 +1,163 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Not paired, or no longer paired: what this is, and the one thing to do. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Not paired, or no longer paired. Before the first pairing it says what the Mac needs and where
+  that is to be had, for whoever has the app from a store and nothing on the Mac yet. Unpaired.kt
+  has its words, and which of its parts there are.
+
+  The button for pairing keeps its place at the foot, in sight. The words over it move under the
+  finger where they need more room than there is.
+-->
+<org.ratecue.remote.Column xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/unpaired"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
+    android:layout_gravity="center_horizontal"
+    android:maxWidth="@dimen/column"
     android:visibility="gone">
 
-    <org.ratecue.remote.Column
+    <org.ratecue.remote.Footed
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:maxWidth="@dimen/column">
+        android:layout_height="match_parent">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fadingEdgeLength="20dp"
+            android:requiresFadingEdge="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <org.ratecue.remote.OneLine
+                    android:id="@+id/unpaired_title"
+                    style="@style/Remote.Title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/unpaired_text"
+                    style="@style/Remote.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
+                    android:id="@+id/first_install"
+                    style="@style/Remote.Step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <LinearLayout
+                    android:id="@+id/first_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="2dp">
+
+                    <TextView
+                        android:id="@+id/first_helper"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="@dimen/first_words" />
+
+                    <TextView
+                        android:id="@+id/first_which_mac"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="16dp"
+                        android:textColor="?attr/remoteTextDim"
+                        android:textSize="@dimen/first_under" />
+
+                    <TextView
+                        android:id="@+id/first_ratecue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="16dp"
+                        android:textColor="?attr/remoteText"
+                        android:textSize="@dimen/first_words" />
+
+                    <!-- The two lines are one place to tap, which opens the page on this device. -->
+                    <LinearLayout
+                        android:id="@+id/first_where"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="vertical"
+                        android:paddingStart="16dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="4dp">
+
+                        <TextView
+                            android:id="@+id/first_where_words"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="?attr/remoteTextDim"
+                            android:textSize="@dimen/first_under" />
+
+                        <org.ratecue.remote.OneLine
+                            android:id="@+id/first_address"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="?attr/remoteAccent"
+                            android:textSize="@dimen/first_words" />
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/first_send"
+                        style="@style/Remote.Button.Plain"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:drawableStart="@drawable/ic_send"
+                        android:drawablePadding="12dp"
+                        android:gravity="start|center_vertical"
+                        android:minHeight="48dp"
+                        android:paddingStart="13dp"
+                        android:paddingEnd="13dp"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
             android:orientation="vertical">
 
             <TextView
-                android:id="@+id/unpaired_title"
-                style="@style/Remote.Title"
+                android:id="@+id/first_pair"
+                style="@style/Remote.Step"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/not_paired_title" />
+                android:layout_height="wrap_content" />
 
-            <TextView
-                android:id="@+id/unpaired_text"
-                style="@style/Remote.Body"
+            <!-- The room between the words and the button where the button is no second step. -->
+            <Space
+                android:id="@+id/unpaired_gap"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/not_paired_text" />
+                android:layout_height="24dp"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/pair"
                 style="@style/Remote.Button.Main"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:text="@string/pair" />
+                android:layout_height="wrap_content" />
         </LinearLayout>
-    </org.ratecue.remote.Column>
-</ScrollView>
+    </org.ratecue.remote.Footed>
+</org.ratecue.remote.Column>

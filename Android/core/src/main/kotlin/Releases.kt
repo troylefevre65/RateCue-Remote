@@ -83,7 +83,7 @@ data class Releases(
         private const val LONGEST = 40
 
         /** Where this project is published. */
-        private const val PROJECT = "https://github.com/troylefevre65/RateCue-Remote"
+        private const val PROJECT = "https://${Says.PROJECT_PAGE}"
 
         /** How a released app's version and commit are written. */
         private val VERSION = Regex("[0-9]{1,9}(\\.[0-9]{1,9}){0,3}")
