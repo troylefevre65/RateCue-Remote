@@ -2,7 +2,7 @@
 
 The [specification](SPECIFICATION.md) says what the product must do, and the [protocol](PROTOCOL.md) what passes between its pieces. This page says what is known so far, the order of the work, how it is tested, what could go wrong, and what the owner still has to decide.
 
-Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one. The app's library, which is M6, was begun the same day at the owner's asking, and on the phone it has read its lists from that helper.
+Written on Dec 21, 2026. Milestones M1 and M2 were run the same day, and M3 as far as one Mac can take it: the helper listens on the home network, encrypted, is found there, and pairs. M3 ended on Dec 27. On Dec 22 the helper was installed on the Hi-Fi Mac with its launch agent, and the phone with the Android app paired with it there, the first device other than the helper's own Mac to connect to one. The app's library, which is M6, was begun the same day at the owner's asking, and on the phone it has read its lists from that helper.
 
 ## What this rests on
 
@@ -130,7 +130,7 @@ Bonjour, the certificate, pairing, tokens, the list of handsets, and the launch 
 
 Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-Fi Mac, and an unpaired one gets nothing.
 
-**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part was begun the next day and is under it. The milestone is not ended.
+**Built and run on Dec 21, 2026, on the development Mac alone.** The Hi-Fi Mac's part was begun the next day and is under it. **The milestone ended on Dec 27, 2026,** as [the end of this section](#how-m3-ended) has it.
 
 - **The helper listened on every interface, port 47826, over TLS,** with a certificate of its own that it made with the system's `openssl` and keeps in files only its account can read. The system's `openssl` and `curl` both completed a handshake with it.
 - **`remotectl` found it by Bonjour,** by the first 16 digits of its certificate's SHA-256.
@@ -153,18 +153,18 @@ Ends when `remotectl` on the development Mac, paired, controls Music on the Hi-F
 - **The phone said hello seven times in the eleven minutes from the pairing,** to 9:24, leaving and coming back between.
 - **Twice of those seven it was told that Music was not answering,** at 9:15:52 and 9:16:34: the helper's look at Music had taken more than three seconds. No look ran out its ten. Music was playing the first time and paused the second. Asked directly at 9:23, Music gave its state and the track's picture in 0.2 seconds each. What held the looks was found the same morning: [answers from Music were going missing in the helper](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing), and it has been changed.
 
-Not done, and why the milestone is open, as of the evening of Dec 27, 2026:
+**Updated twice the same morning,** at 10:00 and 10:24, with the helper running. The first time `install.sh` failed with `Bootstrap failed: 5: Input/output error` and left no helper running: it had asked launchd to start the new helper while the old one was still ending. The agent was started by hand, and the script now waits. The second time it ran through. macOS did not ask its three questions again: the firewall let the phone in as an application it knew, and Music answered the first look.
 
-- **`remotectl` on the development Mac, paired with the helper on the Hi-Fi Mac** and controlling Music there, which is how the milestone is worded. The remotes paired there by now are the owner's own five, with the apps for Android and for Apple's devices.
-- **A device that has not paired.** That one other than the helper's own Mac gets nothing was not tried.
-- **Removing.** What `uninstall.sh` leaves was not seen.
+#### How M3 ended
 
-Seen since:
+What was still open after Dec 22 was seen by the evening of Dec 27, 2026:
 
 - **A paired remote controls Music, seen from the Mac's side.** On Dec 24, 2026 Music's own log had [what was tapped on the phone](#the-morning-of-dec-24-the-marks-read-an-alert-in-music-and-the-phone): a track put next, and a playlist shuffled. On Dec 22 it could not be told: the helper's log records who connects and not what they ask. Music took play, next, pause and back commands between 9:15 and 9:19, some of them in the 22 seconds from 9:16:09 in which the helper had no client: those were taps that had waited in the helper, as [the record of that morning](Trials/Hardening/README.md#with-a-phone-on-dec-22-answers-that-went-missing) has it. With the change the helper's log names a command it does not send. One it sends is still not written down.
+- **It is not `remotectl` that is paired there,** as the milestone is worded, but five of the owner's own devices, with the apps for Android and for Apple's devices. The digits of a pairing stand on that Mac's screen alone, so `remotectl` on the development Mac was left out.
+- **A remote that is not paired gets nothing.** Tried from the development Mac at 10:51 PM on Dec 27, against helper 0.3.18 on the Hi-Fi Mac, over the home network, by a program that speaks the protocol by itself, with a connection for each try. The state, the playlists, the library's artists and the list of remotes were each asked for with no `hello`, and each was refused with `unauthorized`, "Say hello first.", and the connection closed within 0.3 seconds. A `hello` with a made-up token was refused with "The helper does not know this remote." A connection that said nothing was closed after 5.9 seconds. One with an `Origin`, as a web page has, and one that named no protocol were answered with HTTP 400. As the check that the program sees an answer where there is one, it said a good `hello` to its own Mac's helper and had the state.
+- **The log says so now.** The helper wrote nothing of any of these, so a remote it does not know could not be told from one that never reached it. From the next release on it has a line for each reason, once a minute at most, and nothing in it of what was sent. A wrong code while a pairing is open has a line of its own there. The remote is told the same as with no pairing open, so that a guess learns nothing.
 - **A login.** After a restart of the Hi-Fi Mac on Dec 23, 2026 the launch agent started the helper by itself, by the helper's log.
-
-**Updated twice the same morning,** at 10:00 and 10:24, with the helper running. The first time `install.sh` failed with `Bootstrap failed: 5: Input/output error` and left no helper running: it had asked launchd to start the new helper while the old one was still ending. The agent was started by hand, and the script now waits. The second time it ran through. macOS did not ask its three questions again: the firewall let the phone in as an application it knew, and Music answered the first look.
+- **Removing.** `uninstall.sh --forget-everything` leaves nothing of the helper's own, and without that word its two folders stay, as the script says. Tried on Dec 27 at the development Mac, 49 times with the word and once without, in a home made up for it, each time with a helper that ran and with a stand-in for `launchctl` that ended it as launchd does. The helper that is installed at that Mac has its files in those four places alone: the app, the launch agent and the two folders. [The guide](INSTALL.md#removing) says what macOS and Music keep.
 
 ### Hardening, for a Mac with nobody at it
 
@@ -305,7 +305,7 @@ Not done:
 
 - **The owner's listening,** which is what ends the milestone. The record says [what to listen for](Trials/M4/README.md#what-to-listen-for).
 - **A play through the helper on the Hi-Fi Mac.** The trials talk to Music directly, with the same play sequence. The helper was started there once and answered the state, a search and an album.
-- **What M3 still needs there** is in [M3](#m3-the-network). The helper was installed with its launch agent on Dec 22, and a phone paired with it.
+- **What M3 needed there** is in [M3](#how-m3-ended). The helper was installed with its launch agent on Dec 22, and a phone paired with it.
 
 ### M5. The Android app: transport and format
 
@@ -2231,7 +2231,6 @@ As of the evening of Dec 27, 2026. What stood here before and has been done sinc
 
 **Of the sessions,** at a time when nobody listens:
 
-- **To end M3:** a remote that is not paired gets nothing, tried from another Mac: `remotectl` on the development Mac asks the helper on the Hi-Fi Mac for something that only reads. Its pairing there is left out. The digits stand on that Mac's screen alone, and five of the owner's devices have paired with that helper since, with two kinds of app.
 - **For what plays from a list:** a track that is not ticked, chosen by itself, and one with no file, refused. The Hi-Fi Mac's playlist for it [has none with no file any more](#public-since-dec-24-2026).
 - **For [Play Next](#play-next):** a track of a playlist put next, known as such, and what [the protocol](PROTOCOL.md#play-next) lists as not seen.
 - **For [a track that Music does not play](PROTOCOL.md#a-track-that-music-does-not-play):** whether a skip gets Music on, for which the network has to be off as Music asks for a station's next track.

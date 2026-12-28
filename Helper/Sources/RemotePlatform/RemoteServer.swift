@@ -145,6 +145,8 @@ public final class RemoteServer {
     var helloWithin = RemoteServer.helloWithin
     /// When the log last said that there was no room.
     private var saidNoRoom = -Double.infinity
+    /// When the log last said that a connection got nothing, by the line it had for it.
+    private var saidRefused: [String: Double] = [:]
     /// Makes a new token: 256 random bits. The tests replace it.
     public var newToken: () throws -> String = { try HelperFile.newToken() }
 
@@ -303,8 +305,20 @@ public final class RemoteServer {
         let now = Clocks.continuous()
         guard now - saidNoRoom >= 60 else { return }
         saidNoRoom = now
-        log("A connection from \(from == .thisMac ? "this Mac" : "the home network") was turned away for want of room: \(open) are open, and \(strangers) of them have not said hello.")
+        log("A connection from \(Self.place(from)) was turned away for want of room: \(open) are open, and \(strangers) of them have not said hello.")
     }
+
+    /// Says in the log that a connection which never said a good hello got nothing, and why: each such
+    /// line once a minute at most. Until Dec 27, 2026 nothing was said, and a remote the helper does
+    /// not know could not be told from one that never reached it.
+    private func sayItGotNothing(_ session: Session, _ why: String) {
+        let line = "A connection from \(Self.place(session.scope)) \(why)", now = Clocks.continuous()
+        guard now - (saidRefused[line] ?? -.infinity) >= 60 else { return }
+        saidRefused[line] = now
+        log(line)
+    }
+
+    private static func place(_ scope: PeerScope) -> String { scope == .thisMac ? "this Mac" : "the home network" }
 
     private func receive(_ client: Int) {
         guard let session = sessions[client] else { return }
@@ -333,7 +347,11 @@ public final class RemoteServer {
         switch Messages.decode(text) {
         case let .failure(unreadable):
             send(Messages.failure(id: unreadable.id, unreadable.error), to: client)
-            if session.who == nil { drop(client, after: 0.2) }
+            if session.who == nil {
+                // Without the words of the refusal, which may have some of what was sent.
+                sayItGotNothing(session, "was refused: what it sent is no request.")
+                drop(client, after: 0.2)
+            }
         case let .success((id, request)):
             switch request {
             case let .pair(offered, name):
@@ -406,8 +424,12 @@ public final class RemoteServer {
             log("Paired the remote \"\(handset.name)\" (\(handset.id)).")
             send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
         case let .failure(error):
-            if !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
-            refuse(id, client, error)
+            // The remote is told the same as with no pairing open, so that a guess learns nothing. The log is this Mac's
+            // own, and says which of the two it was.
+            // A remote too many had the code, and the pairing ends with it as well.
+            let wrongCode = error.code == .unauthorized
+            refuse(id, client, error, told: wrongCode ? "was refused: it has not the code of the pairing that is open." : nil)
+            if wrongCode, !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
         }
     }
 
@@ -483,7 +505,8 @@ public final class RemoteServer {
         listener?.service?.name ?? Host.current().localizedName ?? "RateCue Remote helper"
     }
 
-    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError) {
+    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError, told why: String? = nil) {
+        if let session = sessions[client], session.who == nil { sayItGotNothing(session, why ?? "was refused with \"\(error.message)\"") }
         send(Messages.failure(id: id, error), to: client)
         drop(client, after: 0.2)
     }
@@ -504,6 +527,7 @@ public final class RemoteServer {
         lastTended = now
         for (client, session) in sessions {
             if session.who == nil, now - session.opened > helloWithin {
+                sayItGotNothing(session, "was closed, since no good hello came in time.")
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
                 drop(client, after: 0, why: .silent(seconds: Int(Self.silentFor)))
