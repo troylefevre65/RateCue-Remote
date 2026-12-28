@@ -125,6 +125,12 @@ public final class HelperRuntime: RemoteBackend {
         /// How long Music is looked for each second once a remote asked for it, and has to be there.
         /// After it macOS is asked anew when a remote asks again.
         public var musicComesWithin = 20.0
+        /// A service outside the Mac that has the words of tracks. Nil for a helper with no way to one,
+        /// which says so when asked. `LyricsLookup` has when it is asked, and it is told of no track before
+        /// a remote's listener has said that it may be.
+        public var lyrics: (any LyricsService)?
+        /// After it gave no answer, how long it is left alone, unless it said that it takes longer.
+        public var lyricsNotAskedAgainFor = 10.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -215,6 +221,11 @@ public final class HelperRuntime: RemoteBackend {
     private var unansweredSince: Double?
     /// Music being opened because a remote asked for it, until it answers a look.
     private var opening: Opening?
+    /// The words of tracks. It has a queue of its own for asking for them.
+    private lazy var lyrics = LyricsLookup(
+        service: parts.lyrics, notAskedAgainFor: parts.lyricsNotAskedAgainFor, serverQueue: serverQueue,
+        track: { [weak self] in self?.lastState?.track }, log: { [weak self] in self?.server.log($0) }
+    )
 
     /// Music being opened. Owned by the server's queue.
     private struct Opening {
@@ -721,6 +732,9 @@ public final class HelperRuntime: RemoteBackend {
             updatesQueue.async { reply(self.updates(fresh: fresh, id: id)) }
         case .upNext:
             upNextQueue.async { reply(self.upNext(id: id)) }
+        case let .lyrics(databaseID, ask):
+            // Music is asked for nothing, and so this waits for nothing of Music's.
+            lyrics.answer(ofTrack: databaseID, ask: ask, id: id, reply)
         case let .musicPairing(open):
             upNextQueue.async { reply(self.musicPairing(open: open, id: id)) }
         case .openMusic:
