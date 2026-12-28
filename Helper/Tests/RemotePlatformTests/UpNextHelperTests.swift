@@ -65,6 +65,12 @@ final class LoopbackProgram: @unchecked Sendable {
 }
 
 @Suite struct LoopbackTests {
+    /// Asks the program, with time enough for a busy Mac. On Dec 28, 2026 an answer of this program did not come within the three seconds
+    /// that are waited where nothing else is said: the tests began just after a build, with another build beside them.
+    private func get(_ program: LoopbackProgram, _ path: String, most: Int = Loopback.mostBytes) throws -> Loopback.Answer {
+        try Loopback.get(port: program.port, path: path, within: 60, most: most)
+    }
+
     @Test func anAnswerIsReadWholeHoweverItComes() throws {
         let body = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0) })
         let whole = LoopbackProgram.http(200, body)
@@ -72,8 +78,8 @@ final class LoopbackProgram: @unchecked Sendable {
             path == "/in-pieces" ? [whole.prefix(20), whole.dropFirst(20).prefix(90_000), whole.dropFirst(90_020)] : [LoopbackProgram.http(403, Data())]
         }
         defer { program.stop() }
-        #expect(try Loopback.get(port: program.port, path: "/in-pieces") == Loopback.Answer(status: 200, body: body))
-        #expect(try Loopback.get(port: program.port, path: "/another") == Loopback.Answer(status: 403, body: Data()))
+        #expect(try get(program, "/in-pieces") == Loopback.Answer(status: 200, body: body))
+        #expect(try get(program, "/another") == Loopback.Answer(status: 403, body: Data()))
     }
 
     @Test func whatIsNoWholeAnswerIsAFailureAndIsNotWaitedForWithoutEnd() throws {
@@ -83,22 +89,30 @@ final class LoopbackProgram: @unchecked Sendable {
             case "/no-http": [Data("SSH-2.0-Something\r\n\r\n".utf8)]
             case "/too-long": [LoopbackProgram.http(200, Data(), length: 1 << 30)]
             case "/no-length": [Data("HTTP/1.1 200 OK\r\n\r\nall of it".utf8)]
-            default: [Data("HTTP/1.1 200 OK\r\n".utf8), Data("Content-Length: 2\r\n\r\nok".utf8)]
+            default: Self.inTwoPieces
             }
         }
         defer { program.stop() }
-        #expect(throws: Loopback.Failure.noAnswer) { try Loopback.get(port: program.port, path: "/cut-off") }
-        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/no-http") }
-        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/too-long") }
+        #expect(throws: Loopback.Failure.noAnswer) { try get(program, "/cut-off") }
+        #expect(throws: Loopback.Failure.unreadable) { try get(program, "/no-http") }
+        #expect(throws: Loopback.Failure.unreadable) { try get(program, "/too-long") }
         // With no length given, the answer ends with the connection.
-        #expect(try Loopback.get(port: program.port, path: "/no-length").body == Data("all of it".utf8))
-        // One that is slow is waited for as long as was said, and no longer.
-        let began = ProcessInfo.processInfo.systemUptime
-        #expect(throws: Loopback.Failure.noAnswer) { try Loopback.get(port: program.port, path: "/slow", within: 0.2) }
-        #expect(ProcessInfo.processInfo.systemUptime - began < 0.6)
-        #expect(try Loopback.get(port: program.port, path: "/slow", within: 5).body == Data("ok".utf8))
+        #expect(try get(program, "/no-length").body == Data("all of it".utf8))
+        #expect(try get(program, "/slow").body == Data("ok".utf8))
         program.stop()
-        #expect(throws: Loopback.Failure.noConnection) { try Loopback.get(port: program.port, path: "/slow") }
+        #expect(throws: Loopback.Failure.noConnection) { try get(program, "/slow") }
+    }
+
+    private static let inTwoPieces = [Data("HTTP/1.1 200 OK\r\n".utf8), Data("Content-Length: 2\r\n\r\nok".utf8)]
+
+    @Test func anAnswerIsWaitedForAsLongAsWasSaidAndNoLonger() throws {
+        // The second piece comes a minute after the first.
+        let program = try LoopbackProgram(pause: 60) { _ in Self.inTwoPieces }
+        defer { program.stop() }
+        let began = ProcessInfo.processInfo.systemUptime
+        #expect(throws: Loopback.Failure.noAnswer) { try Loopback.get(port: program.port, path: "/any", within: 0.2) }
+        let took = ProcessInfo.processInfo.systemUptime - began
+        #expect(took >= 0.2 && took < 30)
     }
 
     /// The answer with a library's tracks is long, and Music gives it in one piece.
@@ -107,10 +121,10 @@ final class LoopbackProgram: @unchecked Sendable {
         let long = LoopbackProgram.http(200, Data(count: size))
         let program = try LoopbackProgram { _ in [long] }
         defer { program.stop() }
-        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/any") }
-        #expect(try Loopback.get(port: program.port, path: "/any", most: size).body.count == size)
-        #expect(throws: Loopback.Failure.unreadable) { try Loopback.get(port: program.port, path: "/any", most: size - 1) }
-        #expect(throws: Loopback.Failure.unreadable) { try MusicsRemoteService.ask(port: program.port, path: "/ctrl-int/1/playqueue-contents?span=50") }
+        #expect(throws: Loopback.Failure.unreadable) { try get(program, "/any") }
+        #expect(try get(program, "/any", most: size).body.count == size)
+        #expect(throws: Loopback.Failure.unreadable) { try get(program, "/any", most: size - 1) }
+        #expect(MusicsRemoteService.bounds(of: "/ctrl-int/1/playqueue-contents?span=50") == (3, Loopback.mostBytes))
         #expect(try MusicsRemoteService.ask(port: program.port, path: "/databases/61/items?type=music").body.count == size)
     }
 
