@@ -22,6 +22,14 @@ As of Dec 27, 2026, App 0.3.1 is released. It is on the owner's phone, which has
 
 ## How it looks
 
+![Four phones side by side. The first shows Now Playing, with the format 96 kHz / 24-bit in green, and below the track's names what a tap on the format opens: how the track was mastered, the format of the next track and of the device, and the words Device matches the track format. The second shows the songs that a search of Apple Music found for the word light, each with its cover. The third shows Up Next, with a song that was put next above those that follow. The fourth shows a track of a station, 44.1 kHz / 16-bit with an arrow down to 32%, and the words Loudness war: −6 LUFS, 14.3 of 16 bits.](pictures/phone.jpg)
+
+| The format, in RateCue's words | Searching Apple Music | Up Next | How it was mastered |
+| --- | --- | --- | --- |
+| A tap on the format opens the rest, and whether the DAC has the track's own. | Songs, albums or artists. A tap plays, and the three dots have **Play next**. | First what was put next, then what Music plays after it. | Music turns a station's loud tracks down. The line says so, and what that costs. |
+
+**Every song, artist and cover here is made up,** and so are the numbers. This is App 0.3.1 on emulated devices, taken on Dec 28, 2026. [The pictures' page](pictures/README.md) says how, and [a tablet](#on-a-tablet) has its own.
+
 Now Playing is arranged after Apple's Remote app for iOS, which this is to be used in place of, at the owner's wish:
 
 - **The track's picture, as large as the screen allows,** with the position under it: the time gone at one end and the time left at the other.
@@ -205,6 +213,12 @@ Apple's Remote also has Play Next for a track, of which the app has its half and
 
 The owner asked for the app on a tablet on Dec 25, 2026, and had none to try it on. **What is said here was seen on emulated tablets,** and [the record](TRIALS.md#dec-25-2026) says which. Since the afternoon of Dec 26, 2026 the owner has one, of 8.7 inches with Android 16, and the app is on it. One of its screens has been looked at there: Now Playing, with the tablet upright. It is the same app: one file, one signing key and one pairing. A phone has the screens it had.
 
+![Three tablets. One lies on its side, with a search of Apple Music at the left and Now Playing at the right. One lies on its side in Presentation Mode: a large cover, and beside it the track's names, the format 192 kHz / 24-bit, how it was mastered, RateCue's words on the device, and the position. One stands upright, with a cover nearly as wide as the screen, and under it the position, the format, the names and the controls.](pictures/tablet.jpg)
+
+- **Above:** the library beside what plays.
+- **Below:** what plays, alone, as [Presentation Mode](#presentation-mode) shows it once nobody has touched the tablet for a while.
+- **At the right:** a small tablet upright. It shows one of the two at a time, and gives the cover the whole width.
+
 A tablet has room for the library and Now Playing together, and shows both. That is for a window whose shorter side is 510 dp or more. A 7-inch or an 8-inch tablet's is 600, and 516 with Android's display size set a step larger. A large phone's is about 450, so a phone has its own screens, unless it is one of the very largest with the display size set to the smallest. A phone that is opened out into a tablet has a tablet's.
 
 | The window | What it shows |
@@ -301,6 +315,7 @@ Android/
   app/       The app: six screens on the platform's own views, and a tablet's window that has the library
              and Now Playing in one.
   checks/    Two scripts that try the app on a device with nobody at it. Not part of the app.
+  pictures/  The pictures of the app, the made-up music on them, and the script that takes them.
 ```
 
 `core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. They also hold the app's rules against the examples in [`Protocol/rules`](../Protocol/rules): what the app says, what is asked before a song is put next, how a track was mastered and when that is called out, how the opened list and the start page are made up, what stays on show where a look at Music fails, when what plays is shown alone, how a window is shared, the colour behind Now Playing, and which addresses it goes to. The apps for iPhone, iPad and Apple TV have the same rules in Swift, and the examples are written for the tests of both. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
@@ -331,7 +346,7 @@ sh make-release.sh            # the tests, lint, and dist/RateCue-Remote-Android
 sh make-release.sh --publish  # the same, published as the release app-<version>-<commit>
 ```
 
-The first builds the app from the commit as it is, checks that it is signed with the release key, and writes the file with its checksum. It publishes nothing. The second is run on `main`, at the owner's word only, and makes the release that [INSTALL.md](INSTALL.md) sends a phone to: marked a pre-release, as the helper's are, with the build's number in its title, where the helper's check for updates reads it. A phone that has a debug build takes a released one only after the debug build is removed.
+The first builds the app from the commit as it is, checks that it is signed with the release key, and writes the file with its checksum. It publishes nothing. The second is run on `main`, at the owner's word only, and makes the release that [INSTALL.md](INSTALL.md) sends a phone to: marked a pre-release, as the helper's are, with the build's number in its title, where the helper's check for updates reads it. A phone that has a debug build takes a released one only after the debug build is removed. A release that changes a screen on [the pictures of the app](pictures/README.md) wants them taken anew.
 
 On Dec 25, 2026 the first was run on the PC at `2a1e890`. The file it made is signed in the two ways a phone from Android 6 on reads. It was searched, and has no name of the computer that built it or of that computer's user, and no path of theirs. It was installed from the file on emulators of Android 6 and Android 17, paired with the stand-in and connected, as [INSTALL.md](INSTALL.md#what-was-seen) has it. A release build writes nothing to the phone's log, and the emulator's log had no line of it. The owner gave the word for the first release that morning, and it is made from `main` with the second.
 
@@ -390,6 +405,8 @@ The stand-in's log has everything a remote asks that changes what its Music does
 - **Tried on the PC, at 19:30 that day:** Apple's Bonjour for Windows listed the stand-in by its name, and gave its port and its record. A real helper on the same network had the same two words in its own. The stand-in was told to quit, and the list was without it in the same second.
 - **Found by this app from 16:22 on Dec 26, 2026,** on emulated devices with Android 6, 7.0 and 11, by the question the app asks itself. On the one with Android 7.0 a small program inside it had to answer in the stand-in's place, since its made-up router passes no question to everybody on.
 - **Not tried:** on a Mac. An app on this network finds it too, so it is for the time of a trial and not to be left on.
+
+**With `--music FILE` it has the music of that file in place of its own,** and with `--covers FOLDER` the covers that go with it. That is for [pictures of the app](pictures/README.md), whose music is in [`pictures/music.json`](pictures/music.json). The checks are written for the stand-in's own.
 
 Without `--announce` the stand-in is not in the app's list of helpers found. A real helper is, where the computer's network has one, since what the app asks on an emulated device goes out through the computer. A picture of the pairing screen taken there can have the names and the addresses of the household's Macs in it.
 
