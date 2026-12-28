@@ -6,7 +6,8 @@ import RemoteCore
 public protocol CatalogSearching {
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
-    func album(_ albumID: Int) throws -> CatalogAlbum
+    /// Given up as soon as `wanted` says no.
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum
     /// These albums without their tracks, in one question. One the catalog does not have is left out.
     func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary]
     /// Given up as soon as `wanted` says no, as the three below are.
@@ -22,6 +23,7 @@ public protocol CatalogSearching {
 }
 
 extension CatalogSearching {
+    public func album(_ albumID: Int) throws -> CatalogAlbum { try album(albumID) { true } }
     public func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] { try artists(matching: text, limit: limit) { true } }
 }
 
@@ -85,11 +87,11 @@ public struct SearchService: CatalogSearching {
         ]))
     }
 
-    public func album(_ albumID: Int) throws -> CatalogAlbum {
+    public func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum {
         try CatalogParser.album(fromLookup: fetch("lookup", [
             URLQueryItem(name: "id", value: String(albumID)), URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "country", value: country)
-        ]))
+        ], while: wanted))
     }
 
     public func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {

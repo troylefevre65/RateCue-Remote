@@ -139,8 +139,35 @@ final class FakeCatalog: CatalogSearching {
         ])
     }
 
-    func album(_ albumID: Int) throws -> CatalogAlbum {
+    private var givenUp = 0
+    /// How many questions for an album were given up before this search service answered them.
+    var albumsGivenUp: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return givenUp
+    }
+
+    private var holding = 0.0
+    /// For how many seconds of real time this search service holds back its answer to the next question
+    /// for an album. The one after it is answered at once.
+    var holdsTheNextAlbumFor: Double {
+        get { lock.lock(); defer { lock.unlock() }; return holding }
+        set { lock.lock(); holding = newValue; lock.unlock() }
+    }
+
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum {
         count()
+        let until = Clocks.continuous() + holdsTheNextAlbumFor
+        holdsTheNextAlbumFor = 0
+        while Clocks.continuous() < until {
+            guard wanted() else {
+                lock.lock()
+                givenUp += 1
+                lock.unlock()
+                throw SearchService.Failure.givenUp
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
         guard albumID == Self.album.albumID else { throw CatalogParser.Failure.noAlbum }
         return Self.album
     }
