@@ -4,6 +4,7 @@ package org.ratecue.remote
 import android.content.Context
 import android.text.Layout
 import android.util.AttributeSet
+import android.view.ViewGroup
 import android.widget.TextView
 import org.ratecue.remote.core.FormatWords
 
@@ -24,6 +25,17 @@ class FormatLine(context: Context, attributes: AttributeSet? = null) : TextView(
     private var given: CharSequence? = null
     private var measuring = false
     private var fitting: Fitting? = null
+
+    /**
+     * How many lines it has the room of at least, each like one of its own under the other. Words
+     * that take the place of two such lines move nothing then, though they need only one.
+     */
+    var roomOf = 1
+        set(value) {
+            if (value == field) return
+            field = value
+            requestLayout()
+        }
 
     /** Has the letters written smaller where that keeps all the words on one line, down to this share of their size. */
     fun staysOnOneLine(least: Float) {
@@ -64,6 +76,10 @@ class FormatLine(context: Context, attributes: AttributeSet? = null) : TextView(
             measuring = false
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (roomOf == 1) return
+        val line = paint.fontMetricsInt.run { bottom - top } + paddingTop + paddingBottom
+        val least = roomOf * line + (roomOf - 1) * (layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        if (measuredHeight < least) setMeasuredDimension(measuredWidth, least)
     }
 
     /** Words that are given while the line is measured are measured right then, and ask for no further round. */

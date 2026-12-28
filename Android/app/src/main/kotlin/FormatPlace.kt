@@ -140,10 +140,15 @@ class FormatPlace(root: View, private val standsOpen: Boolean = false) {
         // What Music has prepared, marked as that and not as what is playing.
         val then = state.next?.let(FormatWords::upNext)?.let { context.getString(R.string.format_next, it) }
         line(next, then)
-        val beside = DeviceWatch.behindTheTap(state, noticed = seen?.notice != null)
+        val beside = if (standsOpen) DeviceWatch.standingAlone(state, seen) else DeviceWatch.behindTheTap(state, noticed = seen?.notice != null)
         val had = beside?.format?.let { context.getString(R.string.format_device, it) }
         line(device, had)
         line(match, beside?.match)
+        // Where RateCue has a word on the device, that has the room of two lines, whichever of them there are. So nothing moves while a device follows to the next track, or in a pause.
+        if (standsOpen && state.device?.let { it.switching || it.matchText != null } == true) {
+            match.roomOf = if (had == null) 2 else 1
+            if (beside?.match == null) match.visibility = View.INVISIBLE
+        }
         val more = !sure.isNullOrBlank() || levelled != null || then != null || beside != null
         details.visibility = if (open && more) View.VISIBLE else View.GONE
 
