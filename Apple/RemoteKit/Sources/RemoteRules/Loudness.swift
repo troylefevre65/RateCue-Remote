@@ -61,10 +61,11 @@ public enum Loudness {
     private static func whole(_ loudness: Double) -> Int { Int((-loudness).rounded()) }
 
     /// How many of the playing track's bits reach the device, as in `14.3 of 16`. Nil where all of them do, and where it is not known: with
-    /// no word from RateCue on the device or one that differs, for a track that has no bits of its own, and while Music's volume, which
-    /// takes more off, is below 100%.
+    /// no word from RateCue on the device or one that differs, and while Music's volume, which takes more off, is below 100%. A lossy track
+    /// and one in Dolby Atmos have no bits of their own.
     static func bits(_ state: RemoteState) -> (kept: String, of: Int)? {
-        guard let down = down(state), state.music.volume == 100, state.format.available, let own = state.format.bitDepth,
+        let format = state.format
+        guard let down = down(state), state.music.volume == 100, format.available, !format.lossy, !format.dolbyAtmos, let own = format.bitDepth,
               let device = state.device, device.match == .matches || device.match == .onPurpose, let bits = device.bitDepth else { return nil }
         let kept = tenths(Double(bits) - down / decibelsOfABit)
         return kept > 0 && kept < own * 10 ? (written(kept), own) : nil
