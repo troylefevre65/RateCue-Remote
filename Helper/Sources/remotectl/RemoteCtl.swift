@@ -136,7 +136,8 @@ enum RemoteCtl {
                                              moment, or the items named, and record what Music did and
                                              what RateCue's status showed of the track and the device.
 
-        `--json` prints a reply from the helper as it came, and not as lines.
+        `--json` is for a program: each line that is printed is one JSON object, the helper's reply as it came
+        and each event after it. What is refused, and what is asked first, is written beside that.
         `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
         make Music play.
         `favorite` changes the listener's library, and the account's favourites with it.
@@ -384,7 +385,7 @@ enum RemoteCtl {
         if command.hasPrefix("choose-next") { try askBeforeItGetsLouder(client, isToldTo: louder) }
         let reply = try client.request(request, onEvent: { printEvent($0) })
         if command == "watch" {
-            printJSON(reply["state"] ?? reply)
+            if printsJSON { printLine(reply) } else { printJSON(reply["state"] ?? reply) }
             let seconds = arguments.first.flatMap(Double.init) ?? 60
             let until = Date().addingTimeInterval(seconds)
             while Date() < until, let event = client.nextEvent(timeout: until.timeIntervalSinceNow) { printEvent(event) }
@@ -537,8 +538,18 @@ enum RemoteCtl {
         var state = try client.request(["type": "state"], onEvent: { printEvent($0) })["state"] as? [String: Any] ?? [:]
         while Date() < until {
             let music = state["music"] as? [String: Any]
+            // A Music that is open and that macOS does not let the helper control answers nothing, however long it is waited for.
+            // Until Dec 28, 2026 it was said to be open and to answer.
+            if music?["running"] as? Bool == true, music?["allowed"] as? Bool == false {
+                throw Problem("Music is open, and macOS has not let the helper control it. Allow it in System Settings, Privacy & Security, Automation: Music, under RateCue Remote Helper.")
+            }
             if music?["running"] as? Bool == true, (state["notices"] as? [String])?.contains("musicNotAnswering") != true {
-                print("Music is open and answers, \(String(format: "%.1f", Date().timeIntervalSince(began))) seconds after the helper said yes.")
+                let seconds = Date().timeIntervalSince(began)
+                if printsJSON {
+                    printLine(["type": "opened", "seconds": (seconds * 10).rounded() / 10])
+                } else {
+                    print("Music is open and answers, \(String(format: "%.1f", seconds)) seconds after the helper said yes.")
+                }
                 return
             }
             guard let event = client.nextEvent(timeout: until.timeIntervalSinceNow) else { break }
@@ -560,7 +571,7 @@ enum RemoteCtl {
             throw Problem("The helper sent no picture.")
         }
         try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+        printSaved(data, reply, to: path)
     }
 
     /// Saves the cover a list gives for an album of the catalog, which the helper has from Apple's
@@ -573,14 +584,24 @@ enum RemoteCtl {
             throw Problem("The helper sent no picture.")
         }
         try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+        printSaved(data, reply, to: path)
+    }
+
+    /// Says that a picture was written, in words or for a program.
+    static func printSaved(_ data: Data, _ reply: [String: Any], to path: String) {
+        let mime = reply["mime"] as? String ?? "?"
+        if printsJSON {
+            printLine(["type": "saved", "bytes": data.count, "mime": mime, "file": path])
+        } else {
+            print("\(data.count) bytes of \(mime) written to \(path)")
+        }
     }
 
     // MARK: Printing
 
     static func printReply(_ command: String, _ reply: [String: Any]) {
         if printsJSON {
-            printJSON(reply)
+            printLine(reply)
         } else if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
             for result in results { print(line(for: result)) }
             print("\(results.count) found.")
@@ -704,6 +725,9 @@ enum RemoteCtl {
     }
 
     static func printEvent(_ event: [String: Any]) {
+        // For a program every line is one JSON object: the event as it came. Until Dec 28, 2026 the events were printed in words with
+        // --json too, between the lines of a reply that was spread over many, so that nothing could read the whole.
+        guard !printsJSON else { return printLine(event) }
         switch event["type"] as? String {
         case "play":
             var text = "play: \(event["stage"] ?? "?")"
@@ -733,6 +757,9 @@ enum RemoteCtl {
             print(Messages.text(event))
         }
     }
+
+    /// One JSON object on one line, which is what --json prints: a program reads it line by line.
+    static func printLine(_ value: [String: Any]) { print(Messages.text(value)) }
 
     static func printJSON(_ value: Any) {
         guard JSONSerialization.isValidJSONObject(value),

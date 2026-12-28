@@ -79,6 +79,53 @@ import RemoteTestSupport
         #expect(rig.musicQueue.sync { music.commands } == before)
     }
 
+    /// With --json a program reads what is printed line by line. Until Dec 28, 2026 the reply was spread over many lines, and the events of a
+    /// choice were printed between them in words.
+    @Test func forAProgramEveryLineThatIsPrintedIsOneObject() throws {
+        let (rig, _, home) = try Self.standing()
+        defer { rig.stop() }
+        func objects(_ words: [String]) throws -> [[String: Any]] {
+            let ran = try Self.ran(words, in: home)
+            #expect(ran.status == 0, "\(words) said \(ran.said)")
+            let lines = ran.printed.split(separator: "\n")
+            let read = lines.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+            #expect(read.count == lines.count, "\(words) printed a line that is no object: \(ran.printed)")
+            return read
+        }
+        let state = try objects(["--json", "state"])
+        #expect(state.count == 1 && state.first?["state"] != nil)
+        // A choice: the helper's reply, and then each stage of it as an event, the last of them that it plays.
+        let chosen = try objects(["--json", "choose", "193085545", "3"])
+        #expect(chosen.first?["ok"] as? Bool == true)
+        let stages = chosen.filter { $0["type"] as? String == "play" }.compactMap { $0["stage"] as? String }
+        #expect(stages.last == "playing" && stages.count >= 2, "\(stages)")
+        // A picture that is written is said as an object too.
+        let file = home.folder.appendingPathComponent("playing.jpg").path
+        let saved = try objects(["--json", "artwork", file])
+        #expect(saved.last?["type"] as? String == "saved" && saved.last?["file"] as? String == file && (saved.last?["bytes"] as? Int ?? 0) > 0)
+        // What is watched for a second begins with the helper's reply, and all that follows are objects as well.
+        let watched = try objects(["--json", "watch", "1"])
+        #expect(watched.first?["state"] != nil)
+        // In words it is as it was.
+        #expect(try Self.ran(["choose", "193085545", "3"], in: home).printed.contains("play: playing"))
+    }
+
+    /// A Music that is open and that macOS does not let the helper control was said to be open and to answer.
+    @Test func aMusicThatTheHelperMayNotControlIsNotSaidToBeReady() throws {
+        let music = FakeMusic()
+        music.fails = .notRunning
+        let rig = try Rig(music: music, door: Door(musicComesAfter: nil))
+        defer { rig.stop() }
+        let home = AtTheMacCommandTests.Home()
+        try home.stand(rig)
+        // macOS opens Music, and then does not let the helper control it.
+        rig.musicQueue.asyncAfter(deadline: .now() + 0.4) { music.fails = .notAllowed }
+        let ran = try Self.ran(["open-music"], in: home)
+        #expect(ran.status == 1)
+        #expect(ran.said.contains("macOS has not let the helper control it"), "\(ran.said)")
+        #expect(!ran.printed.contains("Music is open and answers"), "\(ran.printed)")
+    }
+
     @Test func whatIsTypedRightIsDoneAsBefore() throws {
         let (rig, music, home) = try Self.standing()
         defer { rig.stop() }
