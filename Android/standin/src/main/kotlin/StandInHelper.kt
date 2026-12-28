@@ -224,6 +224,14 @@ class StandInHelper(
     var passesTheMasterOn = true
 
     /**
+     * False to answer as a helper that does not say that a station plays. One that does knows of a
+     * station that a remote had it begin, until something else is chosen, and of none that was
+     * begun at the Mac.
+     */
+    @Volatile
+    var tellsOfStations = true
+
+    /**
      * False to answer as a helper up to 0.3.16, which says nothing of a Music that came to a track
      * and does not play it, and sends it a play as to any other. A later one says so in its state,
      * and a play or a skip from a remote goes past that track.
@@ -443,6 +451,9 @@ class StandInHelper(
 
         /** Passes on how the track was mastered, as RateCue reads it in Music's log. None was released with it when this was written. */
         Masters("masters"),
+
+        /** Says that a station plays, where a remote had it begin one. None was released with it either. */
+        TellsOfStations("tellsofstations"),
     }
 
     /** Answers from now on as that helper did. */
@@ -470,6 +481,7 @@ class StandInHelper(
         passesTheMatchOn = built >= Built.Matches
         goesPast = built >= Built.GoesPast
         passesTheMasterOn = built >= Built.Masters
+        tellsOfStations = built >= Built.TellsOfStations
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -2451,6 +2463,7 @@ class StandInHelper(
         val state = world.state(
             shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar,
             opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn, masterSaid = passesTheMasterOn,
+            station = tellsOfStations && stationOn != null,
         )
         val (text, over) = standstill()?.takeIf { goesPast } ?: return state
         return JsonObject(

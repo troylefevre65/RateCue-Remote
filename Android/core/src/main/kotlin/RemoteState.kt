@@ -113,6 +113,12 @@ data class RemoteState(
          */
         val soundCheckLevel: Int? = null,
         /**
+         * True while a station plays that a remote had the helper begin. Null where the helper does
+         * not know of one, as with a station that was begun at the Mac, and from a helper built
+         * before it said so. Null is not that none plays.
+         */
+        val station: Boolean? = null,
+        /**
          * Music's own shuffle, on or off: a setting that stays as it was last set. Null when Music
          * was not read, and from a helper built before the state said it. Null is not off.
          */
@@ -243,6 +249,7 @@ data class RemoteState(
                     },
                     volume = music.whole("volume"),
                     soundCheckLevel = music.whole("soundCheckLevel"),
+                    station = music.flag("station"),
                     shuffle = music.flag("shuffle"),
                     repeat = MusicRepeat.read(music.text("repeat")),
                     canOpen = music.flag("canOpen") ?: false,

@@ -110,6 +110,22 @@ class RuleExamplesTests {
         "praises" to { given -> JsonPrimitive(Loudness.praises(given.state())) },
     )
 
+    /** What is asked before a song is put next, as its examples have it. */
+    private fun asked(asked: LouderNext.Asked?): JsonElement = asked?.let {
+        buildJsonObject {
+            put("title", it.title)
+            put("words", it.words)
+        }
+    } ?: JsonNull
+
+    @Test
+    fun whatIsAskedBeforeASongIsPutNext() = holds(
+        "louder-next", emptyMap(),
+        "asks" to { given -> asked(LouderNext.asks(given.state())) },
+        "asksAgain" to { given -> asked(LouderNext.asksAgain(LouderNext.asks(RemoteState.read(given.part("said")!!)!!)!!, given.state())) },
+        "answers" to { _ -> JsonArray(listOf(LouderNext.CANCEL, LouderNext.GO_ON).map(::JsonPrimitive)) },
+    )
+
     private fun link(link: JsonObject): Link = when (link.text("is")) {
         "idle" -> Link.Idle
         "looking" -> Link.Looking(link.whole("failures")!!, link.text("why"))

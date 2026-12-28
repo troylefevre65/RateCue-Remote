@@ -20,6 +20,7 @@ import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.LouderNext
 import org.ratecue.remote.core.Loudness
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
@@ -62,6 +63,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -2578,7 +2580,7 @@ class LinkTests {
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
             helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
-            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn,
+            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn, helper.tellsOfStations,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
@@ -2803,6 +2805,49 @@ class LinkTests {
         helper.change { volume = 90 }
         remote.await("the helper should not pass it on") { remote.state?.music?.volume == 90 }
         assertNull(level())
+    }
+
+    @Test
+    fun aSongPutNextWhileAStationPlaysMakesTheMusicLouderByWhatWasSaidBefore() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+        fun state(): RemoteState = assertNotNull(remote.state)
+        fun level(): Int? = state().music.soundCheckLevel
+        // An album gets no louder, and is not taken for a station.
+        assertNull(LouderNext.asks(state()))
+        assertNull(state().music.station)
+
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(home.sections[0].lines.single().item)).last().stage)
+        remote.await("the helper should say that a station plays") { state().music.station == true }
+        while (LouderNext.asks(state()) == null) {
+            val before = state().track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the station should go on") { remote.state?.track.let { it != null && it.title != before } }
+        }
+        val asked = assertNotNull(LouderNext.asks(state()))
+        assertEquals((20 * log10(100.0 / assertNotNull(level()))).roundToInt(), asked.decibels)
+
+        // Nobody has read the level yet, as in a track's first moments. The station is what there is to go by.
+        helper.change { saysLevel = false }
+        remote.await("the level should not be known") { level() == null }
+        val unknown = assertNotNull(LouderNext.asksAgain(asked, state()))
+        assertNull(unknown.decibels)
+        assertNull(LouderNext.asksAgain(unknown, state()))
+        helper.change { saysLevel = true }
+        remote.await("the level should be known") { level() != null }
+
+        // It gets louder by as much as was said, and by no more for a second song.
+        val song = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Search("take five", SearchScope.Catalog, SearchKind.Songs, 25))).reply.results).first()
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(assertNotNull(song.item))))
+        remote.await("the track should be left alone") { level() == 100 }
+        assertNull(LouderNext.asks(state()))
+        assertNull(LouderNext.asksAgain(asked, state()))
+
+        // Something else is chosen, and no station plays any more.
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(song.item)).last().stage)
+        remote.await("no station should be said to play") { state().track != null && state().music.station == null }
     }
 
     @Test

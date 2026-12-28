@@ -27,7 +27,7 @@ abstract class PaneActivity : PresentingActivity(), Moves {
     protected var pane: Pane? = null
         private set
 
-    /** What the screen had open over it as the device was turned, until it is asked again. */
+    /** What the screen had open over it as the device was turned, or as it went from sight, until it is asked again. */
     private var toAsk: Question.Of? = null
 
     /** Makes what the screen shows. */
@@ -96,6 +96,7 @@ abstract class PaneActivity : PresentingActivity(), Moves {
         val pane = pane ?: return
         controller.unwatch(this)
         pane.hidden()
+        pane.turned?.let { toAsk = it }
         controller.hidden()
     }
 

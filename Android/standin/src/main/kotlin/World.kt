@@ -587,7 +587,8 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
      * favorite. `opens` is false for one built before it opened Music for a handset,
      * `levelSaid` for one built before it passed on what Music turns the track to, `matchSaid`
      * for one built before it passed on whether the device has the track's format, and
-     * `masterSaid` for one built before it passed on how the track was mastered.
+     * `masterSaid` for one built before it passed on how the track was mastered. `station` is true
+     * where the helper knows that a station plays, and says so.
      */
     fun state(
         shuffleSaid: Boolean = true,
@@ -597,6 +598,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
         levelSaid: Boolean = true,
         matchSaid: Boolean = true,
         masterSaid: Boolean = true,
+        station: Boolean = false,
     ): JsonObject {
         settle()
         val readable = musicRunning && musicAllowed && musicAnswers
@@ -614,6 +616,7 @@ class World(private val clock: () -> Long = System::currentTimeMillis) {
                 if (readable) put("volume", volume)
                 // It is RateCue's, and goes with the track.
                 if (playing != null && rateCueRunning && levelSaid) level?.let { put("soundCheckLevel", it) }
+                if (playing != null && station) put("station", true)
                 if (readable && shuffleSaid) put("shuffle", saysItShuffles)
                 if (readable && repeatSaid) put("repeat", repeat)
                 if (opens && !musicRunning) put("canOpen", true)

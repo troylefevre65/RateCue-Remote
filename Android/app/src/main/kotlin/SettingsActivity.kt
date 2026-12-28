@@ -151,7 +151,7 @@ class SettingsActivity : PresentingActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
             .create()
-        question.ask(Question.Of.Forgetting, dialog)
+        question.ask(Question.Of.Forgetting, dialog, carefully = true)
     }
 
     /**

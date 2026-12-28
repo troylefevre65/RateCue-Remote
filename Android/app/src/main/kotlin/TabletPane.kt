@@ -150,10 +150,13 @@ class TabletPane(
         sides()
     }
 
-    // One question is open at a time, over the whole window. How to play a song is the library side's, and the others are Now Playing's.
+    // One question is open at a time, over the whole window. What is asked of a song is the library side's, and the others are Now Playing's.
     override val turned: Question.Of? get() = playing.turned ?: trail.last().turned
 
-    override fun ask(again: Question.Of) = if (again is Question.Of.Song) trail.last().ask(again) else playing.ask(again)
+    override fun ask(again: Question.Of) = when (again) {
+        is Question.Of.Song, is Question.Of.Louder -> trail.last().ask(again)
+        else -> playing.ask(again)
+    }
 
     override fun closed() {
         for (pane in trail.asReversed()) pane.closed()
