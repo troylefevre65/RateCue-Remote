@@ -15,7 +15,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 | What | Where it stands | Whose |
 | --- | --- | --- |
 | Lyrics on an Android tablet. The helper's half and the page on an Apple TV are in `main` | [Pull request 162](https://github.com/troylefevre65/RateCue-Remote/pull/162), tried on emulated devices | The PC |
-| The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | Begun at 2:28 PM. It is a screen, on rules that are in `main` | The development Mac |
+| The same on an iPad. The owner asked for it at 2:25 PM that day, so that the two tablets are alike | Built, and tried on an iPad in a simulator with a made-up Music. It is a screen, on rules that are in `main` | The development Mac |
 | RateCue 0.11.5, with what is in its `main` by then. It brings mends and clearer words, and no feature. RateCue is locked with it | Being prepared, after [134](https://github.com/troylefevre65/RateCue/pull/134) | The Hi-Fi Mac |
 
 **The two tablets are one line:** either has the page, or neither. An app in which the lyrics were not seen with the real helper and the real LRCLIB, its question to the listener among it, goes into the beta without the button for them. The Apple TV's is held to the same.
