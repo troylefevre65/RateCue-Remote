@@ -325,6 +325,29 @@ import Testing
         #expect(rig.askings.count == 2)
     }
 
+    @Test func aYesThatIsSaidTwiceAsksOnce() {
+        let rig = Rig()
+        rig.answer(Self.notAllowed)
+        // The button says it, and so does the option that the button turns on.
+        rig.watch.asks = [LyricsWatch.lrclib]
+        rig.watch.asks = [LyricsWatch.lrclib]
+        #expect(rig.askings.map(\.ask) == [[], ["lrclib"]] && rig.watch.shown == .asking)
+        // Nor is what went wrong meanwhile taken for nothing.
+        rig.answer(Self.refused("lyricsUnavailable", "The lyrics could not be looked up just now.", 60))
+        rig.watch.asks = [LyricsWatch.lrclib]
+        #expect(rig.askings.count == 2 && rig.watch.shown == .said("The lyrics could not be looked up just now.", failed: true))
+    }
+
+    @Test func anotherHelperIsAskedBeforeTheQuestionIsPutAgain() {
+        let rig = Rig()
+        rig.answer(Self.notAllowed)
+        #expect(rig.watch.shown == .leave)
+        // The remote is paired with another helper, which may have the words, or need not ask anybody for them.
+        rig.watch.forget()
+        rig.track("track-1")
+        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
+    }
+
     @Test func aYesThatIsTakenBackNamesNoServiceAgain() {
         let rig = Rig()
         rig.watch.asks = ["lrclib"]
