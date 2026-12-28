@@ -916,7 +916,17 @@ class Controller(private val context: Context) : Session.Listener {
                     // The playlist has a track more, and its line says so once the helper has read it again.
                     wantPlaylists()
                 }
-                is Outcome.Refused -> say(Says.notAdded(outcome.error))
+                is Outcome.Refused -> {
+                    say(Says.notAdded(outcome.error))
+                    // Music was told to add, and the helper could not see what came of it. The playlists say which it was.
+                    // They are asked for some seconds after this answer, as after a command: the helper has looked for the
+                    // track until now, and a Music that is late with it is to have its time. After any other refusal nothing
+                    // was added, and there is nothing to read.
+                    if (adds.isInDoubt) {
+                        commandAt = timer.tick()
+                        wantPlaylistsInTime()
+                    }
+                }
                 is Outcome.Lost -> unanswered?.let { say(it) }
             }
             tell()
@@ -1697,8 +1707,8 @@ class Controller(private val context: Context) : Session.Listener {
      * hello, not just after a command of the listener's and not while a choice is under way. The
      * list of playlists itself asks each time it comes in front.
      *
-     * After an add to a playlist that was cut off they are asked for in the same way, whichever
-     * screen is in front: one of them has a track more by now, or has not.
+     * After an add to a playlist that may have been done and was not seen to be, they are asked for
+     * in the same way, whichever screen is in front: one of them has a track more by now, or has not.
      */
     private fun wantPlaylistsInTime() {
         startAsking?.cancel()
@@ -1706,7 +1716,7 @@ class Controller(private val context: Context) : Session.Listener {
         if (playlistsAsking) return
         val now = timer.tick()
         val wait = StartAsking.wait(
-            have = playlists != null && !adds.isCutOff,
+            have = playlists != null && !adds.isInDoubt,
             age = playlistsCame?.let { System.currentTimeMillis() - it },
             sinceHello = connectedAt?.let { now - it },
             sinceCommand = commandAt?.let { now - it },
@@ -1714,7 +1724,7 @@ class Controller(private val context: Context) : Session.Listener {
         ) ?: return
         if (wait == 0L) {
             note {
-                val why = if (adds.isCutOff) "after an add that was cut off" else "by the start page, which had ${if (playlists == null) "none" else "some that were old"}"
+                val why = if (adds.isInDoubt) "after an add that is in doubt" else "by the start page, which had ${if (playlists == null) "none" else "some that were old"}"
                 "playlists: asked for $why"
             }
             wantPlaylists()
@@ -1723,7 +1733,7 @@ class Controller(private val context: Context) : Session.Listener {
         // After the wait the page looks again: a tap may have come meanwhile, or the page may have gone.
         startAsking = timer.after(wait) {
             startAsking = null
-            if (adds.isCutOff || atHome && choosing > 0) wantPlaylistsInTime()
+            if (adds.isInDoubt || atHome && choosing > 0) wantPlaylistsInTime()
         }
     }
 
@@ -1963,7 +1973,7 @@ class Controller(private val context: Context) : Session.Listener {
             passcodes.connected()
             resume()
             // An add went out on the connection before this one, and had no answer. The playlists say what came of it.
-            if (adds.isCutOff) wantPlaylistsInTime()
+            if (adds.isInDoubt) wantPlaylistsInTime()
         } else {
             connectedAt = null
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.

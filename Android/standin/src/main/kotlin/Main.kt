@@ -52,6 +52,9 @@ Commands, one a line:
                     what an older helper shows, the code, with the check number that goes with it
   handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
+  remotes unread|read  whether the helper can read its list of them. While it cannot, it lets none in,
+                    opens no pairing, and tries again each time one asks
+  remotes unwritten|written  whether it can write that list. While it cannot, it pairs none
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
   level N|own       what Music turns every track down or up to by itself, in percent. With own, as
@@ -75,6 +78,8 @@ Commands, one a line:
   adding refused|taken  whether Music will add a track to a playlist when a remote asks
   adding late       Music takes fourteen seconds to have a track from outside the library in
                     it, which is longer than the helper waits, until adding taken
+  adding unseen     Music takes three seconds to have an added track in the playlist, which is longer
+                    than the helper looks for it there, until adding taken
   music quit|open|refuse|allow|silent|answer|stuck
   music halts [twice]  Music comes to the next track by itself and does not play it, as after an
                     error at Apple's end. The helper says so, and a play or a skip from a remote
@@ -309,6 +314,13 @@ private class Console(
                     println("${helper.connected()} connected.")
                 }
                 "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No remote has that identifier.")
+                "remotes" -> when (argument) {
+                    "unread" -> helper.readsItsList = false
+                    "read" -> helper.readsItsList = true
+                    "unwritten" -> helper.writesItsList = false
+                    "written" -> helper.writesItsList = true
+                    else -> return say("remotes takes unread or read, unwritten or written.")
+                }
                 "cut" -> helper.cut()
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
@@ -371,10 +383,12 @@ private class Console(
                     "refused" -> helper.change { addsTracks = false }
                     "taken" -> {
                         helper.libraryTakes = StandInHelper.LIBRARY_TAKES
+                        helper.playlistTakes = 0L
                         helper.change { addsTracks = true }
                     }
                     "late" -> helper.libraryTakes = StandInHelper.LIBRARY_LATE
-                    else -> return say("adding takes refused, late or taken.")
+                    "unseen" -> helper.playlistTakes = StandInHelper.PLAYLIST_LATE
+                    else -> return say("adding takes refused, late, unseen or taken.")
                 }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
@@ -547,6 +561,10 @@ private class Console(
     }
 
     private fun pair(host: String?) {
+        if (!helper.readsItsList) {
+            println(StandInHelper.NO_PAIRING)
+            return
+        }
         val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
         val pairing = helper.openPairing()
         println("A pairing is open for two minutes, for one remote.")
