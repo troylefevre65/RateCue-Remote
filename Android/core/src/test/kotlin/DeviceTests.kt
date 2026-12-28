@@ -391,6 +391,35 @@ class DeviceTests {
         assertNull(DeviceWatch.behindTheTap(other.copy(device = null), false))
     }
 
+    /**
+     * RateCue 0.11.5 says what a device has that is at the track's rate with another bit depth: one
+     * that offers no other, or that the listener holds there. Its word is still "matches", since it
+     * has nothing to change. Up to 0.11.4 its words said that such a device matches the track's format.
+     */
+    @Test
+    fun aDeviceWithOtherBitsThanTheTrackIsSaidInRateCuesWordsAndMarksNothing() {
+        val fewer = "Device has the track's sample rate, with 16 bits for the track's 24"
+        val unknown = "Device has the track's sample rate; its bit depth is not known"
+        val has = state("matches", fewer)
+        // There is nothing to change, so no notice comes and nothing is marked, however long it stands.
+        watch.state(has)
+        timer.pass(600_000)
+        assertNull(watch.shown)
+        assertEquals(0, changes)
+        // The words have no format in them, so the device's own stands on a line before them, behind the tap and where what plays is alone.
+        assertEquals(DeviceWatch.Said("44.1 kHz / 16-bit", fewer), DeviceWatch.behindTheTap(has, false))
+        assertEquals(DeviceWatch.Said("44.1 kHz / 16-bit", fewer), DeviceWatch.standingAlone(has, watch.shown))
+        // A device that does not say its depth has its rate there, and no depth is made up for it.
+        val silent = assertIs<Incoming.State>(
+            Messages.read(
+                """{"type":"state","at":"2026-12-27T00:00:00.000Z","music":{"running":true,"allowed":true,"player":"playing"},""" +
+                    """"device":{"rateHz":44100,"switching":true,"match":"matches","matchText":"$unknown"},"notices":[]}""",
+            ),
+        ).state
+        assertEquals(RemoteState.Device(44_100, null, true, DeviceMatch.Matches, unknown), silent.device)
+        assertEquals(DeviceWatch.Said("44.1 kHz", unknown), DeviceWatch.behindTheTap(silent, false))
+    }
+
     @Test
     fun shownAloneTheWordsForADifferenceComeOnceItIsSeen() {
         val format = DeviceWatch.Said("44.1 kHz / 16-bit", null)

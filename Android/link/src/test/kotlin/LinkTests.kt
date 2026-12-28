@@ -2261,7 +2261,7 @@ class LinkTests {
         val cut = assertNotNull(ended.poll(5, TimeUnit.SECONDS))
         assertEquals(Outcome.Lost(connected = false, sent = true), cut)
         assertEquals(Says.ADD_LOST, watch.ended(cut))
-        assertTrue(watch.isCutOff)
+        assertTrue(watch.isInDoubt)
 
         // The helper went on with it, and the remote is connected again by itself. The playlist says what came of it.
         remote.await("the helper should have added the track") { said.any { it.startsWith("A remote added the track") } }
@@ -2270,6 +2270,35 @@ class LinkTests {
         val lines = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(sunday.item, 0, 100))).reply.playlist).page.lines
         assertEquals(1, lines.count { it.title == "Blue Train" })
         assertEquals("Blue Train", lines.last().title)
+    }
+
+    @Test
+    fun anAddThatMusicIsLateToShowIsNotConfirmedAndThePlaylistHasTheTrackAfterAll() {
+        val helper = helper()
+        helper.playlistWithin = 100
+        helper.playlistTakes = 500
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val sunday = playlists()[1]
+        assertEquals(7, sunday.trackCount)
+
+        val watch = AddWatch()
+        assertTrue(watch.asks())
+        val unseen = remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))
+        val error = assertIs<Outcome.Refused>(unseen).error
+        assertEquals(Errors.NOT_CONFIRMED, error.code)
+        assertEquals(
+            "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again.",
+            Says.notAdded(error),
+        )
+        assertNull(watch.ended(unseen))
+        assertTrue(watch.isInDoubt)
+
+        // The playlists say what came of it, once Music has it there. A second try is then told so, and adds nothing.
+        remote.await("the playlist should have the track after all") { said.any { it.startsWith("A remote added the track") } }
+        assertEquals(8, playlists()[1].trackCount)
+        assertEquals(Errors.NOT_ADDED, assertIs<Outcome.Refused>(remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))).error.code)
+        assertEquals(8, playlists()[1].trackCount)
     }
 
     @Test
@@ -3158,6 +3187,26 @@ class LinkTests {
         helper.change { report = World.Report.DecoderConfirmed }
         remote.await("RateCue should be sure again") { device()?.match == DeviceMatch.Matches }
 
+        // A device that offers one depth alone is at the track's rate with it, and RateCue has nothing to change.
+        // From its 0.11.5 its words say what the device has. The app shows them as they come, with the device's format before them.
+        val depth = assertNotNull(remote.state?.format?.bitDepth)
+        val offered = if (depth == 16) 24 else 16
+        helper.change { deviceOffers = offered }
+        remote.await("the device should have its own depth") { device()?.bitDepth == offered }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate, with $offered bits for the track's $depth", device()?.matchText)
+        assertEquals(
+            DeviceWatch.Said(device()?.let(FormatWords::device), device()?.matchText),
+            DeviceWatch.behindTheTap(assertNotNull(remote.state), false),
+        )
+        // One that does not say its depth has none in the state, and the words say that it is not known.
+        helper.change { deviceSaysDepth = false }
+        remote.await("the device should say no depth") { device().let { it != null && it.bitDepth == null } }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate; its bit depth is not known", device()?.matchText)
+        helper.change { deviceOffers = null; deviceSaysDepth = true }
+        remote.await("the device should have the track's format again") { device()?.matchText == "Device matches the track format" }
+
         // With the option for it on, a track that Music turns down has the device at 24 bits, which RateCue means.
         while (remote.state?.format?.bitDepth != 16) {
             val before = remote.state?.track?.title
@@ -3682,6 +3731,41 @@ class LinkTests {
         Thread.sleep(700)
         assertEquals(Link.Removed, remote.link)
         assertEquals(0, helper.connected())
+    }
+
+    @Test
+    fun aHelperThatCannotReadItsListOfRemotesIsAskedAgainWithThePairingThereIs() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.readsItsList = false
+        helper.cut()
+        remote.await("the remote should have been told why it is not let in") { (remote.link as? Link.Looking)?.why == StandInHelper.LIST_NOT_READ }
+        assertNull(remote.state)
+        assertEquals("${StandInHelper.LIST_NOT_READ} Looking for it…", Says.link(remote.link, "the helper"))
+        assertFalse(Link.Removed in remote.links, "It was not removed, and is not told so.")
+
+        // The helper can read it again, and lets the remote in at one of its next tries.
+        helper.readsItsList = true
+        remote.await("the remote should be connected again", within = 10_000) { remote.link is Link.Connected && remote.state != null }
+        assertEquals(1, helper.handsets().size, "Nobody had to pair again.")
+    }
+
+    @Test
+    fun aHelperThatCannotWriteItsListOfRemotesPairsNoneAndSaysWhy() {
+        val helper = helper()
+        helper.writesItsList = false
+        val secret = Proof.Secret(helper.openPairing().secret)
+        val refused = assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result)
+        // Under any name but "unauthorized" the app says the helper's words alone, and nothing of a code that may be mistyped.
+        assertEquals(Errors.HANDSETS_UNAVAILABLE, refused.code)
+        assertEquals(StandInHelper.LIST_NOT_WRITTEN, refused.message)
+        assertEquals(0, helper.handsets().size)
+
+        // That pairing is over, and one opened once the list can be written goes through.
+        helper.writesItsList = true
+        assertEquals(Errors.UNAUTHORIZED, assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result).code)
+        assertIs<PairingAttempt.Result.Paired>(pair(endpoint(helper), Proof.Secret(helper.openPairing().secret)).result)
+        assertEquals(1, helper.handsets().size)
     }
 
     @Test

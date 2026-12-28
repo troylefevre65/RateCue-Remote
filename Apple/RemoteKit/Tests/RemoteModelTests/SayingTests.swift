@@ -377,11 +377,67 @@ import Testing
         remote.connect()
         controller.add("track-1", to: first)
         remote.answer("addToPlaylist")
+        remote.answer("playlists", ["playlists": .list([])])
         controller.add("track-1", to: first)
         remote.refuse("addToPlaylist", Errors.notAdded, "The track is in that playlist already. Nothing was added.")
         #expect(controller.said == "The track is in that playlist already. Nothing was added.")
         #expect(!controller.saidDone)
         #expect(!controller.addAsked)
+        // Nothing was added, so there is nothing to read again: not at once, and not later either.
+        #expect(remote.asked("playlists").isEmpty)
+        remote.pass(60_000)
+        #expect(remote.asked("playlists").isEmpty)
+    }
+
+    /// The helper told Music to add the track and could not see what came of it. Its words send the listener to the playlist.
+    @Test func afterAnAddThatCouldNotBeConfirmedThePlaylistsAreReadAgain() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        #expect(remote.asked("playlists").isEmpty)
+        let words = "Music was told to add the track, and the playlist does not show it yet. The playlist itself says whether it was added."
+        // The code as the helper writes it, and not the app's name for it: no example of it is in the protocol's folder.
+        remote.refuse("addToPlaylist", "notConfirmed", words)
+        #expect(controller.said == words, "The helper's words, as they come.")
+        #expect(!controller.saidDone, "It is not said as something done.")
+        #expect(!controller.addAsked)
+        #expect(remote.asked("addToPlaylist").isEmpty, "It is not sent a second time: that could add the track twice.")
+        // Not at once: Music may be later with the track than the helper looked. Five seconds after the answer, as the app for Android.
+        #expect(remote.asked("playlists").isEmpty)
+        remote.pass(4_999)
+        #expect(remote.asked("playlists").isEmpty)
+        remote.pass(1)
+        #expect(remote.asked("playlists").count == 1)
+        // Once, and not again.
+        remote.answer("playlists", ["playlists": .list([])])
+        remote.pass(60_000)
+        #expect(remote.asked("playlists").isEmpty)
+    }
+
+    @Test func whereTheConnectionWentMeanwhileTheyAreReadOnTheNextOne() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", "notConfirmed", "Music was told to add the track, and did not answer in time. Look in the playlist before adding it again.")
+        remote.pass(1_000)
+        remote.lose()
+        remote.pass(4_000)
+        #expect(remote.asked("playlists").isEmpty, "There is nobody to ask.")
+        remote.greet()
+        #expect(remote.asked("playlists").count == 1)
+        #expect(remote.asked("addToPlaylist").isEmpty)
+    }
+
+    /// A second one within the five seconds reads them once, after the later of the two.
+    @Test func twoSuchAddsAreLookedAfterOnce() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", "notConfirmed", "Music was told to add the track, and did not answer in time. Look in the playlist before adding it again.")
+        remote.pass(3_000)
+        controller.add("track-1", to: first)
+        remote.refuse("addToPlaylist", "notConfirmed", "Music was told to add the track, and did not answer in time. Look in the playlist before adding it again.")
+        remote.pass(4_999)
+        #expect(remote.asked("playlists").isEmpty)
+        remote.pass(1)
+        #expect(remote.asked("playlists").count == 1)
     }
 
     @Test func anAddWhoseConnectionWentBeforeTheAnswerIsNotTakenForOneThatWasNeverSent() {

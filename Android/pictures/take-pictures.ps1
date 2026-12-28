@@ -49,6 +49,10 @@ function Use-Emulator([string]$name, [string]$size = "", [int]$fine = 0) {
     $script:density = $null
     Sh "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; settings put system accelerometer_rotation 0; settings put secure immersive_mode_confirmations confirmed; settings put global sysui_demo_allowed 1" | Out-Null
     $bar = "enter", "clock -e hhmm 0930", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4 -e fully true", "network -e mobile hide", "notifications -e visible false"
+    # Android's own notices have marks of theirs beside the clock, whatever the bar was told. They are put away for two hours.
+    Sh "dumpsys notification --noredact" | Select-String "^ *NotificationRecord\(.* key=([^ ]+): Notification\(" | ForEach-Object { Sh "cmd notification snooze --for 7200000 '$($_.Matches[0].Groups[1].Value)'" | Out-Null }
+    # Out of it first: told the same things a second time, the bar can show the Wi-Fi's sign twice.
+    Sh "am broadcast -a com.android.systemui.demo -e command exit" | Out-Null
     Sh (@($bar | ForEach-Object { "am broadcast -a com.android.systemui.demo -e command $_" }) -join "; ") | Out-Null
     Send-StandIn "pause"
     Start-App

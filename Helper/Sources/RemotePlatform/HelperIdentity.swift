@@ -156,23 +156,48 @@ public struct HelperIdentity {
 public enum HandsetFile {
     public static var url: URL { HelperFile.folder.appendingPathComponent("handsets.json") }
 
-    public static func read(from url: URL = HandsetFile.url) -> HandsetList {
-        load(from: url).list
+    /// The list as the file has it, and empty where there is no file. Nil for a file that is there and
+    /// cannot be read, or is damaged, which is not the same as a list with nobody on it. It changes nothing,
+    /// and is for whoever only wants to know: until Dec 28, 2026 the command `status` moved such a file aside,
+    /// and said that no remote was paired.
+    public static func look(at url: URL = HandsetFile.url) -> HandsetList? { (try? bytes(of: url)).flatMap(list) }
+
+    /// The list for a helper that starts, and what went wrong reading it, if anything did.
+    ///
+    /// Without a list the helper knows no remote, which is another thing than a list with nobody on it. That
+    /// is so for a file that is there and cannot be read: what it holds may be whole, so it is left where it
+    /// is, to be read later. One that is read and is damaged has nothing that could be read later. It is moved
+    /// aside under a name that says so, and the helper starts with no remotes.
+    public static func load(from url: URL = HandsetFile.url) -> (list: HandsetList?, problem: String?) {
+        let data: Data
+        do {
+            data = try bytes(of: url)
+        } catch {
+            return (nil, "The list of remotes cannot be read: \(error). No remote is let in until it can be, and it is tried again each time one asks.")
+        }
+        if let list = list(data) { return (list, nil) }
+        let aside = url.deletingLastPathComponent().appendingPathComponent("handsets.unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        do {
+            try FileManager.default.moveItem(at: url, to: aside)
+        } catch {
+            return (nil, "The list of remotes is damaged, and could not be moved aside: \(error). No remote is let in until it can be, and it is tried again each time one asks.")
+        }
+        return (HandsetList(), "The list of remotes is damaged. It was kept as \(aside.lastPathComponent), and every remote has to pair again.")
     }
 
-    /// The list, and what went wrong reading it, if anything did. A file that is there and cannot be
-    /// read is moved aside under a name that says so, and not written over: the helper then starts
-    /// with no handsets, and what the file held can still be looked at.
-    public static func load(from url: URL = HandsetFile.url) -> (list: HandsetList, problem: String?) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return (HandsetList(), nil) }
+    /// What the file holds. Where there is no file that is an empty list, as before the first pairing.
+    private static func bytes(of url: URL) throws -> Data {
+        do {
+            return try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return try JSONEncoder().encode(HandsetList())
+        }
+    }
+
+    private static func list(_ data: Data) -> HandsetList? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let data = try? Data(contentsOf: url), let list = try? decoder.decode(HandsetList.self, from: data) {
-            return (list, nil)
-        }
-        let aside = url.deletingLastPathComponent().appendingPathComponent("handsets.unreadable-\(Int(Date().timeIntervalSince1970)).json")
-        try? FileManager.default.moveItem(at: url, to: aside)
-        return (HandsetList(), "The list of remotes could not be read. It was kept as \(aside.lastPathComponent), and every remote has to pair again.")
+        return try? decoder.decode(HandsetList.self, from: data)
     }
 
     public static func write(_ list: HandsetList, to url: URL = HandsetFile.url) throws {
