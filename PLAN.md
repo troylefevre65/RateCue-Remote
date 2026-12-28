@@ -2067,7 +2067,7 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 
 **What the owner asked for with the app on the television,** in the first hour of it:
 
-- **Presentation Mode,** so that the screen saver does not come while music plays. It is built since that afternoon: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. It needs nothing of the helper. The app asks tvOS to leave the screen on, which is the one documented way for an app that plays no video, and the system's log in a simulator has the request and its end.
+- **Presentation Mode,** so that the screen saver does not come while music plays. It is built since that afternoon: [Apple/README.md](Apple/README.md#one-app-for-the-three) has what it does. It needs nothing of the helper. The app asks tvOS to leave the screen on, which is the one documented way for an app that plays no video, and the system's log in a simulator has the request and its end. **The iPhone and the iPad have it too since that evening,** by the same rule, as the app for Android has it.
 - **Lyrics that go with the track,** as Apple's Music app has them there. Apple gives other apps no more than whether a track has any. So they would have to come from somebody else, and which words go to whom for it is the owner's to say.
 
 **Not seen:** an evening of listening with it.

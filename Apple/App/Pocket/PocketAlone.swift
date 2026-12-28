@@ -266,7 +266,7 @@ private struct PocketAlone: View {
                         words(sizes, .leading).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else {
-                    // The picture gives way to the words, down to a third of the height: whoever has large letters wants to read them.
+                    // The picture gives way to the words, down to three tenths of the height: whoever has large letters wants to read them.
                     VStack(spacing: sizes.gap) {
                         TrackPicture(alone: true).aspectRatio(1, contentMode: .fit).frame(minHeight: window.size.height * 0.3)
                         words(sizes, .center).layoutPriority(1)
