@@ -39,7 +39,7 @@ import Testing
         #expect(remote.asked("lyrics").map { $0.list("ask") } == [nil], "No service is named until the listener has said yes.")
         remote.refuse("lyrics", Errors.lyricsNotAllowed, "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.")
         #expect(controller.lyrics == .leave)
-        #expect(controller.lyrics.inPlace == "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays.")
+        #expect(controller.lyrics.inPlace == "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays, one of your own library too.")
         let before = remote.told
         controller.lyrics(ask: [LyricsWatch.lrclib])
         #expect(remote.told > before && controller.lyrics == .asking)
