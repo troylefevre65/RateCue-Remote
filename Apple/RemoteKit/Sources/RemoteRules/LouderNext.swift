@@ -22,9 +22,9 @@ public enum LouderNext {
 
     /// Nil where the song can go to the helper at once.
     public static func asks(_ state: RemoteState) -> Question? {
-        let isPaused = state.music.player == .paused
         // With no track there is nothing to put the song after, and the helper says so.
-        guard isPaused || state.music.player == .playing else { return nil }
+        guard state.music.running, state.music.player != .stopped else { return nil }
+        let isPaused = state.music.player == .paused
         let ending = "Turn your amplifier down first."
         guard let level = state.music.soundCheckLevel, level > 0 else {
             guard state.music.station else { return nil }
