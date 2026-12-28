@@ -646,7 +646,12 @@ public final class Controller: ObservableObject, SessionListener {
                 say(Says.added(to: playlist, andLibrary: reply.addedToLibrary), done: true)
                 // The playlist has a track more, and its line says so once the helper has read it again.
                 wantPlaylists()
-            case let .refused(error): say(Says.notAdded(error))
+            case let .refused(error):
+                say(Says.notAdded(error))
+                // Music was told to add, and the helper could not see what came of it. Its words send the listener to the playlist,
+                // so the playlists are read again: the Hi-Fi Mac's session asked for that on Dec 28, 2026. After any other refusal
+                // nothing was added, and there is nothing to read.
+                if error.code == Errors.notConfirmed { wantPlaylists() }
             case .lost(connected: true): say(Says.addUnanswered)
             // There is no connection. One that was sent may have been done at the Mac all the same, so it is said, and the playlists
             // are read again once the helper is back. It is never sent a second time by itself: that could add the track twice. One

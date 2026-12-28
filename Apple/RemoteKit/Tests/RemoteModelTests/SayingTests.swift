@@ -377,11 +377,28 @@ import Testing
         remote.connect()
         controller.add("track-1", to: first)
         remote.answer("addToPlaylist")
+        remote.answer("playlists", ["playlists": .list([])])
         controller.add("track-1", to: first)
         remote.refuse("addToPlaylist", Errors.notAdded, "The track is in that playlist already. Nothing was added.")
         #expect(controller.said == "The track is in that playlist already. Nothing was added.")
         #expect(!controller.saidDone)
         #expect(!controller.addAsked)
+        #expect(remote.asked("playlists").isEmpty, "Nothing was added, so there is nothing to read again.")
+    }
+
+    /// The helper told Music to add the track and could not see what came of it. Its words send the listener to the playlist.
+    @Test func afterAnAddThatCouldNotBeConfirmedThePlaylistsAreReadAgain() {
+        remote.connect()
+        controller.add("track-1", to: first)
+        #expect(remote.asked("playlists").isEmpty)
+        let words = "Music was told to add the track, and the playlist does not show it yet. The playlist itself says whether it was added."
+        // The code as the helper writes it, and not the app's name for it: no example of it is in the protocol's folder.
+        remote.refuse("addToPlaylist", "notConfirmed", words)
+        #expect(controller.said == words, "The helper's words, as they come.")
+        #expect(!controller.saidDone, "It is not said as something done.")
+        #expect(!controller.addAsked)
+        #expect(remote.asked("addToPlaylist").isEmpty, "It is not sent a second time: that could add the track twice.")
+        #expect(remote.asked("playlists").count == 1)
     }
 
     @Test func anAddWhoseConnectionWentBeforeTheAnswerIsNotTakenForOneThatWasNeverSent() {
