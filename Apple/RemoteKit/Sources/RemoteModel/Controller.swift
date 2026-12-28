@@ -234,6 +234,11 @@ public final class Controller: ObservableObject, SessionListener {
     private var starWaiting: (any Pending)?
     /// True from the choice of a playlist until the helper has answered it. No other is chosen meanwhile.
     public private(set) var addAsked = false
+    /// True while an asking to add is being handed to the session. An end that comes in that time is of one that never went out. One
+    /// that went out may have been done at the Mac though its answer never came.
+    private var addGoingOut = false
+    /// True from an asking to add that lost its connection after it was sent, until the playlists are read again on the next one.
+    private var addLost = false
     /// What the helper last said of the releases. Nil until it has, and from a helper that has no such check.
     public private(set) var releases: Releases?
     /// Why there is nothing of releases to say, in the helper's words.
@@ -632,6 +637,7 @@ public final class Controller: ObservableObject, SessionListener {
         guard !addAsked else { return }
         addAsked = true
         commandAt = clock.tick()
+        addGoingOut = true
         session.request(.addToPlaylist(ref: ref, playlist: playlist.item)) { [weak self] outcome in
             guard let self else { return }
             addAsked = false
@@ -642,10 +648,18 @@ public final class Controller: ObservableObject, SessionListener {
                 wantPlaylists()
             case let .refused(error): say(Says.notAdded(error))
             case .lost(connected: true): say(Says.addUnanswered)
-            case .lost: break
+            // There is no connection. One that was sent may have been done at the Mac all the same, so it is said, and the playlists
+            // are read again once the helper is back. It is never sent a second time by itself: that could add the track twice. One
+            // that was never sent has changed nothing, and that is said. QA's review found on Dec 28, 2026 that the two looked alike.
+            case .lost:
+                // Set where it went out, and never taken back here: one that was cut off is still to be looked for when the
+                // next one could not be sent. The PC's session found that the second took the mark of the first away.
+                if !addGoingOut { addLost = true }
+                say(addGoingOut ? Says.playNotConnected : Says.addLost)
             }
             tell()
         }
+        addGoingOut = false
         tell()
     }
 
@@ -707,6 +721,11 @@ public final class Controller: ObservableObject, SessionListener {
             passcodes.connected()
             words.connected()
             resume()
+            // An asking to add went out on the connection before this one and had no answer. The playlists say what came of it.
+            if addLost {
+                addLost = false
+                wantPlaylists()
+            }
         } else {
             connectedAt = nil
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play

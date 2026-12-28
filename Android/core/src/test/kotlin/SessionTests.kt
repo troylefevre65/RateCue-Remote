@@ -276,14 +276,22 @@ class SessionTests {
     fun aRequestIsNotSentWithoutAConnectionAndOneInFlightIsToldWhenItIsLost() {
         var outcome: Outcome? = null
         session.request(Request.State) { outcome = it }
-        assertEquals(Outcome.Lost(connected = false), outcome)
+        assertEquals(Outcome.Lost(connected = false, sent = false), outcome)
         assertTrue(line.sent.isEmpty())
 
+        // The one in flight was sent, and may have been done. That is told apart from one that never went out.
         connect()
         outcome = null
         session.request(Request.Transport(TransportAction.Play)) { outcome = it }
         line.events!!.closed(null)
-        assertEquals(Outcome.Lost(connected = false), outcome)
+        assertEquals(Outcome.Lost(connected = false, sent = true), outcome)
+
+        // So is one that the app itself no longer waits for, when it goes out of sight.
+        connect()
+        outcome = null
+        session.request(Request.Transport(TransportAction.Pause)) { outcome = it }
+        session.stop()
+        assertEquals(Outcome.Lost(connected = false, sent = true), outcome)
     }
 
     @Test
