@@ -2,7 +2,7 @@
 
 The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPhone, iPad and Apple TV have the same rules in Swift, in `Apple/RemoteKit`. Each rule here is written as examples: what goes in, and what has to come out. The tests of both read these files, so a rule that is changed in one and not in the other fails a test.
 
-`fixtures`, beside this folder, has the messages between the helper and an app. These are about what an app does with them. The helper's tests read one of them, `typed-code.json`, since the helper shows what an app is to know it by.
+`fixtures`, beside this folder, has the messages between the helper and an app. These are about what an app does with them. The helper's tests read two of them: `typed-code.json`, since the helper shows what an app is to know it by, and `louder-next.json`, since its command-line remote asks the same.
 
 | File | What it is about |
 | --- | --- |
@@ -20,6 +20,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |
 | `playing-line.json` | Which line of a list is the track that plays |
 | `presentation-watch.json` | Presentation Mode: how long the screen is kept on, and when what plays is shown alone |
+| `louder-next.json` | What is asked before a song is put next, where that makes the music louder at once |
 
 ## How a file is read
 

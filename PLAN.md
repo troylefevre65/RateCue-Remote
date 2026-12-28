@@ -921,7 +921,19 @@ Not done:
 - **Music levels the tracks of a station,** with Sound Check off in its settings, as it is there. It multiplies each sample by a factor of its own for each track. In two spans of that day the factors were from 0.40 to 1.29 with a station. With a playlist and with albums it was 1 each time.
 - **A track put next is none of the station's.** As Music makes it ready it switches the levelling off, and it does so for the track that is playing too. That one went from 0.579 to 1 within a second of the insertion, which is 4.7 dB louder. When the station goes on, the levelling comes back, again some way into a track.
 - **It is so without the helper.** A track put next by hand, in Music's own window seven minutes later, turned up what was playing by 2.7 dB.
-- **Nothing is changed for it here.** The helper has no part in it, and Music's scripting has no word for it. It means as well that most of what a station plays does not leave Music as it was recorded, also with that setting off.
+- **Nothing is changed for it here.** The helper has no part in it, and Music's scripting has no word for it. It means as well that most of what a station plays does not leave Music as it was recorded, also with that setting off. Since the next day a remote [asks before it does this](#before-a-song-put-next-makes-the-music-louder).
+
+#### Before a song put next makes the music louder
+
+The owner asked for it on the evening of Dec 27, 2026: a remote is to say that a song put next makes the music louder, and ask, before it sends it. What was seen the day before was 4.7 dB. From a track that Music holds at 32% it would be 9.9 dB, and at a high volume that is a risk to speakers and to ears.
+
+- **One rule for all the remotes,** `LouderNext`, with [its examples](Protocol/rules/louder-next.json). [The protocol](PROTOCOL.md#what-a-remote-asks-first) has it in words. The owner gave the words of the question, the least rise to ask about, and that nothing is sent unless somebody chooses to go on.
+- **The words for the other cases are the sessions' own.** With Music paused nothing is heard yet, and nobody has seen how the track goes on after it, so the question says that it "may" be louder "once it goes on". And where no level is known, the question says that Music "can turn a station's tracks down". It does not say that Music turns most of them down, since the records have tracks turned down and turned up, and no count of either.
+- **The helper says that a station plays,** as `music.station`, since no remote could tell where RateCue gives no level. It is what a remote had the helper begin. Music's log has a sign of it too, as the Hi-Fi Mac's session found the same evening: of the 131 changes of track in the afternoon's stations, each has a record that names the track a station's, and none of the nine others has. It comes together with the level, which RateCue reads already, so it would add little where RateCue has none.
+- **The helper itself refuses nothing.** An app from before the question goes on putting a song next with no word, and an answer in the place of the song would leave it with no way on.
+- **Checked:** the helper's tests, nine of them new, with the shared examples among them. `remotectl` was gone through against a made-up Music at a level of 32% and of 58%, and behind a station with no level: a no and nobody at the terminal sent nothing, a yes put the song next, and a level that fell while the question stood had it asked once more.
+- **In a pause RateCue gives no level,** up to its 0.11.3. So with Music paused a remote asks in the words for a level nobody knows, where a remote had the station begin, and not at all behind a station begun at the Mac. The Hi-Fi Mac's session takes it on in RateCue.
+- **Not seen:** any of it with a real station. It wants the amplifier turned down first, and the owner's word that it is: the number that is said, that Cancel changes nothing, and that the music gets louder by as much as was said.
 
 #### Shuffle for a playlist
 

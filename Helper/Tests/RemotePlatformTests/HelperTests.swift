@@ -1706,6 +1706,31 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(rig.sent.count == 2)
     }
 
+    /// Music's scripting does not say that a station plays. The helper tells the remotes of the one that it was asked for.
+    @Test func theRemotesAreToldThatAStationPlaysUntilSomethingElseIsChosen() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        let client = try rig.client()
+        defer { client.close() }
+        func isAStation() throws -> Bool? {
+            let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+            return try #require(state["music"] as? [String: Any])["station"] as? Bool
+        }
+        #expect(try play(["source": "catalog", "albumId": 193085545], on: client).last?["stage"] as? String == "playing")
+        #expect(try isAStation() == nil)
+        let item: [String: Any] = ["source": "station", "stationId": Self.station]
+        #expect(try play(item, on: client).last?["stage"] as? String == "playing")
+        #expect(try isAStation() == true)
+        // It is on already, and Music goes on with it.
+        #expect(try play(item, on: client).last?["reason"] as? String == "musicWentOn")
+        #expect(try isAStation() == true)
+        try client.request(["type": "transport", "action": "pause"])
+        #expect(try isAStation() == true)
+        #expect(try play(["source": "catalog", "albumId": 193085545], on: client).last?["stage"] as? String == "playing")
+        #expect(try isAStation() == nil)
+    }
+
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {
         let rig = try Rig()
         defer { rig.stop() }
