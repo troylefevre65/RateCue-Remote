@@ -32,6 +32,8 @@ import Testing
         #expect(reply.lyrics == Lyrics(lines: [Self.line(2.5, "One"), Self.line(nil, "Two"), Self.line(nil, "Three")]))
         #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[]}}"#).lyrics == Lyrics(lines: []))
         #expect(try Self.reply(#"{"id":3,"ok":true}"#).lyrics == nil)
+        let sheet = try #require(LyricsSheet(Lyrics(lines: [Lyrics.Line(text: "One"), Lyrics.Line(text: "Two")])))
+        #expect(sheet.row(1)?.text == "Two" && sheet.row(2) == nil && sheet.row(-1) == nil && sheet.row(nil) == nil)
         let credited = try #require(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[{"text":"One"}],"from":"elsewhere","credit":" Lyrics from Elsewhere "}}"#).lyrics)
         #expect(LyricsSheet(credited)?.credit == "Lyrics from Elsewhere")
         #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{}}"#).lyrics == nil)

@@ -100,6 +100,9 @@ public struct LyricsSheet: Equatable, Sendable {
         return rows.lastIndex { ($0.at ?? .infinity) <= position + Self.ahead }
     }
 
+    /// The row at this place. Nil where there is none, as for a place that is from another track's words.
+    public func row(_ place: Int?) -> Row? { place.flatMap { rows.indices.contains($0) ? rows[$0] : nil } }
+
     /// How long a stretch with no singing has to be for a row of its own, in seconds.
     public static let restsFrom = 5.0
 

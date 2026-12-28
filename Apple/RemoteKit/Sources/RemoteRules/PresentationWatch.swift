@@ -40,6 +40,10 @@ public final class PresentationWatch {
     /// What the listener chose.
     public var isOn = false { didSet { if isOn != oldValue { touched() } } }
 
+    /// True while a page is open that is read along with the music, as the words of a track are. Nobody touches anything there either, so
+    /// the screen is kept on as in Presentation Mode, whether that is turned on or not. Nothing else of it is so.
+    public var follows = false { didSet { if follows != oldValue { look() } } }
+
     /// True where somebody may be reading: in a list, in Settings, or where Now Playing has something open. It takes longer there.
     public var reads = false { didSet { if reads != oldValue { look() } } }
 
@@ -74,7 +78,7 @@ public final class PresentationWatch {
         let now = clock.tick()
         let before = (keepsOn, isAlone)
         let until = playedAt.map { $0 + Self.lingers }
-        keepsOn = isOn && (plays || until.map { now < $0 } ?? false)
+        keepsOn = (isOn || follows) && (plays || until.map { now < $0 } ?? false)
         let stays = isOn && hasTrack && !isHeld
         if !stays { isAlone = false }
         // The wait begins once everything is there for it, and not with a touch from before.

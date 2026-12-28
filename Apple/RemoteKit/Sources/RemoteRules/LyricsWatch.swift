@@ -27,6 +27,18 @@ public final class LyricsWatch {
         case sheet(LyricsSheet)
         /// Why there are none, in words. `failed` is true for something that went wrong.
         case said(String, failed: Bool)
+
+        public var sheet: LyricsSheet? { if case let .sheet(sheet) = self { sheet } else { nil } }
+
+        /// What the page says in place of the track's words. Nil where it shows them, and where nothing plays, which is said elsewhere.
+        public var inPlace: String? {
+            switch self {
+            case .nothing, .sheet: nil
+            case .asking: "Asking for the lyrics\u{2026}"
+            case .none: "No lyrics are known for this track."
+            case let .said(words, _): words
+            }
+        }
     }
 
     private let clock: any RunningClock
