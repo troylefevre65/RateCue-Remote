@@ -14,6 +14,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
 - **An Android phone or tablet with Android 6.0 or later,** on the same home network as the Mac. An old one kept as a remote is what the app is made for. Settings, About phone says which Android it has.
 - **The Mac that plays the music, with the helper running.** Helper 0.3.4 or later has everything the app asks for except [Up Next](#4-up-next-once-for-each-mac), which needs helper 0.3.8 or later, the button that opens Music on the Mac, which needs helper 0.3.13 or later, and the explicit songs in a search and a cover for every line of Up Next, which need helper 0.3.14 or later. How far Music turns a station's track down or up needs RateCue 0.11.0 or later besides. Whether the DAC has the track's own format needs helper 0.3.15 or later and RateCue 0.11.1 or later. Two things need helper 0.3.17 or later and App 0.3.1 or later: that the app says so when Music does not play a track it has come to, and a pairing by typed digits with nothing to choose and nothing to compare. How every track was mastered needs helper 0.3.18 or later and RateCue 0.11.4 or later. The loudest tracks of a station are called out without them.
+- **RateCue on the same Mac, for the format.** Open Music there, then RateCue, and turn on **Monitor Apple Music** in RateCue's menu: it is off when RateCue is new. macOS asks whether RateCue may control Music, and it needs a yes. Then play a track. Once RateCue's menu shows its format, the app does too, and [if it does not](#if-no-format-is-shown) there are four things to look at. Without RateCue the app controls Music all the same, and has no format.
 - **Nothing else.** No account, no Google services and no computer. A camera helps with the pairing, and where there is none the Mac has digits to type instead.
 
 ## 1. Download the file, on the phone
@@ -75,7 +76,7 @@ The app now says "Connected to" and the Mac's name, and shows what plays there. 
 
 Under "Connected to" the app names the track that comes next, after the words "Up Next:". A tap on that line opens the list of what is queued, in the picture's place, and a second tap puts it away. On a tablet that has the library beside the picture, the line is under the track's names. With a helper that does not have Up Next there is no such line, and it comes by itself once the helper is a newer one.
 
-Music gives its list to the remotes it knows and to nobody else. Until it knows the helper, the line says "not set up yet". That is mended once at each Mac, for every phone and tablet paired with it:
+Music gives its list to the remotes it knows and to nobody else. Until it knows the helper, the line says "not set up yet". That is mended once at each Mac, for every phone and tablet paired with it. **It takes four digits, which are typed in Music, and they are not the twelve of the pairing.** The app is paired by then, and controls Music without them.
 
 1. In the app, tap the line, and then **Show the passcode**. Four digits come up. They count for five minutes, and the app offers others after that.
 2. On the Mac, select **RateCue Remote** below **Devices** in Music's sidebar, and type them there. **Do not press Return or Enter after them:** Music 1.7.3 quits when its OK is pressed with a key. When Music says "Your Remote is now able to control Music.", click **OK** with the mouse.
@@ -101,6 +102,15 @@ The first time, Android puts a note of its own over it, "Viewing full screen". T
 3. **Turn the phone's Wi-Fi off and on again,** and if that does not help, start the phone again. Try this first when a browser on the phone opens nothing either.
 
 The last is for phones with an Android older than 14. With App 0.2.4 and the ones before it, such a phone can lose its whole network as the app finds the helper: it says that it has Wi-Fi, and nothing gets out of it. It happened to a phone with Android 7.0 on Dec 26, 2026. App 0.2.5, of the same day, finds the helper in another way there, so put that one or a later one on such a phone.
+
+## If no format is shown
+
+The app shows the format that RateCue reads at the Mac, and works out none of its own. Where RateCue has none, the app has "No format" there, or a dash. The pairing is not at fault then, and the controls work as before. At the Mac:
+
+1. See that a track plays. RateCue gives a format while one does.
+2. See that RateCue is open, and that **Monitor Apple Music** is on in its menu.
+3. See that RateCue may control Music: in System Settings, under **Privacy & Security**, **Automation**, Music is on under RateCue.
+4. See what RateCue's own menu shows, for that is what the app shows. Where it has no format either, [RateCue's guide](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md) goes on from here.
 
 ## Updating
 
