@@ -17,14 +17,17 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
     private var answer: LyricsAnswer
     private var isHeld: Bool
     private let givesUp: Bool
+    private let asItGivesUp: () -> Void
     private var kept: [SungTrack] = []
 
     /// With `held` it answers nobody before it is let go, as over a slow network. It gives up as soon as its answer
-    /// is not wanted any more, unless `givesUp` is false.
-    init(_ answer: LyricsAnswer = .words(made), held: Bool = false, givesUp: Bool = true) {
+    /// is not wanted any more, unless `givesUp` is false. It then asks once more whether that is so, after
+    /// `asItGivesUp`.
+    init(_ answer: LyricsAnswer = .words(made), held: Bool = false, givesUp: Bool = true, asItGivesUp: @escaping () -> Void = {}) {
         self.answer = answer
         isHeld = held
         self.givesUp = givesUp
+        self.asItGivesUp = asItGivesUp
     }
 
     /// All that it was told, for each time that it was asked.
@@ -43,7 +46,10 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
         lock.withLock { kept.append(track) }
         let until = Date().addingTimeInterval(20)
         while lock.withLock({ isHeld }), Date() < until {
-            if givesUp, !wanted() { return .notNow(why: "it was given up") }
+            if givesUp, !wanted() {
+                asItGivesUp()
+                return .notNow(why: wanted() ? "it did not answer" : "it was given up")
+            }
             Thread.sleep(forTimeInterval: 0.005)
         }
         return lock.withLock { answer }
@@ -96,9 +102,10 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
 
         init(_ service: FakeLyrics?, on track: RemoteState.Track? = first) {
             on = track
+            // It holds on to this desk, which a test may be done with while a lookup is still under way.
             lookup = LyricsLookup(
-                service: service, notAskedAgainFor: 10, serverQueue: queue, track: { [unowned self] in on },
-                log: { [unowned self] in written.append($0) }, clock: { [unowned self] in lock.withLock { time } }
+                service: service, notAskedAgainFor: 10, serverQueue: queue, track: { self.on },
+                log: { self.written.append($0) }, clock: { self.lock.withLock { self.time } }
             )
         }
 
@@ -138,7 +145,10 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
         service.letGo()
         #expect(try one.lines == 3)
         #expect(try other.lines == 3)
-        #expect(service.told.count == 1)
+        // The next track has its turn after whatever else was still to be asked.
+        desk.play(Self.second)
+        #expect(try desk.asks(for: Self.second).lines == 3)
+        #expect(service.told.map(\.title) == ["Take Five", "Three to Get Ready"])
     }
 
     @Test func theWordsOfATrackAreAskedForOnceADay() throws {
@@ -203,6 +213,31 @@ final class FakeLyrics: LyricsService, @unchecked Sendable {
         // The service is not left alone for it, and so the next track has its words.
         service.letGo()
         #expect(try desk.asks(for: Self.second).lines == 3)
+    }
+
+    @Test func whatWasGivenUpStaysGivenUpWhenMusicGoesBack() throws {
+        let music = MusicsPlace()
+        let service = FakeLyrics(held: true, asItGivesUp: { music.play?(Self.first) })
+        let desk = Desk(service)
+        music.play = { desk.play($0) }
+        let first = try desk.asks()
+        #expect(service.isAsked(times: 1))
+        desk.play(Self.second)
+        #expect(try first.error == "wrongTrack")
+        // Music is on it again, and nobody is told that the service failed: it is asked at once.
+        service.letGo()
+        #expect(try desk.asks().lines == 3)
+    }
+
+    /// Where a stand-in for the service can have Music go to another track.
+    private final class MusicsPlace: @unchecked Sendable {
+        var play: ((RemoteState.Track) -> Void)?
+    }
+
+    @Test func aRemoteIsGivenTheLinesInOrderWhateverTheServiceMadeOfThem() throws {
+        let service = FakeLyrics(.words(Lyrics(from: "lrclib", lines: [.init(at: 9, text: "second"), .init(at: 4, text: "first\n"), .init(text: "")])))
+        let lyrics = try #require(try Desk(service).asks().fields()["lyrics"] as? [String: Any])
+        #expect(NSDictionary(dictionary: lyrics).isEqual(to: ["from": "lrclib", "lines": [["at": 4, "text": "first"], ["at": 9, "text": "second"]] as [[String: Any]]]))
     }
 
     @Test func aServiceThatGaveNoAnswerIsLeftAloneForAWhile() throws {
