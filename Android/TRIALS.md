@@ -866,6 +866,13 @@ The mend is the helper's, and is in helper 0.3.16, released at 08:50 that mornin
 
 **The signed file of App 0.3.1 with that screen,** built at `497eddf`, went over the released App 0.3.0 at 17:53, with Android 7.0 and 17 and on the twin of the owner's tablet with Android 16. Each opened connected, and all 19 checks passed on each by 17:58.
 
+**Two small looks at Presentation Mode after that,** from 18:00 to 18:08, on the same three devices:
+
+- **In the look each had not been seen in,** dark with Android 7.0 and light with Android 16 and 17, with a track that Music turned down to 32%: the picture, the names, the format, the line on the mastering, RateCue's words on the DAC and the position, each as in the other look.
+- **How often a picture is asked for,** as the stand-in counted it. A new track's is asked for three times, which is the rule for every picture, alone on the screen or not. The larger one was asked for once, on the phone with Android 7.0. The other two draw it no larger than they already have it, and asked for none. Going back to the controls, and alone again with the same track, asked for nothing.
+
+**App 0.3.1 is released,** since 18:14 that day, at the owner's word, from `main` at `e2a595b`, with the code of the file built at `497eddf`. It went onto the owner's tablet at 18:14:45 and onto the owner's phone at 18:15:05, at the owner's word, over the released 0.3.0, with nothing tapped from the PC, and each installed file has the checksum of the released one. The released file went over the released 0.3.0 on the emulated phones with Android 7.0 and 17 and on the twin of the owner's tablet with Android 16, all at once, and passed the 19 checks from 18:16 to 18:20.
+
 **Not seen:** any of it on a real device, or from a real helper.
 
 ## The tests
