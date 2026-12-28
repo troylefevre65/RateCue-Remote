@@ -35,6 +35,7 @@ import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.LouderNext
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.OpenWatch
@@ -1186,9 +1187,16 @@ class Controller(private val context: Context) : Session.Listener {
      * on after it. Only a song is asked for so, and only one that can be played. Whether there is a
      * track to put it after is the helper's to say: it answers once, and the answer is said where a
      * choice's stages are.
+     *
+     * Where the music gets louder at once for it nothing is sent, and what comes back is to be
+     * asked of the listener first. `said` is what they were asked and went on after.
      */
-    fun playNext(entry: Entry) {
-        if (!entry.canPlayNext) return
+    fun playNext(entry: Entry, said: LouderNext.Asked? = null): LouderNext.Asked? {
+        if (!entry.canPlayNext) return null
+        state?.let { if (said == null) LouderNext.asks(it) else LouderNext.asksAgain(said, it) }?.let { asked ->
+            note { "choice: playNext, asked about first: ${asked.decibels?.let { "$it dB louder" } ?: "how much louder is not known"}" }
+            return asked
+        }
         // Music gives a track put next the cover of what played as it was put in. The line's own cover is kept for it.
         chose(listOf(entry))
         val choice = nexts.next(Says.named(entry))
@@ -1200,6 +1208,7 @@ class Controller(private val context: Context) : Session.Listener {
         }
         if (id != null) note { "choice: playNext sent as request $id" }
         nexts.sent(choice, id)
+        return null
     }
 
     /**

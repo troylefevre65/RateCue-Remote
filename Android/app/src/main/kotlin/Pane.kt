@@ -91,12 +91,16 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     /** The pane has gone from sight. */
     open fun hidden() = Unit
 
-    /** What the pane had open over the screen as the device was turned, for the pane that takes its place. */
+    /** What the pane had open over the screen as the device was turned, or as it went from sight, and is to be asked again. */
     open val turned: Question.Of? get() = question.turned
 
-    /** Asks again what the pane before had open as the device was turned. This one is on show, and has what there is to show. */
+    /** Asks again what was open as the device was turned, or as the screen went from sight. The pane is on show, and has what there is to show. */
     open fun ask(again: Question.Of) {
-        if (again is Question.Of.Song) ways.offer(again.song)
+        when (again) {
+            is Question.Of.Song -> ways.offer(again.song)
+            is Question.Of.Louder -> ways.askAgain(again)
+            else -> Unit
+        }
     }
 
     /** The pane was put away for good, and is not to be made again for a turned screen. */
