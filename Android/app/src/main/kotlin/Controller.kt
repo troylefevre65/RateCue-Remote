@@ -792,11 +792,14 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    /** How long a notice that goes by itself is on show. Since its version 10 Android has a setting for whoever needs longer to read one. */
-    private fun noticeLasts(): Long {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return DeviceWatch.LASTS
-        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return DeviceWatch.LASTS
-        return manager.getRecommendedTimeoutMillis(DeviceWatch.LASTS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+    /** How long a notice that goes by itself is on show. */
+    private fun noticeLasts(): Long = asLongAsAsked(DeviceWatch.LASTS)
+
+    /** This many milliseconds, or more where the device is told to: since its version 10 Android has a setting for whoever needs longer to read what goes by itself. */
+    private fun asLongAsAsked(stays: Long): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return stays
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return stays
+        return manager.getRecommendedTimeoutMillis(stays.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
     }
 
     /** Why there is no track to show, in words. Null where there is one, and with no state. */
@@ -1959,11 +1962,12 @@ class Controller(private val context: Context) : Session.Listener {
         }
     }
 
+    /** Says these words at the top of the screen, for as long as they take to read. */
     private fun say(words: String, done: Boolean = false) {
         said = words
         saidDone = done
         unsaying?.cancel()
-        unsaying = timer.after(SAID_FOR) {
+        unsaying = timer.after(asLongAsAsked(Says.staysFor(words))) {
             said = null
             tell()
         }
@@ -2293,7 +2297,6 @@ class Controller(private val context: Context) : Session.Listener {
 
         /** Long enough for one screen to give way to another, or for the phone to be turned. */
         const val LEAVE_AFTER = 1_500L
-        const val SAID_FOR = 7_000L
 
         /** How many results a search is asked for: the most the helper gives. */
         const val MOST_RESULTS = 50
