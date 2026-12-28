@@ -956,6 +956,8 @@ Its file, built at `4557da8`, went over the released 0.3.1 on three emulated dev
 
 Not looked at again there: a screen reader, larger letters, the light look and a lost connection.
 
+The file of that source, built at `33d2674`, went over the released 0.3.2 on three emulated devices, a phone with Android 7.0 and the two tablets, opened connected, and passed the 19 checks of the second script on each: by 15:52 on the phone, and by 15:55 on the tablets. Those checks do not open this page. Opened after them on the smaller tablet, in that file, it had the words with the sung line bright, and did not ask again: the yes of the look before had stayed over both files that were put there since.
+
 Not seen: the words of a real helper, and so whether a line lights up as it is heard, and the page on a tablet that is not emulated. Helper 0.3.19, released at 15:33 that day, is the first that has the words.
 
 **A helper that cannot read its list of the paired remotes,** at 14:05 that day, against the stand-in, on an emulated phone with Android 7.0. The next helper says so under a name of its own, `handsetsUnavailable`, where one before it would tell each remote that it does not know it. The phone gave the helper's words in four lines at the top, in a warning's color, and nothing of having been removed. It went on asking by itself. It was connected again within five seconds of the list being read, and nobody had to pair again.
