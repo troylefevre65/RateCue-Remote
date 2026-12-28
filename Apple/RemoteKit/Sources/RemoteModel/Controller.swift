@@ -702,7 +702,6 @@ public final class Controller: ObservableObject, SessionListener {
             nexts.lost()
             queue.lost()
             passcodes.lost()
-            words.lost()
             starWatch.forget()
             starWaiting?.cancel()
             starWaiting = nil

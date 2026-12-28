@@ -85,9 +85,8 @@ import Testing
         lazy var watch = LyricsWatch(clock: clock, send: { [unowned self] in askings.append($0) }) { [unowned self] in changes += 1 }
         var refs: [String] { askings.map(\.ref) }
 
-        /// With a connection, a track, and the page open.
+        /// With a track, and the page open.
         init(open: Bool = true) {
-            watch.connected()
             watch.track("track-1")
             watch.isOpen = open
         }
@@ -212,27 +211,37 @@ import Testing
         rig.watch.track("track-2")
         rig.clock.pass(600_000)
         #expect(rig.askings.count == 1 && rig.watch.shown == .said(LyricsWatch.olderHelper, failed: false))
-        rig.watch.lost()
+        rig.watch.track(nil)
         rig.watch.connected()
+        rig.watch.track("track-2")
         #expect(rig.refs == ["track-1", "track-2"] && rig.watch.shown == .asking)
     }
 
-    @Test func withoutAConnectionNothingIsAskedAndAfterItWhatWasMissingIs() {
+    @Test func aConnectionThatGoesTakesTheTrackWithItAndWhatWasMissingIsAskedForAfterIt() {
         let rig = Rig()
-        rig.watch.lost()
         rig.answer(.lost(connected: false))
-        #expect(rig.watch.shown == .asking)
-        rig.watch.track("track-2")
+        #expect(rig.watch.shown == .asking, "It is no fault of the asking.")
+        rig.watch.track(nil)
         rig.clock.pass(60_000)
-        #expect(rig.refs == ["track-1"])
+        #expect(rig.refs == ["track-1"] && rig.watch.shown == .nothing)
         rig.watch.connected()
-        #expect(rig.refs == ["track-1", "track-2"])
-        // What came is still there after it, and is not asked for again.
+        rig.watch.track("track-1")
+        #expect(rig.refs == ["track-1", "track-1"])
+        // What came is still there after the next one, and is not asked for again.
         rig.answer(Self.words)
-        rig.watch.lost()
-        #expect(rig.watch.shown == Self.sung)
+        rig.watch.track(nil)
         rig.watch.connected()
-        #expect(rig.askings.count == 2)
+        rig.watch.track("track-1")
+        #expect(rig.askings.count == 2 && rig.watch.shown == Self.sung)
+    }
+
+    @Test func aPageThatIsClosedAndOpenedMeanwhileHasTheAnswerOfTheFirstAsking() {
+        let rig = Rig()
+        rig.watch.isOpen = false
+        rig.watch.isOpen = true
+        #expect(rig.askings.count == 1)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung)
     }
 
     @Test func anotherHelpersWordsArePutAway() {

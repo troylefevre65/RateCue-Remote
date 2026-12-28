@@ -60,13 +60,8 @@ import Testing
         controller.lyrics(shown: true)
         remote.doesNotKnow("lyrics")
         #expect(controller.lyrics == .said("The helper on the Mac is older than this, and has no lyrics. A newer one does.", failed: false))
-    }
-
-    @Test func anotherHelpersAreAskedForAnew() throws {
-        remote.connect(Playing())
-        controller.lyrics(shown: true)
-        remote.answer("lyrics", Self.one)
-        controller.forget()
-        #expect(controller.lyrics == .nothing)
+        // It may have been put anew on the Mac meanwhile.
+        remote.reconnect()
+        #expect(remote.asked("lyrics").count == 1 && controller.lyrics == .asking)
     }
 }

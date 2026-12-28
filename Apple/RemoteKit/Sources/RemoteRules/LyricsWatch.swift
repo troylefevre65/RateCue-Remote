@@ -55,7 +55,6 @@ public final class LyricsWatch {
     private var fault: (words: String, times: Int)?
     private var again: (any Pending)?
     private var older = false
-    private var isConnected = false
 
     public init(clock: any RunningClock, send: @escaping (Asking) -> Void, changed: @escaping () -> Void) {
         self.clock = clock
@@ -80,7 +79,7 @@ public final class LyricsWatch {
         return .asking
     }
 
-    /// What plays now, by the name of its picture as the state has it.
+    /// What plays now, by the name of its picture as the state has it. Without a connection there is no state, and so there is no track.
     public func track(_ ref: String?) {
         guard ref != self.ref else { return }
         self.ref = ref
@@ -91,7 +90,7 @@ public final class LyricsWatch {
 
     private func ask() {
         wait(nil)
-        guard isOpen, isConnected, !older, underWay == nil, let ref, !kept.contains(where: { $0.ref == ref }) else { return }
+        guard isOpen, !older, underWay == nil, let ref, !kept.contains(where: { $0.ref == ref }) else { return }
         turn += 1
         let asking = Asking(ref: ref, turn: turn)
         underWay = asking
@@ -132,19 +131,8 @@ public final class LyricsWatch {
         if times < Self.tries { wait(max(Self.waits, (seconds ?? 0) * 1_000)) }
     }
 
-    /// There is a connection. The helper behind it may be another build than the one that had no words.
-    public func connected() {
-        isConnected = true
-        older = false
-        fault = nil
-        ask()
-    }
-
-    public func lost() {
-        isConnected = false
-        underWay = nil
-        wait(nil)
-    }
+    /// There is a new connection. The helper behind it may be another build than the one that had no words. What plays is told after this.
+    public func connected() { older = false }
 
     /// Another helper's words are not this one's.
     public func forget() {
