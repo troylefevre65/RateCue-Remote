@@ -49,7 +49,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 ## From the lock to the beta
 
-**The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps are 0.4.0 in the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up. StreamWatch is a companion for the developer, and no part of the set.
+**The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps are 0.4.0 in the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up. StreamWatch is a companion for the developer and no part of the set. It is locked with its 0.6.0.
 
 **A set becomes the beta when all four are so:**
 
