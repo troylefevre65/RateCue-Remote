@@ -643,12 +643,20 @@ import Testing
     @Test func whatWasAskedIntoTheLibraryIsKnownOfThatTrackAlone() throws {
         let (music, service, databaseID) = try outside([], length: 330)
         #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening))
-        // Another track under the same number, as after Music was started again.
+        // Another track under the same number, which was not asked into the library. The library has one edition under
+        // its words, and a length in whole seconds does not say whether that is the one that plays.
         music.begin(FakeMusic.Album(title: "Time Out", tracks: ["Blue Rondo"]), at: 60, length: 330, moving: false)
         let next = try #require(try music.nowPlaying().track)
         #expect(next.databaseID == databaseID)
         music.otherEditions = [LibraryTwin(persistentID: "00000000000000C2", duration: 330)]
-        #expect(error { try service.addToPlaylist(trackWithDatabaseID: next.databaseID, playlist: Self.evening) }?.message.hasPrefix("The library has ") == true)
+        let sent = music.sent
+        // Held against what the library had before the first track was asked in, that edition would be taken for a
+        // copy that has come since, and it would be added.
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: next.databaseID, playlist: Self.evening) } == RemoteError(
+            .notAdded,
+            "The library has a track with this title, artist and album, and Music does not say whether that is the one that plays. Nothing was added. It can be added at the Mac."
+        ))
+        #expect(music.sent == sent)
         #expect(music.playlistContents[Self.evening]?.map(\.title) == ["So What", "Blue in Green", "Take Five"])
     }
 

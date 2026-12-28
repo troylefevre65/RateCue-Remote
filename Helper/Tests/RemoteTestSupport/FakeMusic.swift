@@ -494,14 +494,16 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public var takesIntoTheLibraryIn = 3.0
     /// When set, what this Music says to a track it is asked to take into the library.
     public var refusesTheLibraryWith: Int?
-    /// When each track that was asked into the library is there, by its database identifier.
-    public private(set) var inTheLibraryFrom: [Int: Double] = [:]
+    /// When each track that was asked into the library is there, by the lasting identifier of the library's copy of
+    /// it. The track's database identifier would not do: a test has another track under the same number.
+    public private(set) var inTheLibraryFrom: [String: Double] = [:]
 
     public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
         try note("library \(databaseID)")
-        guard try nowPlaying().track?.databaseID == databaseID else { return .otherTrack }
+        guard let track = try nowPlaying().track, track.databaseID == databaseID else { return .otherTrack }
         if let refusesTheLibraryWith { return .refused(refusesTheLibraryWith) }
-        if inTheLibraryFrom[databaseID] == nil { inTheLibraryFrom[databaseID] = clock + takesIntoTheLibraryIn }
+        let asked = copy(of: track)
+        if inTheLibraryFrom[asked] == nil { inTheLibraryFrom[asked] = clock + takesIntoTheLibraryIn }
         if isSilentAt == .intoTheLibrary { throw MusicError.timedOut }
         return .asked
     }
@@ -534,7 +536,7 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
         if isSilentAt == .libraryLook { throw MusicError.timedOut }
         guard playsFromOutsideTheLibrary else { return .ofTheLibrary(persistentID: copy(of: track)) }
         if let libraryLookFailsWith { return .unsure(libraryLookFailsWith) }
-        let isThere = (inTheLibraryFrom[databaseID] ?? .infinity) <= clock
+        let isThere = (inTheLibraryFrom[copy(of: track)] ?? .infinity) <= clock
         let its = isThere ? [LibraryTwin(persistentID: copy(of: track), duration: track.duration ?? 0)] : []
         return .fromOutside(duration: track.duration ?? 0, twins: listsOtherEditionsFirst ? otherEditions + its : its + otherEditions)
     }
