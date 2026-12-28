@@ -81,7 +81,7 @@ public enum Says {
     public static func level(_ state: RemoteState) -> String? {
         let master = master(state)
         guard let to = state.turnedTo else { return master }
-        let bits = Loudness.bits(state).map { ", so \($0.kept) of its \($0.of) bits reach the device" } ?? ""
+        let bits = Loudness.bits(state).map { ", so by arithmetic \($0.kept) of its \($0.of) bits reach the device" } ?? ""
         let turns = "\(to < 100 ? "down" : "up") to \(to)%"
         let what = master.map { "\($0) Music turns it \(turns)\(bits)." } ?? "Music turns this track \(turns) to even out its loudness\(bits)."
         return what + " With Sound Check off, Music does this with stations only."

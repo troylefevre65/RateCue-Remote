@@ -9,8 +9,9 @@ import Foundation
 /// - **The master.** Its loudness and its true peak are what Music's log has of the track, and RateCue reads them there. A RateCue up to
 ///   0.11.3 does not. Then the level tells of the loudest ones: Music brings the tracks of a station to -16 LUFS, so one it turns down by
 ///   10 dB was mastered at -6. One it turns up says nothing, since there its peak can have set the level.
-/// - **The bits.** Every sample is multiplied, and what comes of it is rounded to the bits of the device. Each 6 dB down cost one bit,
-///   counted from the device's. A device with more bits than the track has room for that, and then the track loses none.
+/// - **The bits.** Every sample is multiplied, and what comes of it has to fit the bits of the device. Each 6 dB down cost one bit,
+///   counted from the device's. A device with more bits than the track has room for that, and then the track loses none. This is
+///   arithmetic: nobody has measured what reaches a device, so the words behind the tap say that it is worked out.
 ///
 /// The level comes in whole percent. Music's own steps are a quarter of a decibel, so the nearest one is taken.
 public enum Loudness {
