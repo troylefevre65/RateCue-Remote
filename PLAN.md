@@ -1814,7 +1814,8 @@ The owner asked for apps for these on the evening of Dec 25, 2026. The developme
 
 - **The new place is in a state 0.5 to 1.0 seconds after the asking** while the track plays, and 0.4 seconds after it while it is paused. No state with the old place comes between.
 - **The end of the track, or a place ten seconds past it, begins the next track,** 0.8 to 0.9 seconds after the asking. At the last track of an album Music stops with no track on, a second after it.
-- **A move of less than 1.5 seconds brings no state,** because a state is sent when something in it has changed, and the helper takes so little for no change.
+- **A move of less than 1.5 seconds brings no state,** because a state is sent when something in it has changed, and the helper takes so little for no change. **Since the night of Dec 27, 2026 it brings one,** within a second or two: a page on which [the words of a track](#m8-the-apps-for-iphone-ipad-and-apple-tv) go by with the music would be out by as much for the rest of the track, and a click there on a line close by is such a move. Two looks at Music, one after the other, have to agree on it, since one alone can be late.
+- **A remote has the place to within some 0.2 seconds otherwise.** What the released helpers told on Dec 26 and 27, 2026 was held against Music's own place at the Hi-Fi Mac, which StreamWatch reads about once a minute there: 589 readings in some fourteen hours of such a record. All but two were within 0.21 seconds, and those two readings were late themselves. How that place stands to what is heard was not measured.
 
 #### Opening Music from a remote
 

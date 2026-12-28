@@ -694,7 +694,7 @@ The helper says whether a newer helper is released, and which app is the newest.
 
 ## 6. Events
 
-**`state`** is the whole state, sent whenever anything in it changes and no more than four times a second. The position is not streamed: the handset works it out from `position`, `positionAt` and `player`.
+**`state`** is the whole state, sent whenever anything in it changes and no more than four times a second. The position is not streamed: the handset works it out from `position`, `positionAt` and `player`. It is told anew where Music was moved along or stood still. Where a handset would be more than 1.5 seconds out, that is at once. Where it would be more than 0.3 out, it is as soon as two looks at Music, one after the other, agree on it, which takes a second or two. A helper up to 0.3.18 says nothing of a place that is 1.5 seconds out or less.
 
 The values below are made up to show the shape.
 
