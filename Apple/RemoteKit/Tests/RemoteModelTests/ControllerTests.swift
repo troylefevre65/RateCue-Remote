@@ -283,8 +283,24 @@ final class HandDevice {
         // With the words open behind the tap none passes by.
         controller.showDevice(.init(differs: .passes))
         #expect(controller.deviceShown?.notice == Self.words)
-        controller.formatOpened(true)
+        controller.formatOpened(true, by: "one")
         #expect(controller.deviceShown == .init(mark: .differs))
+    }
+
+    @Test func withTheWordsOpenOnEitherOfTwoScreensNoneOfItPassesBy() {
+        remote.connect(Self.behind)
+        controller.nowPlaying(inSight: true, by: "Now Playing")
+        controller.formatOpened(true, by: "Now Playing")
+        controller.formatOpened(true, by: "alone")
+        controller.formatOpened(false, by: "Now Playing")
+        remote.pass(DeviceWatch.waits)
+        #expect(controller.deviceShown == .init(mark: .differs))
+        controller.formatOpened(false, by: "alone")
+        #expect(controller.deviceShown == .init(mark: .differs), "They have been read.")
+        // Chosen anew it is shown anew, with nothing open.
+        controller.showDevice(.init(differs: .stays))
+        controller.showDevice(.init(differs: .passes))
+        #expect(controller.deviceShown?.notice == Self.words)
     }
 
     @Test func wordsThatWentAreSaidAgainOnceTheAppWasLeftOrAnotherHelperIsThere() {

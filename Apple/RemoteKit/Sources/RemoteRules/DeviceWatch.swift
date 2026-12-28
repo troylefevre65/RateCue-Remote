@@ -216,4 +216,13 @@ public final class DeviceWatch {
         guard !noticed, let match = device.matchText else { return Said(format: format) }
         return Said(format: match.contains(format) ? nil : format, match: match)
     }
+
+    /// What is said of the device where what plays is shown alone, to be read from across the room with nothing to tap: RateCue's words,
+    /// at any time, and also for a device that has the track's format. For one that has not they stand from when it is `seen` without a
+    /// tap, since it may be so for a moment at a change of track. Until then its format stands, and so it does where RateCue has no words.
+    public static func standingAlone(_ state: RemoteState, seen: Shown?) -> Said? {
+        guard let device = state.device else { return nil }
+        guard let match = device.matchText, seen != nil || device.match == .matches else { return Said(format: FormatWords.device(device)) }
+        return Said(match: match)
+    }
 }

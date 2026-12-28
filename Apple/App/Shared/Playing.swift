@@ -409,8 +409,9 @@ struct NoticeList: View {
     /// What of it is here: what is said of the track, which is the first two, the rest, or all.
     enum Which { case track, rest, all }
     var which = Which.all
-    /// False where nothing is to be clicked or put away.
-    var acts = true
+    /// True where what plays is shown alone. Nothing is to be clicked or put away there, and what RateCue says of the device stands there at
+    /// any time: that it has the track's format is good news, and there is no tap to look behind.
+    var alone = false
     /// Where its words stand: in the middle under a picture, and at the left under others that begin there.
     var side = HorizontalAlignment.center
     var font = Font.footnote
@@ -428,14 +429,14 @@ struct NoticeList: View {
         VStack(alignment: side, spacing: 8) {
             // They are there for as long as the helper has them, and no tap puts them away: they say why nothing is heard.
             if which != .rest, let standstill { line(standstill.text, amiss: !standstill.over).place(.standstill).transition(.opacity) }
-            if which != .rest, let device, let words = device.notice {
-                DeviceNotice(word: device.mark, words: words, acts: acts, font: font).accessibilityFocused(voice, equals: .notice).place(.notice)
+            if alone { ofTheDevice } else if which != .rest, let device, let words = device.notice {
+                DeviceNotice(word: device.mark, words: words).accessibilityFocused(voice, equals: .notice).place(.notice)
             }
             if which != .track, let state = controller.state {
                 ForEach(state.notices.compactMap { name in Says.notice(name, state).map { (name, $0) } }, id: \.0) { name, words in
                     VStack(spacing: 6) {
                         line(words)
-                        if acts, Says.isAboutVolume(name) {
+                        if !alone, Says.isAboutVolume(name) {
                             Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
                         }
                     }
@@ -448,6 +449,18 @@ struct NoticeList: View {
         .onChange(of: controller.state?.standstill) { now in withAnimation(.easeInOut(duration: 0.3)) { standstill = now } }
     }
 
+    /// With no format it says why.
+    @ViewBuilder private var ofTheDevice: some View {
+        if let state = controller.state, state.track != nil {
+            let why = Says.noFormat(state)
+            let said = why == nil ? DeviceWatch.standingAlone(state, seen: device) : nil
+            if let words = why ?? said?.match ?? said?.format.map({ "Device: \($0)" }) {
+                let text = Text(letters.holding(words)).foregroundColor(said?.match != nil && device?.mark == .differs ? Look.warning : Look.dim)
+                (said?.match == nil ? text : device.map { $0.mark.sign + Text("\u{A0}") + text } ?? text).font(font).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private func line(_ words: String, amiss: Bool = true) -> some View {
         let said = Text(letters.holding(words)).foregroundColor(amiss ? Look.warning : Look.text)
         return (amiss ? Look.amiss + Text("\u{A0}") + said : said).font(font).fixedSize(horizontal: false, vertical: true).accessibilityLabel(words)
@@ -455,13 +468,11 @@ struct NoticeList: View {
 }
 
 /// RateCue's words on a device that does not have the track's format, with the mark that stands at the format. On an iPhone and an iPad
-/// they are on a card: a tap puts it away, and so does a finger that slides it out. On the TV, and wherever what plays is shown alone,
-/// there is nothing to click, and they are like what else is noted there.
+/// they are on a card: a tap puts it away, and so does a finger that slides it out. On the TV there is nothing to click, and they are
+/// like what else is noted there.
 private struct DeviceNotice: View {
     let word: DeviceMatch
     let words: String
-    let acts: Bool
-    let font: Font
     @EnvironmentObject private var controller: Controller
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var letters
@@ -473,7 +484,7 @@ private struct DeviceNotice: View {
 
     var body: some View {
         notice
-            .font(font)
+            .font(.footnote)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement()
             .accessibilityLabel(words)
@@ -495,18 +506,14 @@ private struct DeviceNotice: View {
 
     private var said: Text { Text(letters.holding(words)).foregroundColor(word == .differs ? Look.warning : Look.text) }
 
-    private var plain: Text { word.sign + Text("\u{A0}") + said }
-
     #if os(tvOS)
-    private var notice: some View { plain }
+    private var notice: some View { word.sign + Text("\u{A0}") + said }
     #else
-    @ViewBuilder private var notice: some View { if acts { card } else { plain } }
-
-    private var card: some View {
+    private var notice: some View {
         HStack(spacing: 10) {
             // The largest letters have the card's whole width.
             if letters.isAccessibilitySize {
-                plain.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                (word.sign + Text("\u{A0}") + said).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 word.sign
                 said.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)

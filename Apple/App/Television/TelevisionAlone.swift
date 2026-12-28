@@ -122,7 +122,7 @@ private struct TelevisionAlone: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Under all of it, which stays where it is when a notice comes or goes.
                 .overlay(alignment: .bottomLeading) {
-                    NoticeList(acts: false, side: .leading, questions: .constant(Questions()), voice: $voice).alignmentGuide(.bottom) { $0[.top] - 44 }
+                    NoticeList(alone: true, side: .leading, questions: .constant(Questions()), voice: $voice).alignmentGuide(.bottom) { $0[.top] - 44 }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -132,8 +132,14 @@ private struct TelevisionAlone: View {
         .buttonStyle(Unseen())
         .background(Ground())
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
-        .onAppear { controller.nowPlaying(inSight: true, by: id) }
-        .onDisappear { controller.nowPlaying(inSight: false, by: id) }
+        .onAppear {
+            controller.nowPlaying(inSight: true, by: id)
+            controller.formatOpened(true, by: id)
+        }
+        .onDisappear {
+            controller.nowPlaying(inSight: false, by: id)
+            controller.formatOpened(false, by: id)
+        }
     }
 
     private struct Unseen: ButtonStyle {

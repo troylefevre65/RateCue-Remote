@@ -34,12 +34,14 @@ private struct ShownAlone: ViewModifier {
         }
         window?.come()
         controller.nowPlaying(inSight: true, by: id)
+        controller.formatOpened(true, by: id)
     }
 
     private func go() {
         // With the app out of sight at once: iOS keeps a picture of it as it is then.
         window?.go(atOnce: phase == .background)
         controller.nowPlaying(inSight: false, by: id)
+        controller.formatOpened(false, by: id)
     }
 }
 
@@ -290,7 +292,8 @@ private struct PocketAlone: View {
         EdgeInsets(top: insets.top > 40 ? insets.top : 0, leading: insets.leading, bottom: 0, trailing: insets.trailing)
     }
 
-    /// The words, and under them what is to be noted, which comes and goes. It has the room it needs, and they have what is left.
+    /// The words, and under them what is said of the device and what is to be noted, which comes and goes. That has the room it needs, and
+    /// they have what is left.
     private func words(_ sizes: Sizes, _ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: sizes.gap) {
             if #available(iOS 16, *) {
@@ -298,7 +301,7 @@ private struct PocketAlone: View {
             } else {
                 track(sizes, side, 1)
             }
-            NoticeList(acts: false, side: side, font: .system(size: sizes.note), questions: .constant(Questions()), voice: $voice)
+            NoticeList(alone: true, side: side, font: .system(size: sizes.note), questions: .constant(Questions()), voice: $voice)
         }
     }
 

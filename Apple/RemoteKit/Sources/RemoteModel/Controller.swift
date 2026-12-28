@@ -159,6 +159,8 @@ public final class Controller: ObservableObject, SessionListener {
     private lazy var devices = DeviceWatch(clock: clock) { [weak self] in self?.tell() }
     /// The screens that have Now Playing in sight.
     private var inSight: Set<AnyHashable> = []
+    /// The screens that have the words on the format open.
+    private var opened: Set<AnyHashable> = []
     let chosen = ChosenCovers()
 
     // MARK: What the pictures need
@@ -312,8 +314,11 @@ public final class Controller: ObservableObject, SessionListener {
         devices.inSight = !self.inSight.isEmpty
     }
 
-    /// What stands behind the tap on the format was opened, or closed.
-    public func formatOpened(_ isOpen: Bool) { devices.isOpen = isOpen }
+    /// What stands behind the tap on the format was opened on this screen, or closed. It is always open where what plays is shown alone.
+    public func formatOpened(_ isOpen: Bool, by screen: AnyHashable) {
+        if isOpen { opened.insert(screen) } else { opened.remove(screen) }
+        devices.isOpen = !opened.isEmpty
+    }
 
     /// The listener has put the notice away.
     public func putDeviceNoticeAway() { devices.putAway() }

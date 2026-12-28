@@ -75,15 +75,16 @@ struct NowPlayingScreen: View {
         .onAppear {
             if onShow { shown() }
             controller.nowPlaying(inSight: inSight, by: id)
-            controller.formatOpened(format)
+            controller.formatOpened(format, by: id)
         }
         .onDisappear {
             if onShow { hidden() }
             controller.nowPlaying(inSight: false, by: id)
+            controller.formatOpened(false, by: id)
         }
         .onChange(of: onShow) { $0 ? shown() : hidden() }
         .onChange(of: inSight) { controller.nowPlaying(inSight: $0, by: id) }
-        .onChange(of: format) { controller.formatOpened($0) }
+        .onChange(of: format) { controller.formatOpened($0, by: id) }
         .onChange(of: listed || accessories || format) { opened = $0 }
     }
 

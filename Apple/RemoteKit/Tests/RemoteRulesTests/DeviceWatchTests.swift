@@ -428,4 +428,21 @@ import Testing
         #expect(DeviceWatch.behindTheTap(Self.state(nil), noticed: false) == .init(format: "44.1 kHz / 16-bit"))
         #expect(DeviceWatch.behindTheTap(RemoteState(music: .init(running: true, player: .playing)), noticed: false) == nil)
     }
+
+    // MARK: Where what plays is shown alone
+
+    @Test func whereItIsShownAloneRateCuesWordsStandAtAnyTime() {
+        func said(_ state: RemoteState, _ seen: DeviceWatch.Shown?) -> DeviceWatch.Said? { DeviceWatch.standingAlone(state, seen: seen) }
+        #expect(said(Self.same, nil) == .init(match: "Device matches the track format"))
+        // A device that differs may do so for a moment. Its format is no news, and stands there until then.
+        #expect(said(Self.differs, nil) == .init(format: "44.1 kHz / 16-bit"))
+        #expect(said(Self.differs, Self.mark) == .init(match: Self.words))
+        #expect(said(Self.differs, Self.notice) == .init(match: Self.words))
+        #expect(said(Self.meant, nil) == .init(format: "44.1 kHz / 16-bit"))
+        #expect(said(Self.meant, .init(mark: .onPurpose)) == .init(match: Self.meantWords))
+        // RateCue says nothing of it: in a pause, and one up to 0.11.0 at any time.
+        #expect(said(Self.paused, nil) == .init(format: "44.1 kHz / 16-bit"))
+        #expect(said(Self.state(nil, "Words that go with a word this build does not know"), nil) == .init(format: "44.1 kHz / 16-bit"))
+        #expect(said(Self.without, nil) == nil)
+    }
 }
