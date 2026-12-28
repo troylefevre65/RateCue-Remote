@@ -59,11 +59,31 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("handsets.json")
         #expect(HandsetFile.load(from: url).problem == nil)
+        #expect(HandsetFile.look(at: url) == HandsetList())
 
         try Data("{ this is not the list".utf8).write(to: url)
+        // To look at it changes nothing, and it is not taken for an empty one.
+        #expect(HandsetFile.look(at: url) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["handsets.json"])
+        // In a folder that cannot be written it stays where it is, and is not said to be elsewhere.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        let stuck = HandsetFile.load(from: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        #expect(stuck.list == nil)
+        #expect(stuck.problem?.contains("could not be moved aside") == true)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["handsets.json"])
+        // One that may not be read at all may be whole. It is no empty list either, and it is left where it is.
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        #expect(HandsetFile.look(at: url) == nil)
+        let closed = HandsetFile.load(from: url)
+        #expect(closed.list == nil)
+        #expect(closed.problem?.hasPrefix("The list of remotes cannot be read: ") == true)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["handsets.json"])
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+
         let loaded = HandsetFile.load(from: url)
-        #expect(loaded.list.handsets.isEmpty)
-        #expect(loaded.problem != nil)
+        #expect(loaded.list == HandsetList())
+        #expect(loaded.problem?.hasPrefix("The list of remotes is damaged. It was kept as handsets.unreadable-") == true)
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(names.count == 1)
         #expect(names[0].hasPrefix("handsets.unreadable-"))
