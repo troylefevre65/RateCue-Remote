@@ -252,4 +252,130 @@ import Testing
         controller.play(.read(Listed.song("Third Song", 3)))
         #expect(controller.progress?.title == "Third Song", "The listener has gone on, and is to see this one.")
     }
+
+    // MARK: What is asked before a song put next makes the music louder
+
+    private var asked: Int? { controller.held?.question.rise }
+    private var putNext: Int { remote.asked("playNext").count }
+
+    @Test func aSongThatMakesTheMusicLouderWaitsForTheListener() throws {
+        remote.connect(Playing(level: 32))
+        let before = remote.told
+        controller.playNext(song)
+        #expect(asked == 10)
+        #expect(controller.held?.question.title == "This will make the music louder")
+        #expect(remote.told > before)
+        #expect(putNext == 0 && controller.progress == nil, "Nothing is sent, and nothing said of it, before the answer.")
+        remote.pass(600_000)
+        #expect(putNext == 0 && asked == 10, "It waits for as long as it takes.")
+        controller.putNext(try #require(controller.held))
+        #expect(controller.held == nil)
+        #expect(remote.asked("playNext").map { $0["item"] } == [["source": "catalog", "albumId": 100, "trackId": 102]])
+        #expect(controller.progress?.title == "Second Song")
+        remote.answer("playNext")
+        #expect(words == "Plays next.")
+    }
+
+    @Test func cancelSendsNothing() throws {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        let before = remote.told
+        controller.letGo(try #require(controller.held))
+        #expect(controller.held == nil && remote.told > before)
+        remote.pass(600_000)
+        #expect(putNext == 0 && controller.progress == nil)
+    }
+
+    /// The system says that the question is off the screen before the button does what it does, or after.
+    @Test func theAnswerCountsWheneverTheQuestionGoes() throws {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        var held = try #require(controller.held)
+        controller.letGo(held)
+        controller.putNext(held)
+        #expect(putNext == 1)
+        remote.answer("playNext")
+        controller.playNext(song)
+        held = try #require(controller.held)
+        controller.putNext(held)
+        controller.letGo(held)
+        #expect(putNext == 1 && controller.held == nil)
+    }
+
+    @Test func aSongThatMakesNothingLouderIsSentAtOnce() {
+        remote.connect(Playing(level: 32))
+        for state in [Playing(level: 100), Playing(level: 90), Playing(level: 129), Playing()] {
+            remote.tell(state)
+            remote.passOver()
+            controller.playNext(song)
+            #expect(putNext == 1 && controller.held == nil, "\(state)")
+        }
+    }
+
+    @Test func behindAStationWhoseLevelNobodyKnowsItIsAskedWithNoNumber() {
+        remote.connect(Playing(station: true))
+        controller.playNext(song)
+        #expect(controller.held?.question.title == "This may make the music louder")
+        #expect(asked == nil && putNext == 0)
+    }
+
+    @Test func whereTheMusicWouldGetLouderThanWasSaidItIsAskedOnceMore() throws {
+        remote.connect(Playing(level: 58))
+        controller.playNext(song)
+        #expect(asked == 5)
+        let first = try #require(controller.held)
+        remote.tell(Playing(title: "Third Song", picture: "track-3", level: 32))
+        #expect(controller.held == first, "What is on the screen stays as it is.")
+        controller.putNext(first)
+        controller.letGo(first)
+        #expect(controller.held == nil && putNext == 0)
+        remote.pass(699)
+        #expect(controller.held == nil, "The one that was answered is still going from the screen.")
+        remote.pass(1)
+        #expect(asked == 10 && putNext == 0)
+        controller.putNext(try #require(controller.held))
+        #expect(putNext == 1)
+    }
+
+    @Test func asItIsAboutToBeAskedOnceMoreTheLevelIsLookedAtAgain() throws {
+        remote.connect(Playing(level: 58))
+        controller.playNext(song)
+        remote.tell(Playing(level: 32))
+        controller.putNext(try #require(controller.held))
+        remote.tell(Playing(level: 100))
+        #expect(putNext == 0)
+        remote.pass(700)
+        #expect(putNext == 1 && controller.held == nil)
+    }
+
+    @Test func aSongChosenMeanwhileTakesItsPlace() throws {
+        remote.connect(Playing(level: 58))
+        controller.playNext(song)
+        remote.tell(Playing(level: 32))
+        controller.putNext(try #require(controller.held))
+        controller.playNext(.read(Listed.song("Third Song", 3)))
+        let second = try #require(controller.held)
+        remote.pass(700)
+        #expect(controller.held == second && putNext == 0)
+        controller.putNext(second)
+        #expect(remote.asked("playNext").map { $0["item"] } == [["source": "catalog", "albumId": 100, "trackId": 103]])
+    }
+
+    @Test func aQuestionGoesWithTheHelperItWasAbout() {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        controller.forget()
+        #expect(controller.held == nil)
+        remote.pass(700)
+        #expect(putNext == 0)
+    }
+
+    @Test func withoutAConnectionTheAnswerIsSaidAsForEverySong() throws {
+        remote.connect(Playing(level: 32))
+        controller.playNext(song)
+        remote.lose()
+        #expect(asked == 10, "The connection may be back by the answer.")
+        controller.putNext(try #require(controller.held))
+        #expect(words == Says.playNotConnected && controller.progress?.failed == true)
+    }
 }

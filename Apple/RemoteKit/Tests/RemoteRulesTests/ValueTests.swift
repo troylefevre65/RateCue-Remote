@@ -270,6 +270,8 @@ import Testing
         // Left alone, it is known and there is nothing to show.
         #expect(try read(#","soundCheckLevel":100"#).music.soundCheckLevel == 100)
         #expect(try read(#","soundCheckLevel":100"#).turnedTo == nil)
+        // That a station plays is said where it does, and by no helper up to 0.3.17.
+        #expect(try read(#","station":true"#).music.station && !read(#","station":false"#).music.station && !read("").music.station)
         // RateCue has no format of a track that does not play, and this stands beside the format.
         for player in ["paused", "stopped", "rewinding"] { #expect(try read(#","soundCheckLevel":58"#, player).turnedTo == nil, "\(player)") }
         for more in ["", #","soundCheckLevel":"58""#, #","soundCheckLevel":true"#] {

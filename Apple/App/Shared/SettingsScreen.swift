@@ -61,6 +61,7 @@ struct SettingsScreen: View {
                         } message: {
                             Text("This remote will no longer control \(controller.pairing?.helper ?? "the helper"). The Mac lists it until it is removed there: choose RateCue Remote in RateCue's menu, then \u{201C}Remove a Remote\u{201D}.")
                         }
+                        .asksInSystemColors()
                 }
             }
             #if os(tvOS)

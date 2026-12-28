@@ -564,10 +564,56 @@ extension Controller {
         plays.sent(choice, id: id)
     }
 
-    /// Asks the helper to have a song play after the track that plays, with what Music was on going on after it.
-    /// Whether there is a track to put it after is the helper's to say.
+    /// A song held back until the listener has answered what is asked with it.
+    public struct Held: Identifiable, Equatable {
+        public let id = UUID()
+        public let question: LouderNext.Question
+        let entry: Entry
+    }
+
+    /// Has a song play after the track that plays, with what Music was on going on after it. Where that makes the music louder the listener
+    /// is asked first, by `held`, and nothing is sent before the answer.
     public func playNext(_ entry: Entry) {
         guard entry.canPlayNext else { return }
+        letGo()
+        if let question = state.flatMap(LouderNext.asks) { ask(question, of: entry) } else { putNext(entry) }
+    }
+
+    /// The listener chose to go on. Another track may play by now, so what was asked is held against that, and is asked once more where the
+    /// music would get louder than was said.
+    public func putNext(_ asked: Held) {
+        letGo()
+        guard asksAgain(asked) != nil else { return putNext(asked.entry) }
+        // The question that was answered has to be off the screen before another can come, and a second tap is not to answer both.
+        askingAgain = clock.after(Self.asksAgainAfter) { [weak self] in
+            guard let self else { return }
+            askingAgain = nil
+            if let question = asksAgain(asked) { ask(question, of: asked.entry) } else { putNext(asked.entry) }
+        }
+    }
+
+    /// The question is off the screen. Unless the answer was to go on, the song is let go with it, and nothing was sent.
+    public func letGo(_ asked: Held) { if held?.id == asked.id { letGo() } }
+
+    func letGo() {
+        askingAgain?.cancel()
+        askingAgain = nil
+        guard held != nil else { return }
+        held = nil
+        tell()
+    }
+
+    static let asksAgainAfter = 700
+
+    private func asksAgain(_ asked: Held) -> LouderNext.Question? { state.flatMap { LouderNext.asksAgain($0, said: asked.question) } }
+
+    private func ask(_ question: LouderNext.Question, of entry: Entry) {
+        held = Held(question: question, entry: entry)
+        tell()
+    }
+
+    /// Asks the helper for it. Whether there is a track to put the song after is the helper's to say.
+    private func putNext(_ entry: Entry) {
         // Music gives a track put next the cover of what played as it was put in. The line's own cover is kept for it.
         chose([entry])
         let choice = nexts.next(Says.named(entry))

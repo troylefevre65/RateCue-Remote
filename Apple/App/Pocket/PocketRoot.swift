@@ -92,6 +92,7 @@ struct RootView: View {
             // An open sheet keeps the look it was opened with, unless it is told of another too.
             .preferredColorScheme(options.light ? .light : .dark)
         }
+        .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($playing)
     }

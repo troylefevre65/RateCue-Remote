@@ -388,11 +388,14 @@ private struct Asks: ViewModifier {
         content
             .sheet(item: $questions.adding) { Takers(adding: $0) { questions.adding = nil } }
             .onChange(of: controller.state?.track?.artwork) { if $0 != questions.adding?.track { questions.adding = nil } }
-            .alert("Set Music's volume to 100%?", isPresented: $questions.fullVolume) {
-                WayBack()
-                Button("Set to 100%", role: .destructive) { controller.fullVolume() }
-            } message: {
-                Text(Says.beforeFullVolume)
+            .background {
+                Color.clear.alert("Set Music's volume to 100%?", isPresented: $questions.fullVolume) {
+                    WayBack()
+                    Button("Set to 100%", role: .destructive) { controller.fullVolume() }
+                } message: {
+                    Text(Says.beforeFullVolume)
+                }
+                .asksInSystemColors()
             }
             // Somebody has set it at the Mac. The question would come up by itself with the next such notice.
             .onChange(of: volumeIsNoted) { if !$0 { questions.fullVolume = false } }

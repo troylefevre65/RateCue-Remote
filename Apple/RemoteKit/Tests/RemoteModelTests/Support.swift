@@ -168,6 +168,9 @@ struct Playing {
     var position: Double?
     var duration: Double?
     var player = "playing"
+    /// What Music turns the track down or up to, in percent, and whether a station plays.
+    var level: Int?
+    var station: Bool?
     var running = true
     var shuffle = false
     var repeats = "off"
@@ -192,6 +195,8 @@ struct Playing {
             "running": .flag(running), "allowed": true, "player": .text(player), "volume": 100, "shuffle": .flag(shuffle), "repeat": .text(repeats)
         ]
         music["canOpen"] = canOpen.map(JSON.flag)
+        music["soundCheckLevel"] = level.map(JSON.whole)
+        music["station"] = station.map(JSON.flag)
         var state: JSONObject = ["music": .object(music), "format": ["available": false], "notices": .list(notices.map(JSON.text))]
         if let title {
             var track: JSONObject = ["title": .text(title), "artist": .text(artist), "album": .text(album), "from": "catalog"]

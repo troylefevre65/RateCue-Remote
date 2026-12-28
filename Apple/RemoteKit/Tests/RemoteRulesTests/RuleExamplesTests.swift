@@ -130,6 +130,19 @@ import Testing
         try holds("loudness", ["callOut": { words(Loudness.callOut(try state($0))) }, "praises": { .flag(Loudness.praises(try state($0))) }])
     }
 
+    @Test func whatIsAskedBeforeASongIsPutNext() throws {
+        func written(_ question: LouderNext.Question?) -> JSON { question.map { .object(["title": .text($0.title), "words": .text($0.words)]) } ?? .null }
+        try holds("louder-next", [
+            "asks": { written(LouderNext.asks(try state($0))) },
+            "asksAgain": { given in
+                let before = try #require(given.part("said").flatMap(RemoteState.init))
+                let said = try #require(LouderNext.asks(before))
+                return written(LouderNext.asksAgain(try state(given), said: said))
+            },
+            "answers": { _ in .list(LouderNext.answers.map(JSON.text)) }
+        ])
+    }
+
     /// Each example is a run of things that happen, and what is so after them.
     @MainActor @Test func whatPlaysShownAlone() throws {
         try holds("presentation-watch", ["after": { given in

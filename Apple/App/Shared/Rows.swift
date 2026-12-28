@@ -205,6 +205,29 @@ struct SongRow: View {
     }
 }
 
+extension View {
+    /// Asks before a song put next makes the music louder. It is asked over the whole of the app, since the line that was tapped may be gone
+    /// by then.
+    func asksBeforeItGetsLouder() -> some View { modifier(AsksLouder()) }
+}
+
+private struct AsksLouder: ViewModifier {
+    @EnvironmentObject private var controller: Controller
+
+    func body(content: Content) -> some View {
+        let held = controller.held
+        // The system takes the question from the screen at either answer, and says so before or after the button does what it does.
+        let isOn = Binding { held != nil } set: { if !$0, let held { controller.letGo(held) } }
+        content.background {
+            Color.clear.alert(held?.question.title ?? "", isPresented: isOn, presenting: held) { held in
+                WayBack(words: LouderNext.answers[0])
+                Button(LouderNext.answers[1], role: .destructive) { controller.putNext(held) }
+            } message: { Text($0.question.words) }
+            .asksInSystemColors()
+        }
+    }
+}
+
 /// Any line of a list: a song plays, and everything else opens.
 struct EntryRow: View {
     let entry: Entry

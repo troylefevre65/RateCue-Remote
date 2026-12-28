@@ -51,11 +51,25 @@ enum Look {
     static func format(_ format: RemoteState.Format) -> Color { format.confirmed ? confirmed : estimate }
 }
 
-/// The way out of a question. On the TV the first button that is no cancel button is in focus when the question comes, and a
-/// second click that was meant for what asked it would answer it. So it is a plain button there, and the first.
+/// The way out of a question, and the first of its buttons. On the TV it is the one in focus when the question comes, so that a second
+/// click that was meant for what asked it does nothing. The Menu button does what it does.
 struct WayBack: View {
+    var words = "Cancel"
+
     var body: some View {
-        Button("Cancel", role: .cancel) {}
+        Button(words, role: .cancel) {}
+    }
+}
+
+extension View {
+    /// For the view that a question hangs on. On the TV the button in focus is white, and words in the app's light blue could hardly be read
+    /// on it. With no color of the app's the system writes them in black.
+    @ViewBuilder func asksInSystemColors() -> some View {
+        #if os(tvOS)
+        tint(nil)
+        #else
+        self
+        #endif
     }
 }
 

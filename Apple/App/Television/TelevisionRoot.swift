@@ -49,6 +49,7 @@ struct RootView: View {
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
         .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
+        .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($tab)
         .presents(OnStage(reads: tab != .playing || opened))

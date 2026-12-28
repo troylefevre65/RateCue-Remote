@@ -145,6 +145,10 @@ public final class Controller: ObservableObject, SessionListener {
     /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take
     /// a sequence under way out of sight.
     lazy var nexts = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
+    /// A song that is to play next and was not sent yet, with what the listener is asked before it is. Nil with nothing to ask.
+    public internal(set) var held: Held?
+    /// The same question once more, on its way.
+    var askingAgain: (any Pending)?
     /// What Music has queued. It is not asked for while a play sequence is under way.
     lazy var queue = UpNextWatch(clock: clock, busy: { [weak self] in self?.plays.progress?.underWay == true }, send: { [weak self] in self?.askForUpNext($0) }) {
         [weak self] in self?.tell()
@@ -358,6 +362,7 @@ public final class Controller: ObservableObject, SessionListener {
         releasesUnknown = false
         opens.forget()
         devices.forget()
+        letGo()
         putAwayTheLibrary()
     }
 

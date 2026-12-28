@@ -65,6 +65,9 @@ public struct RemoteState: Equatable, Sendable {
         /// alone. `volume` does not show it. Nil with no track, from a helper up to 0.3.13, and where RateCue does not say, as up to
         /// its 0.10.2.
         public var soundCheckLevel: Int?
+        /// True while a station plays, as far as the helper knows: one that a remote began, and not one begun at the Mac. False from a
+        /// helper up to 0.3.17.
+        public var station: Bool
         /// Music's own shuffle, on or off: a setting that stays as it was last set. Nil when Music was
         /// not read, and from a helper built before the state said it. Nil is not off.
         public var shuffle: Bool?
@@ -76,14 +79,15 @@ public struct RemoteState: Equatable, Sendable {
         public var canOpen: Bool
 
         public init(
-            running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, soundCheckLevel: Int? = nil, shuffle: Bool? = nil,
-            repeats: MusicRepeat? = nil, canOpen: Bool = false
+            running: Bool, allowed: Bool = true, player: Player, volume: Int? = nil, soundCheckLevel: Int? = nil, station: Bool = false,
+            shuffle: Bool? = nil, repeats: MusicRepeat? = nil, canOpen: Bool = false
         ) {
             self.running = running
             self.allowed = allowed
             self.player = player
             self.volume = volume
             self.soundCheckLevel = soundCheckLevel
+            self.station = station
             self.shuffle = shuffle
             self.repeats = repeats
             self.canOpen = canOpen
@@ -274,6 +278,7 @@ extension RemoteState {
                 player: music.text("player").flatMap(Player.init(rawValue:)) ?? .other,
                 volume: music.whole("volume"),
                 soundCheckLevel: music.whole("soundCheckLevel"),
+                station: music.flag("station") ?? false,
                 shuffle: music.flag("shuffle"),
                 repeats: music.text("repeat").flatMap(MusicRepeat.init(rawValue:)),
                 canOpen: music.flag("canOpen") ?? false
