@@ -24,18 +24,14 @@ public struct GitHubReleases: ReleaseLooking {
         components.path = "/repos/\(Self.repository)/releases"
         components.queryItems = [URLQueryItem(name: "per_page", value: "100")]
         guard let url = components.url else { throw UpdatesFailure.noAnswer("the request could not be formed") }
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        // GitHub answers no request without one. It names the program and nothing else.
-        request.setValue("ratecue-remote-helper", forHTTPHeaderField: "User-Agent")
+        return try Releases.parse(try Self.overTheNetwork(url))
+    }
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 10
-        configuration.timeoutIntervalForResource = 15
-        let session = URLSession(configuration: configuration)
+    /// One request to GitHub, as the helper sends it.
+    public static func overTheNetwork(_ url: URL) throws -> Data {
+        // GitHub answers no request that does not say which program asks. It is told that and nothing else.
+        let request = Outside.request(url, accept: "application/vnd.github+json")
+        let session = URLSession(configuration: Outside.keepingNothing(request: 10, resource: 15))
         defer { session.invalidateAndCancel() }
 
         final class Box: @unchecked Sendable {
@@ -59,7 +55,7 @@ public struct GitHubReleases: ReleaseLooking {
             done.signal()
         }.resume()
         done.wait()
-        return try Releases.parse(try box.result.get())
+        return try box.result.get()
     }
 
     /// In how many seconds GitHub says it answers again: its `retry-after`, or the time its

@@ -129,21 +129,12 @@ public final class LRCLIB: LyricsService, @unchecked Sendable {
 
     /// One request to LRCLIB, as the helper sends it.
     public static func overTheNetwork(_ url: URL, client: String, while wanted: () -> Bool) -> Answered? {
-        var request = URLRequest(url: url)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(client, forHTTPHeaderField: "User-Agent")
         // Left to itself the system names the languages this Mac is set to, which says something of
         // the listener. Seen on Dec 28, 2026 with a server on the same Mac: "en-US,en;q=0.9".
-        request.setValue("en", forHTTPHeaderField: "Accept-Language")
-
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 8
+        let request = Outside.request(url, from: client, accept: "application/json")
         // Nine seconds at the most for one request. No further question is put for a track after 20 seconds, so the last
         // of them ends within the 30 seconds that a remote waits.
-        configuration.timeoutIntervalForResource = 9
+        let configuration = Outside.keepingNothing(request: 8, resource: 9)
         // The answer is taken on a queue of this request's own, which is given a thread whatever else the program does.
         let queue = DispatchQueue(label: "lrclib.answer")
         let answers = OperationQueue()
