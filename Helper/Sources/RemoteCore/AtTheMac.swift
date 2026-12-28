@@ -73,14 +73,53 @@ public enum AtTheMac {
     /// words when Apple gave none. `handsets` is how many are paired and how many are connected
     /// now: the setup does not look at whether a remote on the network reaches the helper, and a
     /// connected one is what shows it. `ready` is false while Apple refuses.
+    /// What the setup says at its end to somebody at a terminal, in three steps that are told apart: that the helper is
+    /// installed, whether a remote can be paired, and what a remote works without. Until Dec 28, 2026 it said "Something is
+    /// left" for all of them alike, so that an install looked failed where Apple gave no Home, which is every Mac that day.
+    /// QA's review found it. `upNext` and `home` are nil where they were left alone, and are then not spoken of.
+    public static func setupEnding(
+        music: String, window: Bool, upNext: Bool? = nil, upNextSays: String? = nil,
+        home: (on: Bool, leave: String, apple: Bool?, says: String?)?
+    ) -> [String] {
+        let lines = ["Installed: the helper is running."]
+        guard music == "allowed" else {
+            let why: String
+            switch music {
+            case "refused": why = "macOS has not let the helper control Music"
+            case "notRunning": why = "Music is not open, so macOS has not been asked about it"
+            default: why = "Music has not answered"
+            }
+            return lines + ["Not ready to pair yet: \(why). Run this again when that is done: ratecue-remote-helper setup"]
+        }
+        let pair = "Ready to pair: macOS lets the helper control Music. Pair a remote from RateCue's menu, or with: ratecue-remote-helper pair"
+        var left: [String] = []
+        if !window { left.append("Play Next: the helper does not have the access to Music's window.") }
+        if upNext == false { left.append("Up Next: \(upNextSays ?? "Music does not tell the helper what it plays next.")") }
+        if let home {
+            if !(home.on && home.leave == "allowed") {
+                left.append("Apple Music's Home: macOS has not let the helper use Apple Music.")
+            } else if home.apple != true {
+                left.append("Apple Music's Home: \(home.says ?? "Apple gave no Home.")")
+            }
+        }
+        guard !left.isEmpty else {
+            let looked = ["Play Next"] + (upNext == nil ? [] : ["Up Next"]) + (home == nil ? [] : ["Apple Music's Home"])
+            let named = looked.count == 1 ? looked[0] : looked.dropLast().joined(separator: ", ") + " and " + looked[looked.count - 1]
+            return lines + [pair, "\(named) \(looked.count == 1 ? "is" : "are") in order as well."]
+        }
+        return lines + [pair, "A remote works without \(left.count == 1 ? "this, which is" : "these, which are") not set up:"]
+            + left.map { "  " + $0 } + ["Run this again when one is done: ratecue-remote-helper setup"]
+    }
+
     /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
     /// left alone.
     public static func setup(
         music: String, window: Bool, upNext: Bool? = nil, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
         handsets: (paired: Int, connected: Int), ready: Bool
     ) -> String {
+        // `canPair` says that a remote works, whatever else is left: Play Next, Up Next and Home are what it works without.
         var fields: [String: Any] = [
-            "music": music, "window": window, "ready": ready,
+            "music": music, "window": window, "ready": ready, "canPair": music == "allowed",
             "handsets": ["paired": handsets.paired, "connected": handsets.connected]
         ]
         if let upNext { fields["upNext"] = upNext }
