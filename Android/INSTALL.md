@@ -4,7 +4,7 @@ The app is not in Google's Play Store. It comes as one file from this project's 
 
 This is written from Dec 25 to 27, 2026, for versions 0.2.0 to 0.3.1, for somebody who has not installed an app from a file before. **It was followed on emulated devices alone, and on no phone or tablet yet:** from the browser on with Android 15, Chrome and Google's Play Store, and from the downloaded file on with Android 6 and Android 17. [What was seen](#what-was-seen) says which of the phone's words below were read from a screen and which were not.
 
-The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and [the helper's own page](../INSTALL.md) has how that gets there.
+The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and shows the format that RateCue reads there. [Getting it](../README.md#getting-it) has where both are to be had, and [the helper's own page](../INSTALL.md) how the helper is installed.
 
 ## What you need
 
@@ -44,7 +44,7 @@ The leave can be taken back afterwards, at the same switch. The app goes on work
 
 ## 3. Pair it with the Mac
 
-The app opens on "This remote is not paired".
+The app opens on "This remote is not paired". From App 0.3.1 on that screen also names the two apps that the Mac needs, and has the address of the page with both. With them on the Mac it goes on here:
 
 1. On the Mac, open the pairing. Where RateCue's menu there has a **RateCue Remote** row, it is in that row: **Pair a Remote…**, or **Pair a Handset…** in an older RateCue. Otherwise run this in Terminal, in full, since the helper is not a command the Mac knows by a short name:
 
