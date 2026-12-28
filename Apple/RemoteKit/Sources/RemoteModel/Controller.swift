@@ -566,8 +566,14 @@ public final class Controller: ObservableObject, SessionListener {
         tell()
     }
 
+    /// The services on the web that the listener has said the helper may ask for them, on this device. None until the listener says so.
+    public func lyrics(ask services: [String]) {
+        words.asks = services
+        tell()
+    }
+
     private func askForLyrics(_ asking: LyricsWatch.Asking) {
-        session.request(.lyrics(ref: asking.ref)) { [weak self] in self?.words.answered(asking, $0) }
+        session.request(.lyrics(ref: asking.ref, ask: asking.ask)) { [weak self] in self?.words.answered(asking, $0) }
     }
 
     // MARK: The star

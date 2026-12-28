@@ -74,6 +74,14 @@ struct SettingsScreen: View {
             } footer: {
                 Text(Self.ofPresentation).foregroundColor(Look.dim)
             }
+            // The page with the lyrics asks for this once. Here it can be taken back, and given.
+            Section {
+                option("Lyrics from LRCLIB", options.lyricsFromLRCLIB ? "On" : "Off") { options.lyricsFromLRCLIB.toggle() }
+            } header: {
+                name("Lyrics")
+            } footer: {
+                Text(LyricsWatch.ofTheSwitch).foregroundColor(Look.dim)
+            }
             #else
             part("Options") {
                 Picker("Look", selection: $options.light) {

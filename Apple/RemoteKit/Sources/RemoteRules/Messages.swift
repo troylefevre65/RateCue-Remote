@@ -90,8 +90,9 @@ public enum Request: Equatable, Sendable {
     /// minutes of its last look.
     case updates(fresh: Bool = false)
 
-    /// The words of the track that plays. `ref` is as for the star. They are asked for while a page shows them.
-    case lyrics(ref: String)
+    /// The words of the track that plays. `ref` is as for the star. They are asked for while a page shows them. `ask` names the
+    /// services on the web that the listener has said the helper may ask for them, and is left out where there is none.
+    case lyrics(ref: String, ask: [String] = [])
 
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
@@ -142,7 +143,7 @@ public enum Request: Equatable, Sendable {
         case let .favorite(ref, on): ["type": .text("favorite"), "ref": .text(ref), "on": .flag(on)]
         case let .addToPlaylist(ref, playlist): ["type": .text("addToPlaylist"), "ref": .text(ref), "playlist": .object(playlist.fields)]
         case let .updates(fresh): Self.with(["type": .text("updates")], "fresh", fresh ? .flag(true) : nil)
-        case let .lyrics(ref): ["type": .text("lyrics"), "ref": .text(ref)]
+        case let .lyrics(ref, ask): Self.with(["type": .text("lyrics"), "ref": .text(ref)], "ask", ask.isEmpty ? nil : .list(ask.map(JSON.text)))
         case let .artwork(ref, size): ["type": .text("artwork"), "ref": .text(ref), "size": .whole(size)]
         case let .musicVolume(percent): ["type": .text("musicVolume"), "percent": .whole(percent)]
         }
@@ -202,6 +203,10 @@ public enum Errors {
     public static let musicNotRunning = "musicNotRunning"
     /// For `lyrics`: Music stands still, and is asked for nothing of the track then. It is no fault of anybody's.
     public static let musicNotPlaying = "musicNotPlaying"
+    /// For `lyrics`: the words would come from a service on the web, and the request did not say that it may be asked. Nothing was sent.
+    public static let lyricsNotAllowed = "lyricsNotAllowed"
+    /// For `lyrics`: the service gave no answer, or is left alone for a while. `retryAfter` says for how long, where that is known.
+    public static let lyricsUnavailable = "lyricsUnavailable"
     /// For `openMusic`: macOS did not open Music, and the words say why.
     public static let musicNotOpened = "musicNotOpened"
     public static let musicRefused = "musicRefused"

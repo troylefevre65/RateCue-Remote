@@ -8,6 +8,10 @@
 /// A track is known by its title, its artist and its album as well as by the name of its picture. That name is a number of Music's, and
 /// Music gives its numbers anew when it is opened again: what was kept under the name alone would then stand beside another song.
 ///
+/// The helper has them from a service on the web, which is told what plays. So the listener is asked first, once on each device, and each
+/// asking names the services that the listener has said yes to. Where it names none, the helper sends nothing out and says so, and the
+/// page then has the question. What the helper has already it gives all the same.
+///
 /// That no words are known for a track is no fault, and the page then waits for the next one. Where the asking itself failed it is made
 /// again by itself, a few times and with a while between: nobody is to get up for it. Of a track that stands still the helper asks Music
 /// nothing. That is no fault either, however long it lasts, and the track is asked for again once Music goes on.
@@ -19,6 +23,8 @@ public final class LyricsWatch {
     public struct Asking: Equatable, Sendable {
         let of: PictureWatch.Of
         let turn: Int
+        /// The services on the web that the helper may ask for it, by the listener's word.
+        public let ask: [String]
 
         /// The name of the track's picture, by which the helper knows it.
         public var ref: String { of.ref }
@@ -31,7 +37,11 @@ public final class LyricsWatch {
         case asking
         /// No words are known for this track.
         case none
+        /// Whoever had the words says that nothing is sung in this track. `by` is its name for a program, where the helper gave it.
+        case nothingSung(by: String?)
         case sheet(LyricsSheet)
+        /// The words would come from a service on the web, and the listener has not said on this device that it may be asked.
+        case leave
         /// Why there are none, in words. `failed` is true for something that went wrong.
         case said(String, failed: Bool)
 
@@ -43,6 +53,8 @@ public final class LyricsWatch {
             case .nothing, .sheet: nil
             case .asking: "Asking for the lyrics\u{2026}"
             case .none: "No lyrics are known for this track."
+            case let .nothingSung(by): by == LyricsWatch.lrclib ? "LRCLIB has this track as one in which nothing is sung." : "This track is listed as one in which nothing is sung."
+            case .leave: LyricsWatch.ofLRCLIB
             case let .said(words, _): words
             }
         }
@@ -58,8 +70,10 @@ public final class LyricsWatch {
     private var plays = false
     private var turn = 0
     private var underWay: Asking?
-    /// What came for the last tracks, the newest last.
-    private var kept: [(of: PictureWatch.Of, sheet: LyricsSheet?)] = []
+    /// What came for the last tracks, the newest last: their words, that none are known, or that nothing is sung.
+    private var kept: [(of: PictureWatch.Of, had: Shown)] = []
+    /// True where the helper said that it would have to ask a service on the web, and this device named none.
+    private var wantsLeave = false
     /// Why the present track has none, whether something went wrong, and how often it did.
     private var fault: (words: String, failed: Bool, times: Int)?
     private var again: (any Pending)?
@@ -76,14 +90,29 @@ public final class LyricsWatch {
         didSet {
             guard isOpen != oldValue else { return }
             fault = nil
+            // A page that is opened again asks the helper again, and the listener again where the helper still has to ask.
+            wantsLeave = false
             isOpen ? ask() : wait(nil)
+        }
+    }
+
+    /// The services on the web that the listener has said the helper may ask, on this device. Every asking names them.
+    public var asks: [String] = [] {
+        didSet {
+            guard asks != oldValue else { return }
+            wantsLeave = false
+            fault = nil
+            // An asking that is under way named the old ones, and what is refused of it is not held against the new.
+            underWay = nil
+            ask()
         }
     }
 
     public var shown: Shown {
         guard let of else { return .nothing }
-        if let had = kept.last(where: { $0.of == of }) { return had.sheet.map(Shown.sheet) ?? .none }
+        if let had = kept.last(where: { $0.of == of }) { return had.had }
         if older { return .said(Self.olderHelper, failed: false) }
+        if wantsLeave { return .leave }
         if let fault { return .said(fault.words, failed: fault.failed) }
         return .asking
     }
@@ -106,7 +135,7 @@ public final class LyricsWatch {
         wait(nil)
         guard isOpen, !older, underWay == nil, let of, !kept.contains(where: { $0.of == of }) else { return }
         turn += 1
-        let asking = Asking(of: of, turn: turn)
+        let asking = Asking(of: of, turn: turn, ask: asks)
         underWay = asking
         send(asking)
     }
@@ -122,11 +151,15 @@ public final class LyricsWatch {
         if counts { underWay = nil }
         switch outcome {
         case let .done(reply):
-            if let lyrics = reply.lyrics { keep(LyricsSheet(lyrics), for: asking.of) } else if counts { failed(Says.noList) }
+            if let lyrics = reply.lyrics { keep(lyrics, for: asking.of) } else if counts { failed(Says.noList) }
         case let .refused(error) where error.isUnknownRequest: older = true
         // Music has gone on, and the state that says so is on its way.
         case let .refused(error) where error.code == Errors.wrongTrack: if counts { wait(Self.waits) }
         case let .refused(error) where error.code == Errors.musicNotPlaying: if counts { stands(error.message) }
+        // Nothing was sent anywhere. Where this device named no service, the listener is asked. Where it named one, the helper has none of
+        // that name, and its words say what it has.
+        case let .refused(error) where error.code == Errors.lyricsNotAllowed:
+            if counts, asking.ask.isEmpty { wantsLeave = true } else if counts { fault = (error.message, false, 0) }
         case let .refused(error): if counts { failed(error.message, after: error.retryAfter) }
         case .lost(connected: true): if counts { failed(Says.unanswered(connected: true)) }
         case .lost: break
@@ -134,9 +167,10 @@ public final class LyricsWatch {
         changed()
     }
 
-    private func keep(_ sheet: LyricsSheet?, for of: PictureWatch.Of) {
+    private func keep(_ lyrics: Lyrics, for of: PictureWatch.Of) {
+        let had: Shown = lyrics.isInstrumental ? .nothingSung(by: lyrics.from) : LyricsSheet(lyrics).map(Shown.sheet) ?? .none
         kept.removeAll { $0.of == of }
-        kept.append((of, sheet))
+        kept.append((of, had))
         if kept.count > Self.keeps { kept.removeFirst() }
     }
 
@@ -160,6 +194,7 @@ public final class LyricsWatch {
     public func forget() {
         kept = []
         fault = nil
+        wantsLeave = false
         older = false
         underWay = nil
         of = nil
@@ -174,6 +209,16 @@ public final class LyricsWatch {
     static let waits = 10_000
 
     static let olderHelper = "The helper on the Mac is older than this, and has no lyrics. A newer one does."
+
+    /// The one service on the web that this app asks its listener about.
+    public static let lrclib = "lrclib"
+    /// The question to the listener, before the Mac tells that service what plays. The first answer is the one that is ready, and with
+    /// it nothing is sent.
+    public static let leaveTitle = "Get lyrics from LRCLIB?"
+    public static let ofLRCLIB = "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays."
+    public static let leaveAnswers = ["Not now", "Get lyrics"]
+    /// What Settings says under the switch that takes the answer back, or gives it.
+    public static let ofTheSwitch = "\(ofLRCLIB) Lyrics that the Mac has looked up already are shown either way."
 }
 
 /// Which row stands in the middle: the one that is sung, or for a while the one that the listener went to.

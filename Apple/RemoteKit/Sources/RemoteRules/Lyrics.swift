@@ -19,10 +19,16 @@ public struct Lyrics: Equatable, Sendable {
     public var lines: [Line]
     /// Whom the words are from, as it is to stand beside them. Nil where nobody is to be named.
     public var credit: String?
+    /// Who had them, for a program to read, as `lrclib`. Nil where the helper did not say.
+    public var from: String?
+    /// True where whoever had them says that nothing is sung in the track. There are no lines then.
+    public var isInstrumental: Bool
 
-    public init(lines: [Line], credit: String? = nil) {
+    public init(lines: [Line], credit: String? = nil, from: String? = nil, isInstrumental: Bool = false) {
         self.lines = lines
         self.credit = credit
+        self.from = from
+        self.isInstrumental = isInstrumental
     }
 
     /// Nil when the answer has no list of lines. A line that is none is left out.
@@ -32,6 +38,8 @@ public struct Lyrics: Equatable, Sendable {
             line.text("text").map { Line(at: line.number("at").flatMap { $0 >= 0 ? $0 : nil }, text: $0.trimmed) }
         }
         credit = fields.text("credit")?.trimmed.nonEmpty
+        from = fields.text("from")?.trimmed.nonEmpty
+        isInstrumental = fields.flag("instrumental") == true
     }
 }
 

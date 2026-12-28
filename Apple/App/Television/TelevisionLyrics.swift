@@ -10,11 +10,16 @@ import SwiftUI
 struct TelevisionLyrics: View {
     let back: () -> Void
     @EnvironmentObject private var controller: Controller
+    @EnvironmentObject private var options: Options
     @StateObject private var going = Going()
+    /// True while the listener is asked whether the Mac may tell LRCLIB what plays.
+    @State private var isAsked = false
     @State private var id = UUID()
     @AccessibilityFocusState private var voice: OnDevice?
 
     private var sheet: LyricsSheet? { controller.lyrics.sheet }
+    /// The services on the web that the listener has said yes to on this Apple TV.
+    private var asks: [String] { options.lyricsFromLRCLIB ? [LyricsWatch.lrclib] : [] }
     private var track: RemoteState.Track? { controller.state?.track }
     /// The row that is sung now.
     private var sung: Int? { controller.positionForWords.flatMap { sheet?.row(at: $0) } }
@@ -41,7 +46,25 @@ struct TelevisionLyrics: View {
         .background(RemotePad(moved: moved, clicked: clicked, said: { spoken }))
         .background(Ground())
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
+        // The helper says where it would have to ask a service on the web, and the listener is asked then, once on this Apple TV. The
+        // answer that is ready sends nothing, and leads back, as the Menu button does.
+        .background {
+            Color.clear.alert(LyricsWatch.leaveTitle, isPresented: $isAsked) {
+                Button(LyricsWatch.leaveAnswers[0], role: .cancel) {}
+                Button(LyricsWatch.leaveAnswers[1]) {
+                    options.lyricsFromLRCLIB = true
+                    controller.lyrics(ask: asks)
+                }
+            } message: {
+                Text(LyricsWatch.ofLRCLIB)
+            }
+            .asksInSystemColors()
+        }
+        .onChange(of: controller.lyrics == .leave) { isAsked = $0 }
+        .onChange(of: isAsked) { asked in if !asked, controller.lyrics == .leave { back() } }
+        .onChange(of: options.lyricsFromLRCLIB) { _ in controller.lyrics(ask: asks) }
         .onAppear {
+            controller.lyrics(ask: asks)
             controller.lyrics(shown: true)
             controller.nowPlaying(inSight: true, by: id)
             controller.formatOpened(true, by: id)
@@ -101,6 +124,8 @@ struct TelevisionLyrics: View {
     }
 
     private func clicked() {
+        // Should the question not have come up, a click brings it.
+        guard controller.lyrics != .leave else { return isAsked = true }
         guard let at = sheet?.row(going.chosen)?.at else { return back() }
         controller.seek(to: at)
         going.place.back()

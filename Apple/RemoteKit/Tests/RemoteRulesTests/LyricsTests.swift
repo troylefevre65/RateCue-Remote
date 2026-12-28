@@ -25,6 +25,9 @@ import Testing
 
     @Test func theyAreAskedForByTheNameOfTheTracksPicture() {
         #expect(JSON(parsing: Request.lyrics(ref: "track-7").text(id: 3))?.asObject == ["id": 3, "type": "lyrics", "ref": "track-7"])
+        // With the listener's yes the service is named, and without it there is no `ask` at all.
+        #expect(JSON(parsing: Request.lyrics(ref: "track-7", ask: ["lrclib"]).text(id: 3))?.asObject == ["id": 3, "type": "lyrics", "ref": "track-7", "ask": .list([.text("lrclib")])])
+        #expect(JSON(parsing: Request.lyrics(ref: "track-7", ask: []).text(id: 3))?.asObject?["ask"] == nil)
     }
 
     @Test func theLinesAreReadWithTheirTimes() throws {
@@ -37,6 +40,10 @@ import Testing
         let credited = try #require(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[{"text":"One"}],"from":"elsewhere","credit":" Lyrics from Elsewhere "}}"#).lyrics)
         #expect(LyricsSheet(credited)?.credit == "Lyrics from Elsewhere")
         #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{}}"#).lyrics == nil)
+        // Who had them, and that nothing is sung in the track.
+        let nothing = try Self.reply(#"{"id":3,"ok":true,"lyrics":{"from":" lrclib ","credit":"Lyrics from LRCLIB","instrumental":true,"lines":[]}}"#).lyrics
+        #expect(nothing == Lyrics(lines: [], credit: "Lyrics from LRCLIB", from: "lrclib", isInstrumental: true))
+        #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"instrumental":"yes","lines":[]}}"#).lyrics == Lyrics(lines: []))
     }
 
     // MARK: The rows
@@ -258,6 +265,119 @@ import Testing
         let rig = Rig()
         rig.answer(.done(Reply(id: 1)))
         #expect(rig.watch.shown == .said("The helper's answer had no list in it.", failed: true))
+    }
+
+    // MARK: The listener's yes
+
+    private static let notAllowed = refused("lyricsNotAllowed", "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.")
+    private static let nothingSung = Outcome.done(Reply(id: 1, fields: ["lyrics": .object(["from": "lrclib", "instrumental": .flag(true), "lines": .list([])])]))
+
+    @Test func theListenerIsAskedWhereTheHelperWouldHaveToAskAServiceOnTheWeb() {
+        let rig = Rig()
+        #expect(rig.askings.map(\.ask) == [[]], "Until the listener has said yes, no service is named.")
+        rig.answer(Self.notAllowed)
+        #expect(rig.watch.shown == .leave && rig.watch.shown.inPlace == LyricsWatch.ofLRCLIB && rig.changes == 1)
+        // That is no failure, and the helper is not asked again by itself.
+        rig.clock.pass(600_000)
+        #expect(rig.askings.count == 1)
+        // The listener says yes. The track is asked for again, and the service is named from then on.
+        rig.watch.asks = [LyricsWatch.lrclib]
+        #expect(rig.askings.map(\.ask) == [[], ["lrclib"]] && rig.watch.shown == .asking)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung)
+        rig.track("track-2")
+        #expect(rig.askings.last?.ask == ["lrclib"])
+    }
+
+    @Test func whatTheHelperHasAlreadyIsShownWhileTheQuestionStands() {
+        let rig = Rig()
+        rig.answer(Self.notAllowed)
+        // Another remote has had the next track looked up, and the helper gives its words to this one too.
+        rig.track("track-2")
+        #expect(rig.askings.map(\.ask) == [[], []] && rig.watch.shown == .leave)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung)
+        rig.track("track-1")
+        #expect(rig.watch.shown == .leave)
+    }
+
+    @Test func aPageThatIsOpenedAgainAsksTheHelperAgain() {
+        let rig = Rig()
+        rig.answer(Self.notAllowed)
+        rig.watch.isOpen = false
+        rig.watch.isOpen = true
+        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
+        rig.answer(Self.notAllowed)
+        #expect(rig.watch.shown == .leave)
+    }
+
+    @Test func anAskingFromBeforeTheYesDoesNotBringTheQuestionBack() {
+        let rig = Rig()
+        // The yes comes while the first asking is on its way.
+        rig.watch.asks = ["lrclib"]
+        #expect(rig.askings.map(\.ask) == [[], ["lrclib"]])
+        rig.answer(0, Self.notAllowed)
+        #expect(rig.watch.shown == .asking)
+        rig.answer(1, Self.words)
+        #expect(rig.watch.shown == Self.sung)
+        // Said once more, it asks nothing.
+        rig.watch.asks = ["lrclib"]
+        #expect(rig.askings.count == 2)
+    }
+
+    @Test func aYesThatIsTakenBackNamesNoServiceAgain() {
+        let rig = Rig()
+        rig.watch.asks = ["lrclib"]
+        rig.answer(Self.words)
+        rig.watch.asks = []
+        #expect(rig.watch.shown == Self.sung && rig.askings.count == 2, "What came stays.")
+        rig.track("track-2")
+        #expect(rig.askings.last?.ask == [])
+        rig.answer(Self.notAllowed)
+        #expect(rig.watch.shown == .leave)
+        // With the page closed, a yes asks nothing until it is opened.
+        rig.watch.isOpen = false
+        rig.watch.asks = ["lrclib"]
+        #expect(rig.askings.count == 3)
+        rig.watch.isOpen = true
+        #expect(rig.askings.count == 4 && rig.askings.last?.ask == ["lrclib"])
+    }
+
+    @Test func aHelperThatHasNoServiceOfThatNameSaysSoInItsOwnWords() {
+        let rig = Rig()
+        rig.watch.asks = ["lrclib"]
+        rig.answer(Self.notAllowed)
+        #expect(rig.watch.shown == .said("The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.", failed: false))
+        rig.clock.pass(600_000)
+        #expect(rig.askings.count == 2, "The listener has nothing more to say to it, and it is not asked again for this track.")
+    }
+
+    @Test func aTrackInWhichNothingIsSungIsSaidToBeOne() {
+        let rig = Rig()
+        rig.answer(Self.nothingSung)
+        #expect(rig.watch.shown == .nothingSung(by: "lrclib") && rig.watch.shown.sheet == nil)
+        #expect(rig.watch.shown.inPlace == "LRCLIB has this track as one in which nothing is sung.")
+        rig.track("track-2")
+        rig.answer(.done(Reply(id: 1, fields: ["lyrics": .object(["instrumental": .flag(true), "lines": .list([])])])))
+        #expect(rig.watch.shown.inPlace == "This track is listed as one in which nothing is sung.")
+        // It is kept as words are.
+        rig.track("track-1")
+        #expect(rig.watch.shown == .nothingSung(by: "lrclib") && rig.askings.count == 2)
+    }
+
+    @Test func aServiceThatIsLeftAloneIsAskedAgainOnceItsTimeIsOver() {
+        let rig = Rig()
+        rig.watch.asks = ["lrclib"]
+        rig.answer(Self.refused("lyricsUnavailable", "The lyrics could not be looked up just now.", 60))
+        #expect(rig.watch.shown == .said("The lyrics could not be looked up just now.", failed: true))
+        rig.clock.pass(59_999)
+        #expect(rig.askings.count == 2)
+        rig.clock.pass(1)
+        #expect(rig.askings.count == 3 && rig.askings.last?.ask == ["lrclib"])
+        // A helper with nobody to ask names no time, and is asked as after any failure.
+        rig.answer(Self.refused("lyricsUnavailable", "This helper has no way to look lyrics up."))
+        rig.clock.pass(10_000)
+        #expect(rig.askings.count == 4)
     }
 
     @Test func aTrackThatMusicHasLeftIsNoFault() {

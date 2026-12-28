@@ -33,6 +33,38 @@ import Testing
         #expect(controller.lyrics == .nothing)
     }
 
+    @Test func theListenerIsAskedBeforeTheMacTellsAServiceWhatPlays() {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        #expect(remote.asked("lyrics").map { $0.list("ask") } == [nil], "No service is named until the listener has said yes.")
+        remote.refuse("lyrics", Errors.lyricsNotAllowed, "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.")
+        #expect(controller.lyrics == .leave)
+        #expect(controller.lyrics.inPlace == "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays.")
+        let before = remote.told
+        controller.lyrics(ask: [LyricsWatch.lrclib])
+        #expect(remote.told > before && controller.lyrics == .asking)
+        #expect(remote.asked("lyrics").map { $0.list("ask") } == [[.text("lrclib")]])
+        remote.answer("lyrics", Self.one)
+        #expect(controller.lyrics == Self.shown)
+        // The next track is asked for with the service named, and one in which nothing is sung is said to be that.
+        remote.tell(.second)
+        #expect(remote.asked("lyrics").map { $0.list("ask") } == [[.text("lrclib")]])
+        remote.answer("lyrics", ["lyrics": ["from": "lrclib", "credit": "Lyrics from LRCLIB", "instrumental": true, "lines": []]])
+        #expect(controller.lyrics.inPlace == "LRCLIB has this track as one in which nothing is sung.")
+    }
+
+    @Test func aServiceThatCannotBeAskedJustNowIsAskedAgainByItself() {
+        remote.connect(Playing())
+        controller.lyrics(ask: [LyricsWatch.lrclib])
+        controller.lyrics(shown: true)
+        remote.refuse("lyrics", Errors.lyricsUnavailable, "The lyrics could not be looked up just now.", retryAfter: 20)
+        #expect(controller.lyrics == .said("The lyrics could not be looked up just now.", failed: true))
+        remote.pass(19_999)
+        #expect(remote.asked("lyrics").isEmpty)
+        remote.pass(1)
+        #expect(remote.asked("lyrics").count == 1)
+    }
+
     @Test func theAnswerIsWaitedForAsLongAsAPictures() {
         remote.connect(Playing())
         controller.lyrics(shown: true)
