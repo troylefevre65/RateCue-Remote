@@ -4,6 +4,10 @@
 
 RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening position. From a phone, a tablet or an Apple TV you play, pause and skip, search Apple Music and your own library, and see the sample rate and bit depth of what is playing, as [RateCue](https://github.com/troylefevre65/RateCue) reports it. It is a companion to RateCue and takes the format from it. It plays no audio itself.
 
+![A television, an iPad and an iPhone with RateCue Remote, all three at the same track. Each shows its cover and its format, 96 kHz / 24-bit, in green. The iPad has a search of Apple Music beside it.](Apple/Screenshots/devices.jpg)
+
+*The app for Apple TV, iPad and iPhone, which is [being made](Apple/README.md) and is not released. [More pictures of it](Apple/README.md#how-it-looks). Every song, artist and cover in them is made up.*
+
 ## Getting it
 
 **On the Mac that plays the music,** with macOS 15 or later, two free apps:
@@ -73,7 +77,7 @@ RateCue-Remote/
   Android/             one Android Studio project, in Kotlin: the app, a stand-in for the helper,
                        and checks/, a script that tries the app from the PC
   Apple/               one Xcode project, in Swift: the app for iPhone, iPad and Apple TV, and
-                       RemoteKit, a package with all of it that is not a screen
+                       RemoteKit, a package with all of it that is not a screen; and Screenshots/
   Packaging/           the helper's launch agent and its scripts: draw its icon, build, install and
                        uninstall, notarize and publish a release, and install a published one
   Scripts/check.sh     the one check a contributor and CI both run
