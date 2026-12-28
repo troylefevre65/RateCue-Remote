@@ -102,20 +102,56 @@ public final class MusicApp: MusicControlling {
         try call("setfavorite", [.init(int32: Int32(truncatingIfNeeded: databaseID)), .init(boolean: on)]).stringValue == "done"
     }
 
-    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition {
-        guard LibraryEntry.isPersistentID(persistentID) else { throw MusicError.unreadableReply }
-        let said = try call("addtoplaylist", [.init(int32: Int32(truncatingIfNeeded: databaseID)), .init(string: persistentID)]).stringValue ?? ""
-        switch said {
-        case "done": return .added
+    public func addable(trackWithDatabaseID databaseID: Int) throws -> AddableTrack {
+        let reply = try call("addable", [.init(int32: Int32(truncatingIfNeeded: databaseID))])
+        switch reply.atIndex(1)?.stringValue {
         case "other": return .otherTrack
-        case "already": return .alreadyThere
+        case "unsure":
+            guard let number = reply.atIndex(2)?.int32Value else { throw MusicError.unreadableReply }
+            return .unsure(Int(number))
+        case "library":
+            guard let id = reply.atIndex(2)?.stringValue, LibraryEntry.isPersistentID(id) else { throw MusicError.unreadableReply }
+            return .ofTheLibrary(persistentID: id)
+        case "outside":
+            // The length of the track that plays, and then an identifier and a length for each of the library's.
+            var twins: [LibraryTwin] = []
+            for place in stride(from: 3, to: reply.numberOfItems, by: 2) {
+                guard let id = reply.atIndex(place)?.stringValue, LibraryEntry.isPersistentID(id) else { throw MusicError.unreadableReply }
+                twins.append(LibraryTwin(persistentID: id, duration: reply.atIndex(place + 1).flatMap(Self.number) ?? 0))
+            }
+            return .fromOutside(duration: reply.atIndex(2).flatMap(Self.number) ?? 0, twins: twins)
+        default: throw MusicError.unreadableReply
+        }
+    }
+
+    public func look(intoPlaylist playlistID: String, forTrack persistentID: String?) throws -> PlaylistLook {
+        guard LibraryEntry.isPersistentID(playlistID), persistentID.map(LibraryEntry.isPersistentID) ?? true else { throw MusicError.unreadableReply }
+        let said = try call("lookintoplaylist", [.init(string: playlistID), .init(string: persistentID ?? "")]).stringValue ?? ""
+        switch said {
+        case "has": return .has
+        case "hasnot": return .hasNot
         case "gone": return .noSuchPlaylist
         case "rule": return .takesNoTracks
-        case "outside": return .notInLibrary
-        default:
-            guard said.hasPrefix("refused "), let number = Int(said.dropFirst("refused ".count)) else { throw MusicError.unreadableReply }
-            return .refused(number)
+        default: return .unsure(try Self.errorNumber(in: said, after: "unsure "))
         }
+    }
+
+    public func addToPlaylist(_ playlistID: String, track persistentID: String?, whilePlaying databaseID: Int) throws -> PlaylistAddition {
+        guard LibraryEntry.isPersistentID(playlistID), persistentID.map(LibraryEntry.isPersistentID) ?? true else { throw MusicError.unreadableReply }
+        let said = try call(
+            "addtoplaylist", [.init(string: playlistID), .init(string: persistentID ?? ""), .init(int32: Int32(truncatingIfNeeded: databaseID))]
+        ).stringValue ?? ""
+        switch said {
+        case "done": return .taken
+        case "other": return .otherTrack
+        default: return .refused(try Self.errorNumber(in: said, after: "refused "))
+        }
+    }
+
+    /// The number of the error of Music's that a handler gives after a word of its own.
+    private static func errorNumber(in said: String, after word: String) throws -> Int {
+        guard said.hasPrefix(word), let number = Int(said.dropFirst(word.count)) else { throw MusicError.unreadableReply }
+        return number
     }
 
     public func addToLibrary(trackWithDatabaseID databaseID: Int) throws -> LibraryAddition {
@@ -536,34 +572,80 @@ public final class MusicApp: MusicControlling {
             end tell
         end setfavorite
 
-        on addtoplaylist(theID, thePlaylistID)
+        -- What there is of the playing track for a playlist. For a track of the library that is its
+        -- lasting identifier. A track of Apple Music that plays from outside the library is added to
+        -- no playlist by Music's scripting: error -10006, on Dec 24, 2026. For it, the answer is how
+        -- long it is, and then the lasting identifier and the length of each track of the library
+        -- with its title, its artist and its album.
+        on addable(theID)
             ensure()
             tell application "Music"
                 with timeout of 15 seconds
                     set t to current track
-                    if (database ID of t) is not theID then return "other"
+                    if (database ID of t) is not theID then return {"other"}
+                    if (class of t) is not URL track then return {"library", persistent ID of t}
+                    set theName to name of t
+                    set theArtist to artist of t
+                    set theAlbum to album of t
+                    set theAnswer to {"outside", duration of t}
+                    if theName is "" then return theAnswer
+                    try
+                        set found to (tracks of library playlist 1 whose name is theName and artist is theArtist and album is theAlbum)
+                        repeat with s in found
+                            set end of theAnswer to persistent ID of s
+                            set end of theAnswer to duration of s
+                        end repeat
+                    on error number theNumber
+                        if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return {"unsure", theNumber}
+                    end try
+                    return theAnswer
+                end timeout
+            end tell
+        end addable
+
+        -- Whether a playlist takes a track, and whether it has the one with this lasting identifier.
+        -- For something that is not there Music gives error -1728, and for a playlist without the
+        -- track a count of 0, an empty playlist too: asked on Dec 28, 2026. Any other error is no
+        -- answer, and is not taken for one.
+        on lookintoplaylist(thePlaylistID, theTrackID)
+            ensure()
+            tell application "Music"
+                with timeout of 15 seconds
                     try
                         set p to (first user playlist whose persistent ID is thePlaylistID)
+                        if (class of p is not user playlist) or (special kind of p is not none) or (smart of p) then return "rule"
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                        return "gone"
+                        if theNumber is -1728 then return "gone"
+                        return "unsure " & theNumber
                     end try
-                    if (class of p is not user playlist) or (special kind of p is not none) or (smart of p) then return "rule"
-                    -- A track of Apple Music that plays from outside the library is added to no
-                    -- playlist by Music's scripting: error -10006, on Dec 24, 2026. The track of the
-                    -- library with its title, artist and album is, and that one is added.
-                    if (class of t) is URL track then
-                        set t to my librarytwin(t)
-                        if t is missing value then return "outside"
-                    end if
-                    set theTrackID to persistent ID of t
+                    if theTrackID is "" then return "hasnot"
                     try
-                        if (count of (tracks of p whose persistent ID is theTrackID)) > 0 then return "already"
+                        if (count of (tracks of p whose persistent ID is theTrackID)) > 0 then return "has"
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        return "unsure " & theNumber
                     end try
+                    return "hasnot"
+                end timeout
+            end tell
+        end lookintoplaylist
+
+        -- Adds the track of the library with this lasting identifier to a playlist, or with none the
+        -- playing track, while it is still the one with that database identifier.
+        on addtoplaylist(thePlaylistID, theTrackID, theID)
+            ensure()
+            tell application "Music"
+                with timeout of 15 seconds
                     try
-                        duplicate t to p
+                        if theTrackID is "" then
+                            set t to current track
+                            if (database ID of t) is not theID then return "other"
+                        else
+                            set t to (first track of library playlist 1 whose persistent ID is theTrackID)
+                        end if
+                        duplicate t to (first user playlist whose persistent ID is thePlaylistID)
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return "refused " & theNumber
@@ -572,25 +654,6 @@ public final class MusicApp: MusicControlling {
                 end timeout
             end tell
         end addtoplaylist
-
-        -- The track of the library that has the title, the artist and the album of the given one,
-        -- or missing value when the library has none.
-        on librarytwin(t)
-            tell application "Music"
-                set theName to name of t
-                set theArtist to artist of t
-                set theAlbum to album of t
-                if theName is "" then return missing value
-                try
-                    set found to (tracks of library playlist 1 whose name is theName and artist is theArtist and album is theAlbum)
-                    if (count of found) is 0 then return missing value
-                    return item 1 of found
-                on error number theNumber
-                    if theNumber is -1712 or theNumber is -1743 then error number theNumber
-                    return missing value
-                end try
-            end tell
-        end librarytwin
 
         -- Asks the playing track into the library. Music answers at once, and has the track there
         -- some seconds later, as another track than the one that goes on playing.

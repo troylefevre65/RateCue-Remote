@@ -25,6 +25,12 @@ import Testing
         #expect(stopped["handsets"] as? Int == 2)
         #expect(stopped["port"] == nil)
         #expect(stopped["processIdentifier"] == nil)
+        #expect(stopped["handsetsProblem"] == nil)
+
+        // A list that cannot be read is not a list with nobody on it, so there is no count.
+        let unread = try read(AtTheMac.status(version: "0.2.0", running: nil, handsets: nil))
+        #expect(unread["handsets"] == nil)
+        #expect(unread["handsetsProblem"] as? String == AtTheMac.handsetsUnread)
     }
 
     /// What the setup says at its end to somebody at a terminal. QA's review found on Dec 28, 2026 that it said "Something is left"
@@ -69,6 +75,13 @@ import Testing
         #expect((refused["setup"] as? [String: Any])?["canPair"] as? Bool == false)
     }
 
+    @Test func aSetupThatIsNotToldWhichRemotesArePairedCountsNone() throws {
+        let line = try read(AtTheMac.setup(music: "allowed", window: true, home: nil, handsets: nil, ready: true))
+        let setup = try #require(line["setup"] as? [String: Any])
+        #expect(setup["handsets"] == nil)
+        #expect(setup["handsetsProblem"] as? String == "The list of remotes in the helper's folder cannot be read.")
+    }
+
     @Test func handsetsAreListedWithWhatTheHelperSaysOfEach() throws {
         let line = AtTheMac.handsets([
             ["id": "5a1b2c3d", "name": "Living room remote", "pairedAt": "2026-12-22T16:13:19.000Z", "connected": true, "token": "not to be printed"]
@@ -102,7 +115,10 @@ import Testing
         let paired = try #require(try read(AtTheMac.paired(["id": "5a1b2c3d", "name": "Living room remote"]))["paired"] as? [String: Any])
         #expect(paired["id"] as? String == "5a1b2c3d")
         #expect(paired["name"] as? String == "Living room remote")
-        #expect(try read(AtTheMac.closed)["closed"] as? Bool == true)
+        let closed = try read(AtTheMac.closed())
+        #expect(closed["closed"] as? Bool == true)
+        #expect(closed["problem"] == nil)
+        #expect(try read(AtTheMac.closed(problem: "No room."))["problem"] as? String == "No room.")
     }
 
     @Test func aRemovalAndAProblemAreEachOneLine() throws {

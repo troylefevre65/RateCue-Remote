@@ -405,7 +405,7 @@ final class Rig {
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()
-        server.handsetsChanged = { [weak self] list in
+        server.keepHandsets = { [weak self] list in
             self?.kept.lock()
             self?.keptHandsets = list
             self?.kept.unlock()
@@ -654,6 +654,27 @@ func code(_ body: () throws -> Void) -> String? {
             "\(ref) was put in the library and added to a playlist, in N s.",
             "\(ref) was not added to a playlist, after N s: The track is in that playlist already. Nothing was added."
         ])
+    }
+
+    /// What was read of a playlist is kept for a minute, and the words send the listener there to look.
+    @Test func anAdditionThatThePlaylistDoesNotShowHasThePlaylistReadAgain() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        func look() throws { try client.request(["type": "playlist", "playlist": evening]) }
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        try look()
+        try look()
+        #expect(rig.sent.filter { $0.hasPrefix("playlist tracks") }.count == 1)
+        rig.musicQueue.sync { rig.music.addsNothing = true }
+        #expect(words { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) }
+            == "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again.")
+        try look()
+        #expect(rig.sent.filter { $0.hasPrefix("playlist tracks") }.count == 2)
     }
 
     /// What the helper's log has of additions to a playlist, with each time written as N.

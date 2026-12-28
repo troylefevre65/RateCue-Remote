@@ -11,13 +11,15 @@ public enum AtTheMac {
     public static let interface = 1
 
     /// `status --json`. `running` is nil for a helper that is not running: the count of handsets is
-    /// then the one it kept when it last ran.
+    /// then the one it kept when it last ran. `handsets` is nil where that list cannot be read. There is
+    /// then no count, and `handsetsProblem` says so.
     /// `commit` is the commit the installed helper was built from, when its build says: every build
     /// of one version says the same version, and this tells them apart.
     public static func status(
-        version: String, build: Int? = nil, commit: String? = nil, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int
+        version: String, build: Int? = nil, commit: String? = nil, running: (processIdentifier: Int32, port: UInt16)?, handsets: Int?
     ) -> String {
-        var fields: [String: Any] = ["version": version, "running": running != nil, "handsets": handsets]
+        var fields: [String: Any] = ["version": version, "running": running != nil]
+        if let handsets { fields["handsets"] = handsets } else { fields["handsetsProblem"] = handsetsUnread }
         if let build { fields["build"] = build }
         if let commit { fields["commit"] = commit }
         if let running {
@@ -26,6 +28,9 @@ public enum AtTheMac {
         }
         return line(fields)
     }
+
+    /// What `status` says of a list of remotes that is there and cannot be read.
+    public static let handsetsUnread = "The list of remotes in the helper's folder cannot be read."
 
     /// `handsets --json`, from the helper's reply to `handsets`.
     public static func handsets(_ list: [[String: Any]]) -> String {
@@ -45,8 +50,11 @@ public enum AtTheMac {
         line(["paired": kept(handset, ["id", "name"])])
     }
 
-    /// The last line of `pair --json` when the pairing ran out with no remote paired.
-    public static var closed: String { line(["closed": true]) }
+    /// The last line of `pair --json` when the pairing ended with no remote paired. `problem` has the reason
+    /// where a remote had the code and could not be paired for all that.
+    public static func closed(problem: String? = nil) -> String {
+        line(problem.map { ["closed": true, "problem": $0] } ?? ["closed": true])
+    }
 
     /// `forget <id> --json`.
     public static func removed(_ id: String) -> String { line(["removed": id]) }
@@ -110,19 +118,24 @@ public enum AtTheMac {
     /// does when Home is on and macOS lets the helper use Apple Music. `says` has the helper's
     /// words when Apple gave none. `handsets` is how many are paired and how many are connected
     /// now: the setup does not look at whether a remote on the network reaches the helper, and a
-    /// connected one is what shows it. `ready` is false while Apple refuses. `canPair` is true where
+    /// connected one is what shows it. It is nil where the helper cannot say, and `handsetsProblem` is there
+    /// for it, as in `status`. `ready` is false while Apple refuses. `canPair` is true where
     /// macOS lets the helper control Music, whatever else is left: a remote works then.
     /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
     /// left alone.
     public static func setup(
         music: String, window: Bool, upNext: Bool? = nil, home: (on: Bool, leave: String, apple: Bool?, says: String?)?,
-        handsets: (paired: Int, connected: Int), ready: Bool
+        handsets: (paired: Int, connected: Int)?, ready: Bool
     ) -> String {
         // `canPair` says that a remote works, whatever else is left: Play Next, Up Next and Home are what it works without.
         var fields: [String: Any] = [
-            "music": music, "window": window, "ready": ready, "canPair": music == "allowed",
-            "handsets": ["paired": handsets.paired, "connected": handsets.connected]
+            "music": music, "window": window, "ready": ready, "canPair": music == "allowed"
         ]
+        if let handsets {
+            fields["handsets"] = ["paired": handsets.paired, "connected": handsets.connected]
+        } else {
+            fields["handsetsProblem"] = handsetsUnread
+        }
         if let upNext { fields["upNext"] = upNext }
         if let home {
             var said: [String: Any] = ["on": home.on, "leave": home.leave]

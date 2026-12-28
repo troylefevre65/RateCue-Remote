@@ -80,12 +80,18 @@ import Testing
         let rig = try Rig(handsets: list)
         defer { rig.stop() }
         let digits = try #require(try rig.openPairing()["code"] as? String)
+        let mac = try rig.client()
+        defer { mac.close() }
         rig.treatConnectionsAsFromTheHomeNetwork()
         var lines: [String] = []
         rig.serverQueue.sync { rig.server.log = { lines.append($0) } }
         let another = rig.connection()
         defer { another.close() }
         #expect(code { try another.request(["type": "pair", "code": digits, "name": "x"]) } == "tooManyHandsets")
+        // Whoever opened the pairing is told why it is over.
+        let state = try mac.request(["type": "pairingState"])
+        #expect(state["open"] as? Bool == false)
+        #expect(state["problem"] as? String == "The helper has 16 remotes paired already. Remove one at the Mac.")
         #expect(rig.serverQueue.sync { lines.filter { !$0.hasPrefix("A client on this Mac") } } == [
             "A connection from the home network was refused with \"The helper has 16 remotes paired already. Remove one at the Mac.\""
         ])

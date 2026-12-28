@@ -22,7 +22,7 @@ import RemoteTestSupport
                 .write(to: kept.appendingPathComponent("helper.json"))
             #expect(try HelperFile.takeLock(in: kept))
             let handsets = kept.appendingPathComponent("handsets.json")
-            rig.serverQueue.sync { rig.server.handsetsChanged = { try? HandsetFile.write($0, to: handsets) } }
+            rig.serverQueue.sync { rig.server.keepHandsets = { try HandsetFile.write($0, to: handsets) } }
         }
 
         /// The command, started with this folder as its home. Nil when the package has not built it.
@@ -192,6 +192,55 @@ import RemoteTestSupport
         // Every command printed one line, and Music was sent nothing.
         for result in [listed, status, nobody, removed] { #expect(result.lines.count == 1) }
         #expect(rig.sent.isEmpty)
+    }
+
+    /// `status` only looks. Until Dec 28, 2026 it moved such a list aside and said that no remote was paired, also while a
+    /// helper ran that knew them all.
+    @Test func aListOfRemotesThatCannotBeReadIsSaidByStatusAndLeftWhereItIs() throws {
+        let home = Home()
+        let file = home.kept.appendingPathComponent("handsets.json")
+        try HelperFile.writePrivately(Data("not a list".utf8), to: file)
+        let rig = try Rig()
+        defer { rig.stop() }
+        for running in [false, true] {
+            if running { try home.stand(rig) }
+            let status = try home.run(["status", "--json"])
+            #expect(status.status == 0)
+            #expect(status.lines.count == 1)
+            #expect(status.lines.first?["running"] as? Bool == running)
+            #expect(status.lines.first?["handsets"] == nil)
+            #expect(status.lines.first?["handsetsProblem"] as? String == "The list of remotes in the helper's folder cannot be read.")
+            #expect(try String(contentsOf: file, encoding: .utf8) == "not a list")
+        }
+        let command = try #require(home.command(["status"]))
+        try command.run()
+        let said = String(decoding: (command.standardOutput as? Pipe)?.fileHandleForReading.readDataToEndOfFile() ?? Data(), as: UTF8.self)
+        command.waitUntilExit()
+        #expect(said.hasSuffix("The list of remotes in the helper's folder cannot be read.\n"))
+        #expect(!said.contains("Remotes paired"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: home.kept.path).sorted() == ["handsets.json", "helper.json", "helper.lock"])
+    }
+
+    @Test func aPairingWhoseRemoteCannotBeKeptEndsWithTheReason() throws {
+        let home = Home()
+        let rig = try Rig()
+        defer { rig.stop() }
+        try home.stand(rig)
+        rig.serverQueue.sync { rig.server.keepHandsets = { _ in throw CocoaError(.fileWriteOutOfSpace) } }
+        let pair = try #require(home.command(["pair", "--json"]), "the package has not built ratecue-remote-helper")
+        let printed = Lines(pair)
+        try pair.run()
+        defer { if pair.isRunning { pair.terminate() } }
+        let opened = try Self.object(try #require(printed.first(1).first))
+        let code = try #require((opened["pairing"] as? [String: Any])?["code"] as? String)
+        let remote = rig.connection()
+        defer { remote.close() }
+        #expect(HelperTestsSupport.code { try remote.request(["type": "pair", "code": code, "name": "Living room remote"]) } == "handsetsUnavailable")
+        let ending = try Self.object(printed.first(2).last ?? "")
+        #expect(ending["closed"] as? Bool == true)
+        #expect(ending["problem"] as? String == "The helper could not write its list of remotes on the Mac. No remote was paired.")
+        pair.waitUntilExit()
+        #expect(pair.terminationStatus == 2)
     }
 
     @Test func withNoHelperRunningStatusStillAnswersAndTheRestSayWhy() throws {
