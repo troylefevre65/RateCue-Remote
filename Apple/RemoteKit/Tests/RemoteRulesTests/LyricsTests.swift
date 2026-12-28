@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Testing
+@testable import RemoteRules
+
+/// The words of a track. Every line here is made up: no song has them.
+@Suite struct LyricsTests {
+    private static func line(_ at: Double?, _ text: String) -> Lyrics.Line { Lyrics.Line(at: at, text: text) }
+
+    private static func sheet(_ lines: Lyrics.Line...) throws -> LyricsSheet { try #require(LyricsSheet(Lyrics(lines: lines))) }
+
+    /// The rows in short: the time, and the words or a dash for none.
+    private static func short(_ sheet: LyricsSheet) -> [String] {
+        sheet.rows.map { row in
+            let words = row.text.isEmpty ? "-" : row.text
+            return row.at.map { "\($0) \(words)" } ?? words
+        }
+    }
+
+    private static func reply(_ text: String) throws -> Reply {
+        guard case let .reply(reply) = Incoming(reading: text) else { throw Fixtures.NotThere(name: text) }
+        return reply
+    }
+
+    // MARK: What the helper sends
+
+    @Test func theyAreAskedForByTheNameOfTheTracksPicture() {
+        #expect(JSON(parsing: Request.lyrics(ref: "track-7").text(id: 3))?.asObject == ["id": 3, "type": "lyrics", "ref": "track-7"])
+    }
+
+    @Test func theLinesAreReadWithTheirTimes() throws {
+        let reply = try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[{"at":2.5,"text":" One "},{"text":"Two"},{"at":-1,"text":"Three"},{"at":9},7]}}"#)
+        #expect(reply.lyrics == Lyrics(lines: [Self.line(2.5, "One"), Self.line(nil, "Two"), Self.line(nil, "Three")]))
+        #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[]}}"#).lyrics == Lyrics(lines: []))
+        #expect(try Self.reply(#"{"id":3,"ok":true}"#).lyrics == nil)
+        let credited = try #require(try Self.reply(#"{"id":3,"ok":true,"lyrics":{"lines":[{"text":"One"}],"from":"elsewhere","credit":" Lyrics from Elsewhere "}}"#).lyrics)
+        #expect(LyricsSheet(credited)?.credit == "Lyrics from Elsewhere")
+        #expect(try Self.reply(#"{"id":3,"ok":true,"lyrics":{}}"#).lyrics == nil)
+    }
+
+    // MARK: The rows
+
+    @Test func aStretchWithNoSingingHasARowWhereItIsLong() throws {
+        let sheet = try Self.sheet(
+            Self.line(5, "One"), Self.line(8, ""), Self.line(12.9, "Two"), Self.line(20, ""), Self.line(22, ""), Self.line(25, "Three"), Self.line(30, "")
+        )
+        #expect(Self.short(sheet) == ["0.0 -", "5.0 One", "12.9 Two", "20.0 -", "25.0 Three", "30.0 -"])
+        #expect(sheet.isTimed && sheet.rows.map(\.id) == Array(0..<6))
+        // Sung soon after the start, there is no row before it.
+        #expect(Self.short(try Self.sheet(Self.line(4.9, "One"))) == ["4.9 One"])
+        #expect(Self.short(try Self.sheet(Self.line(0, ""), Self.line(4.9, "One"))) == ["4.9 One"])
+    }
+
+    @Test func theRowsAreInTheOrderOfTheirTimesAndWhatHasNoneIsLeftOut() throws {
+        let sheet = try Self.sheet(Self.line(9, "Three"), Self.line(nil, "A heading"), Self.line(1, "One"), Self.line(4, "Two"), Self.line(4, "Two too"))
+        #expect(Self.short(sheet) == ["1.0 One", "4.0 Two", "4.0 Two too", "9.0 Three"])
+    }
+
+    @Test func wordsWithoutTimesKeepTheRoomBetweenTheirVerses() throws {
+        let sheet = try Self.sheet(Self.line(nil, ""), Self.line(nil, "One"), Self.line(nil, ""), Self.line(nil, ""), Self.line(nil, "Two"), Self.line(nil, ""))
+        #expect(Self.short(sheet) == ["One", "-", "Two"])
+        #expect(!sheet.isTimed && sheet.row(at: 60) == nil)
+    }
+
+    @Test func withNoWordsThereIsNothingToShow() {
+        #expect(LyricsSheet(Lyrics(lines: [])) == nil)
+        #expect(LyricsSheet(Lyrics(lines: [Self.line(nil, ""), Self.line(3, ""), Self.line(40, "")])) == nil)
+        // A time that stands beside no words does not make the others words with times.
+        #expect(LyricsSheet(Lyrics(lines: [Self.line(3, ""), Self.line(nil, "One")]))?.isTimed == false)
+    }
+
+    @Test(arguments: [(0, nil), (0.75, nil), (0.8, 0), (3.7, 0), (3.8, 1), (3.95, 2), (500, 2)] as [(Double, Int?)])
+    func theRowThatIsSungIsTheLastThatWasBegun(at position: Double, _ row: Int?) throws {
+        #expect(try Self.sheet(Self.line(1, "One"), Self.line(4, "Two"), Self.line(4.15, "Three")).row(at: position) == row)
+    }
+
+    // MARK: When they are asked for
+
+    /// The watch with what it sent, and a clock moved by hand.
+    private final class Rig {
+        let clock = HandClock()
+        var askings: [LyricsWatch.Asking] = []
+        var changes = 0
+        lazy var watch = LyricsWatch(clock: clock, send: { [unowned self] in askings.append($0) }) { [unowned self] in changes += 1 }
+        var refs: [String] { askings.map(\.ref) }
+
+        /// With a connection, a track, and the page open.
+        init(open: Bool = true) {
+            watch.connected()
+            watch.track("track-1")
+            watch.isOpen = open
+        }
+
+        /// How the last asking ended, or an earlier one.
+        func answer(_ outcome: Outcome) { answer(askings.count - 1, outcome) }
+        func answer(_ place: Int, _ outcome: Outcome) { watch.answered(askings[place], outcome) }
+    }
+
+    private static let words = Outcome.done(Reply(id: 1, fields: ["lyrics": .object(["lines": .list([.object(["at": .number(1), "text": "One"])])])]))
+    private static let noWords = Outcome.done(Reply(id: 1, fields: ["lyrics": .object(["lines": .list([])])]))
+    private static func refused(_ code: String, _ words: String, _ seconds: Int? = nil) -> Outcome {
+        .refused(RemoteError(code: code, message: words, retryAfter: seconds))
+    }
+
+    private static let sung = LyricsWatch.Shown.sheet(LyricsSheet(Lyrics(lines: [line(1, "One")]))!)
+
+    @Test func theyAreAskedForOnceForEachTrackWhileThePageIsOpen() {
+        let rig = Rig(open: false)
+        #expect(rig.refs == [])
+        rig.watch.isOpen = true
+        #expect(rig.refs == ["track-1"] && rig.watch.shown == .asking)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung && rig.changes == 1)
+        rig.watch.track("track-1")
+        rig.watch.track("track-2")
+        #expect(rig.refs == ["track-1", "track-2"] && rig.watch.shown == .asking)
+        rig.answer(Self.noWords)
+        #expect(rig.watch.shown == .none)
+        // Going back to a track, and opening the page again, asks nothing. That there are none is kept as well.
+        rig.watch.track("track-1")
+        #expect(rig.watch.shown == Self.sung)
+        rig.watch.track("track-2")
+        rig.watch.isOpen = false
+        rig.watch.isOpen = true
+        #expect(rig.watch.shown == .none && rig.askings.count == 2)
+        // With the page closed a new track asks nothing until it is opened.
+        rig.watch.isOpen = false
+        rig.watch.track("track-3")
+        #expect(rig.askings.count == 2)
+        rig.watch.isOpen = true
+        #expect(rig.refs.last == "track-3")
+    }
+
+    @Test func withNothingPlayingThereIsNothing() {
+        let rig = Rig()
+        rig.watch.track(nil)
+        #expect(rig.watch.shown == .nothing && rig.askings.count == 1)
+    }
+
+    @Test func anAnswerThatComesLateIsForItsOwnTrack() {
+        let rig = Rig()
+        rig.watch.track("track-2")
+        rig.answer(0, Self.words)
+        #expect(rig.watch.shown == .asking)
+        rig.answer(1, Self.noWords)
+        #expect(rig.watch.shown == .none)
+        rig.watch.track("track-1")
+        #expect(rig.watch.shown == Self.sung && rig.askings.count == 2)
+        // One that failed says nothing of the track that plays by then.
+        rig.watch.track("track-3")
+        rig.watch.track("track-4")
+        rig.answer(2, Self.refused("musicTimeout", "Music did not answer."))
+        #expect(rig.watch.shown == .asking)
+    }
+
+    @Test func whatFailedIsTriedAgainAFewTimesAndThenLeft() {
+        let rig = Rig()
+        rig.answer(Self.refused("musicTimeout", "Music did not answer."))
+        #expect(rig.watch.shown == .said("Music did not answer.", failed: true))
+        rig.clock.pass(9_999)
+        #expect(rig.askings.count == 1)
+        rig.clock.pass(1)
+        #expect(rig.askings.count == 2 && rig.watch.shown == .said("Music did not answer.", failed: true))
+        // It may say how long to wait.
+        rig.answer(Self.refused("lyricsUnavailable", "Too much was asked.", 30))
+        rig.clock.pass(29_999)
+        #expect(rig.askings.count == 2)
+        rig.clock.pass(1)
+        rig.answer(.lost(connected: true))
+        #expect(rig.watch.shown == .said("The helper did not answer.", failed: true))
+        rig.clock.pass(600_000)
+        #expect(rig.askings.count == 3 && rig.clock.waiting == 0)
+        // Opened again, it is asked anew.
+        rig.watch.isOpen = false
+        rig.watch.isOpen = true
+        #expect(rig.askings.count == 4 && rig.watch.shown == .asking)
+        rig.answer(Self.words)
+        #expect(rig.watch.shown == Self.sung)
+    }
+
+    @Test func aPageThatWasClosedAsksNoMore() {
+        let rig = Rig()
+        rig.answer(Self.refused("musicTimeout", "Music did not answer."))
+        rig.watch.isOpen = false
+        rig.clock.pass(600_000)
+        #expect(rig.askings.count == 1)
+    }
+
+    @Test func anAnswerWithNoListIsNoAnswer() {
+        let rig = Rig()
+        rig.answer(.done(Reply(id: 1)))
+        #expect(rig.watch.shown == .said("The helper's answer had no list in it.", failed: true))
+    }
+
+    @Test func aTrackThatMusicHasLeftIsNoFault() {
+        let rig = Rig()
+        rig.answer(Self.refused("wrongTrack", "Music has gone on to another track."))
+        #expect(rig.watch.shown == .asking)
+        rig.watch.track("track-2")
+        #expect(rig.refs == ["track-1", "track-2"])
+        // Where the state says nothing of another track, it is asked for once more after a while.
+        rig.answer(Self.refused("wrongTrack", "Music has gone on to another track."))
+        rig.clock.pass(10_000)
+        #expect(rig.refs == ["track-1", "track-2", "track-2"])
+    }
+
+    @Test func anOlderHelperIsNotAskedAgainUntilThereIsAnother() {
+        let rig = Rig()
+        rig.answer(Self.refused("badRequest", "The helper does not know the request \"lyrics\"."))
+        #expect(rig.watch.shown == .said(LyricsWatch.olderHelper, failed: false))
+        rig.watch.track("track-2")
+        rig.clock.pass(600_000)
+        #expect(rig.askings.count == 1 && rig.watch.shown == .said(LyricsWatch.olderHelper, failed: false))
+        rig.watch.lost()
+        rig.watch.connected()
+        #expect(rig.refs == ["track-1", "track-2"] && rig.watch.shown == .asking)
+    }
+
+    @Test func withoutAConnectionNothingIsAskedAndAfterItWhatWasMissingIs() {
+        let rig = Rig()
+        rig.watch.lost()
+        rig.answer(.lost(connected: false))
+        #expect(rig.watch.shown == .asking)
+        rig.watch.track("track-2")
+        rig.clock.pass(60_000)
+        #expect(rig.refs == ["track-1"])
+        rig.watch.connected()
+        #expect(rig.refs == ["track-1", "track-2"])
+        // What came is still there after it, and is not asked for again.
+        rig.answer(Self.words)
+        rig.watch.lost()
+        #expect(rig.watch.shown == Self.sung)
+        rig.watch.connected()
+        #expect(rig.askings.count == 2)
+    }
+
+    @Test func anotherHelpersWordsArePutAway() {
+        let rig = Rig()
+        rig.answer(Self.words)
+        rig.watch.forget()
+        #expect(rig.watch.shown == .nothing)
+        rig.watch.track("track-1")
+        #expect(rig.askings.count == 2 && rig.watch.shown == .asking)
+    }
+
+    @Test func whatCameIsKeptForTheLastTracksAlone() {
+        let rig = Rig()
+        rig.answer(Self.words)
+        for number in 2...21 {
+            rig.watch.track("track-\(number)")
+            rig.answer(Self.words)
+        }
+        #expect(rig.askings.count == 21)
+        rig.watch.track("track-2")
+        #expect(rig.askings.count == 21)
+        rig.watch.track("track-1")
+        #expect(rig.askings.count == 22)
+    }
+
+    // MARK: Which row stands in the middle
+
+    @Test func theListenerGoesFromTheRowThatIsSungAndIsBroughtBackToIt() throws {
+        let sheet = try Self.sheet(Self.line(1, "One"), Self.line(2, "Two"), Self.line(3, "Three"), Self.line(4, "Four"))
+        let clock = HandClock()
+        var changes = 0
+        let place = LyricsPlace(clock: clock) { changes += 1 }
+        place.moved(by: 1, from: 1, in: sheet)
+        #expect(place.chosen == 2 && changes == 1)
+        clock.pass(4_999)
+        // The music has gone on meanwhile. It goes on from where the listener is.
+        place.moved(by: -1, from: 3, in: sheet)
+        #expect(place.chosen == 1)
+        place.moved(by: -9, from: 3, in: sheet)
+        #expect(place.chosen == 0 && changes == 3)
+        // At the end of the rows nothing changes, and it is no reason to be sent back sooner.
+        clock.pass(4_000)
+        place.moved(by: -1, from: 3, in: sheet)
+        clock.pass(4_999)
+        #expect(place.chosen == 0 && changes == 3)
+        clock.pass(1)
+        #expect(place.chosen == nil && changes == 4)
+        place.back()
+        #expect(changes == 4)
+        // Before the first line it begins at the top.
+        place.moved(by: 2, from: nil, in: sheet)
+        #expect(place.chosen == 2)
+        place.back()
+        #expect(place.chosen == nil && clock.waiting == 0)
+    }
+
+    @Test func wordsWithoutTimesStayWhereTheyWerePut() throws {
+        let sheet = try Self.sheet(Self.line(nil, "One"), Self.line(nil, "Two"), Self.line(nil, "Three"))
+        let clock = HandClock()
+        let place = LyricsPlace(clock: clock) {}
+        place.moved(by: 4, from: nil, in: sheet)
+        clock.pass(600_000)
+        #expect(place.chosen == 2)
+    }
+}

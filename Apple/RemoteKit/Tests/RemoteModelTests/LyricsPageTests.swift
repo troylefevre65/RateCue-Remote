@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Testing
+@testable import RemoteModel
+@testable import RemoteRules
+
+/// The page with the words of the track that plays. Every line is made up.
+@MainActor @Suite struct LyricsPageTests {
+    private let remote = HandRemote()
+    private var controller: Controller { remote.controller }
+
+    private static let one: JSONObject = ["lyrics": ["lines": [["at": 1, "text": "A line that is made up"]]]]
+    private static let shown = LyricsWatch.Shown.sheet(LyricsSheet(Lyrics(lines: [Lyrics.Line(at: 1, text: "A line that is made up")]))!)
+
+    @Test func theyAreAskedForWhileThePageIsThereAndForTheTrackThatPlays() {
+        remote.connect(Playing())
+        #expect(remote.asked("lyrics").isEmpty, "Nobody looks at them.")
+        controller.lyrics(shown: true)
+        #expect(remote.asked("lyrics").map { $0.text("ref") } == ["track-1"])
+        #expect(controller.lyrics == .asking)
+        let before = remote.told
+        remote.answer("lyrics", Self.one)
+        #expect(controller.lyrics == Self.shown && remote.told > before)
+        remote.tell(.second)
+        #expect(remote.asked("lyrics").map { $0.text("ref") } == ["track-2"])
+        controller.lyrics(shown: false)
+        remote.tell(.ofAnotherAlbum)
+        #expect(remote.asked("lyrics", ["ref": "track-9"]).isEmpty)
+        remote.tell(.nothing)
+        #expect(controller.lyrics == .nothing)
+    }
+
+    @Test func theAnswerIsWaitedForAsLongAsAPictures() {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        remote.pass(29_999)
+        #expect(controller.lyrics == .asking)
+        remote.pass(1)
+        #expect(controller.lyrics == .said("The helper did not answer.", failed: true))
+    }
+
+    @Test func theyAreThereAgainWithTheConnection() {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        remote.answer("lyrics", Self.one)
+        remote.lose()
+        #expect(controller.lyrics == .nothing, "Without a connection it is not known what plays.")
+        remote.pass(500)
+        remote.greet(Playing())
+        #expect(controller.lyrics == Self.shown && remote.asked("lyrics").isEmpty)
+        remote.reconnect(.second)
+        #expect(remote.asked("lyrics").count == 1, "Asked for once the state says what plays, and not before.")
+    }
+
+    @Test func anOlderHelperIsSaidToBeOne() {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        remote.doesNotKnow("lyrics")
+        #expect(controller.lyrics == .said("The helper on the Mac is older than this, and has no lyrics. A newer one does.", failed: false))
+    }
+
+    @Test func anotherHelpersAreAskedForAnew() throws {
+        remote.connect(Playing())
+        controller.lyrics(shown: true)
+        remote.answer("lyrics", Self.one)
+        controller.forget()
+        #expect(controller.lyrics == .nothing)
+    }
+}

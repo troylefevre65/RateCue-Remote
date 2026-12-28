@@ -90,6 +90,9 @@ public enum Request: Equatable, Sendable {
     /// minutes of its last look.
     case updates(fresh: Bool = false)
 
+    /// The words of the track that plays. `ref` is as for the star. They are asked for while a page shows them.
+    case lyrics(ref: String)
+
     case artwork(ref: String, size: Int)
     case musicVolume(Int)
 
@@ -139,6 +142,7 @@ public enum Request: Equatable, Sendable {
         case let .favorite(ref, on): ["type": .text("favorite"), "ref": .text(ref), "on": .flag(on)]
         case let .addToPlaylist(ref, playlist): ["type": .text("addToPlaylist"), "ref": .text(ref), "playlist": .object(playlist.fields)]
         case let .updates(fresh): Self.with(["type": .text("updates")], "fresh", fresh ? .flag(true) : nil)
+        case let .lyrics(ref): ["type": .text("lyrics"), "ref": .text(ref)]
         case let .artwork(ref, size): ["type": .text("artwork"), "ref": .text(ref), "size": .whole(size)]
         case let .musicVolume(percent): ["type": .text("musicVolume"), "percent": .whole(percent)]
         }
@@ -332,6 +336,9 @@ public struct Reply: Equatable, Sendable {
     public var upNext: UpNextListing? { fields.part("upNext").flatMap(UpNextListing.init) }
     public var passcode: Passcode? { fields.part("musicPairing").flatMap(Passcode.init) }
     public var releases: Releases? { fields.part("updates").map(Releases.init) }
+
+    /// The words of a track, in the reply to `lyrics`. With no lines none are known for it. Nil is a reply with no list.
+    public var lyrics: Lyrics? { fields.part("lyrics").flatMap(Lyrics.init) }
 
     /// True in the reply to `addToPlaylist` when Music put the track in the library as well: a track of
     /// Apple Music that was not there, which Music adds to no playlist from outside.

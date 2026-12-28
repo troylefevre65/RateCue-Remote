@@ -163,6 +163,8 @@ public final class Controller: ObservableObject, SessionListener {
     private lazy var opens = OpenWatch(clock: clock, late: { [weak self] in self?.say(Says.musicNotOpenedYet) }) { [weak self] in self?.tell() }
     /// Whether the device has the playing track's format, as RateCue says it, and what of that is seen without a tap.
     private lazy var devices = DeviceWatch(clock: clock) { [weak self] in self?.tell() }
+    /// The words of the track that plays, for the page that shows them.
+    lazy var words = LyricsWatch(clock: clock, send: { [weak self] in self?.askForLyrics($0) }) { [weak self] in self?.tell() }
     /// The screens that have Now Playing in sight.
     private var inSight: Set<AnyHashable> = []
     /// The screens that have the words on the format open.
@@ -367,6 +369,7 @@ public final class Controller: ObservableObject, SessionListener {
         releasesUnknown = false
         opens.forget()
         devices.forget()
+        words.forget()
         letGo()
         putAwayTheLibrary()
     }
@@ -545,6 +548,21 @@ public final class Controller: ObservableObject, SessionListener {
         tell()
     }
 
+    // MARK: The words of the track that plays
+
+    /// What there is to show of them.
+    public var lyrics: LyricsWatch.Shown { words.shown }
+
+    /// Their page has come on show, or has gone. They are asked for while it is there, and at no other time.
+    public func lyrics(shown: Bool) {
+        words.isOpen = shown
+        tell()
+    }
+
+    private func askForLyrics(_ asking: LyricsWatch.Asking) {
+        session.request(.lyrics(ref: asking.ref)) { [weak self] in self?.words.answered(asking, $0) }
+    }
+
     // MARK: The star
 
     /// True from a tap on the star until the helper's state says that the mark is as it was asked for. The star
@@ -674,6 +692,7 @@ public final class Controller: ObservableObject, SessionListener {
             homes.connected()
             queue.connected()
             passcodes.connected()
+            words.connected()
             resume()
         } else {
             connectedAt = nil
@@ -683,6 +702,7 @@ public final class Controller: ObservableObject, SessionListener {
             nexts.lost()
             queue.lost()
             passcodes.lost()
+            words.lost()
             starWatch.forget()
             starWaiting?.cancel()
             starWaiting = nil
@@ -709,6 +729,7 @@ public final class Controller: ObservableObject, SessionListener {
             starWaiting = nil
         }
         picture()
+        words.track(state?.track?.artwork)
         if let state { queue.state(state) }
         tell()
     }

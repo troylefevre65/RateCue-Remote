@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+/// When the words of the track that plays are asked for, and what there is to show of them.
+///
+/// They are asked for while their page is open and at no other time, once for each track. What came is kept for the last tracks, so that
+/// going back to one, or closing the page and opening it again, asks nothing.
+///
+/// That no words are known for a track is no fault, and the page then waits for the next one. Where the asking itself failed it is made
+/// again by itself, a few times and with a while between: nobody is to get up for it.
+///
+/// A helper built before the request says that it does not know it, and is not asked again until there is a new connection, behind which
+/// the helper may be another.
+public final class LyricsWatch {
+    /// One asking of the helper, for the track whose picture has this name.
+    public struct Asking: Equatable, Sendable {
+        public let ref: String
+        let turn: Int
+    }
+
+    public enum Shown: Equatable, Sendable {
+        /// Nothing plays, or it is not known what.
+        case nothing
+        /// An answer is on its way.
+        case asking
+        /// No words are known for this track.
+        case none
+        case sheet(LyricsSheet)
+        /// Why there are none, in words. `failed` is true for something that went wrong.
+        case said(String, failed: Bool)
+    }
+
+    private let clock: any RunningClock
+    private let send: (Asking) -> Void
+    private let changed: () -> Void
+
+    /// The name of the playing track's picture. Nil with nothing playing.
+    private var ref: String?
+    private var turn = 0
+    private var underWay: Asking?
+    /// What came for the last tracks, the newest last.
+    private var kept: [(ref: String, sheet: LyricsSheet?)] = []
+    /// What went wrong with the present track, and how often it did.
+    private var fault: (words: String, times: Int)?
+    private var again: (any Pending)?
+    private var older = false
+    private var isConnected = false
+
+    public init(clock: any RunningClock, send: @escaping (Asking) -> Void, changed: @escaping () -> Void) {
+        self.clock = clock
+        self.send = send
+        self.changed = changed
+    }
+
+    /// True while the page is open.
+    public var isOpen = false {
+        didSet {
+            guard isOpen != oldValue else { return }
+            fault = nil
+            isOpen ? ask() : wait(nil)
+        }
+    }
+
+    public var shown: Shown {
+        guard let ref else { return .nothing }
+        if let had = kept.last(where: { $0.ref == ref }) { return had.sheet.map(Shown.sheet) ?? .none }
+        if older { return .said(Self.olderHelper, failed: false) }
+        if let fault { return .said(fault.words, failed: true) }
+        return .asking
+    }
+
+    /// What plays now, by the name of its picture as the state has it.
+    public func track(_ ref: String?) {
+        guard ref != self.ref else { return }
+        self.ref = ref
+        fault = nil
+        underWay = nil
+        ask()
+    }
+
+    private func ask() {
+        wait(nil)
+        guard isOpen, isConnected, !older, underWay == nil, let ref, !kept.contains(where: { $0.ref == ref }) else { return }
+        turn += 1
+        let asking = Asking(ref: ref, turn: turn)
+        underWay = asking
+        send(asking)
+    }
+
+    private func wait(_ time: Int?) {
+        again?.cancel()
+        again = time.map { clock.after($0) { [weak self] in self?.ask() } }
+    }
+
+    /// How an asking ended. One that a newer one has taken the place of still tells of its own track.
+    public func answered(_ asking: Asking, _ outcome: Outcome) {
+        let counts = asking == underWay
+        if counts { underWay = nil }
+        switch outcome {
+        case let .done(reply):
+            if let lyrics = reply.lyrics { keep(LyricsSheet(lyrics), for: asking.ref) } else if counts { failed(Says.noList) }
+        case let .refused(error) where error.isUnknownRequest: older = true
+        // Music has gone on, and the state that says so is on its way.
+        case let .refused(error) where error.code == Errors.wrongTrack: if counts { wait(Self.waits) }
+        case let .refused(error): if counts { failed(error.message, after: error.retryAfter) }
+        case .lost(connected: true): if counts { failed(Says.unanswered(connected: true)) }
+        case .lost: break
+        }
+        changed()
+    }
+
+    private func keep(_ sheet: LyricsSheet?, for ref: String) {
+        kept.removeAll { $0.ref == ref }
+        kept.append((ref, sheet))
+        if kept.count > Self.keeps { kept.removeFirst() }
+    }
+
+    private func failed(_ words: String, after seconds: Int? = nil) {
+        let times = (fault?.times ?? 0) + 1
+        fault = (words, times)
+        if times < Self.tries { wait(max(Self.waits, (seconds ?? 0) * 1_000)) }
+    }
+
+    /// There is a connection. The helper behind it may be another build than the one that had no words.
+    public func connected() {
+        isConnected = true
+        older = false
+        fault = nil
+        ask()
+    }
+
+    public func lost() {
+        isConnected = false
+        underWay = nil
+        wait(nil)
+    }
+
+    /// Another helper's words are not this one's.
+    public func forget() {
+        kept = []
+        fault = nil
+        older = false
+        underWay = nil
+        ref = nil
+        wait(nil)
+    }
+
+    /// For how many tracks what came is kept.
+    static let keeps = 20
+    /// How often one track is asked for when nothing comes of it.
+    static let tries = 3
+    /// How long after a try that failed the next one is made, in milliseconds.
+    static let waits = 10_000
+
+    static let olderHelper = "The helper on the Mac is older than this, and has no lyrics. A newer one does."
+}
+
+/// Which row stands in the middle: the one that is sung, or for a while the one that the listener went to.
+public final class LyricsPlace {
+    private let clock: any RunningClock
+    private let changed: () -> Void
+    private var waiting: (any Pending)?
+
+    /// The row the listener went to. Nil while the page goes with the music.
+    public private(set) var chosen: Int?
+
+    public init(clock: any RunningClock, changed: @escaping () -> Void) {
+        self.clock = clock
+        self.changed = changed
+    }
+
+    /// The listener went on by so many rows, or back. It begins at the row that is sung, and before the first one at the top.
+    ///
+    /// With times it goes back to the music by itself once it has been left alone for `waits`. Words without times stay where they were
+    /// put, since there is nothing to go back to.
+    public func moved(by rows: Int, from sung: Int?, in sheet: LyricsSheet) {
+        let to = min(max(0, (chosen ?? sung ?? 0) + rows), sheet.rows.count - 1)
+        waiting?.cancel()
+        waiting = sheet.isTimed ? clock.after(Self.waits) { [weak self] in self?.back() } : nil
+        guard to != chosen else { return }
+        chosen = to
+        changed()
+    }
+
+    /// Back to the music: the listener chose the row, or another track plays.
+    public func back() {
+        waiting?.cancel()
+        waiting = nil
+        guard chosen != nil else { return }
+        chosen = nil
+        changed()
+    }
+
+    /// How long it is left alone before it goes back to the music, in milliseconds.
+    public static let waits = 5_000
+}
