@@ -218,7 +218,7 @@ public final class LyricsWatch {
     public static let ofLRCLIB = "The lyrics come from LRCLIB, a free service on the web. While this page is open, the Mac sends it the title, artist, album and length of each track that plays."
     public static let leaveAnswers = ["Not now", "Get lyrics"]
     /// What Settings says under the switch that takes the answer back, or gives it.
-    public static let ofTheSwitch = "\(ofLRCLIB) Lyrics that the Mac has looked up already are shown either way."
+    public static let ofTheSwitch = "The lyrics come from LRCLIB, a free service on the web. While the page with the lyrics is open, the Mac sends it the title, artist, album and length of each track that plays. Lyrics that the Mac has looked up already are shown either way."
 }
 
 /// Which row stands in the middle: the one that is sung, or for a while the one that the listener went to.

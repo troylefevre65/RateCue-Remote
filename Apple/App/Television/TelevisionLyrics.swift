@@ -47,10 +47,12 @@ struct TelevisionLyrics: View {
         .background(Ground())
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         // The helper says where it would have to ask a service on the web, and the listener is asked then, once on this Apple TV. The
-        // answer that is ready sends nothing, and leads back, as the Menu button does.
+        // answer that is in focus when the question comes sends nothing, and leads back. Neither button is one that cancels: with one
+        // that is, tvOS 27.3 put the focus on the other, so that a second click on the mark that opens this page would have said yes.
+        // The Menu button does nothing at the question for that.
         .background {
             Color.clear.alert(LyricsWatch.leaveTitle, isPresented: $isAsked) {
-                Button(LyricsWatch.leaveAnswers[0], role: .cancel) {}
+                Button(LyricsWatch.leaveAnswers[0]) {}
                 Button(LyricsWatch.leaveAnswers[1]) {
                     options.lyricsFromLRCLIB = true
                     controller.lyrics(ask: asks)
@@ -101,7 +103,8 @@ struct TelevisionLyrics: View {
     @ViewBuilder private var inPlace: some View {
         let failed = if case .said(_, failed: true) = controller.lyrics { true } else { false }
         let amiss = failed || !controller.link.isConnected
-        if let words = controller.lyrics.inPlace ?? controller.noTrack ?? (controller.link.isConnected ? nil : controller.linkSaid) {
+        // While the listener is asked, the question has the words, and they do not stand behind it a second time.
+        if !(isAsked && controller.lyrics == .leave), let words = controller.lyrics.inPlace ?? controller.noTrack ?? (controller.link.isConnected ? nil : controller.linkSaid) {
             Text(words)
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundColor(amiss ? Look.warning : Look.dim)
