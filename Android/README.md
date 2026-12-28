@@ -415,7 +415,7 @@ A pairing link opened from outside the app is always asked about before it is us
 
 ## Tried by a script
 
-[`checks/remote-check.ps1`](checks/remote-check.ps1) runs the app through what a listener does with it, with nobody at the phone, and says of each thing whether it was seen to work. The owner asked for it on Dec 23, 2026, after a day of tapping for each trial. It runs in PowerShell on the computer the device is attached to, taps the app by adb as a finger does, and judges by the app's own log and by what the screens say. It needs a debug build, which writes that log, on a device that is paired.
+[`checks/remote-check.ps1`](checks/remote-check.ps1) runs the app through what a listener does with it, with nobody at the phone, and says of each thing whether it was seen to work. The owner asked for it on Dec 23, 2026, after a day of tapping for each trial. It runs in PowerShell on the computer the device is attached to, taps the app by adb as a finger does, and judges by the app's own log and by what the screens say. It needs a debug build, which writes that log, on a device that is paired. The owner's phone and tablet have released apps, which write none, so [the second script](#the-app-as-it-is-released-by-its-screens) is the one for them.
 
 ```sh
 pwsh checks/remote-check.ps1 -Target emulator                      # against the stand-in on this computer
@@ -495,7 +495,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 ## What was seen working, and what was not
 
-[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the afternoon of Dec 27, 2026.
+[TRIALS.md](TRIALS.md) has the record of each trial, by day and as it was written then. This is how it stood on the evening of Dec 27, 2026.
 
 **On the owner's phone,** with Android 7.0, against the real helper on the Hi-Fi Mac:
 
@@ -507,9 +507,10 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - The library's lists and the playlists. The owner began a playlist, and had one shuffled.
 - A song put next. The line of Up Next named it, and it was the next to play.
 - The opened list of Up Next with a station's next track and its cover, by App 0.2.8 and helper 0.3.14, at 22:19 on Dec 26, 2026. A station has no more than one lined up.
-- A station that is kept at the Mac, started from the start page.
+- A station that is kept at the Mac, started from the start page on Dec 25, 2026, and Next tapped three times after it. That is read from the helper's log.
 - Music opened on the Mac with **Open Music**, by App 0.2.6 and helper 0.3.13, at 18:36 on Dec 26, 2026. That is read from the helper's log. What the phone's screen said meanwhile was not looked at.
 - The star, set for a track of Apple Music.
+- Three tracks added to a playlist, on Dec 24 and 25, 2026, [by the reading of the Hi-Fi Mac's session](../PLAN.md#closer-to-apples-remote-what-the-helper-would-be-asked-for). One of them was a track of Apple Music, which went into the library first. What the phone's screen said meanwhile was not looked at.
 - The helper found again by itself, after the connection was lost for five seconds, and in less than five seconds after the phone was woken from sleep.
 
 **On the owner's tablet,** with Android 16, against the same helper: paired by the QR code at 16:06 on Dec 26, 2026, with App 0.2.4, and connected by that pairing with each app since, 0.3.1 at 20:55 on Dec 27 the newest. [What that one showed there](TRIALS.md#dec-27-2026) was the track with its own cover, the position, the line of Up Next, the format with `↓79%` after it, and under it "23.7 of 24 bits get through", with helper 0.3.18 and RateCue 0.11.3. What Music turns a station's tracks down to by itself was read there at 22:44, `↓65%` and with the next two tracks `↓53%` and `↓67%`, with App 0.2.8, helper 0.3.14 and RateCue 0.11.0. [Whether the DAC has the track's format](TRIALS.md#dec-27-2026) was read from 00:04 on, with App 0.2.9, helper 0.3.15 and RateCue 0.11.1: the notice for a DAC at 24 bits and a track at 16, RateCue's words behind the tap while it holds the DAC there on purpose, and no notice any more once the DAC had followed. "Device matches the track format" was read at 12:09 that day, with App 0.3.0, helper 0.3.16 and RateCue 0.11.2. With RateCue's option for at least 24 bits on, the quiet mark and the reason behind it were read from 12:19 on. Now Playing was looked at three times within the first hour, with the tablet upright: the track with its own cover, the position, the format, the line of Up Next, and the star with Add to playlist in the transport's place. The arrow led out of Settings there at 19:01, by the owner's tap. Woken at 19:57 after 75 seconds in the dark, the app was connected again within a second or two, at the right place in the track.
@@ -528,8 +529,8 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 - **A DAC at another rate than the track's, as a real RateCue tells of it.** The notice for one with other bits, the words for one that is held there on purpose, and those for one that matches were seen on the owner's devices, as above.
 - **What the app says while the real Music opens, and a macOS that refuses to open it.** [Against the stand-in](TRIALS.md#dec-26-2026) it opened, was refused, and took its time.
 - **The app's own question for the helpers on a device that is not emulated,** and the words for a Wi-Fi that lets nothing out. App 0.2.5 has both. The owner's phone, whose Android wants them, was connected with App 0.2.7 at 19:02 on Dec 26, 2026, ten seconds and more after it was opened, where App 0.2.4 had lost the phone's network after one. Whether the question had found the helper there, or the address that the app had kept, the screen does not say.
-- **On the owner's phone:** Add to playlist, "Updates" in Settings, the marks for shuffle and repeat, a search of the library, a second tap on a station that is on already, the letters at the edge of a long list, and the opened list of Up Next with more than one line and with a track under "Put next".
-- **Pause, next, back and a new position,** each watched from the phone to the Mac.
+- **On the owner's phone:** "Updates" in Settings, the marks for shuffle and repeat, a search of the library, a second tap on a station that is on already, the letters at the edge of a long list, and the opened list of Up Next with more than one line and with a track under "Put next".
+- **Pause, back and a new position,** each watched from the phone to the Mac.
 - **The passcode for Up Next,** from the app's screen to a real Music.
 - **Presentation Mode for a whole evening:** whether the screen stays on through it, and what a night of it does to a screen. Nor was it seen on a tablet that is not emulated.
 - **The question before a song is put next, on a device that is not emulated.** No released Android app has it yet. The apps for Apple's devices ask by the same rule. A song was put next from one of them at 21:01 on Dec 27, 2026, behind a station's track at 71%, for which the rule says "about 3 dB". By the real Music's log the track then came out 3.0 dB louder. Two things are still to be seen: that Cancel changes nothing, and how loud a paused track goes on. That trial waits until the owner has said that the amplifier is turned down.
