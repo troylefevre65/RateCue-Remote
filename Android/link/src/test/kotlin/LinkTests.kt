@@ -3498,6 +3498,35 @@ class LinkTests {
     }
 
     @Test
+    fun aHelperThatCannotReadItsListOfRemotesIsAskedAgainWithThePairingThereIs() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.readsItsList = false
+        helper.cut()
+        remote.await("the remote should have been told why it is not let in") { (remote.link as? Link.Looking)?.why == StandInHelper.LIST_NOT_READ }
+        assertNull(remote.state)
+        assertEquals("${StandInHelper.LIST_NOT_READ} Looking for it…", Says.link(remote.link, "the helper"))
+        assertFalse(Link.Removed in remote.links, "It was not removed, and is not told so.")
+
+        // The helper can read it again, and lets the remote in at one of its next tries.
+        helper.readsItsList = true
+        remote.await("the remote should be connected again", within = 10_000) { remote.link is Link.Connected && remote.state != null }
+        assertEquals(1, helper.handsets().size, "Nobody had to pair again.")
+    }
+
+    @Test
+    fun aHelperThatCannotReadItsListOfRemotesPairsNoneAndSaysWhy() {
+        val helper = helper()
+        helper.readsItsList = false
+        val secret = Proof.Secret(helper.openPairing().secret)
+        val refused = assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result)
+        // Under any name but "unauthorized" the app says the helper's words alone, and nothing of a code that may be mistyped.
+        assertEquals(Errors.HANDSETS_UNAVAILABLE, refused.code)
+        assertEquals(StandInHelper.LIST_NOT_READ, refused.message)
+        assertEquals(0, helper.handsets().size)
+    }
+
+    @Test
     fun aHelperThatStopsIsLookedForAndFoundWhenItIsBack() {
         val identity = StandInHelper.newIdentity()
         val first = helper(identity)

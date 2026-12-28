@@ -376,6 +376,14 @@ class StandInHelper(
     var settingWait = 1_000L
 
     /**
+     * False while the helper cannot read its list of the paired remotes. It then lets none in and
+     * pairs none, and says why under a name of its own: "unauthorized" would tell a remote that it
+     * was removed. Each time one asks, the helper tries again.
+     */
+    @Volatile
+    var readsItsList = true
+
+    /**
      * The helpers there have been, in the order they were built, by the words the command `helper`
      * takes. Each has what the ones before it have and one thing more, and the last has everything.
      */
@@ -1002,6 +1010,11 @@ class StandInHelper(
             if (client.handset == null) drop(client, after = 200)
             return
         }
+        if (!readsItsList) {
+            log("A remote was not let in: the list of remotes cannot be read.")
+            refuse(client, id, "handsetsUnavailable", LIST_NOT_READ)
+            return
+        }
         val hash = sha256(token)
         val handset = handsets.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), hash.toByteArray()) }
         if (handset == null) {
@@ -1045,6 +1058,11 @@ class StandInHelper(
             }
             log("A pairing was refused.")
             refuse(client, id, "unauthorized", "No pairing is open for this.")
+            return
+        }
+        if (!readsItsList) {
+            log("A remote was not paired: the list of remotes cannot be read.")
+            refuse(client, id, "handsetsUnavailable", LIST_NOT_READ)
             return
         }
         open.used = true
@@ -2644,6 +2662,9 @@ class StandInHelper(
 
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
+
+        /** The helper's words where it cannot read its list of the paired remotes. */
+        const val LIST_NOT_READ = "The helper cannot read its list of remotes on the Mac. It lets none in until it can, and tries each time one asks."
 
         /** The helper's words for a track that Music came to and does not play, and for a Music that has let go of it. */
         const val DOES_NOT_PLAY = "Music came to this track and does not play it. Play goes on to the next one."

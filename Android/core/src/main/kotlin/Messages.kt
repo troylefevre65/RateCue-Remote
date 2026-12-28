@@ -394,6 +394,14 @@ object Errors {
     const val VOLUME_LOCKED = "volumeLocked"
     const val TOO_MANY_HANDSETS = "tooManyHandsets"
 
+    /**
+     * For `hello` and `pair`: the helper cannot read its list of the paired remotes just now, or
+     * cannot write it. It says nothing against this remote, whose pairing stands. So the session
+     * goes on trying, as it does after every refusal of a `hello` but [UNAUTHORIZED] and
+     * [UNSUPPORTED_PROTOCOL].
+     */
+    const val HANDSETS_UNAVAILABLE = "handsetsUnavailable"
+
     /** For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. */
     const val HOME_NOT_ALLOWED = "homeNotAllowed"
 

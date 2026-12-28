@@ -52,6 +52,8 @@ Commands, one a line:
                     what an older helper shows, the code, with the check number that goes with it
   handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
+  remotes unread|read  whether the helper can read its list of them. While it cannot, it lets none in
+                    and pairs none, and tries again each time one asks
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
   level N|own       what Music turns every track down or up to by itself, in percent. With own, as
@@ -309,6 +311,11 @@ private class Console(
                     println("${helper.connected()} connected.")
                 }
                 "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No remote has that identifier.")
+                "remotes" -> when (argument) {
+                    "unread" -> helper.readsItsList = false
+                    "read" -> helper.readsItsList = true
+                    else -> return say("remotes takes unread or read.")
+                }
                 "cut" -> helper.cut()
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
