@@ -946,7 +946,17 @@ Two faults were found there that the tests had not found, and both are mended. S
 
 Its file, built at `4557da8`, went over the released 0.3.1 on three emulated devices, with Android 7.0, 16 and 17, opened connected, and passed the 19 checks of the second script on each by 14:01. Those checks do not open this page.
 
-Not seen: the words of a real helper, and so whether a line lights up as it is heard, and the page on a tablet that is not emulated.
+**Level with `main` again, the page was gone through once more,** from 15:31 to 15:37 that day, in a file signed like a release, made of the page's source with `main` merged into it, against the stand-in of the same source. `main` had gained the add that could not be confirmed and the stand-in's device with other bits than the track's.
+
+- **A phone has no button for the lyrics, and no switch for them in Settings.** That was looked at on an emulated one with Android 17.
+- **On both tablets the question came first.** After **Get lyrics** the stand-in's log had one lookup, for a remote that said the words may be asked for, and the words stood with the sung line bright.
+- **A tap on a line sent one request,** to go on at that line's time. After a swipe the words were where they had been put, by a picture taken 1.2 seconds later, and with the music again by one taken at 7.2 seconds. That was on the smaller tablet, on its side.
+- **Each case without words had its sentence,** with the page opened anew for each, on the smaller tablet on its side: a track that has none, one in which nothing is sung, a lookup that failed, a helper that has nobody to ask, and a helper from before the request.
+- **RateCue 0.11.5's longest sentence on the device stands on this page too,** behind the tap on the format. It takes one line on the smaller tablet upright and two on its side, and two on the larger tablet on its side. All of it was in sight, and the lines stayed open as the tablet was turned.
+
+Not looked at again there: a screen reader, larger letters, the light look and a lost connection.
+
+Not seen: the words of a real helper, and so whether a line lights up as it is heard, and the page on a tablet that is not emulated. Helper 0.3.19, released at 15:33 that day, is the first that has the words.
 
 **A helper that cannot read its list of the paired remotes,** at 14:05 that day, against the stand-in, on an emulated phone with Android 7.0. The next helper says so under a name of its own, `handsetsUnavailable`, where one before it would tell each remote that it does not know it. The phone gave the helper's words in four lines at the top, in a warning's color, and nothing of having been removed. It went on asking by itself. It was connected again within five seconds of the list being read, and nobody had to pair again.
 
