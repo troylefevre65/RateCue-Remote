@@ -45,7 +45,7 @@ class SongChoices(private val activity: Activity, private val question: Question
     }
 
     /** Asks whether the song is to be put next though the music gets louder. Only the second of the two ways on sends anything. */
-    fun ask(entry: Entry, asked: LouderNext.Asked) {
+    private fun ask(entry: Entry, asked: LouderNext.Asked) {
         val dialog = AlertDialog.Builder(activity)
             .setTitle(asked.title)
             // The number stays with its unit where a line ends.
@@ -53,6 +53,23 @@ class SongChoices(private val activity: Activity, private val question: Question
             .setNegativeButton(LouderNext.CANCEL, null)
             .setPositiveButton(LouderNext.GO_ON) { _, _ -> putNext(entry, asked) }
             .create()
-        question.ask(Question.Of.Louder(entry, asked), dialog, carefully = true)
+        question.ask(Question.Of.Louder(entry, asked, helper), dialog, carefully = true)
+    }
+
+    /**
+     * Asks again what was open as the screen was turned, or as it went from sight. Not when that is
+     * long ago, since its words are of what played then, and not once another helper is paired,
+     * which does not know the song. Nothing is sent then, as after Cancel.
+     */
+    fun askAgain(was: Question.Of.Louder) {
+        if (was.helper == helper && activity.controller.timer.tick() - was.leftAt <= WAITS) ask(was.song, was.asked)
+    }
+
+    /** The helper that is paired, by its certificate. */
+    private val helper: String? get() = activity.controller.pairing?.certificate?.hex
+
+    private companion object {
+        /** How long after its screen went from sight the question before a song is put next is asked again, in milliseconds. */
+        const val WAITS = 5 * 60_000L
     }
 }

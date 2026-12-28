@@ -15,7 +15,8 @@ import org.ratecue.remote.core.LouderNext
  *
  * One is open at a time. It is put away when its screen goes from sight, since what is chosen then
  * would be chosen unseen. When the device is turned Android makes the screen again, and the new one
- * asks what the old one had open.
+ * asks what the old one had open. The question that says to turn the amplifier down is asked again
+ * too when its screen is come back to: another app may be what turns it down.
  */
 class Question(private val activity: Activity) {
     /** What is asked, so that a screen that is made again can ask the same. */
@@ -23,8 +24,14 @@ class Question(private val activity: Activity) {
         /** How to play this song. */
         class Song(val song: Entry) : Of()
 
-        /** Whether this song is to be put next, though that makes the music louder. */
-        class Louder(val song: Entry, val asked: LouderNext.Asked) : Of()
+        /**
+         * Whether this song is to be put next, though that makes the music louder. `helper` is the
+         * one the song was found at, by its certificate.
+         */
+        class Louder(val song: Entry, val asked: LouderNext.Asked, val helper: String?) : Of() {
+            /** When its screen went from sight with it open, by the app's own clock, in milliseconds. */
+            var leftAt = 0L
+        }
 
         /** Which playlist to add a track to. The track is known by the name of its picture. */
         class Playlist(val track: String) : Of()
@@ -45,13 +52,17 @@ class Question(private val activity: Activity) {
     var open: Of? = null
         private set
 
-    /** What was open as the device was turned, for the screen that takes this one's place. */
+    /**
+     * What was open as the device was turned, for the screen that takes this one's place. Also what
+     * was open as the screen went from sight, where that is asked again when it is come back to.
+     */
     var turned: Of? = null
         private set
 
     /**
      * Asks this, in place of what is open. With `carefully` a keyboard's Enter chooses the way that
-     * changes nothing. Android would have it choose the one that goes on, or neither.
+     * changes nothing, where Android would have it choose the one that goes on, or neither. And the
+     * one that goes on takes no tap at first: a second tap on what opened this may land on it.
      */
     fun ask(of: Of, dialog: AlertDialog, carefully: Boolean = false) {
         close()
@@ -59,8 +70,13 @@ class Question(private val activity: Activity) {
         this.dialog = dialog
         open = of
         dialog.show()
+        if (!carefully) return
         // Only once its window is there does the button know that keys are used, and not touches.
-        if (carefully) dialog.getButton(AlertDialog.BUTTON_NEGATIVE).run { post { requestFocus() } }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).run { post { requestFocus() } }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).run {
+            isEnabled = false
+            postDelayed({ isEnabled = true }, SETTLES)
+        }
     }
 
     /** Puts away what is open. */
@@ -71,12 +87,19 @@ class Question(private val activity: Activity) {
 
     /** The screen has gone from sight, for good, for another, or to be made again for a turned device. */
     fun hidden() {
-        turned = open.takeIf { activity.isChangingConfigurations }
+        val was = open
+        if (was is Of.Louder) was.leftAt = activity.controller.timer.tick()
+        turned = was.takeIf { activity.isChangingConfigurations || it is Of.Louder }
         close()
     }
 
     private fun forget() {
         dialog = null
         open = null
+    }
+
+    private companion object {
+        /** How long a question asked with care stands before the way that goes on can be tapped, in milliseconds. */
+        const val SETTLES = 700L
     }
 }
