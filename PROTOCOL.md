@@ -30,9 +30,9 @@ The twelve digits of a pairing, as `digits` in what the helper gives its own Mac
 
 The state's field `standstill` was added on Dec 27, 2026, with a `play` and a `next` that go past a track Music does not play. Since the same day the helper can have Music go on by itself, and `over` is true for some seconds after that. Helper 0.3.17 is the first that has all of it. The helper's tests run all of it against a stand-in for Music. What Music makes of a skip there has not been seen. [A track that Music does not play](#a-track-that-music-does-not-play) has them.
 
-The state's field `music.station` was added on Dec 27, 2026, for the question a remote asks [before it puts a song next](#what-a-remote-asks-first). The helper's tests run it against a stand-in for Music. No released helper has it yet, and it has not been seen with a real station.
+The state's field `music.station` was added on Dec 27, 2026, for the question a remote asks [before it puts a song next](#what-a-remote-asks-first). The helper's tests run it against a stand-in for Music. Helper 0.3.18, of the same day, is the first that has it. It has not been seen with a real station.
 
-The state's field `master` was added on Dec 27, 2026, at the owner's asking: how loud the track was mastered, so that a remote can call it out. The helper's tests run it against a stand-in for RateCue. No released RateCue gives the numbers yet, and none had come from a real one by then. [The state](#6-events) has it.
+The state's field `master` was added on Dec 27, 2026, at the owner's asking: how loud the track was mastered, so that a remote can call it out. The helper's tests run it against a stand-in for RateCue. RateCue 0.11.4 and helper 0.3.18, of the same day, are the first released ones that have the numbers, and none had come from a real RateCue by then. [The state](#6-events) has it.
 
 The helper's tests and the app's tests both read the example messages in [`Protocol/fixtures/`](Protocol/fixtures), so that the two sides cannot drift apart unnoticed. The requests there must be read by the helper, and the replies and events there are compared with what the helper writes.
 
