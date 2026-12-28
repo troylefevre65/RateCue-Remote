@@ -270,7 +270,6 @@ enum Trial {
         print(summary(of: record))
     }
 
-    /// The numbers of `--items 3,7,11`, in the order given.
     /// Removes `name <seconds>` from the arguments and returns the number. One that is none is not passed over for the usual one.
     static func seconds(_ name: String, in arguments: inout [String]) throws -> Double? {
         guard let value = try RemoteCtl.option(name, in: &arguments) else { return nil }
@@ -280,6 +279,7 @@ enum Trial {
         return number
     }
 
+    /// The numbers of `--items 3,7,11`, in the order given.
     static func numbers(_ text: String) throws -> [Int] {
         let parts = text.split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespaces)) }
         guard !parts.isEmpty, !parts.contains(nil) else { throw RemoteCtl.Problem("--items needs numbers with commas between, such as 3,7,11.") }
