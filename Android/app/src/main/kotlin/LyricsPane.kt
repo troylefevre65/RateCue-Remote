@@ -253,7 +253,7 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
         if (shown == LyricsWatch.Shown.Leave) {
             if (question.open == null) askForLeave()
         } else if (question.open == Question.Of.Lyrics) {
-            question.close()
+            question.closeByItself()
         }
         follow()
     }

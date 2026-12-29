@@ -118,8 +118,8 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         val words = opened.said ?: if (opened.asking && listing == null) Says.ASKING else null
         status.say(words.orEmpty(), news = settled || opened.failed)
         status.setTextColor(color(if (opened.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
-        status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.asksAgain(opened.failed)
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
 
         adapter.show(listing?.tracks.orEmpty(), controller.state?.track, ofAlbumBy = by, discs = listing?.discs == true, edition = edition)
         sayAtTheEnd(listing?.let { Says.cameShort(it.tracks.size, opened.entry.trackCount) })
