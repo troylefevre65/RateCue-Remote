@@ -198,6 +198,8 @@ class NowPlayingPane(
         // setting the helper has not said is not shown, and so is not tapped.
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
+        // They move with the names as well, to where the ends of the position's bar were.
+        controller.secondTap.follows(shuffleMark, repeatMark)
         artwork.onSwept = ::swept
         // The picture is asked for as large as it is drawn. Its frame has the room for it, also before it
         // comes. With no track the words under it are gone, and the frame has more than a picture gets.
