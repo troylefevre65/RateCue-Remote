@@ -372,6 +372,63 @@ class SecondTapTests {
     }
 
     @Test
+    fun twoTapsOnWhatHasJustChangedAreBothForWhatWasThere() {
+        fun change(at: Long) = taps.changed(left = 36f, top = 1_394f, right = 1_044f, bottom = 1_586f, at = at)
+        fun held(at: Long) = taps.isSecond(816f, 1_490f, at)
+        change(at = 10_000)
+        assertTrue(held(10_400))
+        taps.kept(10_400)
+        assertTrue(held(10_650), "A quarter of a second after the first, which was held back.")
+        assertFalse(held(10_700))
+        assertFalse(taps.isSecond(816f, 1_393f, 10_650), "Nothing else is held for that.")
+        // The first came down in time, and was lifted when the half second was over.
+        change(at = 20_000)
+        assertTrue(held(20_490))
+        taps.kept(20_560)
+        assertTrue(held(20_700))
+        // What changed long ago is not held anew by a second half somewhere else, nor is a mark that turned long ago.
+        tap(at = 30_000)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 30_003))
+        taps.turned(SecondTap.Mark.Player, 30_200)
+        taps.changed(left = 0f, top = 0f, right = 100f, bottom = 100f, at = 50_000)
+        assertTrue(taps.isSecond(50f, 50f, 50_100))
+        taps.kept(50_140)
+        assertFalse(held(50_200))
+        assertFalse(taps.isSecond(300f, 1_100f, 50_200))
+    }
+
+    @Test
+    fun whoeverHitsPauseAgainAndAgainGetsThrough() {
+        // The music is too loud, and somebody hits Pause five times a second. Each finger is down for 40 ms.
+        fun through(from: Long, x: Float = 300f, y: Float = 1_100f): Long {
+            var at = from
+            while (taps.isSecond(x, y, at)) {
+                taps.kept(at + 40)
+                at += 200
+                assertTrue(at < from + 5_000, "None gets through.")
+            }
+            return at
+        }
+        // They opened the app for it, by its icon.
+        taps.arrives(10_000)
+        taps.came(10_100)
+        assertEquals(11_250, through(from = 10_250))
+        // The bar at the library's foot was tapped, and Now Playing has Pause where that was.
+        tap(at = 20_000)
+        taps.opens()
+        taps.came(20_100)
+        assertEquals(21_200, through(from = 20_200))
+        // The words of a choice went from the bar by themselves, and Pause is there again.
+        taps.tapped(300f, 100f, 25_000)
+        taps.changed(left = 36f, top = 1_000f, right = 1_044f, bottom = 1_200f, at = 30_000)
+        assertEquals(31_100, through(from = 30_100))
+        // And Android's panel lay over it, and has closed.
+        taps.covered(40_000)
+        taps.came(45_000)
+        assertEquals(45_900, through(from = 45_100))
+    }
+
+    @Test
     fun aMarkThatSomebodyElseHasTurnedTakesNoTapForAMoment() {
         // The phone rings, and two people reach for Pause. The other one's was first, so it is Play by now.
         taps.turned(SecondTap.Mark.Player, 10_000)
