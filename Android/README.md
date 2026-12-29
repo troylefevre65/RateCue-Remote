@@ -357,7 +357,7 @@ cd Android
 ./gradlew :standin:installDist  # the stand-in: standin/build/install/standin/bin/standin
 ```
 
-`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is. Since Dec 29, 2026 GitHub runs the app's tests and lint too, [on a Linux machine](../.github/workflows/android.yml), for each pull request that changes the app, the protocol's examples or the front page.
+`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is. Since Dec 29, 2026 GitHub can run the app's tests and lint too, [on a Linux machine](../.github/workflows/android.yml). It does so when it is asked to, from the Actions page, and not by itself.
 
 The build writes into the app the commit it is made from, since Dec 24, 2026, and whether files under `Android` differ from that commit. Settings has it as "App's commit", under the app's version, and says "with changes since" after it for a build of work not yet committed. Since version 0.1.1 the group those two are in, "This remote", is the first in Settings, above the helper's: which app this is, is what is asked first when something is amiss, and what tells an update that was installed from one that was not. Outside a clone, or where git is not to be had, Settings says that it is not known. So commit first and build after, for a build that is to be put on a phone. The check for a newer app, which the owner asked for on Dec 24, goes by the version first, and by this commit where the versions are the same.
 
