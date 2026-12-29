@@ -130,6 +130,7 @@ struct RootView: View {
 
     private func turn(to playing: Bool) {
         Keyboard.hide()
+        controller.tapDid()
         withAnimation(.easeOut(duration: 0.24)) { self.playing = playing }
         // The library's screens have their names at their top. Now Playing has none on it.
         Aloud.begin(playing ? "Now Playing" : nil)

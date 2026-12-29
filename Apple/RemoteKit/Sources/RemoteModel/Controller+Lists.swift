@@ -100,6 +100,7 @@ extension Controller {
     }
 
     private func shelve(of: Entry?, offers: [LibraryList], list: LibraryList, catalog: Bool = false) -> OpenList {
+        secondTap.opens()
         let opened = OpenList(of: of, offers: offers, list: list, catalog: catalog)
         opened.watch = ListWatch { [weak self, weak opened] asking in if let opened { self?.page(opened, asking) } }
         lists.append(opened)
@@ -115,6 +116,7 @@ extension Controller {
 
     /// A screen of a list has come on show. A list that did not come is asked for again.
     public func shown(_ list: OpenList) {
+        secondTap.came(at: clock.tick())
         choosing += 1
         list.onShow += 1
         if looking, isOpen(list), list.total == nil || list.failed { again(list, unasked: true) }
@@ -157,7 +159,10 @@ extension Controller {
     public func loses(_ list: OpenList, _ place: Int) { list.sight.remove(place) }
 
     /// Asks again for what did not come of a list: the listener tapped what says so.
-    public func again(_ list: OpenList) { again(list, unasked: false) }
+    public func again(_ list: OpenList) {
+        tapDid()
+        again(list, unasked: false)
+    }
 
     func again(_ list: OpenList, unasked: Bool) {
         guard !list.asking, unasked || list.failed else { return }
