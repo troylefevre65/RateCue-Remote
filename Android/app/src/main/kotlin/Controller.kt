@@ -623,7 +623,8 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** What to say of a connection that failed where the reason is this device's own network. */
-    private fun unreachable(stayed: Boolean): String? = wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true)
+    private fun unreachable(stayed: Boolean): String? =
+        wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true, vpn = connectivity?.vpnTakesTheHome() == true)
 
     fun watch(watcher: Watcher) {
         watchers.add(watcher)
