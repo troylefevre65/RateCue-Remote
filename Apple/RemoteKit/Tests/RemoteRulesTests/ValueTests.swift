@@ -53,6 +53,22 @@ import Testing
         #expect(old.position(at: 10_700, clock: clock) == 20)
     }
 
+    /// The device's clock gains on the Mac's, or loses, and a state comes every four minutes, now sooner and now later after
+    /// it was made.
+    @Test(arguments: [50, 5, 0, -5, -50])
+    func aRemoteThatIsConnectedForDaysKeepsToTheHelpersClock(gains: Int) throws {
+        var clock = HelperClock()
+        let onTheWay = [60, 12, 150, 35, 900, 20, 80]
+        for state in 0..<(3 * 24 * 15) {
+            let made = 5_000_000 + state * 240_000
+            let now = made + onTheWay[state % onTheWay.count]
+            let tick = now + now * gains / 1_000_000
+            clock.saw(helperMillis: made, tick: tick)
+            let off = try #require(clock.millis(at: tick)) - now
+            #expect((-100...20).contains(off), "By a clock that is \(gains) millionths faster: \(off) ms off after \(Double(state) / 360) days")
+        }
+    }
+
     @Test func formatsAreWrittenAsRateCueWritesThem() {
         #expect(FormatWords.rate(96_000) == "96 kHz")
         #expect(FormatWords.rate(44_100) == "44.1 kHz")
