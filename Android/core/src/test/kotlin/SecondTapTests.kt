@@ -463,6 +463,14 @@ class SecondTapTests {
     }
 
     @Test
+    fun whereTheFingerWasIsToldForAsLongAsItIsAskedFor() {
+        assertEquals(null, taps.height(since = 0), "Nothing was tapped yet.")
+        tap()
+        assertEquals(1_100f, taps.height(since = 10_000))
+        assertEquals(null, taps.height(since = 10_001), "A key has chosen something since, or a screen reader.")
+    }
+
+    @Test
     fun whatIsKeptFromAPageIsAsWideAsAFinger() {
         assertEquals(48, SecondTap.NEAR)
         assertTrue(SecondTap.SEEN < SecondTap.SETTLES)
