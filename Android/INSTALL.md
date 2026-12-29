@@ -66,7 +66,7 @@ The app opens on "This remote is not paired". From App 0.3.1 on that screen also
 
    **Where the Mac shows six digits, or the app is 0.3.0 or older,** it takes two steps more. Such an app has room for the first six of the twelve, and they are what it needs. Choose the Mac in the list the app shows, type the six digits and tap **Pair**. The app then shows a check number, and the Mac shows one too, under that name. **It is not the code you typed,** though it has six digits as well. When the two check numbers are the same, tap **It is the same**. When they are not, nothing is kept, and the code is used up: start a new pairing at the Mac.
 
-The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings.
+The app now says "Connected to" and the Mac's name, and shows what plays there. The arrow at the top left opens the library, where **Search Apple Music** comes first. The mark at the top right opens Settings. [Using the app](USING.md) goes on from here, on one short page.
 
 **"Apple does not know this helper yet"** is what the app says where Apple Music is searched, while nothing is searched for: under the search field in App 0.1.0, and at the end of the list there in later ones. It is so with every Mac for now, and nothing is wrong at the Mac or at the phone. The words are about Apple Music's Home, which Apple does not give this helper yet. A search needs none of it: type what to look for, and tap a song to play it.
 

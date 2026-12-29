@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac, goes through the library by artist, album, genre and composer, and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-**To put the app on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
+**To use the app,** [USING.md](USING.md) is one short page for whoever has it paired. **To put it on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
 
 As of Dec 28, 2026, App 0.4.2 is released. It is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
 
@@ -357,7 +357,7 @@ cd Android
 ./gradlew :standin:installDist  # the stand-in: standin/build/install/standin/bin/standin
 ```
 
-`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is.
+`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is. Since Dec 29, 2026 GitHub runs the app's tests and lint too, [on a Linux machine](../.github/workflows/android.yml), for each pull request that changes the app, the protocol's examples or the front page.
 
 The build writes into the app the commit it is made from, since Dec 24, 2026, and whether files under `Android` differ from that commit. Settings has it as "App's commit", under the app's version, and says "with changes since" after it for a build of work not yet committed. Since version 0.1.1 the group those two are in, "This remote", is the first in Settings, above the helper's: which app this is, is what is asked first when something is amiss, and what tells an update that was installed from one that was not. Outside a clone, or where git is not to be had, Settings says that it is not known. So commit first and build after, for a build that is to be put on a phone. The check for a newer app, which the owner asked for on Dec 24, goes by the version first, and by this commit where the versions are the same.
 
