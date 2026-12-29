@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
 import android.view.Window
 import org.ratecue.remote.core.SecondTap
 import kotlin.math.hypot
@@ -52,8 +53,12 @@ class Touches(context: Context, private val second: SecondTap, private val windo
                     second.kept(event.eventTime)
                     return true
                 }
-                // Before the window has it: what the tap does comes after this.
-                if (event.actionMasked == MotionEvent.ACTION_UP) second.tapped(event.rawX, event.rawY, event.eventTime)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    // What the finger came down on has turned into something else meanwhile, by the tap before.
+                    if (second.isSecond(event.rawX, event.rawY, event.eventTime)) return drop(event)
+                    // Before the window has it: what the tap does comes after this.
+                    second.tapped(event.rawX, event.rawY, event.eventTime)
+                }
             }
             else -> if (began != null) {
                 if (event.pointerCount > 1) isJoined = true
@@ -63,6 +68,13 @@ class Touches(context: Context, private val second: SecondTap, private val windo
             }
         }
         return window(event)
+    }
+
+    /** Has the window let go of the touch that it has, and nothing come of it. */
+    private fun drop(event: MotionEvent): Boolean {
+        second.kept(event.eventTime)
+        val end = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+        return window(end).also { end.recycle() }
     }
 
     private fun forget() {
@@ -87,6 +99,23 @@ fun SecondTap.did() = did(SystemClock.uptimeMillis())
 
 /** The app comes in front, just now. */
 fun SecondTap.arrives() = arrives(SystemClock.uptimeMillis())
+
+/** One of the app's screens has the keys now, or has them no longer. */
+fun SecondTap.focused(has: Boolean) = SystemClock.uptimeMillis().let { if (has) came(it) else covered(it) }
+
+/** The mark that was tapped has turned into its opposite, just now. */
+fun SecondTap.turned(mark: SecondTap.Mark, toPause: Boolean = false) = turned(mark, SystemClock.uptimeMillis(), toPause)
+
+/**
+ * The keyboard over this page goes, just now, since a key was tapped that says so. Android does not
+ * say how much of the page it had. On an upright screen that is no more than half, and on one on its
+ * side no more than two thirds.
+ */
+fun SecondTap.uncovered(page: View) {
+    val place = IntArray(2).also(page::getLocationOnScreen)
+    val above = if (page.height > page.width) page.height / 2 else page.height / 3
+    uncovered(from = (place[1] + above).toFloat(), at = SystemClock.uptimeMillis())
+}
 
 /** Opens another of the app's screens, as what was tapped asks for. A second tap on that does nothing on the screen that comes. */
 fun Activity.goTo(screen: Intent) {

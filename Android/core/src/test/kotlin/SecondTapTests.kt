@@ -165,6 +165,129 @@ class SecondTapTests {
     }
 
     @Test
+    fun playTappedTwiceDoesNotPauseWhatItHasStarted() {
+        tap()
+        taps.turns(SecondTap.Mark.Player)
+        assertFalse(second(after = 100), "It is still Play, and asks for the same once more.")
+        taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
+        assertTrue(second(after = 450))
+        assertTrue(second(after = 699))
+        assertFalse(second(after = 700))
+        assertFalse(second(after = 450, x = 420f), "The mark for the next track.")
+    }
+
+    @Test
+    fun aMarkThatTakesItsTimeIsThereForHalfASecondFirst() {
+        tap()
+        taps.turns(SecondTap.Mark.Player)
+        // Music can need seconds for a song that comes from the web, and somebody taps again since nothing seemed to happen.
+        taps.turned(SecondTap.Mark.Player, 13_000, toPause = true)
+        assertTrue(second(after = 3_100))
+        assertTrue(second(after = 3_499))
+        assertFalse(second(after = 3_500))
+    }
+
+    @Test
+    fun whoeverTapsPauseAgainAndAgainIsNotHeldBack() {
+        tap()
+        taps.turns(SecondTap.Mark.Player)
+        taps.turned(SecondTap.Mark.Player, 10_300, toPause = true)
+        // The music is louder than was thought. The first of them is held back, and none after that.
+        assertTrue(second(after = 650))
+        taps.kept(10_700)
+        assertFalse(second(after = 850))
+        // It is paused by that one. The rest of them have it stay so for as long as they come.
+        tap(at = 10_900)
+        taps.turns(SecondTap.Mark.Player)
+        taps.turned(SecondTap.Mark.Player, 11_050)
+        for (after in listOf(1_100L, 1_350L, 1_600L, 1_850L)) {
+            assertTrue(second(after), "The one after $after ms")
+            taps.kept(10_000 + after + 40)
+        }
+        assertFalse(second(after = 2_200))
+    }
+
+    @Test
+    fun aSecondTapThatBeganBeforeTheMarkTurnedIsOneToo() {
+        tap()
+        taps.turns(SecondTap.Mark.Player)
+        // Another finger comes down, the mark turns, and the finger is lifted.
+        tap(at = 10_180)
+        taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
+        assertTrue(second(after = 260))
+    }
+
+    @Test
+    fun aMarkThatTurnsKeepsNothingFromWhatWasTappedAfterIt() {
+        tap()
+        taps.turns(SecondTap.Mark.Player)
+        // The next track was asked for as well, and is asked for once more.
+        taps.tapped(500f, 1_100f, 10_150)
+        taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
+        assertFalse(second(after = 300, x = 500f))
+        // It has turned by somebody else's doing long after, and nothing was tapped for it.
+        taps.turned(SecondTap.Mark.Player, 60_000)
+        assertFalse(second(after = 50_100, x = 500f))
+    }
+
+    @Test
+    fun oneMarkIsNotTakenForAnother() {
+        tap()
+        taps.turns(SecondTap.Mark.Star)
+        // The track ends meanwhile, and Music stops.
+        taps.turned(SecondTap.Mark.Player, 10_100)
+        assertFalse(second(after = 200))
+        taps.turned(SecondTap.Mark.Star, 10_400)
+        assertTrue(second(after = 899))
+        assertFalse(second(after = 900))
+    }
+
+    @Test
+    fun aSecondTapOnTheKeyboardsSearchIsNotForWhatLiesBeneath() {
+        tap(at = 9_000)
+        taps.uncovered(from = 1_000f, at = 10_000)
+        assertTrue(second(after = 50))
+        assertTrue(second(after = 699, x = 700f, y = 1_800f), "Any key can be the one that says so.")
+        assertFalse(second(after = 300, y = 999f), "The first songs that were found were in sight over the keyboard.")
+        assertFalse(second(after = 700))
+        // A song over it is tapped. That is what counts from here on.
+        taps.tapped(300f, 600f, 10_300)
+        assertFalse(second(after = 400))
+    }
+
+    @Test
+    fun aSecondTapBesideAndroidsPanelIsNotForWhatLiesBeneath() {
+        tap(at = 4_000)
+        taps.covered(5_000)
+        // Tapped beside, it has closed after a quarter of a second.
+        taps.came(10_250)
+        assertTrue(second(after = 450))
+        assertFalse(second(after = 550), "Whoever has swiped it away knows what was beneath.")
+        taps.covered(20_000)
+        taps.came(30_000)
+        assertTrue(taps.isSecond(300f, 1_100f, 30_299))
+        taps.kept(30_290)
+        assertTrue(taps.isSecond(300f, 1_100f, 30_589), "The third of three.")
+        assertFalse(taps.isSecond(300f, 1_100f, 30_590))
+    }
+
+    @Test
+    fun whatIsTappedAwayInTheAppIsNoPanelOfAndroids() {
+        // A question lay over the page, and Cancel was tapped in it.
+        taps.covered(9_000)
+        tap()
+        taps.did(10_010)
+        taps.came(10_050)
+        assertTrue(second(after = 699))
+        assertFalse(second(after = 300, y = 600f), "A tap somewhere else is meant.")
+        // In half of the screen the app is beside another, and a tap in it is what gives it the keys.
+        taps.covered(15_000)
+        tap(at = 20_000)
+        taps.came(20_010)
+        assertFalse(second(after = 10_100))
+    }
+
+    @Test
     fun whatIsKeptFromAPageIsAsWideAsAFinger() {
         assertEquals(48, SecondTap.NEAR)
         assertTrue(SecondTap.SEEN < SecondTap.SETTLES)

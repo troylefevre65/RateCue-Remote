@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -95,9 +94,8 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     /** What lay over the screen has gone, such as a question or the device's own panel. Somebody is there. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) return
-        controller.presentation.touched()
-        controller.secondTap.came(SystemClock.uptimeMillis())
+        controller.secondTap.focused(hasFocus)
+        if (hasFocus) controller.presentation.touched()
     }
 
     // MARK: What says that somebody is there

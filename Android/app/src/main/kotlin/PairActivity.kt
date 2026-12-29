@@ -127,7 +127,7 @@ class PairActivity : Activity(), Controller.Watcher {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) controller.secondTap.came(SystemClock.uptimeMillis())
+        controller.secondTap.focused(hasFocus)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
