@@ -4,7 +4,8 @@ import Foundation
 
 /// What `Protocol` has for the tests of every side, so that the sides cannot drift apart unnoticed:
 /// in `fixtures` the example messages, which the helper's tests and those of the app for Android read
-/// too, and in `rules` the examples of the rules this package shares with that app.
+/// too, in `rules` the examples of the rules this package shares with that app, and in `replay` what a
+/// remote is told while RateCue runs against made-up devices.
 public enum Fixtures {
     public static let folder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -18,10 +19,20 @@ public enum Fixtures {
     /// The examples of one rule.
     public static func rule(_ name: String) throws -> JSONObject { try whole("rules/\(name).json") }
 
+    /// The objects of a file that has one on each line.
+    public static func lines(_ path: String) throws -> [JSONObject] {
+        try text(path).split(separator: "\n").map { line in
+            guard let one = JSON(parsing: String(line))?.asObject else { throw NotThere(name: "\(path): \(line.prefix(80))") }
+            return one
+        }
+    }
+
     private static func whole(_ path: String) throws -> JSONObject {
-        guard let all = JSON(parsing: try String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8))?.asObject else { throw NotThere(name: path) }
+        guard let all = JSON(parsing: try text(path))?.asObject else { throw NotThere(name: path) }
         return all
     }
+
+    private static func text(_ path: String) throws -> String { try String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8) }
 
     public static func reply(_ name: String, in replies: [String: JSONObject]) throws -> Reply {
         guard let fields = replies[name], case let .reply(reply) = Incoming(reading: JSON.object(fields).written) else { throw NotThere(name: name) }
