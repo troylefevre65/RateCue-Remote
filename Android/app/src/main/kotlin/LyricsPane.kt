@@ -114,11 +114,14 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
         words.onHeld = { place.held(it, sheet?.isTimed == true) }
         words.onMoved = { place.moved(sheet?.isTimed == true) }
         words.onChosen = { at ->
-            // The words go to that row, and have another under the finger.
-            controller.secondTap.did()
-            controller.seek(at)
-            place.back()
-            follow()
+            // The track can have ended while the finger was down, and its words with it. The row was one of theirs.
+            if (sheet != null && !controller.secondTap.isOvertaken) {
+                // The words go to that row, and have another under the finger.
+                controller.secondTap.did()
+                controller.seek(at)
+                place.back()
+                follow()
+            }
         }
     }
 
