@@ -166,6 +166,38 @@ import Testing
         }])
     }
 
+    /// Each example is a run of things that happen, and then a finger that comes down.
+    @Test func whichTapIsTheSecondHalfOfTheOneBefore() throws {
+        try holds("second-tap", ["isSecond": { given in
+            func place(_ of: JSONObject) throws -> (x: Double, y: Double, at: Int) { (try #require(of.number("x")), try #require(of.number("y")), try whole(of, "at")) }
+            let taps = SecondTap()
+            var last = 0
+            for step in try #require(given.list("steps")).compactMap(\.asObject) {
+                let what = try #require(step.count == 1 ? step.keys.first : nil)
+                switch what {
+                case "tapped":
+                    let tap = try place(try #require(step.part(what)))
+                    taps.tapped(x: tap.x, y: tap.y, at: tap.at)
+                    last = tap.at
+                case "opens": taps.opens()
+                case "arrives": taps.arrives(at: try whole(step, what))
+                case "covered": taps.covered(at: try whole(step, what))
+                case "uncovered":
+                    let keyboard = try #require(step.part(what))
+                    taps.uncovered(from: try #require(keyboard.number("from")), at: try whole(keyboard, "at"))
+                case "came": taps.came(at: try whole(step, what))
+                case "did": taps.did(at: try whole(step, what))
+                case "turns": _ = taps.turns(.player, at: last)
+                case "turned", "turnedToPause": taps.turned(.player, toPause: what == "turnedToPause", at: try whole(step, what))
+                case "kept": taps.kept(at: try whole(step, what))
+                default: throw Fixtures.NotThere(name: what)
+                }
+            }
+            let finger = try place(given)
+            return .flag(taps.isSecond(x: finger.x, y: finger.y, at: finger.at))
+        }])
+    }
+
     @Test func whatTheAppSaysOfTheMacAndOfWhatPlays() throws {
         try holds("says", saysOfTheMac.merging(saysOfUpNext) { $1 }.merging(saysOfRefusals) { $1 }.merging(saysOfLists) { $1 })
     }

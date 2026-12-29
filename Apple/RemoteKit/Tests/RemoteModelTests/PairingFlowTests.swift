@@ -340,6 +340,21 @@ import Testing
         #expect(controller.pairing == pairing())
     }
 
+    /// The answers are under the button that asked for the pairing, and nobody has read the two numbers yet.
+    @Test func aSecondTapDoesNotSayThatTheTwoNumbersAreTheSame() {
+        let clock = device.clock, taps = controller.secondTap
+        taps.tapped(x: 100, y: 400, at: clock.tick())
+        type("123456", to: found)
+        taps.lifted(x: 100, y: 400, at: clock.tick())
+        clock.pass(600)
+        accept()
+        #expect(flow.stage == .comparing(HandDevice.certificate.checkNumber))
+        clock.pass(499)
+        #expect(taps.isSecond(x: 100, y: 400, at: clock.tick()))
+        clock.pass(1)
+        #expect(!taps.isSecond(x: 100, y: 400, at: clock.tick()))
+    }
+
     @Test func numbersThatDifferKeepNothing() {
         type("123456", to: found)
         accept()
