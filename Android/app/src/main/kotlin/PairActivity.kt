@@ -236,8 +236,10 @@ class PairActivity : Activity(), Controller.Watcher {
                 confirmTitle.setText(R.string.pair_confirm_link_title)
                 // Only one helper is kept, so whoever has a pairing that works is told that this one would take its place.
                 val before = controller.pairing?.takeIf { link.replaces(it.certificate) }
-                val replaces = before?.let { "\n\n" + getString(R.string.pair_confirm_replaces, it.helper.ifBlank { getString(R.string.pair_another) }) }
-                confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port) + replaces.orEmpty()
+                confirmText.text = listOfNotNull(
+                    getString(R.string.pair_confirm_link, link.host, link.port),
+                    before?.let { getString(R.string.pair_confirm_replaces, it.helper.ifBlank { getString(R.string.pair_another) }) },
+                ).joinToString("\n\n")
                 confirmNumber.visibility = View.GONE
                 confirmYes.setText(R.string.pair_go)
                 confirmNo.setText(R.string.cancel)
