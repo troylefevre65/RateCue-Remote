@@ -1117,7 +1117,10 @@ Not seen: a real maker's VPN, one that blocks what goes around it, and a device 
 - **The phone with Android 7.0,** upright, in the upper half, 360 × 313 dp: the marks for back and next were cut off at the outer edges in App 0.4.1. Such a window is wider than high, and had the transport of a phone on its side. Up Next, the library, a search with the keyboard up, and Settings could be used.
 - **With `3523ce3`** back and next are whole there, and so are the star and Add to a playlist, which take their place, and what plays alone in Presentation Mode. On a phone upright and on one on its side the marks have the places they had.
 
-Not seen: a phone on its side with two apps on it, and a device that is not emulated.
+- **The phone with Android 17, upright,** from 22:13 to 22:15, with the file of App 0.4.2 that was built at `581f708`: Now Playing was whole in the upper half and in the lower, with its picture 69 and 90 dp wide. In the upper one a tap on the picture brought the star and Add to a playlist. A search showed two results at a time and followed the typing. Over the lower half Android moved the window up, above its keyboard.
+- **A phone on its side with an app in each half,** from 22:04 to 22:16, with the same file, on the phones with Android 7.0 and 17. Such a half is about as wide as it is high: 291 × 336 dp on the first, and 411 dp each way on the second. What steers Music was whole on both. **The album picture is not drawn there,** since it has no room, and so the star and Add to a playlist, which a tap on it brings, wait until the app has the whole screen. The library shows one line at a time on the phone with Android 17, and less than one on the other. Both can be used, and room for more [waits until after the beta](../BETA.md#what-waits-until-after-the-beta).
+
+Not seen: a device that is not emulated.
 
 **In a free window,** from 21:49 to 21:55 that day, on the emulated tablet of 8.7 inches with Android 16, against the stand-in:
 
