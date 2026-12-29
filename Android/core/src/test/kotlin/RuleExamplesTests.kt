@@ -395,6 +395,26 @@ class RuleExamplesTests {
         },
     )
 
+    /** Each example is a run of things that happen, and then a finger that comes down. */
+    @Test
+    fun whichTapIsTheSecondHalfOfTheOneBefore() = holds(
+        "second-tap", emptyMap(),
+        "isSecond" to { given ->
+            val taps = SecondTap(near = SecondTap.NEAR.toFloat())
+            for (step in given.list("steps")!!.map { it as JsonObject }) {
+                when (val what = step.keys.single()) {
+                    "tapped" -> step.part(what)!!.let { taps.tapped(it.number("x")!!.toFloat(), it.number("y")!!.toFloat(), it.whole("at")!!.toLong()) }
+                    "opens" -> taps.opens()
+                    "came" -> taps.came(step.whole(what)!!.toLong())
+                    "did" -> taps.did(step.whole(what)!!.toLong())
+                    "kept" -> taps.kept(step.whole(what)!!.toLong())
+                    else -> error("No step is called $what.")
+                }
+            }
+            JsonPrimitive(taps.isSecond(given.number("x")!!.toFloat(), given.number("y")!!.toFloat(), given.whole("at")!!.toLong()))
+        },
+    )
+
     @Test
     fun whichLineIsTheOneThatPlays() = holds(
         "playing-line", emptyMap(),
