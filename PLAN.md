@@ -187,7 +187,7 @@ Not a milestone of its own: what M2 left untried, taken up on Dec 21, 2026 on th
 - **A listener that fails under a running helper ends the helper,** so that what started it starts it again.
 - **A client that sends more than 40 requests in two seconds is dropped.**
 - **The first thing a client is told is no more than two seconds old.** With no client connected the helper does not look at Music, so its last look could be hours old.
-- **The helper keeps its own log, and keeps it under two megabytes.**
+- **The helper keeps its own log, and keeps it under two megabytes.** After helper 0.3.19 it has no name of the listener's in it, since a report that everybody can read asks for it: a remote stands there by its id, the Mac's name is left out, and the home folder is `~`.
 - **The pairing's two minutes and a connection's silence are counted on a clock that runs while the Mac sleeps.**
 
 **Seen working:**
