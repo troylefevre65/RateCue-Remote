@@ -125,6 +125,11 @@ public final class Controller: ObservableObject, SessionListener {
     /// A page that lies over the others is on its way, and then it is there.
     public func pageComes() { secondTap.opens() }
     public func pageCame() { secondTap.came(at: clock.tick()) }
+    /// A question that lay over the page goes, since what it asks about is over. That is by itself, unless it has just been answered.
+    public func questionGoes() {
+        let now = clock.tick()
+        if !secondTap.isDoing(at: now) { secondTap.uncovered(at: now) }
+    }
     private lazy var states = StateWatch(clock: clock) { [weak self] in self?.show($0) }
     /// True while the state the helper last sent has Music open, allowed to it, and answering.
     private var musicAnswers = false
@@ -145,8 +150,6 @@ public final class Controller: ObservableObject, SessionListener {
     var takesLines = true
     /// What such a search brought and the list has not taken yet.
     var late: Finding?
-    /// How often lines came by themselves. A tap just after they did was meant for what stood there before.
-    public internal(set) var linesCame = 0
     lazy var homes = HomeWatch(clock: clock) { [weak self] asking in self?.askForHome(asking) }
     lazy var plays = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
     /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take
@@ -442,12 +445,15 @@ public final class Controller: ObservableObject, SessionListener {
         ask(.transport(action))
     }
 
-    /// What a tap has turned into its opposite is so by this state, and shows it from here on.
+    /// What a tap has turned into its opposite is so by this state, and shows it from here on. So is what somebody else has turned, and the
+    /// star is another track's once that has begun. With no state there is no mark to be tapped, and whoever waits for the first one may be at it
+    /// as soon as it is there.
     private func turned(from before: RemoteState?, to state: RemoteState?) {
-        let now = clock.tick(), plays = state?.music.player == .playing
-        if plays != (before?.music.player == .playing) { secondTap.turned(.player, toPause: plays, at: now) }
-        if state?.track?.favorite != before?.track?.favorite { secondTap.turned(.star, at: now) }
-        if state?.music.shuffle != before?.music.shuffle { secondTap.turned(.shuffle, at: now) }
+        guard let before, let state else { return }
+        let now = clock.tick(), plays = state.music.player == .playing
+        if plays != (before.music.player == .playing) { secondTap.turned(.player, toPause: plays, at: now) }
+        if state.track?.artwork != before.track?.artwork || state.track?.favorite != before.track?.favorite { secondTap.turned(.star, at: now) }
+        if state.music.shuffle != before.music.shuffle { secondTap.turned(.shuffle, at: now) }
     }
 
     /// Sets Music's own volume to 100%, the one volume the app sets.

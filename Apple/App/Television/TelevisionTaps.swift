@@ -6,7 +6,12 @@ import SwiftUI
 extension UIWindow {
     /// Has the second of two clicks do nothing where the first has given the focus to something else. Which that is, is for `SecondTap` to
     /// say.
-    func heeds(_ second: SecondTap) { addGestureRecognizer(Clicks(second)) }
+    func heeds(_ controller: Controller) { addGestureRecognizer(Clicks(controller.secondTap)) }
+}
+
+extension SecondTap {
+    /// What has the focus is something else now, and nobody has clicked for it.
+    func changedInFocus() { changed(across: 0...0, down: 0...0, at: MainClock().tick()) }
 }
 
 /// Sees every click of the remote, and has the second half of one for itself. That is a gesture of its own from the moment the button goes

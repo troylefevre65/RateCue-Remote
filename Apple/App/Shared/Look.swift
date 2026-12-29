@@ -145,6 +145,7 @@ struct Reason: View {
                 .wideOfTheFinger()
             }
             .buttonStyle(.plain)
+            .isFor("again", .line)
             .accessibilityLabel(words)
             .accessibilityHint("Asks again.")
         } else {

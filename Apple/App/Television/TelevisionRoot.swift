@@ -132,8 +132,13 @@ struct TelevisionPlaying: View {
         // The button for the passcode goes once it is clicked. The focus would go to the nearest mark, which is the way back to
         // the track's start, and a second click would take it.
         .onChange(of: controller.passcodeUnderWay) { if $0, listed { focus = .upNext } }
-        // So does the button that opens Music, once Music is open.
-        .onChange(of: controller.canOpenMusic) { if !$0, focus == .open { focus = .play } }
+        // So does the button that opens Music, once Music is open. Whoever clicks it again, since nothing seems to happen, is not to have Music
+        // play.
+        .onChange(of: controller.canOpenMusic) {
+            guard !$0, focus == .open else { return }
+            focus = .play
+            controller.secondTap.changedInFocus()
+        }
     }
 
     private var content: some View {

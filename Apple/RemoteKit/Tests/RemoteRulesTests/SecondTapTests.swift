@@ -183,7 +183,6 @@ import Testing
         // It has turned by somebody else's doing long after, and nothing was tapped for it.
         taps.turned(.player, at: 60_000)
         #expect(!taps.isSecond(x: 220, y: 400, at: 60_100))
-        #expect(taps.turns(.player, at: 60_100))
     }
 
     @Test func aMarkTurnsOnceForATap() {
@@ -353,5 +352,68 @@ import Testing
         taps.came(at: 10_200)
         taps.forget()
         #expect(!second(after: 300))
+    }
+
+    // MARK: What changes with no tap
+
+    /// The words about a choice have gone from this place at 10,000 ms, and the mark that pauses the music is there.
+    private func wordsGo() { taps.changed(across: 60...340, down: 370...430, at: 10_000) }
+
+    @Test func aTapThatWasHeldWhereSomethingHasChangedHoldsTheOneRightAfterIt() {
+        taps.tapped(x: 300, y: 100, at: 9_000)
+        wordsGo()
+        #expect(second(after: 400))
+        taps.kept(at: 10_400)
+        #expect(second(after: 699))
+        #expect(!second(after: 700))
+    }
+
+    @Test func aTapThatCameJustBeforeAChangeHoldsNothingMore() {
+        comesDown()
+        lifted(at: 10_090)
+        taps.changed(across: 60...340, down: 370...430, at: 10_200)
+        #expect(second(after: 699))
+        #expect(!second(after: 700))
+    }
+
+    @Test func whoeverHasMovedTheListHasSeenWhatIsThere() {
+        wordsGo()
+        taps.forget()
+        #expect(!second(after: 100))
+    }
+
+    @Test func aMarkThatAKeyHasTurnedHoldsNothingBack() {
+        #expect(taps.turns(.player, at: 10_000))
+        taps.turned(.player, toPause: true, at: 10_200)
+        #expect(taps.turns(.player, at: 10_300))
+        // One that somebody else has turned is held once.
+        taps.turned(.player, toPause: false, at: 11_000)
+        taps.turned(.player, toPause: true, at: 12_000)
+        #expect(!taps.turns(.player, at: 12_100))
+        #expect(taps.turns(.player, at: 12_200))
+    }
+
+    @Test func aMarkThatHasTurnedByItselfHoldsNoOther() {
+        taps.turned(.player, at: 10_000)
+        comesDown()
+        #expect(taps.turns(.star, at: 10_010))
+        #expect(!taps.turns(.player, at: 10_020))
+    }
+
+    /// What a tap does is on the screen at once, or comes with its page. All else that changes does so by itself.
+    @Test func whatChangesRightAfterATapHasComeOfIt() {
+        #expect(!taps.isDoing(at: 10_000))
+        comesDown()
+        #expect(taps.isDoing(at: 10_149))
+        #expect(!taps.isDoing(at: 10_150))
+        lifted(at: 10_090)
+        #expect(taps.isDoing(at: 10_239))
+        #expect(!taps.isDoing(at: 10_240))
+        comesDown()
+        taps.opens()
+        #expect(taps.isDoing(at: 11_999))
+        #expect(!taps.isDoing(at: 12_000))
+        taps.came(at: 10_800)
+        #expect(!taps.isDoing(at: 10_801))
     }
 }
