@@ -6,7 +6,9 @@ import SwiftUI
 /// The words of the track that plays, to read along with across the room. What plays is at the left, smaller, and the words go by beside it.
 ///
 /// Up and down go through the lines, and a click has Music go on from the one that was gone to. Left alone, the page goes on with the music.
-/// A click that has no line to go to leads back to Now Playing, as the Menu button does.
+///
+/// The transport is under what plays, as on both kinds of tablet: the owner asked for it on Dec 28, 2026. Left leads to it, and so does a
+/// click that has no line to go to. Up and down lead from there to the lines again, and the Menu button leads back to Now Playing.
 struct TelevisionLyrics: View {
     let back: () -> Void
     @EnvironmentObject private var controller: Controller
@@ -14,7 +16,12 @@ struct TelevisionLyrics: View {
     @StateObject private var going = Going()
     /// True while the listener is asked whether the Mac may tell LRCLIB what plays.
     @State private var isAsked = false
+    /// The words have had the focus. The transport can have it from then on alone, since the page would begin there otherwise.
+    @State private var isOpen = false
+    @State private var pad = PadHold()
     @State private var id = UUID()
+    /// Where in the transport the focus is. Nil while the words have it.
+    @FocusState private var focus: OnTelevision?
     @AccessibilityFocusState private var voice: OnDevice?
 
     private var sheet: LyricsSheet? { controller.lyrics.sheet }
@@ -26,8 +33,11 @@ struct TelevisionLyrics: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 90) {
-            beside.frame(width: 520)
-            Group {
+            // The focus comes from the right, and would go to the mark that is the last of the row.
+            beside.frame(width: 520).overlay(alignment: .trailing) { WayToPlay(focus: $focus).frame(width: 2).disabled(!isOpen) }
+            // It is there whether there are words or not. Of a group each half would have a pad of its own, and the focus would be given anew
+            // with every track.
+            ZStack {
                 if let sheet {
                     // It is looked at ten times a second, and the rows are drawn anew when it is another one.
                     TimelineView(.animation(minimumInterval: 0.1, paused: !controller.isPlaying)) { _ in
@@ -40,10 +50,11 @@ struct TelevisionLyrics: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) { credit }
+            // It lies over them: what is wholly behind something else is given no focus.
+            .overlay(RemotePad(hold: pad, moved: moved, clicked: clicked, aside: toTransport, onFocus: focused, said: { spoken }))
         }
         .modifier(Drifts(far: CGSize(width: 24, height: 16)))
         .overlay(alignment: .bottom) { Becoming() }
-        .background(RemotePad(moved: moved, clicked: clicked, said: { spoken }))
         .background(Ground())
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         // The helper says where it would have to ask a service on the web, and the listener is asked then, once on this Apple TV. The
@@ -79,10 +90,10 @@ struct TelevisionLyrics: View {
         .onChange(of: track?.artwork) { _ in going.place.back() }
     }
 
-    /// What plays. The picture gives way where there is more to say under it.
+    /// What plays, and the transport. The picture gives way where there is more to say under it, and stays at the edge where the words begin.
     private var beside: some View {
         VStack(alignment: .leading, spacing: 26) {
-            TrackPicture().frame(minHeight: 200, maxHeight: 520)
+            TrackPicture().aspectRatio(1, contentMode: .fit).frame(minHeight: 200, maxHeight: 520)
             VStack(alignment: .leading, spacing: 26) {
                 if let track {
                     VStack(alignment: .leading, spacing: 8) {
@@ -92,6 +103,8 @@ struct TelevisionLyrics: View {
                 }
                 FormatPill(opened: .constant(true), voice: $voice, size: 28)
                 PositionLine.television.opacity(track == nil ? 0 : 1)
+                TelevisionTransport(apart: 15, focus: $focus).disabled(!isOpen)
+                    .background(WayToWords(hold: pad, isOpen: sheet != nil).padding(.vertical, -16))
                 NoticeList(alone: true, side: .leading, font: .system(size: 24), questions: .constant(Questions()), voice: $voice)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -112,10 +125,6 @@ struct TelevisionLyrics: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ComesLate(late: controller.lyrics == .asking))
                 .id(words)
-        } else {
-            // Something has to be there. With nothing in it this half has no width, what plays moves to the middle, and the page
-            // under this one shows at both sides: seen in a simulator on Dec 28, 2026, behind the question.
-            Color.clear
         }
     }
 
@@ -133,9 +142,19 @@ struct TelevisionLyrics: View {
     private func clicked() {
         // Should the question not have come up, a click brings it.
         guard controller.lyrics != .leave else { return isAsked = true }
-        guard let at = sheet?.row(going.chosen)?.at else { return back() }
+        guard let at = sheet?.row(going.chosen)?.at else { return toTransport() }
         controller.seek(to: at)
         going.place.back()
+    }
+
+    private func toTransport() { if controller.canAct { focus = .play } }
+
+    /// The focus has come to the words, or gone from them. From the transport it comes to the line that is sung, so that it is seen where the
+    /// remote is now. A line that was gone to is let go with it, since a click is for something else then. Words without times stay where
+    /// they were put, for whoever stops the music to read on.
+    private func focused(_ on: Bool) {
+        if on, isOpen, let sheet { going.place.moved(by: 0, from: sung, in: sheet) }
+        if on { isOpen = true } else if sheet?.isTimed == true { going.place.back() }
     }
 
     /// The line that is sung, with any that is begun with it, or the one that was gone to. For VoiceOver.
@@ -209,33 +228,86 @@ private struct LyricLines: View {
     }
 }
 
-/// Takes the remote for a page that has nothing to choose with the focus: up and down, also of a finger that is drawn over it, and the
-/// click. All else goes on to whom it is for, so that the Menu button leads back.
+/// The view that takes the remote for the words, and what leads the focus to it. Either can come first.
+private final class PadHold {
+    weak var pad: UIView? { didSet { if pad !== oldValue { tell() } } }
+    fileprivate var ways: [UIFocusGuide] = [] { didSet { tell() } }
+
+    private func tell() { for way in ways { way.preferredFocusEnvironments = pad.map { [$0] } ?? [] } }
+}
+
+/// Leads the focus from the transport to the words, up as well as down: there is nothing else above it or below it, and with these two the
+/// lines are gone through wherever the focus is. It stands behind the transport, and out over it above and below.
+private struct WayToWords: UIViewRepresentable {
+    let hold: PadHold
+    /// False where there are no words to go through.
+    let isOpen: Bool
+
+    func makeUIView(context _: Context) -> UIView {
+        let view = UIView()
+        let ways = [UIFocusGuide(), UIFocusGuide()]
+        for way in ways {
+            view.addLayoutGuide(way)
+            NSLayoutConstraint.activate([
+                way.heightAnchor.constraint(equalToConstant: 8), way.leadingAnchor.constraint(equalTo: view.leadingAnchor), way.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ])
+        }
+        ways[0].topAnchor.constraint(equalTo: view.topAnchor).isActive = true
+        ways[1].bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+        hold.ways = ways
+        return view
+    }
+
+    func updateUIView(_: UIView, context _: Context) { for way in hold.ways { way.isEnabled = isOpen } }
+}
+
+/// Takes the remote for the words, where there is nothing to choose with the focus: up and down, also of a finger that is drawn over it, and
+/// the click. All else goes on to whom it is for: left has the system move the focus, and the Menu button leads back.
 ///
 /// The lines are no buttons. The focus would go from one to the next with the music, and the system is free to sound at each of its steps.
 private struct RemotePad: UIViewRepresentable {
+    let hold: PadHold
     let moved: (_ rows: Int) -> Void
     let clicked: () -> Void
+    /// A finger was drawn to the left.
+    let aside: () -> Void
+    /// The focus has come to the words, or gone from them.
+    let onFocus: (Bool) -> Void
     /// What VoiceOver has to say of it, at the moment it asks.
     let said: () -> String
 
     func makeUIView(context _: Context) -> Pad { Pad() }
-    func updateUIView(_ pad: Pad, context _: Context) { (pad.moved, pad.clicked, pad.said) = (moved, clicked, said) }
+    func updateUIView(_ pad: Pad, context _: Context) {
+        (pad.moved, pad.clicked, pad.aside, pad.onFocus, pad.said) = (moved, clicked, aside, onFocus, said)
+        hold.pad = pad
+    }
 
-    static func dismantleUIView(_ pad: Pad, coordinator _: ()) { pad.letGo() }
+    /// What it tells has hold of the page, and the page of it.
+    static func dismantleUIView(_ pad: Pad, coordinator _: ()) {
+        pad.letGo()
+        (pad.moved, pad.clicked, pad.aside, pad.onFocus, pad.said) = ({ _ in }, {}, {}, { _ in }, { "" })
+    }
 
     final class Pad: UIView {
         var moved: (Int) -> Void = { _ in }
         var clicked: () -> Void = {}
+        var aside: () -> Void = {}
+        var onFocus: (Bool) -> Void = { _ in }
         var said: () -> String = { "" }
         private var again: Timer?
         /// The click has come down here. It counts once it is let go, as a button's does: what is under the page would have the rest of it.
         private var isClicked = false
         /// How far the finger is into the next row, in points.
         private var drawn = 0.0
+        /// What the finger that is down does, by the way it began. Once it has left the words it does no more.
+        private var draw = Draw.rows
+        private var hadFocus = false
 
-        /// How far a finger is drawn for one row.
+        private enum Draw { case rows, aside, spent }
+
+        /// How far a finger is drawn for one row, and to the left for the transport.
         private static let row = 170.0
+        private static let leaves = 300.0
 
         init() {
             super.init(frame: .zero)
@@ -250,6 +322,18 @@ private struct RemotePad: UIViewRepresentable {
         @available(*, unavailable) required init?(coder _: NSCoder) { nil }
 
         override var canBecomeFocused: Bool { true }
+
+        override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+            super.didUpdateFocus(in: context, with: coordinator)
+            guard isFocused != hadFocus else { return }
+            hadFocus = isFocused
+            if !isFocused { letGo() }
+            // Told in the next turn: the focus is still being given.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                onFocus(hadFocus)
+            }
+        }
 
         override var accessibilityValue: String? {
             get { said() }
@@ -304,8 +388,17 @@ private struct RemotePad: UIViewRepresentable {
         }
 
         @objc private func draws(_ pan: UIPanGestureRecognizer) {
-            if pan.state == .began { drawn = 0 }
+            if pan.state == .began {
+                let way = pan.velocity(in: self)
+                (drawn, draw) = (0, abs(way.x) > abs(way.y) ? .aside : .rows)
+            }
             guard pan.state == .changed else { return }
+            // The system may not move the focus by a finger that this follows.
+            if draw == .aside, pan.translation(in: self).x < -Self.leaves {
+                draw = .spent
+                aside()
+            }
+            guard draw == .rows else { return }
             // The words go with the finger, as a list does: drawn up, what comes later comes into sight.
             drawn -= pan.translation(in: self).y
             pan.setTranslation(.zero, in: self)
