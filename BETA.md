@@ -70,7 +70,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 **A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait.
 
 - It stops the music, keeps it from starting, or makes it louder without asking.
-- It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked.
+- It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked. An album whose link fails twice, where the remote says at once that another album plays and names it, is not meant: the owner accepted that on Dec 29, 2026, as [the specification](SPECIFICATION.md#4-playing-a-search-result) has it. Every other choice that fails stays a blocker.
 - It shows a format that is not so. "Unknown", said where it is so, is no fault.
 - It sets the DAC to a format it should not have, or writes to a device that was not chosen or is turned off.
 - It sends something from the Mac that the listener was not told of, or had not said yes to.
