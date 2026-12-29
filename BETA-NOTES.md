@@ -43,6 +43,8 @@ Go in this order, and sit at the Mac for the first two: macOS asks its questions
 3. **The app, on the phone or tablet.** [Its page](Android/INSTALL.md) goes through every tap. The app comes as a file and not from a store, so Android asks once for your leave.
 4. **Pair the two.** In RateCue's menu choose **RateCue Remote**, then **Pair a Remote…**. In the app tap **Pair with the helper**, and point the camera at the code on the Mac, or type **all twelve** of its digits. By the last six the app knows that it is your Mac that answers. Where you left RateCue out, [Terminal shows the code](INSTALL.md#5-pair-a-remote).
 
+**From here on, [using the app](Android/USING.md) is one short page:** how you find something and play it, what the colors and signs at the format mean, and where the star is.
+
 Two more things are set up once for each Mac, and both can wait:
 
 - **Up Next,** the list of what Music plays next. [Four digits typed in Music](Android/INSTALL.md#4-up-next-once-for-each-mac) do it. Click Music's OK with the mouse, since Music 1.7.3 quits when Return is pressed there. Until this is done, a playlist begun at a track further down stops after that track.
