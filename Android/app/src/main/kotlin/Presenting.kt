@@ -94,7 +94,7 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     /** What lay over the screen has gone, such as a question or the device's own panel. Somebody is there. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        controller.secondTap.focused(hasFocus)
+        controller.secondTap.focused(this, hasFocus)
         if (hasFocus) controller.presentation.touched()
     }
 

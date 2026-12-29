@@ -288,6 +288,50 @@ class SecondTapTests {
     }
 
     @Test
+    fun aPageOfTheAppsIsNoPanelOfAndroids() {
+        val list = 1
+        val album = 2
+        taps.came(5_000, list)
+        // As Android 6 told it: the list gives up the keys, the album asks for its songs, and has the keys a moment later.
+        tap()
+        taps.opens()
+        taps.covered(10_080, list)
+        taps.did(10_085)
+        taps.came(10_115, album)
+        assertTrue(second(after = 450))
+        assertTrue(second(after = 699))
+        assertFalse(second(after = 700))
+        assertFalse(second(after = 200, y = 600f), "A tap somewhere else is meant.")
+        // Back leads to the list, and nothing was tapped for it in the app.
+        taps.covered(20_000, album)
+        taps.came(20_050, list)
+        assertFalse(second(after = 10_100))
+        // Android 6 can tell the two the other way round.
+        taps.covered(22_000, list)
+        taps.came(22_050, album)
+        taps.came(24_000, list)
+        taps.covered(24_030, album)
+        assertFalse(second(after = 14_100))
+        // And its panel over the list is one still.
+        taps.covered(25_000, list)
+        taps.came(30_000, list)
+        assertTrue(taps.isSecond(300f, 1_100f, 30_299))
+        assertFalse(taps.isSecond(300f, 1_100f, 30_300))
+    }
+
+    @Test
+    fun whatIsDoneAtOnceDoesNotSayThatThePageIsThere() {
+        tap()
+        taps.opens()
+        // The page that comes has asked for its list, and is still to be drawn.
+        taps.did(10_010)
+        assertTrue(second(after = 1_000), "It is on its way.")
+        taps.came(11_100)
+        assertTrue(second(after = 1_599))
+        assertFalse(second(after = 1_600))
+    }
+
+    @Test
     fun whatIsKeptFromAPageIsAsWideAsAFinger() {
         assertEquals(48, SecondTap.NEAR)
         assertTrue(SecondTap.SEEN < SecondTap.SETTLES)

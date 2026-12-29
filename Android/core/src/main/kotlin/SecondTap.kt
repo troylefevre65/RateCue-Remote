@@ -51,8 +51,11 @@ class SecondTap(private val near: Float) {
     /** When the app began to come in front, until it is there. */
     private var arrived: Long? = null
 
-    /** When something of Android's came to lie over the app, or one of the app's own questions over its page, until it is gone. */
-    private var covered: Long? = null
+    /** Which page something of Android's came to lie over, or one of the app's own questions, and when, until it is gone. */
+    private var covered: Pair<Int, Long>? = null
+
+    /** The page that has the keys, as far as it is told. */
+    private var front = 0
 
     /** Until when a tap is a second half at any place from [unseenFrom] down, since what was tapped was not in the app. */
     private var unseen: Long? = null
@@ -85,11 +88,13 @@ class SecondTap(private val near: Float) {
     }
 
     /**
-     * Something lies over the app now, and has the keys: Android's panel with the notifications, or a
-     * question of the app's own. [came] tells when it is gone.
+     * This page of the app's has the keys no longer. Something lies over it: Android's panel with the
+     * notifications, or a question of the app's own. [came] tells when it is gone. Or another page of
+     * the app's has them, and then it is for that one that [came] is told.
      */
-    fun covered(at: Long) {
-        covered = at
+    fun covered(at: Long, page: Int = 0) {
+        // Android can say so after it has given them to the other.
+        if (page == front) covered = page to at
     }
 
     /**
@@ -99,26 +104,34 @@ class SecondTap(private val near: Float) {
     fun uncovered(from: Float, at: Long) = outside(at + SETTLES, from)
 
     /**
-     * A page is there and can be tapped. That says something only where the last tap opened one, where
+     * This page is there and can be tapped. That says something only where the last tap opened one, where
      * the app itself has just come, or where something lay over it that was not tapped away in the app.
      */
-    fun came(at: Long) {
+    fun came(at: Long, page: Int = 0) {
         val arrived = arrived
-        val covered = covered
+        // Where another page had the keys before, it was this one that came over that, and nothing of Android's.
+        val covered = covered?.takeIf { it.first == page }?.second
         this.arrived = null
         this.covered = null
+        if (page != 0) front = page
         when {
             arrived != null -> if (at - arrived <= COMES_WITHIN) unseen = maxOf(arrived + SETTLES, at + SEEN)
-            coming -> did(at)
+            coming -> {
+                coming = false
+                did(at)
+            }
             // Whoever swipes the panel away knows what is beneath, and can be at it soon. So this is no longer than two taps take.
             covered != null && (last?.at ?: 0L) < covered -> outside(at + AGAIN)
         }
     }
 
-    /** What was tapped has done what it is for: something else is at its place now, or a song was asked for. */
+    /**
+     * What was tapped has done what it is for: something else is at its place now, or a song was asked
+     * for. Where it has opened a page that is still on its way, this says nothing of when that is there.
+     */
     fun did(at: Long) {
         val last = last ?: return
-        coming = false
+        if (coming) return
         joins = true
         // What comes about so long after a tap has not come of it.
         if (at - last.at <= COMES_WITHIN) until = maxOf(last.at + SETTLES, at + SEEN)

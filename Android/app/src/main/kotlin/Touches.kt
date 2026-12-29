@@ -100,8 +100,12 @@ fun SecondTap.did() = did(SystemClock.uptimeMillis())
 /** The app comes in front, just now. */
 fun SecondTap.arrives() = arrives(SystemClock.uptimeMillis())
 
-/** One of the app's screens has the keys now, or has them no longer. */
-fun SecondTap.focused(has: Boolean) = SystemClock.uptimeMillis().let { if (has) came(it) else covered(it) }
+/** This screen of the app's has the keys now, or has them no longer. */
+fun SecondTap.focused(page: Activity, has: Boolean) {
+    val at = SystemClock.uptimeMillis()
+    val which = System.identityHashCode(page)
+    if (has) came(at, which) else covered(at, which)
+}
 
 /** The mark that was tapped has turned into its opposite, just now. */
 fun SecondTap.turned(mark: SecondTap.Mark, toPause: Boolean = false) = turned(mark, SystemClock.uptimeMillis(), toPause)
