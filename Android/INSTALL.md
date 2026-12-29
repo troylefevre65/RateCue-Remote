@@ -99,7 +99,8 @@ The first time, Android puts a note of its own over it, "Viewing full screen". T
 
 1. See that the phone is on the home network's Wi-Fi, and not on a guest network or on mobile data.
 2. See that the Mac is awake and that the helper runs there. RateCue's menu says so in its **RateCue Remote** row.
-3. **Turn the phone's Wi-Fi off and on again,** and if that does not help, start the phone again. Try this first when a browser on the phone opens nothing either.
+3. **See whether a VPN is on.** The phone shows a small key at the top of its screen then. A VPN can take what is meant for the Mac along with everything else, and from App 0.4.2 on the app says so. Many VPN apps have a setting that leaves the home network alone. In Proton VPN it is [**LAN connections**](https://protonvpn.com/support/lan-connections), and in Mullvad [**Local network sharing**](https://mullvad.net/en/help/using-mullvad-vpn-on-android). Turn it on, or turn the VPN off while you use the remote.
+4. **Turn the phone's Wi-Fi off and on again,** and if that does not help, start the phone again. Try this first when a browser on the phone opens nothing either.
 
 The last is for phones with an Android older than 14. With App 0.2.4 and the ones before it, such a phone can lose its whole network as the app finds the helper: it says that it has Wi-Fi, and nothing gets out of it. It happened to a phone with Android 7.0 on Dec 26, 2026. App 0.2.5, of the same day, finds the helper in another way there, so put that one or a later one on such a phone.
 
