@@ -47,15 +47,21 @@ import Testing
     @Test func theHomeFolderIsThereAsATilde() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-log-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let file = home.appendingPathComponent("Library/Application Support/RateCueRemote/handsets.json")
+        let said = { try String(contentsOf: folder.appendingPathComponent("helper.log"), encoding: .utf8) }
+        // The address of this one has other letters than its path.
+        let home = URL(fileURLWithPath: "/Users/robin müller", isDirectory: true)
+        let file = home.appendingPathComponent("Library/handsets.json")
         let error = CocoaError(.fileReadNoPermission, userInfo: [NSFilePathErrorKey: file.path, NSURLErrorKey: file])
-        #expect("\(error)".contains(home.path))
+        #expect("\(error)".contains("/Users/robin müller/Library"))
+        #expect("\(error)".contains("/Users/robin%20m"))
 
-        HelperLog(folder: folder).write("The list of remotes cannot be read: \(error).")
-        let text = try String(contentsOf: folder.appendingPathComponent("helper.log"), encoding: .utf8)
-        #expect(text.contains("~/Library/Application Support/RateCueRemote/handsets.json"))
-        #expect(!text.contains(home.path))
-        #expect(!text.contains("/\(home.lastPathComponent)/"))
+        HelperLog(folder: folder, home: home).write("The list of remotes cannot be read: \(error).")
+        #expect(try said().contains("NSFilePath=~/Library/handsets.json"))
+        #expect(try said().contains("NSURL=file://~/Library/handsets.json"))
+        #expect(try !said().contains("robin"))
+
+        // Without a word of where that is, it is the home folder of whoever runs the helper.
+        HelperLog(folder: folder).write("It is at \(FileManager.default.homeDirectoryForCurrentUser.path)/here.")
+        #expect(try said().contains("It is at ~/here."))
     }
 }

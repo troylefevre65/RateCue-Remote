@@ -19,8 +19,9 @@ public final class HelperLog {
     private let previous: URL
     private let largest: Int
     private let lock = NSLock()
-    /// The path of the home folder, which has the account's name in it. macOS puts the whole path of a file into an error.
-    private let home = FileManager.default.homeDirectoryForCurrentUser.path
+    /// The home folder, which has the account's name in it, as macOS writes it into an error about a file: as a path, and as
+    /// an address, where a space is %20.
+    private let home: [String]
     private let toTerminal = isatty(STDERR_FILENO) != 0
     private let stamp: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -28,10 +29,14 @@ public final class HelperLog {
         return formatter
     }()
 
-    public init(folder: URL = HelperLog.folder, largest: Int = HelperLog.largest) {
+    public init(
+        folder: URL = HelperLog.folder, largest: Int = HelperLog.largest, home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) {
         url = folder.appendingPathComponent("helper.log")
         previous = folder.appendingPathComponent("helper.previous.log")
         self.largest = largest
+        let address = home.absoluteString.replacingOccurrences(of: "file://", with: "")
+        self.home = [home.path, address.hasSuffix("/") ? String(address.dropLast()) : address].filter { $0.count > 1 }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
@@ -39,7 +44,7 @@ public final class HelperLog {
         lock.lock()
         defer { lock.unlock() }
         // One line to an entry, whatever was handed in, and the home folder as `~`.
-        let said = (home.count > 1 ? line.replacingOccurrences(of: home, with: "~") : line).replacingOccurrences(of: "\n", with: " ")
+        let said = home.reduce(line) { $0.replacingOccurrences(of: $1, with: "~") }.replacingOccurrences(of: "\n", with: " ")
         let text = "\(stamp.string(from: Date()))  \(said)\n"
         if toTerminal { FileHandle.standardError.write(Data(text.utf8)) }
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
