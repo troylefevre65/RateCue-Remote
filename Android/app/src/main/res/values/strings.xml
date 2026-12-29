@@ -145,7 +145,7 @@
     <string name="pair_still_looking">Still looking for helpers. The Mac has to have the RateCue Remote helper. %1$s</string>
     <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
     <!-- In its place while a VPN takes what is meant for the home network. WayOut has the same of a connection. -->
-    <string name="pair_vpn">This device has a VPN on. Allow the local network in its settings, or turn it off.</string>
+    <string name="pair_vpn">This device has a VPN on. Allow the local network in the VPN\'s settings, or turn it off.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>

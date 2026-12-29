@@ -52,6 +52,6 @@ class WayOut(private val timer: Timer) {
 
         const val NOT_ON_WIFI = "The helper cannot be reached: this device is not on Wi-Fi."
         const val NOTHING_GETS_OUT = "The helper cannot be reached: this device's Wi-Fi lets nothing out. Turn Wi-Fi off and on again."
-        const val A_VPN_IS_ON = "The helper cannot be reached: this device has a VPN on. Allow the local network in its settings, or turn it off."
+        const val A_VPN_IS_ON = "The helper cannot be reached: this device has a VPN on. Allow the local network in the VPN's settings, or turn it off."
     }
 }
