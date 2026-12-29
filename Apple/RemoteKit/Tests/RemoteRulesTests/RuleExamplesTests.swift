@@ -374,6 +374,16 @@ import Testing
         ])
     }
 
+    @Test func whatTheHelpersClockReads() throws {
+        try holds("helper-clock", ["reads": { given in
+            var clock = HelperClock()
+            for state in try #require(given.list("states")).compactMap(\.asObject) {
+                clock.saw(helperMillis: try whole(state, "made"), tick: try whole(state, "came"))
+            }
+            return whole(clock.millis(at: try whole(given, "tick")))
+        }])
+    }
+
     @Test func whatStaysOnShow() throws {
         try holds("state-watch", [
             "stays": {
