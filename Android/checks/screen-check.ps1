@@ -58,7 +58,7 @@ $checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", 
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
-$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0; heard = $false }
+$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0; heard = $false; apart = $null }
 
 # ---- what this run reads -------------------------------------------------------------------
 
@@ -232,8 +232,16 @@ function Send-Twice($box) {
     if (-not $box) { throw "Nothing to tap: the control was not on the screen." }
     Assert-Safe "any"
     Sh "(input tap $($box.X) $($box.Y) & sleep 0.45; input tap $($box.X) $($box.Y); wait)" | Out-Null
+    $state.apart = Get-Apart
     Set-Mine
     Start-Sleep -Milliseconds 2500
+}
+
+# How long after the first of two taps the second came, in milliseconds, by Android's own list of the last touches. Each of the two is a program
+# of its own, and a busy device starts one of them late. Nothing where Android does not say.
+function Get-Apart {
+    $ages = @(Sh "dumpsys input | grep -A14 RecentQueue" | ForEach-Object { if ($_ -match "MotionEvent.*\bage=([\d.]+)ms") { [double]$Matches[1] } })
+    if ($ages.Count -ge 4) { [int]($ages[-3] - $ages[-2]) }
 }
 
 # What Now Playing says of Music, to be compared and then let go: whether the button is Play or Pause, the track, and how far
@@ -243,6 +251,9 @@ function Read-Music {
     $xml = Get-Xml 2
     if (Find-Id $xml "play") { "{0}|{1}|{2}" -f (Find-Id $xml "play").'content-desc', (Get-Words $xml "title"), (Get-Words $xml "elapsed") }
 }
+
+# True where Music plays in both of these, or in neither.
+function Test-Same([string]$one, [string]$other) { $one -and $other -and $one.Split("|")[0] -eq $other.Split("|")[0] }
 
 function Save-Shot([string]$name) {
     if (-not $Shots) { return }
@@ -764,24 +775,39 @@ try {
                 }
             }
             $tried = @()
+            $slow = @()
             $amiss = @()
+            $apart = @()
             foreach ($way in $ways.Keys) {
-                Show-NowPlaying
-                $came = & $ways[$way] | Select-Object -Last 1
-                if (-not $came) { continue }
-                $tried += $way
-                $now = Read-Music
-                if ($came -eq "closed") { $amiss += "$way, which closed the page again" }
-                if ($came -eq "chose") { $amiss += "$way, which chose one that nobody had read" }
-                if ($now -eq $was) { continue }
-                $amiss += "$way, which $(if ($now) { 'moved the music or changed the track' } else { 'had Music play' })"
-                # The rest is tried with Music as it was before: a pause can be read.
-                if (-not $now) { $state.heard = $true; Send-Tap (Get-TopBox "play") "NowPlayingActivity" 1.5; $now = Read-Music }
-                $was = $now
+                # A second tap that comes 0.7 s after the first is one of its own. Where the device started it so late, the round says nothing, and is made again.
+                for ($round = 1; $round -le 3; $round++) {
+                    Show-NowPlaying
+                    $state.apart = $null
+                    $came = & $ways[$way] | Select-Object -Last 1
+                    if (-not $came) { break }
+                    $counts = $null -eq $state.apart -or $state.apart -lt 650
+                    $now = Read-Music
+                    if ($counts) {
+                        $tried += $way
+                        if ($null -ne $state.apart) { $apart += $state.apart }
+                        if ($came -eq "closed") { $amiss += "$way, which closed the page again" }
+                        if ($came -eq "chose") { $amiss += "$way, which chose one that nobody had read" }
+                        if ($now -ne $was) { $amiss += "$way, which $(if ($now -and (Test-Same $now $was)) { 'moved the music or changed the track' } else { 'had Music play' })" }
+                    }
+                    if ($now -ne $was) {
+                        # The rest is tried with Music as it was before: a pause can be read.
+                        if (-not (Test-Same $now $was)) { $state.heard = $true; Send-Tap (Get-TopBox "play") "NowPlayingActivity" 1.5; $now = Read-Music }
+                        $was = $now
+                    }
+                    if ($counts) { break }
+                    if ($round -eq 3) { $slow += $way }
+                }
             }
-            if ($amiss.Count -gt 0) { Add-Result "twice" "FAIL" "a second tap was taken after one on $($amiss -join ', and after one on ')" }
-            elseif ($tried.Count -eq 0) { Add-Result "twice" "SKIP" "there was nothing to tap twice" }
-            else { Add-Result "twice" "PASS" "the second of two taps did nothing after one on $($tried -join ', on ')" }
+            $far = if ($apart.Count -gt 0) { $ends = $apart | Measure-Object -Minimum -Maximum; ", $([int]$ends.Minimum) to $([int]$ends.Maximum) ms after the first," }
+            $left = if ($slow.Count -gt 0) { ". The device was too slow for two quick ones on $($slow -join ', on ')" }
+            if ($amiss.Count -gt 0) { Add-Result "twice" "FAIL" "a second tap$far was taken after one on $($amiss -join ', and after one on ')$left" }
+            elseif ($tried.Count -eq 0) { Add-Result "twice" "SKIP" "there was nothing to tap twice$left" }
+            else { Add-Result "twice" "PASS" "the second of two taps$far did nothing after one on $($tried -join ', on ')$left" }
         }
     }
 
