@@ -129,43 +129,44 @@ abstract class PaneActivity : PresentingActivity(), Moves {
 
     override fun toNowPlaying() {
         // Now Playing comes over the list or the album, which is still here when the listener comes back from it.
-        startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
+        goTo(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
         slide(toTheRight = true)
     }
 
     override fun toLibrary() {
-        startActivity(Intent(this, LibraryActivity::class.java))
+        goTo(Intent(this, LibraryActivity::class.java))
         slide(toTheRight = false)
     }
 
     override fun toAlbum() {
-        startActivity(Intent(this, AlbumActivity::class.java))
+        goTo(Intent(this, AlbumActivity::class.java))
         slide(toTheRight = true)
     }
 
     override fun toPart(depth: Int) {
-        startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
+        goTo(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
         slide(toTheRight = true)
     }
 
     override fun toSearch() {
         if (controller.part(0) != null) {
             // The album was opened from an artist's albums. The library screen is under that screen, and comes in front with the search.
-            startActivity(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            goTo(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             slide(toTheRight = false)
         } else {
-            finish()
+            uncover()
         }
     }
 
     override fun toLyrics() = openLyrics()
 
+    // Two taps on the arrow go back by two: another arrow is under the finger then.
     override fun back() = finish()
 }
 
-/** Opens the words of the track that plays, over what is there. A second tap opens them no second time. */
+/** Opens the words of the track that plays, over what is there. */
 internal fun Activity.openLyrics() {
-    startActivity(Intent(this, LyricsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    goTo(Intent(this, LyricsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
     slide(toTheRight = true)
 }
 
@@ -217,7 +218,7 @@ class NowPlayingActivity : PaneActivity() {
         if (over) slide(toTheRight = false)
     }
 
-    override fun toLibrary() = if (over) finish() else super.toLibrary()
+    override fun toLibrary() = if (over) uncover() else super.toLibrary()
 
     private fun stepsChanged() = steps.take(pane?.steps == true)
 
@@ -248,7 +249,7 @@ class LibraryActivity : PaneActivity() {
     }
 
     // The library was opened from Now Playing, which is under it.
-    override fun toNowPlaying() = finish()
+    override fun toNowPlaying() = uncover()
 }
 
 /** One of the library's lists on a phone. */
@@ -286,6 +287,9 @@ class LyricsActivity : PaneActivity() {
 
     // Whoever reads along touches nothing. What plays, shown alone, would take the words from them.
     override val mayBeCovered: Boolean get() = false
+
+    // Now Playing has the way to the library where the arrow is here, and Play or the position under what the question is answered with.
+    override fun back() = uncover()
 
     /** Now Playing is to its left. */
     override fun finish() {

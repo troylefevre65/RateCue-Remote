@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.ratecue.remote.core
+
+import kotlin.math.hypot
+
+/**
+ * Tells the second of two taps from a tap of its own, where the first has put something else under
+ * the finger.
+ *
+ * Whoever taps twice, by habit or since nothing seemed to happen, means what was there at first.
+ * By the second tap a page has come, with something else at that place. Where the library has the
+ * bar that leads to Now Playing, Now Playing has Play. Where Now Playing has the way to the lyrics,
+ * their page has the track's position. Where a list has an album, the album has its songs, and under
+ * "Play next" in the window that asks there is a song of the list. So a second tap paused the music,
+ * moved it or played another song, and nobody had asked for that.
+ *
+ * Only a tap at the same place is a second half, and only for a moment. One anywhere else is meant
+ * for what has come, however soon it is. And where a tap leaves everything in its place, as one on
+ * the mark for the next track does, two of them are two.
+ *
+ * `near` is how far from the first its second half can land, in the pixels the taps are told in.
+ * The times are in milliseconds, by the clock the taps are told with.
+ */
+class SecondTap(private val near: Float) {
+    private class Tap(val x: Float, val y: Float, val at: Long)
+
+    private var last: Tap? = null
+
+    /** Until when another at its place is its second half. Null while the last tap has put nothing else there. */
+    private var until: Long? = null
+
+    /** True while the page that the last tap opened is on its way. */
+    private var coming = false
+
+    /** A finger was lifted here. */
+    fun tapped(x: Float, y: Float, at: Long) {
+        last = Tap(x, y, at)
+        until = null
+        coming = false
+    }
+
+    /** What was tapped opens another page, which takes a moment to be there. [came] tells when it is. */
+    fun opens() {
+        val last = last ?: return
+        until = last.at + COMES_WITHIN
+        coming = true
+    }
+
+    /** A page is there and can be tapped. That says something only where the last tap opened one. */
+    fun came(at: Long) {
+        if (coming) did(at)
+    }
+
+    /** What was tapped has done what it is for: something else is at its place now, or a song was asked for. */
+    fun did(at: Long) {
+        val last = last ?: return
+        coming = false
+        // What comes about so long after a tap has not come of it.
+        if (at - last.at <= COMES_WITHIN) until = maxOf(last.at + SETTLES, at + SEEN)
+    }
+
+    /** True where a finger that comes down here now is at the second half of the last tap. */
+    fun isSecond(x: Float, y: Float, at: Long): Boolean {
+        val last = last ?: return false
+        return at < (until ?: return false) && hypot(x - last.x, y - last.y) <= near
+    }
+
+    /** Such a one was lifted, and has done nothing. One more right after it belongs to it as well. */
+    fun kept(at: Long) {
+        until = maxOf(until ?: at, at + AGAIN)
+    }
+
+    companion object {
+        /** How far apart the two can be, in dp. Android takes that much for the width of what a finger hits. */
+        const val NEAR = 48
+
+        /**
+         * How long after a tap another is its second half. Android takes two within 300 ms for a
+         * double tap. Whoever taps again since nothing seemed to happen takes longer than that.
+         */
+        const val SETTLES = 700L
+
+        /** How long something is there before a tap can be meant for it. Nobody has seen it and has a finger there sooner. */
+        const val SEEN = 500L
+
+        /** How long a page is waited for that a tap has opened. */
+        const val COMES_WITHIN = 2_000L
+
+        /** How soon after a second half one more is taken for a part of it, as Android has it for two taps. */
+        const val AGAIN = 300L
+    }
+}
