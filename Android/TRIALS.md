@@ -1036,7 +1036,15 @@ Not seen: a real helper's refusal, and a device that is not emulated.
 - **The screen stayed on for 40 minutes with no touch.** At 17:10:13 the last one was from 16:29:49, by Android's own word. The tablet is set to go dark after a minute, and not to stay awake while it charges, and Android named this app as what kept the screen on.
 - **The whole page moved about by a few pixels** from one picture to the next.
 
-A picture does not say whether a line lights up as it is heard. That takes somebody who listens. Nor was the question before the first lookup seen there: that it had its yes is to be read from the helper's log, on the Hi-Fi Mac.
+A picture does not say whether a line lights up as it is heard. That takes somebody who listens. Nor was the question before the first lookup seen there.
+
+**By the helper's log the tablet had its yes at 16:34:48 at the latest.** The Hi-Fi Mac's session read it, from 15:36 on, when helper 0.3.19 was installed:
+
+- **A lookup in the log names no remote,** and a request without the yes leaves no line, since it is refused before anything is sent.
+- **The one at 16:34:48 can only be the tablet's.** From 16:34:35 to 17:12 no other remote with a page for lyrics was connected.
+- **When the yes was given the log cannot say.** App 0.4.0 was first heard from on the tablet at 16:24:03, and a lookup is logged in the same second. But a track began in that second, and another remote with its page open was connected then.
+
+So the words came to the tablet by its own asking, which takes the yes. That the question stands there before the first lookup is held by the tests of both sides, and was seen on an emulated tablet, as above.
 
 ## The tests
 
