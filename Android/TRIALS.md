@@ -1135,7 +1135,7 @@ Not seen: a free window with Android 17. The emulated tablet has none that can b
 
 **App 0.4.2 over App 0.4.1, as the owner's devices would get it,** against the stand-in. The signed file built at `581f708`, which has all five mends, went over the released 0.4.1 on the same three devices from 22:00 to 22:04 that day, and on an emulated phone with Android 6 from 22:33 to 22:37. It opened connected with the pairing it found, and passed the 19 checks on each. The released file, which has the same code, went over the released 0.4.1 on the phone with Android 6 at 22:49, had the checksum of the released file, opened connected, and passed the 19 checks by 22:53. It did the same on emulated tablets of 8.7 inches with Android 11, 14 and 15, one after the other from 23:02 to 23:17.
 
-**Touches at random,** by [the third script](README.md#touched-at-random), from 23:14 that day into the night, against the stand-in, which stumbled at random meanwhile. The phone has Android 6, and the tablet of 8.7 inches Android 15. A run has 4000 events, with some 1080 touches of a finger among them:
+**Touches at random,** by [the third script](README.md#touched-at-random), from 23:14 that day into the night and once more the next afternoon, against the stand-in, which stumbled at random meanwhile. The phone has Android 6, and the tablet of 8.7 inches Android 15. A run has 4000 events, with some 1080 touches of a finger among them:
 
 | The app | Where | The runs' numbers | Touches | What came of it |
 | --- | --- | --- | --- | --- |
@@ -1145,7 +1145,9 @@ Not seen: a free window with Android 17. The emulated tablet has none that can b
 | The same | The tablet, after that | 303, twice more, with 1000 events each | 536 | No fault and no hang. When a touch and a stumble meet is not the same twice |
 | App 0.4.3, as it was built at `2daf703` | The tablet, from 02:22 to 02:30 | 303 to 306 | 4207 | No fault and no hang |
 | The same | The phone, until 02:38 | 401 to 404 | 4314 | No fault and no hang |
-@@FINAL@@
+| The same, as it was built at `5907c46` | The tablet, from 04:28 to 04:35 | 1201 to 1204 | 4363 | No fault and no hang |
+| The same, with all of its mends for a tap, as it was built at `d07d36a` | The tablet, from 15:00 to 15:07 | 1301 to 1304 | 4299 | No fault and no hang |
+| The same | The phone, from 15:03 to 15:11 | 1401 to 1404 | 4251 | No fault and no hang |
 
 - **A run can stop for a reason of Android's.** On the phone the last touches of run 1101 had drawn Android's panel with the notifications half down, at 03:33 and again at 03:52. It keeps the keys then, and the app beneath it is not in front, though nothing was wrong with it. A newer Android is told to keep its panel shut, and Android 6 does not know that command. The script closes the panel before each run since then, and keeps the screen and the log where the app does not come to the front.
 - **What it says is whether the app ran on,** and nothing of what the screens showed.
