@@ -5,7 +5,7 @@ RateCue Remote is for a Mac that stands in a Hi-Fi rack with nobody at it. This 
 It was compiled on Dec 27, 2026, and these products change quickly, so look at the source before relying on a line here. Each line says where it comes from:
 
 - **A link** is the maker's own page, or a published report. Nothing linked here was tried for this page.
-- **"The owner found"** is the owner's own use of the product. It is one listener's account, and the version of the product was not written down.
+- **"I found"** is my own use of the product. It is one listener's account, and I did not write down the version.
 
 The lines were held against their sources once more on the same day. Of the two reports at darko.audio only what a search shows of them could be read then. It agrees with what is said here, and says nothing on whether the Eversolo's Control app is lossy. The reports at headphonesty.com and minidsp.com could not be looked at again.
 
@@ -48,7 +48,7 @@ There are [two Apple Music apps on it](https://darko.audio/2026/07/the-eversolo-
 - **The one in Eversolo's Control app** is the comfortable one, and is limited in quality. The same author read 16-bit/44.1 kHz off his DAC in July 2026, and in October called it lossy. A DAC shows the rate it is sent and not whether the stream was lossy before that, so both can be true.
 - **Apple's Android app** plays Hi-Res Lossless and is worked at the touchscreen, or on a television that copies it. The author found its text too small to read from across a room.
 
-The owner found, with a DMP-A6: the keyboard is a poor one to search with. The big screen offers little more than play and pause, with no album art and no Play Next. A station has to be started from the phone.
+I found, with a DMP-A6: the keyboard is a poor one to search with. The big screen offers little more than play and pause, with no album art and no Play Next. A station has to be started from the phone.
 
 ### Bluesound and Sonos
 
@@ -60,7 +60,7 @@ AirPlay from an iPhone is no way around it for a Bluesound player: Apple Music [
 
 It has the best picture of all of these, and since tvOS 27 it has the quality. Before that it played [nothing above 48 kHz](https://www.macrumors.com/2026/06/10/tvos-27-apple-music-hi-res-lossless-audio-apple-tv/). With tvOS 27 it [puts out each album's own rate](https://www.minidsp.com/community/threads/apple-tv-tvos-27-audio-support.24378/), as one user reports.
 
-What is left is the way to a stereo DAC. The sound leaves by HDMI alone, so a DAC without HDMI needs a box that takes the sound out of it. Those the owner found give S/PDIF, by coax or optical, and none gives USB, which a USB converter in front of a DAC needs.
+What is left is the way to a stereo DAC. The sound leaves by HDMI alone, so a DAC without HDMI needs a box that takes the sound out of it. Those I found give S/PDIF, by coax or optical, and none gives USB, which a USB converter in front of a DAC needs.
 
 S/PDIF itself is not the trouble, since such a converter gives S/PDIF too. The difference is the clock. With USB the converter's own clock sets the time. From HDMI the box has to rebuild the audio's clock from the picture's. Whether that can be heard depends on the box and on how well the DAC cleans up what it gets. Nobody has measured it for this page.
 
@@ -68,7 +68,7 @@ With RateCue Remote's app for it, which [is being built](https://github.com/troy
 
 ### iPhone or iPad on a DAC
 
-It plays Hi-Res Lossless into an external DAC, and [changes the DAC's rate by itself](https://www.lysoniq.app/support). By itself it has to be worked by hand at the rack. The owner found controlling it from afar limited and troublesome.
+It plays Hi-Res Lossless into an external DAC, and [changes the DAC's rate by itself](https://www.lysoniq.app/support). By itself it has to be worked by hand at the rack. I found controlling it from afar limited and troublesome.
 
 ### Lysoniq
 
@@ -84,7 +84,7 @@ Where it is ahead of RateCue Remote:
 - It comes from the App Store, with no command to type.
 - It can control the music from outside the home, with an add-on to its paid version.
 
-What was not found on its page: a word on how sure it is of a format, on Music turning a station's tracks down, or on an Android remote. That it is not on the page does not mean that the product lacks it. The owner has used Lysoniq, and missed a way to check what it says about the format.
+What was not found on its page: a word on how sure it is of a format, on Music turning a station's tracks down, or on an Android remote. That it is not on the page does not mean that the product lacks it. I have used Lysoniq, and missed a way to check what it says about the format.
 
 ## What RateCue Remote does about it
 
@@ -102,8 +102,8 @@ What was not found on its page: a word on how sure it is of a format, on Music t
 - **It rests on things Apple can change.** RateCue reads Music's log. The helper uses Music's scripting, its Remote service for Up Next, and for Play Next a menu in Music's window. An update of macOS or of Music can break any of them.
 - **There is no app for Apple's devices to download.** The one for iPhone, iPad and Apple TV [is being built](https://github.com/troylefevre65/RateCue-Remote/pull/32), and is in no store and in no release. The Android app is a file among [this repository's releases](https://github.com/troylefevre65/RateCue-Remote/releases).
 - **It does not suit every Mac or every listener.** A released helper runs on Apple silicon alone, it searches the United States store, and Play Next needs Music in English. [What you need](INSTALL.md#what-you-need) has the rest.
-- **It is a preview, made for one listener's Hi-Fi.** What was tried is in [the plan](PLAN.md) and [the trials](Trials), and most of it on one Mac.
-- **Setting it up takes work:** two programs, three commands in Terminal, and several permissions. Nobody but the owner is known to have done it.
+- **It is a preview, made for my own Hi-Fi.** What was tried is in [the plan](PLAN.md) and [the trials](Trials), and most of it on one Mac.
+- **Setting it up takes work:** two programs, three commands in Terminal, and several permissions. Nobody but me is known to have done it.
 - **A station cannot be started from a song or an artist.** A remote offers [the stations kept at the Mac](PROTOCOL.md#a-station). Those of Apple Music's Home would come with it, and [that comes on no Mac yet](INSTALL.md#what-you-need).
 - **A song put next can make a station louder at once.** [A remote asks first](PROTOCOL.md#what-a-remote-asks-first), once that is released. It cannot prevent it.
 - **The stream is Music's choice.** Where the data comes too slowly, Music can [go down to a lossy stream inside a track](https://github.com/troylefevre65/RateCue/blob/main/MUSIC-BEHAVIOR.md#4-a-stream-that-changes-inside-a-track). It is rare: on one Mac mini it was 10 of the 2,227 items played in a month. RateCue shows it and cannot prevent it.
