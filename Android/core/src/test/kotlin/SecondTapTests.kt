@@ -401,6 +401,25 @@ class SecondTapTests {
     }
 
     @Test
+    fun aMarkThatMovesByItselfIsTappedWhereItWasBefore() {
+        // The next track's name takes a line more, and what stands under the picture goes up by it.
+        taps.moved(72f, 216f, from = 1_041f..1_185f, to = 964f..1_108f, at = 10_000)
+        assertTrue(taps.isSecond(100f, 968f, 10_100), "The finger was on its way to what stood over the mark.")
+        assertFalse(taps.isSecond(100f, 1_060f, 10_100), "The mark was there before, and is there now.")
+        assertFalse(taps.isSecond(300f, 968f, 10_100), "Beside it there is nothing of it.")
+        assertFalse(taps.isSecond(100f, 968f, 10_500), "By then somebody can have seen it.")
+        // The name after that has a line less, and it goes down again.
+        taps.moved(72f, 216f, from = 964f..1_108f, to = 1_041f..1_185f, at = 20_000)
+        assertTrue(taps.isSecond(100f, 1_150f, 20_100))
+        assertFalse(taps.isSecond(100f, 1_060f, 20_100))
+        // Or it goes further than it is high, as at the end of what was to be played.
+        taps.moved(72f, 216f, from = 1_100f..1_244f, to = 1_320f..1_464f, at = 30_000)
+        assertTrue(taps.isSecond(100f, 1_325f, 30_100))
+        assertTrue(taps.isSecond(100f, 1_460f, 30_100))
+        assertFalse(taps.isSecond(100f, 1_280f, 30_100), "Between the two places there is nothing of it.")
+    }
+
+    @Test
     fun whoeverWantsSilenceIsNotKeptWaiting() {
         // Somebody else has started the music, and it is loud.
         taps.turned(SecondTap.Mark.Player, 10_000, toPause = true)

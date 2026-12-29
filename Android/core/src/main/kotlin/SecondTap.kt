@@ -209,6 +209,16 @@ class SecondTap(private val near: Float) {
         changed = changed.filter { at < it.until } + Place(left, top, right, bottom, at + SEEN)
     }
 
+    /**
+     * Something that takes a tap has come to another height by itself, as what stands under the picture
+     * does where the next track's name takes a line more. Where it was before too, a finger is meant for
+     * it. Where it was not, the finger was on its way to what was there.
+     */
+    fun moved(left: Float, right: Float, from: ClosedFloatingPointRange<Float>, to: ClosedFloatingPointRange<Float>, at: Long) {
+        if (to.start < from.start) changed(left, to.start, right, minOf(from.start, to.endInclusive), at)
+        if (to.endInclusive > from.endInclusive) changed(left, maxOf(from.endInclusive, to.start), right, to.endInclusive, at)
+    }
+
     /** True where a finger that comes down here now is at the second half of the last tap, or was on its way to what has changed by itself. */
     fun isSecond(x: Float, y: Float, at: Long): Boolean {
         if (at < (unseen ?: at) && y >= unseenFrom) return true

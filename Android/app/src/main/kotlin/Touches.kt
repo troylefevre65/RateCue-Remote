@@ -134,6 +134,28 @@ fun SecondTap.changed(view: View) {
     changed(left, top, left + view.width, top + view.height, SystemClock.uptimeMillis())
 }
 
+/**
+ * Has an eye on how far down the screen these are, for as long as their screen is there. One that
+ * comes to another height by itself takes no tap for a moment where it was not before. What a finger
+ * has scrolled was moved by somebody, and can be tapped at once.
+ */
+fun SecondTap.follows(vararg views: View) {
+    fun heights() = views.map { view -> IntArray(2).also(view::getLocationOnScreen)[1].toFloat().let { it..it + view.height } }
+    var before: List<ClosedFloatingPointRange<Float>>? = null
+    val screen = views.first().viewTreeObserver
+    screen.addOnGlobalLayoutListener {
+        val now = heights()
+        before?.forEachIndexed { which, from ->
+            val view = views[which]
+            if (from == now[which] || !view.isShown) return@forEachIndexed
+            val left = IntArray(2).also(view::getLocationOnScreen)[0].toFloat()
+            moved(left, left + view.width, from, now[which], SystemClock.uptimeMillis())
+        }
+        before = now
+    }
+    screen.addOnScrollChangedListener { before = heights() }
+}
+
 /** Opens another of the app's screens, as what was tapped asks for. A second tap on that does nothing on the screen that comes. */
 fun Activity.goTo(screen: Intent) {
     controller.secondTap.opens()

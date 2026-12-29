@@ -238,8 +238,11 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
     /** Shows the words, or in their place what there is to say. Where the listener is to be asked first, that is the question. */
     private fun words() {
         val shown = controller.lyrics
+        val before = sheet
         sheet = (shown as? LyricsWatch.Shown.Words)?.sheet
         words.visibility = if (sheet == null) View.INVISIBLE else View.VISIBLE
+        // A tap on a row goes to it in the track. Whoever was about to tap one of the track that has ended means none of this one.
+        if (sheet != before) controller.secondTap.changed(words)
         credit.say(sheet?.credit.orEmpty())
         credit.visibility = if (sheet?.credit == null) View.INVISIBLE else View.VISIBLE
 
