@@ -1133,7 +1133,7 @@ Not seen: a free window with Android 17. The emulated tablet has none that can b
 
 **These mends over the released App 0.4.1,** from 21:45 to 21:49 that day: the signed file built at `a5bdd3e` has all of them but the last. It went over the released one on the emulated phone with Android 7.0, the tablet of 8.7 inches with Android 16 and the large one with Android 17, opened connected, and passed the 19 checks on each.
 
-**App 0.4.2 over App 0.4.1, as the owner's devices would get it,** against the stand-in. The signed file built at `581f708`, which has all five mends, went over the released 0.4.1 on the same three devices from 22:00 to 22:04 that day, and on an emulated phone with Android 6 from 22:33 to 22:37. It opened connected with the pairing it found, and passed the 19 checks on each. The released file, which has the same code, went over the released 0.4.1 on the phone with Android 6 at 22:49, had the checksum of the released file, opened connected, and passed the 19 checks by 22:53.
+**App 0.4.2 over App 0.4.1, as the owner's devices would get it,** against the stand-in. The signed file built at `581f708`, which has all five mends, went over the released 0.4.1 on the same three devices from 22:00 to 22:04 that day, and on an emulated phone with Android 6 from 22:33 to 22:37. It opened connected with the pairing it found, and passed the 19 checks on each. The released file, which has the same code, went over the released 0.4.1 on the phone with Android 6 at 22:49, had the checksum of the released file, opened connected, and passed the 19 checks by 22:53. It did the same on emulated tablets of 8.7 inches with Android 11, 14 and 15, one after the other from 23:02 to 23:17.
 
 ## The tests
 
