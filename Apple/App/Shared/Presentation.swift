@@ -42,7 +42,7 @@ private struct Presents: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(Touches(stage: stage, second: controller.secondTap))
+            .background(Touches(stage: stage, controller: controller))
             .shownAlone(stage)
             .onAppear {
                 stage.screen = screen
@@ -74,18 +74,18 @@ private struct Presents: ViewModifier {
 /// Has the app's window tell of every touch, and heed the second of two taps. What lies over the app's screen is in that window too.
 private struct Touches: UIViewRepresentable {
     let stage: Stage
-    let second: SecondTap
+    let controller: Controller
 
-    func makeUIView(context _: Context) -> UIView { Place(stage, second) }
+    func makeUIView(context _: Context) -> UIView { Place(stage, controller) }
     func updateUIView(_: UIView, context _: Context) {}
 
     private final class Place: UIView {
         private let stage: Stage
-        private let second: SecondTap
+        private let controller: Controller
 
-        init(_ stage: Stage, _ second: SecondTap) {
+        init(_ stage: Stage, _ controller: Controller) {
             self.stage = stage
-            self.second = second
+            self.controller = controller
             super.init(frame: .zero)
             isUserInteractionEnabled = false
         }
@@ -97,7 +97,7 @@ private struct Touches: UIViewRepresentable {
             guard let window, window !== stage.window else { return }
             stage.window = window
             window.tells(stage)
-            window.heeds(second)
+            window.heeds(controller)
         }
     }
 }

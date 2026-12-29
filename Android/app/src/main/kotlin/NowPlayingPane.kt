@@ -140,6 +140,9 @@ class NowPlayingPane(
     /** Which of the two the foot of the screen has now: the accessory functions, or the transport. */
     private var accessoriesShown = false
 
+    /** The track that the accessory functions are for, by the name of its picture. */
+    private var accessoriesOf: String? = null
+
     /** The line that names what comes next, and the list it opens. The transport is there while the list is. */
     private val upNext = UpNextPanel(controller, root, beside, asked = saved != null && isKept(saved.getLong(UP_NEXT, NEVER)), turned = ::upNextTurned)
 
@@ -195,6 +198,8 @@ class NowPlayingPane(
         // setting the helper has not said is not shown, and so is not tapped.
         shuffleMark.setOnClickListener { controller.state?.music?.shuffle?.let { controller.shuffle(!it) } }
         repeatMark.setOnClickListener { controller.state?.music?.repeat?.let { controller.repeat(it.next) } }
+        // They move with the names as well, to where the ends of the position's bar were.
+        controller.secondTap.follows(shuffleMark, repeatMark)
         artwork.onSwept = ::swept
         // The picture is asked for as large as it is drawn. Its frame has the room for it, also before it
         // comes. With no track the words under it are gone, and the frame has more than a picture gets.
@@ -213,7 +218,7 @@ class NowPlayingPane(
                 artwork.tell(context.getString(if (accessoriesShown) R.string.accessories_opened else R.string.accessories_closed))
             }
         }
-        add.setOnClickListener { offerPlaylists() }
+        add.setOnClickListener { if (!controller.secondTap.isOvertaken) offerPlaylists() }
         // The star is asked for as what it is not now. One the helper has not said is not shown, and so is not tapped.
         star.setOnClickListener { controller.state?.track?.favorite?.let { controller.favorite(!it) } }
     }
@@ -430,6 +435,10 @@ class NowPlayingPane(
             coming.animate().alpha(1f).setDuration(SWAP_TAKES).start()
         }
 
+        // A finger on its way to one of them was meant for the track that was there.
+        if (track?.artwork != accessoriesOf) listOf(star, add).forEach(controller.secondTap::changed)
+        accessoriesOf = track?.artwork
+
         val favorite = track?.favorite
         val asked = controller.starAsked
         star.visibility = if (favorite == null) View.GONE else View.VISIBLE
@@ -471,7 +480,7 @@ class NowPlayingPane(
         addWords.readOut(none || addAsked)
         // The list on offer is of one track. When Music has gone on to another, or to none, it goes.
         val offered = question.open as? Question.Of.Playlist
-        if (offered != null && (offered.track != ref || !shown)) question.close()
+        if (offered != null && (offered.track != ref || !shown)) question.closeByItself()
     }
 
     /**

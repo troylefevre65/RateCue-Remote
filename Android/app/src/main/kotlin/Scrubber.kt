@@ -34,9 +34,14 @@ class Scrubber(root: View, private val controller: Controller) {
     private var movedIn: String? = null
     private var ticking: Timer.Pending? = null
 
+    /** The track whose position the bar shows, by the name of its picture. */
+    private var shown: String? = null
+
     init {
         position.max = POSITION_STEPS
         position.accessibilityDelegate = timed
+        // The names under the bar take a line more or less with another track, and the bar moves.
+        controller.secondTap.follows(position)
         position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -66,6 +71,9 @@ class Scrubber(root: View, private val controller: Controller) {
         position.isEnabled = canAct && duration != null && duration > 0
         position.visibility = if (track == null) View.INVISIBLE else View.VISIBLE
         if (track == null) times(null, null)
+        // Whoever was about to go to another place in the track that has ended means none in this one.
+        if (track?.artwork != shown) controller.secondTap.changed(position)
+        shown = track?.artwork
         tick()
     }
 

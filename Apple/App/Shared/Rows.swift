@@ -29,6 +29,7 @@ struct EntryLine: View {
         }
         .lineRoom()
         .contentShape(Rectangle())
+        .isFor(entry.item, .line)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             (playing ? "Playing: " : "") + Spoken.parts(number, Says.named(entry), explicit ? Says.explicit : nil, under, Says.besideSaid(entry))
@@ -288,6 +289,7 @@ struct HomeRow: View {
         }
         .lineRoom()
         .contentShape(Rectangle())
+        .isFor(line, .line)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Spoken.parts(line.title, Says.under(line), count, line.offered ? nil : Says.homeNotPlayed))
     }

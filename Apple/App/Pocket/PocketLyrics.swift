@@ -81,7 +81,12 @@ struct PocketLyrics: View {
             }
             .asksInSystemColors()
         }
-        .onChange(of: controller.lyrics == .leave) { if $0 { ask() } else { (isAsked, isDue) = (false, false) } }
+        .onChange(of: controller.lyrics == .leave) {
+            if $0 { return ask() }
+            // The next track has come, and a row of its words would be where the answers are.
+            if isAsked { controller.questionGoes() }
+            (isAsked, isDue) = (false, false)
+        }
         .onChange(of: isAsked) { asked in if !asked, controller.lyrics == .leave { back() } }
         .onChange(of: options.lyricsFromLRCLIB) { _ in controller.lyrics(ask: asks) }
         .onChange(of: format) { controller.formatOpened($0, by: id) }
@@ -248,6 +253,8 @@ struct PocketLyrics: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A tap on a row goes to it in the track. Whoever was about to tap one of the track that has ended means none of this one.
+            .isFor(sheet?.isTimed == true ? ["words", track?.artwork] : nil)
             Text(sheet?.credit ?? " ").font(.footnote).foregroundColor(Look.dim).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityHidden(sheet?.credit == nil)
         }

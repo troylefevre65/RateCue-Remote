@@ -107,10 +107,13 @@ fun SecondTap.focused(page: Activity, has: Boolean) {
     if (has) came(at, which) else covered(at, which)
 }
 
-/** True where the mark that was tapped has turned since the finger was lifted. Android tells a button of its tap a moment after that. */
+/** True where what was tapped has become something else since the finger was lifted. Android tells a button of its tap a moment after that. */
 val SecondTap.isOvertaken: Boolean get() = isOvertaken(SystemClock.uptimeMillis())
 
-/** The mark that was tapped has turned into its opposite, just now. */
+/** True where this mark, which was tapped, is to do what it says. Android tells a button of its tap a moment after the finger was lifted, and the mark can have turned by then. */
+fun SecondTap.turns(mark: SecondTap.Mark): Boolean = turns(mark, SystemClock.uptimeMillis())
+
+/** This mark has turned into its opposite, just now. */
 fun SecondTap.turned(mark: SecondTap.Mark, toPause: Boolean = false) = turned(mark, SystemClock.uptimeMillis(), toPause)
 
 /**
@@ -122,6 +125,35 @@ fun SecondTap.uncovered(page: View) {
     val place = IntArray(2).also(page::getLocationOnScreen)
     val above = if (page.height > page.width) page.height / 2 else page.height / 3
     uncovered(from = (place[1] + above).toFloat(), at = SystemClock.uptimeMillis())
+}
+
+/** What this view shows goes by itself, just now, or is another track's from now on. A finger that is on its way to it was not meant for what comes. */
+fun SecondTap.changed(view: View) {
+    if (!view.isShown) return
+    val (left, top) = IntArray(2).also(view::getLocationOnScreen).map(Int::toFloat)
+    changed(left, top, left + view.width, top + view.height, SystemClock.uptimeMillis())
+}
+
+/**
+ * Has an eye on how far down the screen these are, for as long as their screen is there. One that
+ * comes to another height by itself takes no tap for a moment where it was not before. What a finger
+ * has scrolled was moved by somebody, and can be tapped at once.
+ */
+fun SecondTap.follows(vararg views: View) {
+    fun heights() = views.map { view -> IntArray(2).also(view::getLocationOnScreen)[1].toFloat().let { it..it + view.height } }
+    var before: List<ClosedFloatingPointRange<Float>>? = null
+    val screen = views.first().viewTreeObserver
+    screen.addOnGlobalLayoutListener {
+        val now = heights()
+        before?.forEachIndexed { which, from ->
+            val view = views[which]
+            if (from == now[which] || !view.isShown) return@forEachIndexed
+            val left = IntArray(2).also(view::getLocationOnScreen)[0].toFloat()
+            moved(left, left + view.width, from, now[which], SystemClock.uptimeMillis())
+        }
+        before = now
+    }
+    screen.addOnScrollChangedListener { before = heights() }
 }
 
 /** Opens another of the app's screens, as what was tapped asks for. A second tap on that does nothing on the screen that comes. */

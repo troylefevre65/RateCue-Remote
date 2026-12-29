@@ -58,6 +58,7 @@ struct RootView: View {
                     covered: sheet != nil || lyrics, opened: $opened, toLibrary: { turn(to: false) }, toSettings: { sheet = .settings },
                     toPairing: { sheet = .pairing }, toLyrics: { lyrics = true }
                 )
+                .environment(\.isCovered, !beside && !playing)
                 .frame(width: places.playing.width, height: places.playing.height)
                 .offset(x: places.playing.minX + (beside || playing ? 0 : 60), y: places.playing.minY)
                 .opacity(beside || playing ? 1 : 0)
@@ -199,6 +200,7 @@ struct LibraryRoot: View {
             shelf(.playlists, "Playlists", "music.note.list") { PlaylistsShelf() }
         }
         .id(Begun(library: controller.libraryBegun, letters: size.isAccessibilitySize ? size : .large))
+        .environment(\.isCovered, covered)
         // The tabs stay along the foot where the library has a part of an iPad's window.
         .environment(\.horizontalSizeClass, .compact)
         .environment(\.goToArtist) { artist in
@@ -300,6 +302,7 @@ struct PlayBar: View {
                         .contentShape(Rectangle())
                     }
                     .lineStyle()
+                    .isFor("what plays", .bar)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(Spoken.parts(title, words.text))
@@ -325,7 +328,7 @@ struct PlayBar: View {
     /// It is here also while the bar says that a song was refused because Music is not open. Where Now Playing is beside the library,
     /// that has it.
     @ViewBuilder private var openMusic: some View {
-        if !beside, controller.progress?.underWay != true { OpenMusic(asked: "Opening…") { BarButton(underWay: $0) } }
+        if !beside, controller.progress?.underWay != true { OpenMusic(asked: "Opening…") { BarButton(underWay: $0) }.isFor("open Music", .bar) }
     }
 
     private var title: String {
@@ -376,6 +379,7 @@ struct PlayBar: View {
     private func mark(_ name: String, _ spoken: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Image(systemName: name).font(.title3).foregroundColor(Look.text).frame(width: 44, height: 44).contentShape(Rectangle()) }
             .lineStyle()
+            .isFor(name.hasPrefix("forward") ? "next" : "play or pause", .bar)
             .accessibilityLabel(spoken)
     }
 }

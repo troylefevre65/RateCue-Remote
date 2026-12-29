@@ -129,6 +129,7 @@ struct FormatPill: View {
                 #else
                 Button { withAnimation(.easeOut(duration: 0.2)) { opened.toggle() } } label: { face(state) }
                     .lineStyle()
+                    .isFor("format")
                     .disabled(Says.noFormat(state) != nil || rest.isEmpty)
                 #endif
             }
@@ -202,6 +203,7 @@ struct FormatRest: View {
                 // In large letters the format itself may be out of sight by the end of it.
                 .contentShape(Rectangle())
                 .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { opened = false } }
+                .isFor("format")
                 #endif
                 .accessibilityHidden(true)
         }
@@ -318,6 +320,7 @@ struct SettingMark: View {
                 .contentShape(Rectangle())
         }
         .lineStyle()
+        .isFor(which)
         .closed(!controller.canAct)
         .accessibilityLabel(spoken)
         .barSize()
@@ -389,7 +392,7 @@ private struct Asks: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $questions.adding) { Takers(adding: $0) { questions.adding = nil }.inTheChosenLook() }
-            .onChange(of: controller.state?.track?.artwork) { if $0 != questions.adding?.track { questions.adding = nil } }
+            .onChange(of: controller.state?.track?.artwork) { if let adding = questions.adding, $0 != adding.track { goes { $0.adding = nil } } }
             .background {
                 Color.clear.alert("Set Music's volume to 100%?", isPresented: $questions.fullVolume) {
                     WayBack()
@@ -400,7 +403,15 @@ private struct Asks: ViewModifier {
                 .asksInSystemColors()
             }
             // Somebody has set it at the Mac. The question would come up by itself with the next such notice.
-            .onChange(of: volumeIsNoted) { if !$0 { questions.fullVolume = false } }
+            .onChange(of: volumeIsNoted) { if !$0, questions.fullVolume { goes { $0.fullVolume = false } } }
+    }
+
+    /// A question goes by itself, and the page under it is there.
+    private func goes(_ close: (inout Questions) -> Void) {
+        #if os(iOS)
+        controller.questionGoes()
+        #endif
+        close(&questions)
     }
 }
 
@@ -444,7 +455,7 @@ struct NoticeList: View {
                     VStack(spacing: 6) {
                         line(words)
                         if !alone, acts, Says.isAboutVolume(name) {
-                            Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.font(.footnote.weight(.semibold))
+                            Button { questions.fullVolume = true } label: { Text("Set to 100%").wideOfTheFinger() }.isFor("volume").font(.footnote.weight(.semibold))
                         }
                     }
                 }
@@ -533,6 +544,7 @@ private struct DeviceNotice: View {
         .contentShape(Rectangle())
         .onTapGesture { controller.putDeviceNoticeAway() }
         .gesture(slide)
+        .isFor("notice")
     }
 
     /// Measured on the screen and not on the card, which goes along with the finger.
@@ -585,6 +597,7 @@ struct Accessories: View {
         if let on = track?.favorite {
             let asked = controller.starAsked
             function(on ? "star.fill" : "star", on ? Look.accent : Look.dim, asked ? "Asking Music…" : on ? "Favorite" : "Not a favorite") { controller.favorite(!on) }
+                .isFor(["star", track?.artwork])
                 // The helper is told which track by the name of its picture, so one with no such name cannot be marked.
                 .closed(!controller.canAct || track?.artwork == nil, waits: asked)
                 .accessibilityLabel(on ? "A favorite in Music" : "Not a favorite")
@@ -605,6 +618,7 @@ struct Accessories: View {
                 guard !controller.addAsked, let track, let ref = track.artwork, let takers else { return }
                 questions.adding = .init(track: ref, title: track.title, playlists: takers)
             }
+            .isFor(["add", track?.artwork])
             .closed(!controller.canAct || track?.artwork == nil, waits: controller.addAsked || takers == nil)
             .accessibilityLabel("Add this track to a playlist")
         }
@@ -709,7 +723,7 @@ struct SaidLines: View {
                 #if os(tvOS)
                 words("\(progress.title): \(progress.words)", color)
                 #else
-                Button { controller.putAway() } label: { words("\(progress.title): \(progress.words)", color).wideOfTheFinger() }.lineStyle()
+                Button { controller.putAway() } label: { words("\(progress.title): \(progress.words)", color).wideOfTheFinger() }.lineStyle().isFor("choice")
                 #endif
             }
         }
