@@ -91,4 +91,57 @@ import Testing
         #expect(code { try client.request(["type": "shuffle", "on": true]) } == nil)
         #expect(told(rig).last == "shuffle on")
     }
+
+    // MARK: A move along a track that has ended
+
+    private static let album = FakeMusic.Album(title: "Kind of Blue", tracks: ["So What", "Freddie Freeloader"])
+
+    /// Sends a move along the track just as Music goes on to the next one by itself. The Music queue is busy as the move
+    /// comes, so that no look tells the remotes of that one before.
+    private func moveAsTheNextTrackBegins(_ rig: Rig, on client: RemoteClient) -> String? {
+        rig.musicQueue.async {
+            Thread.sleep(forTimeInterval: 0.5)
+            rig.music.begin(Self.album, track: 1, at: 0.1, length: 300)
+        }
+        return code { try client.request(["type": "transport", "action": "seek", "position": 200]) }
+    }
+
+    private func title(on client: RemoteClient) throws -> String? {
+        ((try client.request(["type": "state"])["state"] as? [String: Any])?["track"] as? [String: Any])?["title"] as? String
+    }
+
+    /// Somebody lets go of the position's bar in the last moment of a track. The next one has begun, and their remote is
+    /// told of it with the next look. The place was one in the track that has ended.
+    @Test func aMoveThatComesAsTheNextTrackBeginsDoesNotMoveThatOne() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.music.begin(Self.album, at: 290, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        #expect(moveAsTheNextTrackBegins(rig, on: client) == "wrongTrack")
+        #expect(rig.sent == [])
+
+        // The look that follows tells them of the track, and a move along that one counts.
+        for _ in 0..<60 where try title(on: client) != "Freddie Freeloader" { Thread.sleep(forTimeInterval: 0.05) }
+        #expect(code { try client.request(["type": "transport", "action": "seek", "position": 30]) } == nil)
+        #expect(rig.sent == ["seek 30.0"])
+    }
+
+    /// Whoever had Music go to another track can ask for a place in that one before the state names it, as `remotectl` does
+    /// where one command follows the other.
+    @Test(arguments: ["next", "back", "previous", "a choice"])
+    func aMoveRightAfterARemotesOwnChangeOfTrackIsForTheTrackThatPlays(by: String) throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        rig.music.begin(Self.album, at: 60, length: 300)
+        let client = try rig.client()
+        defer { client.close() }
+        if by == "a choice" {
+            #expect(try HelperTests().play(Self.evening, on: client).last?["stage"] as? String == "playing")
+        } else {
+            try client.request(["type": "transport", "action": by])
+        }
+        #expect(moveAsTheNextTrackBegins(rig, on: client) == nil)
+        #expect(rig.sent.last == "seek 200.0")
+    }
 }

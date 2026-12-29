@@ -53,7 +53,7 @@ import Testing
         func begin(_ track: Int = 0, at position: Double, state: PlayerState = .playing, libraryID: String = CloudCoverTests.cloudID) throws {
             rig.musicQueue.sync { rig.music.begin(album, track: track, at: position, length: 300, state: state, libraryID: libraryID) }
             // The state goes on to it.
-            _ = try client.request(["type": "transport", "action": "seek", "position": position])
+            _ = try client.request(["type": "musicVolume", "percent": 100])
         }
 
         func ref() throws -> String {
