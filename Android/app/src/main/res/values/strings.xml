@@ -160,6 +160,9 @@
     <string name="pair_outside">That pairing names an address that is not on the home network, so it is not used.</string>
     <string name="pair_confirm_link_title">Pair with this helper?</string>
     <string name="pair_confirm_link">A pairing link was opened. It names the helper at %1$s, port %2$d. Pair only if you have just started this pairing at your own Mac.</string>
+    <!-- Under it where this remote is paired with another helper. %1$s is that one's name, or pair_another where it gave none. -->
+    <string name="pair_confirm_replaces">This remote is paired with %1$s now. This helper would take its place.</string>
+    <string name="pair_another">another helper</string>
     <!-- Asked only where six digits were typed, which is all that a helper up to 0.3.16 shows. -->
     <string name="pair_check_title">Compare the check number</string>
     <!-- RateCue up to 0.10.1 has the used code there too, larger than the check number, and both have six digits. The code itself is

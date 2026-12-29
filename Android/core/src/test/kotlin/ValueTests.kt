@@ -380,6 +380,14 @@ class ValueTests {
     }
 
     @Test
+    fun aLinkOfAnotherHelperTakesThePlaceOfThePairingThatIsThere() {
+        val link = assertNotNull(PairingLink.parse("ratecue-remote://pair?host=192.168.1.20&port=47826&cert=$hex&secret=$secret"))
+        assertTrue(link.replaces(Fingerprint.parse("0".repeat(64))))
+        assertFalse(link.replaces(link.certificate), "The same helper, paired anew.")
+        assertFalse(link.replaces(null), "Nothing is paired.")
+    }
+
+    @Test
     fun aLinkThatIsNotAPairingLinkIsRefused() {
         val good = "host=192.168.1.9&port=52110&cert=$hex&secret=$secret"
         for (text in listOf(
