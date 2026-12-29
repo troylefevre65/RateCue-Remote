@@ -104,6 +104,12 @@ class Question(private val activity: Activity) {
         forget()
     }
 
+    /** The same where nobody has answered, and what was asked is over. A finger that was on its way to an answer does nothing beneath. */
+    fun closeByItself() {
+        dialog?.window?.decorView?.let(activity.controller.secondTap::changed)
+        close()
+    }
+
     /** The screen has gone from sight, for good, for another, or to be made again for a turned device. */
     fun hidden() {
         val was = open

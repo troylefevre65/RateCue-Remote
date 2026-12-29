@@ -141,6 +141,8 @@ abstract class Pane(protected val activity: Activity, val root: View) {
         val least = if (can) (TAPPED * density).roundToInt() else 0
         // The state comes once a second, and the line is made anew only where something is another.
         if (isClickable == can && minHeight == least) return
+        // The list has come by itself, and its first line will be where these words are still.
+        if (isClickable && !can) controller.secondTap.changed(this)
         isClickable = can
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = least

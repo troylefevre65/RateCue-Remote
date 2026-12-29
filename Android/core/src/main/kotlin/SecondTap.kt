@@ -21,6 +21,11 @@ import kotlin.math.hypot
  * A mark can also turn into its own opposite, once Music has done what it is for. Play is Pause
  * then, so two taps on it started the music and paused it again, and two on Pause let it play on.
  *
+ * What is under the finger can change by itself as well, while a tap is on its way. Words that say
+ * what became of a choice go after a while, and Play is there again. A star is another track's once
+ * that has come. And where two people reach for Pause as the phone rings, each with a remote, the
+ * first pauses the music, and the second finds Play. Such a tap was meant for what was there before.
+ *
  * And the first of the two may not have been in the app at all: on its icon, on a key of the
  * keyboard that lay over it, or beside Android's panel with the notifications. Where that was is not
  * known, so for a moment no tap counts at any place, or at any that the keyboard may have had.
@@ -56,6 +61,18 @@ class SecondTap(private val near: Float) {
 
     /** The page that has the keys, as far as it is told. */
     private var front = 0
+
+    /** A part of the screen in which something has changed by itself, and until when a tap there is not meant for what has come. */
+    private class Place(val left: Float, val top: Float, val right: Float, val bottom: Float, val until: Long) {
+        fun has(x: Float, y: Float) = x in left..right && y in top..bottom
+    }
+
+    private var changed: List<Place> = emptyList()
+
+    /** When a mark has turned with nobody here having tapped it, and whether it pauses since. */
+    private class Turn(val at: Long, val toPause: Boolean)
+
+    private val byItself = HashMap<Mark, Turn>()
 
     /** Until when a tap is a second half at any place from [unseenFrom] down, since what was tapped was not in the app. */
     private var unseen: Long? = null
@@ -137,9 +154,27 @@ class SecondTap(private val near: Float) {
         if (at - last.at <= COMES_WITHIN) until = maxOf(last.at + SETTLES, at + SEEN)
     }
 
-    /** What was tapped is this mark, which turns into its opposite once Music has done what it is for. [turned] tells when it has. */
-    fun turns(mark: Mark) {
-        turning = last?.let { mark to it }
+    /**
+     * What was tapped is this mark, which turns into its opposite once Music has done what it is for.
+     * [turned] tells when it has.
+     *
+     * False where the tap is to do nothing, since the mark has turned under the finger. A button hears
+     * of its tap a moment after the lifting, and does what the mark says by then. Or somebody else has
+     * just done the same, and what the finger was to do is so already.
+     */
+    fun turns(mark: Mark, at: Long): Boolean {
+        val turn = byItself[mark]?.takeIf { at - it.at < SEEN }
+        when {
+            isOvertaken(at) -> kept(at)
+            // Whoever taps Pause again means it, since the music that has just begun may be too loud. Any other mark
+            // is held a moment longer: another tap right after this one would undo what somebody else has done.
+            turn != null -> if (turn.toPause) byItself.remove(mark) else last?.let { until = it.at + SETTLES }
+            else -> {
+                turning = last?.let { mark to it }
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -148,21 +183,36 @@ class SecondTap(private val near: Float) {
      *
      * Where the mark is `toPause` now, one that was held back does not hold back the one after it.
      * Whoever taps it again and again, since the music is too loud, is to get through.
+     *
+     * Or it has turned by itself: somebody else has tapped theirs, or Music has gone on or stopped.
      */
     fun turned(mark: Mark, at: Long, toPause: Boolean = false) {
-        val (which, tap) = turning ?: return
-        if (which != mark) return
-        turning = null
-        val last = last ?: return
+        val tap = turning?.takeIf { it.first == mark }?.second
+        if (tap != null) turning = null
+        val before = byItself.remove(mark)
+        val last = last
         // Something else was tapped after it, and that was meant. One at the same place is the second half, and may be on its way still.
-        if (last !== tap && hypot(last.x - tap.x, last.y - tap.y) > near) return
-        until = maxOf(tap.at + SETTLES, at + SEEN)
-        joins = !toPause
+        if (tap != null && last != null && (last === tap || hypot(last.x - tap.x, last.y - tap.y) <= near)) {
+            until = maxOf(tap.at + SETTLES, at + SEEN)
+            joins = !toPause
+        } else if (before == null || at - before.at >= SEEN) {
+            byItself[mark] = Turn(at, toPause)
+        }
+        // One that turns back so soon was seen by nobody as anything else: Music can stand still for a moment between two tracks.
     }
 
-    /** True where a finger that comes down here now is at the second half of the last tap. */
+    /**
+     * What was at this place has gone by itself, or is another track's now, and nobody has tapped it
+     * away. A finger that is there before what has come was seen was on its way to what was there.
+     */
+    fun changed(left: Float, top: Float, right: Float, bottom: Float, at: Long) {
+        changed = changed.filter { at < it.until } + Place(left, top, right, bottom, at + SEEN)
+    }
+
+    /** True where a finger that comes down here now is at the second half of the last tap, or was on its way to what has changed by itself. */
     fun isSecond(x: Float, y: Float, at: Long): Boolean {
         if (at < (unseen ?: at) && y >= unseenFrom) return true
+        if (changed.any { at < it.until && it.has(x, y) }) return true
         val last = last ?: return false
         return at < (until ?: return false) && hypot(x - last.x, y - last.y) <= near
     }
