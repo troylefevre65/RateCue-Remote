@@ -106,6 +106,52 @@ class SecondTapTests {
     }
 
     @Test
+    fun aSecondTapOnTheAppsIconDoesNothingInTheApp() {
+        taps.arrives(10_000)
+        assertTrue(second(after = 50), "Its window takes touches before it is the one in front.")
+        taps.came(10_200)
+        assertTrue(second(after = 300))
+        assertTrue(second(after = 699, x = 20f, y = 40f), "Where the icon was is not known.")
+        assertFalse(second(after = 700), "The app was there for half a second.")
+    }
+
+    @Test
+    fun oneMoreAfterATapThatCameWithTheAppBelongsToIt() {
+        taps.arrives(10_000)
+        taps.came(10_200)
+        assertTrue(second(after = 650))
+        taps.kept(10_690)
+        assertTrue(second(after = 950))
+        assertFalse(second(after = 990))
+        // From here on it goes by what was tapped in the app.
+        tap(at = 11_000)
+        assertFalse(second(after = 1_100))
+        taps.did(11_010)
+        assertTrue(second(after = 1_400))
+    }
+
+    @Test
+    fun anAppThatIsBesideAnotherWaitsForNothingLonger() {
+        taps.arrives(10_000)
+        assertTrue(second(after = 1_999))
+        assertFalse(second(after = 2_000), "The other app is the one in front.")
+        // A tap in this one a minute later brings it in front, and the next is meant.
+        tap(at = 70_000)
+        taps.came(70_005)
+        assertFalse(taps.isSecond(300f, 1_100f, 70_200))
+    }
+
+    @Test
+    fun whatWasTappedBeforeTheAppWentIsForgotten() {
+        tap()
+        taps.opens()
+        taps.arrives(10_400)
+        taps.came(10_500)
+        assertTrue(second(after = 999))
+        assertFalse(second(after = 1_000), "The page that the tap had opened is no reason any more.")
+    }
+
+    @Test
     fun whatIsKeptFromAPageIsAsWideAsAFinger() {
         assertEquals(48, SecondTap.NEAR)
         assertTrue(SecondTap.SEEN < SecondTap.SETTLES)
