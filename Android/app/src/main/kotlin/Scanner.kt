@@ -287,8 +287,6 @@ private object Slant {
  */
 class Scanner(
     private val view: TextureView,
-    /** How the screen is turned, in quarter turns: `Display.getRotation()`. */
-    private val rotation: Int,
     private val read: (String) -> Boolean,
     private val failed: () -> Unit,
 ) : TextureView.SurfaceTextureListener, Camera.PreviewCallback {
@@ -296,6 +294,11 @@ class Scanner(
     private val thread = HandlerThread("qr-scanner")
     private lateinit var worker: Handler
     private var camera: Camera? = null
+    private val info = Camera.CameraInfo()
+
+    /** How the screen is turned, in quarter turns: `Display.getRotation()`. */
+    @Volatile
+    private var turned = 0
     private var width = 0
     private var height = 0
     private var frames = 0
@@ -324,7 +327,17 @@ class Scanner(
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    /**
+     * A frame of the camera's has come on the screen. A device that is turned right round, from one
+     * of its sides to the other, has its screen as wide and as high as before, and Android begins no
+     * activity anew for it, nor tells one. So it is looked at here.
+     */
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        val now = view.display?.rotation ?: return
+        if (now == turned || stopped) return
+        turned = now
+        worker.post(::upright)
+    }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         if (!stopped) worker.post { release() }
@@ -332,10 +345,10 @@ class Scanner(
     }
 
     private fun open(surface: SurfaceTexture) {
+        view.display?.let { turned = it.rotation }
         worker.post {
             if (stopped || camera != null) return@post
             try {
-                val info = Camera.CameraInfo()
                 val id = (0 until Camera.getNumberOfCameras()).firstOrNull {
                     Camera.getCameraInfo(it, info)
                     info.facing == Camera.CameraInfo.CAMERA_FACING_BACK
@@ -360,22 +373,33 @@ class Scanner(
                 val chosen = opened.parameters.previewSize
                 width = chosen.width
                 height = chosen.height
-                val degrees = rotation * 90
-                val turn = if (info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) {
-                    (360 - (info.orientation + degrees) % 360) % 360
-                } else {
-                    (info.orientation - degrees + 360) % 360
-                }
-                opened.setDisplayOrientation(turn)
+                upright()
                 opened.setPreviewTexture(surface)
                 opened.startPreview()
                 opened.setOneShotPreviewCallback(this)
-                main.post { fit(turn) }
             } catch (_: Exception) {
                 release()
                 main.post { if (!stopped) failed() }
             }
         }
+    }
+
+    /** Has the camera's picture stand upright on a screen that is turned so. Called on the scanner's thread. */
+    private fun upright() {
+        val camera = camera ?: return
+        val degrees = turned * 90
+        val turn = if (info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) {
+            (360 - (info.orientation + degrees) % 360) % 360
+        } else {
+            (info.orientation - degrees + 360) % 360
+        }
+        try {
+            camera.setDisplayOrientation(turn)
+        } catch (_: RuntimeException) {
+            // A camera that has just gone. Its picture goes with it.
+            return
+        }
+        main.post { fit(turn) }
     }
 
     /** Called on the scanner's thread with one frame. */

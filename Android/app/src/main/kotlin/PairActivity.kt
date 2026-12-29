@@ -315,10 +315,11 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun helpersLine() {
         page.removeCallbacks(becomesLate)
         val none = shownHelpers.isEmpty()
-        if (!none) late = false else if (!late) page.postDelayed(becomesLate, LATE_AFTER)
+        // It is looked at again for as long as there is none. A VPN may have been turned on or off meanwhile, which nobody tells of.
+        if (!none) late = false else page.postDelayed(becomesLate, LATE_AFTER)
         val words = when {
             !none -> getString(R.string.pair_helper_label)
-            late -> getString(R.string.pair_still_looking, getString(R.string.pair_same_network))
+            late -> getString(R.string.pair_still_looking, getString(if (controller.vpnIsInTheWay) R.string.pair_vpn else R.string.pair_same_network))
             else -> getString(R.string.pair_looking)
         }
         helpersLabel.say(words, news = late)
@@ -344,10 +345,8 @@ class PairActivity : Activity(), Controller.Watcher {
         say(null)
         show(scanning, getText(R.string.pair_scan_hint))
         looking = true
-        @Suppress("DEPRECATION")
-        val turned = windowManager.defaultDisplay.rotation
         val scanner = Scanner(
-            camera, turned,
+            camera,
             read = { text ->
                 val link = usable(text)
                 if (link != null) {
@@ -396,8 +395,11 @@ class PairActivity : Activity(), Controller.Watcher {
             // Six digits do not say which Mac they are for, and twelve do not say where it is.
             val scans = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
             lacks(
-                if (shownHelpers.isNotEmpty()) getString(R.string.pair_pick_helper)
-                else getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network)),
+                when {
+                    shownHelpers.isNotEmpty() -> getString(R.string.pair_pick_helper)
+                    controller.vpnIsInTheWay -> getString(R.string.pair_none_found_vpn, getString(R.string.pair_vpn))
+                    else -> getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network))
+                },
             )
             return
         }

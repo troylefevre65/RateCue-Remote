@@ -35,6 +35,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In the library:** an album played in its order, and covers in its lists and in playlists.
 - **On Now Playing:** a way straight to the album of the track that plays, lyrics on a phone, lyrics word by word, and AirPlay outputs.
 - **In a search:** the format of a track before it plays.
+- **In half of a phone that is held sideways,** with another app beside this one: the album picture, with the star and Add to a playlist behind it, and more than one line of a search at a time.
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
 - **In a store:** versions for Google Play and the App Store.
 
@@ -85,7 +86,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | | | |
-| The app for Android | `9774c27` | [App 0.4.1 (build 18)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.1-9774c27) | `a63186c0ca74b427bcbfc326494042e45713cd7d80641ef6d937e81c845222bc` |
+| The app for Android | `e20af32` | [App 0.4.2 (build 19)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.2-e20af32) | `f52454a49fa63d3bff7b862fb54f947f35f90d392887f97236a4523b363d6d25` |
 | The app for iPhone, iPad and Apple TV | | | |
 | RateCue | | | |
 

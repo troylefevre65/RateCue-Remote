@@ -38,8 +38,8 @@ android {
         // Not 37 yet: an app that targets Android 17 has to ask for leave to use the home
         // network, and this one does not ask yet.
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.4.1"
+        versionCode = 19
+        versionName = "0.4.2"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         buildConfigField("boolean", "COMMIT_CHANGED", changedSince.toString())
     }
@@ -79,7 +79,14 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // The tests read the layouts, the sizes, the words and the colors, and the front page
+            // for the part that the first screen opens. Without this Gradle would not run them
+            // again where one of those alone has changed.
+            it.inputs.dir("src/main/res")
+            it.inputs.file(rootProject.file("../README.md"))
+        }
     }
 
     lint {
