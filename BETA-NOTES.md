@@ -32,7 +32,7 @@ These are the versions that are planned. The app's Settings shows its own versio
 | --- | --- | --- |
 | RateCue | The Mac | *To fill in, the Hi-Fi Mac's session* |
 | RateCue Remote Helper | The Mac | *To fill in, the development Mac's session* |
-| RateCue Remote, the app | The phone or tablet | [0.4.1 (build 18)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.1-9774c27) |
+| RateCue Remote, the app | The phone or tablet | [0.4.2 (build 19)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.2-e20af32) |
 
 ## Setting it up
 
@@ -76,8 +76,6 @@ Two more things are set up once for each Mac, and both can wait:
 - **Choose an AirPlay speaker,** or say in a search which format a song has.
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
-
-> *To fill in, the PC's session, and only where the set has App 0.4.1:* **Left open and connected for days, the app runs ahead of the music,** by some tenths of a second a day, in the position and in the lyrics. Close it and open it again. A later app has this mended.
 
 [What waits until after the beta](BETA.md#what-waits-until-after-the-beta) is the whole list.
 

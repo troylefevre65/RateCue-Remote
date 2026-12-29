@@ -38,7 +38,7 @@ body:
     attributes:
       label: Which versions?
       description: The app's Settings has the app's version and the helper's. RateCue has its own in its menu, under "About RateCue".
-      placeholder: App 0.4.1 (build 18), helper 0.3.19, RateCue 0.11.5
+      placeholder: App 0.4.2 (build 19), helper 0.3.19, RateCue 0.11.5
     validations:
       required: true
   - type: input
