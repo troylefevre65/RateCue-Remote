@@ -6,6 +6,8 @@ The remote itself, on Apple's own devices. It is to do what [the Android app](..
 
 **It is on the owner's own devices and on no others,** an iPhone, an iPad and an Apple TV, by TestFlight since Dec 27, 2026. It is no file to download and open, as the Android app is. [How it gets onto a device](#how-it-gets-onto-a-device) has the ways there are, and the one the owner chose.
 
+**To use it,** [USING.md](USING.md) is one short page for whoever has it paired. This page has how it is made, and why.
+
 ## How it looks
 
 **Every song, artist and cover in these pictures is made up,** and so are the numbers and the Mac's name. They were taken on Dec 28, 2026 in Xcode's simulators, with the app as it is in build 1097. The helper behind them is the one in `main`, with a Music that does not exist and plays nothing. The frames round the screens are drawn.
