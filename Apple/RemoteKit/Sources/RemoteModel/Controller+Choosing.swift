@@ -307,7 +307,6 @@ extension Controller {
         late = nil
         // By then something else may have been searched for.
         guard now.query == finding(in: .catalog).query else { return }
-        if now.lines != finding(in: .catalog).lines { linesCame += 1 }
         findings[.catalog] = now
         tell()
     }

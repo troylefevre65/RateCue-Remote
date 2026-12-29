@@ -87,13 +87,11 @@ private struct TakesLines<Lines: View>: View {
 }
 #else
 /// The list of what Apple Music was searched for. The controller is told whether it is at its top, by the mark that lies behind its
-/// first row, and brings lines by itself only then. A tap just after they came was meant for what stood there before, and does nothing.
+/// first row, and brings lines by itself only then.
 private struct TakesLines<Lines: View>: View {
     @ViewBuilder let list: (TopMark) -> Lines
-    @EnvironmentObject private var controller: Controller
     /// Where the list's room begins, under the bar with the search field.
     @State private var top: CGFloat = 0
-    @State private var settles = false
 
     var body: some View {
         list(TopMark(top: top))
@@ -102,11 +100,6 @@ private struct TakesLines<Lines: View>: View {
                 let top = room.frame(in: .global).minY
                 Color.clear.onAppear { self.top = top }.onChange(of: top) { self.top = $0 }
             })
-            .allowsHitTesting(!settles)
-            .onChange(of: controller.linesCame) { came in
-                settles = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if came == controller.linesCame { settles = false } }
-            }
     }
 }
 
@@ -176,6 +169,7 @@ private struct StartLine: View {
                     .wideOfTheFinger()
             }
             .lineStyle()
+            .isFor("again", .line)
             .disabled(!asks)
             .accessibilityHint(asks ? "Asks whether there is a Home now." : "")
             .padding(.top, 14)

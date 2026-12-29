@@ -47,6 +47,7 @@ struct AlbumScreen: View {
                 head
                 Button { if let listing { controller.play(listing) } } label: { Label("Play album", systemImage: "play.fill") }
                     .buttonStyle(RemoteButton(main: true))
+                    .isFor("play all")
                     .disabled(!waits && listing?.tracks.contains(where: \.playable) != true)
                     .notYet(waits)
                 if let album, let said = album.said {
@@ -67,9 +68,10 @@ struct AlbumScreen: View {
                     Text(short).font(.footnote).foregroundColor(Look.dim).padding(.vertical, 6).besideTheLines()
                 }
             }
-            if !artist.isEmpty {
+            // The first tracks come to where this would be, and a tap on it would play one of them.
+            if !artist.isEmpty, !waits {
                 // An album names its artist and gives no reference for one. The artist is searched for by name.
-                Button("More by this artist") { goToArtist(artist) }.foregroundColor(Look.accent).padding(.vertical, 6).besideTheLines()
+                Button("More by this artist") { goToArtist(artist) }.isFor("artist", .line).foregroundColor(Look.accent).padding(.vertical, 6).besideTheLines()
             }
         }
         .remoteList()
