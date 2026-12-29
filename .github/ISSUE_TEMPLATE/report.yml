@@ -10,7 +10,21 @@ body:
 
         Did somebody get in who is not paired, or could somebody? Did something leave your Mac that you had not said yes to? [Report that privately](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new), and not here.
 
-        What is known already, and what to do about it, is in two lists: [for the Mac](https://github.com/troylefevre65/RateCue-Remote/blob/main/INSTALL.md#if-something-goes-wrong) and [for the app](https://github.com/troylefevre65/RateCue-Remote/blob/main/Android/INSTALL.md#if-the-helper-cannot-be-reached).
+        What is known already, and what to do about it, is in two lists: [for the Mac](https://github.com/troylefevre65/RateCue-Remote/blob/main/INSTALL.md#if-something-goes-wrong) and [for the Android app](https://github.com/troylefevre65/RateCue-Remote/blob/main/Android/INSTALL.md#if-the-helper-cannot-be-reached).
+  - type: dropdown
+    id: piece
+    attributes:
+      label: Where did you see it?
+      description: More than one can be right.
+      multiple: true
+      options:
+        - The app on an Android phone or tablet
+        - The app on an iPhone or iPad
+        - The app on an Apple TV
+        - The helper on the Mac, or its installation
+        - RateCue, or the DAC
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
@@ -51,8 +65,9 @@ body:
   - type: input
     id: remote
     attributes:
-      label: Which phone or tablet, and which Android?
-      description: Its Settings has both, under "About phone" or "About tablet".
+      label: Which phone, tablet or Apple TV, and which version of its system?
+      description: Android has both in its Settings, under "About phone" or "About tablet". An iPhone, an iPad and an Apple TV have them in Settings under "General", "About". Leave out the serial number.
+      placeholder: A tablet of 8.7 inches with Android 16
   - type: input
     id: dac
     attributes:
