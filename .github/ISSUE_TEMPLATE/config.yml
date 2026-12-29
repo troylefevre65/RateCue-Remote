@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blank_issues_enabled: true
 contact_links:
-  - name: Somebody could get in who is not paired
+  - name: Somebody could get in who is not paired, or something left my Mac that should not have
     url: https://github.com/troylefevre65/RateCue-Remote/security/advisories/new
     about: Report that privately, and not where everybody can read it.

@@ -8,6 +8,8 @@ body:
       value: |
         **Everybody can read what you write here.** Leave out your name, your addresses, and the titles of your music. "A song of an album from Apple Music" says enough.
 
+        Did somebody get in who is not paired, or could somebody? Did something leave your Mac that you had not said yes to? [Report that privately](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new), and not here.
+
         What is known already, and what to do about it, is in two lists: [for the Mac](https://github.com/troylefevre65/RateCue-Remote/blob/main/INSTALL.md#if-something-goes-wrong) and [for the app](https://github.com/troylefevre65/RateCue-Remote/blob/main/Android/INSTALL.md#if-the-helper-cannot-be-reached).
   - type: textarea
     id: what

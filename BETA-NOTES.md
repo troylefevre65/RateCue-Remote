@@ -24,7 +24,9 @@ It was made for one listener's hi-fi, and has run on that listener's two Macs an
 
 ## What belongs together
 
-These were tried together. The app's Settings shows its own version and the helper's, and says when a newer one is out.
+These are the versions that are planned. The app's Settings shows its own version and the helper's, and says when a newer one is out.
+
+> *To fill in when all of them have been tried together:* "These were tried together." stands in the place of the first sentence then.
 
 | Piece | Runs on | Version |
 | --- | --- | --- |
@@ -56,22 +58,24 @@ Two more things are set up once for each Mac, and both can wait:
 
 ## Before you turn it up
 
-**The loudness is set at your amplifier or DAC.** The app has no volume control. Two things that it can do make the music louder at once, and it asks before each. Turn the amplifier down before you say yes.
+**The loudness is set at your amplifier or DAC.** The app has no volume control. Two things that it can do make the music louder at once, and it asks before each. Turn the amplifier or the DAC down before you say yes.
 
-- **Music's volume set to 100%,** which the app offers where Music's own volume is lower.
+- **Music's volume set to 100%,** which the app offers where Music's own volume is lower. Pause the music first. If Music's volume is the only one you have, say no, and leave it where the music is comfortable.
 - **A song put next while a station plays.** Music turns most of a station's tracks down, and a song put next ends that for the track that plays too.
 
-**What you play after a station can be louder than the station was,** and nothing asks then.
+**Do not count on being asked.** What you play after a station can be louder than the station was, and nothing asks then.
 
 ## What it cannot do yet
 
 - **Show Apple Music's Home,** the page of what Apple picked for you. The app says "Apple does not know this helper yet" where it would be. Nothing is wrong at your Mac, and a search needs none of it.
 - **Change Up Next.** You can look at the list, and put a song next.
 - **Play an album of your own library through.** Its tracks play one at a time. An album of Apple Music plays through, and so does a playlist.
-- **Show lyrics on a phone.** They are on a tablet, which asks before the first time whether the Mac may look them up.
+- **Show lyrics on a phone.** They are on a tablet. Not every song has any, and some have the words without their times. No line is marked then as it is sung.
 - **Choose an AirPlay speaker,** or say in a search which format a song has.
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
+
+> *To fill in, the PC's session, and only where the set has App 0.4.1:* **Left open and connected for days, the app runs ahead of the music,** by some tenths of a second a day, in the position and in the lyrics. Close it and open it again. A later app has this mended.
 
 [What waits until after the beta](BETA.md#what-waits-until-after-the-beta) is the whole list.
 
@@ -81,10 +85,10 @@ The app talks to the helper on your Mac and to nothing else. The helper answers 
 
 - **To Apple's search service,** what you search for. To find a cover it also sends the title, artist and album of the Apple Music track that plays, and the artist and album of one that comes next. Of a track of your own library it sends its album's number in Apple's store, and no words. The covers come from Apple's servers too. No account goes with any of it.
 - **To Apple Music,** the question for your Home, in the name of the account that Music is signed in to. Apple gives this helper none yet.
-- **To LRCLIB,** a free service for lyrics, once you have said yes to it on a tablet: the title, artist, album and length of the track that plays, one of your own library too. LRCLIB sees which tracks are asked for, and the internet address that asks.
+- **To LRCLIB,** a free service for lyrics, once you have said yes to it on a tablet: the title, artist, album and length of the track that plays, one of your own library too. LRCLIB sees which tracks are asked for, and the internet address that asks. Each tablet asks you once, and your yes counts for that tablet alone. **Lyrics from LRCLIB** in its Settings takes it back. Nothing new is looked up for that tablet then, and what the Mac has looked up within the last day is shown all the same.
 - **To GitHub,** the question which releases are out, once a day at most unless you ask it to look now.
 
-In your music library it changes two things, and each only at your tap: the star of the track that plays, and a playlist that you add this track to. [What it opens, and what it keeps](INSTALL.md#what-it-opens-and-what-it-keeps) has more, and how the question to GitHub is turned off.
+In your music library it changes two things, and each only at your tap: the star of the track that plays, and a playlist that you add this track to. With either, a track of Apple Music that was not in your library is put there, and it stays there even where the playlist did not take it. Where the app says that it could not see whether a track was added, look into the playlist before you try again. [What it opens, and what it keeps](INSTALL.md#what-it-opens-and-what-it-keeps) has more, and how the question to GitHub is turned off.
 
 ## When something is wrong
 
@@ -97,12 +101,17 @@ Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new
 - The music stops, does not start or gets louder, and you had not asked for it.
 - Another song plays than the one you tapped, or it comes late or twice.
 - The app shows a format that is not so, or the DAC is set to one that it should not have.
+- RateCue sets a DAC that you had not chosen, or goes on setting one after you turned that off.
 - Something in your library changed, and you had not asked for it.
 - A pairing is lost, or the app closes by itself.
+- One of the three pieces cannot be installed, updated or connected again as its guide has it.
 
 Small things are welcome too, such as words that do not tell you what to do.
 
-**Somebody got in who is not paired, or could?** Report that [privately](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new), and not as above.
+**Two things are reported [privately](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new),** and not as above, since the report itself can give something away:
+
+- Somebody got in who is not paired, or could.
+- Something left your Mac that [this page](#what-leaves-your-home) does not name, or that you had not said yes to.
 
 ## Taking it off again
 
