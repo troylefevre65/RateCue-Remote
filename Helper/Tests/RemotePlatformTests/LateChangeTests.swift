@@ -121,8 +121,14 @@ import Testing
         #expect(moveAsTheNextTrackBegins(rig, on: client) == "wrongTrack")
         #expect(rig.sent == [])
 
-        // The look that follows tells them of the track, and a move along that one counts.
-        for _ in 0..<60 where try title(on: client) != "Freddie Freeloader" { Thread.sleep(forTimeInterval: 0.05) }
+        // The look that follows tells them of the track, and a move along that one counts. The state is asked for ten
+        // times a second, and no more once it names the track: a remote that asks without end is let go.
+        var named = try title(on: client)
+        for _ in 0..<80 where named != "Freddie Freeloader" {
+            Thread.sleep(forTimeInterval: 0.1)
+            named = try title(on: client)
+        }
+        #expect(named == "Freddie Freeloader")
         #expect(code { try client.request(["type": "transport", "action": "seek", "position": 30]) } == nil)
         #expect(rig.sent == ["seek 30.0"])
     }
