@@ -275,6 +275,8 @@ struct PocketLyrics: View {
     }
 
     private func choose(_ at: Double) {
+        // The words go to that row, and have another under the finger.
+        controller.tapDid()
         controller.seek(to: at)
         going.place.back()
     }

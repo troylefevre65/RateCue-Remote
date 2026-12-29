@@ -42,7 +42,7 @@ private struct Presents: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(Touches(stage: stage))
+            .background(Touches(stage: stage, second: controller.secondTap))
             .shownAlone(stage)
             .onAppear {
                 stage.screen = screen
@@ -71,18 +71,21 @@ private struct Presents: ViewModifier {
     private func keepOn(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
 }
 
-/// Has the app's window tell of every touch. What lies over the app's screen is in that window too.
+/// Has the app's window tell of every touch, and heed the second of two taps. What lies over the app's screen is in that window too.
 private struct Touches: UIViewRepresentable {
     let stage: Stage
+    let second: SecondTap
 
-    func makeUIView(context _: Context) -> UIView { Place(stage) }
+    func makeUIView(context _: Context) -> UIView { Place(stage, second) }
     func updateUIView(_: UIView, context _: Context) {}
 
     private final class Place: UIView {
         private let stage: Stage
+        private let second: SecondTap
 
-        init(_ stage: Stage) {
+        init(_ stage: Stage, _ second: SecondTap) {
             self.stage = stage
+            self.second = second
             super.init(frame: .zero)
             isUserInteractionEnabled = false
         }
@@ -94,8 +97,14 @@ private struct Touches: UIViewRepresentable {
             guard let window, window !== stage.window else { return }
             stage.window = window
             window.tells(stage)
+            window.heeds(second)
         }
     }
+}
+
+extension MainClock {
+    /// When a finger or a button was where it is told of. Where the app has been at something else, it is told of that late.
+    func tick(of event: TimeInterval) -> Int { tick() - Int((ProcessInfo.processInfo.systemUptime - event) * 1_000) }
 }
 
 /// What the watch says, for the screen to show, and what the screen tells it.
@@ -143,17 +152,17 @@ final class Stage: ObservableObject {
     private var isFree: Bool {
         guard let window, let root = window.rootViewController, window.windowScene?.activationState == .foregroundActive, !isHeld,
               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return false }
-        return root.pagesOver <= screen.pages
+        return root.pagesOver.count <= screen.pages
     }
 }
 
-private extension UIViewController {
-    /// How many alerts, menus and pages lie over this one, one over the other. What a tab has that is not in front does not count, nor does
+extension UIViewController {
+    /// The alerts, menus and pages that lie over this one, one over the other. What a tab has that is not in front does not count, nor does
     /// a search field: the system has one lie over its own page.
-    var pagesOver: Int {
+    var pagesOver: [UIViewController] {
         var found: [UIViewController] = []
         lookOver(&found)
-        return found.filter { !($0 is UISearchController) }.count
+        return found.filter { !($0 is UISearchController) }
     }
 
     /// What is in a page answers with what lies over the page as well, so each is counted once.
