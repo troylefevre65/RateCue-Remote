@@ -32,7 +32,7 @@ These are the versions that are planned. The app's Settings shows its own versio
 | --- | --- | --- |
 | RateCue | The Mac | *To fill in, the Hi-Fi Mac's session* |
 | RateCue Remote Helper | The Mac | *To fill in, the development Mac's session* |
-| RateCue Remote, the app | The phone or tablet | [0.4.2 (build 19)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.2-e20af32) |
+| RateCue Remote, the app | The phone or tablet | 0.4.3 (build 20) |
 
 ## Setting it up
 
