@@ -174,6 +174,9 @@ class SecondTap(private val near: Float) {
      */
     fun isOvertaken(at: Long): Boolean = last?.let { isSecond(it.x, it.y, at) } == true
 
+    /** How far down the screen a finger was last, where that was since then. Null where it was not: a key has chosen something, or a screen reader. */
+    fun height(since: Long): Float? = last?.takeIf { it.at >= since }?.y
+
     /** Such a one was lifted, and has done nothing. One more right after it belongs to it as well. */
     fun kept(at: Long) {
         // Nothing of the app's was tapped yet, so it was the second half of one that was not in the app.
