@@ -763,7 +763,7 @@
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
     "id" : 34,
-    "message" : "Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
+    "message" : "Apple Music's Home is off at the Mac. A search needs none of it.",
     "ok" : false
   },
   "refusedHomeUnavailable" : {
