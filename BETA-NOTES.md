@@ -71,7 +71,7 @@ Two more things are set up once for each Mac, and both can wait:
 
 ## What it cannot do yet
 
-- **Show Apple Music's Home,** the page of what Apple picked for you. The app says "Apple does not know this helper yet" where it would be. Nothing is wrong at your Mac, and a search needs none of it.
+- **Show Apple Music's Home,** the page of what Apple picked for you. Where it would be, the app says that Home is off at the Mac, or that Apple does not know this helper yet. Nothing is wrong at your Mac, and a search needs none of it.
 - **Change Up Next.** You can look at the list, and put a song next.
 - **Play an album of your own library through.** Its tracks play one at a time. An album of Apple Music plays through, and so does a playlist.
 - **Show lyrics on a phone.** They are on a tablet. Not every song has any, and some have the words without their times. No line is marked then as it is sung.
@@ -90,7 +90,7 @@ Two things may look like faults and are none. Play Next brings Music to the fron
 The app talks to the helper on your Mac and to nothing else. The helper answers on your home network alone, encrypted, and only the remotes that you paired. It sends this out to the web:
 
 - **To Apple's search service,** what you search for. To find a cover it also sends the title, artist and album of the Apple Music track that plays, and the artist and album of one that comes next. Of a track of your own library it sends its album's number in Apple's store, and no words. The covers come from Apple's servers too. No account goes with any of it.
-- **To Apple Music,** the question for your Home, in the name of the account that Music is signed in to. Apple gives this helper none yet.
+- **To Apple Music,** where Home is turned on at the Mac, the question for it, in the name of the account that Music is signed in to. Apple gives this helper none yet. [The Mac's guide](INSTALL.md#apple-music-for-home) says how Home is turned off.
 - **To LRCLIB,** a free service for lyrics, once you have said yes to it on a tablet: the title, artist, album and length of the track that plays, one of your own library too. LRCLIB sees which tracks are asked for, and the internet address that asks. Each tablet asks you once, and your yes counts for that tablet alone. **Lyrics from LRCLIB** in its Settings takes it back. Nothing new is looked up for that tablet then, and what the Mac has looked up within the last day is shown all the same.
 - **To GitHub,** the question which releases are out, once a day at most unless you ask it to look now.
 
