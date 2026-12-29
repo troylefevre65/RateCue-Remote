@@ -77,6 +77,8 @@ Two more things are set up once for each Mac, and both can wait:
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
 
+**One is a fault, and stays in this beta.** Where the Mac's clock was fast and is set back, the position and the lyrics in the app run ahead of the music by as much. Go to another app and come back, and they are right again. In a night on my Mac the clock was never out by more than a few thousandths of a second, so you may never see it.
+
 [What waits until after the beta](BETA.md#what-waits-until-after-the-beta) is the whole list.
 
 ## What leaves your home
