@@ -56,6 +56,8 @@ Two more things are set up once for each Mac, and both can wait:
 - **RateCue does not open by itself after a restart** unless **Launch at Login** is on in its menu. The helper does, as soon as you are logged in.
 - **A Mac that sleeps may not answer.** Music keeps the Mac awake while it plays. After that it goes to sleep as its settings say, and nobody has tried whether the app can wake it. To keep it awake, turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook the same is under **Battery**, **Options**, for when it has its power adapter.
 
+**And on the phone or tablet:** a VPN can keep the app from the Mac. [The app's page](Android/INSTALL.md#if-the-helper-cannot-be-reached) says what to do about it.
+
 ## Before you turn it up
 
 **The loudness is set at your amplifier or DAC.** The app has no volume control. Two things that it can do make the music louder at once, and it asks before each. Turn the amplifier or the DAC down before you say yes.
