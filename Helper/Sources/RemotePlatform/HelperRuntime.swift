@@ -33,7 +33,10 @@ public final class HelperRuntime: RemoteBackend {
         /// them at most. A handset gives an answer 13 seconds.
         public var originalsWithin = 6.0
         public var originalsUntil = 10.0
+        /// The Mac's time of day, for what is held against another program's or is told as a date.
         public var clock: () -> Date = { Date() }
+        /// The time in the states that the remotes are told.
+        public var toldTime: () -> Date = Clocks.told
         /// The longest a client that has said hello waits for a fresh look at Music. After it the
         /// client is told that Music is not answering.
         public var helloWithin = 3.0
@@ -506,7 +509,7 @@ public final class HelperRuntime: RemoteBackend {
         guard !greeting.isAnswered else { return }
         greetings.removeAll { $0 === greeting }
         // The same state a look gives when Music leaves it unanswered.
-        let state = StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.clock())
+        let state = StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.toldTime())
         greeting.answer(state.json)
         server.log("Music had not answered in \(Self.seconds(parts.helloWithin)) seconds. A client that said hello was told so.")
         // It is how things stand for every client, and what the next look is held against.
@@ -545,7 +548,7 @@ public final class HelperRuntime: RemoteBackend {
     /// would be where it was then. On the server's queue.
     private func lastStateAsOfNow() -> RemoteState? {
         var state = lastState
-        state?.at = parts.clock()
+        state?.at = parts.toldTime()
         return state
     }
 
@@ -800,7 +803,7 @@ public final class HelperRuntime: RemoteBackend {
         // Music's process is there, and a remote is told so before Music has answered a look: what a
         // look finds that Music leaves unanswered.
         if lastState?.music.running == false {
-            tell(StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.clock()), greeted: 0)
+            tell(StateBuilder.make(music: .failure(.timedOut), rateCue: parts.rateCue(), now: parts.toldTime()), greeted: 0)
         }
         answerWhoeverAsked()
     }
@@ -2191,7 +2194,7 @@ public final class HelperRuntime: RemoteBackend {
             stuckSince = nil
         }
         let state = StateBuilder.make(
-            music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
+            music: music, rateCue: parts.rateCue(), now: parts.toldTime(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
             opensMusic: parts.openMusic != nil, standstill: standstill.told(at: Clocks.continuous()), station: isAStation
         )
         return (state, isBetweenTracks)

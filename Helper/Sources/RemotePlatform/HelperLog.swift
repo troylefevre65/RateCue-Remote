@@ -68,4 +68,13 @@ public enum Clocks {
     public static func continuous() -> Double {
         Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000
     }
+
+    /// The time in the states that the remotes are told: the Mac's as the helper first gave it, and from there on by the clock
+    /// above. A remote works out where the track is from these stamps and its own running clock, and holds them against no time of
+    /// day. The Mac's own clock can be set back while a track plays, and stamps by that one have the track ahead of the music by as
+    /// much, for as long as the connection holds.
+    public static let told: @Sendable () -> Date = {
+        let began = Date(), at = continuous()
+        return { began.addingTimeInterval(continuous() - at) }
+    }()
 }
