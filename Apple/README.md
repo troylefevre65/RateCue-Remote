@@ -164,6 +164,15 @@ xcodebuild -project Apple/RateCueRemote.xcodeproj -scheme "RateCue Remote" \
 - **Somebody else** builds it from this source with Xcode and an Apple Account of their own, under a bundle identifier of their own.
 - **Tried:** the release archive that an upload starts from, for each of the two systems, made at the command line in some 17 seconds each and not signed. The icons, the privacy declaration and the answer on encryption are in it. **The signing, on Dec 27:** such an archive is signed at its export, with a certificate whose key stays at Apple and with a profile for each system, and no device has to be registered for it. Apple's own check found nothing against either app. It wants the app's record to be there first.
 
+## If the helper cannot be reached
+
+**"The helper cannot be reached. Looking for it…"** is what the app says while it finds nobody. It goes on looking by itself, and it is back as soon as the Mac is.
+
+1. See that the device is on the same network as the Mac, and not on a guest network. The app says so on an iPhone or iPad that has no Wi-Fi.
+2. See that the Mac is awake and that the helper runs there. RateCue's menu says so in its **RateCue Remote** row.
+3. See that the app may use the local network. The app says so where it may not, and where to allow it: in Settings, under **Privacy & Security**, **Local Network**.
+4. **See whether a VPN is on, and how it is set.** By itself a VPN on an Apple device leaves the home network alone. A VPN's app can ask for more, with [one setting](https://developer.apple.com/documentation/networkextension/nevpnprotocol/includeallnetworks) or [another](https://developer.apple.com/documentation/networkextension/nevpnprotocol/enforceroutes), and both are off by default. An iPhone or iPad leaves the home network out [even then](https://developer.apple.com/documentation/networkextension/nevpnprotocol/excludelocalnetworks), unless the VPN's app turns that off too. Look in it for a setting that allows the local network, or turn the VPN off while you use the remote. This is from Apple's documentation, and nobody has tried the app with a VPN. The app does not name a VPN as the reason, as [the one for Android](../Android/INSTALL.md#if-the-helper-cannot-be-reached) does. No documented way for it to find that out was found.
+
 ## What was seen, and what was not
 
 As of the evening of Dec 27, 2026.
