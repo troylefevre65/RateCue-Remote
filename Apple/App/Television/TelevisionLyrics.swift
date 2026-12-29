@@ -143,6 +143,8 @@ struct TelevisionLyrics: View {
         // Should the question not have come up, a click brings it.
         guard controller.lyrics != .leave else { return isAsked = true }
         guard let at = sheet?.row(going.chosen)?.at else { return toTransport() }
+        // The line is let go of with that, and the next click is for the transport.
+        controller.tapDid()
         controller.seek(to: at)
         going.place.back()
     }

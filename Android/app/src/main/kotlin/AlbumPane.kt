@@ -36,7 +36,8 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val adapter = EntryAdapter(context, controller.covers) { song, _ -> ways.offer(song) }
+    private val steady = Steady(list, controller.secondTap, ::lines)
+    private val adapter = EntryAdapter(context, controller.covers) { song, place -> if (steady.meant(place, song)) ways.offer(song) }
     private val opened: Controller.Opened? = controller.album
 
     /** The words after the last track, where Apple Music lists fewer than the album has. */
@@ -64,9 +65,12 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
                 moves.toSearch()
             }
         }
-        list.setOnItemClickListener { _, _, position, _ -> adapter.getItem(position)?.let(controller::play) }
+        list.setOnItemClickListener { _, _, position, _ -> adapter.getItem(position)?.takeIf { steady.meant(position, it) }?.let(controller::play) }
         // A press held on a track offers the ways to play it, as the mark at its end does.
-        list.setOnItemLongClickListener { _, _, position, _ -> adapter.getItem(position)?.let(ways::offer) == true }
+        list.setOnItemLongClickListener { _, _, position, _ ->
+            val track = adapter.getItem(position)
+            !steady.meant(position, track) || track?.let(ways::offer) == true
+        }
         // Where the tracks did not come, a tap on what says so asks for them again.
         status.setOnClickListener { controller.listAgain() }
     }
@@ -85,8 +89,10 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
         opened?.let(controller::close)
     }
 
+    /** What is in the list, line by line. */
+    private fun lines(): List<Any> = adapter.rows
+
     override fun changed() {
-        val controller = controller
         val paired = controller.pairing
         val opened = opened
         if (paired == null || controller.link == Link.Removed || opened == null || !stands) {
@@ -94,7 +100,13 @@ class AlbumPane(activity: Activity, root: View, private val moves: Moves, privat
             moves.back()
             return
         }
-        link.say(Says.link(controller.link, paired.helper), news = settled)
+        steady.through { refresh(opened, paired.helper) }
+    }
+
+    /** Shows what there is now of this album, from this helper. */
+    private fun refresh(opened: Controller.Opened, helper: String) {
+        val controller = controller
+        link.say(Says.link(controller.link, helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val listing = opened.listing

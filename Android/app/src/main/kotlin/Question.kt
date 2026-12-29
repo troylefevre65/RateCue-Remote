@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.os.SystemClock
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.LouderNext
@@ -82,6 +83,8 @@ class Question(private val activity: Activity) {
         dialog.show()
         dialog.window?.run { callback = Touches.Between(activity, second, callback) }
         second.did()
+        // Where the app comes in front with a question open, that is what is there, and its screen beneath is told of nothing.
+        second.came(SystemClock.uptimeMillis())
         if (!carefully) return
         // Only once its window is there does the button know that keys are used, and not touches.
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).run { post { requestFocus() } }

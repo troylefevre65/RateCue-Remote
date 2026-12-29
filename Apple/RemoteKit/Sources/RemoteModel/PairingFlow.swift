@@ -23,7 +23,8 @@ public final class PairingFlow: ObservableObject {
         case done
     }
 
-    @Published public private(set) var stage = Stage.choosing
+    /// A second tap on what led to the next one does nothing there: it may not say for the person that the two numbers are the same.
+    @Published public private(set) var stage = Stage.choosing { didSet { if stage != oldValue { controller.tapDid() } } }
     /// What went wrong, in words for the screen.
     @Published public private(set) var said: String?
     /// What the Mac's list of remotes will call this one.
