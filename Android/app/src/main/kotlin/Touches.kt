@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import android.view.Window
 import org.ratecue.remote.core.SecondTap
 import kotlin.math.hypot
@@ -18,13 +17,21 @@ import kotlin.math.hypot
  *
  * A finger that moves is at something else: a list that has just come can be moved at once. So such
  * a touch is held back only until it is known whether it moves, and is given to the window whole then.
+ * One that merely slides a little as it taps is not. A button takes that for a tap, and the bar with
+ * the track's position for a new one.
  */
 class Touches(context: Context, private val second: SecondTap, private val window: (MotionEvent) -> Boolean) {
-    /** How far a finger goes before Android takes it for one that moves. */
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    /**
+     * How far a finger goes before it is taken for one that moves: as far as the second of two taps can
+     * be from the first. Android has a sixth of that, and a tap that slides a little goes further.
+     */
+    private val far = SecondTap.NEAR * context.resources.displayMetrics.density
 
     /** How the touch began that is held back. Null while none is. */
     private var held: MotionEvent? = null
+
+    /** True once another finger has come to the one that is held back. The window is given neither. */
+    private var isJoined = false
 
     /** Gives this to the window, or holds it back. True where it was taken. */
     fun pass(event: MotionEvent): Boolean {
@@ -49,7 +56,8 @@ class Touches(context: Context, private val second: SecondTap, private val windo
                 if (event.actionMasked == MotionEvent.ACTION_UP) second.tapped(event.rawX, event.rawY, event.eventTime)
             }
             else -> if (began != null) {
-                if (event.pointerCount == 1 && hypot(event.rawX - began.rawX, event.rawY - began.rawY) <= slop) return true
+                if (event.pointerCount > 1) isJoined = true
+                if (isJoined || hypot(event.rawX - began.rawX, event.rawY - began.rawY) <= far) return true
                 window(began)
                 forget()
             }
@@ -60,6 +68,7 @@ class Touches(context: Context, private val second: SecondTap, private val windo
     private fun forget() {
         held?.recycle()
         held = null
+        isJoined = false
     }
 
     /**
@@ -75,6 +84,9 @@ class Touches(context: Context, private val second: SecondTap, private val windo
 
 /** What was tapped has done what it is for, just now. Another tap at its place is its second half for a moment. */
 fun SecondTap.did() = did(SystemClock.uptimeMillis())
+
+/** The app comes in front, just now. */
+fun SecondTap.arrives() = arrives(SystemClock.uptimeMillis())
 
 /** Opens another of the app's screens, as what was tapped asks for. A second tap on that does nothing on the screen that comes. */
 fun Activity.goTo(screen: Intent) {

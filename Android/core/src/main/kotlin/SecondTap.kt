@@ -18,6 +18,9 @@ import kotlin.math.hypot
  * for what has come, however soon it is. And where a tap leaves everything in its place, as one on
  * the mark for the next track does, two of them are two.
  *
+ * The app's own icon is tapped twice as well, and the second time the app is there. Where the first
+ * was is not known then, so for a moment no tap counts at any place.
+ *
  * `near` is how far from the first its second half can land, in the pixels the taps are told in.
  * The times are in milliseconds, by the clock the taps are told with.
  */
@@ -31,6 +34,12 @@ class SecondTap(private val near: Float) {
 
     /** True while the page that the last tap opened is on its way. */
     private var coming = false
+
+    /** When the app began to come in front, until it is there. */
+    private var arrived: Long? = null
+
+    /** Until when a tap at any place is a second half, since the app has just come in front. */
+    private var unseen: Long? = null
 
     /** A finger was lifted here. */
     fun tapped(x: Float, y: Float, at: Long) {
@@ -46,8 +55,22 @@ class SecondTap(private val near: Float) {
         coming = true
     }
 
-    /** A page is there and can be tapped. That says something only where the last tap opened one. */
+    /**
+     * The app is coming in front of another, or back as the device wakes. What was tapped for that
+     * was not in the app. [came] tells when it is there.
+     */
+    fun arrives(at: Long) {
+        last = null
+        until = null
+        coming = false
+        arrived = at
+        unseen = at + COMES_WITHIN
+    }
+
+    /** A page is there and can be tapped. That says something only where the last tap opened one, or where the app itself has just come. */
     fun came(at: Long) {
+        arrived?.let { if (at - it <= COMES_WITHIN) unseen = at + SEEN }
+        arrived = null
         if (coming) did(at)
     }
 
@@ -61,13 +84,15 @@ class SecondTap(private val near: Float) {
 
     /** True where a finger that comes down here now is at the second half of the last tap. */
     fun isSecond(x: Float, y: Float, at: Long): Boolean {
+        if (at < (unseen ?: at)) return true
         val last = last ?: return false
         return at < (until ?: return false) && hypot(x - last.x, y - last.y) <= near
     }
 
     /** Such a one was lifted, and has done nothing. One more right after it belongs to it as well. */
     fun kept(at: Long) {
-        until = maxOf(until ?: at, at + AGAIN)
+        // Nothing of the app's was tapped yet, so it was one that came with the app.
+        if (last == null) unseen = maxOf(unseen ?: at, at + AGAIN) else until = maxOf(until ?: at, at + AGAIN)
     }
 
     companion object {

@@ -641,8 +641,9 @@ class Controller(private val context: Context) : Session.Listener {
         watchers.remove(watcher)
     }
 
-    /** A screen of the app has come on show. */
+    /** A screen of the app has come on show. Where none was, the app has come in front, or its screen is made again for a turned device. */
     fun shown() {
+        if (onShow == 0) secondTap.arrives()
         onShow += 1
         leaving?.cancel()
         leaving = null
