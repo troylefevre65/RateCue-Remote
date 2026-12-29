@@ -15,6 +15,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `backdrop.json` | The colour behind Now Playing |
 | `home-network.json` | Which addresses an app goes to |
 | `typed-code.json` | The digits a person types to pair, and which helper they name |
+| `helper-clock.json` | What the helper's clock reads, for a remote that is connected for days and whose own clock runs faster or slower |
 | `seek-watch.json` | What the bar shows after the position was let go, until the helper's state has it |
 | `state-watch.json` | How long a track stays on show when a look at Music has failed |
 | `device-watch.json` | Whether the device has the track's format, in RateCue's words, and what is seen without a tap where it has not, as the listener chose |
