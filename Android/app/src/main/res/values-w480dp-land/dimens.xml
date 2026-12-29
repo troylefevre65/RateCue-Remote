@@ -13,4 +13,5 @@
     <dimen name="transport_play_padding">16dp</dimen>
     <dimen name="transport_gap">10dp</dimen>
     <dimen name="transport_high">0dp</dimen>
+    <dimen name="lyrics_beside">256dp</dimen>
 </resources>

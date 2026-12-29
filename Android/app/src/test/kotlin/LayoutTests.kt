@@ -105,6 +105,14 @@ class LayoutTests {
         it.eitherWay <= minOf(wide, high) && it.wide <= wide && it.high <= high && it.side in setOf(null, if (wide > high) "land" else "port")
     }.maxWith(compareBy({ it.eitherWay }, { it.wide + it.high }, { it.side != null })).value
 
+    private val transport = listOf("transport_side", "transport_side_padding", "transport_play", "transport_gap").map(::sizes)
+
+    /** How wide the transport is from the outer edge of the mark for back to that of the one for next. */
+    private fun marks(wide: Int, high: Int): Float {
+        val (side, padding, play, gap) = transport.map { it.at(wide, high) }
+        return 2 * (side - padding) + play + 2 * gap
+    }
+
     /**
      * Half of a phone's screen can be wider than it is high and narrower than any phone on its
      * side. Up to App 0.4.1 the transport had the sizes for a phone on its side there, and the
@@ -113,15 +121,27 @@ class LayoutTests {
     @Test
     fun theTransportsMarksAreWholeInEveryWindowOfAPhone() {
         val shares = sizes("words_share")
-        val (sides, paddings, plays, gaps) = listOf("transport_side", "transport_side_padding", "transport_play", "transport_gap").map(::sizes)
         val windows = (320..960).flatMap { wide -> listOf(240, 400, 599, 960).map { high -> wide to high } }.filter { (wide, high) -> minOf(wide, high) < 600 }
         val cut = windows.filter { (wide, high) ->
             // Upright, Now Playing leaves 24dp at either side. On its side the picture is beside the words, 20dp from them, and has nine parts of the rest.
             val share = shares.at(wide, high)
             val room = if (wide > high) (wide - 68) * share / (9 + share) else wide - 48f
-            val marks = 2 * (sides.at(wide, high) - paddings.at(wide, high)) + plays.at(wide, high) + 2 * gaps.at(wide, high)
-            marks > room
+            marks(wide, high) > room
         }
         assertEquals(emptyList(), cut)
+    }
+
+    /**
+     * A tablet's free window can be as small as a phone's. Up to App 0.4.1 what plays kept 256dp of
+     * it on the page with the lyrics, and in the smallest window the words had a column a few
+     * letters wide.
+     */
+    @Test
+    fun theWordsOfASongHaveRoomBesideWhatPlays() {
+        val beside = sizes("lyrics_beside")
+        val windows = (387..1280).flatMap { wide -> listOf(320, 480, 600, 800).map { high -> wide to high } }.filter { (wide, high) -> wide > high }
+        // What plays has 24dp at either side of it, and the words 16dp after them.
+        assertEquals(emptyList(), windows.filter { (wide, high) -> wide - 64 - beside.at(wide, high) < 160 }, "the words")
+        assertEquals(emptyList(), windows.filter { (wide, high) -> marks(wide, high) > beside.at(wide, high) }, "the marks beside them")
     }
 }

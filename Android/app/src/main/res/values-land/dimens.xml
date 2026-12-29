@@ -17,4 +17,11 @@
     <dimen name="transport_play_padding">9dp</dimen>
     <dimen name="transport_gap">4dp</dimen>
     <dimen name="transport_high">84dp</dimen>
+
+    <!--
+      What plays has as much beside the words of its song in such a window, which a tablet can have
+      too. The words have the rest: 163dp in the smallest free window that Android 16 makes, 387dp
+      wide.
+    -->
+    <dimen name="lyrics_beside">160dp</dimen>
 </resources>
