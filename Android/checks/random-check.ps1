@@ -114,6 +114,8 @@ function Test-Connected { $xml = Get-Xml 2; [bool]($xml -and $xml.SelectSingleNo
 # Has the app connected with the stand-in, by a new pairing where a touch has forgotten the old one. The stand-in pauses for it: Android gives no words of a screen on which the position moves.
 function Connect-App {
     Tell "pause"
+    # The last touches can leave Android's own panel drawn half down, where the command that forbids it is not known. It has the keys then, and the app beneath it is not in front.
+    Sh "cmd statusbar collapse || service call statusbar 2" | Out-Null
     Start-App
     Start-Sleep -Seconds 4
     if (Test-Connected) { return }
@@ -131,10 +133,13 @@ function Connect-App {
     if (-not (Test-Connected)) { throw "The app did not connect with the stand-in. A stand-in takes 16 remotes: `"handsets`" lists them, and `"forget ID`" removes one." }
 }
 
-# Keeps what there is to go by of a fault or a hang: what Android wrote down, which window has the keys, and what is on the screen. A
-# hang has nothing in the log of faults. The app is ended then, so that the next run does not begin with one that hangs.
+# Keeps what there is to go by of a fault or a hang, or where the app does not come to the front: what Android wrote down, which window
+# has the keys, what is in front, and what is on the screen. A hang has nothing in the log of faults. The app is ended then, so that the
+# next run does not begin with one that hangs.
 function Save-Trouble([int]$run) {
-    $of = [ordered]@{ "The log of faults" = "logcat -b crash -d"; "The last hangs" = "dumpsys dropbox --print data_app_anr | tail -n 700"; "The windows and the keys" = "dumpsys input | head -n 140" }
+    $of = [ordered]@{ "The log of faults" = "logcat -b crash -d"; "The last hangs" = "dumpsys dropbox --print data_app_anr | tail -n 700"; "The windows and the keys" = "dumpsys input | head -n 140"
+        "What is in front" = "(dumpsys window windows; dumpsys window displays) | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep -E 'ResumedActivity|mFocusedActivity|Hist #'; dumpsys power | grep mWakefulness="
+        "The last of the log" = "logcat -d -v time | tail -n 400" }
     $of.Keys | ForEach-Object { "==== $_"; Sh $of[$_] } | Set-Content (Join-Path $Out "trouble-$run.txt")
     Sh "screencap -p /sdcard/rcr-trouble.png" | Out-Null
     & $adb @sel pull /sdcard/rcr-trouble.png (Join-Path $Out "trouble-$run.png") 2>&1 | Out-Null
@@ -197,6 +202,10 @@ try {
 } catch {
     $stopped = $_.Exception.Message
     Add-Result "run" "STOP" $stopped
+    if ($stopped -match "come to the front|did not connect") {
+        Save-Trouble $run
+        Write-Host "      what Android has of it is in trouble-$run.txt, and the screen in trouble-$run.png"
+    }
 } finally {
     if ($fell -gt 0) { Add-Result "crashes" "FAIL" "the app ended by a fault or hung in $fell runs" }
     elseif ($sent -gt 0) { Add-Result "crashes" "PASS" "Android has noted neither a fault nor a hang of the app" }
