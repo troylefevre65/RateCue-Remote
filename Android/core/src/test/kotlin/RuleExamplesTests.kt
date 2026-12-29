@@ -406,6 +406,8 @@ class RuleExamplesTests {
                     "tapped" -> step.part(what)!!.let { taps.tapped(it.number("x")!!.toFloat(), it.number("y")!!.toFloat(), it.whole("at")!!.toLong()) }
                     "opens" -> taps.opens()
                     "arrives" -> taps.arrives(step.whole(what)!!.toLong())
+                    "covered" -> taps.covered(step.whole(what)!!.toLong())
+                    "uncovered" -> step.part(what)!!.let { taps.uncovered(from = it.number("from")!!.toFloat(), at = it.whole("at")!!.toLong()) }
                     "came" -> taps.came(step.whole(what)!!.toLong())
                     "did" -> taps.did(step.whole(what)!!.toLong())
                     "turns" -> taps.turns(SecondTap.Mark.Player)
