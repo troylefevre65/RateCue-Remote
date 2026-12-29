@@ -51,7 +51,8 @@ struct PairScreen: View {
             .background(Look.background.ignoresSafeArea())
             .navigationTitle("Pair with the helper")
             .smallTitle()
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            // The word has its color itself: an Apple TV wrote it in white on a light ground, whatever color the button was given.
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Cancel").foregroundColor(Look.accent) } } }
         }
         .navigationViewStyle(.stack)
         .onChange(of: Step(stage: flow.stage, said: flow.said)) { [was = flow.stage] in $0.stage == was ? Aloud.say($0.said) : tell($0) }
