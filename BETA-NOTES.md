@@ -98,7 +98,7 @@ Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new
 
 Small things are welcome too, such as words that do not tell you what to do.
 
-**Somebody got in who is not paired, or could?** Report that [privately](https://github.com/troylefevre65/RateCue/security/advisories/new), and not as above. The form is RateCue's, and the same people read it.
+**Somebody got in who is not paired, or could?** Report that [privately](https://github.com/troylefevre65/RateCue-Remote/security/advisories/new), and not as above.
 
 ## Taking it off again
 
