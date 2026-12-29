@@ -344,10 +344,8 @@ class PairActivity : Activity(), Controller.Watcher {
         say(null)
         show(scanning, getText(R.string.pair_scan_hint))
         looking = true
-        @Suppress("DEPRECATION")
-        val turned = windowManager.defaultDisplay.rotation
         val scanner = Scanner(
-            camera, turned,
+            camera,
             read = { text ->
                 val link = usable(text)
                 if (link != null) {
