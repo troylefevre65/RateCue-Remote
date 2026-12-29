@@ -1,0 +1,28 @@
+{
+  "rule": "SecondTap",
+  "about": "Whether a tap is the second half of the one before it. It does nothing then. Whoever taps twice, by habit or since nothing seemed to happen, means what was there at first, and by the second tap something else can be under the finger. `steps` has what happened, in its order. A finger was lifted at a place (`tapped`). What it tapped opens a page, which is on its way (`opens`). A page is there and can be tapped (`came`). What was tapped has done what it is for at once, such as a question that opened or closed, a list that came in the same window, or a song that was asked for (`did`). A second half was lifted, and has done nothing (`kept`). Then a finger comes down at `x` and `y`, at the time `at`. Places are in dp on Android and in points on Apple's devices, and times in milliseconds. A finger that moves is no tap: it is not held back, whatever this gives.",
+  "cases": [
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}], "x": 100, "y": 400, "at": 1450}, "gives": true, "why": "Two taps on Cancel, 0.45 s apart. The question has closed, and there is a song under the finger."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}], "x": 100, "y": 400, "at": 1699}, "gives": true},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}], "x": 100, "y": 400, "at": 1700}, "gives": false, "why": "0.7 s after the first, somebody can have seen what is there."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}], "x": 140, "y": 426, "at": 1450}, "gives": true, "why": "47.7 from the first."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}], "x": 140, "y": 428, "at": 1450}, "gives": false, "why": "48.8 from the first. A tap somewhere else is meant for what has come, however soon it is."},
+    {"of": "isSecond", "given": {"steps": [], "x": 100, "y": 400, "at": 1450}, "gives": false, "why": "Nothing was tapped yet."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}], "x": 100, "y": 400, "at": 1200}, "gives": false, "why": "Two taps on the mark for the next track are two: the first has put nothing else under the finger."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}], "x": 100, "y": 400, "at": 1900}, "gives": true, "why": "The page is still on its way, and another tap would open it once more."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"came": 1080}], "x": 100, "y": 400, "at": 1699}, "gives": true},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"came": 1080}], "x": 100, "y": 400, "at": 1700}, "gives": false, "why": "A page that is there at once has the same 0.7 s as anything else."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"came": 1900}], "x": 100, "y": 400, "at": 2399}, "gives": true},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"came": 1900}], "x": 100, "y": 400, "at": 2400}, "gives": false, "why": "A page that was slow to come is there for half a second first."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}], "x": 100, "y": 400, "at": 2999}, "gives": true},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}], "x": 100, "y": 400, "at": 3000}, "gives": false, "why": "A page that never comes holds nothing up."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"came": 1080}, {"came": 1600}], "x": 100, "y": 400, "at": 1750}, "gives": false, "why": "Something lay over the app for a moment. The page is there again, and not by a tap."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"came": 1080}], "x": 100, "y": 400, "at": 1200}, "gives": false, "why": "The tap has opened nothing."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 3100}], "x": 100, "y": 400, "at": 3150}, "gives": false, "why": "What comes about more than two seconds after a tap has not come of it."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"did": 1010}, {"came": 1080}], "x": 100, "y": 400, "at": 1699}, "gives": true, "why": "An answer that opens a page, and closes its question."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"opens": true}, {"did": 1010}, {"came": 1080}], "x": 100, "y": 400, "at": 1700}, "gives": false},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}, {"kept": 1470}], "x": 100, "y": 400, "at": 1769}, "gives": true, "why": "The third of three taps, 0.3 s after the second."},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}, {"kept": 1470}], "x": 100, "y": 400, "at": 1770}, "gives": false},
+    {"of": "isSecond", "given": {"steps": [{"tapped": {"x": 100, "y": 400, "at": 1000}}, {"did": 1010}, {"tapped": {"x": 100, "y": 400, "at": 1800}}], "x": 100, "y": 400, "at": 1900}, "gives": false, "why": "The tap before this one is another, and has put nothing there."}
+  ]
+}
