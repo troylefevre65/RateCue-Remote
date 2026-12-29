@@ -86,7 +86,7 @@ In your music library it changes two things, and each only at your tap: the star
 
 Look here first: [the list for the Mac](INSTALL.md#if-something-goes-wrong), and for the app [if the helper cannot be reached](Android/INSTALL.md#if-the-helper-cannot-be-reached) and [if no format is shown](Android/INSTALL.md#if-no-format-is-shown).
 
-Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library.
+Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library. The helper's log, which the form asks for, has the names of your Mac and of your remotes in it.
 
 **Report one of these at once.** The beta is not done while one is open:
 
