@@ -135,6 +135,24 @@ import Testing
         #expect(lines.isEmpty)
     }
 
+    /// Only one helper is kept. Whoever has a pairing that works is told that the link's helper takes its place.
+    @Test func aLinkOfAnotherHelperSaysWhatItTakesThePlaceOf() throws {
+        let link = try #require(PairingLink(parsing: link()))
+        func asked(_ pairing: Pairing?) -> String? {
+            let device = HandDevice(paired: false)
+            device.store.pairing = pairing
+            return PairingFlow(HandRemote(device).controller, name: "A Device", scans: true).replaced(by: link)
+        }
+        var other = HandDevice.pairing
+        other.certificate = try #require(Fingerprint(parsing: String(repeating: "0", count: 64)))
+        other.helper = "Another Mac"
+        #expect(asked(other) == "This remote is paired with Another Mac now. This helper would take its place.")
+        other.helper = " "
+        #expect(asked(other) == "This remote is paired with another helper now. This helper would take its place.")
+        #expect(asked(HandDevice.pairing) == nil, "The same helper, paired anew.")
+        #expect(asked(nil) == nil, "Nothing is paired.")
+    }
+
     @Test func aLinkThatIsNoPairingSaysSoAndLeavesTheRestAsItIs() {
         flow.opened("ratecue-remote://pair?host=192.168.1.20")
         #expect(flow.said == "That QR code is not a RateCue Remote pairing.")
