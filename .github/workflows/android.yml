@@ -35,3 +35,13 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           sh ./gradlew --no-daemon --console=plain --continue :core:test :link:test :app:testDebugUnitTest :app:lintDebug
+      # Gradle names the tests that fail and says nothing of the others. So a run that tested nothing would look like a good one.
+      - name: How many tests ran
+        if: always()
+        working-directory: Android
+        shell: bash
+        run: |
+          cat core/build/test-results/test/*.xml link/build/test-results/test/*.xml app/build/test-results/testDebugUnitTest/*.xml |
+            sed -n 's/.*<testsuite [^>]*tests="\([0-9]*\)"[^>]*failures="\([0-9]*\)" errors="\([0-9]*\)".*/\1 \2 \3/p' |
+            awk '{ ran += $1; failed += $2 + $3 } END { print ran + 0 " tests ran, and " failed + 0 " failed."; exit ran == 0 }' |
+            tee -a "$GITHUB_STEP_SUMMARY"
