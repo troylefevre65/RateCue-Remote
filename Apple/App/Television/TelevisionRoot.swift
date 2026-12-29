@@ -51,7 +51,7 @@ struct RootView: View {
         // does.
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
-        .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
+        .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text).inTheChosenLook() }
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($tab)
@@ -119,7 +119,7 @@ struct TelevisionPlaying: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
         .asks($questions)
-        .fullScreenCover(isPresented: $lyrics) { TelevisionLyrics { lyrics = false } }
+        .fullScreenCover(isPresented: $lyrics) { TelevisionLyrics { lyrics = false }.inTheChosenLook() }
         .onAppear {
             controller.upNextShown(by: id)
             controller.nowPlaying(inSight: questions.adding == nil, by: id)
