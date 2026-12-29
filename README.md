@@ -19,7 +19,7 @@ RateCue Remote runs Apple Music on the Mac that feeds a Hi-Fi from the listening
 
 **Then pair the two.** Click RateCue in the Mac's menu bar, and choose **RateCue Remote**, then **Pair a Remote…**. In the app tap **Pair with the helper**, and point the camera at the QR code on the Mac or type its twelve digits. [Pair a remote](INSTALL.md#5-pair-a-remote) has the rest, and how it goes without RateCue.
 
-All three are development previews, made for one listener's Hi-Fi and tried there. [What you need](INSTALL.md#what-you-need) says what may be different on another Mac.
+All three are development previews, made for one listener's Hi-Fi and tried there. **[The notes for the first beta](BETA-NOTES.md)** are the page to read before you begin: which versions belong together, what does not work yet, what can make the music louder, and how to report what goes wrong. [What you need](INSTALL.md#what-you-need) says what may be different on another Mac.
 
 ## Why
 
@@ -57,6 +57,8 @@ RateCue-Remote/
   PROTOCOL.md          the contract between the helper and a remote
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
+  BETA-NOTES.md        for whoever tries the first beta: what to know before it, and how to report
+  BETA.md              when features are locked before the first beta, and what makes a set the beta
   CLAUDE.md            for the sessions that work here: what is not asked of the owner
   Trials/
     M1/                the record of milestone M1, with what was played and what Music did
@@ -83,7 +85,7 @@ RateCue-Remote/
   Scripts/check.sh     the one check a contributor and CI both run
 ```
 
-Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
+Today there are the seven documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
 
 Since the evening of Dec 27, 2026 there is `Apple/` too, as far as [M8](PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has taken it, and `Protocol/rules` has the rules that the apps share.
 
@@ -101,6 +103,8 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Protocol](PROTOCOL.md): how a remote finds, pairs with and talks to the helper.
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
+- [The notes for the first beta](BETA-NOTES.md): what to know before you try it.
+- [The first beta](BETA.md): when features are locked before it, what waits until after it, and what makes a set of releases the beta.
 
 ## Status
 

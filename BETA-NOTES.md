@@ -14,9 +14,7 @@ It was made for one listener's hi-fi, and has run on that listener's two Macs an
 - **An Apple Music subscription,** to play what a search finds.
 - **An Android phone or tablet** with Android 6.0 or later, on the same home network as the Mac. An old one will do.
 
-**There is no app for iPhone, iPad or Apple TV that you could install yet.** [It is being made](Apple/README.md), and for now there is its source alone.
-
-> **To fill in, the development Mac's session:** anything else to be said here of the app for Apple's devices.
+**There is no app for iPhone, iPad or Apple TV that you could install yet.** [It is being made](Apple/README.md), and so far it is on that listener's own devices alone. Whoever knows Xcode can [build it from its source](Apple/README.md#how-it-gets-onto-a-device), with an Apple Account of their own, which nobody has tried yet.
 
 **In three cases it does not work as it should yet:**
 
