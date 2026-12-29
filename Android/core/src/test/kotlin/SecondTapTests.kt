@@ -116,6 +116,19 @@ class SecondTapTests {
     }
 
     @Test
+    fun anAppThatIsThereAtOnceHasTheSameTimeAsAPage() {
+        taps.arrives(10_000)
+        taps.came(10_050)
+        assertTrue(second(after = 699))
+        assertFalse(second(after = 700))
+        // One that is slow to come is there for half a second first.
+        taps.arrives(20_000)
+        taps.came(20_900)
+        assertTrue(taps.isSecond(300f, 1_100f, 21_399))
+        assertFalse(taps.isSecond(300f, 1_100f, 21_400))
+    }
+
+    @Test
     fun oneMoreAfterATapThatCameWithTheAppBelongsToIt() {
         taps.arrives(10_000)
         taps.came(10_200)
@@ -147,8 +160,8 @@ class SecondTapTests {
         taps.opens()
         taps.arrives(10_400)
         taps.came(10_500)
-        assertTrue(second(after = 999))
-        assertFalse(second(after = 1_000), "The page that the tap had opened is no reason any more.")
+        assertTrue(second(after = 1_099))
+        assertFalse(second(after = 1_100), "The page that the tap had opened is no reason any more.")
     }
 
     @Test

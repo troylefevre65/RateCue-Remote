@@ -69,7 +69,7 @@ class SecondTap(private val near: Float) {
 
     /** A page is there and can be tapped. That says something only where the last tap opened one, or where the app itself has just come. */
     fun came(at: Long) {
-        arrived?.let { if (at - it <= COMES_WITHIN) unseen = at + SEEN }
+        arrived?.let { if (at - it <= COMES_WITHIN) unseen = maxOf(it + SETTLES, at + SEEN) }
         arrived = null
         if (coming) did(at)
     }
