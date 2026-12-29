@@ -8,7 +8,6 @@ import SwiftUI
 /// stays open when an iPad is turned, when its window is made smaller, and when a phone is opened out.
 struct RootView: View {
     @EnvironmentObject private var controller: Controller
-    @EnvironmentObject private var options: Options
     /// Now Playing is over the library, where only one of the two is seen.
     @State private var playing = true
     @State private var sheet: Sheet?
@@ -99,7 +98,7 @@ struct RootView: View {
             if let next = after { (after, sheet) = (nil, next) }
             Aloud.begin("Now Playing")
         } content: {
-            PocketLyrics { lyrics = false }.preferredColorScheme(options.light ? .light : .dark)
+            PocketLyrics { lyrics = false }.inTheChosenLook()
         }
         .sheet(item: $sheet) { which in
             Group {
@@ -110,7 +109,7 @@ struct RootView: View {
                 }
             }
             // An open sheet keeps the look it was opened with, unless it is told of another too.
-            .preferredColorScheme(options.light ? .light : .dark)
+            .inTheChosenLook()
         }
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
@@ -284,7 +283,8 @@ struct PlayBar: View {
                         if !beside { toPlaying() }
                     } label: {
                         HStack(spacing: 12) {
-                            if !beside, track != nil { picture }
+                            // It is the cover of what plays, and a choice is another song as a rule.
+                            if !beside, progress == nil, track != nil { picture }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(title).font(.subheadline.weight(.semibold)).foregroundColor(Look.text).lineLimit(1)
                                 let said = words

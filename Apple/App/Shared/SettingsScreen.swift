@@ -143,9 +143,9 @@ struct SettingsScreen: View {
         .remoteForm()
         #if os(tvOS)
         // A sheet is a narrow card there.
-        .fullScreenCover(isPresented: $pairing) { PairScreen(controller: controller) }
+        .fullScreenCover(isPresented: $pairing) { PairScreen(controller: controller).inTheChosenLook() }
         #else
-        .sheet(isPresented: $pairing) { PairScreen(controller: controller) }
+        .sheet(isPresented: $pairing) { PairScreen(controller: controller).inTheChosenLook() }
         #endif
         .onAppear {
             last = controller.state
