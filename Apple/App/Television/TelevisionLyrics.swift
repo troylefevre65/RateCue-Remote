@@ -41,7 +41,7 @@ struct TelevisionLyrics: View {
                 if let sheet {
                     // It is looked at ten times a second, and the rows are drawn anew when it is another one.
                     TimelineView(.animation(minimumInterval: 0.1, paused: !controller.isPlaying)) { _ in
-                        LyricLines(sheet: sheet, sung: sung, chosen: going.chosen)
+                        LyricLines(sheet: sheet, sung: sung, chosen: going.chosen, isLit: going.isLit)
                     }
                     .id(track?.artwork)
                 } else {
@@ -149,11 +149,14 @@ struct TelevisionLyrics: View {
 
     private func toTransport() { if controller.canAct { focus = .play } }
 
-    /// The focus has come to the words, or gone from them. From the transport it comes to the line that is sung, so that it is seen where the
-    /// remote is now. A line that was gone to is let go with it, since a click is for something else then. Words without times stay where
-    /// they were put, for whoever stops the music to read on.
+    /// The focus has come to the words, or gone from them. When it comes from the transport the lines are brighter for a while, as on an iPad
+    /// after a finger has moved them, so that it is seen where the remote is now. No line is gone to by that: whoever meant to pause, and
+    /// whose thumb slipped up or down, comes back to the transport with the next click, and the music does not jump.
+    ///
+    /// A line that was gone to is let go with the focus, since a click is for something else then. Words without times stay where they were
+    /// put, for whoever stops the music to read on.
     private func focused(_ on: Bool) {
-        if on, isOpen, let sheet { going.place.moved(by: 0, from: sung, in: sheet) }
+        if on, isOpen, sheet?.isTimed == true { going.place.moved(isTimed: true) }
         if on { isOpen = true } else if sheet?.isTimed == true { going.place.back() }
     }
 
@@ -168,6 +171,8 @@ struct TelevisionLyrics: View {
     private final class Going: ObservableObject {
         private(set) lazy var place: LyricsPlace = .init(clock: MainClock()) { [weak self] in self?.objectWillChange.send() }
         var chosen: Int? { place.chosen }
+        /// True while the listener is at the words, rather than the music alone.
+        var isLit: Bool { place.chosen != nil || place.isMoved }
     }
 }
 
@@ -177,6 +182,8 @@ private struct LyricLines: View {
     let sung: Int?
     /// The one the listener went to. A click goes there, and it looks like everything here that a click is for.
     let chosen: Int?
+    /// Every line is brighter, since the listener is at the words.
+    let isLit: Bool
     @Environment(\.accessibilityReduceMotion) private var still
 
     /// How far down the row stands, as a part of the height.
@@ -220,11 +227,13 @@ private struct LyricLines: View {
         }
         .font(.system(size: sheet.isTimed ? 54 : 42, weight: .bold))
         .foregroundColor(isChosen ? Look.background : Look.text)
-        .opacity(isChosen || bright ? 1 : chosen == nil ? 0.32 : 0.6)
+        .opacity(isChosen || bright ? 1 : isLit ? 0.6 : 0.32)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 24).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(isChosen ? Look.text : .clear))
         .animation(.easeOut(duration: 0.3), value: bright)
+        // A press is seen at once. That the listener is back with the music, or has come to the words, may take its time.
+        .animation(chosen == nil ? .easeOut(duration: 0.3) : nil, value: isLit)
     }
 }
 
