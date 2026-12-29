@@ -168,8 +168,12 @@ function Wake {
 
 # Starts the app as a tap on its icon does. Until Dec 26, 2026 the checks started it by Android's
 # "monkey", which has the device turn its screen by itself from then on, also where that was off.
-function Start-App {
-    Sh "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $app/.NowPlayingActivity" | Out-Null
+#
+# With -AsInstaller it starts as "Open" in Android's installer starts it, and as a store does. That
+# one names the package too, and for this alone Android takes the icon for something new later on.
+function Start-App([switch]$AsInstaller) {
+    $way = if ($AsInstaller) { "-f 0x10000000 -n $app/.NowPlayingActivity $app" } else { "-f 0x10200000 -n $app/.NowPlayingActivity" }
+    Sh "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $way" | Out-Null
     for ($i = 0; $i -lt 20 -and -not (Get-Front); $i++) { Start-Sleep -Milliseconds 500 }
     Set-Mine
     if (-not (Get-Front)) { throw "STOP: the app did not come to the front." }

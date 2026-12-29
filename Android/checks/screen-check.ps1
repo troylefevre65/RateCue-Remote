@@ -6,9 +6,11 @@
 # the playlists with one opened, and Up Next. The songs that were found are moved, left and come
 # back to, and have to be where they were left. The app is then ended while it is out of sight, as
 # Android does when it wants the room, and has to have the search still when it is opened again.
-# Settings is moved to its end, left and come back to, and has to be there still. Then it is left by
-# the arrow it has on it, and on an emulator the pairing screen is too. On an emulator what opens a
-# page or closes a question is also tapped twice: the second tap may do nothing on the page that came.
+# The run starts the app as Android's installer does, and its icon has to bring back the screen that
+# was open, with no other over it. Settings is moved to its end, left and come back to, and has to be
+# there still. Then it is left by the arrow it has on it, and on an emulator the pairing screen is
+# too. On an emulator what opens a page, or opens or closes a question, is also tapped twice: the
+# second tap may do nothing with what came.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -18,7 +20,8 @@
 # opens, in an album only the way to its artist, on Now Playing only the way to the library, the way
 # to Settings and Up Next, and in Settings only the arrow that leads out of it. On an emulator it
 # opens the pairing screen as well, and pairs nothing. An app that takes the second of two taps for
-# one of its own would play, pause or move the music there, so that is tried on an emulator alone.
+# one of its own would play, pause or move the music there, or put the track into a playlist, so that
+# is tried on an emulator alone.
 #
 # It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
 # other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
@@ -51,7 +54,7 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "leaves", "twice", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "icon", "settings", "leaves", "twice", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
@@ -347,7 +350,7 @@ try {
     }
     $began = Get-Stamp
     $asked = Get-Date
-    if (-not (Get-Front)) { Start-App }
+    if (-not (Get-Front)) { Start-App -AsInstaller:(-not $NoRestart) }
     for ($i = 0; $i -lt 10; $i++) { $views = @(Get-Views); if ((Find-View $views "playing") -or (Find-View $views "unpaired") -or @(Get-Stack).Count -gt 1) { break }; Start-Sleep -Milliseconds 400 }
     $state.process = Get-AppProcess
     Show-NowPlaying
@@ -641,7 +644,28 @@ try {
         }
     }
 
-    # 8. Settings, moved to its end. Out of sight the app lets the connection go, and makes the lines anew when it is back.
+    # 8. The app's icon, where the app was first opened as Android's installer opens one. Up to App 0.4.2 each tap on it put
+    # another Now Playing over what was open.
+    if (Wanted "icon") {
+        if ($NoRestart) { Add-Result "icon" "SKIP" "the app was left as it was found, and how it was opened is not known" }
+        else {
+            Open-Settings
+            $before = @(Get-Stack).Count
+            Assert-Safe "SettingsActivity"
+            Sh "input keyevent KEYCODE_HOME" | Out-Null
+            Set-Mine
+            Start-Sleep -Seconds 1
+            Assert-Safe $null
+            Start-App
+            Start-Sleep -Seconds 1
+            $front = Get-Front
+            $now = @(Get-Stack).Count
+            if ($front -eq "SettingsActivity" -and $now -eq $before) { Add-Result "icon" "PASS" "the app was opened as Android's installer opens one, and its icon then brought back the screen that was open, with no other over it" }
+            else { Add-Result "icon" "FAIL" "the app was opened as Android's installer opens one. Its icon then had $front in front in place of Settings, and $(Get-Count $now 'screen') open where there were $before" }
+        }
+    }
+
+    # 9. Settings, moved to its end. Out of sight the app lets the connection go, and makes the lines anew when it is back.
     if (Wanted "settings") {
         Open-Settings
         $came = Move-SettingsToEnd
@@ -664,7 +688,7 @@ try {
         }
     }
 
-    # 9. The arrow that leads out of Settings, and that of the pairing screen. A device that is set to swipes shows no Back of its own.
+    # 10. The arrow that leads out of Settings, and that of the pairing screen. A device that is set to swipes shows no Back of its own.
     # The way to the pairing screen is beside "Forget this helper", so on a device of the owner's it is not tapped.
     if (Wanted "leaves") {
         Open-Settings
@@ -685,8 +709,9 @@ try {
         else { Add-Result "leaves" "PASS" "$(if (-not $real) { 'the arrow on the pairing screen led back to Settings, and ' })the arrow in Settings led back to Now Playing" }
     }
 
-    # 10. Two taps on what opens a page, or closes a question. The page that came has something else at that place: Play, a song, the track's
-    # position. The second tap may do nothing to it. One that is taken plays, pauses or moves the music, so this is for an emulator alone.
+    # 11. Two taps on what opens a page, or opens or closes a question. What came has something else at that place: Play, a song, the track's
+    # position, a playlist. The second tap may do nothing to it. One that is taken plays, pauses or moves the music, or changes the library, so this
+    # is for an emulator alone.
     if ($twice) {
         $was = if (-not $real) { Read-Music }
         if ($real) { Add-Result "twice" "SKIP" "it is tried on an emulator only, since a second tap that is taken plays or pauses the music" }
@@ -722,6 +747,21 @@ try {
                     # Where the question comes first whether they may be looked up, the second tap may not answer it either.
                     if ($way) { Send-Twice $way; if ((Get-Front) -eq "LyricsActivity") { "tried" } else { "closed" } }
                 }
+                "the way to add the track to a playlist" = {
+                    # It is behind a tap on the picture, and the playlists come over it.
+                    $picture = Find-View (Get-Views) "artwork"
+                    if ($picture) { Send-Tap $picture "NowPlayingActivity" 1.5 }
+                    $way = Find-View (Get-Views) "add"
+                    if ($way) {
+                        Send-Twice $way
+                        $xml = Get-Xml
+                        $cancel = if ($xml) { $xml.SelectSingleNode("//node[@package='$app' and @resource-id='android:id/button2']") }
+                        if ($cancel) { Send-Tap (Get-Box $cancel) "any" 1.2 }
+                    }
+                    # The transport is to be in its place again for the next reading.
+                    if ($picture) { Send-Tap (Get-TopBox "artwork") "NowPlayingActivity" 1.2 }
+                    if ($way) { if ($cancel) { "tried" } else { "chose" } }
+                }
             }
             $tried = @()
             $amiss = @()
@@ -732,6 +772,7 @@ try {
                 $tried += $way
                 $now = Read-Music
                 if ($came -eq "closed") { $amiss += "$way, which closed the page again" }
+                if ($came -eq "chose") { $amiss += "$way, which chose one that nobody had read" }
                 if ($now -eq $was) { continue }
                 $amiss += "$way, which $(if ($now) { 'moved the music or changed the track' } else { 'had Music play' })"
                 # The rest is tried with Music as it was before: a pause can be read.
@@ -744,13 +785,13 @@ try {
         }
     }
 
-    # 11. What a finger has to hit, by the screens the run has read.
+    # 12. What a finger has to hit, by the screens the run has read.
     if (Wanted "controls") { Add-Controls }
 } catch {
     $state.stopped = $_.Exception.Message
     Add-Result "run" "STOP" $state.stopped
 } finally {
-    # 12. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
+    # 13. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
     try {
         if ((Wanted "crashes") -and $state.process) {
             Assert-There

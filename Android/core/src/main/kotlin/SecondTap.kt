@@ -18,8 +18,12 @@ import kotlin.math.hypot
  * for what has come, however soon it is. And where a tap leaves everything in its place, as one on
  * the mark for the next track does, two of them are two.
  *
- * The app's own icon is tapped twice as well, and the second time the app is there. Where the first
- * was is not known then, so for a moment no tap counts at any place.
+ * A mark can also turn into its own opposite, once Music has done what it is for. Play is Pause
+ * then, so two taps on it started the music and paused it again, and two on Pause let it play on.
+ *
+ * And the first of the two may not have been in the app at all: on its icon, on a key of the
+ * keyboard that lay over it, or beside Android's panel with the notifications. Where that was is not
+ * known, so for a moment no tap counts at any place, or at any that the keyboard may have had.
  *
  * `near` is how far from the first its second half can land, in the pixels the taps are told in.
  * The times are in milliseconds, by the clock the taps are told with.
@@ -27,25 +31,40 @@ import kotlin.math.hypot
 class SecondTap(private val near: Float) {
     private class Tap(val x: Float, val y: Float, val at: Long)
 
+    /** A mark that turns into its own opposite: Play or Pause, the star of a favorite, and shuffle. */
+    enum class Mark { Player, Star, Shuffle }
+
     private var last: Tap? = null
 
     /** Until when another at its place is its second half. Null while the last tap has put nothing else there. */
     private var until: Long? = null
 
+    /** True where one more right after a second half belongs to it as well. */
+    private var joins = true
+
     /** True while the page that the last tap opened is on its way. */
     private var coming = false
+
+    /** The mark that was tapped last, and the tap, until it has turned. */
+    private var turning: Pair<Mark, Tap>? = null
 
     /** When the app began to come in front, until it is there. */
     private var arrived: Long? = null
 
-    /** Until when a tap at any place is a second half, since the app has just come in front. */
-    private var unseen: Long? = null
+    /** When something of Android's came to lie over the app, or one of the app's own questions over its page, until it is gone. */
+    private var covered: Long? = null
 
-    /** A finger was lifted here. */
+    /** Until when a tap is a second half at any place from [unseenFrom] down, since what was tapped was not in the app. */
+    private var unseen: Long? = null
+    private var unseenFrom = 0f
+
+    /** A finger came down here, or was lifted here. */
     fun tapped(x: Float, y: Float, at: Long) {
         last = Tap(x, y, at)
         until = null
+        joins = true
         coming = false
+        unseen = null
     }
 
     /** What was tapped opens another page, which takes a moment to be there. [came] tells when it is. */
@@ -60,39 +79,94 @@ class SecondTap(private val near: Float) {
      * was not in the app. [came] tells when it is there.
      */
     fun arrives(at: Long) {
-        last = null
-        until = null
-        coming = false
+        outside(at + COMES_WITHIN)
         arrived = at
-        unseen = at + COMES_WITHIN
+        covered = null
     }
 
-    /** A page is there and can be tapped. That says something only where the last tap opened one, or where the app itself has just come. */
+    /**
+     * Something lies over the app now, and has the keys: Android's panel with the notifications, or a
+     * question of the app's own. [came] tells when it is gone.
+     */
+    fun covered(at: Long) {
+        covered = at
+    }
+
+    /**
+     * The keyboard goes, since one of its keys was tapped that says so. It had the app's window from
+     * this place down, at the most.
+     */
+    fun uncovered(from: Float, at: Long) = outside(at + SETTLES, from)
+
+    /**
+     * A page is there and can be tapped. That says something only where the last tap opened one, where
+     * the app itself has just come, or where something lay over it that was not tapped away in the app.
+     */
     fun came(at: Long) {
-        arrived?.let { if (at - it <= COMES_WITHIN) unseen = maxOf(it + SETTLES, at + SEEN) }
-        arrived = null
-        if (coming) did(at)
+        val arrived = arrived
+        val covered = covered
+        this.arrived = null
+        this.covered = null
+        when {
+            arrived != null -> if (at - arrived <= COMES_WITHIN) unseen = maxOf(arrived + SETTLES, at + SEEN)
+            coming -> did(at)
+            // Whoever swipes the panel away knows what is beneath, and can be at it soon. So this is no longer than two taps take.
+            covered != null && (last?.at ?: 0L) < covered -> outside(at + AGAIN)
+        }
     }
 
     /** What was tapped has done what it is for: something else is at its place now, or a song was asked for. */
     fun did(at: Long) {
         val last = last ?: return
         coming = false
+        joins = true
         // What comes about so long after a tap has not come of it.
         if (at - last.at <= COMES_WITHIN) until = maxOf(last.at + SETTLES, at + SEEN)
     }
 
+    /** What was tapped is this mark, which turns into its opposite once Music has done what it is for. [turned] tells when it has. */
+    fun turns(mark: Mark) {
+        turning = last?.let { mark to it }
+    }
+
+    /**
+     * This mark has turned into its opposite, however long that took. A second tap would take back
+     * what the first has done.
+     *
+     * Where the mark is `toPause` now, one that was held back does not hold back the one after it.
+     * Whoever taps it again and again, since the music is too loud, is to get through.
+     */
+    fun turned(mark: Mark, at: Long, toPause: Boolean = false) {
+        val (which, tap) = turning ?: return
+        if (which != mark) return
+        turning = null
+        val last = last ?: return
+        // Something else was tapped after it, and that was meant. One at the same place is the second half, and may be on its way still.
+        if (last !== tap && hypot(last.x - tap.x, last.y - tap.y) > near) return
+        until = maxOf(tap.at + SETTLES, at + SEEN)
+        joins = !toPause
+    }
+
     /** True where a finger that comes down here now is at the second half of the last tap. */
     fun isSecond(x: Float, y: Float, at: Long): Boolean {
-        if (at < (unseen ?: at)) return true
+        if (at < (unseen ?: at) && y >= unseenFrom) return true
         val last = last ?: return false
         return at < (until ?: return false) && hypot(x - last.x, y - last.y) <= near
     }
 
     /** Such a one was lifted, and has done nothing. One more right after it belongs to it as well. */
     fun kept(at: Long) {
-        // Nothing of the app's was tapped yet, so it was one that came with the app.
-        if (last == null) unseen = maxOf(unseen ?: at, at + AGAIN) else until = maxOf(until ?: at, at + AGAIN)
+        // Nothing of the app's was tapped yet, so it was the second half of one that was not in the app.
+        if (last == null) unseen = maxOf(unseen ?: at, at + AGAIN) else if (joins) until = maxOf(until ?: at, at + AGAIN)
+    }
+
+    /** What was tapped was not in the app. Until then no tap counts from this place down. */
+    private fun outside(until: Long, from: Float = Float.NEGATIVE_INFINITY) {
+        last = null
+        this.until = null
+        coming = false
+        unseen = until
+        unseenFrom = from
     }
 
     companion object {

@@ -168,8 +168,11 @@ class NowPlayingPane(
         // The library is to the left of Now Playing: the way to it is a way back.
         library.setOnClickListener { moves.toLibrary() }
         lyrics.setOnClickListener { moves.toLyrics() }
-        // What is said of a choice that has ended is put away with a tap.
-        choice.setOnClickListener { controller.putAway() }
+        // What is said of a choice that has ended is put away with a tap. The page under it moves up to its place.
+        choice.setOnClickListener {
+            controller.secondTap.did()
+            controller.putAway()
+        }
 
         detailsAsked = saved?.getBoolean(DETAILS) == true
         // A tap on the format shows the rest of what RateCue says of it, and another puts it away.
@@ -182,7 +185,10 @@ class NowPlayingPane(
         format.setOnClickListener(showOrHide)
         formatPlace.callOut.setOnClickListener(showOrHide)
         formatDetails.setOnClickListener(showOrHide)
-        deviceCard.onAway = controller::putDeviceAway
+        deviceCard.onAway = {
+            controller.secondTap.did()
+            controller.putDeviceAway()
+        }
         deviceCard.onOut = { if (sight.back(deviceCard, slowly = true)) Sight.BACK_IN else 0L }
         deviceCard.onClosing = { (playing as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, ChangeBounds()) } }
         // Music's shuffle and its repeat are asked for as what they are not now. A mark for a

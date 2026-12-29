@@ -405,8 +405,12 @@ class RuleExamplesTests {
                 when (val what = step.keys.single()) {
                     "tapped" -> step.part(what)!!.let { taps.tapped(it.number("x")!!.toFloat(), it.number("y")!!.toFloat(), it.whole("at")!!.toLong()) }
                     "opens" -> taps.opens()
+                    "arrives" -> taps.arrives(step.whole(what)!!.toLong())
                     "came" -> taps.came(step.whole(what)!!.toLong())
                     "did" -> taps.did(step.whole(what)!!.toLong())
+                    "turns" -> taps.turns(SecondTap.Mark.Player)
+                    "turned" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong())
+                    "turnedToPause" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong(), toPause = true)
                     "kept" -> taps.kept(step.whole(what)!!.toLong())
                     else -> error("No step is called $what.")
                 }
