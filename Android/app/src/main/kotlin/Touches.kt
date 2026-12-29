@@ -107,6 +107,9 @@ fun SecondTap.focused(page: Activity, has: Boolean) {
     if (has) came(at, which) else covered(at, which)
 }
 
+/** True where the mark that was tapped has turned since the finger was lifted. Android tells a button of its tap a moment after that. */
+val SecondTap.isOvertaken: Boolean get() = isOvertaken(SystemClock.uptimeMillis())
+
 /** The mark that was tapped has turned into its opposite, just now. */
 fun SecondTap.turned(mark: SecondTap.Mark, toPause: Boolean = false) = turned(mark, SystemClock.uptimeMillis(), toPause)
 
