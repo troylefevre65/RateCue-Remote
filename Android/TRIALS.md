@@ -940,7 +940,7 @@ It has not met the real helper.
 - **The question came before the first asking.** After **Not now**, and after Back, Now Playing was there and nothing had been asked for.
 - **The screen was kept on** by the window's own mark, with Presentation Mode off, and Now Playing let go of it again. That was looked at on the smaller one.
 - **The page was as it should be** with letters at 1.3 and at 2.0 times their size, in the light look, with the connection lost and back, and with the tablet turned.
-- **With TalkBack,** on the smaller one, upright, the page said its name and began at the way back, and the lines were read one after the other. The question and the switch in Settings were not heard.
+- **With TalkBack,** on the smaller one, upright, the page said its name and began at the way back, and the lines were read one after the other. The question and the switch in Settings were not heard that day until 17:06, as below.
 
 Two faults were found there that the tests had not found, and both are mended. Settings ended with an error as soon as it was opened, by a mistake in the new switch. And the words went by while the screen reader was at one of them, so that it read other lines out over the song.
 
@@ -1018,6 +1018,25 @@ Not seen: a real helper's words, a device that is not emulated, and whether the 
 - **At the top of Now Playing nothing was cut before either.** The same 194 letters take seven lines there with the phone's largest letters, and nine with letters twice the size on 360 × 640 dp. There the track's names and the position give way to them until they go.
 
 Not seen: a real helper's refusal, and a device that is not emulated.
+
+**App 0.4.1 over App 0.4.0, as the owner's devices would get it,** from 17:00 to 17:04 that day, against the stand-in, on an emulated phone with Android 7.0, a tablet of 8.7 inches with Android 16 and a large one with Android 17. The released 0.4.0 was put there, had the checksum of the released file, and was connected. The signed file built at `68c2671` went over it, opened connected with the pairing it found, and passed the 19 checks on each. The phone took 170 seconds for them and the tablets 191 and 195, all three at once.
+
+**The question before the first lyrics, and the switch in Settings, with TalkBack,** from 17:06 to 17:07 that day, with that file on the same tablet of 8.7 inches, upright:
+
+- **The switch** was read as "Lyrics from LRCLIB" and "OFF", and said "ON" and "OFF" as it was changed. The words under it were read to their end.
+- **The question** was read by itself as the page came, its title and all of its text. Its two buttons came after them. Android writes them in capitals there, and TalkBack reads them as they stand: "NOT NOW" and "GET LYRICS".
+- **Not now** led back to Now Playing, with TalkBack at **Lyrics**, where it had been, and the stand-in had been asked for nothing.
+- **Get lyrics** brought one lookup, and TalkBack said the page's name and was at the way back.
+
+**The page with the lyrics on the owner's own tablet, with the real helper,** from 17:08 to 17:11 that day, by pictures of its screen some four seconds apart and by what Android says of itself. Nothing was touched from the PC. It is App 0.4.0 with helper 0.3.19 and the words of LRCLIB, and the owner had opened the page at 16:24:13:
+
+- **The words were there with each new track.** Three tracks were seen. The first picture of one had it at 0:03, and of the next at 0:01. That one had its words and not its cover yet.
+- **Two of the three have words with times.** The line for the position was bright and the others dim, and it was another one at 0:21, 0:25, 0:28 and 0:32. At 0:36 it was the note for a stretch with no singing, and before the first line it was the note as well.
+- **One has words without times.** They stood still, all of them bright.
+- **The screen stayed on for 40 minutes with no touch.** At 17:10:13 the last one was from 16:29:49, by Android's own word. The tablet is set to go dark after a minute, and not to stay awake while it charges, and Android named this app as what kept the screen on.
+- **The whole page moved about by a few pixels** from one picture to the next.
+
+A picture does not say whether a line lights up as it is heard. That takes somebody who listens. Nor was the question before the first lookup seen there: that it had its yes is to be read from the helper's log, on the Hi-Fi Mac.
 
 ## The tests
 
