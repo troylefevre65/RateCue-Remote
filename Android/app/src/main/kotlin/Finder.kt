@@ -81,12 +81,20 @@ private class AskingFinder(context: Context, timer: MainTimer, changed: () -> Un
     }
 
     private fun ConnectivityManager.tie(socket: MulticastSocket, network: Network) {
-        network.bindSocket(socket)
+        val bound = try {
+            network.bindSocket(socket)
+            true
+        } catch (_: IOException) {
+            // An app that a VPN is for may choose no network, unless the VPN lets it. That VPN may leave the home network
+            // alone, and the question goes out all the same once its interface is chosen.
+            false
+        }
         try {
             // A home network that leads nowhere else has no route for a question to everybody, and needs none on its own interface.
-            socket.networkInterface = NetworkInterface.getByName(getLinkProperties(network)?.interfaceName ?: return) ?: return
-        } catch (_: IOException) {
-            // The network's own route is then the way.
+            socket.networkInterface = getLinkProperties(network)?.interfaceName?.let(NetworkInterface::getByName) ?: throw IOException("No interface")
+        } catch (none: IOException) {
+            // The network's own route is then the way. Without the network it would be the VPN's, and nobody is asked there.
+            if (!bound) throw none
         }
     }
 }

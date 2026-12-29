@@ -622,9 +622,12 @@ class Controller(private val context: Context) : Session.Listener {
         if (running) finder.wanted(listing || link !is Link.Connected)
     }
 
+    /** True while a VPN on this device takes what is meant for the home network. */
+    val vpnIsInTheWay: Boolean get() = connectivity?.vpnTakesTheHome() == true
+
     /** What to say of a connection that failed where the reason is this device's own network. */
     private fun unreachable(stayed: Boolean): String? =
-        wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true, vpn = connectivity?.vpnTakesTheHome() == true)
+        wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true, vpn = vpnIsInTheWay)
 
     fun watch(watcher: Watcher) {
         watchers.add(watcher)

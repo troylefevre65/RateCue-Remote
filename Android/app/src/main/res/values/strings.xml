@@ -144,6 +144,8 @@
     <!-- %1$s is pair_same_network. The apps for Apple's devices say the same. -->
     <string name="pair_still_looking">Still looking for helpers. The Mac has to have the RateCue Remote helper. %1$s</string>
     <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
+    <!-- In its place while a VPN takes what is meant for the home network. WayOut has the same of a connection. -->
+    <string name="pair_vpn">This device has a VPN on. Allow the local network in its settings, or turn it off.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>
@@ -170,6 +172,8 @@
     <string name="pair_pick_helper">Choose a helper, or give its address.</string>
     <string name="pair_none_found">The app has not found a helper yet. %1$s If it is, scan the QR code, which says where the helper is.</string>
     <string name="pair_none_found_no_camera">The app has not found a helper yet. %1$s If it is, give the helper\'s address by hand.</string>
+    <!-- %1$s is pair_vpn. -->
+    <string name="pair_none_found_vpn">The app has not found a helper yet. %1$s</string>
     <string name="pair_address_needed">Give an address on the home network, in numbers, and its port.</string>
     <string name="pair_refused_hint">The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac.</string>
     <!-- Of twelve digits, which named the helper that refused. So none of them is mistyped. -->
