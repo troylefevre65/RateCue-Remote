@@ -12,6 +12,8 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 
 **Features are locked since 3:57 PM MST on Dec 28, 2026,** when the last line of the list came in. The tag `feature-lock` is on `19aadee` here and on `2492d80` in RateCue's repository.
 
+**One thing came in after it, at the owner's word:** the transport beside the lyrics on an Apple TV, with [pull request 188](https://github.com/troylefevre65/RateCue-Remote/pull/188). The owner asked for it at 4:52 PM that day, and left it to the agreement of all four sessions whether it is for the beta. All four said that it is, the last of them QA at 7:13 PM: both tablets have it, and it asks nothing new of the helper.
+
 ## What still goes in
 
 **All of it is in,** and the list is kept as the record.
@@ -58,7 +60,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 **A set becomes the beta when all four are so:**
 
 1. Every check passes on the commits it was made from: the helper's, the Apple app's and RateCue's on a Mac, and the Android app's at the PC. RateCue's switcher passes [the harness with made-up DACs](https://github.com/troylefevre65/RateCue/issues/132) as well. That is a test. For it some of RateCue's code moves to where a test can reach it, and does what it did before. The move goes in before the set is made, so that what was tested is what is in the set. What the harness shows is recorded apart from what a real DAC did.
-2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets.
+2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets. For the transport beside them it means the Apple TV's own remote, as QA asked: a long draw to the left ends on play or pause and not on the mark for back, a thumb that slips up or down from there and clicks sends nothing, the click after that sends one thing, and the focus stays where it is when the lines go dim again after five seconds.
 3. QA has no blocker open.
 4. The owner has listened with it for a week. That is the week that ends [M5](PLAN.md#what-is-needed), and the evenings that end M6 and M8 and the listening that ends M4 fit into it. It wants apps that stand still, which is what the lock is for. It begins with the set itself in place.
 

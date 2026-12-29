@@ -217,6 +217,7 @@ public final class LyricsWatch {
 ///
 /// On a television the listener goes from row to row, and one of them is `chosen`. On a screen that is touched a finger moves the words
 /// like any page, and they are `isMoved` until they go with the music again. The app for Android has the second half under the same name.
+/// A television has them as moved too once the remote comes to them from the transport, and no row is chosen by that.
 public final class LyricsPlace {
     private let clock: any RunningClock
     private let changed: () -> Void

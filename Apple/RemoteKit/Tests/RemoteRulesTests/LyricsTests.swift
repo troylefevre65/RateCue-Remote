@@ -499,6 +499,26 @@ import Testing
         #expect(place.chosen == nil && clock.waiting == 0)
     }
 
+    /// On a television, from the transport: a thumb that slipped up or down is no choice of a line, and a click after it would be a jump.
+    @Test func aRemoteThatComesToTheWordsHasGoneToNoRow() throws {
+        let sheet = try Self.sheet(Self.line(1, "One"), Self.line(2, "Two"), Self.line(3, "Three"), Self.line(4, "Four"))
+        let clock = HandClock()
+        let place = LyricsPlace(clock: clock) {}
+        place.moved(isTimed: true)
+        #expect(place.isMoved && place.chosen == nil)
+        clock.pass(LyricsPlace.waits)
+        #expect(!place.isMoved && place.chosen == nil && clock.waiting == 0)
+        // The next press goes on from the row that is sung, and the time until all is back with the music counts from that press.
+        place.moved(isTimed: true)
+        clock.pass(LyricsPlace.waits - 1)
+        place.moved(by: 1, from: 1, in: sheet)
+        #expect(place.chosen == 2)
+        clock.pass(LyricsPlace.waits - 1)
+        #expect(place.isMoved && place.chosen == 2)
+        clock.pass(1)
+        #expect(!place.isMoved && place.chosen == nil && clock.waiting == 0)
+    }
+
     @Test func wordsWithoutTimesStayWhereTheyWerePut() throws {
         let sheet = try Self.sheet(Self.line(nil, "One"), Self.line(nil, "Two"), Self.line(nil, "Three"))
         let clock = HandClock()
