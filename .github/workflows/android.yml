@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Android checks
+
+# The Android app's tests and lint, on a pull request as it would be merged, and by hand from the
+# Actions page. The app's tests read the examples under Protocol and the headings of the front page
+# too, so a change to one of those is checked here as well. The helper and the apps for Apple's
+# devices need macOS, and are checked on the Macs.
+on:
+  pull_request:
+    paths:
+      - 'Android/**'
+      - 'Protocol/**'
+      - 'README.md'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request ends the run of the one before.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests and lint
+        working-directory: Android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          sh ./gradlew --no-daemon --console=plain --continue :core:test :link:test :app:testDebugUnitTest :app:lintDebug
+      # Gradle names the tests that fail and says nothing of the others. So a run that tested nothing would look like a good one.
+      - name: How many tests ran
+        if: always()
+        working-directory: Android
+        shell: bash
+        run: |
+          cat core/build/test-results/test/*.xml link/build/test-results/test/*.xml app/build/test-results/testDebugUnitTest/*.xml |
+            sed -n 's/.*<testsuite [^>]*tests="\([0-9]*\)"[^>]*failures="\([0-9]*\)" errors="\([0-9]*\)".*/\1 \2 \3/p' |
+            awk '{ ran += $1; failed += $2 + $3 } END { print ran + 0 " tests ran, and " failed + 0 " failed."; exit ran == 0 }' |
+            tee -a "$GITHUB_STEP_SUMMARY"
