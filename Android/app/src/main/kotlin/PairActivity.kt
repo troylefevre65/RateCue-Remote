@@ -315,7 +315,8 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun helpersLine() {
         page.removeCallbacks(becomesLate)
         val none = shownHelpers.isEmpty()
-        if (!none) late = false else if (!late) page.postDelayed(becomesLate, LATE_AFTER)
+        // It is looked at again for as long as there is none. A VPN may have been turned on or off meanwhile, which nobody tells of.
+        if (!none) late = false else page.postDelayed(becomesLate, LATE_AFTER)
         val words = when {
             !none -> getString(R.string.pair_helper_label)
             late -> getString(R.string.pair_still_looking, getString(if (controller.vpnIsInTheWay) R.string.pair_vpn else R.string.pair_same_network))
