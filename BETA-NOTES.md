@@ -2,11 +2,11 @@
 
 **What to know before you try it**
 
-> **A draft of Dec 28, 2026. The beta is not out.** The owner says when it goes out and to whom, and [BETA.md](BETA.md) has what it waits for. This note is taken away then, and so are those below that begin "To fill in".
+> **A draft of Dec 28, 2026. The beta is not out.** [BETA.md](BETA.md) has what it waits for. This note is taken away then, and so are those below that begin "To fill in".
 
 RateCue Remote controls Apple Music on the Mac that feeds your hi-fi, from an Android phone or tablet. From your chair you search Apple Music, play what you find, see what comes next, and see the sample rate and bit depth of what plays, as RateCue reads them on the Mac. It is free and its source is open. It has no account, no advertising and no analytics.
 
-It was made for one listener's hi-fi, and has run on that listener's two Macs and nowhere else. On yours some things may go differently. Finding them is what this beta is for.
+I made it for my own hi-fi, and it has run on my two Macs and nowhere else. On yours some things may go differently. Finding them is what this beta is for.
 
 ## What you need
 
@@ -14,7 +14,7 @@ It was made for one listener's hi-fi, and has run on that listener's two Macs an
 - **An Apple Music subscription,** to play what a search finds.
 - **An Android phone or tablet** with Android 6.0 or later, on the same home network as the Mac. An old one will do.
 
-**There is no app for iPhone, iPad or Apple TV that you could install yet.** [It is being made](Apple/README.md), and so far it is on that listener's own devices alone. Whoever knows Xcode can [build it from its source](Apple/README.md#how-it-gets-onto-a-device), with an Apple Account of their own, which nobody has tried yet.
+**There is no app for iPhone, iPad or Apple TV that you could install yet.** [It is being made](Apple/README.md), and so far it is on my own devices alone. Whoever knows Xcode can [build it from its source](Apple/README.md#how-it-gets-onto-a-device), with an Apple Account of their own, which nobody has tried yet.
 
 **In three cases it does not work as it should yet:**
 
