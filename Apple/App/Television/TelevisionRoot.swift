@@ -51,7 +51,7 @@ struct RootView: View {
         // does.
         .onPlayPauseCommand { controller.transport(controller.isPlaying ? .pause : .play) }
         .onOpenURL { link = OpenedLink(text: $0.absoluteString) }
-        .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text) }
+        .fullScreenCover(item: $link) { PairScreen(controller: controller, opened: $0.text.isEmpty ? nil : $0.text).inTheChosenLook() }
         .asksBeforeItGetsLouder()
         .saysWhatCame(controller)
         .goesOn($tab)
@@ -103,11 +103,8 @@ struct TelevisionPlaying: View {
     @State private var accessories = false
     @State private var questions = Questions()
     @State private var id = UUID()
-    @FocusState private var focus: Place?
+    @FocusState private var focus: OnTelevision?
     @AccessibilityFocusState private var voice: OnDevice?
-
-    /// Where the focus is, as far as it is sent on from there or held.
-    private enum Place: Hashable { case way, open, play, upNext, mark(String) }
 
     private var track: RemoteState.Track? { controller.state?.track }
     private var listed: Bool { upNext && track != nil && controller.upNextKnown }
@@ -119,7 +116,7 @@ struct TelevisionPlaying: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Ground())
         .asks($questions)
-        .fullScreenCover(isPresented: $lyrics) { TelevisionLyrics { lyrics = false } }
+        .fullScreenCover(isPresented: $lyrics) { TelevisionLyrics { lyrics = false }.inTheChosenLook() }
         .onAppear {
             controller.upNextShown(by: id)
             controller.nowPlaying(inSight: questions.adding == nil, by: id)
@@ -169,19 +166,8 @@ struct TelevisionPlaying: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: .infinity)
-        .overlay(alignment: .top) { way }
+        .overlay(alignment: .top) { WayToPlay(focus: $focus).frame(height: 2) }
         .safeAreaInset(edge: .bottom, spacing: 16) { mastering }
-    }
-
-    /// The focus comes from the tabs to the nearest mark, which is the way back to the track's start. So it meets this first, which
-    /// nobody sees, and is sent on to play or pause. On its way up from the marks it does not.
-    private var way: some View {
-        Color.clear.frame(height: 2)
-            .focusable(focus == nil && controller.canAct)
-            .focused($focus, equals: .way)
-            // Sent on in the next turn: this is told while the focus is still being given.
-            .onChange(of: focus) { if $0 == .way { DispatchQueue.main.async { focus = .play } } }
-            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var names: some View {
@@ -228,22 +214,14 @@ struct TelevisionPlaying: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 26) {
-            HStack(spacing: 26) {
-                mark("backward.fill", "Back: to the start of the track, or to the track before") { controller.transport(.back) }
-                let playing = controller.isPlaying
-                mark(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play", at: .play) { controller.transport(playing ? .pause : .play) }
-                mark("forward.fill", "Next track") { controller.transport(.next) }
-                // There is no finger to draw along the position here, so it is moved by fifteen seconds.
-                mark("gobackward.15", "Fifteen seconds back") { move(by: -15) }.closed(controller.position == nil)
-                mark("goforward.15", "Fifteen seconds on") { move(by: 15) }.closed(controller.position == nil)
-            }
-            .closed(!controller.canAct)
+            TelevisionTransport(apart: 26, focus: $focus)
             HStack(spacing: 26) {
                 SettingMark(which: .shuffle)
                 SettingMark(which: .repeats)
                 if track != nil {
-                    mark("star.circle", accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist", on: accessories) { accessories.toggle() }
-                    mark("quote.bubble", "Lyrics") { lyrics = true }
+                    let star = accessories ? "Put the star and Add to playlist away" : "The star, and Add to playlist"
+                    RoundMark(name: "star.circle", spoken: star, on: accessories, focus: $focus) { accessories.toggle() }
+                    RoundMark(name: "quote.bubble", spoken: "Lyrics", focus: $focus) { lyrics = true }
                     if controller.upNextKnown {
                         Button {
                             upNext.toggle()
@@ -264,16 +242,6 @@ struct TelevisionPlaying: View {
         }
         .focusSection()
     }
-
-    /// The time it has come to is said: the focus stays on the mark, and does not come to the position.
-    private func move(by seconds: Double) {
-        controller.move(by: seconds)
-        Aloud.say(controller.position.map(FormatWords.timeSaid), atOnce: true)
-    }
-
-    private func mark(_ name: String, _ spoken: String, on: Bool = false, at place: Place? = nil, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).focused($focus, equals: place ?? .mark(name)).accessibilityLabel(spoken)
-    }
 }
 
 extension PositionLine {
@@ -281,7 +249,70 @@ extension PositionLine {
     static var television: PositionLine { PositionLine(bar: 8, font: .caption) }
 }
 
-/// A round button of Now Playing, or with `wide` a long one with words. The one that is chosen is bright, and one that
+/// Where the focus is on a page with the transport, as far as it is sent on from there or held.
+enum OnTelevision: Hashable { case way, open, play, upNext, mark(String) }
+
+/// The transport: back, play or pause, the next track, and fifteen seconds back and on. Now Playing has it, and so has the page with the
+/// track's words.
+struct TelevisionTransport: View {
+    /// The room between two of its marks.
+    let apart: CGFloat
+    let focus: FocusState<OnTelevision?>.Binding
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        HStack(spacing: apart) {
+            RoundMark(name: "backward.fill", spoken: "Back: to the start of the track, or to the track before", focus: focus) { controller.transport(.back) }
+            let playing = controller.isPlaying
+            RoundMark(name: playing ? "pause.fill" : "play.fill", spoken: playing ? "Pause" : "Play", at: .play, focus: focus) {
+                controller.transport(playing ? .pause : .play)
+            }
+            RoundMark(name: "forward.fill", spoken: "Next track", focus: focus) { controller.transport(.next) }
+            // There is no finger to draw along the position here, so it is moved by fifteen seconds.
+            RoundMark(name: "gobackward.15", spoken: "Fifteen seconds back", focus: focus) { move(by: -15) }.closed(controller.position == nil)
+            RoundMark(name: "goforward.15", spoken: "Fifteen seconds on", focus: focus) { move(by: 15) }.closed(controller.position == nil)
+        }
+        .closed(!controller.canAct)
+    }
+
+    /// The time it has come to is said: the focus stays on the mark, and does not come to the position.
+    private func move(by seconds: Double) {
+        controller.move(by: seconds)
+        Aloud.say(controller.position.map(FormatWords.timeSaid), atOnce: true)
+    }
+}
+
+/// What the focus meets first on its way to the transport from elsewhere, and nobody sees. It would go to the nearest mark, which is one at
+/// an end of the row, and is sent on to play or pause from here. On its way out it does not meet it.
+struct WayToPlay: View {
+    let focus: FocusState<OnTelevision?>.Binding
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        Color.clear
+            .focusable(focus.wrappedValue == nil && controller.canAct)
+            .focused(focus, equals: .way)
+            // Sent on in the next turn: this is told while the focus is still being given.
+            .onChange(of: focus.wrappedValue) { if $0 == .way { DispatchQueue.main.async { focus.wrappedValue = .play } } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A round button that says where the focus is.
+struct RoundMark: View {
+    let name: String
+    let spoken: String
+    var on = false
+    var at: OnTelevision?
+    let focus: FocusState<OnTelevision?>.Binding
+    let act: () -> Void
+
+    var body: some View {
+        Button(action: act) { Image(systemName: name) }.buttonStyle(MarkStyle(on: on)).focused(focus, equals: at ?? .mark(name)).accessibilityLabel(spoken)
+    }
+}
+
+/// A round button of a page with the transport, or with `wide` a long one with words. The one that is chosen is bright, and one that
 /// stands for something that is on has the accent.
 struct MarkStyle: ButtonStyle {
     var on = false

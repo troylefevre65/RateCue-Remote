@@ -216,10 +216,7 @@ enum HelperMain {
         try HelperFile(port: listening, token: token, certificate: identity.fingerprint).write()
         runtime.start()
         Self.runtime = runtime
-        let paired = serverQueue.sync { server.remotesPaired }.map { " \($0) remote\($0 == 1 ? "" : "s") paired." }
-        log("ratecue-remote-helper \(RemoteServer.helperVersion)\(RemoteServer.helperCommit.map { " (\($0))" } ?? "") is listening on port \(listening), "
-            + (thisMacOnly ? "for this Mac only." : "on the home network as \"\(name)\".")
-            + (paired ?? " Which remotes are paired is not known."))
+        log(RemoteServer.startLine(port: listening, thisMacOnly: thisMacOnly, paired: serverQueue.sync { server.remotesPaired }))
 
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)

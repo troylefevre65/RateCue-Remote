@@ -318,6 +318,16 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun whatTheHelpersClockReads() = holds(
+        "helper-clock", emptyMap(),
+        "reads" to { given ->
+            val clock = HelperClock()
+            for (state in given.list("states")!!.map { it as JsonObject }) clock.saw(state.whole("made")!!.toLong(), state.whole("came")!!.toLong())
+            JsonPrimitive(clock.millis(given.whole("tick")!!.toLong()))
+        },
+    )
+
+    @Test
     fun whatStaysOnShow() = holds(
         "state-watch", emptyMap(),
         "stays" to { given ->

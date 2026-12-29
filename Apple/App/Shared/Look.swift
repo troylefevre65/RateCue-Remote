@@ -54,6 +54,18 @@ enum Look {
     static func format(_ format: RemoteState.Format) -> Color { format.confirmed ? confirmed : estimate }
 }
 
+extension View {
+    /// For each page that lies over another: the look that the listener chose. It is not enough that the page below has it, since it counts
+    /// for that one alone. An Apple TV takes a page that says nothing of its look as one in the system's, and that is dark as a rule.
+    func inTheChosenLook() -> some View { modifier(ChosenLook()) }
+}
+
+private struct ChosenLook: ViewModifier {
+    @EnvironmentObject private var options: Options
+
+    func body(content: Content) -> some View { content.preferredColorScheme(options.light ? .light : .dark) }
+}
+
 /// The way out of a question, and the first of its buttons. On the TV it is the one in focus when the question comes, so that a second
 /// click that was meant for what asked it does nothing. The Menu button does what it does, and so does Return on a keyboard.
 struct WayBack: View {

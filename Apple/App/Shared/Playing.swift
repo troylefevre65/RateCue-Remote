@@ -388,7 +388,7 @@ private struct Asks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $questions.adding) { Takers(adding: $0) { questions.adding = nil } }
+            .sheet(item: $questions.adding) { Takers(adding: $0) { questions.adding = nil }.inTheChosenLook() }
             .onChange(of: controller.state?.track?.artwork) { if $0 != questions.adding?.track { questions.adding = nil } }
             .background {
                 Color.clear.alert("Set Music's volume to 100%?", isPresented: $questions.fullVolume) {
