@@ -284,7 +284,8 @@ struct PlayBar: View {
                         if !beside { toPlaying() }
                     } label: {
                         HStack(spacing: 12) {
-                            if !beside, track != nil { picture }
+                            // It is the cover of what plays, and a choice is another song as a rule.
+                            if !beside, progress == nil, track != nil { picture }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(title).font(.subheadline.weight(.semibold)).foregroundColor(Look.text).lineLimit(1)
                                 let said = words
