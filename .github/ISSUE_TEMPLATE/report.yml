@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Something is wrong
+description: A fault of the helper on the Mac or of an app, or words that do not tell you what to do.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everybody can read what you write here.** Leave out your name, your addresses, and the titles of your music. "A song of an album from Apple Music" says enough.
+
+        What is known already, and what to do about it, is in two lists: [for the Mac](https://github.com/troylefevre65/RateCue-Remote/blob/main/INSTALL.md#if-something-goes-wrong) and [for the app](https://github.com/troylefevre65/RateCue-Remote/blob/main/Android/INSTALL.md#if-the-helper-cannot-be-reached).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what came instead. If the app said something, its words.
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When was it, by the Mac's clock?
+      description: The day and the minute, so that the helper's log can be read at that place.
+      placeholder: Jan 2, 2027, 8:15 PM
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Now and then
+        - It happened once
+        - I have not tried
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions?
+      description: The app's Settings has the app's version and the helper's. RateCue has its own in its menu, under "About RateCue".
+      placeholder: App 0.4.1 (build 18), helper 0.3.19, RateCue 0.11.5
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Which Mac, and which macOS?
+      description: The Apple menu has both, under "About This Mac". Leave out the serial number.
+    validations:
+      required: true
+  - type: input
+    id: remote
+    attributes:
+      label: Which phone or tablet, and which Android?
+      description: Its Settings has both, under "About phone" or "About tablet".
+  - type: input
+    id: dac
+    attributes:
+      label: Which DAC, and how is it connected?
+      description: Only where it is about the format or the sound.
+  - type: textarea
+    id: log
+    attributes:
+      label: The helper's log of that minute
+      description: |
+        On the Mac, choose "Go to Folder…" in the Finder's Go menu, type `~/Library/Logs/RateCueRemote` and open `helper.log`. It has no titles and nothing of what you searched for. It has the names that your remotes are listed under, so take those out where they say more than you want to say.
+      render: text

@@ -1,0 +1,107 @@
+# RateCue Remote: the first beta
+
+**What to know before you try it**
+
+> **A draft of Dec 28, 2026. The beta is not out.** The owner says when it goes out and to whom, and [BETA.md](BETA.md) has what it waits for. This note is taken away then, and so are those below that begin "To fill in".
+
+RateCue Remote controls Apple Music on the Mac that feeds your hi-fi, from an Android phone or tablet. From your chair you search Apple Music, play what you find, see what comes next, and see the sample rate and bit depth of what plays, as RateCue reads them on the Mac. It is free and its source is open. It has no account, no advertising and no analytics.
+
+It was made for one listener's hi-fi, and has run on that listener's two Macs and nowhere else. On yours some things may go differently. Finding them is what this beta is for.
+
+## What you need
+
+- **A Mac that plays your music,** with Apple silicon and macOS 15 or later. It has been tried with macOS 27.3 and 27.3.1 alone. The account that runs Music has to stay logged in.
+- **An Apple Music subscription,** to play what a search finds.
+- **An Android phone or tablet** with Android 6.0 or later, on the same home network as the Mac. An old one will do.
+
+**There is no app for iPhone, iPad or Apple TV that you could install yet.** [It is being made](Apple/README.md), and for now there is its source alone.
+
+> **To fill in, the development Mac's session:** anything else to be said here of the app for Apple's devices.
+
+**In three cases it does not work as it should yet:**
+
+- **Your Apple Music account is of another country than the United States.** The helper searches the store of the United States. An album may be missing there, or may not play for you.
+- **Music on your Mac is not in English.** Play Next does not work then, since the helper finds it in Music's menu by its English name. The rest has not been tried in another language.
+- **Your Mac has an Intel processor.** There is no helper to download for it.
+
+## What belongs together
+
+These were tried together. The app's Settings shows its own version and the helper's, and says when a newer one is out.
+
+| Piece | Runs on | Version |
+| --- | --- | --- |
+| RateCue | The Mac | *To fill in, the Hi-Fi Mac's session* |
+| RateCue Remote Helper | The Mac | *To fill in, the development Mac's session* |
+| RateCue Remote, the app | The phone or tablet | [0.4.1 (build 18)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.1-9774c27) |
+
+## Setting it up
+
+Go in this order, and sit at the Mac for the first two: macOS asks its questions on the Mac's screen.
+
+1. **RateCue, on the Mac.** [Download it](https://github.com/troylefevre65/RateCue#get-the-preview), move it to Applications and open it. Open Music, turn on **Monitor Apple Music** in RateCue's menu, and say yes when macOS asks whether RateCue may control Music. Play a track, and the menu bar shows its format. Without RateCue the remote controls Music all the same, and shows no format.
+2. **The helper, on the Mac.** [Three commands in Terminal](INSTALL.md#the-short-way) install it. Stay until they have ended, and say yes to [what macOS asks](INSTALL.md#4-allow-what-macos-asks). Without that the app does not find the Mac, or cannot control Music. Keep the folder that the commands make, since the helper is removed from there.
+3. **The app, on the phone or tablet.** [Its page](Android/INSTALL.md) goes through every tap. The app comes as a file and not from a store, so Android asks once for your leave.
+4. **Pair the two.** In RateCue's menu choose **RateCue Remote**, then **Pair a Remote…**. In the app tap **Pair with the helper**, and point the camera at the code on the Mac, or type its twelve digits. Where you left RateCue out, [Terminal shows the code](INSTALL.md#5-pair-a-remote).
+
+Two more things are set up once for each Mac, and both can wait:
+
+- **Up Next,** the list of what Music plays next. [Four digits typed in Music](Android/INSTALL.md#4-up-next-once-for-each-mac) do it. Click Music's OK with the mouse, since Music 1.7.3 quits when Return is pressed there. Until this is done, a playlist begun at a track further down stops after that track.
+- **Play Next,** which puts a song after the one that plays. macOS wants [a permission given by hand](INSTALL.md#musics-window-for-play-next) for it.
+
+> **To fill in, the Hi-Fi Mac's session:** what a newcomer has to know of RateCue and of the helper, and is not said here.
+
+## Before you turn it up
+
+**The loudness is set at your amplifier or DAC.** The app has no volume control. Two things that it can do make the music louder at once, and it asks before each. Turn the amplifier down before you say yes.
+
+- **Music's volume set to 100%,** which the app offers where Music's own volume is lower.
+- **A song put next while a station plays.** Music turns most of a station's tracks down, and a song put next ends that for the track that plays too.
+
+**What you play after a station can be louder than the station was,** and nothing asks then.
+
+## What it cannot do yet
+
+- **Show Apple Music's Home,** the page of what Apple picked for you. The app says "Apple does not know this helper yet" where it would be. Nothing is wrong at your Mac, and a search needs none of it.
+- **Change Up Next.** You can look at the list, and put a song next.
+- **Play an album of your own library through.** Its tracks play one at a time. An album of Apple Music plays through, and so does a playlist.
+- **Show lyrics on a phone.** They are on a tablet, which asks before the first time whether the Mac may look them up.
+- **Choose an AirPlay speaker,** or say in a search which format a song has.
+
+Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
+
+[What waits until after the beta](BETA.md#what-waits-until-after-the-beta) is the whole list.
+
+## What leaves your home
+
+The app talks to the helper on your Mac and to nothing else. The helper answers on your home network alone, encrypted, and only the remotes that you paired. It sends this out to the web:
+
+- **To Apple's search service,** what you search for. To find a cover it also sends the title, artist and album of the Apple Music track that plays, and the artist and album of one that comes next. Of a track of your own library it sends its album's number in Apple's store, and no words. The covers come from Apple's servers too. No account goes with any of it.
+- **To Apple Music,** the question for your Home, in the name of the account that Music is signed in to. Apple gives this helper none yet.
+- **To LRCLIB,** a free service for lyrics, once you have said yes to it on a tablet: the title, artist, album and length of the track that plays, one of your own library too. LRCLIB sees which tracks are asked for, and the internet address that asks.
+- **To GitHub,** the question which releases are out, once a day at most unless you ask it to look now.
+
+In your music library it changes two things, and each only at your tap: the star of the track that plays, and a playlist that you add this track to. [What it opens, and what it keeps](INSTALL.md#what-it-opens-and-what-it-keeps) has more, and how the question to GitHub is turned off.
+
+## When something is wrong
+
+Look here first: [the list for the Mac](INSTALL.md#if-something-goes-wrong), and for the app [if the helper cannot be reached](Android/INSTALL.md#if-the-helper-cannot-be-reached) and [if no format is shown](Android/INSTALL.md#if-no-format-is-shown).
+
+Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library.
+
+**Report one of these at once.** The beta is not done while one is open:
+
+- The music stops, does not start or gets louder, and you had not asked for it.
+- Another song plays than the one you tapped, or it comes late or twice.
+- The app shows a format that is not so, or the DAC is set to one that it should not have.
+- Something in your library changed, and you had not asked for it.
+- A pairing is lost, or the app closes by itself.
+
+Small things are welcome too, such as words that do not tell you what to do.
+
+**Somebody got in who is not paired, or could?** Report that [privately](https://github.com/troylefevre65/RateCue/security/advisories/new), and not as above. The form is RateCue's, and the same people read it.
+
+## Taking it off again
+
+- **The helper:** `sh Packaging/uninstall.sh --forget-everything`, in the folder that it was installed from. [Removing](INSTALL.md#removing) has what stays behind.
+- **The app:** in the phone's Settings under Apps, choose RateCue Remote, then **Uninstall**.
+- **RateCue:** [its guide](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#uninstalling) has how.

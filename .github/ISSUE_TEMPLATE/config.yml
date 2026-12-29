@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+blank_issues_enabled: true
+contact_links:
+  - name: Somebody could get in who is not paired
+    url: https://github.com/troylefevre65/RateCue/security/advisories/new
+    about: Report that privately, with RateCue's form, and not where everybody can read it. The same people read both.
