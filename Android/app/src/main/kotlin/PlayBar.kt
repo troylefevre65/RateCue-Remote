@@ -56,7 +56,8 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
 
     init {
         bar.setOnClickListener {
-            // What was said of a choice that has ended has been read by now.
+            // What was said of a choice that has ended has been read by now. Beside Now Playing the bar goes with it, and a line of the list has its place.
+            activity.controller.secondTap.did()
             activity.controller.putAway()
             toNowPlaying?.invoke()
         }

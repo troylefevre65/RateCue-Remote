@@ -134,6 +134,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             if (action == EditorInfo.IME_ACTION_SEARCH || enter) {
                 controller.submitted(search.text.toString())
                 hideKeyboard()
+                controller.secondTap.uncovered(search.rootView)
                 true
             } else {
                 false

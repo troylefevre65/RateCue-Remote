@@ -3,6 +3,8 @@ package org.ratecue.remote
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +42,9 @@ abstract class PaneActivity : PresentingActivity(), Moves {
     /** True for a screen that has the whole window on a tablet too, and opens over the first there. */
     protected open val wholeWindow: Boolean get() = false
 
+    /** True for a screen that the app has already, under what is open. It goes again at once, and what is open is in front as it was. */
+    protected open val isOneTooMany: Boolean get() = false
+
     /** True when what the screen showed is to be put away with it. It is not where a tablet's window has taken it over. */
     protected open val closes: Boolean get() = !controller.sided
 
@@ -47,6 +52,11 @@ abstract class PaneActivity : PresentingActivity(), Moves {
         dress()
         light = controller.options.light
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && isOneTooMany) {
+            finish()
+            still()
+            return
+        }
         if (!first && !wholeWindow && onTablet) {
             giveWay()
             return
@@ -183,6 +193,23 @@ class NowPlayingActivity : PaneActivity() {
     private val steps = BackSteps(this) { pane?.stepBack() }
 
     override val first: Boolean get() = !over
+
+    /**
+     * True where this screen is at the foot of the app's screens already, and others are over it.
+     *
+     * "Open" in Android's installer opens an app in another way than its icon does, and Android takes
+     * the icon for something new from then on. It has this screen come once more, over all that is
+     * open, and does so with every tap on it.
+     */
+    override val isOneTooMany: Boolean get() = first && !isTaskRoot && atTheFoot == componentName
+
+    /** The screen at the foot of those that this one came over. Null where Android does not say. */
+    private val atTheFoot: ComponentName?
+        @Suppress("DEPRECATION") // The number has another name since Android 10, and is still told by this one.
+        get() = getSystemService(ActivityManager::class.java).appTasks
+            // Asked of one that has ended since the list was made, Android throws.
+            .mapNotNull { runCatching { it.taskInfo }.getOrNull() }
+            .firstOrNull { it.id == taskId }?.baseActivity
 
     // What is open in a tablet's window is this screen's own, and goes with it.
     override val closes: Boolean get() = true
