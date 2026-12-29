@@ -21,7 +21,7 @@ private struct ShownAlone: ViewModifier {
     private func come() {
         guard let scene = stage.window?.windowScene else { return }
         Keyboard.hide()
-        window = AloneWindow(over: scene, stage: stage, light: options.light) {
+        window = AloneWindow(over: scene, stage: stage, second: controller.secondTap, light: options.light) {
             PocketAlone()
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .environmentObject(controller)
@@ -49,15 +49,18 @@ private struct ShownAlone: ViewModifier {
 ///
 /// Any touch brings the rest back, and so does a key or a pointer that moves. It does nothing else: nobody has seen yet what lies under the
 /// finger, and what plays may not be paused by it. So everything comes to this window and goes no further. It stays, with nothing of it seen,
-/// until the finger is lifted and for as long after as a second tap may follow.
+/// until the finger is lifted and for a moment after that. Whoever taps twice can take longer, so `SecondTap` is told of the touch too.
 private final class AloneWindow: UIWindow {
     private let stage: Stage
+    private let second: SecondTap
+    private let clock = MainClock()
     private let page: Page
     private var goes = false
     private var leaving: DispatchWorkItem?
 
-    init(over scene: UIWindowScene, stage: Stage, light: Bool, @ViewBuilder _ content: () -> some View) {
+    init(over scene: UIWindowScene, stage: Stage, second: SecondTap, light: Bool, @ViewBuilder _ content: () -> some View) {
         self.stage = stage
+        self.second = second
         page = Page(rootView: AnyView(content()))
         super.init(windowScene: scene)
         windowLevel = .normal + 1
@@ -88,7 +91,9 @@ private final class AloneWindow: UIWindow {
     override func sendEvent(_ event: UIEvent) {
         switch event.type {
         case .touches:
-            stage.isHeld = event.touches(for: self)?.contains { $0.phase != .ended && $0.phase != .cancelled } ?? false
+            let fingers = event.touches(for: self) ?? []
+            stage.isHeld = fingers.contains { $0.phase != .ended && $0.phase != .cancelled }
+            fingers.forEach(tell)
         case .hover:
             guard stage.pointer(at: event.allTouches?.first?.location(in: self)) else { return }
         case .presses, .scroll, .transform:
@@ -99,6 +104,18 @@ private final class AloneWindow: UIWindow {
         }
         stage.watch.touched()
         leaveSoon()
+    }
+
+    /// The rest is brought back as the finger comes down, and what lies under it then is something else.
+    private func tell(_ finger: UITouch) {
+        let (at, tick) = (finger.location(in: nil), clock.tick(of: finger.timestamp))
+        switch finger.phase {
+        case .began:
+            second.tapped(x: at.x, y: at.y, at: tick)
+            second.did(at: tick)
+        case .ended: second.lifted(x: at.x, y: at.y, at: tick)
+        default: break
+        }
     }
 
     private func leaveSoon() {

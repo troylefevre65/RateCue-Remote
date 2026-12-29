@@ -57,14 +57,57 @@ enum Look {
 extension View {
     /// For each page that lies over another: the look that the listener chose. It is not enough that the page below has it, since it counts
     /// for that one alone. An Apple TV takes a page that says nothing of its look as one in the system's, and that is dark as a rule.
+    ///
+    /// A page that a finger opened also says when it is in its place, for the second of two taps. On an Apple TV the focus says so.
     func inTheChosenLook() -> some View { modifier(ChosenLook()) }
 }
 
 private struct ChosenLook: ViewModifier {
     @EnvironmentObject private var options: Options
+    #if os(iOS)
+    @EnvironmentObject private var controller: Controller
+    #endif
 
-    func body(content: Content) -> some View { content.preferredColorScheme(options.light ? .light : .dark) }
+    func body(content: Content) -> some View {
+        let page = content.preferredColorScheme(options.light ? .light : .dark)
+        #if os(iOS)
+        page.background(Coming(controller: controller).frame(width: 0, height: 0))
+        #else
+        page
+        #endif
+    }
 }
+
+#if os(iOS)
+/// Tells when the page that this is on sets out, and when it has come to rest. One that comes up from below takes more than half a second.
+private struct Coming: UIViewControllerRepresentable {
+    let controller: Controller
+
+    func makeUIViewController(context _: Context) -> Page { Page(controller) }
+    func updateUIViewController(_: Page, context _: Context) {}
+
+    final class Page: UIViewController {
+        private let controller: Controller
+
+        init(_ controller: Controller) {
+            self.controller = controller
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        required init?(coder _: NSCoder) { nil }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            controller.pageComes()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            controller.pageCame()
+        }
+    }
+}
+#endif
 
 /// The way out of a question, and the first of its buttons. On the TV it is the one in focus when the question comes, so that a second
 /// click that was meant for what asked it does nothing. The Menu button does what it does, and so does Return on a keyboard.

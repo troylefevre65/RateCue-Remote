@@ -3,6 +3,7 @@ package org.ratecue.remote
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.os.SystemClock
 import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.Entry
 import org.ratecue.remote.core.LouderNext
@@ -63,22 +64,37 @@ class Question(private val activity: Activity) {
         private set
 
     /**
-     * Asks this, in place of what is open. With `carefully` a keyboard's Enter chooses the way that
-     * changes nothing, where Android would have it choose the one that goes on, or neither. And the
-     * one that goes on takes no tap at first: a second tap on what opened this may land on it.
+     * Asks this, in place of what is open. The second of two taps on what opened it does nothing in
+     * its window, and the second of two on an answer does nothing on the page beneath.
+     *
+     * With `carefully` a keyboard's Enter chooses the way that changes nothing, where Android would
+     * have it choose the one that goes on, or neither. And at first the one that goes on takes no
+     * tap, and a finger beside the question does not put it away: nobody has read it yet.
      */
     fun ask(of: Of, dialog: AlertDialog, carefully: Boolean = false) {
         close()
-        dialog.setOnDismissListener { if (this.dialog === dialog) forget() }
+        val second = activity.controller.secondTap
+        dialog.setOnDismissListener {
+            if (this.dialog === dialog) forget()
+            second.did()
+        }
         this.dialog = dialog
         open = of
         dialog.show()
+        dialog.window?.run { callback = Touches.Between(activity, second, callback) }
+        second.did()
+        // Where the app comes in front with a question open, that is what is there, and its screen beneath is told of nothing.
+        second.came(SystemClock.uptimeMillis())
         if (!carefully) return
         // Only once its window is there does the button know that keys are used, and not touches.
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).run { post { requestFocus() } }
+        dialog.setCanceledOnTouchOutside(false)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).run {
             isEnabled = false
-            postDelayed({ isEnabled = true }, SETTLES)
+            postDelayed({
+                isEnabled = true
+                dialog.setCanceledOnTouchOutside(true)
+            }, SETTLES)
         }
     }
 
@@ -102,7 +118,7 @@ class Question(private val activity: Activity) {
     }
 
     private companion object {
-        /** How long a question asked with care stands before the way that goes on can be tapped, in milliseconds. */
+        /** How long a question asked with care stands before the way that goes on can be tapped, and a tap beside it counts, in milliseconds. */
         const val SETTLES = 700L
     }
 }

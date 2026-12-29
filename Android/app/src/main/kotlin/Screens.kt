@@ -3,6 +3,8 @@ package org.ratecue.remote
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +42,9 @@ abstract class PaneActivity : PresentingActivity(), Moves {
     /** True for a screen that has the whole window on a tablet too, and opens over the first there. */
     protected open val wholeWindow: Boolean get() = false
 
+    /** True for a screen that the app has already, under what is open. It goes again at once, and what is open is in front as it was. */
+    protected open val isOneTooMany: Boolean get() = false
+
     /** True when what the screen showed is to be put away with it. It is not where a tablet's window has taken it over. */
     protected open val closes: Boolean get() = !controller.sided
 
@@ -47,6 +52,11 @@ abstract class PaneActivity : PresentingActivity(), Moves {
         dress()
         light = controller.options.light
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && isOneTooMany) {
+            finish()
+            still()
+            return
+        }
         if (!first && !wholeWindow && onTablet) {
             giveWay()
             return
@@ -129,43 +139,44 @@ abstract class PaneActivity : PresentingActivity(), Moves {
 
     override fun toNowPlaying() {
         // Now Playing comes over the list or the album, which is still here when the listener comes back from it.
-        startActivity(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
+        goTo(Intent(this, NowPlayingActivity::class.java).putExtra(NowPlayingActivity.OVER, true))
         slide(toTheRight = true)
     }
 
     override fun toLibrary() {
-        startActivity(Intent(this, LibraryActivity::class.java))
+        goTo(Intent(this, LibraryActivity::class.java))
         slide(toTheRight = false)
     }
 
     override fun toAlbum() {
-        startActivity(Intent(this, AlbumActivity::class.java))
+        goTo(Intent(this, AlbumActivity::class.java))
         slide(toTheRight = true)
     }
 
     override fun toPart(depth: Int) {
-        startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
+        goTo(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.DEPTH, depth))
         slide(toTheRight = true)
     }
 
     override fun toSearch() {
         if (controller.part(0) != null) {
             // The album was opened from an artist's albums. The library screen is under that screen, and comes in front with the search.
-            startActivity(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            goTo(Intent(this, LibraryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             slide(toTheRight = false)
         } else {
-            finish()
+            uncover()
         }
     }
 
     override fun toLyrics() = openLyrics()
 
+    // Two taps on the arrow go back by two: another arrow is under the finger then.
     override fun back() = finish()
 }
 
-/** Opens the words of the track that plays, over what is there. A second tap opens them no second time. */
+/** Opens the words of the track that plays, over what is there. */
 internal fun Activity.openLyrics() {
-    startActivity(Intent(this, LyricsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    goTo(Intent(this, LyricsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
     slide(toTheRight = true)
 }
 
@@ -182,6 +193,23 @@ class NowPlayingActivity : PaneActivity() {
     private val steps = BackSteps(this) { pane?.stepBack() }
 
     override val first: Boolean get() = !over
+
+    /**
+     * True where this screen is at the foot of the app's screens already, and others are over it.
+     *
+     * "Open" in Android's installer opens an app in another way than its icon does, and Android takes
+     * the icon for something new from then on. It has this screen come once more, over all that is
+     * open, and does so with every tap on it.
+     */
+    override val isOneTooMany: Boolean get() = first && !isTaskRoot && atTheFoot == componentName
+
+    /** The screen at the foot of those that this one came over. Null where Android does not say. */
+    private val atTheFoot: ComponentName?
+        @Suppress("DEPRECATION") // The number has another name since Android 10, and is still told by this one.
+        get() = getSystemService(ActivityManager::class.java).appTasks
+            // Asked of one that has ended since the list was made, Android throws.
+            .mapNotNull { runCatching { it.taskInfo }.getOrNull() }
+            .firstOrNull { it.id == taskId }?.baseActivity
 
     // What is open in a tablet's window is this screen's own, and goes with it.
     override val closes: Boolean get() = true
@@ -217,7 +245,7 @@ class NowPlayingActivity : PaneActivity() {
         if (over) slide(toTheRight = false)
     }
 
-    override fun toLibrary() = if (over) finish() else super.toLibrary()
+    override fun toLibrary() = if (over) uncover() else super.toLibrary()
 
     private fun stepsChanged() = steps.take(pane?.steps == true)
 
@@ -248,7 +276,7 @@ class LibraryActivity : PaneActivity() {
     }
 
     // The library was opened from Now Playing, which is under it.
-    override fun toNowPlaying() = finish()
+    override fun toNowPlaying() = uncover()
 }
 
 /** One of the library's lists on a phone. */
@@ -286,6 +314,9 @@ class LyricsActivity : PaneActivity() {
 
     // Whoever reads along touches nothing. What plays, shown alone, would take the words from them.
     override val mayBeCovered: Boolean get() = false
+
+    // Now Playing has the way to the library where the arrow is here, and Play or the position under what the question is answered with.
+    override fun back() = uncover()
 
     /** Now Playing is to its left. */
     override fun finish() {

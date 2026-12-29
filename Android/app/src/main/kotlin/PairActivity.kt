@@ -9,10 +9,12 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -117,6 +119,16 @@ class PairActivity : Activity(), Controller.Watcher {
     // on in memory and are not in what Android saves of a screen.
     private var making: Making? = null
     private var asked: Asked? = null
+
+    /** What gives the screen its touches. A second tap on Pair may not say for the listener that the two numbers are the same. */
+    private val touches by lazy { Touches(this, controller.secondTap) { super.dispatchTouchEvent(it) } }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = touches.pass(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        controller.secondTap.focused(this, hasFocus)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
@@ -486,7 +498,7 @@ class PairActivity : Activity(), Controller.Watcher {
             goBack(getString(R.string.pair_not_kept))
             return
         }
-        startActivity(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        goTo(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }
 
@@ -501,6 +513,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun show(panel: View, name: CharSequence = getText(R.string.pair_title)) {
         asked = null
         if (panel.visibility == View.VISIBLE) return
+        controller.secondTap.did()
         // The fields are on the first alone, and a keyboard that stayed would lie over the answers to a question.
         if (panel !== choose) hideKeyboard()
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE
