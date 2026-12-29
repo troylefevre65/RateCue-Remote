@@ -118,7 +118,12 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
         touching = !ends
         if (begins || ends) touched()
         if (!swallowing) return touches.pass(event)
-        if (ends) quietUntil = event.eventTime + ViewConfiguration.getDoubleTapTimeout()
+        if (ends) {
+            quietUntil = event.eventTime + ViewConfiguration.getDoubleTapTimeout()
+            // Whoever taps twice can take longer than that. The second is not for what lies there now either, at the place of the first.
+            controller.secondTap.tapped(event.rawX, event.rawY, event.eventTime)
+            controller.secondTap.did()
+        }
         return true
     }
 
