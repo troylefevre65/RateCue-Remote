@@ -14,6 +14,7 @@ for argument in "$@"; do
     case "$argument" in
         --dry-run) dry=1 ;;
         --forget-everything) everything=1 ;;
+        --help | -h) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) printf 'Unknown option %s. Nothing was removed.\n' "$argument" >&2; exit 1 ;;
     esac
 done
