@@ -342,7 +342,7 @@ Android/
   pictures/  The pictures of the app, the made-up music on them, and the script that takes them.
 ```
 
-`core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. They also hold the app's rules against the examples in [`Protocol/rules`](../Protocol/rules): what the app says, what is asked before a song is put next, how a track was mastered and when that is called out, how the opened list and the start page are made up, what stays on show where a look at Music fails, when what plays is shown alone, how a window is shared, the colour behind Now Playing, and which addresses it goes to. The apps for iPhone, iPad and Apple TV have the same rules in Swift, and the examples are written for the tests of both. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
+`core`'s tests read the example messages in [`Protocol/fixtures`](../Protocol/fixtures), as the helper's tests do. They also hold the app's rules against the examples in [`Protocol/rules`](../Protocol/rules): what the app says, what is asked before a song is put next, how a track was mastered and when that is called out, how the opened list and the start page are made up, what stays on show where a look at Music fails, when what plays is shown alone, how a window is shared, the colour behind Now Playing, and which addresses it goes to. And they hold what the app shows of a format against what is so in [207 states of a RateCue that ran against made-up devices](../Protocol/replay). The apps for iPhone, iPad and Apple TV have the same rules in Swift, and the examples are written for the tests of both. `link`'s tests run against the stand-in over a real encrypted connection on this computer.
 
 ## Building
 
@@ -566,7 +566,7 @@ Since that afternoon both know a keyboard that is a small bar. Google's makes it
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has much of what Apps 0.2.3 to 0.4.1 add, [the first screen](#before-the-first-pairing), [the choice of how a DAC that differs is shown](#how-a-dac-that-differs-is-shown), the twelve digits, [the words for a track that Music does not play](#when-music-does-not-play-a-track) and [the question before the music gets louder](#the-library) among it. The app was open there while 204 tracks went by, with Wi-Fi turned off and on again, and with a helper that went silent and closed nothing.
 
-678 tests pass: 546 of the rules in `core`, 119 of the connection, 109 of them over a real encrypted one, and 13 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+682 tests pass: 550 of the rules in `core`, 119 of the connection, 109 of them over a real encrypted one, and 13 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
