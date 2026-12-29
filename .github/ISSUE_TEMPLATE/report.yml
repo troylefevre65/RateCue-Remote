@@ -61,5 +61,5 @@ body:
     attributes:
       label: The helper's log of that minute
       description: |
-        On the Mac, choose "Go to Folder…" in the Finder's Go menu, type `~/Library/Logs/RateCueRemote` and open `helper.log`. It has no titles and nothing of what you searched for. **It has the names of your Mac and of your remotes,** and now and then the path of your home folder, which has your account's name in it. Take out what you would not have everybody read.
+        On the Mac, choose "Go to Folder…" in the Finder's Go menu, type `~/Library/Logs/RateCueRemote` and open `helper.log`. It has no titles and nothing of what you searched for. **It has the names of your Mac and of your remotes,** and in rare lines the path of your home folder, which has your account's name in it. Take out what you would not have everybody read.
       render: text
