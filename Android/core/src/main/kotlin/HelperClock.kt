@@ -9,15 +9,26 @@ package org.ratecue.remote.core
  * how far each state's stamp was from its own running clock when the state arrived, and keeps the
  * smallest difference: that one came from the state that spent the least time on the way.
  *
+ * No two clocks run alike, and a remote on its stand is connected for days. Where its clock is the
+ * faster one, the smallest difference is the one of the first day, and the position would run ahead
+ * of the music by a little more each day. So a difference counts for less the older it is: one that
+ * is greater takes its place where a clock can have gained that much since.
+ *
  * `tick` is the handset's running clock in milliseconds, one that never jumps.
  */
 class HelperClock {
     private var offset: Long? = null
 
+    /** When the state arrived that it is from. */
+    private var since = 0L
+
     /** Notes a state made at `helperMillis` that arrived at `tick`. */
     fun saw(helperMillis: Long, tick: Long) {
         val seen = tick - helperMillis
-        offset = offset?.let { minOf(it, seen) } ?: seen
+        val kept = offset
+        if (kept != null && seen > kept + (tick - since) / GAINS) return
+        offset = seen
+        since = tick
     }
 
     /** What the helper's clock reads at `tick`. Null until a state has arrived. */
@@ -25,6 +36,15 @@ class HelperClock {
 
     fun forget() {
         offset = null
+    }
+
+    private companion object {
+        /**
+         * A clock gains no more on another than one part in so many, which is 8.6 seconds a day. The
+         * owner's tablet gained 0.3 and then 0.5 seconds a day on the time servers it asks, by its
+         * own record of Dec 26 to 28, 2026.
+         */
+        const val GAINS = 10_000
     }
 }
 

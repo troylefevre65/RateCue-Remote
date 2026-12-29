@@ -1,0 +1,16 @@
+{
+  "rule": "HelperClock",
+  "about": "What the helper's clock reads, as a remote knows it. The remote works out from it where the track is. Each state has the helper's time in it, and the remote notes how far that is from its own running clock as the state comes. The smallest difference is the one of the state that was the shortest time on the way, and is kept. A device's clock can run faster than the Mac's, so that the differences grow by themselves, and a remote on its stand is connected for days. A greater difference therefore takes the place of the one that is kept where it is greater by no more than a ten-thousandth of the time since that one came, whole milliseconds counted. `states` are the states that came, one after another: `made` is the helper's time in each, and `came` what the device's clock read then. `tick` is what the device's clock reads now. All of them are in milliseconds. Null is given where no state has come. A connection that is lost ends all of this, which is not in these examples.",
+  "cases": [
+    {"of": "reads", "given": {"states": [], "tick": 700}, "gives": null},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}], "tick": 700}, "gives": 5000000},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}], "tick": 2700}, "gives": 5002000},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 5009000, "came": 10700}], "tick": 10700}, "gives": 5010000, "why": "The second was a second longer on the way than the first."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 900}, {"made": 5009000, "came": 9700}], "tick": 9700}, "gives": 5009000, "why": "The second was the shorter time on the way."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 5240000, "came": 240724}], "tick": 240724}, "gives": 5240000, "why": "In four minutes a clock can have gained 24 milliseconds."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 5240000, "came": 240725}], "tick": 240725}, "gives": 5240025, "why": "And not 25, so this one was longer on the way."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 5240000, "came": 241700}, {"made": 5600000, "came": 600750}], "tick": 600750}, "gives": 5600000, "why": "The ten minutes count from the state that was kept, and not from the one that came late."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 91400000, "came": 86401200}], "tick": 86401200}, "gives": 91400000, "why": "After a day the device's clock is half a second ahead, as the owner's tablet's is."},
+    {"of": "reads", "given": {"states": [{"made": 5000000, "came": 700}, {"made": 15799000, "came": 10800700}], "tick": 10800700}, "gives": 15799000, "why": "The Mac's clock was set back by a second, three hours ago at the most."}
+  ]
+}

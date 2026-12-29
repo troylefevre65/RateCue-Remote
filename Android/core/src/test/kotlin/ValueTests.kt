@@ -172,6 +172,23 @@ class ValueTests {
         assertEquals(20.0, old.positionAt(10_700, clock))
     }
 
+    /** The device's clock gains on the Mac's, or loses, and a state comes every four minutes, now sooner and now later after it was made. */
+    @Test
+    fun aRemoteThatIsConnectedForDaysKeepsToTheHelpersClock() {
+        for (gains in listOf(50, 5, 0, -5, -50)) {
+            val clock = HelperClock()
+            val onTheWay = listOf(60L, 12, 150, 35, 900, 20, 80)
+            for (state in 0 until 3 * 24 * 15) {
+                val made = 5_000_000L + state * 240_000L
+                val now = made + onTheWay[state % onTheWay.size]
+                val tick = now + now * gains / 1_000_000
+                clock.saw(made, tick)
+                val off = assertNotNull(clock.millis(tick)) - now
+                assertTrue(off in -100..20, "By a clock that is $gains parts in a million faster: $off ms off after ${state / 360.0} days")
+            }
+        }
+    }
+
     @Test
     fun aPositionReadAfterNowIsNotTakenBack() {
         val clock = HelperClock()
