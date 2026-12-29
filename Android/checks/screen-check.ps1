@@ -55,7 +55,7 @@ $checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", 
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
-$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0 }
+$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0; heard = $false }
 
 # ---- what this run reads -------------------------------------------------------------------
 
@@ -699,10 +699,12 @@ try {
                     # Beside Now Playing it leads nowhere.
                     if ((Find-View $views "bar") -and -not (Find-View $views "tablet_playing")) { Send-Twice (Find-View $views "bar"); "tried" }
                 }
-                "a playlist" = {
-                    Open-Place "place_playlists"
+                "an album" = {
+                    Open-Place "place_apple_music"
                     Wait-Lines
-                    $line = @(Get-Lines (Get-Views) | Where-Object { $_.Opens -and $_.Whole })[0]
+                    # The line nearest to the middle of the screen. There the page that comes has its songs, and further up no more than its picture.
+                    $middle = (Get-Size).High / 2
+                    $line = Get-Lines (Get-Views) | Where-Object { $_.Opens -and $_.Whole } | Sort-Object { [Math]::Abs($_.Box.Y - $middle) } | Select-Object -First 1
                     if ($line) { Send-Twice $line.Box; "tried" }
                 }
                 "Cancel over a list of songs" = {
@@ -733,7 +735,7 @@ try {
                 if ($now -eq $was) { continue }
                 $amiss += "$way, which $(if ($now) { 'moved the music or changed the track' } else { 'had Music play' })"
                 # The rest is tried with Music as it was before: a pause can be read.
-                if (-not $now) { Send-Tap (Get-TopBox "play") "NowPlayingActivity" 1.5; $now = Read-Music }
+                if (-not $now) { $state.heard = $true; Send-Tap (Get-TopBox "play") "NowPlayingActivity" 1.5; $now = Read-Music }
                 $was = $now
             }
             if ($amiss.Count -gt 0) { Add-Result "twice" "FAIL" "a second tap was taken after one on $($amiss -join ', and after one on ')" }
@@ -774,5 +776,6 @@ try {
 }
 $passed = @($script:results | Where-Object { $_.Result -eq "PASS" }).Count
 $failed = @($script:results | Where-Object { $_.Result -in "FAIL", "STOP" }).Count
-Write-Host ("{0} of {1} checks passed in {2} s. Nothing was played. The results are in {3}" -f $passed, $script:results.Count, [int]((Get-Date) - $started).TotalSeconds, $Out)
+$heard = if ($state.heard) { "Music played where a second tap had it play." } else { "Nothing was played." }
+Write-Host ("{0} of {1} checks passed in {2} s. {3} The results are in {4}" -f $passed, $script:results.Count, [int]((Get-Date) - $started).TotalSeconds, $heard, $Out)
 if ($failed -gt 0) { exit 1 }
