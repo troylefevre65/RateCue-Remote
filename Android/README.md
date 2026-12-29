@@ -2,7 +2,7 @@
 
 The remote itself: pairing, Now Playing, the transport controls, the format as RateCue reports it, and the state of each piece, which is milestone [M5](../PLAN.md#m5-the-android-app-transport-and-format). And the library, where the listener searches Apple Music and the library on the Mac, goes through the library by artist, album, genre and composer, and chooses what to play, which is [M6](../PLAN.md#m6-the-android-app-search-and-play) and was begun on Dec 22, 2026.
 
-**To put the app on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
+**To use the app,** [USING.md](USING.md) is one short page for whoever has it paired. **To put it on a phone without building it,** [INSTALL.md](INSTALL.md) has the steps, written for somebody who has not installed an app from a file before. It takes a released app, which is a release of this repository whose name begins "App". The owner gave the word for the first on Dec 25, 2026.
 
 As of Dec 28, 2026, App 0.4.2 is released. It is on the owner's phone, which has Android 7.0, and on the owner's tablet, an 8.7-inch one with Android 16. Both are paired with the helper on the Hi-Fi Mac. The app also runs on emulated phones and tablets with Android 6 to 17, against a stand-in for the helper. [What was seen working, and what was not](#what-was-seen-working-and-what-was-not) says how far each goes, and [TRIALS.md](TRIALS.md) has the record of every trial.
 
@@ -342,7 +342,7 @@ Android/
   standin/   A stand-in for the helper, for where there is no Mac. Not part of the app.
   app/       The app: seven screens on the platform's own views, and a tablet's window that has the
              library and Now Playing in one.
-  checks/    Two scripts that try the app on a device with nobody at it. Not part of the app.
+  checks/    Three scripts that try the app on a device with nobody at it. Not part of the app.
   pictures/  The pictures of the app, the made-up music on them, and the script that takes them.
 ```
 
@@ -359,7 +359,7 @@ cd Android
 ./gradlew :standin:installDist  # the stand-in: standin/build/install/standin/bin/standin
 ```
 
-`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is.
+`Scripts/check.sh` is the helper's check and runs on a Mac. `./gradlew build` is the app's, and runs wherever the SDK is. Since Dec 29, 2026 GitHub can run the app's tests and lint too, [on a Linux machine](../.github/workflows/android.yml). It does so when it is asked to, from the Actions page, and not by itself.
 
 The build writes into the app the commit it is made from, since Dec 24, 2026, and whether files under `Android` differ from that commit. Settings has it as "App's commit", under the app's version, and says "with changes since" after it for a build of work not yet committed. Since version 0.1.1 the group those two are in, "This remote", is the first in Settings, above the helper's: which app this is, is what is asked first when something is amiss, and what tells an update that was installed from one that was not. Outside a clone, or where git is not to be had, Settings says that it is not known. So commit first and build after, for a build that is to be put on a phone. The check for a newer app, which the owner asked for on Dec 24, goes by the version first, and by this commit where the versions are the same.
 
@@ -414,7 +414,7 @@ On Dec 25, 2026 the first was run on the PC at `2a1e890`. The file it made is si
 
 **The eighteenth is `app-0.4.1-9774c27`,** "App 0.4.1 (build 18)", published at 17:16 that day by the same script, from `main` at `9774c27`, with 676 tests passing and lint finding nothing. What GitHub has is the file that was made. It has mends for long sentences, and nothing else since the seventeenth. What the app says at the top [stays as long as it takes to read](#how-it-looks), where the seventeenth takes all of it away after seven seconds. And [the bar at the foot of the library](#the-library) shows the helper's longest words to their end, where the seventeenth cuts them after four lines on a phone, and has no other song's cover beside a song that was chosen. Its code is that of the file built at `68c2671`, which went over the released seventeenth on three emulated devices and passed the 19 checks of the second script there. The released file itself went over the released seventeenth on the same three, with Android 7.0, 16 and 17, and passed the same 19 checks on each of them by 17:21. **It is on the owner's tablet since 17:16:23 and on the owner's phone since 17:16:47,** at the owner's word, over USB, with nothing tapped from the PC: over the released 0.4.0, with the checksum of the released file. On the tablet the app was open, and an update closes it. The phone was asleep.
 
-**The nineteenth is `app-0.4.2-e20af32`,** "App 0.4.2 (build 19)", published at 22:47 that day by the same script, from `main` at `e20af32`, with 686 tests passing and lint finding nothing. What GitHub has is the file that was made. It has five mends, and nothing else since the eighteenth. The position no longer runs ahead of the music on a remote that stays connected for days. A VPN that is in the way is named, and no longer empties the list of helpers below Android 14. The camera's picture is the right way up on a tablet that was turned right round. The marks for back and next are whole in half of a phone's screen. And the words of a song can be read in a tablet's smallest window. [The record](TRIALS.md#dec-28-2026) has how each was tried. Its code is that of the file built at `581f708`, which went over the released eighteenth on four emulated devices, with Android 6, 7.0, 16 and 17, and passed the 19 checks of the second script there. The released file itself went over the released eighteenth on the one with Android 6, and passed the same 19 checks by 22:53. **It is on the owner's tablet since 22:47:44 and on the owner's phone since 22:48:06,** at the owner's word, over USB, with nothing tapped from the PC: over the released 0.4.1, with the checksum of the released file. The tablet was asleep. On the phone the app was open, and an update closes it.
+**The nineteenth is `app-0.4.2-e20af32`,** "App 0.4.2 (build 19)", published at 22:47 that day by the same script, from `main` at `e20af32`, with 686 tests passing and lint finding nothing. What GitHub has is the file that was made. It has five mends, and nothing else since the eighteenth. The position no longer runs ahead of the music on a remote that stays connected for days. A VPN that is in the way is named, and no longer empties the list of helpers below Android 14. The camera's picture is the right way up on a tablet that was turned right round. The marks for back and next are whole in half of a phone's screen. And the words of a song can be read in a tablet's smallest window. [The record](TRIALS.md#dec-28-2026) has how each was tried. Its code is that of the file built at `581f708`, which went over the released eighteenth on four emulated devices, with Android 6, 7.0, 16 and 17, and passed the 19 checks of the second script there. The released file itself went over the released eighteenth on the one with Android 6 and on small tablets with Android 11, 14 and 15, and passed the same 19 checks on each by 23:17. **It is on the owner's tablet since 22:47:44 and on the owner's phone since 22:48:06,** at the owner's word, over USB, with nothing tapped from the PC: over the released 0.4.1, with the checksum of the released file. The tablet was asleep. On the phone the app was open, and an update closes it.
 
 The app compiles against Android 37 because OkHttp's Android library asks for that. It targets Android 16 (36) and runs from Android 6 (23), which the owner's phone came with. It does not target 37 yet: an app that does has to ask for leave to use the home network, and this one does not ask yet.
 
@@ -540,13 +540,33 @@ pwsh checks/screen-check.ps1 -Target tablet -Turn       # the tablet on USB, its
 - **It leaves the device as it was,** with Now Playing in front and nothing in the search field. `-Turn` changes the device's own setting of how its screen turns for some seconds. It is put back also when the run stops, and when the USB link drops meanwhile, as soon as the link is there again. `-Shots` keeps a picture of each screen beside the results. They show names.
 - **The same holds as above:** it does not tap a device that somebody is using, writes no name of a track, an album, an artist, a playlist or a Mac, and ends with 1 when a check failed or the run stopped. `-Search`, `-Artist`, `-Serial`, `-Out`, `-Only`, `-NoRestart` and `-SleepAfter` are as above.
 
-[`checks/device.ps1`](checks/device.ps1) has what the two scripts share. As it was written, three faults of the first script were found, and both are free of them:
+[`checks/device.ps1`](checks/device.ps1) has what the scripts share. As it was written, three faults of the first script were found, and all are free of them:
 
 - **It left the device with a screen that turns by itself.** It started the app by Android's `monkey`, which has that on when it ends, also where the owner had it off. So it was seen on Android 6 and 17. The app is now started as a tap on its icon starts it. The owner's phone was started by the old way in the runs of Dec 23 and 24, 2026.
 - **It would not have started on a newer phone or tablet.** From Android 11 on, a device as it is sold lists the last touches with no word of whose each was, by Android's own source, and the script took each for a finger, its own taps too. It now goes by which came first. On the emulators, which say more, that was tried with lists made up for it, and it has not been seen on such a device.
 - **`-Only` with several names ran nothing.** From any shell they came as one name.
 
 Since that afternoon both know a keyboard that is a small bar. Google's makes itself one once keys come that no finger tapped on it, as from a tablet's own keyboard and as the scripts type. It takes no room from the app then and leaves Back to it, so the Back that was to put the keyboard away led out of the library, and the second script stopped there.
+
+### Touched at random
+
+[`checks/random-check.ps1`](checks/random-check.ps1), of Dec 28, 2026, touches the app some four thousand times over at random, by Android's `monkey`, while the stand-in stumbles at random. Music quits there or falls silent, the connection is cut, a search does not answer, the helper is an older one, and most of it is put right again some seconds later. The other two scripts try what a listener does. This one looks for what nobody thought of, and what it says is whether the app ran on. It goes with a released app as with a debug build.
+
+```sh
+standin/build/install/standin/bin/standin --commands FILE --no-window > SAID    # the stand-in, in a window of its own
+pwsh checks/random-check.ps1 -Commands FILE -Said SAID                          # four runs of some 1080 touches, about eight minutes
+pwsh checks/random-check.ps1 -Commands FILE -Said SAID -Seed 301 -Runs 1        # the run with that number once more
+```
+
+| Check | What passes it |
+| --- | --- |
+| `alone` | A packet got out of the emulator while its network was on, and none since it is off. |
+| `touched` | Every run went to its end. The result has the number of touches and the screens that were opened. Android counts a tap as two events, a finger down and a finger up, and `-Events` is in its count: 4000 a run, with some 1080 touches among them, besides keys and turns of the screen. |
+| `crashes` | Android has noted neither a fault nor a hang of the app. For a run with one of them, what Android wrote, which window had the keys and a picture of the screen are kept beside the results. |
+
+- **It is for an emulator alone,** and takes no other device. A random touch can forget the pairing, and can type an address or a pairing's digits. So the emulator's network is turned off first, and nothing is touched while a packet still gets out. The app reaches the stand-in through adb, and nobody else.
+- **The same number gives the same touches and the same stumbling.** When the two meet goes by the clock, and is not the same twice. A fault is looked for again with its number, and may take a few runs to come back.
+- **It says nothing of what the screens showed.** A wrong word or a missing picture is no fault to Android. That is for the other two scripts and the tests.
 
 ## What was seen working, and what was not
 
