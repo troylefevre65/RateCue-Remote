@@ -12,11 +12,11 @@ import Testing
     @Test func theLogNamesWhoLeftAndWhy() {
         let who = Gatekeeper.Who.handset(handset)
         #expect(RemoteServer.leftLine(who, .closed, connected: 0)
-            == "The remote \"Listening Chair\" left: it closed the connection. 0 connected.")
+            == "The remote h-1 left: it closed the connection. 0 connected.")
         #expect(RemoteServer.leftLine(who, .silent(seconds: 45), connected: 1)
-            == "The remote \"Listening Chair\" left: nothing was heard from it for 45 seconds. 1 connected.")
+            == "The remote h-1 left: nothing was heard from it for 45 seconds. 1 connected.")
         #expect(RemoteServer.leftLine(who, .ended, connected: 0)
-            == "The remote \"Listening Chair\" left: the helper ended the connection. 0 connected.")
+            == "The remote h-1 left: the helper ended the connection. 0 connected.")
         #expect(RemoteServer.leftLine(.thisMac, .lost("POSIXErrorCode(rawValue: 54): Connection reset by peer"), connected: 2)
             == "A client on this Mac left: the connection was lost (POSIXErrorCode(rawValue: 54): Connection reset by peer). 2 connected.")
     }

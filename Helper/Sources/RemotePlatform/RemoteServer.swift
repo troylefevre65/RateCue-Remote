@@ -87,11 +87,6 @@ public final class RemoteServer {
 
     /// The log's line for a client that had said hello and is gone.
     public static func leftLine(_ who: Gatekeeper.Who, _ why: Leaving, connected: Int) -> String {
-        let name: String
-        switch who {
-        case .thisMac: name = "A client on this Mac"
-        case let .handset(handset): name = "The remote \"\(handset.name)\""
-        }
         let reason: String
         switch why {
         case .closed: reason = "it closed the connection"
@@ -99,7 +94,24 @@ public final class RemoteServer {
         case let .silent(seconds): reason = "nothing was heard from it for \(seconds) seconds"
         case .ended: reason = "the helper ended the connection"
         }
-        return "\(name) left: \(reason). \(connected) connected."
+        return "\(inTheLog(who)) left: \(reason). \(connected) connected."
+    }
+
+    /// What the log calls a client that has said hello. A remote stands there by its id, and `handsets` at the Mac shows
+    /// its name beside that. A report that everybody can read asks for the log, and remotes are named after people.
+    private static func inTheLog(_ who: Gatekeeper.Who) -> String {
+        switch who {
+        case .thisMac: "A client on this Mac"
+        case let .handset(handset): "The remote \(handset.id)"
+        }
+    }
+
+    /// What the log says of a start. The Mac's name is not in it, for the same reason. `paired` is nil where the list of
+    /// remotes could not be read.
+    public static func startLine(port: UInt16, thisMacOnly: Bool, paired: Int?) -> String {
+        "ratecue-remote-helper \(helperVersion)\(helperCommit.map { " (\($0))" } ?? "") is listening on port \(port), "
+            + (thisMacOnly ? "for this Mac only." : "on the home network.")
+            + (paired.map { " \($0) remote\($0 == 1 ? "" : "s") paired." } ?? " Which remotes are paired is not known.")
     }
 
     private final class Session {
@@ -409,10 +421,7 @@ public final class RemoteServer {
             return
         }
         session.who = who
-        switch who {
-        case .thisMac: log("A client on this Mac said hello (\(app.prefix(40))). \(clientCount) connected.")
-        case let .handset(handset): log("The remote \"\(handset.name)\" said hello (\(app.prefix(40))). \(clientCount) connected.")
-        }
+        log("\(Self.inTheLog(who)) said hello (\(app.prefix(40))). \(clientCount) connected.")
         backend?.clientsChanged(count: clientCount)
         let answer: ([String: Any]) -> Void = { [weak self] state in
             self?.queue.async {
@@ -440,7 +449,7 @@ public final class RemoteServer {
         gatekeeper = after
         switch paired {
         case let .success(handset):
-            log("Paired the remote \"\(handset.name)\" (\(handset.id)).")
+            log("Paired the remote \(handset.id).")
             send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
         case let .failure(error):
             // The remote is told the same as with no pairing open, so that a guess learns nothing. The log is this Mac's
