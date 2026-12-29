@@ -37,6 +37,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In a search:** the format of a track before it plays.
 - **In half of a phone that is held sideways,** with another app beside this one: the album picture, with the star and Add to a playlist behind it, and more than one line of a search at a time.
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
+- **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** versions for Google Play and the App Store.
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, and Music in English for Play Next.

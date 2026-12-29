@@ -41,7 +41,7 @@ Go in this order, and sit at the Mac for the first two: macOS asks its questions
 1. **RateCue, on the Mac.** [Download it](https://github.com/troylefevre65/RateCue#get-the-preview), move it to Applications and open it. Open Music, turn on **Monitor Apple Music** in RateCue's menu, and say yes when macOS asks whether RateCue may control Music. Play a track, and the menu bar shows its format. Without RateCue the remote controls Music all the same, and shows no format.
 2. **The helper, on the Mac.** [Three commands in Terminal](INSTALL.md#the-short-way) install it. Stay until they have ended, and say yes to [what macOS asks](INSTALL.md#4-allow-what-macos-asks). Without that the app does not find the Mac, or cannot control Music. Keep the folder that the commands make, since the helper is removed from there.
 3. **The app, on the phone or tablet.** [Its page](Android/INSTALL.md) goes through every tap. The app comes as a file and not from a store, so Android asks once for your leave.
-4. **Pair the two.** In RateCue's menu choose **RateCue Remote**, then **Pair a Remote…**. In the app tap **Pair with the helper**, and point the camera at the code on the Mac, or type its twelve digits. Where you left RateCue out, [Terminal shows the code](INSTALL.md#5-pair-a-remote).
+4. **Pair the two.** In RateCue's menu choose **RateCue Remote**, then **Pair a Remote…**. In the app tap **Pair with the helper**, and point the camera at the code on the Mac, or type **all twelve** of its digits. By the last six the app knows that it is your Mac that answers. Where you left RateCue out, [Terminal shows the code](INSTALL.md#5-pair-a-remote).
 
 Two more things are set up once for each Mac, and both can wait:
 
@@ -114,6 +114,8 @@ Small things are welcome too, such as words that do not tell you what to do.
 
 - Somebody got in who is not paired, or could.
 - Something left your Mac that [this page](#what-leaves-your-home) does not name, or that you had not said yes to.
+
+[Reporting something private](.github/SECURITY.md) says what helps.
 
 ## Taking it off again
 
