@@ -22,7 +22,7 @@ public protocol RemoteBackend: AnyObject {
 public final class RemoteServer {
     /// The version this source is at: the least a build of it calls itself, and what the bare
     /// program the package builds says. `Packaging/Info.plist` has the same.
-    public static let sourceVersion = "0.3.0"
+    public static let sourceVersion = "0.4.0"
     /// The helper's version. Since Dec 24, 2026 each released helper has a number of its own: the
     /// next after the release before it, which `publish-helper.sh` works out and the build writes
     /// into the app. Until then every build said 0.2.0.
