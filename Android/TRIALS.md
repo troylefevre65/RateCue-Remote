@@ -1135,6 +1135,43 @@ Not seen: a free window with Android 17. The emulated tablet has none that can b
 
 **App 0.4.2 over App 0.4.1, as the owner's devices would get it,** against the stand-in. The signed file built at `581f708`, which has all five mends, went over the released 0.4.1 on the same three devices from 22:00 to 22:04 that day, and on an emulated phone with Android 6 from 22:33 to 22:37. It opened connected with the pairing it found, and passed the 19 checks on each. The released file, which has the same code, went over the released 0.4.1 on the phone with Android 6 at 22:49, had the checksum of the released file, opened connected, and passed the 19 checks by 22:53. It did the same on emulated tablets of 8.7 inches with Android 11, 14 and 15, one after the other from 23:02 to 23:17.
 
+**Touches at random,** by [the third script](README.md#touched-at-random), from 23:14 that day into the night, against the stand-in, which stumbled at random meanwhile. The phone has Android 6, and the tablet of 8.7 inches Android 15. A run has 4000 events, with some 1080 touches of a finger among them:
+
+| The app | Where | The runs' numbers | Touches | What came of it |
+| --- | --- | --- | --- | --- |
+| App 0.4.2 as it is released | The phone, from 23:14 to 23:23 | 101 to 105 | 5385 | No fault and no hang |
+| The same | The tablet, before 23:31 | 201 to 204, 301 and 302 | 6525 | No fault and no hang |
+| The same | The tablet, at 23:31 | 303 | It ended after 765 events | Android noted a hang, with the screen black. [The second of two taps](#dec-29-2026) had brought it about |
+| The same | The tablet, after that | 303, twice more, with 1000 events each | 536 | No fault and no hang. When a touch and a stumble meet is not the same twice |
+| App 0.4.3, as it was built at `2daf703` | The tablet, from 02:22 to 02:30 | 303 to 306 | 4207 | No fault and no hang |
+| The same | The phone, until 02:38 | 401 to 404 | 4314 | No fault and no hang |
+@@FINAL@@
+
+- **A run can stop for a reason of Android's.** On the phone the last touches of run 1101 had drawn Android's panel with the notifications half down, at 03:33 and again at 03:52. It keeps the keys then, and the app beneath it is not in front, though nothing was wrong with it. A newer Android is told to keep its panel shut, and Android 6 does not know that command. The script closes the panel before each run since then, and keeps the screen and the log where the app does not come to the front.
+- **What it says is whether the app ran on,** and nothing of what the screens showed.
+
+**Three remotes open through a night, with the helper's clock set back,** from 22:25 on that day to 13:19 on the next, against a stand-in of their own. Its clock was set back by one second at 22:25:47, and ran slow by 50 millionths from then on. App 0.4.1 goes by the smallest difference between the two clocks that it has met, and so follows neither. In App 0.4.2 an old difference counts for less by a ten-thousandth, as above. So a second is to be gone after 10,000 seconds, all at once, and after 20,000 with a clock that runs slow by so much besides, which is at about 03:59. Every half hour some seconds of each screen were held against the stand-in's own position. So many seconds was each ahead of the music:
+
+| At | App 0.4.1, a phone with Android 7.0 | App 0.4.2, a phone with Android 17 | App 0.4.2, a small tablet with Android 16, with the lyrics open |
+| --- | --- | --- | --- |
+| 23:00 | 0.58 to 1.21 | 0.39 to 1.22 | 0.79 to 1.33 |
+| 01:00 | 0.96 to 1.57 | 0.86 to 1.80 | 1.03 to 1.67 |
+| 03:00 | 1.63 to 2.25 | 1.04 to 1.96 | 1.57 to 2.24 |
+| 03:30 | 1.72 to 2.34 | 1.56 to 2.45 | 1.50 to 2.17 |
+| 04:00 | 1.51 to 2.14 | −0.83 to −0.40 | −0.20 to 0.31 |
+| 05:00 | 1.94 to 2.62 | −0.80 to −0.11 | −0.24 to 0.21 |
+| 06:30 | 2.29 to 2.89 | −0.45 to 0.53 | −0.41 to 0.34 |
+| 13:06 | 3.37 to 4.00 | −0.78 to 0.29 | −0.38 to 0.32 |
+| 13:19, after every connection was cut at 13:17:38 | −0.49 to 0.15 | −0.56 to 0.52 | −0.53 to 0.10 |
+
+- **App 0.4.2 was right again when it was to be,** between the readings of 03:30 and 04:00, and stayed so to the end.
+- **App 0.4.1 was further ahead with every hour,** by arithmetic 2.45 s at 06:30 and 3.64 s at 13:06. A new connection put it right at once.
+- **A reading is not finer than half a second or so.** The screen shows whole seconds, and a picture of it takes its time. Those of the phone with Android 17 take the longest, so it reads some 0.4 s less than the tablet throughout.
+- **None of the three ended or hung** in nearly fifteen hours, and each was the same process at the end. From 22:27 to 06:27 the memory of each was read every minute. That of the phone with Android 7.0 was between 26.3 and 27.6 MB and grew by 0.06 MB an hour, that of the tablet between 31.6 and 32.6 MB, by 0.03, and that of the phone with Android 17 between 29.1 and 32.0 MB, by 0.26. Each took 0.6 to 0.8 % of one core of its emulated device, and the one with the lyrics 2.1 to 2.5 %.
+- **One mistake of the trial's own:** at 01:22 some touches that were meant for another device went to the phone with Android 7.0, and moved its made-up track four times. The next reading was as reckoned.
+
+Not seen: a real Mac's clock that is set back. The Hi-Fi Mac's log has it corrected 37 times in 10.5 hours, by 2.7 thousandths of a second at the most, by that Mac's session.
+
 ## Dec 29, 2026
 
 **The second of two taps,** in the night, against the stand-in. It was come upon while the cause of a black screen was looked for, as below. Two taps at one place, 0.45 s apart, were tried on an emulated tablet of 8.7 inches with Android 15, held upright, from 01:11, and on an emulated phone with Android 6 from 01:43. The released App 0.4.2 came first. After it came the signed file built at `aa79a70`, in which [a second tap does nothing where the first has put something else under the finger](README.md#the-library):
