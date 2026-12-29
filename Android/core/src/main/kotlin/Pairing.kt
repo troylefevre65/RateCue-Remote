@@ -104,6 +104,9 @@ class TypedCode private constructor(val code: String, private val proof: String?
  * `ratecue-remote://pair?host=192.168.1.20&port=47826&cert=<64 digits>&secret=<32 digits>`
  */
 data class PairingLink(val host: String, val port: Int, val certificate: Fingerprint, val secret: String) {
+    /** Whether a pairing by this link takes the place of the one with the helper of the certificate `paired`. The same helper, paired anew, takes nobody's place. */
+    fun replaces(paired: Fingerprint?): Boolean = paired != null && paired != certificate
+
     companion object {
         /** Null when `text` is not a pairing link, or lacks any of its four parts. */
         fun parse(text: String): PairingLink? {
