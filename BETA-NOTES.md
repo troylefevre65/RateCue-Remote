@@ -48,7 +48,13 @@ Two more things are set up once for each Mac, and both can wait:
 - **Up Next,** the list of what Music plays next. [Four digits typed in Music](Android/INSTALL.md#4-up-next-once-for-each-mac) do it. Click Music's OK with the mouse, since Music 1.7.3 quits when Return is pressed there. Until this is done, a playlist begun at a track further down stops after that track.
 - **Play Next,** which puts a song after the one that plays. macOS wants [a permission given by hand](INSTALL.md#musics-window-for-play-next) for it.
 
-> **To fill in, the Hi-Fi Mac's session:** what a newcomer has to know of RateCue and of the helper, and is not said here.
+**What is easily missed on the Mac:**
+
+- **Lossless has to be on in Music.** It is in Music's settings under **Playback**: turn on **Lossless audio**. [Apple's page](https://support.apple.com/118295) shows where. Without it every track of Apple Music plays in a lossy stream, and `lossy` is what the app and RateCue show.
+- **RateCue leaves your DAC as it is until you say otherwise.** At first it only shows the format. To have the DAC follow each track, choose it in RateCue's menu under **Select Output Device** and turn on **MIDI Setup Switcher (Beta)**. That works with a DAC on USB or Thunderbolt, while Music alone plays to it. Each change is a moment of silence. It has been tried with one DAC so far. If you use LosslessSwitcher, quit it first, or each undoes what the other sets.
+- **Is your account on the Mac not an administrator's?** Then RateCue cannot confirm a format, and every one stays an estimate, with `≈` before it. Its menu offers [a small log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), which puts that right. For everybody, the tracks that Music had queued before RateCue was opened are estimates.
+- **RateCue does not open by itself after a restart** unless **Launch at Login** is on in its menu. The helper does, as soon as you are logged in.
+- **A Mac that sleeps may not answer.** Music keeps the Mac awake while it plays. After that it goes to sleep as its settings say, and nobody has tried whether the app can wake it. To keep it awake, turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook the same is under **Battery**, **Options**, for when it has its power adapter.
 
 ## Before you turn it up
 
