@@ -288,6 +288,25 @@ class SecondTapTests {
     }
 
     @Test
+    fun aMarkThatTurnsAsTheFingerIsLiftedTakesNothingBack() {
+        // Two taps on Play. The second is lifted while it is Play still, and Music plays before the button hears of it.
+        tap()
+        assertFalse(taps.isOvertaken(10_004), "The first is one of its own.")
+        taps.turns(SecondTap.Mark.Player)
+        assertFalse(second(after = 160))
+        tap(at = 10_160)
+        assertFalse(taps.isOvertaken(10_161), "It would ask Music to play once more, and that does nothing.")
+        taps.turned(SecondTap.Mark.Player, 10_162, toPause = true)
+        assertTrue(taps.isOvertaken(10_164))
+        // The mark for the next track was tapped after Play, and is another place.
+        tap(at = 20_000)
+        taps.turns(SecondTap.Mark.Player)
+        taps.tapped(500f, 1_100f, 20_160)
+        taps.turned(SecondTap.Mark.Player, 20_162, toPause = true)
+        assertFalse(taps.isOvertaken(20_164))
+    }
+
+    @Test
     fun aPageOfTheAppsIsNoPanelOfAndroids() {
         val list = 1
         val album = 2

@@ -167,6 +167,13 @@ class SecondTap(private val near: Float) {
         return at < (until ?: return false) && hypot(x - last.x, y - last.y) <= near
     }
 
+    /**
+     * True where the last tap has become a second half since its finger was lifted: what it tapped has
+     * turned meanwhile, by the tap before it. A button hears of its tap a moment after the lifting, and
+     * is to ask this before it does what it says by then.
+     */
+    fun isOvertaken(at: Long): Boolean = last?.let { isSecond(it.x, it.y, at) } == true
+
     /** Such a one was lifted, and has done nothing. One more right after it belongs to it as well. */
     fun kept(at: Long) {
         // Nothing of the app's was tapped yet, so it was the second half of one that was not in the app.

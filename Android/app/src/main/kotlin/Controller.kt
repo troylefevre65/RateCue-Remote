@@ -711,7 +711,10 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     fun transport(action: TransportAction) {
-        if (action == TransportAction.Play || action == TransportAction.Pause) secondTap.turns(SecondTap.Mark.Player)
+        if (action == TransportAction.Play || action == TransportAction.Pause) {
+            if (secondTap.isOvertaken) return
+            secondTap.turns(SecondTap.Mark.Player)
+        }
         ask(Request.Transport(action))
     }
 
@@ -756,7 +759,7 @@ class Controller(private val context: Context) : Session.Listener {
      * until the helper's state says how the setting stands, and a refusal is said in its words.
      */
     fun shuffle(on: Boolean) {
-        if (shuffleSent) return
+        if (shuffleSent || secondTap.isOvertaken) return
         shuffleSent = true
         secondTap.turns(SecondTap.Mark.Shuffle)
         note { "music: asking for shuffle ${if (on) "on" else "off"}" }
@@ -879,7 +882,7 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun favorite(on: Boolean) {
         val ref = state?.track?.artwork ?: return
-        if (starAsked) return
+        if (starAsked || secondTap.isOvertaken) return
         starSent = true
         secondTap.turns(SecondTap.Mark.Star)
         // The log has the picture's name, as for a picture, and no name of the track.
