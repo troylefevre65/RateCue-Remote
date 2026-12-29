@@ -248,7 +248,7 @@ The owner asked for it on Dec 28, 2026, and the app has it since App 0.4.0. [The
 
 The words on the picture are made up, like its songs, and the line at the foot says so. With a real helper that line is "Lyrics from LRCLIB".
 
-- **What plays stands beside the words:** at the left with the tablet on its side, and above them with the tablet upright. It is what Now Playing has: the picture, the names, the format with its marks, the notices, the position and the controls. A tap on the picture does nothing here. An arrow at the top left leads back, and so does Back.
+- **What plays stands beside the words:** at the left with the tablet on its side, and above them with the tablet upright. It is what Now Playing has: the picture, the names, the format, the notices, the position and the controls. The marks for shuffle and repeat, the star and Up Next stay on Now Playing. A tap on the picture does nothing here. An arrow at the top left leads back, and so does Back.
 - **The words go by with the music.** The line that is sung is bright, and the others are dim. A stretch of five seconds or more with no singing has a note in its place. A tap on a line has Music go on from there.
 - **A finger moves them, and they go back by themselves.** Left alone for five seconds they are with the music again. Words that come without times stand still, and stay where they were put.
 - **The screen stays on while the page is open and Music plays,** with Presentation Mode or without, since whoever reads along touches nothing. What plays is not shown alone over it. The page moves about by a little instead, as that does.
