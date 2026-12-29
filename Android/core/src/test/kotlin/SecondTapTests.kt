@@ -167,7 +167,7 @@ class SecondTapTests {
     @Test
     fun playTappedTwiceDoesNotPauseWhatItHasStarted() {
         tap()
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         assertFalse(second(after = 100), "It is still Play, and asks for the same once more.")
         taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
         assertTrue(second(after = 450))
@@ -179,7 +179,7 @@ class SecondTapTests {
     @Test
     fun aMarkThatTakesItsTimeIsThereForHalfASecondFirst() {
         tap()
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         // Music can need seconds for a song that comes from the web, and somebody taps again since nothing seemed to happen.
         taps.turned(SecondTap.Mark.Player, 13_000, toPause = true)
         assertTrue(second(after = 3_100))
@@ -190,7 +190,7 @@ class SecondTapTests {
     @Test
     fun whoeverTapsPauseAgainAndAgainIsNotHeldBack() {
         tap()
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         taps.turned(SecondTap.Mark.Player, 10_300, toPause = true)
         // The music is louder than was thought. The first of them is held back, and none after that.
         assertTrue(second(after = 650))
@@ -198,7 +198,7 @@ class SecondTapTests {
         assertFalse(second(after = 850))
         // It is paused by that one. The rest of them have it stay so for as long as they come.
         tap(at = 10_900)
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_903))
         taps.turned(SecondTap.Mark.Player, 11_050)
         for (after in listOf(1_100L, 1_350L, 1_600L, 1_850L)) {
             assertTrue(second(after), "The one after $after ms")
@@ -210,7 +210,7 @@ class SecondTapTests {
     @Test
     fun aSecondTapThatBeganBeforeTheMarkTurnedIsOneToo() {
         tap()
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         // Another finger comes down, the mark turns, and the finger is lifted.
         tap(at = 10_180)
         taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
@@ -220,7 +220,7 @@ class SecondTapTests {
     @Test
     fun aMarkThatTurnsKeepsNothingFromWhatWasTappedAfterIt() {
         tap()
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         // The next track was asked for as well, and is asked for once more.
         taps.tapped(500f, 1_100f, 10_150)
         taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
@@ -233,7 +233,7 @@ class SecondTapTests {
     @Test
     fun oneMarkIsNotTakenForAnother() {
         tap()
-        taps.turns(SecondTap.Mark.Star)
+        assertTrue(taps.turns(SecondTap.Mark.Star, 10_003))
         // The track ends meanwhile, and Music stops.
         taps.turned(SecondTap.Mark.Player, 10_100)
         assertFalse(second(after = 200))
@@ -292,7 +292,7 @@ class SecondTapTests {
         // Two taps on Play. The second is lifted while it is Play still, and Music plays before the button hears of it.
         tap()
         assertFalse(taps.isOvertaken(10_004), "The first is one of its own.")
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
         assertFalse(second(after = 160))
         tap(at = 10_160)
         assertFalse(taps.isOvertaken(10_161), "It would ask Music to play once more, and that does nothing.")
@@ -300,7 +300,7 @@ class SecondTapTests {
         assertTrue(taps.isOvertaken(10_164))
         // The mark for the next track was tapped after Play, and is another place.
         tap(at = 20_000)
-        taps.turns(SecondTap.Mark.Player)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 20_003))
         taps.tapped(500f, 1_100f, 20_160)
         taps.turned(SecondTap.Mark.Player, 20_162, toPause = true)
         assertFalse(taps.isOvertaken(20_164))
@@ -348,6 +348,175 @@ class SecondTapTests {
         taps.came(11_100)
         assertTrue(second(after = 1_599))
         assertFalse(second(after = 1_600))
+    }
+
+    @Test
+    fun aTapThatIsOnItsWayAsSomethingGoesByItselfIsNotForWhatComes() {
+        // The bar at the foot of a phone's library has said for four seconds that a song plays next. Play is in its place again.
+        taps.changed(left = 36f, top = 1_394f, right = 1_044f, bottom = 1_586f, at = 10_000)
+        assertTrue(second(after = 0, x = 816f, y = 1_490f))
+        assertTrue(second(after = 499, x = 816f, y = 1_490f))
+        assertFalse(second(after = 500, x = 816f, y = 1_490f), "By then somebody can have waited for Play.")
+        assertFalse(second(after = 100, x = 816f, y = 1_393f), "A song over the bar was there all along.")
+        assertFalse(second(after = 100, x = 30f, y = 1_490f))
+        // The finger was down already. The button hears of it after the words have gone.
+        taps.tapped(816f, 1_490f, 19_990)
+        assertFalse(taps.isOvertaken(19_995))
+        taps.changed(left = 36f, top = 1_394f, right = 1_044f, bottom = 1_586f, at = 20_000)
+        assertTrue(taps.isOvertaken(20_002))
+        // Two things can change at once, and the one does not end the other.
+        taps.changed(left = 0f, top = 0f, right = 100f, bottom = 100f, at = 20_100)
+        assertTrue(taps.isSecond(816f, 1_490f, 20_200))
+        assertTrue(taps.isSecond(50f, 50f, 20_599))
+        assertFalse(taps.isSecond(816f, 1_490f, 20_500))
+    }
+
+    @Test
+    fun twoTapsOnWhatHasJustChangedAreBothForWhatWasThere() {
+        fun change(at: Long) = taps.changed(left = 36f, top = 1_394f, right = 1_044f, bottom = 1_586f, at = at)
+        fun held(at: Long) = taps.isSecond(816f, 1_490f, at)
+        change(at = 10_000)
+        assertTrue(held(10_400))
+        taps.kept(10_400)
+        assertTrue(held(10_650), "A quarter of a second after the first, which was held back.")
+        assertFalse(held(10_700))
+        assertFalse(taps.isSecond(816f, 1_393f, 10_650), "Nothing else is held for that.")
+        // The first came down in time, and was lifted when the half second was over.
+        change(at = 20_000)
+        assertTrue(held(20_490))
+        taps.kept(20_560)
+        assertTrue(held(20_700))
+        // What changed long ago is not held anew by a second half somewhere else, nor is a mark that turned long ago.
+        tap(at = 30_000)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 30_003))
+        taps.turned(SecondTap.Mark.Player, 30_200)
+        taps.changed(left = 0f, top = 0f, right = 100f, bottom = 100f, at = 50_000)
+        assertTrue(taps.isSecond(50f, 50f, 50_100))
+        taps.kept(50_140)
+        assertFalse(held(50_200))
+        assertFalse(taps.isSecond(300f, 1_100f, 50_200))
+    }
+
+    @Test
+    fun whoeverHitsPauseAgainAndAgainGetsThrough() {
+        // The music is too loud, and somebody hits Pause five times a second. Each finger is down for 40 ms.
+        fun through(from: Long, x: Float = 300f, y: Float = 1_100f): Long {
+            var at = from
+            while (taps.isSecond(x, y, at)) {
+                taps.kept(at + 40)
+                at += 200
+                assertTrue(at < from + 5_000, "None gets through.")
+            }
+            return at
+        }
+        // They opened the app for it, by its icon.
+        taps.arrives(10_000)
+        taps.came(10_100)
+        assertEquals(11_250, through(from = 10_250))
+        // The bar at the library's foot was tapped, and Now Playing has Pause where that was.
+        tap(at = 20_000)
+        taps.opens()
+        taps.came(20_100)
+        assertEquals(21_200, through(from = 20_200))
+        // The words of a choice went from the bar by themselves, and Pause is there again.
+        taps.tapped(300f, 100f, 25_000)
+        taps.changed(left = 36f, top = 1_000f, right = 1_044f, bottom = 1_200f, at = 30_000)
+        assertEquals(31_100, through(from = 30_100))
+        // And Android's panel lay over it, and has closed.
+        taps.covered(40_000)
+        taps.came(45_000)
+        assertEquals(45_900, through(from = 45_100))
+    }
+
+    @Test
+    fun aMarkThatSomebodyElseHasTurnedTakesNoTapForAMoment() {
+        // The phone rings, and two people reach for Pause. The other one's was first, so it is Play by now.
+        taps.turned(SecondTap.Mark.Player, 10_000)
+        tap(at = 10_200)
+        assertFalse(taps.turns(SecondTap.Mark.Player, 10_203))
+        assertTrue(second(after = 899), "Two taps on Pause, and the second would start the music.")
+        assertFalse(second(after = 900))
+        assertFalse(second(after = 300, y = 600f), "Only the mark takes none.")
+        tap(at = 10_900)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_903))
+        // The others have nothing to do with it.
+        taps.turned(SecondTap.Mark.Player, 20_000)
+        tap(at = 20_100)
+        assertTrue(taps.turns(SecondTap.Mark.Star, 20_103))
+    }
+
+    @Test
+    fun theStarAndShuffleThatSomebodyElseHasTurnedTakeNoneEither() {
+        for (mark in listOf(SecondTap.Mark.Star, SecondTap.Mark.Shuffle)) {
+            taps.turned(mark, 30_000)
+            tap(at = 30_496)
+            assertFalse(taps.turns(mark, 30_499), "$mark")
+            taps.turned(mark, 40_000)
+            tap(at = 40_496)
+            assertTrue(taps.turns(mark, 40_500), "$mark: by then somebody can have seen it.")
+        }
+    }
+
+    @Test
+    fun aMarkThatMovesByItselfIsTappedWhereItWasBefore() {
+        // The next track's name takes a line more, and what stands under the picture goes up by it.
+        taps.moved(72f, 216f, from = 1_041f..1_185f, to = 964f..1_108f, at = 10_000)
+        assertTrue(taps.isSecond(100f, 968f, 10_100), "The finger was on its way to what stood over the mark.")
+        assertFalse(taps.isSecond(100f, 1_060f, 10_100), "The mark was there before, and is there now.")
+        assertFalse(taps.isSecond(300f, 968f, 10_100), "Beside it there is nothing of it.")
+        assertFalse(taps.isSecond(100f, 968f, 10_500), "By then somebody can have seen it.")
+        // The name after that has a line less, and it goes down again.
+        taps.moved(72f, 216f, from = 964f..1_108f, to = 1_041f..1_185f, at = 20_000)
+        assertTrue(taps.isSecond(100f, 1_150f, 20_100))
+        assertFalse(taps.isSecond(100f, 1_060f, 20_100))
+        // Or it goes further than it is high, as at the end of what was to be played.
+        taps.moved(72f, 216f, from = 1_100f..1_244f, to = 1_320f..1_464f, at = 30_000)
+        assertTrue(taps.isSecond(100f, 1_325f, 30_100))
+        assertTrue(taps.isSecond(100f, 1_460f, 30_100))
+        assertFalse(taps.isSecond(100f, 1_280f, 30_100), "Between the two places there is nothing of it.")
+    }
+
+    @Test
+    fun whoeverWantsSilenceIsNotKeptWaiting() {
+        // Somebody else has started the music, and it is loud.
+        taps.turned(SecondTap.Mark.Player, 10_000, toPause = true)
+        tap(at = 10_300)
+        assertFalse(taps.turns(SecondTap.Mark.Player, 10_303), "The finger may have been on its way to Play.")
+        assertFalse(second(after = 150))
+        tap(at = 10_450)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_453), "Whoever taps again means it.")
+    }
+
+    @Test
+    fun aMarkThatTurnsBackAtOnceWasNeverSeenAsAnythingElse() {
+        // Music stands still between two tracks. Whoever waited for the end of the first taps Pause as the next begins.
+        taps.turned(SecondTap.Mark.Player, 10_000)
+        taps.turned(SecondTap.Mark.Player, 10_200, toPause = true)
+        tap(at = 10_300)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_303))
+        // For a second, as while the device is set to the next track's format, it can be seen.
+        taps.turned(SecondTap.Mark.Player, 20_000)
+        taps.turned(SecondTap.Mark.Player, 21_000, toPause = true)
+        tap(at = 21_300)
+        assertFalse(taps.turns(SecondTap.Mark.Player, 21_303))
+    }
+
+    @Test
+    fun whatMusicDoesLateIsNotForAFingerThatComesBack() {
+        tap()
+        assertTrue(taps.turns(SecondTap.Mark.Player, 10_003))
+        // Nothing seems to happen, and the way to the library is tapped, or the next track.
+        taps.tapped(500f, 1_100f, 11_000)
+        // The music begins, just before the finger is back at Play.
+        taps.turned(SecondTap.Mark.Player, 13_000, toPause = true)
+        tap(at = 13_100)
+        assertFalse(taps.turns(SecondTap.Mark.Player, 13_103))
+        // A tap here that turns it says by its place when another counts, and not by the mark.
+        tap(at = 20_000)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 20_003))
+        taps.turned(SecondTap.Mark.Player, 20_150)
+        tap(at = 20_700)
+        assertTrue(taps.turns(SecondTap.Mark.Player, 20_703))
     }
 
     @Test

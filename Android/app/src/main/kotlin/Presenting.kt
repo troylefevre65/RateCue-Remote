@@ -116,11 +116,16 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
         touching = !ends
         if (begins || ends) touched()
         if (!swallowing) return touches.pass(event)
-        if (ends) {
+        if (!ends) return true
+        val second = controller.secondTap
+        if (event.downTime < quietUntil && second.isSecond(event.rawX, event.rawY, event.eventTime)) {
+            // One more tap there begins nothing anew: whoever hits the place of Pause again and again, since the music is too loud, is to get through.
+            second.kept(event.eventTime)
+        } else {
             quietUntil = event.eventTime + ViewConfiguration.getDoubleTapTimeout()
             // Whoever taps twice can take longer than that. The second is not for what lies there now either, at the place of the first.
-            controller.secondTap.tapped(event.rawX, event.rawY, event.eventTime)
-            controller.secondTap.did()
+            second.tapped(event.rawX, event.rawY, event.eventTime)
+            second.did()
         }
         return true
     }
@@ -170,6 +175,8 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     private fun away(atOnce: Boolean = false) {
         val gone = alone ?: return
         alone = null
+        // It goes by itself as well, as with a Music that is closed. A finger on its way to it was to bring the rest back, and nothing else.
+        if (!touching) controller.secondTap.changed(gone.root)
         gone.hidden()
         back.take(false)
         beneath(isRead = true)

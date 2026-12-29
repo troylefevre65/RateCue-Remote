@@ -135,9 +135,9 @@ struct ListScreen: View {
 
         @ViewBuilder private var ways: some View {
             Button { controller.playWhole(list) } label: { Label("Play", systemImage: "play.fill") }
-                .buttonStyle(RemoteButton(main: true)).accessibilityLabel("Play playlist")
+                .buttonStyle(RemoteButton(main: true)).isFor("play all").accessibilityLabel("Play playlist")
             Button { controller.playWhole(list, shuffled: true) } label: { Label("Shuffle", systemImage: "shuffle") }
-                .buttonStyle(RemoteButton()).accessibilityLabel("Shuffle playlist")
+                .buttonStyle(RemoteButton()).isFor("shuffle all").accessibilityLabel("Shuffle playlist")
         }
 
         private var names: some View {

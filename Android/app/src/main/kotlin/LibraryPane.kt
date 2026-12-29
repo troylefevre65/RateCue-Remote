@@ -372,9 +372,9 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         }
         status.say(words.orEmpty(), news = settled || failed)
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
-        status.visibility = if (words == null) View.GONE else View.VISIBLE
         // Where a list did not come, a tap on what says so asks for it again.
         status.asksAgain(failed)
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
         val now: Any? = if (listing || start || !searched) place else controller.foundFor
         val another = now != inList
         val show = {

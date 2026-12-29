@@ -711,19 +711,18 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     fun transport(action: TransportAction) {
-        if (action == TransportAction.Play || action == TransportAction.Pause) {
-            if (secondTap.isOvertaken) return
-            secondTap.turns(SecondTap.Mark.Player)
-        }
+        if ((action == TransportAction.Play || action == TransportAction.Pause) && !secondTap.turns(SecondTap.Mark.Player)) return
         ask(Request.Transport(action))
     }
 
-    /** What a tap has turned into its opposite is so by this state, and shows it from here on. */
+    /** What has turned into its opposite by this state shows it from here on, whoever has turned it. */
     private fun turned(before: RemoteState?, now: RemoteState?) {
-        val plays = now?.music?.player == Player.Playing
-        if (plays != (before?.music?.player == Player.Playing)) secondTap.turned(SecondTap.Mark.Player, toPause = plays)
-        if (now?.track?.favorite != before?.track?.favorite) secondTap.turned(SecondTap.Mark.Star)
-        if (now?.music?.shuffle != before?.music?.shuffle) secondTap.turned(SecondTap.Mark.Shuffle)
+        // With no state there was no mark to tap, and whoever waits for the first one may be at it as soon as it is there.
+        if (before == null || now == null) return
+        val plays = now.music.player == Player.Playing
+        if (plays != (before.music.player == Player.Playing)) secondTap.turned(SecondTap.Mark.Player, toPause = plays)
+        if (now.track?.favorite != before.track?.favorite) secondTap.turned(SecondTap.Mark.Star)
+        if (now.music.shuffle != before.music.shuffle) secondTap.turned(SecondTap.Mark.Shuffle)
     }
 
     /** The position from the finger that let it go until the state has it. */
@@ -759,9 +758,8 @@ class Controller(private val context: Context) : Session.Listener {
      * until the helper's state says how the setting stands, and a refusal is said in its words.
      */
     fun shuffle(on: Boolean) {
-        if (shuffleSent || secondTap.isOvertaken) return
+        if (shuffleSent || !secondTap.turns(SecondTap.Mark.Shuffle)) return
         shuffleSent = true
-        secondTap.turns(SecondTap.Mark.Shuffle)
         note { "music: asking for shuffle ${if (on) "on" else "off"}" }
         ask(Request.Shuffle(on)) { shuffleSent = false }
     }
@@ -882,9 +880,8 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun favorite(on: Boolean) {
         val ref = state?.track?.artwork ?: return
-        if (starAsked || secondTap.isOvertaken) return
+        if (starAsked || !secondTap.turns(SecondTap.Mark.Star)) return
         starSent = true
-        secondTap.turns(SecondTap.Mark.Star)
         // The log has the picture's name, as for a picture, and no name of the track.
         note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
         val began = timer.tick()

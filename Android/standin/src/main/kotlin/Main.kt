@@ -17,6 +17,9 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
@@ -180,9 +183,15 @@ Commands, one a line:
                     to its 0.11.0
   slider on|off     whether a volume other than 100 may be asked for
   lag MILLISECONDS  how long after a command the changed state is sent
+  clock back N      set the Mac's clock back by N seconds, as a time server does with one that is
+                    ahead. From here on it is a clock of its own, and not this computer's
+  clock loses N     that clock loses N millionths of the time, as no two clocks run alike, or gains
+                    them with N below 0. At 50 a remote's own clock is ahead by 4.3 seconds after a day
+  clock own         it is this computer's clock again, as it begins
   cut               close every connection and say nothing of why, as when the home network goes
                     for a moment. What a remote had asked for before that is still done
-  state             say what the made-up Mac is doing
+  state             say what the made-up Mac is doing, and to the thousandth where its track is and
+                    when by this computer's clock, to hold against what a remote shows
   quit              tell the remotes the helper is stopping, and stop
 """
 
@@ -236,7 +245,8 @@ fun main(arguments: Array<String>) {
     }
 
     home.mkdirs()
-    val helper = StandInHelper(identity(home), name, handsets = readHandsets(home))
+    val clock = MadeUpClock()
+    val helper = StandInHelper(identity(home), name, clock, readHandsets(home))
     helper.log = { line -> println("  $line") }
     helper.handsetsChanged = { list -> writeHandsets(home, list) }
     helper.start(port, everyInterface)
@@ -252,7 +262,7 @@ fun main(arguments: Array<String>) {
     val announcement = if (announced) announce(helper, name) else null
     println("Type help for the commands.")
 
-    val console = Console(helper, home, everyInterface, window)
+    val console = Console(helper, clock, home, everyInterface, window)
     val done = CountDownLatch(1)
     commands?.let { file ->
         thread(isDaemon = true, name = "commands-file") { follow(file) { line -> if (!console.run(line)) done.countDown() } }
@@ -306,9 +316,12 @@ private fun fail(why: String): Nothing {
     kotlin.system.exitProcess(2)
 }
 
+private val TO_THE_THOUSANDTH = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT)
+
 /** Does the commands a person types where the helper's own commands would be run, at the Mac. */
 private class Console(
     private val helper: StandInHelper,
+    private val clock: MadeUpClock,
     private val home: File,
     private val everyInterface: Boolean,
     private val window: Boolean,
@@ -337,6 +350,15 @@ private class Console(
                     "unwritten" -> helper.writesItsList = false
                     "written" -> helper.writesItsList = true
                     else -> return say("remotes takes unread or read, unwritten or written.")
+                }
+                "clock" -> {
+                    val number = words.getOrNull(2)?.toDoubleOrNull()
+                    when (argument) {
+                        "back" -> clock.setBack(number?.takeIf { it > 0 && it <= 3_600 } ?: return say("clock back needs a number of seconds, 3600 at most."))
+                        "loses" -> clock.lose(number?.takeIf { it >= -1_000 && it <= 1_000 }?.toInt() ?: return say("clock loses needs a number of millionths, 1000 at most."))
+                        "own" -> clock.beThisComputers()
+                        else -> return say("clock takes back or loses with a number, or own.")
+                    }
                 }
                 "cut" -> helper.cut()
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
@@ -582,7 +604,12 @@ private class Console(
                 "state" -> Unit
                 else -> return say("There is no command ${words[0]}. help lists them.")
             }
-            if (words[0].lowercase() !in setOf("help", "?", "pair", "handsets", "forget")) println(describe(helper.change { state() }))
+            if (words[0].lowercase() !in setOf("help", "?", "pair", "handsets", "forget")) {
+                val state = helper.change { state() }
+                val now = LocalTime.now()
+                val place = ((state["track"] as? JsonObject)?.get("position") as? JsonPrimitive)?.doubleOrNull
+                println(describe(state) + if (words[0].lowercase() == "state" && place != null) " | %.3f s into it at %s".format(Locale.ROOT, place, now.format(TO_THE_THOUSANDTH)) else "")
+            }
         } catch (failure: Exception) {
             println("That failed: $failure")
         }

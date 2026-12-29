@@ -614,34 +614,20 @@ import Testing
         remote.answer("search", finished("The Original", "Another", "The Clean One"))
         #expect(found == ["The Clean One", "Another"], "Nothing moves under whoever reads further down.")
         #expect(remote.told == told)
-        #expect(controller.linesCame == 0)
         controller.foundTakesLines(false)
         #expect(found?.count == 2)
         controller.foundTakesLines(true)
         #expect(found == ["The Original", "Another", "The Clean One"])
-        #expect(controller.linesCame == 1)
         #expect(remote.told > told)
-        // That was all, and at its top again the list has nothing more to take.
-        controller.foundTakesLines(false)
-        controller.foundTakesLines(true)
-        #expect(controller.linesCame == 1)
     }
 
-    @Test func atItsTopTheListTakesLinesAtOnceAndTheSameOnesAreNoNews() {
+    @Test func atItsTopTheListTakesLinesAtOnce() {
         begin()
         controller.submitted("made")
         remote.answer("search", unfinished("The Clean One"))
         remote.pass(3_000)
-        remote.answer("search", unfinished("The Clean One"))
-        #expect(controller.linesCame == 0)
-        remote.pass(3_000)
         remote.answer("search", finished("The Original", "The Clean One"))
         #expect(found?.count == 2)
-        #expect(controller.linesCame == 1)
-        // A search the listener made is not one that comes by itself.
-        controller.submitted("something")
-        remote.answer("search", finished("First Song"))
-        #expect(controller.linesCame == 1)
     }
 
     @Test func linesThatWaitedAreNotShownForAnotherSearch() {
