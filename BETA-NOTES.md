@@ -90,7 +90,7 @@ In your music library it changes two things, and each only at your tap: the star
 
 Look here first: [the list for the Mac](INSTALL.md#if-something-goes-wrong), and for the app [if the helper cannot be reached](Android/INSTALL.md#if-the-helper-cannot-be-reached) and [if no format is shown](Android/INSTALL.md#if-no-format-is-shown).
 
-Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library. The helper's log, which the form asks for, has the names of your Mac and of your remotes in it.
+Then [write a report](https://github.com/troylefevre65/RateCue-Remote/issues/new/choose). It takes an account at GitHub, and the form asks for what is needed. **Everybody can read it,** so leave out your name, your addresses and what is in your library. Read the lines of the helper's log too before you send them. A helper up to 0.3.19 wrote the names of your Mac and of your remotes into it, and now and then the path of your home folder, and those lines stay there after an update.
 
 **Report one of these at once.** The beta is not done while one is open:
 
@@ -106,6 +106,6 @@ Small things are welcome too, such as words that do not tell you what to do.
 
 ## Taking it off again
 
-- **The helper:** `sh Packaging/uninstall.sh --forget-everything`, in the folder that it was installed from. [Removing](INSTALL.md#removing) has what stays behind.
+- **The helper:** `sh Packaging/uninstall.sh`, in the folder that it was installed from. That keeps the pairings and your stations for a later install. With `--forget-everything` after it they go as well, and so does the log: every phone and tablet has to be paired again then. [Removing](INSTALL.md#removing) has what stays behind.
 - **The app:** in the phone's Settings under Apps, choose RateCue Remote, then **Uninstall**.
 - **RateCue:** [its guide](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#uninstalling) has how.
