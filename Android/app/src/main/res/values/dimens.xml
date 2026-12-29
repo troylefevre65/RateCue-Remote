@@ -14,6 +14,8 @@
     <dimen name="transport_play">88dp</dimen>
     <dimen name="transport_play_padding">18dp</dimen>
     <dimen name="transport_gap">12dp</dimen>
+    <!-- How high they are at the least. The star and Add to playlist have the same room. -->
+    <dimen name="transport_high">0dp</dimen>
 
     <!-- The words beside the picture, on a screen on its side: a width, or a share where the picture's is 9. -->
     <dimen name="words_wide">0dp</dimen>

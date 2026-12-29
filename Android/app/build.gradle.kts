@@ -79,7 +79,14 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // The tests read the layouts, the sizes, the words and the colors, and the front page
+            // for the part that the first screen opens. Without this Gradle would not run them
+            // again where one of those alone has changed.
+            it.inputs.dir("src/main/res")
+            it.inputs.file(rootProject.file("../README.md"))
+        }
     }
 
     lint {
