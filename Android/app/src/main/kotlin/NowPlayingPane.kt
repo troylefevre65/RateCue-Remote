@@ -164,7 +164,7 @@ class NowPlayingPane(
     init {
         if (beside) findViewById<View>(R.id.top).visibility = View.GONE
 
-        findViewById<View>(R.id.settings).setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
+        findViewById<View>(R.id.settings).setOnClickListener { activity.goTo(Intent(activity, SettingsActivity::class.java)) }
         // The library is to the left of Now Playing: the way to it is a way back.
         library.setOnClickListener { moves.toLibrary() }
         lyrics.setOnClickListener { moves.toLyrics() }

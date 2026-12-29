@@ -7,7 +7,8 @@
 # back to, and have to be where they were left. The app is then ended while it is out of sight, as
 # Android does when it wants the room, and has to have the search still when it is opened again.
 # Settings is moved to its end, left and come back to, and has to be there still. Then it is left by
-# the arrow it has on it, and on an emulator the pairing screen is too.
+# the arrow it has on it, and on an emulator the pairing screen is too. On an emulator what opens a
+# page or closes a question is also tapped twice: the second tap may do nothing on the page that came.
 #
 #   screen-check.ps1 -Target emulator     an emulator, against the stand-in on this computer
 #   screen-check.ps1 -Target phone        the phone on USB, against the helper it is paired with
@@ -16,7 +17,8 @@
 # IT PLAYS NOTHING, AND CHANGES NOTHING at the helper's Mac. In a list it taps only a line that
 # opens, in an album only the way to its artist, on Now Playing only the way to the library, the way
 # to Settings and Up Next, and in Settings only the arrow that leads out of it. On an emulator it
-# opens the pairing screen as well, and pairs nothing.
+# opens the pairing screen as well, and pairs nothing. An app that takes the second of two taps for
+# one of its own would play, pause or move the music there, so that is tried on an emulator alone.
 #
 # It goes by the screens alone, so it runs on the app as it is released, which writes no log. The
 # other check here, remote-check.ps1, plays, and needs a build made for trying the app out. On a
@@ -49,11 +51,11 @@ param(
     [switch]$Shots
 )
 $ErrorActionPreference = "Stop"
-$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "leaves", "controls", "crashes"
+$checks = "connects", "now-playing", "start-page", "songs", "left-at", "ended", "asked", "albums", "more", "artists", "library", "playlists", "playlist", "turned", "up-next", "settings", "leaves", "twice", "controls", "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 
 # What "sought" has is the word this run left in the search field, and nothing while the field is empty.
-$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0 }
+$state = [ordered]@{ wasAwake = $true; playing = $false; process = $null; ended = $false; sought = ""; turn = $null; stopped = $null; shots = 0; heard = $false }
 
 # ---- what this run reads -------------------------------------------------------------------
 
@@ -222,6 +224,23 @@ function Read-Search([double]$seconds = 20) {
     [pscustomobject]@{ List = $list; Word = "$(Get-Words $list.Xml 'search')".Trim(); Kind = "$kind" }
 }
 
+# Taps one place twice, as somebody does to whom nothing seemed to happen, and waits for what comes of it.
+function Send-Twice($box) {
+    if (-not $box) { throw "Nothing to tap: the control was not on the screen." }
+    Assert-Safe "any"
+    Sh "(input tap $($box.X) $($box.Y) & sleep 0.45; input tap $($box.X) $($box.Y); wait)" | Out-Null
+    Set-Mine
+    Start-Sleep -Milliseconds 2500
+}
+
+# What Now Playing says of Music, to be compared and then let go: whether the button is Play or Pause, the track, and how far
+# it is. Nothing while Music plays, since Android gives no words of a screen on which something moves.
+function Read-Music {
+    Show-NowPlaying
+    $xml = Get-Xml 2
+    if (Find-Id $xml "play") { "{0}|{1}|{2}" -f (Find-Id $xml "play").'content-desc', (Get-Words $xml "title"), (Get-Words $xml "elapsed") }
+}
+
 function Save-Shot([string]$name) {
     if (-not $Shots) { return }
     $state.shots++
@@ -315,6 +334,7 @@ function Measure-Log([string]$log, [string]$line) {
 $turns = if ($Only.Count -gt 0) { $Only -contains "turned" } else { [bool]$Turn }
 $asks = if ($Only.Count -gt 0) { $Only -contains "asked" } else { $Turn -and -not $real }
 $leads = if ($Only.Count -gt 0) { $Only -contains "more" } else { [bool]$Turn }
+$twice = if ($Only.Count -gt 0) { $Only -contains "twice" } else { -not $real }
 $started = Get-Date
 try {
     Assert-There
@@ -665,13 +685,72 @@ try {
         else { Add-Result "leaves" "PASS" "$(if (-not $real) { 'the arrow on the pairing screen led back to Settings, and ' })the arrow in Settings led back to Now Playing" }
     }
 
-    # 10. What a finger has to hit, by the screens the run has read.
+    # 10. Two taps on what opens a page, or closes a question. The page that came has something else at that place: Play, a song, the track's
+    # position. The second tap may do nothing to it. One that is taken plays, pauses or moves the music, so this is for an emulator alone.
+    if ($twice) {
+        $was = if (-not $real) { Read-Music }
+        if ($real) { Add-Result "twice" "SKIP" "it is tried on an emulator only, since a second tap that is taken plays or pauses the music" }
+        elseif (-not $was) { Add-Result "twice" "SKIP" "Music plays, and what a second tap does to it cannot be read then" }
+        else {
+            $ways = [ordered]@{
+                "the bar at the library's foot" = {
+                    Open-Library
+                    $views = @(Get-Views)
+                    # Beside Now Playing it leads nowhere.
+                    if ((Find-View $views "bar") -and -not (Find-View $views "tablet_playing")) { Send-Twice (Find-View $views "bar"); "tried" }
+                }
+                "an album" = {
+                    Open-Place "place_apple_music"
+                    Wait-Lines
+                    # The line nearest to the middle of the screen. There the page that comes has its songs, and further up no more than its picture.
+                    $middle = (Get-Size).High / 2
+                    $line = Get-Lines (Get-Views) | Where-Object { $_.Opens -and $_.Whole } | Sort-Object { [Math]::Abs($_.Box.Y - $middle) } | Select-Object -First 1
+                    if ($line) { Send-Twice $line.Box; "tried" }
+                }
+                "Cancel over a list of songs" = {
+                    Open-Place "place_playlists"
+                    $page = Open-One (Wait-List 20) "part_title"
+                    $mark = $page.List.Views | Where-Object { $_.Id -eq "row_more" -and $_.Shown } | Select-Object -First 1
+                    if ($mark) {
+                        Send-Tap $mark "any" 1.2
+                        $xml = Get-Xml
+                        if ($xml) { Send-Twice (Get-Box $xml.SelectSingleNode("//node[@package='$app' and @resource-id='android:id/button2']")); "tried" }
+                    }
+                }
+                "the way to the lyrics" = {
+                    $way = Find-View (Get-Views) "lyrics"
+                    # Where the question comes first whether they may be looked up, the second tap may not answer it either.
+                    if ($way) { Send-Twice $way; if ((Get-Front) -eq "LyricsActivity") { "tried" } else { "closed" } }
+                }
+            }
+            $tried = @()
+            $amiss = @()
+            foreach ($way in $ways.Keys) {
+                Show-NowPlaying
+                $came = & $ways[$way] | Select-Object -Last 1
+                if (-not $came) { continue }
+                $tried += $way
+                $now = Read-Music
+                if ($came -eq "closed") { $amiss += "$way, which closed the page again" }
+                if ($now -eq $was) { continue }
+                $amiss += "$way, which $(if ($now) { 'moved the music or changed the track' } else { 'had Music play' })"
+                # The rest is tried with Music as it was before: a pause can be read.
+                if (-not $now) { $state.heard = $true; Send-Tap (Get-TopBox "play") "NowPlayingActivity" 1.5; $now = Read-Music }
+                $was = $now
+            }
+            if ($amiss.Count -gt 0) { Add-Result "twice" "FAIL" "a second tap was taken after one on $($amiss -join ', and after one on ')" }
+            elseif ($tried.Count -eq 0) { Add-Result "twice" "SKIP" "there was nothing to tap twice" }
+            else { Add-Result "twice" "PASS" "the second of two taps did nothing after one on $($tried -join ', on ')" }
+        }
+    }
+
+    # 11. What a finger has to hit, by the screens the run has read.
     if (Wanted "controls") { Add-Controls }
 } catch {
     $state.stopped = $_.Exception.Message
     Add-Result "run" "STOP" $state.stopped
 } finally {
-    # 11. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
+    # 12. Whether the app ended by a fault or hung meanwhile. A run that had to stop looks as well, since that may be why.
     try {
         if ((Wanted "crashes") -and $state.process) {
             Assert-There
@@ -697,5 +776,6 @@ try {
 }
 $passed = @($script:results | Where-Object { $_.Result -eq "PASS" }).Count
 $failed = @($script:results | Where-Object { $_.Result -in "FAIL", "STOP" }).Count
-Write-Host ("{0} of {1} checks passed in {2} s. Nothing was played. The results are in {3}" -f $passed, $script:results.Count, [int]((Get-Date) - $started).TotalSeconds, $Out)
+$heard = if ($state.heard) { "Music played where a second tap had it play." } else { "Nothing was played." }
+Write-Host ("{0} of {1} checks passed in {2} s. {3} The results are in {4}" -f $passed, $script:results.Count, [int]((Get-Date) - $started).TotalSeconds, $heard, $Out)
 if ($failed -gt 0) { exit 1 }

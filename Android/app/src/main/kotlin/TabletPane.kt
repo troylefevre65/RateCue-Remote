@@ -92,7 +92,7 @@ class TabletPane(
             stepsChanged = stepsChanged,
         )
         place(playing, playingSide)
-        root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
+        root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.goTo(Intent(activity, SettingsActivity::class.java)) }
 
         ahead = saved?.getBoolean(AHEAD) == true
         // What was open before the window was made again is open still.
@@ -250,6 +250,7 @@ class TabletPane(
 
     /** With one at a time, the other side has just been asked for. */
     private fun turn(to: Side, fromTheRight: Boolean) {
+        controller.secondTap.did()
         to.settle()
         sides()
         if (playingUp) update(playing)
@@ -264,6 +265,7 @@ class TabletPane(
     override fun toPart(depth: Int) = push(list(depth))
 
     override fun toSearch() {
+        controller.secondTap.did()
         // The library has another list now than the one it kept its place in.
         kept.remove(trail.first())
         cut(1)
@@ -290,6 +292,7 @@ class TabletPane(
 
     /** Has a pane take the place of the one on show, which it was opened from. */
     private fun push(pane: Pane) {
+        controller.secondTap.did()
         val before = trail.last()
         put(pane)
         librarySide.settle()

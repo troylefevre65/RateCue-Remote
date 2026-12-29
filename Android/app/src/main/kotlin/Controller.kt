@@ -56,6 +56,7 @@ import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.SearchWatch
+import org.ratecue.remote.core.SecondTap
 import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
@@ -256,6 +257,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Presentation Mode: whether the screen is kept on, and whether what plays is shown alone. */
     val presentation = PresentationWatch(timer, mayBegin = { stage?.isFree == true }) { presents() }
+
+    /** Which tap is the second half of the one before. It is the same for all of the app's windows. */
+    val secondTap = SecondTap(near = SecondTap.NEAR * context.resources.displayMetrics.density)
 
     /** Whether the listener has Presentation Mode on. It counts at once. */
     var presentationOn: Boolean
@@ -1195,6 +1199,7 @@ class Controller(private val context: Context) : Session.Listener {
      * Home that did not come. A search that was answered is left as it is.
      */
     fun again() {
+        secondTap.did()
         when {
             place == Place.Playlists -> wantPlaylists()
             atHome -> {
@@ -1207,6 +1212,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks for the open album's tracks again, when there are none to show. */
     fun listAgain() {
+        secondTap.did()
         val opened = album ?: return
         if (opened.listing == null) list(opened)
     }
@@ -1457,7 +1463,10 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** Asks again for what did not come of a list: the listener tapped what says so. */
-    fun again(part: Part) = again(part, unasked = false)
+    fun again(part: Part) {
+        secondTap.did()
+        again(part, unasked = false)
+    }
 
     private fun again(part: Part, unasked: Boolean) {
         if (part.asking || (!unasked && !part.failed)) return
@@ -1576,6 +1585,8 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks the helper to play what was chosen. Either request is accepted at once and followed in the same events. */
     private fun choose(title: String, item: ItemReference, shuffled: Boolean = false) {
+        // Two taps on a song ask for it once. Asked for twice, Music would begin it, and then begin it again.
+        secondTap.did()
         // What was said of a track asked to play next lies over a choice's stages. Once it has
         // ended, a new choice puts it away: the listener has gone on, and is to see this one.
         nexts.dismiss()

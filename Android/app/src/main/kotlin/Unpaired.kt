@@ -56,7 +56,7 @@ class Unpaired(private val activity: Activity, private val root: View) {
         // An old device that is kept as a remote may have no browser left. The address can be sent from it all the same.
         where.setOnClickListener { if (!activity.browse(Says.PROJECT_LINK)) send() }
         root.findViewById<View>(R.id.first_send).setOnClickListener { send() }
-        pair.setOnClickListener { activity.startActivity(Intent(activity, PairActivity::class.java)) }
+        pair.setOnClickListener { activity.goTo(Intent(activity, PairActivity::class.java)) }
     }
 
     /** Comes on show, and says why there is no pairing. */
