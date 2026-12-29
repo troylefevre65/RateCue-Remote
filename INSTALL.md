@@ -153,7 +153,7 @@ It was run with Music itself on Dec 25, 2026, at two Macs: [the plan](PLAN.md#up
 
 ### Apple Music, for Home
 
-With nothing searched for, a remote's Apple Music list shows Apple Music's Home: what Apple Music has picked for the listener whose account Music is signed in to on this Mac. The helper asks Apple for it, in the name of that account. Home is off until it is turned on here, and a remote cannot turn it on. Leave this out and the helper sends Apple nothing but search text. A remote then says that Home is not turned on, and its search works as before.
+With nothing searched for, a remote's Apple Music list shows Apple Music's Home: what Apple Music has picked for the listener whose account Music is signed in to on this Mac. The helper asks Apple for it, in the name of that account. Home is off until it is turned on here, and a remote cannot turn it on. Leave this out and the helper asks Apple's public search service alone, with no account: for what somebody searches for, and for the covers of tracks. [What it opens, and what it keeps](#what-it-opens-and-what-it-keeps) has what it sends for those. A remote then says that Home is not turned on, and its search works as before.
 
 ```sh
 helper home            # how it stands. It changes nothing, and sends nothing
@@ -199,7 +199,7 @@ Below, `helper` is that same command, by the short name [step 4](#4-allow-what-m
 
 **These twelve digits pair a remote with the helper, and are others at each pairing.** They are not the passcode of four digits that Music asks for once, at the Mac, [for Up Next](#musics-remotes-for-up-next): a remote is paired, and works, without that one.
 
-The apps read the QR code with the camera, or take the twelve digits typed in, as an Apple TV does. By the last six of them an app knows that it is talking to this Mac, so there is nothing to compare. An app of before that takes the first six alone. It then shows a check number, which must be the one on this Mac. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
+The apps read the QR code with the camera, or take the twelve digits typed in, as an Apple TV does. **Type all twelve.** By the last six of them an app knows that it is talking to this Mac, so there is nothing to compare. The first six alone pair too, since an older app has no room for more and an older helper shows no more. The app then shows a check number, and nothing but your own look at it says whether it is the one on this Mac. `remotectl` on another Mac on the same network pairs the same way, built there with step 1:
 
 ```sh
 cd RateCue-Remote/Helper

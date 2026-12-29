@@ -81,6 +81,9 @@ private final class AloneWindow: UIWindow {
 
     func go(atOnce: Bool) {
         goes = true
+        // It can go by itself, as when the music ends. A finger that was to bring the rest back would be on that then.
+        let now = clock.tick()
+        if !second.isDoing(at: now) { second.uncovered(at: now) }
         stage.window?.accessibilityElementsHidden = false
         page.isBare = false
         if atOnce { return leave() }

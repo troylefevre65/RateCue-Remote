@@ -168,34 +168,49 @@ import Testing
 
     /// Each example is a run of things that happen, and then a finger that comes down.
     @Test func whichTapIsTheSecondHalfOfTheOneBefore() throws {
-        try holds("second-tap", ["isSecond": { given in
-            func place(_ of: JSONObject) throws -> (x: Double, y: Double, at: Int) { (try #require(of.number("x")), try #require(of.number("y")), try whole(of, "at")) }
-            let taps = SecondTap()
-            var last = 0
-            for step in try #require(given.list("steps")).compactMap(\.asObject) {
-                let what = try #require(step.count == 1 ? step.keys.first : nil)
-                switch what {
-                case "tapped":
-                    let tap = try place(try #require(step.part(what)))
-                    taps.tapped(x: tap.x, y: tap.y, at: tap.at)
-                    last = tap.at
-                case "opens": taps.opens()
-                case "arrives": taps.arrives(at: try whole(step, what))
-                case "covered": taps.covered(at: try whole(step, what))
-                case "uncovered":
-                    let keyboard = try #require(step.part(what))
-                    taps.uncovered(from: try #require(keyboard.number("from")), at: try whole(keyboard, "at"))
-                case "came": taps.came(at: try whole(step, what))
-                case "did": taps.did(at: try whole(step, what))
-                case "turns": _ = taps.turns(.player, at: last)
-                case "turned", "turnedToPause": taps.turned(.player, toPause: what == "turnedToPause", at: try whole(step, what))
-                case "kept": taps.kept(at: try whole(step, what))
-                default: throw Fixtures.NotThere(name: what)
-                }
+        try holds("second-tap", [
+            "isSecond": { given in
+                let (taps, finger) = (try taps(given), try finger(given))
+                return .flag(taps.isSecond(x: finger.x, y: finger.y, at: finger.at))
+            },
+            "turns": { given in .flag(try taps(given).turns(.player, at: try whole(given, "at"))) }
+        ])
+    }
+
+    private func finger(_ of: JSONObject) throws -> (x: Double, y: Double, at: Int) {
+        (try #require(of.number("x")), try #require(of.number("y")), try whole(of, "at"))
+    }
+
+    /// The rule, once it was told of these steps.
+    private func taps(_ given: JSONObject) throws -> SecondTap {
+        let taps = SecondTap()
+        var last = 0
+        for step in try #require(given.list("steps")).compactMap(\.asObject) {
+            let what = try #require(step.count == 1 ? step.keys.first : nil)
+            switch what {
+            case "tapped":
+                let tap = try finger(try #require(step.part(what)))
+                taps.tapped(x: tap.x, y: tap.y, at: tap.at)
+                last = tap.at
+            case "opens": taps.opens()
+            case "arrives": taps.arrives(at: try whole(step, what))
+            case "covered": taps.covered(at: try whole(step, what))
+            case "uncovered":
+                let keyboard = try #require(step.part(what))
+                taps.uncovered(from: try #require(keyboard.number("from")), at: try whole(keyboard, "at"))
+            case "changed":
+                let place = try #require(step.part(what))
+                let edges = try ["left", "right", "top", "bottom"].map { try #require(place.number($0)) }
+                taps.changed(across: edges[0]...edges[1], down: edges[2]...edges[3], at: try whole(place, "at"))
+            case "came": taps.came(at: try whole(step, what))
+            case "did": taps.did(at: try whole(step, what))
+            case "turns": _ = taps.turns(.player, at: last)
+            case "turned", "turnedToPause": taps.turned(.player, toPause: what == "turnedToPause", at: try whole(step, what))
+            case "kept": taps.kept(at: try whole(step, what))
+            default: throw Fixtures.NotThere(name: what)
             }
-            let finger = try place(given)
-            return .flag(taps.isSecond(x: finger.x, y: finger.y, at: finger.at))
-        }])
+        }
+        return taps
     }
 
     @Test func whatTheAppSaysOfTheMacAndOfWhatPlays() throws {

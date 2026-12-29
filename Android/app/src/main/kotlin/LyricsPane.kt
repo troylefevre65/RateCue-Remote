@@ -65,6 +65,9 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
     /** The words that are shown. Null while there are none. */
     private var sheet: LyricsSheet? = null
 
+    /** The track they are of, by the name of its picture. Two tracks can have the same words. */
+    private var sheetOf: String? = null
+
     /** Whether they go by with the music, or are where the listener has moved them. */
     private val place = LyricsPlace(controller.timer) { follow() }
 
@@ -114,11 +117,14 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
         words.onHeld = { place.held(it, sheet?.isTimed == true) }
         words.onMoved = { place.moved(sheet?.isTimed == true) }
         words.onChosen = { at ->
-            // The words go to that row, and have another under the finger.
-            controller.secondTap.did()
-            controller.seek(at)
-            place.back()
-            follow()
+            // The track can have ended while the finger was down, and its words with it. The row was one of theirs.
+            if (sheet != null && !controller.secondTap.isOvertaken) {
+                // The words go to that row, and have another under the finger.
+                controller.secondTap.did()
+                controller.seek(at)
+                place.back()
+                follow()
+            }
         }
     }
 
@@ -238,8 +244,12 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
     /** Shows the words, or in their place what there is to say. Where the listener is to be asked first, that is the question. */
     private fun words() {
         val shown = controller.lyrics
+        val before = sheet to sheetOf
         sheet = (shown as? LyricsWatch.Shown.Words)?.sheet
+        sheetOf = controller.state?.track?.artwork
         words.visibility = if (sheet == null) View.INVISIBLE else View.VISIBLE
+        // A tap on a row goes to it in the track. Whoever was about to tap one of the track that has ended means none of this one.
+        if (sheet to sheetOf != before) controller.secondTap.changed(words)
         credit.say(sheet?.credit.orEmpty())
         credit.visibility = if (sheet?.credit == null) View.INVISIBLE else View.VISIBLE
 
@@ -253,7 +263,7 @@ class LyricsPane(activity: Activity, root: View, private val moves: Moves, saved
         if (shown == LyricsWatch.Shown.Leave) {
             if (question.open == null) askForLeave()
         } else if (question.open == Question.Of.Lyrics) {
-            question.close()
+            question.closeByItself()
         }
         follow()
     }

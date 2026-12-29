@@ -242,6 +242,72 @@ import Testing
         #expect(remote.asked("transport", ["action": "pause"]).count == 1)
     }
 
+    // MARK: What changes with no tap here
+
+    /// The phone rings, and two people reach for Pause, each with a remote.
+    @Test func aTapDoesNotTakeBackWhatSomebodyElseHasJustDone() {
+        onShow()
+        remote.tell(Playing(player: "paused"))
+        remote.pass(300)
+        #expect(isSecond(after: 600) { controller.transport(.play) }, "The second of two would start the music as well.")
+        #expect(remote.asked("transport").isEmpty)
+        remote.pass(100)
+        controller.transport(.play)
+        #expect(remote.asked("transport", ["action": "play"]).count == 1)
+    }
+
+    /// Somebody has started the music, and it is too loud.
+    @Test func whoeverTapsPauseAgainGetsThrough() {
+        onShow(Playing(player: "paused"))
+        remote.tell(Playing())
+        remote.pass(200)
+        #expect(!isSecond(after: 200) { controller.transport(.pause) })
+        #expect(remote.asked("transport").isEmpty)
+        controller.transport(.pause)
+        #expect(remote.asked("transport", ["action": "pause"]).count == 1)
+    }
+
+    @Test func musicThatStandsStillForAMomentHasTurnedNothing() {
+        onShow()
+        remote.tell(Playing(player: "paused"))
+        remote.pass(200)
+        remote.tell(Playing())
+        controller.transport(.pause)
+        #expect(remote.asked("transport", ["action": "pause"]).count == 1)
+    }
+
+    @Test func theFirstStateTurnsNothing() {
+        remote.connect(Playing(favorite: true, player: "paused", shuffle: true))
+        controller.transport(.play)
+        controller.favorite(false)
+        controller.shuffle(false)
+        #expect([remote.asked("transport").count, remote.asked("favorite").count, remote.asked("shuffle").count] == [1, 1, 1])
+    }
+
+    /// The next track has come as the finger is on its way to the star. Both have none, and still it is another one.
+    @Test func theStarOfTheNextTrackIsNotTheOneThatWasMeant() {
+        onShow()
+        remote.tell(.second)
+        remote.pass(300)
+        controller.favorite(true)
+        #expect(remote.asked("favorite").isEmpty)
+        remote.pass(200)
+        controller.favorite(true)
+        #expect(remote.asked("favorite").count == 1)
+    }
+
+    @Test func aQuestionThatGoesByItselfLeavesNothingUnderTheFinger() {
+        onShow()
+        controller.questionGoes()
+        #expect(isSecondAnywhere(after: 699))
+        #expect(!isSecondAnywhere(after: 1))
+        // It was answered just now, and goes for that. Where the answer was is known, and all else can be tapped.
+        controller.secondTap.tapped(x: 100, y: 400, at: remote.device.clock.tick())
+        remote.pass(90)
+        controller.questionGoes()
+        #expect(!isSecondAnywhere(after: 10))
+    }
+
     @Test func whatGoesOneFurtherWithEachTapIsLeftAlone() {
         onShow()
         #expect(!isSecond(after: 200) { controller.repeats(.all) })
