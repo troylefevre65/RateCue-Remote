@@ -14,7 +14,7 @@ private struct ShownAlone: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: Binding(get: { stage.isAlone }, set: { if !$0 { stage.watch.touched() } })) {
-            TelevisionAlone { stage.watch.touched() }
+            TelevisionAlone { stage.watch.touched() }.inTheChosenLook()
         }
     }
 }
