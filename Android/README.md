@@ -595,7 +595,7 @@ pwsh checks/random-check.ps1 -Commands FILE -Said SAID -Seed 301 -Runs 1        
 
 **On emulated devices alone,** against the stand-in: everything the app does. [Two scripts](#tried-by-a-script) go through its screens on phones with Android 6, 7 and 17, and the second of them also on tablets of 7 to 10 inches with Android 6, 11 and 14 to 17. The library and Now Playing side by side, as a tablet has them, have been seen there and nowhere else, and so has much of what Apps 0.2.3 to 0.4.2 add, [the first screen](#before-the-first-pairing), [the choice of how a DAC that differs is shown](#how-a-dac-that-differs-is-shown), the twelve digits, [the words for a track that Music does not play](#when-music-does-not-play-a-track) and [the question before the music gets louder](#the-library) among it. App 0.4.1 was open there for nearly two hours, on a phone and two tablets, while the next track came 300 times and six connections were lost, and [nothing grew and nothing fell over](TRIALS.md#dec-28-2026). The app was open there with Wi-Fi turned off and on again, with a helper that went silent and closed nothing, with a VPN on, beside another app in split screen, and in a tablet's free window.
 
-725 tests pass: 591 of the rules in `core`, 119 of the connection, 109 of them over a real encrypted one, and 15 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
+731 tests pass: 594 of the rules in `core`, 122 of the connection, 109 of them over a real encrypted one, and 15 of the app's own. [What they hold](TRIALS.md#the-tests) is in the record.
 
 **Not tried yet:**
 
