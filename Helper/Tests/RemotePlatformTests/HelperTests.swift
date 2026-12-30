@@ -1745,7 +1745,12 @@ func code(_ body: () throws -> Void) -> String? {
         let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
         #expect((state["track"] as? [String: Any])?["title"] as? String == "Naima")
 
+        // Tapped again as it begins, it is the same choice: Music is sent nothing, and it is said to play.
+        #expect(try play(item, on: client).map { $0["stage"] as? String } == ["starting", "playing"])
+        #expect(rig.sent == ["open \(link)"])
+
         // Tapped again while it is on, Music goes on with it, and the handset is told so in words.
+        rig.musicQueue.sync { rig.music.sleep(60) }
         let again = try play(item, on: client)
         #expect(again.map { $0["stage"] as? String } == ["starting", "failed"])
         #expect(again.last?["reason"] as? String == "musicWentOn")
@@ -1774,6 +1779,7 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(try play(item, on: client).last?["stage"] as? String == "playing")
         #expect(try isAStation() == true)
         // It is on already, and Music goes on with it.
+        rig.musicQueue.sync { rig.music.sleep(60) }
         #expect(try play(item, on: client).last?["reason"] as? String == "musicWentOn")
         #expect(try isAStation() == true)
         try client.request(["type": "transport", "action": "pause"])
@@ -1844,6 +1850,64 @@ func code(_ body: () throws -> Void) -> String? {
     private static func press(_ action: String, on client: RemoteClient) {
         client.send(#"{"type": "transport", "id": 900, "action": "\#(action)"}"#)
         _ = try? client.request(["type": "state"])
+    }
+
+    /// Music is on the station and nobody hears it yet, when it is tapped once more. An app follows the
+    /// number of its last tap alone, so that one has to have an ending of its own.
+    @Test func aStationTappedAgainBeforeItIsHeardIsSaidToPlayUnderTheNumberOfThatTap() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        let link = try #require(MusicLink.station(Self.station)?.text)
+        rig.music.stations = [link: FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        rig.music.buffering = 9
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        rig.musicQueue.sync {
+            rig.music.whenItIsAsked = { [music = rig.music] in
+                guard music.state == .playing else { return }
+                music.whenItIsAsked = nil
+                other.send(#"{"type": "play", "id": 901, "item": {"source": "station", "stationId": "\#(Self.station)"}}"#)
+                // The helper has taken that tap once it answers what is asked after it.
+                _ = try? other.request(["type": "state"])
+            }
+        }
+        let first = try play(["source": "station", "stationId": Self.station], on: client)
+        #expect(first.map { $0["stage"] as? String } == ["starting", "failed"])
+        #expect(first.last?["reason"] as? String == "replaced")
+        var second: [[String: Any]] = []
+        while !["playing", "failed"].contains(second.last?["stage"] as? String ?? ""), let event = other.nextEvent(timeout: 10) {
+            if event["type"] as? String == "play" { second.append(event) }
+        }
+        #expect(second.map { $0["stage"] as? String } == ["starting", "playing"])
+        #expect(second.allSatisfy { $0["request"] as? Int == 901 })
+        #expect(rig.sent == ["open \(link)"])
+    }
+
+    /// The helper has one queue for Music, and a station that is on already holds it for 15 seconds. On
+    /// Dec 30, 2026 every remote said for as long that nothing was playing, and music was.
+    @Test func theRemotesAreToldWhatPlaysWhileAStationIsWaitedFor() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        let station = FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])
+        rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): station]
+        let client = try rig.client()
+        defer { client.close() }
+        let item: [String: Any] = ["source": "station", "stationId": Self.station]
+        #expect(try play(item, on: client).last?["stage"] as? String == "playing")
+        // The looks that follow a choice are through, and the station has been on for a while when it goes
+        // on to its next track and is tapped again.
+        Thread.sleep(forTimeInterval: 1.2)
+        rig.musicQueue.sync {
+            rig.music.sleep(60)
+            rig.music.begin(station, track: 1, at: 30)
+        }
+        var events: [[String: Any]] = []
+        try client.request(["type": "play", "item": item], onEvent: { events.append($0) })
+        while !events.contains(where: { $0["stage"] as? String == "failed" }), let event = client.nextEvent(timeout: 10) { events.append(event) }
+        #expect(events.last?["reason"] as? String == "musicWentOn")
+        #expect(events.contains { $0["type"] as? String == "state" && ($0["track"] as? [String: Any])?["title"] as? String == "Spain" })
     }
 
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {

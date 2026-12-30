@@ -34,10 +34,16 @@ public struct MusicService {
     public var straight: (any LinedUpPlaying)?
 
     private let askedIn = AskedIntoTheLibrary()
+    private let lastStation = LastStation()
 
     public init(music: any MusicControlling, pacing: any Pacing) {
         self.music = music
         self.pacing = pacing
+    }
+
+    /// The station whose link Music was handed last. Nil once something else was chosen.
+    private final class LastStation {
+        var underWay: StationUnderWay?
     }
 
     /// The last track that was asked into the library, and what that had under its words until then, by the lasting
@@ -366,10 +372,10 @@ public struct MusicService {
     /// Music has it. A station leaves it so whatever is said. With `endsRepeatOfOne`, a Music that
     /// repeats one track is set to repeat nothing before it plays what was chosen. A repeat of
     /// everything is left as it is. The outcome is returned with the error that describes it when
-    /// it did not play.
+    /// it did not play. `playsOn` is for a station alone, and `PlaySequence.runStation` has when it is called.
     public func play(
         _ reference: ItemReference, album: CatalogAlbum?, country: String, shuffle: Bool? = nil, endsRepeatOfOne: Bool = true,
-        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+        isCancelled: () -> Bool = { false }, playsOn: () -> Void = {}, report: (PlayStage) -> Void = { _ in }
     ) throws -> (outcome: PlayOutcome, error: RemoteError?) {
         try remote {
             let fit = try MusicFitness.check(music)
@@ -377,6 +383,8 @@ public struct MusicService {
             let endsRepeat = endsRepeatOfOne && fit.repeats == .one
             let sequence = PlaySequence(settings: settings)
             let outcome: PlayOutcome
+            let underWay = lastStation.underWay
+            lastStation.underWay = nil
             switch reference {
             case let .catalog(_, trackID):
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
@@ -407,7 +415,8 @@ public struct MusicService {
                     throw RemoteError(.badRequest, "No link could be made for that station.")
                 }
                 outcome = try sequence.runStation(
-                    link, music: music, pacing: pacing, endsRepeatOfOne: endsRepeat, isCancelled: isCancelled, report: report
+                    link, underWay: underWay, music: music, pacing: pacing, endsRepeatOfOne: endsRepeat, isCancelled: isCancelled,
+                    handed: { lastStation.underWay = $0 }, playsOn: playsOn, report: report
                 )
             }
             return (outcome, Self.error(for: outcome))

@@ -59,6 +59,9 @@ public struct PlaySettings: Codable, Equatable, Sendable {
     /// How long Music may take to begin a station after it was handed the link, before a Music that
     /// stands silent is handed it once more. On Dec 25, 2026 it was playing after 0.9 seconds.
     public var stationRetryAfter = 5.0
+    /// How often it is said that Music plays on with what it had, while a station is waited for. The first
+    /// time is this long after the link, since by then another track played on Dec 25, 2026.
+    public var playsOnEvery = 1.0
 
     public init() {}
 }
@@ -157,6 +160,27 @@ public enum PlayStage: Equatable, Sendable {
     case skipping(track: Int, of: Int)
     case playing
     case failed(PlayFailure)
+}
+
+/// A station's link that Music was handed, and what Music was playing until then.
+///
+/// Its link names the station, and a listener's own station stands for that listener. So this is no
+/// part of an outcome, which a trial writes down.
+public struct StationUnderWay: Sendable {
+    let link: MusicLink
+    /// When Music was handed it, by the sequence's clock.
+    let at: Double
+    /// The track that played until then, and how far it was. A Music that was silent has none: whatever
+    /// plays after the link is then the link's doing.
+    let before: TrackInfo?
+    let position: Double
+
+    /// Whether Music goes on with the track from before the link. A station may begin with the very track
+    /// that played, and that track is then nearer its start.
+    func goesOnAsItWas(_ now: NowPlaying) -> Bool {
+        guard let before, let track = now.track else { return false }
+        return before.isTheSame(as: track) && (now.position ?? 0) >= position
+    }
 }
 
 /// What a run of the play sequence came to, with what a trial needs to count.
@@ -388,9 +412,21 @@ public struct PlaySequence {
     ///
     /// Music's shuffle is left alone, since a station has no order to keep. A repeat of one track is
     /// ended first, as for every choice.
+    ///
+    /// Whoever hears nothing yet taps the station once more. `underWay` is the link that Music was handed
+    /// last, where nothing else was chosen since, and `handed` is told of the one it is handed here. Where
+    /// that is the same station, a moment ago, and Music has gone on to it, heard or not, the second tap is
+    /// the same choice: Music is sent nothing, and the wait is for the track it is on. On Dec 30, 2026 a
+    /// station took 9.2 seconds to be heard at the Hi-Fi Mac, which had just been started, and was tapped
+    /// again as it began. The helper waited 15 seconds for yet another track then, and no remote was told
+    /// meanwhile what was playing.
+    ///
+    /// `playsOn` is called every `playsOnEvery` seconds while Music plays on with its track. That is for up
+    /// to 15 seconds where the station is on already, and is no time to leave anybody in the dark.
     public func runStation(
-        _ link: MusicLink, music: any MusicControlling, pacing: any Pacing, endsRepeatOfOne: Bool = false,
-        isCancelled: () -> Bool = { false }, report: (PlayStage) -> Void = { _ in }
+        _ link: MusicLink, underWay: StationUnderWay? = nil, music: any MusicControlling, pacing: any Pacing,
+        endsRepeatOfOne: Bool = false, isCancelled: () -> Bool = { false }, handed: (StationUnderWay) -> Void = { _ in },
+        playsOn: () -> Void = {}, report: (PlayStage) -> Void = { _ in }
     ) throws -> PlayOutcome {
         var outcome = PlayOutcome()
         unanswered.count = 0
@@ -398,8 +434,8 @@ public struct PlaySequence {
         let deadline = begun + settings.longest
         do {
             try startStation(
-                link, music: music, pacing: pacing, endsRepeatOfOne: endsRepeatOfOne, outcome: &outcome,
-                isCancelled: { isCancelled() || pacing.now() >= deadline }, report: report
+                link, underWay: underWay, music: music, pacing: pacing, endsRepeatOfOne: endsRepeatOfOne, outcome: &outcome,
+                isCancelled: { isCancelled() || pacing.now() >= deadline }, handed: handed, playsOn: playsOn, report: report
             )
         } catch is AlertShown {
             outcome.failure = .musicShowsAnAlert
@@ -413,25 +449,36 @@ public struct PlaySequence {
     }
 
     private func startStation(
-        _ link: MusicLink, music: any MusicControlling, pacing: any Pacing, endsRepeatOfOne: Bool,
-        outcome: inout PlayOutcome, isCancelled: () -> Bool, report: (PlayStage) -> Void
+        _ link: MusicLink, underWay: StationUnderWay?, music: any MusicControlling, pacing: any Pacing, endsRepeatOfOne: Bool,
+        outcome: inout PlayOutcome, isCancelled: () -> Bool, handed: (StationUnderWay) -> Void, playsOn: () -> Void,
+        report: (PlayStage) -> Void
     ) throws {
         let was = try music.nowPlaying()
-        // The track that plays before the link. A Music that is silent has none: whatever plays
-        // after the link is then the link's doing.
-        let before = was.state == .playing ? was.track : nil
-        let begins: (NowPlaying) -> TrackInfo? = { now in
-            guard now.state == .playing, let position = now.position, position > 0, let track = now.track else { return nil }
-            // A station may begin with the very track that played, and that track is then nearer its start.
-            if let before, before.isTheSame(as: track), position >= was.position ?? 0 { return nil }
-            return track
-        }
         if isCancelled() { throw Replaced() }
         try notIntoAnAlert(music)
         if endsRepeatOfOne { try music.setRepeat(.off) }
         report(.starting)
-        let linkAt = pacing.now()
-        try music.openLocation(link)
+        let under: StationUnderWay
+        if let underWay, underWay.link == link, pacing.now() - underWay.at < settings.stationRetryAfter + settings.startTimeout,
+           was.state == .playing, !underWay.goesOnAsItWas(was) {
+            under = underWay
+        } else {
+            // For the first time, or anew: a Music that goes on with what it played, or stands silent, may
+            // have taken no notice of the link.
+            under = StationUnderWay(link: link, at: pacing.now(), before: was.state == .playing ? was.track : nil, position: was.position ?? 0)
+            try music.openLocation(link)
+        }
+        handed(under)
+        var saidAt = pacing.now()
+        let begins: (NowPlaying) -> TrackInfo? = { now in
+            guard now.state == .playing, (now.position ?? 0) > 0 else { return nil }
+            guard under.goesOnAsItWas(now) else { return now.track }
+            if pacing.now() - saidAt >= settings.playsOnEvery {
+                saidAt = pacing.now()
+                playsOn()
+            }
+            return nil
+        }
         var heard = try waitFor(music: music, pacing: pacing, timeout: settings.stationRetryAfter, isCancelled: isCancelled, where: begins)
         if heard == nil {
             // Music may ask about the tracks it has lined up, before it lets a station begin.
@@ -448,7 +495,7 @@ public struct PlaySequence {
             outcome.played = true
             outcome.leftOn = heard
             outcome.titlesPassed = [heard.title]
-            outcome.secondsToSound = pacing.now() - linkAt
+            outcome.secondsToSound = pacing.now() - under.at
             return
         }
         try notIntoAnAlert(music)
@@ -458,7 +505,7 @@ public struct PlaySequence {
             outcome.failure = .musicDidNotStart
             return
         }
-        let goesOn = if let before, let track = now?.track { before.isTheSame(as: track) } else { false }
+        let goesOn = if let before = under.before, let track = now?.track { before.isTheSame(as: track) } else { false }
         outcome.failure = goesOn ? .musicWentOnAsItWas : .noSound
     }
 

@@ -1668,6 +1668,8 @@ public final class HelperRuntime: RemoteBackend {
                         reference, album: album, country: self.parts.country, shuffle: shuffle,
                         endsRepeatOfOne: self.parts.playEndsRepeatOfOne,
                         isCancelled: { self.currentGeneration() != mine },
+                        // Nobody else looks at Music while a sequence holds its queue.
+                        playsOn: { self.poll() },
                         report: { stage in
                             if stage == .starting { self.station.goesToMusic(reference) }
                             // The last stage is sent below, with what went wrong.
