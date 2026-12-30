@@ -57,6 +57,7 @@ RateCue-Remote/
   PROTOCOL.md          the contract between the helper and a remote
   PLAN.md              what is known, the milestones, the tests, the risks, the open decisions
   INSTALL.md           installing the helper on the Mac that plays the music
+  COMPARISON.md        other ways to play Apple Music on a Hi-Fi, and where each one stops
   BETA-NOTES.md        for whoever tries the first beta: what to know before it, and how to report
   BETA.md              when features are locked before the first beta, and what makes a set the beta
   CONTRIBUTING.md      for whoever wants to change something: the checks, and what a change must keep
@@ -105,6 +106,7 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Protocol](PROTOCOL.md): how a remote finds, pairs with and talks to the helper.
 - [Plan](PLAN.md): the evidence so far, the milestones with what ends each, the test plan, the risks, and the decisions still open.
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
+- [Other ways to play Apple Music on a Hi-Fi](COMPARISON.md): Sonos, Bluesound, Eversolo, Apple TV and Lysoniq, where each one stops, and where this stops.
 - [The notes for the first beta](BETA-NOTES.md): what to know before you try it.
 - [The first beta](BETA.md): when features are locked before it, what waits until after it, and what makes a set of releases the beta.
 - [Contributing](CONTRIBUTING.md): how to report a fault and how to change something, the check of each part, and what a change must keep.
