@@ -694,4 +694,78 @@ import RemoteTestSupport
         #expect(said["on"] as? Bool == true && said["leave"] as? String == "notAsked" && said["apple"] == nil)
         #expect(apple.timesThePersonWasAsked == 0)
     }
+
+    /// Runs the helper's command to its end: how it ended, what it printed, and what it said beside that.
+    private static func ran(_ words: [String], in home: Home) throws -> (status: Int32, printed: String, said: String) {
+        let process = try #require(home.command(words), "the package has not built ratecue-remote-helper")
+        let printed = Pipe(), said = Pipe()
+        process.standardOutput = printed
+        process.standardError = said
+        try process.run()
+        let out = String(decoding: printed.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let beside = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return (process.terminationStatus, out, beside)
+    }
+
+    /// Until Dec 29, 2026 the command passed over a word it did not know, and ran: `setup --help` set the helper up and turned Home on,
+    /// and `pair --help` opened a pairing. The QA reviewer found it.
+    @Test func whatItDoesNotKnowIsRefusedAndNothingIsDone() throws {
+        let apple = FakeHome(leave: .notAsked)
+        let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let refused: [[String]] = [
+            ["pair", "now"], ["pair", "--qr"], ["handsets", "all"], ["handsets", "--all"], ["forget", "5a1b2c3d", "6e7f8a9b"], ["forget", "--all"],
+            ["status", "--long"], ["home", "on"], ["home", "--on"], ["setup", "--dry-run"], ["setup", "now"], ["setup", "--wait", "soon"],
+            ["setup", "--no-open", "--wait"], ["up-next", "--pair", "--no-open", "--wait", "soon"], ["up-next", "--add"], ["updates", "now"],
+            ["updates", "--check"], ["stations", "--list"]
+        ]
+        for words in refused {
+            let result = try home.run(words + ["--json"])
+            #expect(result.status == 1, "\(words)")
+            #expect(result.lines.count == 1 && result.lines.first?["error"] is String, "\(words)")
+        }
+        // The helper itself does not start with a word it does not know, and says which one it was. A command that is none is said as well.
+        for words in [
+            ["run", "--port", "x"], ["run", "--port", "70000"], ["run", "--name"], ["run", "--this-mac-only", "now"], ["run", "--this-mac"],
+            ["set-up"], ["--halp"], ["--version", "please"]
+        ] {
+            let result = try Self.ran(words, in: home)
+            #expect(result.status == 1, "\(words)")
+            #expect(result.printed.isEmpty, "\(words) printed \(result.printed)")
+            #expect(result.said.contains(words.count > 1 ? words[words.count - 1] : words[0]), "\(words) said \(result.said)")
+        }
+        try Self.expectNothingDone(rig, apple)
+    }
+
+    @Test func askedForHelpItSaysWhatThereIsAndDoesNothing() throws {
+        let apple = FakeHome(leave: .notAsked)
+        let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        for words in [
+            [], ["--help"], ["-h"], ["help"], ["setup", "--help"], ["pair", "--help"], ["pair", "-h", "--json"], ["run", "--help"],
+            ["home", "--allow", "--help"], ["updates", "--off", "-h"]
+        ] {
+            let result = try Self.ran(words, in: home)
+            #expect(result.status == 0, "\(words)")
+            #expect(result.printed.contains("Usage: ratecue-remote-helper <command>"), "\(words)")
+        }
+        #expect(try Self.ran(["--version"], in: home).printed == "ratecue-remote-helper \(RemoteServer.helperVersion)\n")
+        try Self.expectNothingDone(rig, apple)
+    }
+
+    /// No pairing is open, Home is off, nobody was asked anything, and Music was told nothing.
+    private static func expectNothingDone(_ rig: Rig, _ apple: FakeHome) throws {
+        let mac = rig.connection()
+        defer { mac.close() }
+        try mac.hello(token: Rig.token)
+        #expect(try mac.request(["type": "pairingState"])["open"] as? Bool == false)
+        #expect(!rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 0 && apple.timesAppleWasAsked == 0)
+        #expect(rig.sent.isEmpty)
+    }
 }
