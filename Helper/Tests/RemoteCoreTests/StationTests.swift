@@ -396,6 +396,17 @@ import Testing
         #expect(music.sent == ["open \(Self.link.text)", "open \(Self.link.text)"])
     }
 
+    /// A Music that was just opened can act on the link and leave it unanswered. The choice ends there, with
+    /// that error, and the station begins all the same.
+    @Test func aStationWhoseLinkWentUnansweredIsTheSameChoiceAtTheNextTap() throws {
+        let music = music()
+        music.linksUnanswered = 1
+        let service = MusicService(music: music, pacing: music)
+        #expect(throws: RemoteError.self) { try choose(with: service) }
+        #expect(try choose(with: service).played)
+        #expect(music.sent == ["open \(Self.link.text)"])
+    }
+
     @Test func aStationTappedAgainAsItIsHeardIsNotWaitedForAnew() throws {
         let music = music()
         music.startPlaying(Self.kindOfBlue)
