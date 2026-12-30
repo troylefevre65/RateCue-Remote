@@ -45,14 +45,20 @@ $started = Get-Date
 function Test-Out { ((Sh "ping -c 1 -W 2 10.0.2.2; ping -c 1 -W 2 10.0.2.3") -join " ") -match "bytes from" }
 
 # Wi-Fi and mobile data off or on. Where the shell is root, as on an image without Google Play, a
-# firewall besides: Android 6 keeps a way out when both are off. adb's own port stays open.
+# firewall besides: Android 6 keeps a way out when both are off. adb's own port stays open, and so
+# does the way within the emulator, by which the app has the stand-in. Android changes rules of its
+# own as its network goes off, and refuses one that comes at that moment, unless it waits (-w). So
+# they are read again. Without the one for the way within, the app has nobody, and says so rightly.
 function Set-Network([bool]$on) {
     $way = if ($on) { "enable" } else { "disable" }
     Sh "svc wifi $way; svc data $way" | Out-Null
     if (((Sh "id") -join "") -notmatch "uid=0\(") { return }
     foreach ($table in "iptables", "ip6tables") {
-        Sh "$table -F OUTPUT" | Out-Null
-        if (-not $on) { Sh "$table -A OUTPUT -o lo -j ACCEPT; $table -A OUTPUT -p tcp --sport 5555 -j ACCEPT; $table -A OUTPUT -j DROP" | Out-Null }
+        Sh "$table -w -F OUTPUT" | Out-Null
+        if ($on) { continue }
+        Sh "$table -w -A OUTPUT -o lo -j ACCEPT; $table -w -A OUTPUT -p tcp --sport 5555 -j ACCEPT; $table -w -A OUTPUT -j DROP" | Out-Null
+        $rules = (Sh "$table -w -S OUTPUT") -join "; "
+        if ($rules -notmatch "-o lo -j ACCEPT.*-j DROP") { throw "Android did not take the rules that cut the emulator off from the house and leave it the stand-in. $table has: $rules. Nothing was touched." }
     }
 }
 
