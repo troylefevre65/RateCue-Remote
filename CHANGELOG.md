@@ -6,7 +6,7 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
-### In `main`, for 0.4.0
+### 0.4.0, Dec 29, 2026
 
 Mends alone, for the first beta.
 
@@ -234,9 +234,9 @@ The first release. The app pairs by the QR code or the six digits that the helpe
 
 ## The app for iPhone, iPad and Apple TV
 
-It goes to my own devices by TestFlight, and nobody else can get a build yet. Whoever wants it now builds it from this source, as [its page](Apple/README.md#how-it-gets-onto-a-device) says. Each build so far is 0.1.0 with a number of its own.
+It goes to my own devices by TestFlight, and nobody else can get a build yet. Whoever wants it now builds it from this source, as [its page](Apple/README.md#how-it-gets-onto-a-device) says. The builds up to 1313 were 0.1.0, each with a number of its own. From the first beta's set on a build has the set's version.
 
-### In `main`, for 0.4.0
+### 0.4.0, build 1349, Dec 29, 2026
 
 - With very large letters the line at the head of Now Playing on an iPhone no longer cuts its longest sentences ([#231]).
 

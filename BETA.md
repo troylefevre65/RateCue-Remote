@@ -37,6 +37,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In a search:** the format of a track before it plays.
 - **In half of a phone that is held sideways,** with another app beside this one: the album picture, with the star and Add to a playlist behind it, and more than one line of a search at a time.
 - **In the app for Android:** a second try where the phone's key store does not open the pairing as the app starts. The app says then that the pairing can no longer be read, and is right again once it is closed and opened. It is known from [a trial on emulated phones](Android/TRIALS.md#dec-29-2026) alone.
+- **At a change of track:** a format that is never the track before's. For a second, a remote can show the next track's title beside the format of the track before, where the helper's look falls between Music's change and RateCue's. RateCue's status does not say which track its format is of, so the helper cannot tell. It takes a new field there, and the helper then passes a format on only for the track that Music shows. Seen on a tablet on Dec 29, 2026, and [the beta's notes](BETA-NOTES.md) name it.
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
 - **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** versions for Google Play and the App Store.
@@ -87,10 +88,10 @@ Each session fills in its own line when the piece is made: the version and the b
 
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
-| The helper | | | |
+| The helper | `9b1d901` | [Helper 0.4.0 (build 1349)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.0-9b1d901) | `5136cff57e13afa6c5ea2de9fa1a395bee11cac781f3dbfd48a92b73a647dd80` |
 | The app for Android | `a0c662a` | [App 0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) | `3b0ceaae69cd9fa4258da659c1854ee48c06fd956cd5695f515295ebf98bcd07` |
-| The app for iPhone, iPad and Apple TV | | | |
-| RateCue | | | |
+| The app for iPhone, iPad and Apple TV | `9b1d901` | 0.4.0 (build 1349) | At TestFlight since Dec 29, 2026, for the owner's own devices. No file of it is released |
+| RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 
 ## Who has agreed
 
