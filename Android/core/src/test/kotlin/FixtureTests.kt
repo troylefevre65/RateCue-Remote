@@ -459,10 +459,10 @@ class FixtureTests {
         assertEquals(StartRow.Last(assertNotNull(alone.note), asks = true), page.last())
         assertEquals(4, page.size)
 
-        // Home is off until it is turned on at the Mac, and the helper says where that is done, with no command in its words: a phone breaks one at its hyphens.
+        // Home is off until it is turned on at the Mac, and the helper says so with no command in its words: a phone breaks one at its hyphens.
         val notAllowed = assertNotNull(reply("refusedHomeNotAllowed", replies).error)
         assertEquals(Errors.HOME_NOT_ALLOWED, notAllowed.code)
-        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", notAllowed.message)
+        assertEquals("Apple Music's Home is off at the Mac. A search needs none of it.", notAllowed.message)
         assertFalse(notAllowed.unknownRequest)
         val unavailable = assertNotNull(reply("refusedHomeUnavailable", replies).error)
         assertEquals(Errors.HOME_UNAVAILABLE, unavailable.code)

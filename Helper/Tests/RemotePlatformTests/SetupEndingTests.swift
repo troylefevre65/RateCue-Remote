@@ -44,6 +44,13 @@ import RemoteTestSupport
             "Play Next is in order as well."
         ])
         #expect(done.status == 0)
+
+        // Somebody who installs the helper is asked nothing about Apple Music, and is not told to run it again for a Home that Apple does
+        // not give it yet.
+        let usual = try printed(["setup", "--no-open", "--no-up-next", "--wait", "1"], in: home)
+        #expect(usual.lines.contains("Apple Music's Home is left off: Apple does not know this helper yet, and gives it none. Searching Apple Music works without it."))
+        #expect(usual.lines.suffix(3) == done.lines.suffix(3))
+        #expect(usual.status == 0 && !rig.homeSwitch.isOn)
         #expect(rig.sent.isEmpty, "Music was sent no command.")
     }
 }

@@ -83,7 +83,7 @@ The screen then stays on while music plays, and for five minutes after. Once nob
 | The helper cannot be reached | [Four things to look at](README.md#if-the-helper-cannot-be-reached). The app goes on looking by itself. |
 | Music is not open on the Mac | Choose **Open Music**. Music can take a minute or more until it answers. |
 | Music came to this track and does not play it | Choose play or next, which goes on to the track after it. |
-| Apple does not know this helper yet | Nothing. Apple's own picks for you would stand there, and a search needs none of them. |
+| Apple Music's Home is off at the Mac, or Apple does not know this helper yet | Nothing. Apple's own picks for you would stand there, and a search needs none of them. |
 
 A song that is dimmed says under its title what is the matter with it.
 

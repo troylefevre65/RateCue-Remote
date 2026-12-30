@@ -117,14 +117,15 @@ public enum AtTheMac {
 
     /// `setup --json`: how each thing the helper needs from macOS stands when the command ends.
     /// `music` is `allowed`, `refused`, `notRunning` or `notAnswering`. `home` is absent when Home
-    /// was left alone. `ready` is true when nothing is left for the person at the Mac.
+    /// was left alone, or is turned off. `ready` is true when nothing is left for the person at the Mac.
     /// `apple` under `home` is whether Apple gave Home when the setup asked for it once, which it
     /// does when Home is on and macOS lets the helper use Apple Music. `says` has the helper's
     /// words when Apple gave none. `handsets` is how many are paired and how many are connected
     /// now: the setup does not look at whether a remote on the network reaches the helper, and a
     /// connected one is what shows it. It is nil where the helper cannot say, and `handsetsProblem` is there
     /// for it, as in `status`: no pairing can be opened then, and `canPair` and `ready` are false. `ready` is false
-    /// while Apple refuses too. `canPair` is true where macOS lets the helper control Music, whatever
+    /// too while Apple knows the helper and gives no Home, which has its reason in the account or at the Mac. That Apple does not know
+    /// the helper is nothing left for anybody there. `canPair` is true where macOS lets the helper control Music, whatever
     /// else is left: a remote works then.
     /// `upNext` is true when Music tells the helper what it plays next, and is absent when that was
     /// left alone.
