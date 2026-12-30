@@ -49,14 +49,21 @@ private struct ShownAlone: ViewModifier {
 ///
 /// Any touch brings the rest back, and so does a key or a pointer that moves. It does nothing else: nobody has seen yet what lies under the
 /// finger, and what plays may not be paused by it. So everything comes to this window and goes no further. It stays, with nothing of it seen,
-/// until the finger is lifted and for a moment after that. Whoever taps twice can take longer, so `SecondTap` is told of the touch too.
+/// until that finger is lifted and for a moment after that. Whoever taps twice can take longer, so `SecondTap` is told of the touch too.
+///
+/// One more touch at that place has it stay no longer, even a finger that lies there at the end. Whoever hits the place of Pause again and again,
+/// since the music is too loud, is to get through.
 private final class AloneWindow: UIWindow {
     private let stage: Stage
     private let second: SecondTap
     private let clock = MainClock()
     private let page: Page
     private var goes = false
+    /// The finger that brought the rest back, or came at another place right after that, while it lies.
+    private var brought: UITouch?
     private var leaving: DispatchWorkItem?
+    /// When the moment is over in which it takes what comes.
+    private var end: DispatchTime?
 
     init(over scene: UIWindowScene, stage: Stage, second: SecondTap, light: Bool, @ViewBuilder _ content: () -> some View) {
         self.stage = stage
@@ -109,24 +116,30 @@ private final class AloneWindow: UIWindow {
         leaveSoon()
     }
 
-    /// The rest is brought back as the finger comes down, and what lies under it then is something else.
+    /// The rest is brought back as the finger comes down, and what lies under it then is something else. One that comes there right after it is
+    /// a second half. One at another place has seen as little, and is a first of its own.
     private func tell(_ finger: UITouch) {
         let (at, tick) = (finger.location(in: nil), clock.tick(of: finger.timestamp))
         switch finger.phase {
-        case .began:
+        case .began where !goes || !second.isSecond(x: at.x, y: at.y, at: tick):
+            (brought, end) = (finger, nil)
             second.tapped(x: at.x, y: at.y, at: tick)
             second.did(at: tick)
-        case .ended: second.lifted(x: at.x, y: at.y, at: tick)
+        case .ended where finger == brought:
+            brought = nil
+            second.lifted(x: at.x, y: at.y, at: tick)
+        case .ended: second.kept(at: tick)
+        case .cancelled where finger == brought: brought = nil
         default: break
         }
     }
 
     private func leaveSoon() {
         leaving?.cancel()
-        guard goes, !stage.isHeld else { return }
-        let next = DispatchWorkItem { [weak self] in self?.leave() }
-        leaving = next
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: next)
+        guard goes, brought == nil else { return }
+        let next = DispatchWorkItem { [weak self] in self?.leave() }, end = self.end ?? .now() + 0.3
+        (leaving, self.end) = (next, end)
+        DispatchQueue.main.asyncAfter(deadline: end, execute: next)
     }
 
     private func leave() {

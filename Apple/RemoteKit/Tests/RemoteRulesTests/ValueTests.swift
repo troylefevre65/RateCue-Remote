@@ -207,6 +207,13 @@ import Testing
         #expect(PairingLink(parsing: "  ratecue-remote://pair?host=192.168.1.20&port=47826&cert=\(hex)&secret=\(secret)\n") == link)
     }
 
+    @Test func aLinkOfAnotherHelperTakesThePlaceOfThePairingThatIsThere() throws {
+        let link = try #require(PairingLink(parsing: "ratecue-remote://pair?host=192.168.1.20&port=47826&cert=\(hex)&secret=\(secret)"))
+        #expect(link.replaces(Fingerprint(parsing: String(repeating: "0", count: 64))))
+        #expect(!link.replaces(link.certificate), "The same helper, paired anew.")
+        #expect(!link.replaces(nil), "Nothing is paired.")
+    }
+
     @Test func aLinkThatIsNotAPairingLinkIsRefused() {
         let good = "host=192.168.1.9&port=52110&cert=\(hex)&secret=\(secret)"
         let pair = "ratecue-remote://pair"

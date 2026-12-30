@@ -91,6 +91,13 @@ public final class PairingFlow: ObservableObject {
 
     public func pairWithLink() { if case let .asking(link) = stage { pair(with: link) } }
 
+    /// What the question says of a pairing that is there. Only one helper is kept, so whoever has a pairing that works is told that this one
+    /// would take its place. Nil where nothing is lost.
+    public func replaced(by link: PairingLink) -> String? {
+        guard let paired = controller.pairing, link.replaces(paired.certificate) else { return nil }
+        return "This remote is paired with \(paired.helper.nonBlank ?? "another helper") now. This helper would take its place."
+    }
+
     /// The pairing link in `text`, when it is one and names an address on the home network. Says why when it is not.
     private func usable(_ text: String) -> PairingLink? {
         guard let link = PairingLink(parsing: text) else {

@@ -46,6 +46,10 @@ commit=$(git rev-parse HEAD)
 short=$(git rev-parse --short=7 HEAD)
 if [ -n "$publish" ]; then
     command -v gh > /dev/null 2>&1 || fail 'gh, the GitHub command line, is not on the PATH.'
+    # The release's words send the reader to these.
+    for page in ../BETA-NOTES.md ../LICENSE ../NOTICE INSTALL.md USING.md; do
+        [ -f "$page" ] || fail "The release's words link to $page, and this checkout has no such page."
+    done
     git fetch --quiet origin main
     [ "$commit" = "$(git rev-parse origin/main)" ] || fail 'This checkout is not at main as GitHub has it. Publish from main.'
 fi
@@ -99,7 +103,7 @@ url=$(gh repo view --json url --jq .url)
 notes=$(mktemp "${TMPDIR:-/tmp}/ratecue-remote-notes.XXXXXX")
 trap 'rm -f "$notes"' EXIT
 cat > "$notes" <<NOTES
-RateCue Remote for an Android phone or tablet: the remote itself. A development preview.
+RateCue Remote for an Android phone or tablet: the remote itself. It is a preview, and [what it cannot do yet, and which faults are known]($url/blob/$tag/BETA-NOTES.md) is on one page.
 
 **What it is**
 
@@ -114,7 +118,11 @@ RateCue Remote for an Android phone or tablet: the remote itself. A development 
 3. Tap **Install**. If Google Play Protect asks for a scan, **More details** has **Install without scanning**.
 4. Tap **Open**, and pair it with the Mac as the app says.
 
-[Putting the app on a phone]($url/blob/$tag/Android/INSTALL.md) has each step with what the phone shows, and how to update the app and to remove it.
+[Putting the app on a phone or tablet]($url/blob/$tag/Android/INSTALL.md) has each step with what the phone shows, and how to update the app and to remove it. [Using it]($url/blob/$tag/Android/USING.md) is one short page.
+
+**When something is wrong,** [write a report]($url/issues/new/choose). Everybody can read it. What could let somebody in is reported [privately]($url/security/advisories/new).
+
+**License:** the app is free software under [version 3 of the GNU General Public License]($url/blob/$tag/LICENSE), and its source is the commit this release is tagged on. [NOTICE]($url/blob/$tag/NOTICE) names the libraries in it, each with its license.
 
 SHA-256 of \`$name.apk\`: \`$sum\`
 
