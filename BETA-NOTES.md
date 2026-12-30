@@ -79,6 +79,8 @@ Two more things are set up once for each Mac, and both can wait:
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
 
+**As a track begins, its title can be there a second before its format.** Until then the format of the track before still stands beside it.
+
 **An album may not start.** Music does not always take the album that it is handed. The helper hands it over once more then, and in my trials that was enough each time. Should it fail twice, Music plays the album whose page it still had open. The app says so at once, and names the track that plays and its album. Tap your choice again then.
 
 **One is a fault, and stays in this beta.** Where the Mac's clock was fast and is set back, the position and the lyrics in the app run ahead of the music by as much. Go to another app and come back, and they are right again. In a night on my Mac the clock was never out by more than a few thousandths of a second, so you may never see it.
