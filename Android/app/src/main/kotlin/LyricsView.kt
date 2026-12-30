@@ -281,9 +281,13 @@ class LyricsView(context: Context, attributes: AttributeSet?) : ScrollView(conte
         /** How bright the rows that are not sung are while the listener looks through them. */
         const val LOOKED_THROUGH = 0.5f
 
-        /** How long the words take to go to the next row, and the rows to become brighter or fainter, in milliseconds. */
+        /**
+         * How long the words take to go to the next row, and the rows to become brighter or fainter, in
+         * milliseconds. A row begins [LyricsSheet.AHEAD] before its time. It took 300 ms to become
+         * bright, and was so a tenth of a second after its time.
+         */
         const val GOES_IN = 450L
-        const val DIMS_IN = 300L
+        const val DIMS_IN = 200L
 
         /** Over how much of the height the words fade out at the foot, and over which part of that at the top. */
         const val FADES = 0.2f

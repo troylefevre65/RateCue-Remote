@@ -131,7 +131,7 @@ class LinkTests {
     /** One pairing, on a connection of its own, as the app makes it. */
     private fun pair(to: Endpoint, proof: Proof, name: String = "Test remote"): Paired {
         val timer = SerialTimer()
-        val line = HelperLine({ to }, timer::run)
+        val line = HelperLine({ to }, timer::run, timer::tick)
         try {
             val results = ArrayBlockingQueue<PairingAttempt.Result>(1)
             timer.run { PairingAttempt(line, timer, proof, name) { results.put(it) }.start() }
@@ -151,7 +151,7 @@ class LinkTests {
     /** The app's side: a session on a thread of its own, with what it last showed. */
     private inner class Remote(private var to: Endpoint?) : Session.Listener {
         val timer = SerialTimer()
-        private val line = HelperLine({ to }, timer::run)
+        private val line = HelperLine({ to }, timer::run, timer::tick)
         private val session = Session(line, timer, "0.1.0 (test)", this)
 
         @Volatile
@@ -249,6 +249,44 @@ class LinkTests {
         remote.start(token(helper, name))
         remote.awaitConnected()
         return remote
+    }
+
+    /**
+     * What the helper says waits here for its turn, as in an app that was just opened and draws its
+     * first page. The track is where the music is all the same.
+     */
+    @Test
+    fun aSessionWithItsHandsFullHasTheTrackWhereItIs() {
+        val helper = helper()
+        val token = token(helper)
+        helper.change { transport("play", null) }
+        val timer = SerialTimer()
+        val line = HelperLine({ endpoint(helper) }, { hear -> timer.run { Thread.sleep(300).also { hear() } } }, timer::tick)
+        val states = ArrayBlockingQueue<RemoteState>(1)
+        val session = Session(line, timer, "0.1.0 (test)", object : Session.Listener {
+            override fun linkChanged(link: Link) = Unit
+
+            override fun stateChanged(state: RemoteState?) {
+                state?.let(states::offer)
+            }
+        })
+        try {
+            timer.run { session.start(token) }
+            val state = states.poll(15, TimeUnit.SECONDS) ?: fail("No state came.")
+            assertEquals(Player.Playing, state.music.player)
+            val track = assertNotNull(state.track)
+            val (shown, real) = timer.ask {
+                val real = track.position!! + (System.currentTimeMillis() - track.positionAtMillis!!) / 1_000.0
+                state.positionAt(timer.tick(), session.clock) to real
+            }
+            assertEquals(real, assertNotNull(shown), 0.15)
+        } finally {
+            timer.ask {
+                session.stop()
+                line.shutDown()
+            }
+            timer.shutDown()
+        }
     }
 
     @Test
@@ -3542,7 +3580,7 @@ class LinkTests {
         try {
             val came = ArrayBlockingQueue<PairingRound.Ended>(1)
             val tried = places.map { PairingRound.Place(it.copy(certificate = null, typed = typed)) }
-            timer.run { PairingRound(tried, { to -> HelperLine({ to }, timer::run) }, timer, Proof.Code(typed.code), "Test remote") { came.put(it) }.start() }
+            timer.run { PairingRound(tried, { to -> HelperLine({ to }, timer::run, timer::tick) }, timer, Proof.Code(typed.code), "Test remote") { came.put(it) }.start() }
             return came.poll(15, TimeUnit.SECONDS) ?: fail("The pairing never ended.")
         } finally {
             timer.shutDown()
@@ -3862,14 +3900,14 @@ class LinkTests {
     private fun tried(to: Endpoint, better: String?): kotlin.Pair<String?, List<Boolean>> {
         val timer = SerialTimer()
         val told = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
-        val line = HelperLine({ to }, timer::run, { stayed -> better.also { told.add(stayed) } })
+        val line = HelperLine({ to }, timer::run, timer::tick, { stayed -> better.also { told.add(stayed) } })
         try {
             val closed = ArrayBlockingQueue<String>(1)
             timer.run {
                 line.open(object : org.ratecue.remote.core.Line.Events {
                     override fun opened() = fail("Nobody was to be reached.")
 
-                    override fun text(text: String) = Unit
+                    override fun text(message: String, at: Long?) = Unit
 
                     override fun closed(why: String?) {
                         closed.put(why.orEmpty())

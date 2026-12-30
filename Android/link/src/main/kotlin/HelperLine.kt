@@ -35,13 +35,16 @@ data class Endpoint(val host: String, val port: Int, val certificate: Fingerprin
  *
  * `endpoint` is asked at every new connection, so that a helper whose address has changed is found
  * where it is now. `onSession` runs its argument on the session's thread: the connection's own
- * threads never call the session. `unreachable` is told there of every connection that failed: true
- * where the system had no way to send anything, so that nothing left this device. What it gives is
- * said in place of "The helper cannot be reached."
+ * threads never call the session. `tick` is the session's clock, and is read on the connection's
+ * thread as something comes, since the session's may have its hands full. `unreachable` is told on
+ * the session's thread of every connection that failed: true where the system had no way to send
+ * anything, so that nothing left this device. What it gives is said in place of "The helper cannot
+ * be reached."
  */
 class HelperLine(
     private val endpoint: () -> Endpoint?,
     private val onSession: (() -> Unit) -> Unit,
+    private val tick: () -> Long,
     private val unreachable: (stayed: Boolean) -> String? = { null },
 ) : Line {
     private var shared: OkHttpClient? = null
@@ -79,7 +82,8 @@ class HelperLine(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                onSession { events.text(text) }
+                val at = tick()
+                onSession { events.text(text, at) }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

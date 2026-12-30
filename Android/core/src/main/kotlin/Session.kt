@@ -16,7 +16,13 @@ interface Line {
 
     interface Events {
         fun opened()
-        fun text(message: String)
+
+        /**
+         * Something the helper said. `at` is when it came, on the session's clock. The session may
+         * hear of it later, where its thread had its hands full. Null where the platform does not
+         * say, and then it came now.
+         */
+        fun text(message: String, at: Long? = null)
 
         /** The connection ended or could not be made. `why` is for the screen, when there is something to say. */
         fun closed(why: String?)
@@ -200,8 +206,9 @@ class Session(
                 if (mine == generation) greet()
             }
 
-            override fun text(message: String) {
-                if (mine == generation) read(message)
+            override fun text(message: String, at: Long?) {
+                // Noted before anything is done with it: what the app does as it hears of a connection takes time of its own.
+                if (mine == generation) read(message, at ?: timer.tick())
             }
 
             override fun closed(why: String?) {
@@ -218,12 +225,12 @@ class Session(
         if (!line.send(Request.Hello(token, app).text(helloId))) lost(null)
     }
 
-    private fun read(message: String) {
+    private fun read(message: String, at: Long) {
         when (val incoming = Messages.read(message)) {
             is Incoming.Reply -> {
-                if (incoming.id == helloId && link !is Link.Connected) greeted(incoming) else answered(incoming)
+                if (incoming.id == helloId && link !is Link.Connected) greeted(incoming, at) else answered(incoming, at)
             }
-            is Incoming.State -> if (link is Link.Connected) keep(incoming.state)
+            is Incoming.State -> if (link is Link.Connected) keep(incoming.state, at)
             is Incoming.Play -> if (link is Link.Connected) listener.played(incoming.event)
             is Incoming.Bye -> when (incoming.reason) {
                 "removed" -> finish(Link.Removed)
@@ -234,7 +241,7 @@ class Session(
         }
     }
 
-    private fun greeted(reply: Incoming.Reply) {
+    private fun greeted(reply: Incoming.Reply, at: Long) {
         helloTimeout?.cancel()
         helloTimeout = null
         val error = reply.error
@@ -242,7 +249,7 @@ class Session(
             error == null -> {
                 failures = 0
                 show(Link.Connected(reply.helper.orEmpty(), reply.commit))
-                if (link is Link.Connected) reply.state?.let(::keep)
+                if (link is Link.Connected) reply.state?.let { keep(it, at) }
             }
             error.code == Errors.UNAUTHORIZED -> finish(Link.Removed)
             error.code == Errors.UNSUPPORTED_PROTOCOL -> finish(Link.Unsupported(error.protocols))
@@ -250,21 +257,22 @@ class Session(
         }
     }
 
-    private fun answered(reply: Incoming.Reply) {
+    private fun answered(reply: Incoming.Reply, at: Long) {
         val id = reply.id ?: return
         val asked = waiting.remove(id) ?: return
         asked.timeout.cancel()
         val error = reply.error
         if (error == null) {
-            reply.state?.let(::keep)
+            reply.state?.let { keep(it, at) }
             asked.done(Outcome.Done(reply))
         } else {
             asked.done(Outcome.Refused(error))
         }
     }
 
-    private fun keep(next: RemoteState) {
-        next.atMillis?.let { clock.saw(it, timer.tick()) }
+    /** `at` is when it came. The position is worked out from there, so a moment later is a moment behind the music. */
+    private fun keep(next: RemoteState, at: Long) {
+        next.atMillis?.let { clock.saw(it, at) }
         if (next == state) return
         state = next
         listener.stateChanged(next)
@@ -418,7 +426,7 @@ class PairingAttempt(
                 if (!line.send(Request.Pair(proof, name).text(1))) end(Result.Failed(null))
             }
 
-            override fun text(message: String) {
+            override fun text(message: String, at: Long?) {
                 val reply = Messages.read(message) as? Incoming.Reply ?: return
                 if (reply.id != 1) return
                 val error = reply.error

@@ -38,8 +38,8 @@ android {
         // Not 37 yet: an app that targets Android 17 has to ask for leave to use the home
         // network, and this one does not ask yet.
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.4.3"
+        versionCode = 21
+        versionName = "0.4.4"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         buildConfigField("boolean", "COMMIT_CHANGED", changedSince.toString())
     }

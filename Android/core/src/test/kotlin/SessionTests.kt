@@ -18,9 +18,13 @@ class SessionTests {
     private val links = ArrayList<Link>()
     private val states = ArrayList<RemoteState?>()
     private val plays = ArrayList<PlayEvent>()
+
+    /** What the app does as it hears of its connection. */
+    private var asTheLinkChanges: () -> Unit = {}
     private val session = Session(line, timer, "0.1.0 (1)", object : Session.Listener {
         override fun linkChanged(link: Link) {
             links.add(link)
+            asTheLinkChanges()
         }
 
         override fun stateChanged(state: RemoteState?) {
@@ -439,6 +443,35 @@ class SessionTests {
             timer.pass(1)
             assertEquals(Outcome.Lost(connected = true), outcome, "$request")
         }
+    }
+
+    /**
+     * An app that was just opened draws its first page as the helper answers, and the answer waits
+     * for its turn. It counts from when it came. By the time of its turn the track was behind the
+     * music by the wait, and every line of the lyrics as late, until the next state came.
+     */
+    @Test
+    fun aStateCountsFromWhenItCameAndNotFromWhenItsTurnCame() {
+        session.start("token")
+        line.events!!.opened()
+        val came = timer.now
+        timer.pass(180)
+        line.events!!.text(helloReply.replace("\"id\":1", "\"id\":${line.last().whole("id")}"), came)
+        assertEquals(1_797_871_325_120L + 180, session.clock.millis(timer.now))
+
+        timer.pass(5_000)
+        val next = timer.now
+        timer.pass(90)
+        line.events!!.text("""{"type":"state","at":"2026-12-21T16:42:10.400Z","music":{"running":true}}""", next)
+        assertEquals(Instant.parse("2026-12-21T16:42:10.400Z").toEpochMilli() + 90, session.clock.millis(timer.now), "It was the quicker of the two.")
+    }
+
+    /** The app hears that it is connected before it has the state, and fills its page with what it has by then. */
+    @Test
+    fun whatTheAppDoesAsItHearsOfTheConnectionIsNotHeldAgainstTheState() {
+        asTheLinkChanges = { if (links.last() is Link.Connected) timer.pass(70) }
+        connect()
+        assertEquals(1_797_871_325_120L + 70, session.clock.millis(timer.now))
     }
 
     @Test
