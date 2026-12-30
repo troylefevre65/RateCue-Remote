@@ -236,7 +236,7 @@ The first release. The app pairs by the QR code or the six digits that the helpe
 
 It goes to my own devices by TestFlight, and nobody else can get a build yet. Whoever wants it now builds it from this source, as [its page](Apple/README.md#how-it-gets-onto-a-device) says. The builds up to 1313 were 0.1.0, each with a number of its own. From the first beta's set on a build has the set's version.
 
-### In `main`, for the next build
+### In `main`, for 0.4.1
 
 - **The lyrics light up in time on an iPad and on an Apple TV.** A line was white up to 0.18 seconds after its time, even where the app knew exactly where the music was ([#241]).
 
