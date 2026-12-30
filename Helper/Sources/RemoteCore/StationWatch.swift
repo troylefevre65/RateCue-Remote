@@ -3,8 +3,8 @@ import Foundation
 
 /// Whether a station plays, as far as the helper knows.
 ///
-/// Music's scripting does not say it. So it is what a remote had the helper begin, until a remote chooses
-/// something else or Music is closed. What somebody begins at the Mac itself is not seen: a station begun
+/// Music's scripting does not say it. So it is what a remote had the helper hand to Music, until something
+/// else goes there or Music is closed. What somebody begins at the Mac itself is not seen: a station begun
 /// there is not told of, and one that was left there is told of still, but for a playlist in shuffle.
 ///
 /// The remotes go by it where Music's level is not known, before they have a song put next: `LouderNext`.
@@ -19,18 +19,16 @@ public struct StationWatch: Sendable {
 
     public init() {}
 
-    /// A remote's choice was carried out, and this is how it ended. One that was refused before does not come
-    /// here.
-    public mutating func chose(_ reference: ItemReference, _ failure: PlayFailure?) {
-        // Music was sent nothing for an empty playlist, and goes on with what it had.
-        guard failure != .emptyPlaylist else { return }
+    /// A remote's choice goes to Music. `PlayStage.starting` is that moment: right before a station's link, and
+    /// beside the stop that comes before anything else. A choice that ends earlier, as one of an empty playlist
+    /// does, sent Music nothing that changes what plays, and does not come here.
+    ///
+    /// How the choice ends is not asked. Music can begin a station after the helper has left off waiting for
+    /// it, since a remote sent something else meanwhile or the time was up. Until Dec 30, 2026 the remotes were
+    /// not told of such a station.
+    public mutating func goesToMusic(_ reference: ItemReference) {
         nothingSince = nil
-        guard case .station = reference else {
-            isOn = false
-            return
-        }
-        // Music goes on as it was when the station chosen is on already.
-        if failure == nil || failure == .musicWentOnAsItWas { isOn = true }
+        isOn = if case .station = reference { true } else { false }
     }
 
     /// Takes what a look at Music found, at `at` by the continuous clock.
