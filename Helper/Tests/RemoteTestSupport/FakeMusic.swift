@@ -103,6 +103,8 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
     public var stopsAtASkip = false
     /// How many links Music takes no notice of, staying on the page it shows.
     public var linksNotActedOn = 0
+    /// How many links Music acts on and leaves unanswered, each taking `unansweredTakes`.
+    public var linksUnanswered = 0
     /// A command this Music answers with an error, such as "next".
     public var refuses: String?
     /// What every command is answered with, when set: Music not running, or not allowed.
@@ -338,6 +340,14 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     public func openLocation(_ link: MusicLink) throws {
         try note("open \(link.text)")
+        act(on: link)
+        guard linksUnanswered > 0 else { return }
+        linksUnanswered -= 1
+        sleep(unansweredTakes)
+        throw MusicError.timedOut
+    }
+
+    private func act(on link: MusicLink) {
         if linksNotActedOn > 0 {
             linksNotActedOn -= 1
             return

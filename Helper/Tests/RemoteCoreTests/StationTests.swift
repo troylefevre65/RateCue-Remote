@@ -325,6 +325,8 @@ import Testing
         let music = music()
         let service = MusicService(music: music, pacing: music)
         #expect(try service.play(.station(id: Self.id), album: nil, country: "us").error == nil)
+        // Well after it began. A tap as it begins is another matter, and has its tests below.
+        music.sleep(60)
         let again = try #require(try service.play(.station(id: Self.id), album: nil, country: "us").error)
         // It has a code of its own: nothing need be wrong, and a handset says it plainly.
         #expect(again.code == .musicWentOn)
@@ -337,6 +339,155 @@ import Testing
             #expect(error.code == .badRequest)
         }
         #expect(music.sent.count == sent)
+    }
+
+    // MARK: Tapped again as it begins
+
+    private func choose(_ id: String = StationTests.id, with service: MusicService, isCancelled: () -> Bool = { false }) throws -> PlayOutcome {
+        try service.play(.station(id: id), album: nil, country: "us", isCancelled: isCancelled).outcome
+    }
+
+    /// As at the Hi-Fi Mac on Dec 30, 2026, which had just been started: Music took the link, said that
+    /// it was playing, and was heard after nine seconds. Whoever hears nothing taps once more, and that
+    /// choice takes the place of the first.
+    @Test func aStationTappedAgainBeforeItIsHeardIsTheSameChoice() throws {
+        for before in [nil, Self.kindOfBlue] {
+            let music = music()
+            music.buffering = 9
+            if let before { music.startPlaying(before) }
+            let service = MusicService(music: music, pacing: music)
+            let tapped = music.now()
+            #expect(try choose(with: service, isCancelled: { music.now() > tapped + 7 }).failure == .replaced)
+            let again = try choose(with: service)
+            #expect(again.played)
+            #expect(again.leftOn?.title == "Naima")
+            // It is said as soon as it is heard, and Music was handed the link once.
+            #expect(music.now() - tapped < music.stationTakes + music.buffering + 0.5)
+            #expect(music.sent == ["open \(Self.link.text)"])
+        }
+    }
+
+    /// A third tap can come while the second still asks Music how it is, and that takes long where Music
+    /// was just opened. The second has sent Music nothing then, and Music has the link of the first.
+    @Test func aTapThatIsReplacedBeforeItSentAnythingIsAsIfItHadNotBeen() throws {
+        let music = music()
+        music.buffering = 9
+        let service = MusicService(music: music, pacing: music)
+        let tapped = music.now()
+        #expect(try choose(with: service, isCancelled: { music.now() > tapped + 7 }).failure == .replaced)
+        #expect(try choose(with: service, isCancelled: { true }).failure == .replaced)
+        #expect(try choose(with: service).played)
+        #expect(music.now() - tapped < music.stationTakes + music.buffering + 0.5)
+        #expect(music.sent == ["open \(Self.link.text)"])
+    }
+
+    /// A Music that stands silent is handed the link once more after five seconds, and the quarter of a
+    /// minute is from then.
+    @Test func aStationThatWasHandedOverOnceMoreIsTheSameChoiceForAsLongAfterThat() throws {
+        let music = music()
+        music.linksNotActedOn = 1
+        music.buffering = 8
+        let service = MusicService(music: music, pacing: music)
+        let tapped = music.now()
+        #expect(try choose(with: service).played)
+        music.sleep(3)
+        #expect(music.now() - tapped > 15)
+        #expect(try choose(with: service).played)
+        #expect(music.sent == ["open \(Self.link.text)", "open \(Self.link.text)"])
+    }
+
+    /// A Music that was just opened can act on the link and leave it unanswered. The choice ends there, with
+    /// that error, and the station begins all the same.
+    @Test func aStationWhoseLinkWentUnansweredIsTheSameChoiceAtTheNextTap() throws {
+        let music = music()
+        music.linksUnanswered = 1
+        let service = MusicService(music: music, pacing: music)
+        #expect(throws: RemoteError.self) { try choose(with: service) }
+        #expect(try choose(with: service).played)
+        #expect(music.sent == ["open \(Self.link.text)"])
+    }
+
+    @Test func aStationTappedAgainAsItIsHeardIsNotWaitedForAnew() throws {
+        let music = music()
+        music.startPlaying(Self.kindOfBlue)
+        let service = MusicService(music: music, pacing: music)
+        #expect(try choose(with: service).played)
+        // Five more taps, the last of them 14 seconds after the link, and none is waited for.
+        for _ in 1...5 {
+            let tapped = music.now()
+            let again = try choose(with: service)
+            #expect(again.played)
+            #expect(again.leftOn?.title == "Naima")
+            #expect(music.now() - tapped < 0.5)
+            music.sleep(3)
+        }
+        #expect(music.sent == ["open \(Self.link.text)"])
+    }
+
+    /// Music may have taken no notice of the link while it goes on with what it played, and so it is
+    /// handed it anew, as it is when it stands paused.
+    @Test func aStationThatMusicIsNotOnIsHandedToItAnewAtTheSecondTap() throws {
+        let music = music()
+        music.linksNotActedOn = 1
+        music.startPlaying(Self.kindOfBlue)
+        let service = MusicService(music: music, pacing: music)
+        let tapped = music.now()
+        #expect(try choose(with: service, isCancelled: { music.now() > tapped + 3 }).failure == .replaced)
+        #expect(try choose(with: service).played)
+        #expect(music.now() - tapped < 6)
+        #expect(music.sent == ["open \(Self.link.text)", "open \(Self.link.text)"])
+
+        try music.pause()
+        #expect(try choose(with: service).played)
+        #expect(music.sent.suffix(4) == ["pause", "open \(Self.link.text)", "stop", "open \(Self.link.text)"])
+    }
+
+    @Test func aStationIsChosenAnewAfterAWhileAndAfterAnotherChoice() throws {
+        let other = "ra.978484891"
+        let links = try [Self.id, other].map { "open \(try #require(MusicLink.station($0)?.text))" }
+        let music = music()
+        music.stations[try #require(MusicLink.station(other)?.text)] = FakeMusic.Album(title: "Day Shift", tracks: ["Four"])
+        music.library = [LibraryEntry(persistentID: "D1713CFD2CF13A31", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue")]
+        let service = MusicService(music: music, pacing: music)
+
+        // A quarter of a minute after its link: Music goes on, and the helper has waited to say so.
+        #expect(try choose(with: service).played)
+        music.sleep(15)
+        #expect(try choose(with: service).failure == .musicWentOnAsItWas)
+        #expect(music.sent == [links[0], links[0]])
+
+        // Another station a moment ago, and a track of the library.
+        #expect(try choose(other, with: service).leftOn?.title == "Four")
+        #expect(try choose(with: service).leftOn?.title == "Naima")
+        #expect(music.sent.suffix(2) == [links[1], links[0]])
+        #expect(try service.play(.library(persistentID: "D1713CFD2CF13A31"), album: nil, country: "us").outcome.played)
+        #expect(try choose(with: service).leftOn?.title == "Naima")
+        #expect(music.sent.last == links[0])
+    }
+
+    /// Nobody else looks at Music while a station is waited for, and that can be 15 seconds.
+    @Test func itIsSaidEverySecondThatMusicPlaysOnWhileAStationIsWaitedFor() throws {
+        let music = music()
+        var said: [Double] = []
+        func begin() throws -> PlayOutcome {
+            let at = music.now()
+            said = []
+            return try PlaySequence().runStation(Self.link, music: music, pacing: music, playsOn: { said.append(music.now() - at) })
+        }
+        // A station that begins as usual has nothing done to it, neither while the track from before plays
+        // nor before its own first track is heard.
+        music.startPlaying(Self.kindOfBlue)
+        #expect(try begin().played)
+        #expect(said.isEmpty)
+        // It is on now, and Music goes on with it.
+        #expect(try begin().failure == .musicWentOnAsItWas)
+        #expect((13...15).contains(said.count), "\(said)")
+        #expect(zip(said, said.dropFirst()).allSatisfy { (0.95...1.25).contains($1 - $0) }, "\(said)")
+        // A Music that is silent plays on with nothing.
+        try music.stop()
+        music.linksNotActedOn = 9
+        #expect(try begin().failure == .musicDidNotStart)
+        #expect(said.isEmpty)
     }
 
     @Test func theCommandAtTheMacListsThemWithTheNumberThatTakesOneOff() throws {
