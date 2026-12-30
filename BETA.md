@@ -39,8 +39,9 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
 - **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** versions for Google Play and the App Store.
+- **In RateCue:** the mends for seven cases that are known from trials with a made-up DAC alone. In them the DAC is left at another track's format, or a format that is right is not shown as confirmed. [Its guide](https://github.com/troylefevre65/RateCue/blob/main/DEVELOPER-ENGINEER.md#a-made-up-device) has them under "Known failures".
 
-The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, and Music in English for Play Next.
+The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, Music in English for Play Next, and RateCue's seven cases.
 
 [Apple Music's Home](PLAN.md#apple-musics-home) is written and stays in. It shows nothing until Apple knows the helper, and the lock does not wait for that.
 
