@@ -99,7 +99,7 @@ import Testing
     }
 
     /// Music can take long to begin one. On Dec 30, 2026 it was 9.2 seconds, after a restart of the Hi-Fi Mac.
-    @Test func aStationThatIsWaitedForIsNotTakenForEndedBeforeItsTimeIsUp() {
+    @Test func aStationThatHasNotBegunYetIsGivenLongerThanOneThatPlayed() {
         var watch = StationWatch()
         func found(_ now: NowPlaying, _ at: Double) -> Bool { watch.take(now, at: at); return watch.plays(now) }
         // Music had nothing for long before the choice.
@@ -107,8 +107,17 @@ import Testing
         #expect(!found(nothing, 60))
         watch.goesToMusic(station)
         #expect(!found(nothing, 61))
-        #expect(!found(nothing, 70))
-        #expect(found(plays(), 70.5))
+        #expect(!found(nothing, 120))
+        #expect(found(plays(), 120.5))
+        // It has played by now, and ends as any.
+        #expect(!found(nothing, 200))
+        #expect(!found(nothing, 210))
+        #expect(!found(plays(), 211))
+        // One that never comes is given up as well.
+        watch.goesToMusic(station)
+        #expect(!found(nothing, 300))
+        #expect(!found(nothing, 360))
+        #expect(!found(plays(), 361))
     }
 
     @Test func whatIsShuffledIsNoStation() {

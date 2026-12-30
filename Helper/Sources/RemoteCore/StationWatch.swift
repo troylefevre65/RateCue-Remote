@@ -13,8 +13,13 @@ public struct StationWatch: Sendable {
     /// How long Music has no track, in seconds, before the station is taken for ended. It has none for a
     /// moment as it goes from one track to another.
     static let endsAfter = 10.0
+    /// The same for a station that has not begun yet. One took 9.2 seconds to on Dec 30, 2026, just after a restart
+    /// of the Mac. One that never begins has a question asked too often, and no more.
+    static let beginsWithin = 60.0
 
     private var isOn = false
+    /// Music has had a track since the link went out.
+    private var hasBegun = false
     private var nothingSince: Double?
 
     public init() {}
@@ -28,6 +33,7 @@ public struct StationWatch: Sendable {
     /// not told of such a station.
     public mutating func goesToMusic(_ reference: ItemReference) {
         nothingSince = nil
+        hasBegun = false
         isOn = if case .station = reference { true } else { false }
     }
 
@@ -35,11 +41,12 @@ public struct StationWatch: Sendable {
     public mutating func take(_ now: NowPlaying, at: Double) {
         guard now.track == nil else {
             nothingSince = nil
+            hasBegun = true
             return
         }
         let since = nothingSince ?? at
         nothingSince = since
-        if at - since >= Self.endsAfter { isOn = false }
+        if at - since >= (hasBegun ? Self.endsAfter : Self.beginsWithin) { isOn = false }
     }
 
     /// Whether the track that a look found is a station's. Music's shuffle is off while one plays, whatever it was
