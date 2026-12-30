@@ -1782,6 +1782,70 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(try isAStation() == nil)
     }
 
+    /// Nothing is heard yet, and somebody presses something. The station's link is with Music by then, and Music can begin
+    /// the station all the same. Without a level of RateCue's a remote asks before a song is put next by this alone.
+    @Test func aStationThatBeginsAfterItsChoiceWasCutShortIsToldAsOne() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        // The first question after the link: the helper waits to hear the station.
+        rig.musicQueue.sync {
+            rig.music.whenItIsAsked = { [music = rig.music] in
+                guard music.sent.last?.hasPrefix("open ") == true else { return }
+                music.whenItIsAsked = nil
+                Self.press("pause", on: other)
+            }
+        }
+        let events = try play(["source": "station", "stationId": Self.station], on: client)
+        #expect(events.map { $0["stage"] as? String } == ["starting", "failed"])
+        #expect(events.last?["reason"] as? String == "replaced")
+
+        rig.musicQueue.sync { rig.music.sleep(5) }
+        var told: [String: Any]?
+        while told == nil, let event = client.nextEvent(timeout: 10) {
+            if event["type"] as? String == "state", (event["track"] as? [String: Any])?["title"] as? String == "Naima" { told = event }
+        }
+        #expect((told?["music"] as? [String: Any])?["station"] as? Bool == true)
+    }
+
+    /// The station goes on until Music is stopped for something else. A choice that ends before that leaves it on.
+    @Test func aStationIsToldOfStillWhenAnotherChoiceEndsBeforeMusicIsStoppedForIt() throws {
+        let rig = try Rig(stations: [try #require(KeptStation(id: Self.station, title: "Night Shift"))])
+        defer { rig.stop() }
+        rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])]
+        rig.music.playlists.append(LibraryEntry(persistentID: "00000000000000E0", title: "Empty", trackCount: 0))
+        rig.music.playlistContents["00000000000000E0"] = []
+        let client = try rig.client()
+        defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
+        func isAStation() throws -> Bool? {
+            let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+            return try #require(state["music"] as? [String: Any])["station"] as? Bool
+        }
+        #expect(try play(["source": "station", "stationId": Self.station], on: client).last?["stage"] as? String == "playing")
+        #expect(try play(["source": "playlist", "playlistId": "00000000000000E0"], on: client).last?["message"] as? String == "That playlist has no tracks to play.")
+        #expect(try isAStation() == true)
+
+        // Music is still being asked about the playlist when somebody presses something.
+        rig.musicQueue.sync { rig.music.whileItCounts = { Self.press("play", on: other) } }
+        let events = try play(["source": "playlist", "playlistId": "00000000000000AB"], on: client)
+        #expect(events.map { $0["reason"] as? String } == ["replaced"])
+        #expect(!rig.sent.contains("stop"))
+        #expect(try isAStation() == true)
+    }
+
+    /// Sends a command while the Music queue is held, and comes back once the helper has taken it: what is asked after it is
+    /// answered without Music.
+    private static func press(_ action: String, on client: RemoteClient) {
+        client.send(#"{"type": "transport", "id": 900, "action": "\#(action)"}"#)
+        _ = try? client.request(["type": "state"])
+    }
+
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {
         let rig = try Rig()
         defer { rig.stop() }

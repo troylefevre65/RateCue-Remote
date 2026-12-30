@@ -83,36 +83,38 @@ import Testing
         var watch = StationWatch()
         func found(_ now: NowPlaying, _ at: Double) -> Bool { watch.take(now, at: at); return watch.plays(now) }
         #expect(!found(plays(), 0), "Nobody told the helper what it is.")
-        watch.chose(station, nil)
+        watch.goesToMusic(station)
         #expect(found(plays(), 1))
         #expect(found(plays(.paused), 5000), "It is one while it is paused too, however long it plays.")
         // The station that is on is chosen again: Music goes on as it was.
-        watch.chose(station, .musicWentOnAsItWas)
+        watch.goesToMusic(station)
         #expect(found(plays(), 5001))
-        watch.chose(album, nil)
+        watch.goesToMusic(album)
         #expect(!found(plays(), 5002))
         // It was on already, begun at the Mac, and the helper learns of it so.
-        watch.chose(station, .musicWentOnAsItWas)
+        watch.goesToMusic(station)
         #expect(found(plays(), 5003))
+        watch.goesToMusic(.playlist(persistentID: "D1713CFD2CF13A31"))
+        #expect(!found(plays(), 5004))
     }
 
-    @Test func aChoiceThatEndsOtherwiseLeavesWhatIsKnown() {
+    /// Music can take long to begin one. On Dec 30, 2026 it was 9.2 seconds, after a restart of the Hi-Fi Mac.
+    @Test func aStationThatIsWaitedForIsNotTakenForEndedBeforeItsTimeIsUp() {
         var watch = StationWatch()
         func found(_ now: NowPlaying, _ at: Double) -> Bool { watch.take(now, at: at); return watch.plays(now) }
-        watch.chose(station, .musicDidNotStart)
-        #expect(!found(plays(), 0))
-        watch.chose(station, nil)
-        // Music is sent nothing for a playlist with no tracks, and is stopped for every other choice.
-        watch.chose(.playlist(persistentID: "D1713CFD2CF13A31"), .emptyPlaylist)
-        #expect(found(plays(), 1))
-        watch.chose(album, .noSound)
-        #expect(!found(plays(), 2))
+        // Music had nothing for long before the choice.
+        #expect(!found(nothing, 0))
+        #expect(!found(nothing, 60))
+        watch.goesToMusic(station)
+        #expect(!found(nothing, 61))
+        #expect(!found(nothing, 70))
+        #expect(found(plays(), 70.5))
     }
 
     @Test func whatIsShuffledIsNoStation() {
         var watch = StationWatch()
         func found(_ now: NowPlaying, _ at: Double) -> Bool { watch.take(now, at: at); return watch.plays(now) }
-        watch.chose(station, nil)
+        watch.goesToMusic(station)
         #expect(!found(plays(shuffle: true), 1))
         // Music says how its shuffle stands a moment late. The station is not forgotten for it.
         #expect(found(plays(), 2))
@@ -122,14 +124,14 @@ import Testing
     @Test func aStationEndsWithMusicAndNotBetweenTwoTracks() {
         var watch = StationWatch()
         func found(_ now: NowPlaying, _ at: Double) -> Bool { watch.take(now, at: at); return watch.plays(now) }
-        watch.chose(station, nil)
+        watch.goesToMusic(station)
         #expect(!found(nothing, 0), "With no track there is nothing to say it of.")
         #expect(!found(nothing, 9.9))
         #expect(found(plays(), 10.5), "It was between two tracks.")
         #expect(!found(nothing, 20))
         #expect(!found(nothing, 30))
         #expect(!found(plays(), 31), "Music had stopped, and somebody began something at the Mac.")
-        watch.chose(station, nil)
+        watch.goesToMusic(station)
         watch.forget()
         #expect(!found(plays(), 40))
     }

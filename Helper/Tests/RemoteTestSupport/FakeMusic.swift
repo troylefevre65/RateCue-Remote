@@ -307,10 +307,14 @@ public final class FakeMusic: MusicControlling, LinedUpPlaying, Pacing {
 
     // MARK: MusicControlling
 
+    /// What happens each time this Music is asked what plays, before it answers.
+    public var whenItIsAsked: (() -> Void)?
+
     public func nowPlaying() throws -> NowPlaying {
         asked.lock()
         questions += 1
         asked.unlock()
+        whenItIsAsked?()
         try note("now")
         if holdsEachReadFor > 0 {
             Thread.sleep(forTimeInterval: holdsEachReadFor)

@@ -1669,6 +1669,7 @@ public final class HelperRuntime: RemoteBackend {
                         endsRepeatOfOne: self.parts.playEndsRepeatOfOne,
                         isCancelled: { self.currentGeneration() != mine },
                         report: { stage in
+                            if stage == .starting { self.station.goesToMusic(reference) }
                             // The last stage is sent below, with what went wrong.
                             switch stage {
                             case .playing, .failed: break
@@ -1676,7 +1677,6 @@ public final class HelperRuntime: RemoteBackend {
                             }
                         }
                     )
-                    self.station.chose(reference, result.outcome.failure)
                     switch result.outcome.straight {
                     case .stayed?: self.log("Music did not go straight to the track chosen, and stayed where it was. The track was started without that.")
                     case .elsewhere?: self.log("Music was sent straight to the track chosen and went to another. The track was started without that.")
