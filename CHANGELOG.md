@@ -119,7 +119,7 @@ Mends alone, for the first beta.
 
 ### 0.3.0, Dec 24, 2026
 
-The first public release, signed and notarized. The helper watches Music and what RateCue says of the format, searches Apple Music and the library, plays what is chosen, shuffles a playlist, puts a track next, and gives Apple Music's Home once it is turned on at the Mac. Paired remotes reach it over the home network, encrypted. Its builds are numbered from here on.
+The first public release, signed and notarized. The helper watches Music and what RateCue says of the format, searches Apple Music and the library, plays what is chosen, shuffles a playlist and puts a track next. It can ask Apple for Apple Music's Home as well, and Apple has given this helper none to this day. Paired remotes reach it over the home network, encrypted. Its builds are numbered from here on.
 
 ## The app for Android
 
