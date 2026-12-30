@@ -139,15 +139,16 @@ function Get-Part([string[]]$lines, [string]$pattern, [int]$most, [switch]$last)
     if ($at) { $lines | Select-Object -Skip ($at[$(if ($last) { -1 } else { 0 })] - 1) -First $most }
 }
 
-# Keeps what there is to go by of a fault or a hang, or where the app does not come to the front: what Android wrote down, which window
-# has the keys, what is in front, and what is on the screen. A hang has nothing in the log of faults. Of the hangs that Android keeps it
-# takes the last, from its head on, which says why it is one and what the app was at. The log is taken without monkey's own lines: after a
-# hang these say what memory each program has, and there are hundreds. The app is ended then, so that the next run does not begin with one
-# that hangs.
+# Keeps what there is to go by of a fault or a hang, another app's among them, or where the app does not come to the front: what Android
+# wrote down, which window has the keys, what is in front, and what is on the screen. A hang has nothing in the log of faults. Of the hangs
+# that Android keeps it takes the last, from its head on, which says when and why it was one and what the app was at. Android keeps those of
+# its own apps by themselves. The log is taken without monkey's own lines: after a hang these say what memory each program has, and there
+# are hundreds. The app is ended then, so that the next run does not begin with one that hangs.
 function Save-Trouble([int]$run) {
     $of = [ordered]@{
         "The log of faults" = { Sh "logcat -b crash -d" }
         "The last hang" = { Get-Part (Sh "dumpsys dropbox --print data_app_anr") "^={20,}" 900 -last }
+        "The last hang of one of Android's own apps" = { Get-Part (Sh "dumpsys dropbox --print system_app_anr") "^={20,}" 900 -last }
         "The windows and the keys" = { Get-Part (Sh "dumpsys input") "^\s*Input Dispatcher State" 300 }
         "What is in front" = { Sh "(dumpsys window windows; dumpsys window displays) | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep -E 'ResumedActivity|mFocusedActivity|Hist #'; dumpsys power | grep mWakefulness=" }
         "What Android did with the screens" = { Sh "logcat -b events -d -v time | grep -E '/(am|wm|input)_' | tail -n 200" }
@@ -229,8 +230,9 @@ try {
             Save-Trouble $run
             Write-Host "      run ${run}: the app ended by a fault $ends times and hung $hangs times. What Android has of it is in trouble-$run.txt, and the screen in trouble-$run.png"
         } elseif ($count -lt $Events) {
-            # Android's tool ends with the first app that falls over, whichever it is. A media key can open the music player of the emulator's own.
-            $other = if (($lines -join "`n") -match "(?m)^// CRASH: (\S+)") { ", but by one of $($Matches[1]). `"pm disable $($Matches[1])`", as root, keeps that out" } else { "" }
+            # Android's tool ends with the first app that falls over or hangs, whichever it is. A media key can open the music player of the
+            # emulator's own, and a finger at the bottom edge can bring another app to the front that was open before.
+            $other = if (($lines -join "`n") -match "(?m)^// (CRASH|NOT RESPONDING): (\S+)") { ", but by $(if ($Matches[1] -eq "CRASH") { "one" } else { "a hang" }) of $($Matches[2]). `"pm disable-user --user 0 $($Matches[2])`" keeps that out" } else { "" }
             throw "Run $run ended after $count of $Events events, and not by a fault of the app$other. What was sent is in touches-$run.txt."
         }
         if ($downs -eq 0) { throw "Android gives no touch for run $run, so there is no telling whether the app was touched at all. What there is of the run is in $(if ($ownScreen) { "screen-$run.txt and " })touches-$run.txt." }
@@ -240,7 +242,7 @@ try {
 } catch {
     $stopped = $_.Exception.Message
     Add-Result "run" "STOP" $stopped
-    if ($stopped -match "come to the front|did not connect") {
+    if ($stopped -match "come to the front|did not connect|not by a fault of the app") {
         Save-Trouble $run
         Write-Host "      what Android has of it is in trouble-$run.txt, and the screen in trouble-$run.png"
     }
