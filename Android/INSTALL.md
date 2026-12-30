@@ -2,7 +2,7 @@
 
 The app is not in Google's Play Store. It comes as one file from this project's releases, and you put it on the device by hand, which takes a few minutes. Android asks for leave once, because the file does not come from a store.
 
-This page is for whoever has not installed an app from a file before. **The steps were followed on emulated devices,** with Android 6, 15 and 17. My own phone and tablet got the app over a USB cable instead, so on yours Android may word a step a little differently. [What was seen](#what-was-seen) says more.
+This page is for whoever has not installed an app from a file before. **The steps were followed on my own tablet,** with Android 16, and on emulated devices with Android 6, 15 and 17. My phone got the app over a USB cable instead. On yours Android may word a step a little differently. [What was seen](#what-was-seen) says more.
 
 The app is a remote and does nothing alone. It controls Apple Music on a Mac that runs the helper, and shows the format that RateCue reads there. [Getting it](../README.md#getting-it) has where both are to be had, and [the helper's own page](../INSTALL.md) how the helper is installed.
 
@@ -23,7 +23,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
    <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
 
-2. The newest is the first. Its name is "App" with a version and a build number, as in "App 0.4.2 (build 19)". At the end of its text tap **Assets**, which opens the list of its files.
+2. The newest is the first. Its name is "App" with a version and a build number, as in "App 0.4.3 (build 20)". At the end of its text tap **Assets**, which opens the list of its files.
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 
@@ -35,13 +35,15 @@ That address leaves out the releases whose names begin "Helper", which are for t
 
 1. Open the downloaded file: tap **Open** where the browser says the download is done. That goes away after a few seconds. The file is then in the browser's menu, under **Downloads**, and in the phone's Files app.
 2. Android now asks for leave, once. Which words it uses depends on its age.
-   - **Android 8 and later.** It says that for your security the phone is not allowed to install unknown apps from this source. Tap **Settings** and turn on **Allow from this source**. Android 15 then asks by itself what the next step has. Where nothing comes, go back, and if there is still no question, open the downloaded file again. The source is the browser or the Files app, whichever opened the file, and no other app is given anything.
+   - **Android 8 and later.** It says that for your security the phone is not allowed to install unknown apps from this source. Tap **Settings** and turn on **Allow from this source**. Android 15 and 16 then ask by themselves what the next step has. Where nothing comes, go back, and if there is still no question, open the downloaded file again. The source is the browser or the Files app, whichever opened the file, and no other app is given anything.
    - **Android 6 and 7.** It says **Install blocked**. Tap **Settings**, and under Security turn on **Unknown sources**, and answer **OK** to the warning. Go back and open the downloaded file again.
 3. Android asks whether to install the app. Tap **Install**.
-4. On a phone with Google's Play Store, **Google Play Protect** may now say "App scan recommended", since it has not seen this app before. **Scan app** sends the file to Google and says there what came of it. To go on without that, tap **More details**, and then **Install without scanning** at the end of what opens.
+4. On a phone with Google's Play Store, **Google Play Protect** may now say "App scan recommended", since it has not seen this app before. **Scan app** sends the file to Google and says there what came of it. On my tablet that took less than half a minute, and "This app looks safe" had **Install** to go on with. To do without the scan, tap **More details**, and then **Install without scanning** at the end of what opens.
 5. When it says **App installed**, tap **Open**.
 
 **Later the app is in the list of all apps,** as RateCue Remote. A swipe up on the home screen opens that list, and on an older phone the button with the dots at the bottom does. Not every home screen puts a new app's icon among its own. To have it there, hold the icon in the list and drag it out. In the row at the bottom some devices show an app of their own choosing, which changes by itself, so an icon that was there may be gone the next time.
+
+**"Google Play Store has stopped"** came on my old phone, which has Android 7.0, whenever a newer version of the app was put on it. It is Google's program that stops there, and not this app. Tap **Close app**. The app is installed all the same.
 
 A newer phone or tablet of Samsung's refuses such a file until its **Auto Blocker** is off. [If Android refuses](#if-android-refuses) has where that is.
 
@@ -176,8 +178,9 @@ The app works with helper 0.3.4 and later. These need newer ones:
 ## What was seen
 
 - **The whole way, from the browser to Now Playing,** on Dec 26, 2026, with App 0.2.3 on an emulated tablet with Android 15, Chrome and Google's Play Store, and an update from a downloaded file there after it.
+- **The same way on my own tablet,** with Android 16, on Dec 29, 2026: App 0.4.3 over the version before it, through the tablet's own browser, up to the app that was connected again by the pairing it had.
 - **From the downloaded file on,** on emulated phones with Android 6 and Android 17. On the one with Android 6 its own browser refused the file, and Firefox brought it.
-- **Each release since,** installed over the one before on emulated devices, and over a USB cable on my phone with Android 7.0 and my tablet with Android 16. The pairing was kept each time.
-- **Not seen yet:** the steps of this page on a phone or tablet that is not emulated. What Play Protect says after **Scan app**. The leave as Android 8 to 14 ask for it, Chrome on a phone with Android 7.0, and Samsung's Auto Blocker.
+- **Each release since,** installed over the one before on emulated devices, and over a USB cable on my phone with Android 7.0 and, up to App 0.4.2, on my tablet. The pairing was kept each time.
+- **Not seen yet:** the steps of this page on a phone that is not emulated, or on any such device that has never had the app. The leave as Android 8 to 14 ask for it, Chrome on a phone with Android 7.0, and Samsung's Auto Blocker.
 
 [The record of every installation](TRIALS.md#every-installation) has the times and the files.

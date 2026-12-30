@@ -87,7 +87,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | | | |
-| The app for Android | `e20af32` | [App 0.4.2 (build 19)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.2-e20af32) | `f52454a49fa63d3bff7b862fb54f947f35f90d392887f97236a4523b363d6d25` |
+| The app for Android | `a0c662a` | [App 0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) | `3b0ceaae69cd9fa4258da659c1854ee48c06fd956cd5695f515295ebf98bcd07` |
 | The app for iPhone, iPad and Apple TV | | | |
 | RateCue | | | |
 
