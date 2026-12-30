@@ -240,7 +240,7 @@ Play Next goes by [Music's window](#musics-window-for-play-next). So far I have 
 **After every restart somebody has to log in.** The helper, RateCue and Music run in your account, so no remote reaches the Mac before that. There are three ways:
 
 - **By hand,** with a display and a keyboard for that moment. Whether Screen Sharing shows another Mac the login window I have not tried.
-- **With FileVault on, from another device to begin with.** The disk stays locked until somebody gives the password. Since macOS 26 that can be done with `ssh`, where **Remote Login** is on: `man apple_ssh_and_filevault` has how. It unlocks the disk and does not open the desktop, so a login on the Mac's screen still has to follow. I have not tried it.
+- **With FileVault on, from another device to begin with.** The disk stays locked until somebody gives the password. Since macOS 26 that can be done with `ssh`, where **Remote Login** is on: `man apple_ssh_and_filevault` has how. By that page it unlocks the disk. It says nothing of opening the desktop, which the helper needs, so count on a login on the Mac's screen after it. I have not tried it.
 - **By itself, with FileVault off.** macOS can [log in to an account automatically](https://support.apple.com/en-us/102316): System Settings, **Users & Groups**, **Automatically log in as**. An account that does so is open to whoever stands at the Mac.
 
 **Do not turn FileVault off for this.** It guards what is on the disk when the Mac is lost or stolen, and a restart is rare.
