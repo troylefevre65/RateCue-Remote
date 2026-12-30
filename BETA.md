@@ -60,7 +60,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 ## From the lock to the beta
 
-**The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps are 0.4.0 in the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up. StreamWatch is a companion for the developer and no part of the set. It is locked with its 0.6.0.
+**The beta is one set of releases that were tried together:** the helper, the app for Android, the app for iPhone, iPad and Apple TV, and the RateCue they were tried with. The helper and both apps got the number 0.4.0 for the first set made after the lock, so that anybody sees what belongs together. A mend counts the last figure up, each piece for itself, and [the table](#the-set) has the numbers as they are now. StreamWatch is a companion for the developer and no part of the set. It is locked with its 0.6.0.
 
 **A set becomes the beta when all four are so:**
 
@@ -89,10 +89,12 @@ Each session fills in its own line when the piece is made: the version and the b
 
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
-| The helper | `9b1d901` | [Helper 0.4.0 (build 1349)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.0-9b1d901) | `5136cff57e13afa6c5ea2de9fa1a395bee11cac781f3dbfd48a92b73a647dd80` |
+| The helper | `53d4571` | [Helper 0.4.1 (build 1388)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571) | `656e79f0a94114fe9ac6379d039069c2586d3c3c2c0a6a585cf25bdb93f78d68` |
 | The app for Android | `53d4571` | [App 0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) | `cdcaafb9f45cc6075d2f9769b244fd420dd51b2335c696c6378d825883c9a26d` |
-| The app for iPhone, iPad and Apple TV | `9b1d901` | 0.4.0 (build 1349) | At TestFlight since Dec 29, 2026, for the owner's own devices. No file of it is released |
+| The app for iPhone, iPad and Apple TV | `53d4571` | 0.4.1 (build 1388) | At TestFlight since Dec 29, 2026, for the owner's own devices. No file of it is released |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
+
+**The first set was complete at 7:30 PM on Dec 29, 2026:** helper 0.4.0, App 0.4.3, the Apple app's 0.4.0 and RateCue 0.11.6. That evening the owner saw lines of the lyrics light up late, on the iPad and the Apple TV more than on the Android tablet. A line that is bright as it is heard belongs to what has to be seen once, so the helper and both apps were mended before the week of listening: pull requests [240](https://github.com/troylefevre65/RateCue-Remote/pull/240), [241](https://github.com/troylefevre65/RateCue-Remote/pull/241) and [242](https://github.com/troylefevre65/RateCue-Remote/pull/242). Helper 0.4.1, App 0.4.4 and the Apple app's 0.4.1 were made from one commit, `53d4571`, shortly before midnight. RateCue stayed as it was.
 
 ## Who has agreed
 
