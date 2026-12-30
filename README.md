@@ -80,7 +80,7 @@ RateCue-Remote/
                        RemoteKit, a package with all of it that is not a screen; and Screenshots/
   Packaging/           the helper's launch agent and its scripts: draw its icon, build, install and
                        uninstall, notarize and publish a release, and install a published one
-  Scripts/check.sh     the one check a contributor and CI both run
+  Scripts/check.sh     the helper's one check, which runs on a Mac
 ```
 
 Today there are the five documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.

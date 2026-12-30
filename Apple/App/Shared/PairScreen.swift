@@ -189,6 +189,7 @@ struct PairScreen: View {
         message {
             Text(Self.ask).font(.title2.bold()).foregroundColor(Look.text).accessibilityAddTraits(.isHeader)
             Text("A pairing link was opened. It names the helper at \(link.host), port \(String(link.port)). \(PairingFlow.confirmLink)").foregroundColor(Look.dim).multilineTextAlignment(.center)
+            if let replaced = flow.replaced(by: link) { Text(replaced).foregroundColor(Look.dim).multilineTextAlignment(.center) }
             Button("Pair") { flow.pairWithLink() }.buttonStyle(RemoteButton(main: true))
             Button("Cancel") { flow.cancel() }.buttonStyle(RemoteButton())
         }
