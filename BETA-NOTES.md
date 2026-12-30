@@ -74,7 +74,7 @@ Two more things are set up once for each Mac, and both can wait:
 - **Show Apple Music's Home,** the page of what Apple picked for you. Where it would be, the app says that Home is off at the Mac, or that Apple does not know this helper yet. Nothing is wrong at your Mac, and a search needs none of it.
 - **Change Up Next.** You can look at the list, and put a song next.
 - **Play an album of your own library through.** Its tracks play one at a time. An album of Apple Music plays through, and so does a playlist.
-- **Show lyrics on a phone.** They are on a tablet. Not every song has any, and some have the words without their times. No line is marked then as it is sung.
+- **Show lyrics on a phone.** They are on a tablet, and on a phone that folds once it is opened out. Not every song has any, and some have the words without their times. No line is marked then as it is sung.
 - **Choose an AirPlay speaker,** or say in a search which format a song has.
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
@@ -83,7 +83,10 @@ Two things may look like faults and are none. Play Next brings Music to the fron
 
 **An album may not start.** Music does not always take the album that it is handed. The helper hands it over once more then, and in my trials that was enough each time. Should it fail twice, Music plays the album whose page it still had open. The app says so at once, and names the track that plays and its album. Tap your choice again then.
 
-**One is a fault, and stays in this beta.** Where the Mac's clock was fast and is set back, the position and the lyrics in the app run ahead of the music by as much. Go to another app and come back, and they are right again. In a night on my Mac the clock was never out by more than a few thousandths of a second, so you may never see it.
+**Two are faults, and stay in this beta:**
+
+- **A station that is tapped twice.** Music can take a while to begin one, nine seconds after a restart of my Mac. A second tap just as it begins leaves the app at what it showed before for 15 seconds, with no title and no format of what plays. The music plays on. So tap a station once, and give it time.
+- **A Mac's clock that was fast and is set back.** The position and the lyrics in the app then run ahead of the music by as much. Go to another app and come back, and they are right again. In a night on my Mac the clock was never out by more than a few thousandths of a second, so you may never see it.
 
 **RateCue can miss a change of format.** I know eight cases, all from trials with a made-up DAC and a made-up Music. None was seen with the real Music.
 
