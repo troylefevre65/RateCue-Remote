@@ -3325,7 +3325,7 @@ class LinkTests {
 
         // Each refusal comes as the note, in the refusal's words.
         helper.home = StandInHelper.Home.Off
-        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", alone().note)
+        assertEquals("Apple Music's Home is off at the Mac. A search needs none of it.", alone().note)
         helper.home = StandInHelper.Home.NotAllowed
         assertEquals("macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.", alone().note)
         helper.home = StandInHelper.Home.NoAnswer
@@ -3370,14 +3370,14 @@ class LinkTests {
         // The app then says how to search, and that Home is not there.
         assertEquals("Search for songs, albums or artists. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
 
-        // Home is off until it is turned on at the Mac. The helper says where that is done, and the app says it after the words for searching.
+        // Home is off until it is turned on at the Mac. The helper says so, and the app says it after the words for searching.
         helper.home = StandInHelper.Home.Off
         val off = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
         assertEquals(Errors.HOME_NOT_ALLOWED, off.code)
         assertFalse(off.unknownRequest)
-        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", off.message)
+        assertEquals("Apple Music's Home is off at the Mac. A search needs none of it.", off.message)
         assertEquals(
-            "Search for songs, albums or artists. Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
+            "Search for songs, albums or artists. Apple Music's Home is off at the Mac. A search needs none of it.",
             Says.noHome(off.message),
         )
 
