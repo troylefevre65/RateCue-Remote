@@ -12,14 +12,15 @@ import Testing
     @Test func aPlaceThatTwoLooksHaveOffByAsMuchIsTold() {
         #expect(told(1.2, 1.2) == [false, true])
         #expect(told(-0.9, -0.8) == [false, true])
-        #expect(told(0.31, 0.31) == [false, true])
-        #expect(told(0.3, 0.3, 0.3) == [false, false, false], "So little is nobody's concern.")
+        #expect(told(0.11, 0.11) == [false, true])
+        #expect(told(-0.19, -0.19) == [false, true], "Music said 0 right after a skip.")
+        #expect(told(0.1, 0.1, 0.1) == [false, false, false], "So little is nobody's concern.")
     }
 
     @Test func aLookThatMusicKeptWaitingIsNotBelieved() {
         #expect(told(0, -0.6, 0, 0.1, -0.7, 0) == Array(repeating: false, count: 6))
         #expect(told(-0.5, -1.1) == [false, false], "Two that say different things.")
-        #expect(told(0.2, 0.45) == [false, false], "The first of them had it where the remotes do.")
+        #expect(told(0.05, 0.2) == [false, false], "The first of them had it where the remotes do.")
     }
 
     @Test func aPlaceFarOffIsToldAtOnce() {

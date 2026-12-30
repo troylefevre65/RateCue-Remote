@@ -56,6 +56,12 @@ public final class MusicApp: MusicControlling {
     // MARK: MusicControlling
 
     public func nowPlaying() throws -> NowPlaying {
+        let first = try look()
+        // Music went on to another track in the middle of it. What it says next is of one track.
+        return first.isOfTwoTracks ? try look().now : first.now
+    }
+
+    private func look() throws -> (now: NowPlaying, isOfTwoTracks: Bool) {
         // One round trip for everything, so that Music is asked as little as possible.
         let reply = try call("nowplaying")
         guard reply.numberOfItems >= 2, let stateText = reply.atIndex(1)?.stringValue else { throw MusicError.unreadableReply }
@@ -66,18 +72,19 @@ public final class MusicApp: MusicControlling {
         let hasTrack = reply.numberOfItems >= 11
         let repeats = reply.atIndex(hasTrack ? 12 : 4)?.stringValue.flatMap(SongRepeat.init(rawValue:))
         guard hasTrack, let title = reply.atIndex(5)?.stringValue else {
-            return NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats)
+            return (NowPlaying(state: state, volume: volume, shuffle: shuffle, repeats: repeats), false)
         }
-        let kind = reply.atIndex(11)?.stringValue
+        let kind = reply.atIndex(11)?.stringValue, current = reply.atIndex(14).flatMap(Self.number).map { Int($0) }
         let track = TrackInfo(
             title: title, artist: reply.atIndex(6)?.stringValue ?? "", album: reply.atIndex(7)?.stringValue ?? "",
             duration: reply.atIndex(8).flatMap(Self.number), databaseID: Int(reply.atIndex(9)?.int32Value ?? 0),
             persistentID: reply.atIndex(10)?.stringValue ?? "", fromCatalog: kind == "URL track",
             fromTheCloud: kind.map { $0 == "shared track" }, favorite: reply.atIndex(13).flatMap(Self.flag)
         )
-        return NowPlaying(
+        let now = NowPlaying(
             state: state, position: reply.atIndex(4).flatMap(Self.number), track: track, volume: volume, shuffle: shuffle, repeats: repeats
         )
+        return (now, current.map { $0 != track.databaseID } ?? false)
     }
 
     public func openLocation(_ link: MusicLink) throws { try call("openlink", [.init(string: link.text)]) }
@@ -452,7 +459,16 @@ public final class MusicApp: MusicControlling {
                         on error number theNumber
                             if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         end try
-                        return {theState, theVolume, theShuffle, player position, name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text), theRepeat, theFavorite}
+                        set theTrack to {name of t, artist of t, album of t, duration of t, database ID of t, persistent ID of t, (class of t as text)}
+                        -- Music can go on to another track while it is asked all this. Then the names are of one and the position is of the other.
+                        set theCurrent to missing value
+                        try
+                            set theCurrent to database ID of current track
+                        on error number theNumber
+                            if theNumber is -1712 or theNumber is -1743 then error number theNumber
+                        end try
+                        -- The position is asked last. It is stamped as the answer comes, and whatever is asked after it makes it older.
+                        return {theState, theVolume, theShuffle, player position} & theTrack & {theRepeat, theFavorite, theCurrent}
                     on error number theNumber
                         if theNumber is -1712 or theNumber is -1743 then error number theNumber
                         return {theState, theVolume, theShuffle, theRepeat}
