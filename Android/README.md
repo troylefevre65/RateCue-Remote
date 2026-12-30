@@ -569,6 +569,8 @@ pwsh checks/random-check.ps1 -Commands FILE -Said SAID -Seed 301 -Runs 1        
 - **It is for an emulator alone,** and takes no other device. A random touch can forget the pairing, and can type an address or a pairing's digits. So the emulator's network is turned off first, and nothing is touched while a packet still gets out. The app reaches the stand-in through adb, and nobody else.
 - **The same number gives the same touches and the same stumbling.** When the two meet goes by the clock, and is not the same twice. A fault is looked for again with its number, and may take a few runs to come back.
 - **It says nothing of what the screens showed.** A wrong word or a missing picture is no fault to Android. That is for the other two scripts and the tests.
+- **A run without a touch does not pass.** The number of touches is from what `monkey` writes. Since Android 16 that tool touches through a touchscreen of its own and writes none of them down, so the script reads there what that screen gave out, with Android's `getevent`.
+- **Another app that falls over or hangs ends a run as well,** and the script names it. The music player that comes with Android 7.0's emulator falls over by itself, once a media key opens it, and Android 16's own clock [has hung](TRIALS.md#dec-29-2026) where it had been open before the run. `pm disable-user --user 0 com.android.music` keeps such an app out, and `pm enable com.android.music` brings it back.
 
 ## What was seen working, and what was not
 
