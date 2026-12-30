@@ -10,7 +10,7 @@ I made it for my own hi-fi, and it has run on my two Macs and nowhere else. On y
 
 ## What you need
 
-- **A Mac that plays your music,** with Apple silicon and macOS 15 or later. It has been tried with macOS 27.3 and 27.3.1 alone. The account that runs Music has to stay logged in.
+- **A Mac that plays your music,** with Apple silicon and macOS 15 or later. It has been tried with macOS 27.3 and 27.3.1 alone. The account that runs Music has to stay logged in. Once it is set up, [the Mac needs no display](INSTALL.md#a-mac-without-a-display).
 - **An Apple Music subscription,** to play what a search finds.
 - **An Android phone or tablet** with Android 6.0 or later, on the same home network as the Mac. An old one will do.
 
@@ -55,7 +55,7 @@ Two more things are set up once for each Mac, and both can wait:
 - **Lossless has to be on in Music.** It is in Music's settings under **Playback**: turn on **Lossless audio**, and set **Streaming** to **Lossless** or **High Resolution Lossless**. At **High Quality** it stays lossy. For songs that you have downloaded in Music, **Download** is the one that counts. [Apple's manual](https://support.apple.com/guide/music/playback-settings-musdf855a1b/mac) names them all. Until both are right every track of Apple Music plays in a lossy stream, and `lossy` is what the app and RateCue show.
 - **RateCue leaves your DAC as it is until you say otherwise.** At first it only shows the format. To have the DAC follow each track, choose it in RateCue's menu under **Select Output Device** and turn on **MIDI Setup Switcher (Beta)**. That works with a DAC on USB or Thunderbolt, while Music alone plays to it. Each change is a moment of silence. It has been tried with one DAC so far, on one Mac. On some Macs Music keeps the next track ready in [a second player](https://github.com/troylefevre65/RateCue/blob/main/MUSIC-BEHAVIOR.md#5-two-players), as it did on my MacBook Air, and no DAC has been tried there. If you use LosslessSwitcher, quit it first, or each undoes what the other sets.
 - **Is your account on the Mac not an administrator's?** Then RateCue cannot confirm a format, and every one stays an estimate, with `≈` before it. Its menu offers [a small log helper](https://github.com/troylefevre65/RateCue/blob/main/INSTALL.md#the-log-helper-for-an-account-that-is-not-an-administrator), which puts that right. For everybody, the tracks that Music had queued before RateCue was opened are estimates.
-- **RateCue does not open by itself after a restart** unless **Launch at Login** is on in its menu. The helper does, as soon as you are logged in.
+- **RateCue does not open by itself after a restart** unless **Launch at Login** is on in its menu. The helper does, as soon as you are logged in. Before that no remote reaches the Mac: [what a restart takes](INSTALL.md#a-mac-without-a-display) is worth knowing before the first one.
 - **A Mac that sleeps may not answer.** Music keeps the Mac awake while it plays. After that it goes to sleep as its settings say, and nobody has tried whether the app can wake it. To keep it awake, turn on **Prevent automatic sleeping when the display is off** in System Settings under **Energy**. On a MacBook the same is under **Battery**, **Options**, for when it has its power adapter.
 
 **And on the phone or tablet:** a VPN can keep the app from the Mac. [The app's page](Android/INSTALL.md#if-the-helper-cannot-be-reached) says what to do about it.
