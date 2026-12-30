@@ -71,7 +71,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
-**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait. A case that is known from a test environment alone, and may never come about outside one, is not meant either. The owner decided on Dec 29, 2026 that such a case is mended where a reasonable effort does it and recorded as a test failure where not, and that the project does not wait for it. RateCue's seven known failures are such cases.
+**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait. A case that is known from a test environment alone, and may never come about outside one, is not meant either. The owner decided on Dec 29, 2026 that such a case is mended where a reasonable effort does it and recorded as a test failure where not, and that the project does not wait for it. RateCue's eight known failures are such cases.
 
 - It stops the music, keeps it from starting, or makes it louder without asking.
 - It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked. An album whose link fails twice, where the remote says at once that another album plays and names it, is not meant: the owner accepted that on Dec 29, 2026, as [the specification](SPECIFICATION.md#4-playing-a-search-result) has it. Every other choice that fails stays a blocker.
