@@ -27,8 +27,8 @@ Listening from the chair takes three tools today, and none of them does the whol
 
 | Today | Used for | What it cannot do |
 | --- | --- | --- |
-| Remote Buddy with a Siri Remote, on the big screen | Getting Apple Music playing | Typing a search |
-| Apple's iTunes Remote app on an iPhone | Play, pause, skip, step back | Search Apple Music. Show the sample rate or bit depth. |
+| Remote Buddy with a Siri Remote, on the big screen | Getting Apple Music playing | Take a search quickly: it is typed on [a keyboard on the screen](https://www.iospirit.com/products/remotebuddy/siri-remote/) with the remote's touch pad. |
+| Apple's iTunes Remote app on an iPhone | Play, pause, skip, step back | Search all of Apple Music: it [searches your library](https://apps.apple.com/us/app/itunes-remote/id284417350) alone. Show the sample rate or bit depth. |
 | Remote Desktop into the Mac | Searching for a song with a keyboard and mouse | Be used comfortably from the chair |
 
 RateCue Remote is one remote for all three: iTunes Remote's controls, a search of Apple Music, and RateCue's format.
