@@ -55,6 +55,25 @@ import Testing
         try greet()
     }
 
+    /// The app draws its first page as it hears that it is connected. The state that came with that is no older for it.
+    @Test func theHelpersClockIsReadByWhenItsAnswerCameAndNotByWhenTheAppGotToIt() throws {
+        final class Drawing: SessionListener {
+            let clock: HandClock
+            init(_ clock: HandClock) { self.clock = clock }
+            func linkChanged(_ link: Link) { if link.isConnected { clock.pass(80) } }
+            func stateChanged(_: RemoteState?) {}
+            func played(_: PlayEvent) {}
+        }
+        let app = Drawing(clock)
+        let session = Session(line: line, clock: clock, app: "0.1.0 (1)", listener: app)
+        session.start(token: "token")
+        line.hear(.opened)
+        try greet()
+        let at = try #require(session.state?.atMillis)
+        #expect(session.clock.millis(at: clock.now) == at + 80)
+        withExtendedLifetime(app) {}
+    }
+
     @Test func itSaysHelloWithTheTokenAndIsConnectedWhenTheHelperAnswers() throws {
         session.start(token: "the token")
         #expect(session.link == .looking(failures: 0, why: nil))
