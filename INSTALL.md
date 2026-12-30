@@ -18,13 +18,13 @@ This takes helper 0.4.1, the one that the first beta is made of, checks that App
 
 The steps further down are for whoever builds the helper. Step 3 also says what the short way does.
 
-**What has been tried.** On Dec 22, 2026 this page was followed on the project's own Hi-Fi Mac, with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. [The plan](PLAN.md#m3-the-network) has the record. That Mac has had released helpers since Dec 23, and has been updated many times. Not tried: any Mac but the project's own two, removing the helper, and a login after the install. Say what happens where they differ.
+**What has been tried.** On Dec 22, 2026 this page was followed on the project's own Hi-Fi Mac, with macOS 27.3 and the firewall on: the helper was installed with its launch agent, macOS asked its three questions, and a phone paired. [The plan](PLAN.md#m3-the-network) has the record. That Mac has had released helpers since Dec 23, and has been updated many times. Since then the helper has come back by itself [after a restart](#a-mac-without-a-display) as well. Not tried: any Mac but the project's own two, and removing the helper. Say what happens where they differ.
 
 ## What you need
 
 - **A Mac with Apple silicon,** for a released helper, which is built for no other. A Mac with an Intel processor would have to [build its own](#2-build-the-app), and nobody has tried that.
 - **macOS 15 or later, with Music.** The helper has run with macOS 27.3 and 27.3.1. Nothing older has been tried.
-- **The account that runs Music.** The helper is installed for that account alone, runs only while it is logged in, and never runs as root.
+- **The account that runs Music.** The helper is installed for that account alone, runs only while it is logged in, and never runs as root. So after a restart somebody has to log in, which [a Mac without a display](#a-mac-without-a-display) has to be ready for.
 - **RateCue, for the format.** Without it the remote still controls Music and shows no format. With it, open Music, then RateCue, and turn on **Monitor Apple Music** in RateCue's menu: it is off when RateCue is new. macOS asks whether RateCue may control Music, and RateCue reads no format until that is allowed. A remote shows what RateCue's menu bar shows, so look there first. [RateCue's own page](https://github.com/troylefevre65/RateCue#get-the-preview) has its steps.
 - **Only to build the helper:** Swift, from Xcode or Apple's Command Line Tools, and `git`.
 
@@ -221,6 +221,33 @@ helper forget <id>
 A removed remote's key stops working at once.
 
 **From RateCue's menu.** A RateCue that has a **RateCue Remote** row in its menu does all of this section without Terminal. The row shows whether the helper runs, the paired remotes and which are connected. **Pair a Remote…** opens the pairing in a window, with the QR code and what can be typed instead. **Remove a Remote** removes one, after asking. Up to RateCue 0.11.2 the two are called **Pair a Handset…** and **Remove Handset**. The helper can be stopped, started and restarted from the same place. The row is there when the helper's app is installed. It needs a helper built from this version or a later one: of an older helper RateCue shows only whether it runs, and can start and stop it.
+
+## A Mac without a display
+
+**Once it is set up, the Mac needs no display.** My Hi-Fi Mac has none connected. On Dec 30, 2026 it was restarted like that, with helper 0.4.1, RateCue 0.11.6 and macOS 27.3.1, and this was seen:
+
+| After the start | What was seen |
+| --- | --- |
+| 72 seconds | The account was logged in, and the helper was ready |
+| 74 seconds | The four remotes that had been connected were connected again, by themselves |
+| 1 minute 46 seconds | Music, opened at the login, gave its first answer. Until then the remotes said that it was starting |
+| 2 to 3 minutes | A remote began a station, and put a song next, which played when its turn came |
+
+Play Next goes by [Music's window](#musics-window-for-play-next). So far I have seen it work only while the Mac's screen was open on another device, and not with nobody looking at it.
+
+**Setting it up takes the Mac's screen,** since macOS and Music ask their questions there. Connect a display for that time, or open the screen on another Mac with [Screen Sharing](https://support.apple.com/guide/mac-help/mh11848/mac).
+
+**After every restart somebody has to log in.** The helper, RateCue and Music run in your account, so no remote reaches the Mac before that. There are three ways:
+
+- **By hand,** with a display and a keyboard for that moment. Whether Screen Sharing shows another Mac the login window I have not tried.
+- **With FileVault on, from another device to begin with.** The disk stays locked until somebody gives the password. Since macOS 26 that can be done with `ssh`, where **Remote Login** is on: `man apple_ssh_and_filevault` has how. By that page it unlocks the disk. It says nothing of opening the desktop, which the helper needs, so count on a login on the Mac's screen after it. I have not tried it.
+- **By itself, with FileVault off.** macOS can [log in to an account automatically](https://support.apple.com/en-us/102316): System Settings, **Users & Groups**, **Automatically log in as**. An account that does so is open to whoever stands at the Mac.
+
+**Do not turn FileVault off for this.** It guards what is on the disk when the Mac is lost or stolen, and a restart is rare.
+
+**After a power cut the Mac may stay off.** To have it start by itself, look in System Settings under [**Energy**](https://support.apple.com/guide/mac-help/mchlp1168/mac). By the kind of Mac there is **Start up automatically after a power failure**, or **Start up when power is connected** with the choice **After power failure**.
+
+**RateCue opens at the login** once **Launch at Login** is on in its menu. Music can be opened from a remote, with **Open Music**.
 
 ## What it opens, and what it keeps
 
