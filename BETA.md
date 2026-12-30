@@ -101,6 +101,8 @@ Each session fills in its own line when the piece is made: the version and the b
 
 **This set is in place on every device since 9:06 AM on Dec 30, 2026.** By the helper's log each of the six paired remotes, two with Android and four of Apple's, has been connected with helper 0.4.1 by then, with the app of the table. The week of listening counts from there.
 
+**The lyrics have been seen as the second condition asks, on Dec 30, 2026:** the owner looked at them with the real Music on the Apple TV, on the iPad and on the Android tablet, [as another session wrote it down](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8231603230) at 12:05 PM. "Looking great" was said of the Apple TV, and "perfectly timed and in sync" of the iPad beside it with the same song. The Android tablet was looked at as well, and no fault was mentioned. Nothing was measured. Of that condition two things are left: the Apple TV's own remote beside the lyrics, and a Mac that sleeps.
+
 ## Who has agreed
 
 | Session | Answer |
