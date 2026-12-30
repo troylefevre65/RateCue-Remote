@@ -123,6 +123,10 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 ## The app for Android
 
+### In `main`, for 0.4.4
+
+- **The lyrics light up in time on a tablet.** A line was wholly bright 0.13 seconds after its time, and after the app was opened up to 0.07 seconds later still for a whole song ([#242]).
+
 ### 0.4.3, Dec 29, 2026
 
 - **The second of two quick taps does nothing** where the first has put something else under the finger. It played, paused or moved the music ([#204], [#206]).
@@ -381,3 +385,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#223]: https://github.com/troylefevre65/RateCue-Remote/pull/223
 [#224]: https://github.com/troylefevre65/RateCue-Remote/pull/224
 [#231]: https://github.com/troylefevre65/RateCue-Remote/pull/231
+[#242]: https://github.com/troylefevre65/RateCue-Remote/pull/242
