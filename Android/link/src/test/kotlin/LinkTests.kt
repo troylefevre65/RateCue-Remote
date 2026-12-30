@@ -3869,6 +3869,30 @@ class LinkTests {
         assertEquals<List<Outcome>>(listOf(Outcome.Lost(connected = false, sent = true)), ended)
     }
 
+    /**
+     * A helper that falls over says no goodbye, and neither does one that macOS ends because what it
+     * is in the middle of takes too long. Another is started then. The remote finds it as it finds
+     * any, and the choice that the old one had begun with is not begun again by anybody.
+     */
+    @Test
+    fun aHelperThatFallsInTheMiddleOfAChoiceIsFoundAgainAndTheChoiceIsNotMadeAgain() {
+        val helper = helper()
+        val remote = connected(helper)
+        val album = remote.search("blue train", kind = SearchKind.Albums).single()
+        helper.pace = 600
+        remote.choose(album.item)
+        remote.await("the helper should have begun with it") { remote.plays.isNotEmpty() }
+        helper.replace(away = 700, falls = true)
+        remote.await("the new helper should have been found") { remote.links.count { it is Link.Connected } == 2 && remote.state != null }
+        assertEquals(Link.Looking(1, HelperLine.CANNOT_BE_REACHED), remote.links.dropWhile { it !is Link.Connected }.first { it is Link.Looking })
+
+        // Time enough for every step that the old one had left to do.
+        Thread.sleep(2_500)
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertFalse(remote.plays.any { it.ends }, "Nobody says how it ended: ${remote.plays}")
+        assertEquals(1, said.count { Regex("Play \\d+: opening\\.") in it }, "It is not begun again: $said")
+    }
+
     @Test
     fun aHelperWhoseAddressChangedIsFoundAtTheNewOne() {
         val identity = StandInHelper.newIdentity()

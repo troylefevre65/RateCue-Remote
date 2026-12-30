@@ -77,7 +77,7 @@ function Set-Alone {
 # What goes wrong, and for most of it what puts it right and within how many seconds at most.
 # "|" stands between the lines of which one is taken, and "#2-9" for a whole number from 2 to 9.
 $stumbles = @(
-    @("cut"), @("cut"), @("anew"), @("anew #0-4"), @("next"), @("play"), @("play|pause|next|back|previous"), @("seek #0-300"),
+    @("cut"), @("cut"), @("anew"), @("anew #0-4"), @("falls"), @("falls #0-4"), @("next"), @("play"), @("play|pause|next|back|previous"), @("seek #0-300"),
     @("music quit", "music open", 9), @("music silent", "music answer", 9), @("music halts", "play", 8), @("music halts twice", "next", 8),
     @("music slips #100-2500"), @("music goeson|music stays"), @("music shut", "music opens", 9), @("music opens #1-6 #0-5"),
     @("volume #0-100", "volume 100", 9), @("level #20-180", "level own", 9), @("level said|level unsaid"),

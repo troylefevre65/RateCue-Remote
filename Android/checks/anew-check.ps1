@@ -5,7 +5,8 @@
 # remotes and has nothing looked up. Three things are looked at.
 #
 # "Left alone": nobody touches the app. It has to be connected again by itself, as the same process,
-# with the page as it was: the same words in the same places.
+# with the page as it was: the same words in the same places. That is tried once as well with a
+# helper that falls over and says no goodbye.
 # "Asked meanwhile": something is opened or searched for while nobody is there to ask. It has to come
 # by itself once the new helper is there.
 # "Tapped meanwhile": Play, the next track, the star, a song and a way to play one are tapped while
@@ -37,7 +38,7 @@ $Target = "emulator"
 $alone = "now-playing", "star", "format", "up-next", "start-page", "songs", "question", "album", "artist", "library", "part", "playlist", "settings", "lyrics"
 $asked = "asked-search", "asked-album", "asked-part", "asked-lyrics"
 $tapped = "adding", "tapped-play", "tapped-next", "tapped-star", "tapped-song", "tapped-choice", "under-way"
-$checks = $alone + $asked + $tapped + "crashes"
+$checks = $alone + "fallen" + $asked + $tapped + "crashes"
 . (Join-Path $PSScriptRoot "device.ps1")
 $state = [ordered]@{ sought = ""; shots = 0; process = $null; stopped = $null; slowest = 0; times = 0 }
 $started = Get-Date
@@ -125,11 +126,12 @@ function Get-Other($was, $is) {
 function Get-Frame { "$(Get-AppProcess) $(Get-Front) $(@(Get-Stack).Count)" }
 
 # Has the helper put there anew under what is open now, with nobody touching anything. What is to be there after it is what is there now, or what was read before.
-function Test-LeftAlone([string]$check, $was = @(Read-All), [string]$told = "") {
+# $goes is how the old one goes, by the stand-in's command: "anew" with a goodbye, and "falls" without one.
+function Test-LeftAlone([string]$check, $was = @(Read-All), [string]$told = "", [string]$goes = "anew") {
     $frame = Get-Frame
     if (-not $was) { Add-Result $check "FAIL" "the page could not be read before"; return }
     $from = @(Get-Said).Count
-    Tell "anew $Away"
+    Tell "$goes $Away"
     $took = Wait-Back $from
     $back = Get-Date
     do { $is = @(Read-All); $other = Get-Other $was $is } while ($other -and ((Get-Date) - $back).TotalSeconds -lt 12)
@@ -174,7 +176,9 @@ function Test-Tapped([string]$check, [string]$what, [scriptblock]$tap) {
     else { Add-Result $check "PASS" "$what was tapped while nobody was there, and the new helper was asked for nothing$told" }
 }
 
-function Test-Asked-For([string]$check, [string]$what, [scriptblock]$ask, [scriptblock]$there, [double]$for = 10) {
+# Nobody is there for longer than for a tap, since the page is read once more meanwhile. An app that is paired over adb holds adb up for two
+# seconds with every try that finds nobody, and the script with it.
+function Test-Asked-For([string]$check, [string]$what, [scriptblock]$ask, [scriptblock]$there, [double]$for = 14) {
     $seen = @{}
     $null = Do-Meanwhile { & $ask; $seen.early = [bool](& $there) } $for
     if ($seen.early) { throw "$what while nobody was there, and it was there all the same" }
@@ -219,30 +223,31 @@ function Open-Question {
 
 function Close-Question { if (Test-Asked) { Sh "input keyevent KEYCODE_BACK" | Out-Null; Set-Mine; Start-Sleep -Milliseconds 700 } }
 
-function Open-UpNext {
-    # The line for it comes once the helper has answered.
+# The line for Up Next. It comes once the helper has answered, which is a moment after the track.
+function Get-UpNext {
     for ($i = 0; $i -lt 10; $i++) {
         $views = Get-Views
-        $line = Find-View $views "up_next_top"
-        if (-not $line) { $line = Find-View $views "up_next_under" }
-        if ($line) { break }
+        foreach ($id in "up_next_top", "up_next_under") { if ($line = Find-View $views $id) { return $line } }
         Start-Sleep -Milliseconds 400
     }
-    Send-Tap $line "any" 1.5
+    throw "the line for Up Next did not come"
 }
 
-# Now Playing as it is at first: with the transport at its foot, and neither the format's words nor Up Next open.
+function Open-UpNext { Send-Tap (Get-UpNext) "any" 1.5 }
+
+# Now Playing as it is at first: with the transport at its foot, and neither the format's words nor Up Next open. Up Next has words in
+# place of a list where nothing comes after the track, as when a song was chosen by itself.
 function Reset-NowPlaying {
     Show-NowPlaying
     $views = Get-Views
-    if (Find-View $views "up_next_list") { Open-UpNext; $views = Get-Views }
+    if ((Find-View $views "up_next_list") -or (Find-View $views "up_next_instead")) { Open-UpNext; $views = Get-Views }
     if (Find-View $views "accessories") { Send-Tap (Find-View $views "artwork") "any" 0.8 }
     if (Find-View $views "format_details") { Send-Tap (Find-View $views "format") "any" 0.8 }
 }
 
 # What brings each page. One that says a word has nothing to look at on this device, and the word says why.
 $pages = [ordered]@{
-    "now-playing" = { Reset-NowPlaying }
+    "now-playing" = { Reset-NowPlaying; $null = Get-UpNext }
     "star" = { Reset-NowPlaying; Send-Tap (Get-TopBox "artwork") "any" 1.2 }
     "format" = { Reset-NowPlaying; Send-Tap (Get-TopBox "format") "any" 1.2 }
     "up-next" = { Reset-NowPlaying; Open-UpNext }
@@ -254,7 +259,6 @@ $pages = [ordered]@{
     "library" = { Open-List 2; Move-List }
     "part" = { Open-List 1; Open-Line }
     "playlist" = { Show-NowPlaying; Open-Place "place_playlists"; Wait-Lines; Open-Line }
-
     "settings" = { Close-Question; Open-Settings; Assert-Safe "SettingsActivity"; Send-SwipeUp; Set-Mine; Start-Sleep -Seconds 1 }
     "lyrics" = {
         Reset-NowPlaying
@@ -304,10 +308,12 @@ try {
         }
     }
 
+    Try-One "fallen" { Reset-NowPlaying; $null = Get-UpNext; Test-LeftAlone "fallen" -told ". The old one had said no goodbye" -goes "falls" }
+
     Try-One "asked-search" {
         Show-NowPlaying; Open-Place "place_apple_music"; Send-Tap (Get-TopBox "kind_songs") "any" 0.6; if ($state.sought) { Clear-Search }
         # The word is typed letter by letter, which takes a slow device some seconds.
-        Test-Asked-For "asked-search" "a song was searched for" { Search-For "blue" } { @(Get-Rows (Get-Xml 1) | Where-Object { -not $_.Opens -and $_.Title -match "blue" }).Count -gt 0 } 18
+        Test-Asked-For "asked-search" "a song was searched for" { Search-For "blue" } { @(Get-Rows (Get-Xml 1) | Where-Object { -not $_.Opens -and $_.Title -match "blue" }).Count -gt 0 } 20
     }
     Try-One "asked-album" {
         Search-Songs "kind_albums" "blue"
@@ -359,14 +365,16 @@ try {
         Send-Tap $song.Box "any" 0.1
         if (-not (Wait-Said $before "^\s*Play \d+:" 5)) { throw "the song that was tapped was not begun" }
         $from = @(Get-Said).Count
-        Tell "anew $Away"
+        # A real helper finishes a choice before it says goodbye, and one that macOS does not wait for says none. So a choice is left half way
+        # only by a helper that falls.
+        Tell "falls $Away"
         $took = Wait-Back $from
         $told = Get-Told (Get-Xml 2)
         Start-Sleep -Seconds 6
         $again = @(Get-Said | Select-Object -Skip $from | Where-Object { $_ -match "^\s*Play \d+:" })
         Tell "pace 900", "pause"
-        if ($again) { Add-Result "under-way" "FAIL" "a song was begun as the helper went, and the new one was asked for it again" }
-        else { Add-Result "under-way" "PASS" "a song was begun as the helper went, and the new one was not asked for it again$told" }
+        if ($again) { Add-Result "under-way" "FAIL" "a song was begun as the helper fell, and the new one was asked for it again" }
+        else { Add-Result "under-way" "PASS" "a song was begun as the helper fell, and the new one was not asked for it again$told" }
     }
     $now = Get-AppProcess
     if ($now -ne $state.process) { Add-Result "process" "FAIL" "the app is not the process that it was at the start" }

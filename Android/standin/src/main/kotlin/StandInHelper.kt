@@ -879,15 +879,19 @@ class StandInHelper(
      * certificate and the same remotes. On the Hi-Fi Mac that took one or two seconds. Music and
      * RateCue go on meanwhile. What the one before had looked up, and what it was in the middle of,
      * is gone with it. This comes back once the new one listens.
+     *
+     * One that `falls` says no goodbye, and its connections are gone with it. That is how a helper
+     * goes that falls over, and one that macOS ends in the middle of a choice: told to stop, a real
+     * one finishes the choice first, and macOS waits five seconds for it.
      */
-    fun replace(away: Long = AWAY) {
+    fun replace(away: Long = AWAY, falls: Boolean = false) {
         val port = port
-        sayGoodbye()
+        if (!falls) sayGoodbye()
         server.close()
         ask {
             for (client in clients.values.toList()) left(client.socket)
             knowNothing()
-            log("The helper has stopped. A new one is there in $away ms.")
+            log("The helper has ${if (falls) "fallen" else "stopped"}. A new one is there in $away ms.")
         }
         Thread.sleep(away)
         server = MockWebServer()
