@@ -45,8 +45,8 @@ import Testing
         #expect(abs(had - (100 + ProcessInfo.processInfo.systemUptime - began)) < 0.15)
     }
 
-    @Test(arguments: [1.2, -0.8])
-    func aMoveOfAboutASecondReachesTheRemotes(_ seconds: Double) throws {
+    @Test(arguments: [1.2, -0.8, 0.25])
+    func aMoveOfASecondAndLessReachesTheRemotes(_ seconds: Double) throws {
         let rig = try Rig()
         defer { rig.stop() }
         let album = try #require(rig.music.albums.values.first)
@@ -59,7 +59,7 @@ import Testing
         let there = try place(before) + seconds
         rig.musicQueue.sync { rig.music.begin(album, at: there, length: 300) }
         let state = try #require(next(client, within: 6))
-        #expect(abs(try place(state) - (try place(before) + seconds)) < 0.25)
+        #expect(abs(try place(state) - (try place(before) + seconds)) < 0.15)
         #expect(next(client, within: 2.5) == nil, "It is told once.")
     }
 }
