@@ -269,6 +269,22 @@ import Testing
         #expect(music.sent == ["play", "pause", "playpause", "next", "back", "previous", "seek 61.5"])
     }
 
+    /// A place comes with no track of its own. It is for the one that the state last named, and in another nobody has asked for it.
+    @Test func aMoveMeantForTheTrackBeforeMovesNothing() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track?.databaseID)
+        try service.transport(.seek(60), inTrack: playing)
+        let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was moved.")
+        #expect(error { try service.transport(.seek(200), inTrack: playing - 1) } == moved)
+        #expect(music.sent == ["seek 60.0"])
+        // With none named it is for whatever plays. Another command is for Music, whatever plays.
+        try service.transport(.seek(30))
+        try service.transport(.pause, inTrack: playing - 1)
+        #expect(music.sent == ["seek 60.0", "seek 30.0", "pause"])
+    }
+
     @Test func aFailureOfMusicIsNamedAsTheProtocolNamesIt() {
         let music = music()
         let service = MusicService(music: music, pacing: music)

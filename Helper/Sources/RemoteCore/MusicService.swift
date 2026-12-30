@@ -65,7 +65,10 @@ public struct MusicService {
         private static func words(_ track: TrackInfo) -> [String] { [track.title, track.artist, track.album] }
     }
 
-    public func transport(_ action: TransportAction) throws {
+    /// Sends Music one command. A place in the track is for the one with the identifier `databaseID`, as
+    /// the state named it to whoever asked for the place, so that a move that arrives after Music has gone
+    /// on to another track moves nothing there. With none given it is for whatever plays.
+    public func transport(_ action: TransportAction, inTrack databaseID: Int? = nil) throws {
         try remote {
             // A command sent into an alert is acted on when the alert closes, however late.
             try MusicFitness.checkForAnAlert(music)
@@ -76,7 +79,11 @@ public struct MusicService {
             case .next: try music.nextTrack()
             case .back: try music.backTrack()
             case .previous: try music.previousTrack()
-            case let .seek(position): try music.seek(to: position)
+            case let .seek(position):
+                if let databaseID, let track = try music.nowPlaying().track, track.databaseID != databaseID {
+                    throw RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was moved.")
+                }
+                try music.seek(to: position)
             }
         }
     }

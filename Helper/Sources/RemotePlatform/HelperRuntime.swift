@@ -258,6 +258,11 @@ public final class HelperRuntime: RemoteBackend {
     private var lastPlayer = PlayerState.stopped
     /// When a look last found Music playing, by the continuous clock.
     private var lastPlayedAt = -Double.infinity
+    /// When a remote last had Music go to another track, by the same clock.
+    private var remotesWentOnAt = -Double.infinity
+    /// How long after that the remotes have been told of the track at the latest, in seconds. The looks that follow a
+    /// command are over after one.
+    static let toldWithin = 3.0
     private var between = BetweenTracks()
     private var standstill = Standstill()
     private var station = StationWatch()
@@ -558,6 +563,8 @@ public final class HelperRuntime: RemoteBackend {
             reply(Messages.reply(id: id, ["state": lastStateAsOfNow()?.json ?? [:]]))
         case let .transport(action):
             let mine = newGeneration()
+            // A place in the track comes with no track. It is for the one that the remotes were last told of.
+            let told = lastState?.track.flatMap { PictureTiming.databaseID(inRef: $0.artwork) }
             onMusicOrLater(id, reply, command: Self.words(for: action)) {
                 // A skip can be what brings Music to a track that it cannot play. Anything else is the
                 // remote's own word on what is to be heard.
@@ -571,9 +578,15 @@ public final class HelperRuntime: RemoteBackend {
                     return nil
                 }
                 let pauses = action == .pause || action == .playpause
+                let goesOn = [.next, .back, .previous].contains(action)
                 // Noted when it is done, and where Music did not answer as well: it may do it all the same.
-                defer { if pauses { self.afterAnError.aRemotePauses(at: self.parts.clock()) } }
-                try self.service.transport(action)
+                defer {
+                    if pauses { self.afterAnError.aRemotePauses(at: self.parts.clock()) }
+                    if goesOn { self.remotesWentOnAt = Clocks.continuous() }
+                }
+                // Whoever had Music go to another track a moment ago means that one, told of it or not.
+                let isTheirs = Clocks.continuous() - self.remotesWentOnAt < Self.toldWithin
+                try self.service.transport(action, inTrack: isTheirs ? nil : told)
                 if pauses { self.between.standsStill() }
                 self.standstill.aRemoteActs()
                 return [:]
@@ -1685,6 +1698,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 // The sequence has watched Music itself, so what it left is told as it is found.
                 self.between.standsStill()
+                self.remotesWentOnAt = Clocks.continuous()
                 // And whoever chose what Music does not play has been told why. That is not gone past.
                 self.afterAnError.aRemoteActs(at: self.parts.clock())
                 self.lookNowAndAgain()

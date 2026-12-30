@@ -1247,7 +1247,7 @@ func code(_ body: () throws -> Void) -> String? {
             rig.music.picture = try? picture(400)
             rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000C3")
         }
-        try phone.request(["type": "transport", "action": "seek", "position": 60])
+        try phone.request(["type": "musicVolume", "percent": 100])
         let next = try pictureRef(on: phone, unlike: ref)
         #expect(across(try tablet.request(["type": "artwork", "ref": next, "size": 1_200])) == 400)
         #expect(across(try phone.request(["type": "artwork", "ref": next, "size": 300])) == 300)
@@ -1615,7 +1615,7 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(log() == ["No picture was given for \(ref): Music stopped answering when it was last asked for it."])
         // Another track is asked about as ever.
         rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
-        #expect(code { try client.request(["type": "transport", "action": "seek", "position": 60]) } == nil)
+        #expect(code { try client.request(["type": "musicVolume", "percent": 100]) } == nil)
         #expect(isJPEG(try artwork(try pictureRef(on: client, unlike: ref), on: client)))
         #expect(askedAt(rig).count == 2)
     }
@@ -1651,7 +1651,7 @@ func code(_ body: () throws -> Void) -> String? {
             rig.music.tracksFromTheCloud.insert("00000000000000C3")
             rig.music.begin(album, track: 2, at: 60, length: 300, libraryID: "00000000000000C3")
         }
-        try client.request(["type": "transport", "action": "seek", "position": 60])
+        try client.request(["type": "musicVolume", "percent": 100])
         let another = try pictureRef(on: client, unlike: ref)
         let commanded = Date()
         try client.request(["type": "transport", "action": "seek", "position": 60])
@@ -1661,7 +1661,7 @@ func code(_ body: () throws -> Void) -> String? {
 
         // A track that is not the cloud library's is asked about at once.
         rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
-        try client.request(["type": "transport", "action": "seek", "position": 60])
+        try client.request(["type": "musicVolume", "percent": 100])
         let next = try pictureRef(on: client, unlike: another)
         try client.request(["type": "transport", "action": "seek", "position": 60])
         let asked = Date()
