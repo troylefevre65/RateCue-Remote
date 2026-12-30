@@ -6,6 +6,10 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
+### In `main`, for the next one
+
+- **The question before a song put next comes for a station that began late, too.** Where something else had been tapped before Music began it, the helper did not take it for a station. Without RateCue's level of the track, a song put next could then make the music louder with nobody asked ([#255]).
+
 ### 0.4.1, Dec 29, 2026
 
 - **A remote has the music where it is.** Every remote was behind it by a tenth of a second and more, and as far behind all through a song. A position bar does not show that, and lyrics that go by with the music lit up late ([#240]).
@@ -396,3 +400,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#240]: https://github.com/troylefevre65/RateCue-Remote/pull/240
 [#241]: https://github.com/troylefevre65/RateCue-Remote/pull/241
 [#242]: https://github.com/troylefevre65/RateCue-Remote/pull/242
+[#255]: https://github.com/troylefevre65/RateCue-Remote/pull/255
