@@ -49,7 +49,7 @@ rm -rf "$app"
 notes=$(mktemp "${TMPDIR:-/tmp}/ratecue-remote-notes.XXXXXX")
 trap 'rm -f "$notes"' EXIT
 cat > "$notes" <<NOTES
-The helper of RateCue Remote, for the Mac that plays the music. A development preview.
+The helper of RateCue Remote, for the Mac that plays the music. A development preview. [What it cannot do yet, and which faults are known](https://github.com/troylefevre65/RateCue-Remote/blob/main/BETA-NOTES.md) is on one page, and [the changelog](https://github.com/troylefevre65/RateCue-Remote/blob/main/CHANGELOG.md#the-helper) has what this release changed.
 
 **What it is**
 

@@ -133,17 +133,39 @@ function Connect-App {
     if (-not (Test-Connected)) { throw "The app did not connect with the stand-in. A stand-in takes 16 remotes: `"handsets`" lists them, and `"forget ID`" removes one." }
 }
 
-# Keeps what there is to go by of a fault or a hang, or where the app does not come to the front: what Android wrote down, which window
-# has the keys, what is in front, and what is on the screen. A hang has nothing in the log of faults. The app is ended then, so that the
-# next run does not begin with one that hangs.
+# So many lines at most, from the first that has the pattern on, or from the last that has it.
+function Get-Part([string[]]$lines, [string]$pattern, [int]$most, [switch]$last) {
+    $at = @($lines | Select-String -Pattern $pattern | ForEach-Object LineNumber)
+    if ($at) { $lines | Select-Object -Skip ($at[$(if ($last) { -1 } else { 0 })] - 1) -First $most }
+}
+
+# Keeps what there is to go by of a fault or a hang, another app's among them, or where the app does not come to the front: what Android
+# wrote down, which window has the keys, what is in front, and what is on the screen. A hang has nothing in the log of faults. Of the hangs
+# that Android keeps it takes the last, from its head on, which says when and why it was one and what the app was at. Android keeps those of
+# its own apps by themselves. The log is taken without monkey's own lines: after a hang these say what memory each program has, and there
+# are hundreds. The app is ended then, so that the next run does not begin with one that hangs.
 function Save-Trouble([int]$run) {
-    $of = [ordered]@{ "The log of faults" = "logcat -b crash -d"; "The last hangs" = "dumpsys dropbox --print data_app_anr | tail -n 700"; "The windows and the keys" = "dumpsys input | head -n 140"
-        "What is in front" = "(dumpsys window windows; dumpsys window displays) | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep -E 'ResumedActivity|mFocusedActivity|Hist #'; dumpsys power | grep mWakefulness="
-        "The last of the log" = "logcat -d -v time | tail -n 400" }
-    $of.Keys | ForEach-Object { "==== $_"; Sh $of[$_] } | Set-Content (Join-Path $Out "trouble-$run.txt")
+    $of = [ordered]@{
+        "The log of faults" = { Sh "logcat -b crash -d" }
+        "The last hang" = { Get-Part (Sh "dumpsys dropbox --print data_app_anr") "^={20,}" 900 -last }
+        "The last hang of one of Android's own apps" = { Get-Part (Sh "dumpsys dropbox --print system_app_anr") "^={20,}" 900 -last }
+        "The windows and the keys" = { Get-Part (Sh "dumpsys input") "^\s*Input Dispatcher State" 300 }
+        "What is in front" = { Sh "(dumpsys window windows; dumpsys window displays) | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep -E 'ResumedActivity|mFocusedActivity|Hist #'; dumpsys power | grep mWakefulness=" }
+        "What Android did with the screens" = { Sh "logcat -b events -d -v time | grep -E '/(am|wm|input)_' | tail -n 200" }
+        "The last of the log" = { Sh "logcat -d -v time | grep -v Monkey | tail -n 600" }
+    }
+    $of.Keys | ForEach-Object { "==== $_"; & $of[$_] } | Set-Content (Join-Path $Out "trouble-$run.txt")
     Sh "screencap -p /sdcard/rcr-trouble.png" | Out-Null
     & $adb @sel pull /sdcard/rcr-trouble.png (Join-Path $Out "trouble-$run.png") 2>&1 | Out-Null
     Sh "rm -f /sdcard/rcr-trouble.png; am force-stop $app" | Out-Null
+}
+
+# Ends the reading of the touchscreen at the emulator first, so that nothing of what was read is lost on the way.
+function Stop-Reader {
+    if (-not $script:reader) { return }
+    Sh "pkill getevent" | Out-Null
+    if (-not $script:reader.WaitForExit(5000)) { Stop-Process -Id $script:reader.Id -Force -ErrorAction SilentlyContinue }
+    $script:reader = $null
 }
 
 # The share of each kind of touch. None is of the keys for the volume, for Home or for a call. "appswitch" leaves the app and comes back to it.
@@ -155,6 +177,7 @@ $fell = 0
 $reached = New-Object System.Collections.Generic.SortedSet[string]
 $stopped = $null
 $turns = $null
+$reader = $null
 try {
     Assert-There
     if (-not (Test-Path $Commands)) { throw "There is no file $Commands for the stand-in to follow." }
@@ -162,6 +185,8 @@ try {
     Wake | Out-Null
     # Android's "monkey" leaves a screen that turns by itself. How it was is put back at the end.
     $turns = @("accelerometer_rotation", "user_rotation" | ForEach-Object { "$_ $(((Sh "settings get system $_") -join '').Trim())" } | Where-Object { $_ -match " \d$" })
+    # Since Android 16 that tool touches through a touchscreen of its own, "Monkey touch", and writes none of those touches down. They are read from that screen then.
+    $ownScreen = [int](((Sh "getprop ro.build.version.sdk") -join "").Trim()) -ge 36
     & $adb @sel reverse "tcp:$Port" "tcp:$Port" 2>$null | Out-Null
     Set-Alone
     # A finger drawn down from the top would open Android's own panel, where the network can be turned on. An older Android does not know this command.
@@ -174,6 +199,11 @@ try {
         Tell "play"
         Sh "logcat -c; logcat -b crash -c" | Out-Null
         $file = Join-Path $Out "touches-$run.txt"
+        $screen = Join-Path $Out "screen-$run.txt"
+        if ($ownScreen) {
+            $reader = Start-Process -FilePath $adb -ArgumentList (@($sel) + "shell", "`"getevent -l`"") -RedirectStandardOutput $screen -NoNewWindow -PassThru
+            Start-Sleep -Milliseconds 500
+        }
         $monkey = Start-Process -FilePath $adb -ArgumentList (@($sel) + "shell", "`"monkey -p $app -s $run --throttle 60 $kinds -v $Events 2>&1`"") -RedirectStandardOutput $file -NoNewWindow -PassThru
         $chance = New-Object System.Random $run
         $due = New-Object System.Collections.Generic.List[object]
@@ -187,7 +217,11 @@ try {
         $lines = @(Get-Content $file)
         $count = if (($lines -join " ") -match "Events injected: (\d+)") { [int]$Matches[1] } else { 0 }
         $sent += $count
-        $fingers += @($lines | Where-Object { $_ -match "^:Sending Touch \(ACTION_DOWN\)" }).Count
+        $downs = if ($ownScreen) {
+            Stop-Reader
+            @(Get-Content $screen | Where-Object { $_ -match "\bBTN_TOUCH\s+DOWN\b" }).Count
+        } else { @($lines | Where-Object { $_ -match "^:Sending Touch \(ACTION_DOWN\)" }).Count }
+        $fingers += $downs
         foreach ($line in $lines) { if ($line -match "Allowing start of Intent.*cmp=$([regex]::Escape($app))/\.(\w+)Activity") { $null = $reached.Add($Matches[1]) } }
         $ends = @(Sh "logcat -b crash -d" | Where-Object { $_ -match "Process: $([regex]::Escape($app))" }).Count
         $hangs = @(Sh "logcat -d" | Where-Object { $_ -match "ANR in $([regex]::Escape($app))" }).Count
@@ -195,14 +229,20 @@ try {
             $fell++
             Save-Trouble $run
             Write-Host "      run ${run}: the app ended by a fault $ends times and hung $hangs times. What Android has of it is in trouble-$run.txt, and the screen in trouble-$run.png"
-        } elseif ($count -lt $Events) { throw "Run $run ended after $count of $Events events, and not by a fault of the app. What was sent is in touches-$run.txt." }
+        } elseif ($count -lt $Events) {
+            # Android's tool ends with the first app that falls over or hangs, whichever it is. A media key can open the music player of the
+            # emulator's own, and a finger at the bottom edge can bring another app to the front that was open before.
+            $other = if (($lines -join "`n") -match "(?m)^// (CRASH|NOT RESPONDING): (\S+)") { ", but by $(if ($Matches[1] -eq "CRASH") { "one" } else { "a hang" }) of $($Matches[2]). `"pm disable-user --user 0 $($Matches[2])`" keeps that out" } else { "" }
+            throw "Run $run ended after $count of $Events events, and not by a fault of the app$other. What was sent is in touches-$run.txt."
+        }
+        if ($downs -eq 0) { throw "Android gives no touch for run $run, so there is no telling whether the app was touched at all. What there is of the run is in $(if ($ownScreen) { "screen-$run.txt and " })touches-$run.txt." }
         if (Test-Out) { throw "The emulator had a network again after run $run, and the runs stopped there." }
     }
     Add-Result "touched" "PASS" "$fingers touches among $sent events in $Runs runs, from number $Seed on. The screens that were opened: $($reached -join ', ')"
 } catch {
     $stopped = $_.Exception.Message
     Add-Result "run" "STOP" $stopped
-    if ($stopped -match "come to the front|did not connect") {
+    if ($stopped -match "come to the front|did not connect|not by a fault of the app") {
         Save-Trouble $run
         Write-Host "      what Android has of it is in trouble-$run.txt, and the screen in trouble-$run.png"
     }
@@ -210,6 +250,7 @@ try {
     if ($fell -gt 0) { Add-Result "crashes" "FAIL" "the app ended by a fault or hung in $fell runs" }
     elseif ($sent -gt 0) { Add-Result "crashes" "PASS" "Android has noted neither a fault nor a hang of the app" }
     try {
+        Stop-Reader
         if ($sent -gt 0) { Restore-StandIn }
         Sh "am force-stop $app; cmd statusbar send-disable-flag none" | Out-Null
         foreach ($turn in $turns) { Sh "settings put system $turn" | Out-Null }
