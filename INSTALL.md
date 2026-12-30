@@ -9,12 +9,12 @@ RateCue Remote has two halves. This page is for the helper, the Mac's half: a sm
 On the Mac that plays the music, open Terminal, which is in the Utilities folder of Applications, and run:
 
 ```sh
-curl -L https://github.com/troylefevre65/RateCue-Remote/archive/refs/tags/helper-0.4.0-9b1d901.tar.gz | tar xz
-cd RateCue-Remote-helper-0.4.0-9b1d901
-sh Packaging/install-release.sh helper-0.4.0-9b1d901
+curl -L https://github.com/troylefevre65/RateCue-Remote/archive/refs/tags/helper-0.4.1-53d4571.tar.gz | tar xz
+cd RateCue-Remote-helper-0.4.1-53d4571
+sh Packaging/install-release.sh helper-0.4.1-53d4571
 ```
 
-This takes helper 0.4.0, the one that the first beta is made of, checks that Apple has notarized it, and installs it for your account alone. The lines name that release, so that you get the helper the apps were tried with and not whatever came after it. It needs no GitHub account and no developer tools, and an administrator only where the Mac's firewall is on, for one of macOS's questions. It ends by bringing up what macOS asks and by saying what is left, so stay at the Mac until it has ended: [step 4](#4-allow-what-macos-asks) has each question. Then [pair a remote](#5-pair-a-remote). Keep the folder, since [removing the helper](#removing) is done from it.
+This takes helper 0.4.1, the one that the first beta is made of, checks that Apple has notarized it, and installs it for your account alone. The lines name that release, so that you get the helper the apps were tried with and not whatever came after it. It needs no GitHub account and no developer tools, and an administrator only where the Mac's firewall is on, for one of macOS's questions. It ends by bringing up what macOS asks and by saying what is left, so stay at the Mac until it has ended: [step 4](#4-allow-what-macos-asks) has each question. Then [pair a remote](#5-pair-a-remote). Keep the folder, since [removing the helper](#removing) is done from it.
 
 The steps further down are for whoever builds the helper. Step 3 also says what the short way does.
 
