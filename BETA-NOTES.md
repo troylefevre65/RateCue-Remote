@@ -2,7 +2,7 @@
 
 **What to know before you try it**
 
-> **A draft of Dec 28, 2026. The beta is not out.** [BETA.md](BETA.md) has what it waits for. This note is taken away then, and so are those below that begin "To fill in".
+> **A draft of Dec 29, 2026. The beta is not out.** [BETA.md](BETA.md) has what it waits for. This note is taken away then, and so are those below that begin "To fill in".
 
 RateCue Remote controls Apple Music on the Mac that feeds your hi-fi, from an Android phone or tablet. From your chair you search Apple Music, play what you find, see what comes next, and see the sample rate and bit depth of what plays, as RateCue reads them on the Mac. It is free and its source is open. It has no account, no advertising and no analytics.
 
@@ -30,8 +30,8 @@ These are the versions that are planned. The app's Settings shows its own versio
 
 | Piece | Runs on | Version |
 | --- | --- | --- |
-| RateCue | The Mac | *To fill in, the Hi-Fi Mac's session* |
-| RateCue Remote Helper | The Mac | *To fill in, the development Mac's session* |
+| RateCue | The Mac | *To fill in.* Until then, [the newest preview](https://github.com/troylefevre65/RateCue#get-the-preview) |
+| RateCue Remote Helper | The Mac | *To fill in.* Until then, the newest, which [its guide](INSTALL.md#the-short-way) gets by itself |
 | RateCue Remote, the app | The phone or tablet | 0.4.3 (build 20) |
 
 ## Setting it up
