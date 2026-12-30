@@ -62,6 +62,29 @@ class WayOutTests {
     }
 
     @Test
+    fun aVpnThatTakesTheHomeNetworkIsNamedAtOnce() {
+        // What is sent goes into the VPN, and nobody answers there.
+        assertEquals(WayOut.A_VPN_IS_ON, wayOut.words(stayed = false, onNetwork = true, vpn = true))
+        // One that lets nothing out is not mended by turning Wi-Fi off and on, however long it lasts.
+        for (wait in waits) {
+            assertEquals(WayOut.A_VPN_IS_ON, wayOut.words(stayed = true, onNetwork = true, vpn = true))
+            timer.pass(wait)
+        }
+        // Without Wi-Fi the VPN is not what is in the way.
+        assertEquals(WayOut.NOT_ON_WIFI, wayOut.words(stayed = true, onNetwork = false, vpn = true))
+        // Turned off, it leaves nothing behind.
+        assertNull(wayOut.words(stayed = true, onNetwork = true))
+    }
+
+    @Test
+    fun aVpnTakesWhatItsNarrowestRouteHas() {
+        assertEquals(false, WayOut.takes(emptyList()), "one with no route for the home network leaves it alone")
+        assertEquals(true, WayOut.takes(listOf(WayOut.Route(0))), "one that takes everything takes it too")
+        assertEquals(false, WayOut.takes(listOf(WayOut.Route(0), WayOut.Route(16, leftOut = true))), "it can have the home network left out")
+        assertEquals(true, WayOut.takes(listOf(WayOut.Route(24), WayOut.Route(16, leftOut = true), WayOut.Route(0))), "and a part of that not")
+    }
+
+    @Test
     fun theWordsStandBeforeTheOnesForTheSearch() {
         assertEquals(
             "The helper cannot be reached: this device's Wi-Fi lets nothing out. Turn Wi-Fi off and on again. Looking for it…",

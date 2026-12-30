@@ -5,11 +5,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.RouteInfo
 import android.os.Build
 import org.ratecue.remote.core.Asking
 import org.ratecue.remote.core.Sighting
+import org.ratecue.remote.core.WayOut
 import org.ratecue.remote.link.Asker
 import java.io.IOException
+import java.net.Inet4Address
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 
@@ -78,12 +81,20 @@ private class AskingFinder(context: Context, timer: MainTimer, changed: () -> Un
     }
 
     private fun ConnectivityManager.tie(socket: MulticastSocket, network: Network) {
-        network.bindSocket(socket)
+        val bound = try {
+            network.bindSocket(socket)
+            true
+        } catch (_: IOException) {
+            // An app that a VPN is for may choose no network, unless the VPN lets it. That VPN may leave the home network
+            // alone, and the question goes out all the same once its interface is chosen.
+            false
+        }
         try {
             // A home network that leads nowhere else has no route for a question to everybody, and needs none on its own interface.
-            socket.networkInterface = NetworkInterface.getByName(getLinkProperties(network)?.interfaceName ?: return) ?: return
-        } catch (_: IOException) {
-            // The network's own route is then the way.
+            socket.networkInterface = getLinkProperties(network)?.interfaceName?.let(NetworkInterface::getByName) ?: throw IOException("No interface")
+        } catch (none: IOException) {
+            // The network's own route is then the way. Without the network it would be the VPN's, and nobody is asked there.
+            if (!bound) throw none
         }
     }
 }
@@ -102,4 +113,26 @@ fun ConnectivityManager.homeNetworks(): List<Network>? = try {
     }
 } catch (_: SecurityException) {
     null
+}
+
+/**
+ * True where a VPN on this device takes what the app sends to the home network, by the VPN's own
+ * routes. One that leaves the home network out does not, nor one that leaves this app out. False
+ * where Android does not say.
+ */
+fun ConnectivityManager.vpnTakesTheHome(): Boolean = try {
+    // The network that this app's connections go by, which for an app that a VPN is for is the VPN.
+    val vpn = activeNetwork?.takeIf { getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+    val routes = vpn?.let(::getLinkProperties)?.routes.orEmpty()
+    // This device's own address there is as good as the helper's: a home network is on one side or the other as a whole.
+    val home = homeNetworks().orEmpty().flatMap { getLinkProperties(it)?.linkAddresses.orEmpty() }.map { it.address }.filterIsInstance<Inet4Address>()
+    home.any { address ->
+        WayOut.takes(
+            routes.filter { it.matches(address) }.map { route ->
+                WayOut.Route(route.destination.prefixLength, leftOut = Build.VERSION.SDK_INT >= 33 && route.type != RouteInfo.RTN_UNICAST)
+            },
+        )
+    }
+} catch (_: SecurityException) {
+    false
 }

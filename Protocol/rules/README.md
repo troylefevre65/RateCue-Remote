@@ -22,6 +22,7 @@ The app for Android has its rules in Kotlin, in `Android/core`. The apps for iPh
 | `playing-line.json` | Which line of a list is the track that plays |
 | `presentation-watch.json` | Presentation Mode: how long the screen is kept on, and when what plays is shown alone |
 | `louder-next.json` | What is asked before a song is put next, where that makes the music louder at once |
+| `second-tap.json` | Which tap does nothing: the second half of the one before it, where that has put something else under the finger, and one that was on its way there as something changed by itself |
 
 ## How a file is read
 

@@ -101,6 +101,7 @@ extension Controller {
 
     /// A screen of an album has come on show. Tracks that never came are asked for again.
     public func shown(_ album: OpenAlbum) {
+        secondTap.came(at: clock.tick())
         choosing += 1
         album.onShow += 1
         if looking, album.listing == nil { list(album) }
@@ -179,6 +180,7 @@ extension Controller {
     /// albums. An album names its artist and gives no reference for one, so the name is what there is to go by.
     /// Of a helper that finds no artists, the albums are searched for the name.
     public func albums(by artist: String) {
+        tapDid()
         kind = artistsUnknown ? .albums : .artists
         byName = !artistsUnknown
         sought = artist
@@ -305,7 +307,6 @@ extension Controller {
         late = nil
         // By then something else may have been searched for.
         guard now.query == finding(in: .catalog).query else { return }
-        if now.lines != finding(in: .catalog).lines { linesCame += 1 }
         findings[.catalog] = now
         tell()
     }
@@ -449,6 +450,7 @@ extension Controller {
     /// Asks again for the list in front: the playlists afresh, a search that came to nothing, and a Home that did
     /// not come. A search that was answered is left as it is.
     public func again() {
+        tapDid()
         if shelf == .playlists {
             wantPlaylists()
         } else if atHome {
@@ -463,6 +465,7 @@ extension Controller {
 
     /// Opens an album from a line, and asks the helper for its tracks.
     public func open(_ entry: Entry) -> OpenAlbum {
+        secondTap.opens()
         let album = OpenAlbum(entry)
         albums.append(album)
         list(album)
@@ -477,7 +480,10 @@ extension Controller {
     }
 
     /// Asks for an album's tracks again, where there are none to show.
-    public func again(_ album: OpenAlbum) { if album.listing == nil { list(album) } }
+    public func again(_ album: OpenAlbum) {
+        tapDid()
+        if album.listing == nil { list(album) }
+    }
 
     private func list(_ album: OpenAlbum) {
         // One that was put away behind its screen is asked nothing more: the helper may be another by now.
@@ -528,6 +534,7 @@ extension Controller {
 
     /// Puts away what is said of the last choice, and of the last track asked to play next, once each has ended.
     public func putAway() {
+        tapDid()
         nexts.dismiss()
         plays.dismiss()
     }
@@ -555,6 +562,8 @@ extension Controller {
     /// Asks the helper to play what was chosen. Either request is accepted at once and followed in the same
     /// events.
     func choose(_ title: String, _ item: ItemReference, shuffled: Bool = false) {
+        // Two taps on a song ask for it once. Asked for twice, Music would begin it, and then begin it again.
+        tapDid()
         // What was said of a track asked to play next lies over a choice's stages. Once it has ended, a new choice
         // puts it away: the listener has gone on, and is to see this one.
         nexts.dismiss()
@@ -577,6 +586,7 @@ extension Controller {
     /// is asked first, by `held`, and nothing is sent before the answer.
     public func playNext(_ entry: Entry) {
         guard entry.canPlayNext else { return }
+        tapDid()
         letGo()
         if let question = state.flatMap(LouderNext.asks) { ask(question, of: entry) } else { putNext(entry) }
     }
@@ -585,6 +595,7 @@ extension Controller {
     /// music would get louder than was said. So it is after an answer that came sooner than anybody reads, as from a second tap on what
     /// asked it.
     public func putNext(_ asked: Held) {
+        tapDid()
         letGo()
         let unread = clock.tick() - asked.at < Self.asksAgainAfter
         guard unread || asksAgain(asked) != nil else { return putNext(asked.entry) }
@@ -598,7 +609,10 @@ extension Controller {
     }
 
     /// The question is off the screen. Unless the answer was to go on, the song is let go with it, and nothing was sent.
-    public func letGo(_ asked: Held) { if held?.id == asked.id { letGo() } }
+    public func letGo(_ asked: Held) {
+        tapDid()
+        if held?.id == asked.id { letGo() }
+    }
 
     func letGo() {
         askingAgain?.cancel()

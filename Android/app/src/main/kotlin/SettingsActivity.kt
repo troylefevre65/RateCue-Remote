@@ -59,7 +59,7 @@ class SettingsActivity : PresentingActivity() {
         dress()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
-        findViewById<View>(R.id.leave).setOnClickListener { finish() }
+        findViewById<View>(R.id.leave).setOnClickListener { uncover() }
         link = findViewById(R.id.link)
         scroll = findViewById(R.id.scroll)
         place = savedInstanceState?.getInt(PLACE)
@@ -99,7 +99,7 @@ class SettingsActivity : PresentingActivity() {
         // What a tap on a row lights up is cut off by the card's round corners.
         findViewById<View>(R.id.ways).clipToOutline = true
         for ((row, device) in listOf(R.id.way_differs to DeviceMatch.Differs, R.id.way_on_purpose to DeviceMatch.OnPurpose)) way(findViewById(row), device)
-        pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+        pair.setOnClickListener { goTo(Intent(this, PairActivity::class.java)) }
         forget.setOnClickListener { offerToForget() }
     }
 

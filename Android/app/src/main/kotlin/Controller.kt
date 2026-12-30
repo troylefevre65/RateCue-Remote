@@ -56,6 +56,7 @@ import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.SearchWatch
+import org.ratecue.remote.core.SecondTap
 import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
@@ -256,6 +257,9 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Presentation Mode: whether the screen is kept on, and whether what plays is shown alone. */
     val presentation = PresentationWatch(timer, mayBegin = { stage?.isFree == true }) { presents() }
+
+    /** Which tap is the second half of the one before. It is the same for all of the app's windows. */
+    val secondTap = SecondTap(near = SecondTap.NEAR * context.resources.displayMetrics.density)
 
     /** Whether the listener has Presentation Mode on. It counts at once. */
     var presentationOn: Boolean
@@ -622,8 +626,12 @@ class Controller(private val context: Context) : Session.Listener {
         if (running) finder.wanted(listing || link !is Link.Connected)
     }
 
+    /** True while a VPN on this device takes what is meant for the home network. */
+    val vpnIsInTheWay: Boolean get() = connectivity?.vpnTakesTheHome() == true
+
     /** What to say of a connection that failed where the reason is this device's own network. */
-    private fun unreachable(stayed: Boolean): String? = wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true)
+    private fun unreachable(stayed: Boolean): String? =
+        wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true, vpn = vpnIsInTheWay)
 
     fun watch(watcher: Watcher) {
         watchers.add(watcher)
@@ -633,8 +641,9 @@ class Controller(private val context: Context) : Session.Listener {
         watchers.remove(watcher)
     }
 
-    /** A screen of the app has come on show. */
+    /** A screen of the app has come on show. Where none was, the app has come in front, or its screen is made again for a turned device. */
     fun shown() {
+        if (onShow == 0) secondTap.arrives()
         onShow += 1
         leaving?.cancel()
         leaving = null
@@ -701,7 +710,20 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    fun transport(action: TransportAction) = ask(Request.Transport(action))
+    fun transport(action: TransportAction) {
+        if ((action == TransportAction.Play || action == TransportAction.Pause) && !secondTap.turns(SecondTap.Mark.Player)) return
+        ask(Request.Transport(action))
+    }
+
+    /** What has turned into its opposite by this state shows it from here on, whoever has turned it. */
+    private fun turned(before: RemoteState?, now: RemoteState?) {
+        // With no state there was no mark to tap, and whoever waits for the first one may be at it as soon as it is there.
+        if (before == null || now == null) return
+        val plays = now.music.player == Player.Playing
+        if (plays != (before.music.player == Player.Playing)) secondTap.turned(SecondTap.Mark.Player, toPause = plays)
+        if (now.track?.favorite != before.track?.favorite) secondTap.turned(SecondTap.Mark.Star)
+        if (now.music.shuffle != before.music.shuffle) secondTap.turned(SecondTap.Mark.Shuffle)
+    }
 
     /** The position from the finger that let it go until the state has it. */
     private val seeks = SeekWatch()
@@ -736,7 +758,7 @@ class Controller(private val context: Context) : Session.Listener {
      * until the helper's state says how the setting stands, and a refusal is said in its words.
      */
     fun shuffle(on: Boolean) {
-        if (shuffleSent) return
+        if (shuffleSent || !secondTap.turns(SecondTap.Mark.Shuffle)) return
         shuffleSent = true
         note { "music: asking for shuffle ${if (on) "on" else "off"}" }
         ask(Request.Shuffle(on)) { shuffleSent = false }
@@ -858,7 +880,7 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun favorite(on: Boolean) {
         val ref = state?.track?.artwork ?: return
-        if (starAsked) return
+        if (starAsked || !secondTap.turns(SecondTap.Mark.Star)) return
         starSent = true
         // The log has the picture's name, as for a picture, and no name of the track.
         note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
@@ -1191,6 +1213,7 @@ class Controller(private val context: Context) : Session.Listener {
      * Home that did not come. A search that was answered is left as it is.
      */
     fun again() {
+        secondTap.did()
         when {
             place == Place.Playlists -> wantPlaylists()
             atHome -> {
@@ -1203,6 +1226,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks for the open album's tracks again, when there are none to show. */
     fun listAgain() {
+        secondTap.did()
         val opened = album ?: return
         if (opened.listing == null) list(opened)
     }
@@ -1453,7 +1477,10 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** Asks again for what did not come of a list: the listener tapped what says so. */
-    fun again(part: Part) = again(part, unasked = false)
+    fun again(part: Part) {
+        secondTap.did()
+        again(part, unasked = false)
+    }
 
     private fun again(part: Part, unasked: Boolean) {
         if (part.asking || (!unasked && !part.failed)) return
@@ -1572,6 +1599,8 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks the helper to play what was chosen. Either request is accepted at once and followed in the same events. */
     private fun choose(title: String, item: ItemReference, shuffled: Boolean = false) {
+        // Two taps on a song ask for it once. Asked for twice, Music would begin it, and then begin it again.
+        secondTap.did()
         // What was said of a track asked to play next lies over a choice's stages. Once it has
         // ended, a new choice puts it away: the listener has gone on, and is to see this one.
         nexts.dismiss()
@@ -2062,6 +2091,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Has a state shown, or that there is none. [StateWatch] says which, and when. */
     private fun show(state: RemoteState?) {
+        turned(before = this.state, now = state)
         this.state = state
         opens.state(state)
         deviceWatch.state(state)

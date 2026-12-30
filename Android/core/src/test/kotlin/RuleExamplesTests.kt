@@ -395,6 +395,44 @@ class RuleExamplesTests {
         },
     )
 
+    /** Each example is a run of things that happen, and then a finger that comes down. */
+    @Test
+    fun whichTapIsTheSecondHalfOfTheOneBefore() = holds(
+        "second-tap", emptyMap(),
+        "isSecond" to { given -> JsonPrimitive(given.taps().isSecond(given.number("x")!!.toFloat(), given.number("y")!!.toFloat(), given.whole("at")!!.toLong())) },
+        "turns" to { given -> JsonPrimitive(given.taps().turns(SecondTap.Mark.Player, given.whole("at")!!.toLong())) },
+    )
+
+    /** The rule for the second tap, once it was told of these steps. */
+    private fun JsonObject.taps(): SecondTap {
+        val taps = SecondTap(near = SecondTap.NEAR.toFloat())
+        var last = 0L
+        for (step in list("steps")!!.map { it as JsonObject }) {
+            when (val what = step.keys.single()) {
+                "tapped" -> step.part(what)!!.let {
+                    last = it.whole("at")!!.toLong()
+                    taps.tapped(it.number("x")!!.toFloat(), it.number("y")!!.toFloat(), last)
+                }
+                "opens" -> taps.opens()
+                "arrives" -> taps.arrives(step.whole(what)!!.toLong())
+                "covered" -> taps.covered(step.whole(what)!!.toLong())
+                "uncovered" -> step.part(what)!!.let { taps.uncovered(from = it.number("from")!!.toFloat(), at = it.whole("at")!!.toLong()) }
+                "changed" -> step.part(what)!!.let { place ->
+                    val (left, top, right, bottom) = listOf("left", "top", "right", "bottom").map { place.number(it)!!.toFloat() }
+                    taps.changed(left, top, right, bottom, at = place.whole("at")!!.toLong())
+                }
+                "came" -> taps.came(step.whole(what)!!.toLong())
+                "did" -> taps.did(step.whole(what)!!.toLong())
+                "turns" -> taps.turns(SecondTap.Mark.Player, last)
+                "turned" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong())
+                "turnedToPause" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong(), toPause = true)
+                "kept" -> taps.kept(step.whole(what)!!.toLong())
+                else -> error("No step is called $what.")
+            }
+        }
+        return taps
+    }
+
     @Test
     fun whichLineIsTheOneThatPlays() = holds(
         "playing-line", emptyMap(),

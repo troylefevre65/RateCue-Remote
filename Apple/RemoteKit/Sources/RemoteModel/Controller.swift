@@ -118,6 +118,18 @@ public final class Controller: ObservableObject, SessionListener {
 
     // MARK: The parts, each with a rule of its own
 
+    /// Which tap is the second half of the one before. Every page of the app and whatever lies over it share it.
+    public let secondTap = SecondTap()
+    /// What was tapped has done what it is for: something else is at its place now, or a song was asked for.
+    public func tapDid() { secondTap.did(at: clock.tick()) }
+    /// A page that lies over the others is on its way, and then it is there.
+    public func pageComes() { secondTap.opens() }
+    public func pageCame() { secondTap.came(at: clock.tick()) }
+    /// A question that lay over the page goes, since what it asks about is over. That is by itself, unless it has just been answered.
+    public func questionGoes() {
+        let now = clock.tick()
+        if !secondTap.isDoing(at: now) { secondTap.uncovered(at: now) }
+    }
     private lazy var states = StateWatch(clock: clock) { [weak self] in self?.show($0) }
     /// True while the state the helper last sent has Music open, allowed to it, and answering.
     private var musicAnswers = false
@@ -138,8 +150,6 @@ public final class Controller: ObservableObject, SessionListener {
     var takesLines = true
     /// What such a search brought and the list has not taken yet.
     var late: Finding?
-    /// How often lines came by themselves. A tap just after they did was meant for what stood there before.
-    public internal(set) var linesCame = 0
     lazy var homes = HomeWatch(clock: clock) { [weak self] asking in self?.askForHome(asking) }
     lazy var plays = PlayWatch(clock: clock) { [weak self] in self?.spoke() }
     /// A track asked to play next has a watch of its own. It replaces nothing that plays, and so does not take
@@ -270,6 +280,11 @@ public final class Controller: ObservableObject, SessionListener {
         readWhatWasKept()
     }
 
+    /// The app is about to come on show. Or it is on show, and something of the system's lies over it, such as Control Center.
+    public func arrives() {
+        if running { secondTap.covered(at: clock.tick()) } else { secondTap.arrives(at: clock.tick()) }
+    }
+
     /// The app has come on show: it connects, where it is paired.
     public func shown() {
         guard !running else {
@@ -277,9 +292,13 @@ public final class Controller: ObservableObject, SessionListener {
             // network. A look begun before that is answered may be refused, and is not left to go on by itself after a yes. One
             // that has shown nothing is begun anew as well: the person may just have put the device on the right network.
             if surroundings.finder.refused || surroundings.finder.seen.isEmpty { surroundings.finder.again() }
+            secondTap.came(at: clock.tick())
             return
         }
         running = true
+        // Its icon may have been tapped twice, and by now something of the app's lies there.
+        if secondTap.arrived == nil { secondTap.arrives(at: clock.tick()) }
+        secondTap.came(at: clock.tick())
         if let leftAt, clock.tick() - leftAt > Self.waitsOutOfSight { letGo() }
         leftAt = nil
         // The system may have started the app before the device was first unlocked, when no pairing can be read.
@@ -339,7 +358,10 @@ public final class Controller: ObservableObject, SessionListener {
     }
 
     /// The listener has put the notice away.
-    public func putDeviceNoticeAway() { devices.putAway() }
+    public func putDeviceNoticeAway() {
+        tapDid()
+        devices.putAway()
+    }
 
     // MARK: The pairing
 
@@ -418,16 +440,30 @@ public final class Controller: ObservableObject, SessionListener {
     public var canAct: Bool { state.map { $0.music.running && $0.music.allowed } ?? false }
     public var isPlaying: Bool { state?.music.player == .playing }
 
-    public func transport(_ action: TransportAction) { ask(.transport(action)) }
+    public func transport(_ action: TransportAction) {
+        if action == .play || action == .pause, !secondTap.turns(.player, at: clock.tick()) { return }
+        ask(.transport(action))
+    }
+
+    /// What a tap has turned into its opposite is so by this state, and shows it from here on. So is what somebody else has turned, and the
+    /// star is another track's once that has begun. With no state there is no mark to be tapped, and whoever waits for the first one may be at it
+    /// as soon as it is there.
+    private func turned(from before: RemoteState?, to state: RemoteState?) {
+        guard let before, let state else { return }
+        let now = clock.tick(), plays = state.music.player == .playing
+        if plays != (before.music.player == .playing) { secondTap.turned(.player, toPause: plays, at: now) }
+        if state.track?.artwork != before.track?.artwork || state.track?.favorite != before.track?.favorite { secondTap.turned(.star, at: now) }
+        if state.music.shuffle != before.music.shuffle { secondTap.turned(.shuffle, at: now) }
+    }
 
     /// Sets Music's own volume to 100%, the one volume the app sets.
     public func fullVolume() { ask(.musicVolume(100)) }
 
     /// Turns Music's own shuffle on or off. What is playing goes on. Nothing on the screen changes until the
     /// helper's state says how the setting stands.
-    public func shuffle(_ on: Bool) { askOnce("shuffle", .shuffle(on)) }
+    public func shuffle(_ on: Bool) { if secondTap.turns(.shuffle, at: clock.tick()) { askOnce("shuffle", .shuffle(on)) } }
 
-    /// Sets Music's own repeat, in the same way.
+    /// Sets Music's own repeat, in the same way. Each tap there goes one further, so it does not turn into its opposite, and two are two.
     public func repeats(_ mode: MusicRepeat) { askOnce("repeat", .repeats(mode)) }
 
     /// The marks whose last tap has no answer yet. A further tap on one is not sent meanwhile. The helper asks Music for up to a
@@ -595,7 +631,7 @@ public final class Controller: ObservableObject, SessionListener {
     /// Nothing on the screen changes at the answer: the star is filled when the helper's state says that Music's
     /// mark is, and stays closed until then.
     public func favorite(_ on: Bool) {
-        guard let ref = state?.track?.artwork, !starAsked else { return }
+        guard let ref = state?.track?.artwork, !starAsked, secondTap.turns(.star, at: clock.tick()) else { return }
         starSent = true
         commandAt = clock.tick()
         session.request(.favorite(ref: ref, on: on)) { [weak self] outcome in
@@ -770,6 +806,7 @@ public final class Controller: ObservableObject, SessionListener {
     }
 
     private func show(_ state: RemoteState?) {
+        turned(from: self.state, to: state)
         self.state = state
         opens.state(state)
         devices.state(state)

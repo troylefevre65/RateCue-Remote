@@ -110,8 +110,9 @@ struct NowPlayingScreen: View {
                 .accessibilityLabel("Library: search, artists, albums and playlists")
                 // With no helper there is nothing to choose from.
                 .opacity(controller.hasHelper ? 1 : 0).disabled(!controller.hasHelper)
-            // It keeps its room where there is nothing to say.
-            ZStack { LinkWords().font(.footnote).lineLimit(3).minimumScaleFactor(0.75).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
+            // It keeps its room where there is nothing to say. A sentence has as many lines as it needs: with three at the most, and
+            // smaller letters to get there, the two longest lost their ends from the first of the very large sizes on.
+            ZStack { LinkWords().font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity)
             SettingsButton(act: toSettings)
         }
         .padding(.leading, 16).padding(.trailing, 6)
@@ -188,6 +189,7 @@ struct NowPlayingScreen: View {
                 .contentShape(Rectangle())
                 .onTapGesture { if track != nil { turnAccessories() } }
                 .gesture(sweep)
+                .isFor("picture")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(accessories ? "Brings the controls back." : "Shows the star and Add to playlist in place of the controls.")
                 .accessibilityHidden(track == nil)
@@ -292,6 +294,7 @@ struct NowPlayingScreen: View {
                 .contentShape(Rectangle())
         }
         .lineStyle()
+        .isFor("lyrics")
         .foregroundColor(Look.accent)
         .barSize()
         .accessibilityHint("Shows the words of this track.")
@@ -317,6 +320,7 @@ struct NowPlayingScreen: View {
             .contentShape(Rectangle())
         }
         .lineStyle()
+        .isFor("up next")
         .barSize()
         .accessibilityLabel("Up Next: \(controller.comes)")
         .accessibilityHint(listed ? "Puts the list away." : "Shows what comes after this track.")
@@ -394,7 +398,7 @@ private struct CallOutLine: View {
 
     var body: some View {
         if let state = controller.state, state.track != nil, Says.noFormat(state) == nil {
-            let said = CallOut(state: state).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { opened = true } }
+            let said = CallOut(state: state).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { opened = true } }.isFor("format")
             if !letters.isAccessibilitySize {
                 Text(" ").font(.footnote).hidden().frame(maxWidth: .infinity).overlay { said.lineLimit(1).minimumScaleFactor(0.6) }
             } else if Loudness.callOut(state) != nil {
@@ -419,9 +423,9 @@ struct Transport: View {
     var body: some View {
         let playing = controller.isPlaying
         HStack(spacing: 0) {
-            mark("backward.fill", 30, "Back: to the start of the track, or to the track before") { controller.transport(.back) }
-            mark(playing ? "pause.fill" : "play.fill", 46, playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }
-            mark("forward.fill", 30, "Next track") { controller.transport(.next) }
+            mark("backward.fill", 30, "Back: to the start of the track, or to the track before") { controller.transport(.back) }.isFor("back")
+            mark(playing ? "pause.fill" : "play.fill", 46, playing ? "Pause" : "Play") { controller.transport(playing ? .pause : .play) }.isFor("play or pause")
+            mark("forward.fill", 30, "Next track") { controller.transport(.next) }.isFor("next")
         }
         .foregroundColor(Look.text)
         .frame(maxWidth: 420)
@@ -488,6 +492,8 @@ struct PositionBar: View {
                 .foregroundColor(Look.dim)
                 .barSize()
             }
+            // Whoever was about to go to another place in the track that has ended means none in this one.
+            .isFor(controller.state?.track.map { ["position", $0.artwork] })
             // In here, where it is drawn anew as the track goes on. VoiceOver would read an old place otherwise, and would read
             // the bar out where it is not shown.
             .accessibilityElement()

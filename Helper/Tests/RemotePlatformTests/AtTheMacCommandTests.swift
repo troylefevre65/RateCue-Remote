@@ -396,9 +396,9 @@ import RemoteTestSupport
         #expect(said["says"] as? String == HomeFailure.accountRefused.note)
     }
 
+    /// Apple does not know the helper yet and gives it no Home. So the setup has macOS ask nobody about it, and leaves it off.
     @Test func setupBringsUpWhatMacOSIsAskedForAndSaysThatNothingIsLeft() throws {
         let apple = FakeHome(leave: .notAsked)
-        apple.set(answers: .allowed, after: 0.3)
         let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
         defer { rig.stop() }
         let home = Home()
@@ -414,20 +414,15 @@ import RemoteTestSupport
         #expect(setup["window"] as? Bool == true)
         #expect(setup["upNext"] as? Bool == true)
         #expect(setup["ready"] as? Bool == true)
-        let said = try #require(setup["home"] as? [String: Any])
-        #expect(said["on"] as? Bool == true)
-        #expect(said["leave"] as? String == "allowed")
-        // With Home on, Apple was asked for Home once, as a remote asks, and gave it.
-        #expect(said["apple"] as? Bool == true)
-        #expect(said["says"] == nil)
-        #expect(apple.timesAppleWasAsked == 1)
+        #expect(setup["home"] == nil)
+        #expect(apple.timesAppleWasAsked == 0 && apple.timesAppleWasAskedAboutTheHelper == 0)
         // Nothing is paired, and the line says so in place of saying that the network is in order.
         let remotes = try #require(setup["handsets"] as? [String: Any])
         #expect(remotes["paired"] as? Int == 0)
         #expect(remotes["connected"] as? Int == 0)
-        // Home was turned on and macOS was set to ask, once. Music was sent no command.
-        #expect(rig.homeSwitch.isOn)
-        #expect(apple.timesThePersonWasAsked == 1)
+        #expect(!rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 0)
+        // Music was sent no command.
         #expect(rig.sent.isEmpty)
     }
 
@@ -642,7 +637,8 @@ import RemoteTestSupport
         #expect(Date().timeIntervalSince(began) >= 15)
     }
 
-    @Test func aRefusalByAppleIsAmongWhatTheSetupSaysIsLeft() throws {
+    /// QA found it on Dec 29, 2026: the setup said that Home is not set up and to run it again, and nobody at the Mac can mend that.
+    @Test func thatAppleDoesNotKnowTheHelperIsNothingLeftAtTheMac() throws {
         let apple = FakeHome()
         apple.set(unknown: .developerNotKnown)
         apple.set(gives: .failure(.developerNotKnown))
@@ -657,12 +653,12 @@ import RemoteTestSupport
         #expect(said["known"] as? Bool == false)
         #expect((said["says"] as? String)?.contains("Apple does not know this helper yet") == true)
 
-        // As the Hi-Fi Mac stood on the evening of Dec 23, 2026: Home on, macOS's leave given, and
-        // Apple refusing. The setup does not say that all is in order.
+        // As the Hi-Fi Mac stands since the evening of Dec 23, 2026: Home on, macOS's leave given, and
+        // Apple refusing. The setup says what Apple answers, and that nothing is left to do.
         let setup = try home.run(["setup", "--no-open", "--wait", "3", "--json"])
-        #expect(setup.status == 2)
+        #expect(setup.status == 0)
         let fields = try #require(setup.lines.first?["setup"] as? [String: Any])
-        #expect(fields["ready"] as? Bool == false)
+        #expect(fields["ready"] as? Bool == true)
         #expect(fields["music"] as? String == "allowed")
         #expect(fields["window"] as? Bool == true)
         let refusal = try #require(fields["home"] as? [String: Any])
@@ -682,5 +678,94 @@ import RemoteTestSupport
         #expect(((known.lines.first?["home"] as? [String: Any])?["apple"] as? [String: Any])?["known"] as? Bool == true)
         // One of the three, and no two.
         #expect(try home.run(["home", "--check", "--allow", "--json"]).status == 1)
+    }
+
+    /// Home was turned on here once, and macOS's question was never answered. The setup does not bring it up again.
+    @Test func theSetupHasMacOSAskNobodyAboutAppleMusic() throws {
+        let apple = FakeHome(leave: .notAsked)
+        apple.set(unknown: .developerNotKnown)
+        let rig = try Rig(home: apple, upNext: FakeUpNext())
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let setup = try home.run(["setup", "--no-open", "--wait", "3", "--json"])
+        #expect(setup.status == 0)
+        let said = try #require((setup.lines.first?["setup"] as? [String: Any])?["home"] as? [String: Any])
+        #expect(said["on"] as? Bool == true && said["leave"] as? String == "notAsked" && said["apple"] == nil)
+        #expect(apple.timesThePersonWasAsked == 0)
+    }
+
+    /// Runs the helper's command to its end: how it ended, what it printed, and what it said beside that.
+    private static func ran(_ words: [String], in home: Home) throws -> (status: Int32, printed: String, said: String) {
+        let process = try #require(home.command(words), "the package has not built ratecue-remote-helper")
+        let printed = Pipe(), said = Pipe()
+        process.standardOutput = printed
+        process.standardError = said
+        try process.run()
+        let out = String(decoding: printed.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let beside = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return (process.terminationStatus, out, beside)
+    }
+
+    /// Until Dec 29, 2026 the command passed over a word it did not know, and ran: `setup --help` set the helper up and turned Home on,
+    /// and `pair --help` opened a pairing. The QA reviewer found it.
+    @Test func whatItDoesNotKnowIsRefusedAndNothingIsDone() throws {
+        let apple = FakeHome(leave: .notAsked)
+        let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        let refused: [[String]] = [
+            ["pair", "now"], ["pair", "--qr"], ["handsets", "all"], ["handsets", "--all"], ["forget", "5a1b2c3d", "6e7f8a9b"], ["forget", "--all"],
+            ["status", "--long"], ["home", "on"], ["home", "--on"], ["setup", "--dry-run"], ["setup", "now"], ["setup", "--wait", "soon"],
+            ["setup", "--no-open", "--wait"], ["up-next", "--pair", "--no-open", "--wait", "soon"], ["up-next", "--add"], ["updates", "now"],
+            ["updates", "--check"], ["stations", "--list"]
+        ]
+        for words in refused {
+            let result = try home.run(words + ["--json"])
+            #expect(result.status == 1, "\(words)")
+            #expect(result.lines.count == 1 && result.lines.first?["error"] is String, "\(words)")
+        }
+        // The helper itself does not start with a word it does not know, and says which one it was. A command that is none is said as well.
+        for words in [
+            ["run", "--port", "x"], ["run", "--port", "70000"], ["run", "--name"], ["run", "--this-mac-only", "now"], ["run", "--this-mac"],
+            ["set-up"], ["--halp"], ["--version", "please"]
+        ] {
+            let result = try Self.ran(words, in: home)
+            #expect(result.status == 1, "\(words)")
+            #expect(result.printed.isEmpty, "\(words) printed \(result.printed)")
+            #expect(result.said.contains(words.count > 1 ? words[words.count - 1] : words[0]), "\(words) said \(result.said)")
+        }
+        try Self.expectNothingDone(rig, apple)
+    }
+
+    @Test func askedForHelpItSaysWhatThereIsAndDoesNothing() throws {
+        let apple = FakeHome(leave: .notAsked)
+        let rig = try Rig(home: apple, homeOn: false, upNext: FakeUpNext())
+        defer { rig.stop() }
+        let home = Home()
+        try home.stand(rig)
+        for words in [
+            [], ["--help"], ["-h"], ["help"], ["setup", "--help"], ["pair", "--help"], ["pair", "-h", "--json"], ["run", "--help"],
+            ["home", "--allow", "--help"], ["updates", "--off", "-h"]
+        ] {
+            let result = try Self.ran(words, in: home)
+            #expect(result.status == 0, "\(words)")
+            #expect(result.printed.contains("Usage: ratecue-remote-helper <command>"), "\(words)")
+        }
+        #expect(try Self.ran(["--version"], in: home).printed == "ratecue-remote-helper \(RemoteServer.helperVersion)\n")
+        try Self.expectNothingDone(rig, apple)
+    }
+
+    /// No pairing is open, Home is off, nobody was asked anything, and Music was told nothing.
+    private static func expectNothingDone(_ rig: Rig, _ apple: FakeHome) throws {
+        let mac = rig.connection()
+        defer { mac.close() }
+        try mac.hello(token: Rig.token)
+        #expect(try mac.request(["type": "pairingState"])["open"] as? Bool == false)
+        #expect(!rig.homeSwitch.isOn)
+        #expect(apple.timesThePersonWasAsked == 0 && apple.timesAppleWasAsked == 0)
+        #expect(rig.sent.isEmpty)
     }
 }

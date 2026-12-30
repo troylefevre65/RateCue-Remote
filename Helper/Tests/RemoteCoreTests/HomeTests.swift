@@ -150,7 +150,8 @@ import Testing
             #expect(error.code == .homeNotAllowed, "\(failure)")
             #expect(error.message.count > 20)
         }
-        #expect(RemoteError(HomeFailure.turnedOff).message.contains("The helper's setup turns it on"))
+        // It sends nobody to the Mac: Apple gives this helper no Home yet, and the setup turns it on no more.
+        #expect(RemoteError(HomeFailure.turnedOff).message == "Apple Music's Home is off at the Mac. A search needs none of it.")
         // The app shows these under its search field, about 45 letters to a line. None is longer
         // than three such lines, and none has a command in it for the phone to break at a hyphen.
         let all: [HomeFailure] = [

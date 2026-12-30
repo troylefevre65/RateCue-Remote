@@ -30,6 +30,7 @@ struct RemoteApp: App {
             // drawn down, is no reason to let it go.
             switch phase {
             case .active: controller.shown()
+            case .inactive: controller.arrives()
             case .background: controller.hidden()
             default: break
             }

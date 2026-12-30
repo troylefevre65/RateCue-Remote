@@ -5,4 +5,23 @@
     <dimen name="album_cover">64dp</dimen>
     <dimen name="leave_top">0dp</dimen>
     <dimen name="leave_side">48dp</dimen>
+
+    <!--
+      The transport's places to tap in half of a phone's screen, which is wider than it is high and
+      narrower than any phone on its side: 160dp with their gaps. A window 360dp wide leaves them
+      as much. They are as high as elsewhere, for what takes their place.
+    -->
+    <dimen name="transport_side">48dp</dimen>
+    <dimen name="transport_side_padding">11dp</dimen>
+    <dimen name="transport_play">56dp</dimen>
+    <dimen name="transport_play_padding">9dp</dimen>
+    <dimen name="transport_gap">4dp</dimen>
+    <dimen name="transport_high">84dp</dimen>
+
+    <!--
+      What plays has as much beside the words of its song in such a window, which a tablet can have
+      too. The words have the rest: 163dp in the smallest free window that Android 16 makes, 387dp
+      wide.
+    -->
+    <dimen name="lyrics_beside">160dp</dimen>
 </resources>

@@ -45,6 +45,9 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     /** Where a mouse's pointer was last. */
     private var pointer: Pair<Float, Float>? = null
 
+    /** What gives the screen its touches. */
+    private val touches by lazy { Touches(this, controller.secondTap) { super.dispatchTouchEvent(it) } }
+
     private val reading = Runnable { if (controller.stage === this) controller.presentation.reads = reads }
 
     /** True where somebody may be reading: see [Pane.reads]. */
@@ -91,6 +94,7 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     /** What lay over the screen has gone, such as a question or the device's own panel. Somebody is there. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        controller.secondTap.focused(this, hasFocus)
         if (hasFocus) controller.presentation.touched()
     }
 
@@ -111,8 +115,18 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
         if (begins) swallowing = alone != null || event.eventTime < quietUntil
         touching = !ends
         if (begins || ends) touched()
-        if (!swallowing) return super.dispatchTouchEvent(event)
-        if (ends) quietUntil = event.eventTime + ViewConfiguration.getDoubleTapTimeout()
+        if (!swallowing) return touches.pass(event)
+        if (!ends) return true
+        val second = controller.secondTap
+        if (event.downTime < quietUntil && second.isSecond(event.rawX, event.rawY, event.eventTime)) {
+            // One more tap there begins nothing anew: whoever hits the place of Pause again and again, since the music is too loud, is to get through.
+            second.kept(event.eventTime)
+        } else {
+            quietUntil = event.eventTime + ViewConfiguration.getDoubleTapTimeout()
+            // Whoever taps twice can take longer than that. The second is not for what lies there now either, at the place of the first.
+            second.tapped(event.rawX, event.rawY, event.eventTime)
+            second.did()
+        }
         return true
     }
 
@@ -161,6 +175,8 @@ abstract class PresentingActivity : Activity(), Controller.Watcher, Controller.S
     private fun away(atOnce: Boolean = false) {
         val gone = alone ?: return
         alone = null
+        // It goes by itself as well, as with a Music that is closed. A finger on its way to it was to bring the rest back, and nothing else.
+        if (!touching) controller.secondTap.changed(gone.root)
         gone.hidden()
         back.take(false)
         beneath(isRead = true)

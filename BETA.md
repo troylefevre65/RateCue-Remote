@@ -35,7 +35,10 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In the library:** an album played in its order, and covers in its lists and in playlists.
 - **On Now Playing:** a way straight to the album of the track that plays, lyrics on a phone, lyrics word by word, and AirPlay outputs.
 - **In a search:** the format of a track before it plays.
+- **In half of a phone that is held sideways,** with another app beside this one: the album picture, with the star and Add to a playlist behind it, and more than one line of a search at a time.
+- **In the app for Android:** a second try where the phone's key store does not open the pairing as the app starts. The app says then that the pairing can no longer be read, and is right again once it is closed and opened. It is known from [a trial on emulated phones](Android/TRIALS.md#dec-29-2026) alone.
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
+- **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** versions for Google Play and the App Store.
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, and Music in English for Play Next.
@@ -60,8 +63,8 @@ The beta's notes say what of this a listener would run into: the store of the Un
 **A set becomes the beta when all four are so:**
 
 1. Every check passes on the commits it was made from: the helper's, the Apple app's and RateCue's on a Mac, and the Android app's at the PC. RateCue's switcher passes [the harness with made-up DACs](https://github.com/troylefevre65/RateCue/issues/132) as well. That is a test. For it some of RateCue's code moves to where a test can reach it, and does what it did before. The move goes in before the set is made, so that what was tested is what is in the set. What the harness shows is recorded apart from what a real DAC did.
-2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets. For the transport beside them it means the Apple TV's own remote, as QA asked: a long draw to the left ends on play or pause and not on the mark for back, a thumb that slips up or down from there and clicks sends nothing, the click after that sends one thing, and the focus stays where it is when the lines go dim again after five seconds. **A Mac that sleeps is tried once as well,** which nobody has done yet: the Mac is put to sleep from the Apple menu, and an app is opened. What is looked at is whether that wakes the Mac, and whether the app is connected again by itself once the Mac is awake. All four agreed to it on the evening of Dec 28, and what comes of it goes into the beta's notes.
-3. QA has no blocker open.
+2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets. For the transport beside them it means the Apple TV's own remote: a long draw to the left ends on play or pause and not on the mark for back, a thumb that slips up or down from there and clicks sends nothing, the click after that sends one thing, and the focus stays where it is when the lines go dim again after five seconds. **A Mac that sleeps is tried once as well,** which nobody has done yet: the Mac is put to sleep from the Apple menu, and an app is opened. What is looked at is whether that wakes the Mac, and whether the app is connected again by itself once the Mac is awake. All four agreed to it on the evening of Dec 28, and what comes of it goes into the beta's notes.
+3. No blocker is open. The three sessions that build the pieces say so, each for its own. Until 1:10 PM on Dec 29, 2026 this was QA's to say. The owner took QA out of the approval chain then, so nothing waits for its word any more. What it finds is mended like any other fault.
 4. The owner has listened with it for a week. That is the week that ends [M5](PLAN.md#what-is-needed), and the evenings that end M6 and M8 and the listening that ends M4 fit into it. It wants apps that stand still, which is what the lock is for. It begins with the set itself in place.
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
@@ -69,7 +72,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 **A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait.
 
 - It stops the music, keeps it from starting, or makes it louder without asking.
-- It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked.
+- It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked. An album whose link fails twice, where the remote says at once that another album plays and names it, is not meant: the owner accepted that on Dec 29, 2026, as [the specification](SPECIFICATION.md#4-playing-a-search-result) has it. Every other choice that fails stays a blocker.
 - It shows a format that is not so. "Unknown", said where it is so, is no fault.
 - It sets the DAC to a format it should not have, or writes to a device that was not chosen or is turned off.
 - It sends something from the Mac that the listener was not told of, or had not said yes to.
@@ -85,7 +88,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | | | |
-| The app for Android | `9774c27` | [App 0.4.1 (build 18)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.1-9774c27) | `a63186c0ca74b427bcbfc326494042e45713cd7d80641ef6d937e81c845222bc` |
+| The app for Android | `a0c662a` | [App 0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) | `3b0ceaae69cd9fa4258da659c1854ee48c06fd956cd5695f515295ebf98bcd07` |
 | The app for iPhone, iPad and Apple TV | | | |
 | RateCue | | | |
 
@@ -96,4 +99,4 @@ Each session fills in its own line when the piece is made: the version and the b
 | The PC | Yes, as it stands here |
 | The development Mac | Yes, with lyrics on an iPad added to what still goes in, and the store's country left waiting |
 | The Hi-Fi Mac | Yes, with what it added to this page. What waits, it sees the same |
-| QA | Yes, with what it added to the blockers. This is a vote on what goes in, and no clearance to release, upload or install |
+| QA | Yes, with what it added to the blockers. Its word is no longer asked for since Dec 29, 2026, as the owner decided |

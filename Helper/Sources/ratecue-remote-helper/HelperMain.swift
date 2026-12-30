@@ -29,9 +29,9 @@ enum HelperMain {
                               It opens System Settings where the access to Music's window is given,
                               which Play Next takes, and looks for it to come. It adds the helper to
                               Music's remotes, which Up Next takes, unless --no-up-next is given.
-                              And it turns Apple Music's Home on, unless --no-home is given. It
-                              waits five minutes for each answer, or as long as --wait says. With
-                              --no-open it opens nothing.
+                              Where Apple Music's Home was turned on here, it says how that
+                              stands, unless --no-home is given. It waits five minutes for each
+                              answer, or as long as --wait says. With --no-open it opens nothing.
           up-next [--pair [--no-open] [--wait <seconds>]]
                               Say whether Music tells the helper what it plays next. Music tells it
                               to the remotes it knows, as it does Apple's Remote app, and has to be
@@ -67,6 +67,8 @@ enum HelperMain {
         `pair`, `handsets`, `forget`, `status`, `setup`, `up-next`, `home` and `updates` talk to the
         running helper from this Mac. `stations` reads and writes a file of the helper's, which it needs
         no running helper for.
+        A word too many, a number that is none, and an option that a command does not have are refused, and
+        nothing is done. With --help among its words it prints this and does nothing.
         With --json each prints what it has to say as JSON, one object on a line, for a program that
         shows the helper and manages it, as RateCue does: `pair --json` prints the pairing when it
         opens and how it ended when it ends. The helper
@@ -88,14 +90,21 @@ enum HelperMain {
         // Each line is written as it is printed, also when the output goes to a file or a pipe.
         setvbuf(stdout, nil, _IOLBF, 0)
         var arguments = Array(CommandLine.arguments.dropFirst())
-        let command = arguments.first
-        if !arguments.isEmpty { arguments.removeFirst() }
-        if ["pair", "handsets", "forget", "status", "home", "stations", "setup", "up-next", "updates"].contains(command ?? "") {
+        // Asked for help anywhere among its words, it says what there is and does nothing else. Until Dec 29, 2026
+        // `setup --help` set the helper up, and `pair --help` opened a pairing.
+        guard let command = arguments.first, command != "help", !arguments.contains("--help"), !arguments.contains("-h") else {
+            print(usage)
+            return
+        }
+        arguments.removeFirst()
+        if ["pair", "handsets", "forget", "status", "home", "stations", "setup", "up-next", "updates"].contains(command) {
             json = flag("--json", in: &arguments)
         }
         do {
             switch command {
-            case "--version": print("ratecue-remote-helper \(RemoteServer.helperVersion)")
+            case "--version":
+                try only(0, arguments, for: command)
+                print("ratecue-remote-helper \(RemoteServer.helperVersion)")
             case "run":
                 try run(&arguments)
                 // The main thread serves the main queue from here on, and Music is talked to on that
@@ -107,16 +116,24 @@ enum HelperMain {
                 log("The main thread's loop ended. The helper is ending, to be started again.")
                 HelperFile.remove()
                 exit(1)
-            case "pair": try pair()
-            case "handsets": try handsets()
-            case "forget": try forget(arguments)
-            case "status": status()
+            case "pair":
+                try only(0, arguments, for: command)
+                try pair()
+            case "handsets":
+                try only(0, arguments, for: command)
+                try handsets()
+            case "forget":
+                try only(1, arguments, for: command)
+                try forget(arguments)
+            case "status":
+                try only(0, arguments, for: command)
+                status()
             case "home": try home(&arguments)
             case "stations": try stations(&arguments)
             case "setup": try setup(&arguments)
             case "up-next": try upNext(&arguments)
             case "updates": try updates(&arguments)
-            default: print(usage)
+            default: throw Problem("There is no command \"\(command)\". Nothing was done. Run ratecue-remote-helper --help.")
             }
         } catch {
             if json {
@@ -134,10 +151,12 @@ enum HelperMain {
 
     static func run(_ arguments: inout [String]) throws {
         logFile = HelperLog()
-        let country = value(of: "--country", in: &arguments) ?? "us"
+        let country = try option("--country", in: &arguments) ?? "us"
         let thisMacOnly = flag("--this-mac-only", in: &arguments)
-        let name = value(of: "--name", in: &arguments) ?? Host.current().localizedName ?? "RateCue Remote helper"
-        let port = value(of: "--port", in: &arguments).flatMap(UInt16.init) ?? (thisMacOnly ? 0 : defaultPort)
+        let given = try option("--name", in: &arguments)
+        let port = try number("--port", in: &arguments, UInt16.init) ?? (thisMacOnly ? 0 : defaultPort)
+        try only(0, arguments, for: "run")
+        let name = given ?? Host.current().localizedName ?? "RateCue Remote helper"
         guard try HelperFile.takeLock() else {
             throw Problem("A helper is already running for this account.")
         }
@@ -352,6 +371,7 @@ enum HelperMain {
         let off = flag("--off", in: &arguments)
         let check = flag("--check", in: &arguments)
         guard [allow, off, check].filter({ $0 }).count <= 1 else { throw Problem("home takes one of --allow, --off and --check.") }
+        try only(0, arguments, for: "home")
         let client = try local()
         defer { client.close() }
         if check {
@@ -474,6 +494,7 @@ enum HelperMain {
         let off = flag("--off", in: &arguments)
         let on = flag("--on", in: &arguments)
         guard [now, off, on].filter({ $0 }).count <= 1 else { throw Problem("updates takes one of --now, --off and --on.") }
+        try only(0, arguments, for: "updates")
         let client = try local()
         defer { client.close() }
         var request: [String: Any] = ["type": "updatesSwitch"]
@@ -520,7 +541,7 @@ enum HelperMain {
     static func upNext(_ arguments: inout [String]) throws {
         let pairs = flag("--pair", in: &arguments)
         let opens = !flag("--no-open", in: &arguments)
-        let wait = value(of: "--wait", in: &arguments).flatMap(Double.init).map { max(0, $0) } ?? 300
+        let wait = try number("--wait", in: &arguments, Double.init).map { max(0, $0) } ?? 300
         guard arguments.isEmpty else { throw Problem("up-next takes --pair, and with it --no-open and --wait <seconds>.") }
         let client = try local()
         defer { client.close() }
@@ -649,7 +670,8 @@ enum HelperMain {
         let opens = !flag("--no-open", in: &arguments)
         let wantsHome = !flag("--no-home", in: &arguments)
         let wantsUpNext = !flag("--no-up-next", in: &arguments)
-        let wait = value(of: "--wait", in: &arguments).flatMap(Double.init).map { max(0, $0) } ?? 300
+        let wait = try number("--wait", in: &arguments, Double.init).map { max(0, $0) } ?? 300
+        try only(0, arguments, for: "setup")
         func say(_ line: String) { if !json { print(line) } }
 
         // The helper itself. After an install the launch agent has just been told to start it.
@@ -743,27 +765,26 @@ enum HelperMain {
             say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")
         }
 
-        // Apple Music's Home. Turned on here unless it was said not to be.
+        // Apple Music's Home is not turned on here. Apple does not know this helper yet and gives it none, so macOS would ask somebody
+        // about it for nothing. Until Dec 29, 2026 it was turned on, and what nobody at the Mac can mend was among what is left to do.
         var home: (on: Bool, leave: String, apple: Bool?, says: String?)?
+        // True once Apple is found to know the helper. What keeps Home from the remotes then is at this Mac.
+        var appleKnows = false
         if wantsHome {
-            var state = try client.request(["type": "homeLeave", "allow": true])
-            if state["asking"] as? Bool == true {
-                say("")
-                say("macOS is asking whether RateCue Remote Helper may use Apple Music, for Home on the remotes. Allow it.")
-                let homeBy = Date().addingTimeInterval(wait)
-                while state["asking"] as? Bool == true, Date() < homeBy {
-                    Thread.sleep(forTimeInterval: 1)
-                    state = try client.request(["type": "homeLeave"])
-                }
+            let state = try client.request(["type": "homeLeave"])
+            if state["on"] as? Bool == true {
+                home = (true, state["leave"] as? String ?? "", nil, nil)
+            } else {
+                say("Apple Music's Home is left off: Apple does not know this helper yet, and gives it none. Searching Apple Music works without it.")
             }
-            home = (state["on"] as? Bool == true, state["leave"] as? String ?? "", nil, nil)
-            if home?.on == true, home?.leave == "allowed" {
+            if home?.leave == "allowed" {
                 say("Apple Music's Home is turned on. To turn it off: ratecue-remote-helper home --off")
                 // Apple is asked afresh whether it knows the helper, and then for Home once, as a
                 // remote would ask, so that what Apple answers is said here and not first on a
                 // remote. A refusal the helper was given a moment ago does not answer in Apple's
                 // place. What Home holds is counted and not shown.
                 let known = knownToApple(client)
+                appleKnows = known.known
                 do {
                     if !known.known { throw RemoteClient.Failure.refused(code: "homeUnavailable", message: known.says ?? "Apple did not answer.", fields: [:]) }
                     let given = try client.request(["type": "home"], timeout: 45)["home"] as? [String: Any]
@@ -784,7 +805,7 @@ enum HelperMain {
                     home?.says = "The helper did not answer about Home: \(error)"
                     say(home?.says ?? "")
                 }
-            } else {
+            } else if home != nil {
                 say("Apple Music's Home is turned on, and macOS has not let the helper use Apple Music (\(home?.leave ?? "")). ratecue-remote-helper home says how it stands.")
             }
         }
@@ -812,8 +833,9 @@ enum HelperMain {
             handsetsProblem = "The helper did not say which remotes are paired: \(error)."
         }
 
+        let homeAtStake = appleKnows ? home : nil
         let ready = music == "allowed" && handsetsProblem == nil && window && upNext != false
-            && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
+            && (homeAtStake.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
             print(AtTheMac.setup(
                 music: music, window: window, upNext: upNext, home: home, handsets: handsets, handsetsProblem: handsetsProblem, ready: ready
@@ -821,7 +843,7 @@ enum HelperMain {
         } else {
             say("")
             for line in AtTheMac.setupEnding(
-                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home, handsetsProblem: handsetsProblem
+                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: homeAtStake, handsetsProblem: handsetsProblem
             ) { say(line) }
         }
         if !ready {
@@ -854,6 +876,32 @@ enum HelperMain {
         let value = arguments[index + 1]
         arguments.removeSubrange(index...(index + 1))
         return value
+    }
+
+    /// The same, where an option with nothing after it is no word to pass over.
+    static func option(_ name: String, in arguments: inout [String]) throws -> String? {
+        guard let value = value(of: name, in: &arguments) else {
+            if arguments.contains(name) { throw Problem("\(name) needs a value. Nothing was done.") }
+            return nil
+        }
+        return value
+    }
+
+    /// The number after an option. One that is none is not passed over for the usual one: whoever typed it meant something by it.
+    static func number<Number>(_ name: String, in arguments: inout [String], _ read: (String) -> Number?) throws -> Number? {
+        guard let value = try option(name, in: &arguments) else { return nil }
+        guard let number = read(value) else { throw Problem("\(name) takes a number, and \"\(value)\" is not one. Nothing was done.") }
+        return number
+    }
+
+    /// Holds what is left of a command's words against how many it takes, before anything is asked of anybody, as `remotectl`
+    /// does. Until Dec 29, 2026 what a command did not know was passed over, and the command ran.
+    static func only(_ most: Int, _ arguments: [String], for command: String) throws {
+        if let option = arguments.first(where: { $0.hasPrefix("-") }) {
+            throw Problem("\(command) has no option \(option), or has it once. Nothing was done. Run ratecue-remote-helper --help.")
+        }
+        guard arguments.count > most else { return }
+        throw Problem("\(command) takes \(most == 0 ? "no word" : "one word") after it, and \"\(arguments[most])\" is one too many. Nothing was done.")
     }
 
     static func flag(_ name: String, in arguments: inout [String]) -> Bool {

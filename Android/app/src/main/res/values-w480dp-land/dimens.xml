@@ -3,7 +3,8 @@
 <!--
   The transport's places to tap with the phone on its side, where they have about half the
   screen's width and little of its height: 232dp with their gaps. A five-inch phone leaves them
-  about 290dp.
+  about 290dp. In a window of less than 480dp their marks could be cut off, and values-land has
+  others for it.
 -->
 <resources>
     <dimen name="transport_side">64dp</dimen>
@@ -11,4 +12,6 @@
     <dimen name="transport_play">84dp</dimen>
     <dimen name="transport_play_padding">16dp</dimen>
     <dimen name="transport_gap">10dp</dimen>
+    <dimen name="transport_high">0dp</dimen>
+    <dimen name="lyrics_beside">256dp</dimen>
 </resources>
