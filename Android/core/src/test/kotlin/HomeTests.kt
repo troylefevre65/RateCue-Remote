@@ -285,11 +285,11 @@ class HomeTests {
 
     @Test
     fun aHomeThatIsNotTurnedOnAtTheMacIsSaidQuietlyAndAskedForEachTimeItIsInFront() {
-        val words = "Apple Music's Home is off at the Mac. The helper's setup turns it on there."
+        val words = "Apple Music's Home is off at the Mac. A search needs none of it."
         val shown = "Search for songs, albums or artists. $words"
         watch.wanted()
         assertTrue(watch.answered(sent[0], refused(Errors.HOME_NOT_ALLOWED, words)))
-        // It is how every helper begins, and no fault. The list is for searching, and the words say how Home is turned on.
+        // It is how every helper begins, and no fault. The list is for searching, and the words say that a search needs none of it.
         assertTrue(watch.notAllowed)
         assertFalse(watch.failed)
         assertFalse(watch.older)
