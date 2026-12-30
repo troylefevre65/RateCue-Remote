@@ -6,6 +6,10 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
+### In `main`, for the next one
+
+- **A remote has the music where it is.** Every remote was behind it by a tenth of a second and more, and as far behind all through a song. A position bar does not show that, and lyrics that go by with the music lit up late ([#240]).
+
 ### 0.4.0, Dec 29, 2026
 
 Mends alone, for the first beta.
@@ -381,3 +385,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#223]: https://github.com/troylefevre65/RateCue-Remote/pull/223
 [#224]: https://github.com/troylefevre65/RateCue-Remote/pull/224
 [#231]: https://github.com/troylefevre65/RateCue-Remote/pull/231
+[#240]: https://github.com/troylefevre65/RateCue-Remote/pull/240
