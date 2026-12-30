@@ -110,8 +110,9 @@ struct NowPlayingScreen: View {
                 .accessibilityLabel("Library: search, artists, albums and playlists")
                 // With no helper there is nothing to choose from.
                 .opacity(controller.hasHelper ? 1 : 0).disabled(!controller.hasHelper)
-            // It keeps its room where there is nothing to say.
-            ZStack { LinkWords().font(.footnote).lineLimit(3).minimumScaleFactor(0.75).multilineTextAlignment(.center) }.frame(maxWidth: .infinity)
+            // It keeps its room where there is nothing to say. A sentence has as many lines as it needs: with three at the most, and
+            // smaller letters to get there, the two longest lost their ends from the first of the very large sizes on.
+            ZStack { LinkWords().font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity)
             SettingsButton(act: toSettings)
         }
         .padding(.leading, 16).padding(.trailing, 6)
