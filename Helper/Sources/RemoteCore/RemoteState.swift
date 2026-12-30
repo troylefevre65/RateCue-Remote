@@ -170,9 +170,9 @@ public enum StateBuilder {
     /// It passes through that state for a moment as it quits, and the notice is for a Music that
     /// stays there. `opensMusic` is true for a helper that opens Music when a remote asks. `standstill`
     /// is what there is to tell of a track that Music came to and did not play. `station` is true where the
-    /// helper has it that a station plays.
+    /// helper has it that a station plays. `readAt` is when Music gave the position, and `now` where nobody says.
     public static func make(
-        music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
+        music: Result<NowPlaying, MusicError>, rateCue: RateCueStatus?, now: Date, readAt: Date? = nil, stuckIsConfirmed: Bool = true, showsAnAlert: Bool = false,
         opensMusic: Bool = false, standstill: RemoteState.Standstill? = nil, station: Bool = false
     ) -> RemoteState {
         var notices: [String] = []
@@ -197,7 +197,7 @@ public enum StateBuilder {
         if let info = playing?.track {
             track = RemoteState.Track(
                 title: info.title, artist: info.artist, album: info.album, duration: info.duration,
-                position: playing?.position, positionAt: now, fromCatalog: info.fromCatalog,
+                position: playing?.position, positionAt: readAt ?? now, fromCatalog: info.fromCatalog,
                 artwork: "track-\(info.databaseID)", favorite: info.favorite
             )
             musicState.station = station

@@ -37,6 +37,14 @@ import Testing
         #expect((json["music"] as? [String: Any])?["player"] as? String == "playing")
     }
 
+    @Test func thePositionHasTheTimeAtWhichMusicGaveIt() {
+        let playing = NowPlaying(state: .playing, position: 12, track: Self.track, volume: 100), read = Self.now.addingTimeInterval(-0.12)
+        let state = StateBuilder.make(music: .success(playing), rateCue: nil, now: Self.now, readAt: read)
+        #expect(state.track?.positionAt == read)
+        #expect(state.at == Self.now, "The state itself is of now: a remote takes that for the helper's time.")
+        #expect(StateBuilder.make(music: .success(playing), rateCue: nil, now: Self.now).track?.positionAt == Self.now)
+    }
+
     @Test func theNextFormatIsShownOnlyWhileMusicPlays() throws {
         let status = try Self.rateCue(#""certaintyLevel": "unknown", "upcoming": {"stage": "queued", "rateHz": 48000, "bitDepth": 24}"#)
         let stopped = StateBuilder.make(music: .success(NowPlaying(state: .stopped, volume: 100)), rateCue: status, now: Self.now)
