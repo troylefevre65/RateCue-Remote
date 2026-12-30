@@ -90,7 +90,7 @@ Each session fills in its own line when the piece is made: the version and the b
 | Piece | Made from | Version and build | Checksum |
 | --- | --- | --- | --- |
 | The helper | `9b1d901` | [Helper 0.4.0 (build 1349)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.0-9b1d901) | `5136cff57e13afa6c5ea2de9fa1a395bee11cac781f3dbfd48a92b73a647dd80` |
-| The app for Android | `a0c662a` | [App 0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) | `3b0ceaae69cd9fa4258da659c1854ee48c06fd956cd5695f515295ebf98bcd07` |
+| The app for Android | `53d4571` | [App 0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) | `cdcaafb9f45cc6075d2f9769b244fd420dd51b2335c696c6378d825883c9a26d` |
 | The app for iPhone, iPad and Apple TV | `9b1d901` | 0.4.0 (build 1349) | At TestFlight since Dec 29, 2026, for the owner's own devices. No file of it is released |
 | RateCue | `dc19785` | [RateCue 0.11.6 (build 44)](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) | `62df84802a3a0144a39564fe1f54f6304a1d0fc0b4da5d6920a49b5ab5314e9f` |
 

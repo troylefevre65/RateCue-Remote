@@ -23,7 +23,7 @@ The app is a remote and does nothing alone. It controls Apple Music on a Mac tha
 
    <img src="releases-qr.svg" width="205" alt="A QR code with the address of the app's releases">
 
-2. The newest is the first. Its name is "App" with a version and a build number, as in "App 0.4.3 (build 20)". At the end of its text tap **Assets**, which opens the list of its files.
+2. The newest is the first. Its name is "App" with a version and a build number, as in "App 0.4.4 (build 21)". At the end of its text tap **Assets**, which opens the list of its files.
 3. Tap the file whose name begins `RateCue-Remote-Android` and ends in `.apk`. The others there are its checksum and the project's source.
 4. The browser may say that the file might be harmful. It says so of every app that comes as a file. Tap **Download anyway**.
 

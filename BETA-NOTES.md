@@ -31,8 +31,8 @@ These are the versions that are planned. The app's Settings shows its own versio
 | Piece | Runs on | Version |
 | --- | --- | --- |
 | RateCue | The Mac | [0.11.6](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) |
-| RateCue Remote Helper | The Mac | [0.4.0](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.0-9b1d901), which [its guide](INSTALL.md#the-short-way) gets by itself |
-| RateCue Remote, the app | The phone or tablet | [0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) |
+| RateCue Remote Helper | The Mac | [0.4.1](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.1-53d4571), which [its guide](INSTALL.md#the-short-way) gets by itself |
+| RateCue Remote, the app | The phone or tablet | [0.4.4 (build 21)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.4-53d4571) |
 
 ## Setting it up
 
