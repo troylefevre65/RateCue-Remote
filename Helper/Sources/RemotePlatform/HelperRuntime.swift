@@ -37,8 +37,10 @@ public final class HelperRuntime: RemoteBackend {
         /// The longest a client that has said hello waits for a fresh look at Music. After it the
         /// client is told that Music is not answering.
         public var helloWithin = 3.0
-        /// The longest a command waits for its turn with Music. One that has waited longer is not
-        /// sent: whoever tapped has seen nothing happen and has tapped again, or has moved on.
+        /// The longest a command may take from when it reaches the helper to when it is sent to Music:
+        /// its turn with Music, and before that the lookup of a catalog track's album. One that has
+        /// taken longer is not sent: whoever tapped has seen nothing happen and has tapped again, or has
+        /// moved on.
         public var commandWithin = 5.0
         /// For how long Music is still looked at once a second after a look last found it playing.
         /// What it says as one track gives way to the next is over in a moment, and no remote is to
@@ -125,6 +127,12 @@ public final class HelperRuntime: RemoteBackend {
         /// How long Music is looked for each second once a remote asked for it, and has to be there.
         /// After it macOS is asked anew when a remote asks again.
         public var musicComesWithin = 20.0
+        /// A service outside the Mac that has the words of tracks. Nil for a helper with no way to one,
+        /// which says so when asked. `LyricsLookup` has when it is asked, and it is told of no track before
+        /// a remote's listener has said that it may be.
+        public var lyrics: (any LyricsService)?
+        /// After it gave no answer, how long it is left alone, unless it said that it takes longer.
+        public var lyricsNotAskedAgainFor = 10.0
         /// Apple Music's Home. Nil for a helper with no way to it, which says so when asked.
         public var home: (any HomeProviding)?
         /// What gets the cover of a catalog album from Apple's image host. Nil for a helper that has
@@ -201,6 +209,8 @@ public final class HelperRuntime: RemoteBackend {
 
     // Owned by the server's queue.
     private var lastState: RemoteState?
+    /// Whether the place in the track is off from where the remotes have it.
+    private var placeTold = PlaceTold()
     private var lastStateAt = 0.0
     private var clients = 0
     /// How old a state may be and still be the first thing a client is told.
@@ -213,6 +223,11 @@ public final class HelperRuntime: RemoteBackend {
     private var unansweredSince: Double?
     /// Music being opened because a remote asked for it, until it answers a look.
     private var opening: Opening?
+    /// The words of tracks. It has a queue of its own for asking for them.
+    private lazy var lyrics = LyricsLookup(
+        service: parts.lyrics, notAskedAgainFor: parts.lyricsNotAskedAgainFor, serverQueue: serverQueue,
+        track: { [weak self] in self?.lastState?.track }, log: { [weak self] in self?.server.log($0) }
+    )
 
     /// Music being opened. Owned by the server's queue.
     private struct Opening {
@@ -243,6 +258,11 @@ public final class HelperRuntime: RemoteBackend {
     private var lastPlayer = PlayerState.stopped
     /// When a look last found Music playing, by the continuous clock.
     private var lastPlayedAt = -Double.infinity
+    /// When a remote last had Music go to another track, by the same clock.
+    private var remotesWentOnAt = -Double.infinity
+    /// How long after that the remotes have been told of the track at the latest, in seconds. The looks that follow a
+    /// command are over after one.
+    static let toldWithin = 3.0
     private var between = BetweenTracks()
     private var standstill = Standstill()
     private var station = StationWatch()
@@ -501,7 +521,8 @@ public final class HelperRuntime: RemoteBackend {
     /// Keeps `state` as the last one told when it differs from that one, and sends it when there are
     /// clients besides the `greeted`, who have it in their answer to hello. On the server's queue.
     private func tell(_ state: RemoteState, greeted: Int) {
-        if let last = lastState, state.looksTheSame(as: last) { return }
+        if let last = lastState, state.looksTheSame(as: last), !placeTold.isOff(by: state.isAhead(of: last) ?? 0) { return }
+        placeTold.wasTold()
         if let standstill = state.standstill, standstill != lastState?.standstill { server.log("The remotes are told: \(standstill.text)") }
         lastState = state
         guard clients > greeted else { return }
@@ -542,6 +563,8 @@ public final class HelperRuntime: RemoteBackend {
             reply(Messages.reply(id: id, ["state": lastStateAsOfNow()?.json ?? [:]]))
         case let .transport(action):
             let mine = newGeneration()
+            // A place in the track comes with no track. It is for the one that the remotes were last told of.
+            let told = lastState?.track.flatMap { PictureTiming.databaseID(inRef: $0.artwork) }
             onMusicOrLater(id, reply, command: Self.words(for: action)) {
                 // A skip can be what brings Music to a track that it cannot play. Anything else is the
                 // remote's own word on what is to be heard.
@@ -555,9 +578,15 @@ public final class HelperRuntime: RemoteBackend {
                     return nil
                 }
                 let pauses = action == .pause || action == .playpause
+                let goesOn = [.next, .back, .previous].contains(action)
                 // Noted when it is done, and where Music did not answer as well: it may do it all the same.
-                defer { if pauses { self.afterAnError.aRemotePauses(at: self.parts.clock()) } }
-                try self.service.transport(action)
+                defer {
+                    if pauses { self.afterAnError.aRemotePauses(at: self.parts.clock()) }
+                    if goesOn { self.remotesWentOnAt = Clocks.continuous() }
+                }
+                // Whoever had Music go to another track a moment ago means that one, told of it or not.
+                let isTheirs = Clocks.continuous() - self.remotesWentOnAt < Self.toldWithin
+                try self.service.transport(action, inTrack: isTheirs ? nil : told)
                 if pauses { self.between.standsStill() }
                 self.standstill.aRemoteActs()
                 return [:]
@@ -567,16 +596,19 @@ public final class HelperRuntime: RemoteBackend {
         case let .addToPlaylist(databaseID, playlistID):
             // Not a new choice: what plays goes on, and this waits its turn as the star does.
             onMusic(id, reply, command: "add to a playlist") {
-                let tookItIn = try self.logged(addingTrack: databaseID) {
+                var tookItIn: Bool?
+                // What was read of the playlist is no longer what Music has, nor what was read of
+                // the library when the track went into that first. A refusal may have changed either too.
+                defer {
+                    self.keep {
+                        $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
+                        if tookItIn != false { $0.keptLibrary = nil }
+                    }
+                }
+                tookItIn = try self.logged(addingTrack: databaseID) {
                     try self.service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: playlistID)
                 }
-                // What was read of the playlist is no longer what Music has, nor what was read of
-                // the library when the track went into that first.
-                self.keep {
-                    $0.keptPlaylists.removeAll { $0.value.persistentID == playlistID }
-                    if tookItIn { $0.keptLibrary = nil }
-                }
-                return tookItIn ? ["addedToLibrary": true] : [:]
+                return tookItIn == true ? ["addedToLibrary": true] : [:]
             }
         case let .favorite(databaseID, on):
             // Not a new choice: what plays goes on. It is sent within five seconds or not at all, as
@@ -667,11 +699,13 @@ public final class HelperRuntime: RemoteBackend {
                 }
             }
         case let .play(reference, shuffled):
+            let asked = Clocks.continuous()
             let mine = newGeneration()
             reply(Messages.reply(id: id))
             let shuffle: Bool? = shuffled ? true : parts.playTurnsShuffleOff ? false : nil
-            play(reference, shuffle: shuffle, request: id, client: client, generation: mine)
+            play(reference, shuffle: shuffle, request: id, client: client, generation: mine, asked: asked)
         case let .playNext(reference):
+            let asked = Clocks.continuous()
             // A play sequence holds the Music queue until it ends, so the request would wait behind
             // it and could be put after a track the sequence then skips past, or run out of its five
             // seconds. It is answered at once, in words for the screen, and asked again when it plays.
@@ -681,7 +715,7 @@ public final class HelperRuntime: RemoteBackend {
             }
             // Not a new choice: nothing that plays is touched, and no generation is ended.
             let putNext: (CatalogAlbum?) -> Void = { album in
-                self.onMusic(id, reply, command: "play next") {
+                self.onMusic(id, reply, command: "play next", asked: asked) {
                     self.setPuttingNext(true)
                     defer { self.setPuttingNext(false) }
                     try self.service.playNext(reference, album: album, country: self.parts.country)
@@ -690,7 +724,7 @@ public final class HelperRuntime: RemoteBackend {
             }
             if case let .catalog(albumID, _) = reference {
                 tapped {
-                    switch self.album(albumID) {
+                    switch self.album(albumID, for: "play next", asked: asked) {
                     case let .success(album): putNext(album)
                     case let .failure(error): reply(Messages.failure(id: id, error))
                     }
@@ -718,6 +752,9 @@ public final class HelperRuntime: RemoteBackend {
             updatesQueue.async { reply(self.updates(fresh: fresh, id: id)) }
         case .upNext:
             upNextQueue.async { reply(self.upNext(id: id)) }
+        case let .lyrics(databaseID, ask):
+            // Music is asked for nothing, and so this waits for nothing of Music's.
+            lyrics.answer(ofTrack: databaseID, ask: ask, id: id, reply)
         case let .musicPairing(open):
             upNextQueue.async { reply(self.musicPairing(open: open, id: id)) }
         case .openMusic:
@@ -1600,26 +1637,29 @@ public final class HelperRuntime: RemoteBackend {
         func play(furtherOnBy places: Int) throws -> Bool { try queue.sync { try way.play(furtherOnBy: places) } }
     }
 
-    private func play(_ reference: ItemReference, shuffle: Bool?, request: Int, client: Int, generation mine: Int) {
+    private func play(_ reference: ItemReference, shuffle: Bool?, request: Int, client: Int, generation mine: Int, asked: Double) {
         let send: (String) -> Void = { text in self.serverQueue.async { self.server.send(text, to: client) } }
         let failed: (RemoteError) -> Void = { error in
             send(Messages.playEvent(request: request, stage: .failed(.musicDidNotStart), reason: error))
         }
+        let replaced = RemoteError(.replaced, "Another choice took this one's place.")
         let onMusic: (CatalogAlbum?) -> Void = { album in
-            let asked = Clocks.continuous()
+            let queued = Clocks.continuous()
             self.commandWaits()
             self.musicQueue.async {
                 self.commandHasItsTurn()
                 defer { self.listenerActed() }
                 guard self.currentGeneration() == mine else {
-                    failed(RemoteError(.replaced, "Another choice took this one's place."))
+                    failed(replaced)
                     return
                 }
-                if let refusal = self.refusal(of: "a choice", asked: asked) {
+                if let refusal = self.refusal(of: "a choice", asked: asked, queued: queued) {
                     failed(refusal)
                     self.queueLook()
                     return
                 }
+                self.holdToItsTime("a choice", asked: asked, queued: queued)
+                defer { self.music.beforeTheFirstChange = nil }
                 self.setSequenceRunning(true)
                 defer { self.setSequenceRunning(false) }
                 self.nothingStandsAnyMore()
@@ -1658,6 +1698,7 @@ public final class HelperRuntime: RemoteBackend {
                 }
                 // The sequence has watched Music itself, so what it left is told as it is found.
                 self.between.standsStill()
+                self.remotesWentOnAt = Clocks.continuous()
                 // And whoever chose what Music does not play has been told why. That is not gone past.
                 self.afterAnError.aRemoteActs(at: self.parts.clock())
                 self.lookNowAndAgain()
@@ -1665,7 +1706,13 @@ public final class HelperRuntime: RemoteBackend {
         }
         if case let .catalog(albumID, _) = reference {
             tapped {
-                switch self.album(albumID) {
+                let isMine = { self.currentGeneration() == mine }
+                let found = isMine() ? self.album(albumID, for: "a choice", asked: asked, while: isMine) : nil
+                guard let found, isMine() else {
+                    failed(replaced)
+                    return
+                }
+                switch found {
                 case let .success(album): onMusic(album)
                 case let .failure(error): failed(error)
                 }
@@ -1852,22 +1899,25 @@ public final class HelperRuntime: RemoteBackend {
 
     /// Runs `work` on the Music queue, answers with what it returns or with its error, and looks at
     /// Music again, since the request may have changed what is playing. `command` names a request
-    /// that changes what Music does, for the log. Such a request is not sent late.
+    /// that changes what Music does, for the log. Such a request is not sent late: `asked` is when it
+    /// reached the helper, which is now unless something was looked up for it first.
     private func onMusic(
-        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, _ work: @escaping () throws -> [String: Any]
+        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, asked: Double = Clocks.continuous(),
+        _ work: @escaping () throws -> [String: Any]
     ) {
-        onMusicOrLater(id, reply, command: command) { try work() }
+        onMusicOrLater(id, reply, command: command, asked: asked) { try work() }
     }
 
     /// The same, for work that may keep the request and answer it later. It then returns nil, and
     /// the client is told nothing here.
     private func onMusicOrLater(
-        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, _ work: @escaping () throws -> [String: Any]?
+        _ id: Int, _ reply: @escaping (String) -> Void, command: String? = nil, asked: Double = Clocks.continuous(),
+        _ work: @escaping () throws -> [String: Any]?
     ) {
-        let asked = Clocks.continuous()
+        let queued = Clocks.continuous()
         // A Music that is not answering is known here already, and the client is told at once. Its
         // turn in the queue would come only when the question now waiting on Music has run out.
-        if let refusal = refusal(of: command, asked: asked) {
+        if let refusal = refusal(of: command, asked: asked, queued: queued) {
             reply(Messages.failure(id: id, refusal))
             queueLook()
             return
@@ -1878,12 +1928,14 @@ public final class HelperRuntime: RemoteBackend {
             defer { if command != nil { self.listenerActed() } }
             // Asked again when its turn has come: what was before it may have found Music silent,
             // or have kept it waiting too long.
-            if let refusal = self.refusal(of: command, asked: asked) {
+            if let refusal = self.refusal(of: command, asked: asked, queued: queued) {
                 reply(Messages.failure(id: id, refusal))
                 // The look that finds Music answering again is what lets the next request through.
                 self.queueLook()
                 return
             }
+            if let command { self.holdToItsTime(command, asked: asked, queued: queued) }
+            defer { if command != nil { self.music.beforeTheFirstChange = nil } }
             do {
                 guard let answer = try work() else { return }
                 reply(Messages.reply(id: id, answer))
@@ -1959,19 +2011,28 @@ public final class HelperRuntime: RemoteBackend {
     }
 
     /// Why a request is not put to Music, or nil when it is to be. `command` is nil for a request
-    /// that only reads, which may be answered late. From the server's queue when the request comes,
-    /// and from the Music queue when its turn has come.
-    private func refusal(of command: String?, asked: Double) -> RemoteError? {
+    /// that only reads, which may be answered late. `asked` is when the request reached the helper, and
+    /// `queued` when it was put in the Music queue. From the server's queue when the request comes, and
+    /// from the Music queue when its turn has come.
+    private func refusal(of command: String?, asked: Double, queued: Double) -> RemoteError? {
         if music.leftUnanswered {
             if let command { log("Music is not answering. Not sent: \(command).") }
             return RemoteError(.musicTimeout, "Music is not answering. Nothing was sent to it.")
         }
-        let waited = Clocks.continuous() - asked
-        if let command, waited > parts.commandWithin {
-            log("Music was busy for \(Self.seconds((waited * 10).rounded() / 10)) seconds. Not sent: \(command).")
+        let now = Clocks.continuous()
+        if let command, now - asked > parts.commandWithin {
+            log("Music was busy for \(Self.seconds(((now - queued) * 10).rounded() / 10)) seconds. Not sent: \(command).")
             return RemoteError(.musicTimeout, "Music was busy, and the command waited too long to be sent.")
         }
         return nil
+    }
+
+    /// Has a command that is about to begin asked once more whether it is in time, before the first thing it
+    /// changes in Music. It begins with questions, and Music can take long over those. On the Music queue.
+    private func holdToItsTime(_ command: String, asked: Double, queued: Double) {
+        music.beforeTheFirstChange = { [unowned self] in
+            if let refusal = refusal(of: command, asked: asked, queued: queued) { throw refusal }
+        }
     }
 
     private static func words(for action: TransportAction) -> String {
@@ -2369,7 +2430,26 @@ public final class HelperRuntime: RemoteBackend {
 
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
 
-    private func album(_ albumID: Int) -> Result<CatalogAlbum, RemoteError> {
+    /// The album of a track that somebody tapped to play or to put next, for `command`, which reached the
+    /// helper at `asked`. The time Apple's search service takes is part of the time such a tap has
+    /// (`commandWithin`): it can take 15 seconds, and by then the remote has stopped waiting. So the lookup
+    /// is given up when that time is over, and Music is sent nothing. It is also given up as soon as
+    /// `wanted` says no, and whoever tapped something else meanwhile does not wait for it. On the search
+    /// queue.
+    private func album(
+        _ albumID: Int, for command: String, asked: Double, while wanted: () -> Bool = { true }
+    ) -> Result<CatalogAlbum, RemoteError> {
+        let isInTime = { Clocks.continuous() - asked <= self.parts.commandWithin }
+        // Its turn can come too late as well, after another lookup. Apple is then asked nothing.
+        if isInTime() {
+            let found = album(albumID) { isInTime() && wanted() }
+            if isInTime() { return found }
+        }
+        log("Apple's search service took longer than \(Self.seconds(parts.commandWithin)) seconds. Not sent: \(command).")
+        return .failure(RemoteError(.searchUnavailable, "Apple's search service did not answer in time. Nothing was sent to Music."))
+    }
+
+    private func album(_ albumID: Int, while wanted: () -> Bool = { true }) -> Result<CatalogAlbum, RemoteError> {
         let now = ProcessInfo.processInfo.systemUptime
         if let kept = albums.value(for: String(albumID), at: now) {
             rememberCovers(of: kept)
@@ -2377,7 +2457,7 @@ public final class HelperRuntime: RemoteBackend {
         }
         do {
             try admit(now)
-            let album = try parts.catalog.album(albumID)
+            let album = try parts.catalog.album(albumID, while: wanted)
             albums.keep(album, for: String(albumID), at: now)
             rememberCovers(of: album)
             return .success(album)

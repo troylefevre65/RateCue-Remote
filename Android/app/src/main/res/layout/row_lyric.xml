@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- One row of a track's words with times. A tap goes to it in the track. A stretch with no
+     singing is a row too, and has a note in place of words. How bright a row is and how large its
+     letters are is given where it is made: see LyricsView. A line that is broken is broken in two
+     of about one length, and never within a word. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_lyric"
+    android:breakStrategy="balanced"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="start|center_vertical"
+    android:hyphenationFrequency="none"
+    android:minHeight="48dp"
+    android:paddingStart="12dp"
+    android:paddingTop="7dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="7dp"
+    android:textColor="?attr/remoteText"
+    android:textStyle="bold" />

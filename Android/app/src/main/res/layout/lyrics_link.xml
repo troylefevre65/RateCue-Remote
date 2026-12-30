@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The state of the connection, beside what plays. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/link"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="?attr/remoteTextDim"
+    android:textSize="@dimen/link" />

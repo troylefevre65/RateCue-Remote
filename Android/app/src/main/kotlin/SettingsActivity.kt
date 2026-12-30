@@ -17,6 +17,7 @@ import org.ratecue.remote.core.DeviceMatch
 import org.ratecue.remote.core.DeviceWay
 import org.ratecue.remote.core.FormatWords
 import org.ratecue.remote.core.Link
+import org.ratecue.remote.core.LyricsWatch
 import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.Wire
 import java.text.ParseException
@@ -58,7 +59,7 @@ class SettingsActivity : PresentingActivity() {
         dress()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
-        findViewById<View>(R.id.leave).setOnClickListener { finish() }
+        findViewById<View>(R.id.leave).setOnClickListener { uncover() }
         link = findViewById(R.id.link)
         scroll = findViewById(R.id.scroll)
         place = savedInstanceState?.getInt(PLACE)
@@ -85,6 +86,7 @@ class SettingsActivity : PresentingActivity() {
             controller.presentationOn = on
             changed()
         }
+        lyrics()
         val look = findViewById<RadioGroup>(R.id.look)
         look.check(if (options.light) R.id.look_light else R.id.look_dark)
         look.setOnCheckedChangeListener { _, id ->
@@ -97,8 +99,18 @@ class SettingsActivity : PresentingActivity() {
         // What a tap on a row lights up is cut off by the card's round corners.
         findViewById<View>(R.id.ways).clipToOutline = true
         for ((row, device) in listOf(R.id.way_differs to DeviceMatch.Differs, R.id.way_on_purpose to DeviceMatch.OnPurpose)) way(findViewById(row), device)
-        pair.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+        pair.setOnClickListener { goTo(Intent(this, PairActivity::class.java)) }
         forget.setOnClickListener { offerToForget() }
+    }
+
+    /** Whether the Mac may ask LRCLIB for the words of what plays, for this device. A tablet alone has a page with them, and a phone has no such switch. */
+    private fun lyrics() {
+        val option = findViewById<Switch>(R.id.lyrics_option)
+        val note = findViewById<TextView>(R.id.lyrics_note)
+        for (view in listOf<View>(findViewById(R.id.lyrics_card), note)) view.visibility = if (onTablet) View.VISIBLE else View.GONE
+        note.text = LyricsWatch.OF_THE_SWITCH
+        option.isChecked = controller.lyricsFromLRCLIB
+        option.setOnCheckedChangeListener { _, on -> controller.lyricsFromLRCLIB = on }
     }
 
     /** One of the two kinds of a device that does not have the track's format, and what was chosen to be seen of it. */
@@ -151,7 +163,7 @@ class SettingsActivity : PresentingActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.forget_do) { _, _ -> controller.forget() }
             .create()
-        question.ask(Question.Of.Forgetting, dialog)
+        question.ask(Question.Of.Forgetting, dialog, carefully = true)
     }
 
     /**

@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The position in the track: a thin line under the picture, with the time gone under its start
      and the time left under its end. Under those, Music's shuffle and its repeat, and between
-     them the format in its small place. layout-land has the two times alone here, and the rest
-     with the track's words. -->
+     them the format in its small place. On a screen on its side position_bar is in its stead: the
+     line with the two times alone, for the rest is with the track's names there. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <SeekBar

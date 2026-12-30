@@ -110,6 +110,22 @@ class RuleExamplesTests {
         "praises" to { given -> JsonPrimitive(Loudness.praises(given.state())) },
     )
 
+    /** What is asked before a song is put next, as its examples have it. */
+    private fun asked(asked: LouderNext.Asked?): JsonElement = asked?.let {
+        buildJsonObject {
+            put("title", it.title)
+            put("words", it.words)
+        }
+    } ?: JsonNull
+
+    @Test
+    fun whatIsAskedBeforeASongIsPutNext() = holds(
+        "louder-next", emptyMap(),
+        "asks" to { given -> asked(LouderNext.asks(given.state())) },
+        "asksAgain" to { given -> asked(LouderNext.asksAgain(LouderNext.asks(RemoteState.read(given.part("said")!!)!!)!!, given.state())) },
+        "answers" to { _ -> JsonArray(listOf(LouderNext.CANCEL, LouderNext.GO_ON).map(::JsonPrimitive)) },
+    )
+
     private fun link(link: JsonObject): Link = when (link.text("is")) {
         "idle" -> Link.Idle
         "looking" -> Link.Looking(link.whole("failures")!!, link.text("why"))
@@ -164,6 +180,7 @@ class RuleExamplesTests {
         "notAdded" to { given -> words(Says.notAdded(given.error())) },
         "noReleases" to { given -> words(Says.noReleases(given.error())) },
         "unanswered" to { given -> words(Says.unanswered(given.flag("connected")!!)) },
+        "staysFor" to { given -> JsonPrimitive(Says.staysFor(given.text("words")!!)) },
         "toSearch" to { given -> words(Says.toSearch(given.scope())) },
         "nothingFound" to { given ->
             val kind = SearchKind.entries.first { it.wire == given.text("kind") }
@@ -301,6 +318,16 @@ class RuleExamplesTests {
     )
 
     @Test
+    fun whatTheHelpersClockReads() = holds(
+        "helper-clock", emptyMap(),
+        "reads" to { given ->
+            val clock = HelperClock()
+            for (state in given.list("states")!!.map { it as JsonObject }) clock.saw(state.whole("made")!!.toLong(), state.whole("came")!!.toLong())
+            JsonPrimitive(clock.millis(given.whole("tick")!!.toLong()))
+        },
+    )
+
+    @Test
     fun whatStaysOnShow() = holds(
         "state-watch", emptyMap(),
         "stays" to { given ->
@@ -367,6 +394,44 @@ class RuleExamplesTests {
             }
         },
     )
+
+    /** Each example is a run of things that happen, and then a finger that comes down. */
+    @Test
+    fun whichTapIsTheSecondHalfOfTheOneBefore() = holds(
+        "second-tap", emptyMap(),
+        "isSecond" to { given -> JsonPrimitive(given.taps().isSecond(given.number("x")!!.toFloat(), given.number("y")!!.toFloat(), given.whole("at")!!.toLong())) },
+        "turns" to { given -> JsonPrimitive(given.taps().turns(SecondTap.Mark.Player, given.whole("at")!!.toLong())) },
+    )
+
+    /** The rule for the second tap, once it was told of these steps. */
+    private fun JsonObject.taps(): SecondTap {
+        val taps = SecondTap(near = SecondTap.NEAR.toFloat())
+        var last = 0L
+        for (step in list("steps")!!.map { it as JsonObject }) {
+            when (val what = step.keys.single()) {
+                "tapped" -> step.part(what)!!.let {
+                    last = it.whole("at")!!.toLong()
+                    taps.tapped(it.number("x")!!.toFloat(), it.number("y")!!.toFloat(), last)
+                }
+                "opens" -> taps.opens()
+                "arrives" -> taps.arrives(step.whole(what)!!.toLong())
+                "covered" -> taps.covered(step.whole(what)!!.toLong())
+                "uncovered" -> step.part(what)!!.let { taps.uncovered(from = it.number("from")!!.toFloat(), at = it.whole("at")!!.toLong()) }
+                "changed" -> step.part(what)!!.let { place ->
+                    val (left, top, right, bottom) = listOf("left", "top", "right", "bottom").map { place.number(it)!!.toFloat() }
+                    taps.changed(left, top, right, bottom, at = place.whole("at")!!.toLong())
+                }
+                "came" -> taps.came(step.whole(what)!!.toLong())
+                "did" -> taps.did(step.whole(what)!!.toLong())
+                "turns" -> taps.turns(SecondTap.Mark.Player, last)
+                "turned" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong())
+                "turnedToPause" -> taps.turned(SecondTap.Mark.Player, step.whole(what)!!.toLong(), toPause = true)
+                "kept" -> taps.kept(step.whole(what)!!.toLong())
+                else -> error("No step is called $what.")
+            }
+        }
+        return taps
+    }
 
     @Test
     fun whichLineIsTheOneThatPlays() = holds(

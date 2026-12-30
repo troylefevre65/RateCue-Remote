@@ -20,6 +20,152 @@ class AddTests {
 
     private fun reply(text: String) = assertIs<Incoming.Reply>(Messages.read(text))
 
+    private val line = FakeLine()
+    private val timer = FakeTimer()
+    private val session = Session(line, timer, "0.1.0 (1)", object : Session.Listener {
+        override fun linkChanged(link: Link) = Unit
+        override fun stateChanged(state: RemoteState?) = Unit
+    })
+    private val watch = AddWatch()
+    private val evening = ItemReference(fields("""{"source":"playlist","playlistId":"00000000000000AB"}"""))
+
+    /** Plays the helper's part up to a good hello. */
+    private fun connect() {
+        session.start("token")
+        greet()
+    }
+
+    private fun greet() {
+        line.events!!.opened()
+        line.events!!.text(Fixtures.read("replies.json").getValue("hello").toString().replace("\"id\":1", "\"id\":${line.last().whole("id")}"))
+        assertIs<Link.Connected>(session.link)
+    }
+
+    /** Asks for the add as the app does. What is given back has what the app says of a request that ended with no answer. */
+    private fun add(): List<String?> {
+        val said = ArrayList<String?>()
+        assertTrue(watch.asks())
+        session.request(Request.AddToPlaylist("track-4102", evening)) { said.add(watch.ended(it)) }
+        return said
+    }
+
+    private fun adds() = line.sent.count { fields(it).text("type") == "addToPlaylist" }
+
+    @Test
+    fun anAddWhoseConnectionWentBeforeTheAnswerIsNotTakenForOneThatWasNeverSent() {
+        connect()
+        val said = add()
+        assertEquals(1, adds())
+        assertTrue(said.isEmpty() && watch.isAsked, "It waits for the answer.")
+        assertFalse(watch.asks(), "No other playlist is chosen meanwhile.")
+
+        line.events!!.closed(null)
+        assertEquals(listOf<String?>("The connection was lost before the helper answered. The playlist itself says whether the track was added."), said)
+        assertFalse(watch.isAsked)
+        assertTrue(watch.isInDoubt, "The playlists are to be read again.")
+
+        // On the next connection it is not sent a second time: that could add the track twice.
+        timer.pass(500)
+        greet()
+        assertEquals(1, adds())
+        assertTrue(watch.isInDoubt)
+        // Once the playlists have been read there is nothing more to look for, and not on any connection after it.
+        watch.looked()
+        assertFalse(watch.isInDoubt)
+        line.events!!.closed(null)
+        assertFalse(watch.isInDoubt)
+    }
+
+    @Test
+    fun anAddThatCouldNotBeSentIsSaidToHaveAskedNothing() {
+        val unsent = listOf<String?>("Not connected to the helper, so nothing was asked.")
+        assertEquals(unsent, add())
+        assertFalse(watch.isAsked)
+        assertFalse(watch.isInDoubt, "Nothing was sent, so there is nothing to look for.")
+
+        // So it is where the connection is thought to stand, and does not take the request.
+        connect()
+        line.broken = true
+        assertEquals(unsent, add())
+        assertFalse(watch.isInDoubt)
+        assertEquals(0, adds())
+    }
+
+    @Test
+    fun oneThatWasSentBeforeDoesNotMakeTheNextOneLookSent() {
+        connect()
+        assertEquals(emptyList(), add())
+        line.events!!.text("""{"id":${line.last().whole("id")},"ok":true}""")
+        assertFalse(watch.isAsked)
+        line.events!!.closed(null)
+        assertEquals(listOf<String?>("Not connected to the helper, so nothing was asked."), add())
+        assertFalse(watch.isInDoubt)
+    }
+
+    @Test
+    fun oneThatIsInDoubtIsStillLookedForWhenTheNextOneCouldNotBeSentOrWasRefused() {
+        connect()
+        add()
+        line.events!!.closed(null)
+        add()
+        assertTrue(watch.isInDoubt, "The first may have been done at the Mac.")
+
+        timer.pass(500)
+        greet()
+        add()
+        refuse("notAdded", "Music no longer has that playlist. Nothing was added.")
+        assertTrue(watch.isInDoubt, "That says nothing of the first.")
+    }
+
+    /** The helper refuses the last request, under this name and in these words. */
+    private fun refuse(code: String, words: String) =
+        line.events!!.text("""{"error":"$code","id":${line.last().whole("id")},"message":"$words","ok":false}""")
+
+    @Test
+    fun oneThatTheHelperCouldNotSeeInThePlaylistIsLookedForAndIsNotSentAgain() {
+        connect()
+        val words = "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again."
+        val said = add()
+        // The name as the helper writes it, and not the app's word for it: no example of it is in the protocol's folder.
+        refuse("notConfirmed", words)
+        assertEquals(listOf(null), said, "It is said in the helper's words, as any refusal is.")
+        assertEquals(words, Says.notAdded(RemoteError(Errors.NOT_CONFIRMED, words)))
+        assertFalse(watch.isAsked)
+        assertTrue(watch.isInDoubt, "The playlists are to be read again.")
+        assertEquals(1, adds(), "It is not sent a second time: that could add the track twice.")
+        watch.looked()
+        assertFalse(watch.isInDoubt)
+
+        // Any other refusal says that nothing was added, and there is nothing to look for.
+        for (code in listOf("notAdded", "wrongTrack", "musicTimeout", "badRequest")) {
+            add()
+            refuse(code, "Nothing was added.")
+            assertFalse(watch.isInDoubt, code)
+        }
+    }
+
+    @Test
+    fun oneThatTheHelperNeverAnsweredIsSaidSoWhileTheConnectionStands() {
+        connect()
+        val said = add()
+        timer.pass(Session.ADD_WITHIN)
+        assertEquals(listOf<String?>("The helper did not answer. The playlist itself says whether the track was added."), said)
+        assertFalse(watch.isAsked)
+        assertFalse(watch.isInDoubt)
+    }
+
+    @Test
+    fun whatTheHelperAnsweredIsSaidByItsAnswer() {
+        connect()
+        val refused = add()
+        line.events!!.text("""{"error":"notAdded","id":${line.last().whole("id")},"message":"The track is in that playlist already. Nothing was added.","ok":false}""")
+        assertEquals(listOf(null), refused)
+        val done = add()
+        line.events!!.text("""{"id":${line.last().whole("id")},"ok":true}""")
+        assertEquals(listOf(null), done)
+        assertFalse(watch.isAsked || watch.isInDoubt)
+    }
+
     @Test
     fun aPlaylistTakesATrackOnlyWhereTheHelperSaysSo() {
         val playlists = assertNotNull(

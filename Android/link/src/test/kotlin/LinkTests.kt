@@ -2,6 +2,7 @@
 package org.ratecue.remote.link
 
 import okhttp3.tls.HandshakeCertificates
+import org.ratecue.remote.core.AddWatch
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
 import org.ratecue.remote.core.DeviceMatch
@@ -20,7 +21,11 @@ import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.LouderNext
 import org.ratecue.remote.core.Loudness
+import org.ratecue.remote.core.Lyrics
+import org.ratecue.remote.core.LyricsSheet
+import org.ratecue.remote.core.LyricsWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.Outcome
@@ -29,6 +34,7 @@ import org.ratecue.remote.core.PairingLink
 import org.ratecue.remote.core.Passcode
 import org.ratecue.remote.core.PasscodeWatch
 import org.ratecue.remote.core.PassedOver
+import org.ratecue.remote.core.PictureWatch
 import org.ratecue.remote.core.PlayEvent
 import org.ratecue.remote.core.PlayStage
 import org.ratecue.remote.core.Player
@@ -55,6 +61,7 @@ import org.ratecue.remote.core.UpNextRow
 import org.ratecue.remote.core.UpNextWatch
 import org.ratecue.remote.core.Wire
 import org.ratecue.remote.core.positionAt
+import org.ratecue.remote.standin.MadeUpWords
 import org.ratecue.remote.standin.Shelf
 import org.ratecue.remote.standin.StandInHelper
 import org.ratecue.remote.standin.World
@@ -62,6 +69,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -2232,6 +2240,68 @@ class LinkTests {
     }
 
     @Test
+    fun anAddThatWasCutOffIsDoneAtTheMacAllTheSameAndThePlaylistHasTheTrackOnce() {
+        val helper = helper()
+        helper.libraryTakes = 700
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val sunday = playlists()[1]
+        assertEquals(7, sunday.trackCount)
+        // A track from outside the library, which the helper waits for: the connection has time to go meanwhile.
+        remote.play(remote.search("blue train", kind = SearchKind.Albums).single().item)
+        remote.await("the album's first track should be playing") { remote.state?.track?.title == "Blue Train" }
+        val outside = assertNotNull(remote.state?.track?.artwork)
+
+        val watch = AddWatch()
+        val ended = ArrayBlockingQueue<Outcome>(1)
+        assertTrue(watch.asks())
+        remote.timer.run { remote.request(Request.AddToPlaylist(outside, sunday.item)) { ended.put(it) } }
+        remote.await("the helper should have been asked") { said.any { it.startsWith("A remote asked for a track from outside the library.") } }
+        helper.cut()
+        val cut = assertNotNull(ended.poll(5, TimeUnit.SECONDS))
+        assertEquals(Outcome.Lost(connected = false, sent = true), cut)
+        assertEquals(Says.ADD_LOST, watch.ended(cut))
+        assertTrue(watch.isInDoubt)
+
+        // The helper went on with it, and the remote is connected again by itself. The playlist says what came of it.
+        remote.await("the helper should have added the track") { said.any { it.startsWith("A remote added the track") } }
+        remote.await("the remote should be connected again") { remote.links.count { it is Link.Connected } == 2 && remote.state != null }
+        assertEquals(8, playlists()[1].trackCount)
+        val lines = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlist(sunday.item, 0, 100))).reply.playlist).page.lines
+        assertEquals(1, lines.count { it.title == "Blue Train" })
+        assertEquals("Blue Train", lines.last().title)
+    }
+
+    @Test
+    fun anAddThatMusicIsLateToShowIsNotConfirmedAndThePlaylistHasTheTrackAfterAll() {
+        val helper = helper()
+        helper.playlistWithin = 100
+        helper.playlistTakes = 500
+        val remote = connected(helper)
+        fun playlists() = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Playlists)).reply.playlists)
+        val sunday = playlists()[1]
+        assertEquals(7, sunday.trackCount)
+
+        val watch = AddWatch()
+        assertTrue(watch.asks())
+        val unseen = remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))
+        val error = assertIs<Outcome.Refused>(unseen).error
+        assertEquals(Errors.NOT_CONFIRMED, error.code)
+        assertEquals(
+            "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again.",
+            Says.notAdded(error),
+        )
+        assertNull(watch.ended(unseen))
+        assertTrue(watch.isInDoubt)
+
+        // The playlists say what came of it, once Music has it there. A second try is then told so, and adds nothing.
+        remote.await("the playlist should have the track after all") { said.any { it.startsWith("A remote added the track") } }
+        assertEquals(8, playlists()[1].trackCount)
+        assertEquals(Errors.NOT_ADDED, assertIs<Outcome.Refused>(remote.ask(Request.AddToPlaylist(assertNotNull(remote.state?.track?.artwork), sunday.item))).error.code)
+        assertEquals(8, playlists()[1].trackCount)
+    }
+
+    @Test
     fun aHelperBuiltBeforeAddToPlaylistNamesNoPlaylistThatTakesATrackAndDoesNotKnowTheRequest() {
         val helper = helper()
         helper.knowsAdding = false
@@ -2292,6 +2362,188 @@ class LinkTests {
         val older = assertIs<Outcome.Refused>(remote.ask(Request.Updates())).error
         assertTrue(older.unknownRequest)
         assertNull(Says.noReleases(older))
+    }
+
+    /** Asks for the words of a track, by the name of its picture, and names the services that may be asked. */
+    private fun Remote.words(ref: String, vararg ask: String): Outcome = ask(Request.Lyrics(ref, ask.toList()))
+
+    private fun lyrics(outcome: Outcome): Lyrics = assertNotNull(assertIs<Outcome.Done>(outcome).reply.lyrics)
+
+    @Test
+    fun theWordsAreLookedUpForARemoteThatSaysSoAndThenGivenToEveryRemote() {
+        val helper = helper()
+        val living = connected(helper, "Living room")
+        val kitchen = connected(helper, "Kitchen")
+        val first = assertNotNull(living.state?.track?.artwork)
+
+        // Without the listener's word nothing is looked up. The name of a service that the helper does not have is no such word.
+        for (asked in listOf(kitchen.words(first), kitchen.words(first, "another"))) {
+            val refused = assertIs<Outcome.Refused>(asked).error
+            assertEquals(Errors.LYRICS_NOT_ALLOWED, refused.code)
+            assertFalse(refused.unknownRequest)
+        }
+        assertEquals(0, helper.lookups)
+
+        // Music stands still, and the words come all the same. Nothing is played for them.
+        assertEquals(Player.Paused, living.state?.music?.player)
+        val words = lyrics(living.words(first, "another", LyricsWatch.LRCLIB))
+        assertEquals("lrclib", words.from)
+        assertEquals(StandInHelper.CREDIT, words.credit)
+        assertEquals(MadeUpWords.timed(assertNotNull(living.state?.track?.duration)).map { Lyrics.Line(it.at, it.text) }, words.lines)
+        assertEquals(MadeUpWords.FIRST_AT, words.lines.first().at)
+        assertTrue(assertNotNull(LyricsSheet.of(words)).isTimed)
+        assertEquals(1, helper.lookups)
+        assertEquals(Player.Paused, living.state?.music?.player)
+
+        // What was looked up for one is there for every one, whether it has said so or not, and is not looked up again.
+        assertEquals(words, lyrics(kitchen.words(first)))
+        assertEquals(words, lyrics(living.words(first, LyricsWatch.LRCLIB)))
+        assertEquals(1, helper.lookups)
+
+        // The words of a track that Music has left are not given. Those of the next one nobody has looked up yet.
+        assertIs<Outcome.Done>(living.ask(Request.Transport(TransportAction.Next)))
+        kitchen.await("the next track should be there") { kitchen.state?.track?.artwork.let { it != null && it != first } }
+        val second = assertNotNull(kitchen.state?.track?.artwork)
+        val late = assertIs<Outcome.Refused>(living.words(first, LyricsWatch.LRCLIB)).error
+        assertEquals(Errors.WRONG_TRACK, late.code)
+        assertEquals("Music has gone on to another track.", late.message)
+        assertEquals(Errors.LYRICS_NOT_ALLOWED, assertIs<Outcome.Refused>(kitchen.words(second)).error.code)
+        assertEquals(1, helper.lookups)
+    }
+
+    @Test
+    fun thatATrackHasNoWordsIsAnAnswerAndAServiceThatIsSilentIsLeftAlone() {
+        val helper = helper()
+        val remote = connected(helper)
+        val track = assertNotNull(remote.state?.track?.artwork)
+        fun words() = remote.words(track, LyricsWatch.LRCLIB)
+        fun has(words: StandInHelper.Words) {
+            helper.forgetWords()
+            helper.words = words
+        }
+
+        has(StandInHelper.Words.Plain)
+        val plain = lyrics(words())
+        assertTrue(plain.lines.isNotEmpty() && plain.lines.all { it.at == null })
+        assertFalse(assertNotNull(LyricsSheet.of(plain)).isTimed)
+
+        has(StandInHelper.Words.None)
+        assertEquals(Lyrics(emptyList(), credit = null, from = "lrclib"), lyrics(words()))
+
+        has(StandInHelper.Words.Unsung)
+        assertEquals(Lyrics(emptyList(), StandInHelper.CREDIT, "lrclib", nothingSung = true), lyrics(words()))
+
+        // Asked again while it is left alone, the service hears nothing of it.
+        has(StandInHelper.Words.Down)
+        val before = helper.lookups
+        for (time in 1..2) {
+            val silent = assertIs<Outcome.Refused>(words()).error
+            assertEquals(Errors.LYRICS_UNAVAILABLE, silent.code)
+            assertEquals("The lyrics could not be looked up just now.", silent.message)
+            assertTrue(assertNotNull(silent.retryAfter) in 9..10)
+        }
+        assertEquals(before + 1, helper.lookups)
+
+        // Music that goes on while the words are looked up has them given up.
+        has(StandInHelper.Words.Timed)
+        helper.wordsTake = 400
+        val answers = ArrayBlockingQueue<Outcome>(2)
+        fun asks() = remote.timer.run { remote.request(Request.Lyrics(track, listOf(LyricsWatch.LRCLIB))) { answers.put(it) } }
+        fun answer() = answers.poll(15, TimeUnit.SECONDS) ?: fail("The words were never answered.")
+        asks()
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+        assertEquals(Errors.WRONG_TRACK, assertIs<Outcome.Refused>(answer()).error.code)
+
+        // Two that ask while the service has not answered yet have one lookup between them.
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Previous)))
+        remote.await("the first track should be there again") { remote.state?.track?.artwork == track }
+        val earlier = helper.lookups
+        asks()
+        asks()
+        assertEquals(lyrics(answer()), lyrics(answer()))
+        assertEquals(earlier + 1, helper.lookups)
+
+        // A helper that has nobody to ask says so, and gives no time after which it would be otherwise.
+        has(StandInHelper.Words.Nobody)
+        val nobody = assertIs<Outcome.Refused>(words()).error
+        assertEquals(Errors.LYRICS_UNAVAILABLE, nobody.code)
+        assertNull(nobody.retryAfter)
+
+        // The name of a list's cover is no track's, and an older helper does not know the request.
+        assertEquals(Errors.BAD_REQUEST, assertIs<Outcome.Refused>(remote.words("cover-193085545", LyricsWatch.LRCLIB)).error.code)
+        helper.knowsLyrics = false
+        assertTrue(assertIs<Outcome.Refused>(words()).error.unknownRequest)
+    }
+
+    @Test
+    fun thePageAsksItsListenerOnceAndASecondDeviceHasWhatTheFirstOneHadLookedUp() {
+        val helper = helper()
+
+        /** A remote with its page of lyrics open, as the app has it. */
+        class Page(val remote: Remote) {
+            private lateinit var watch: LyricsWatch
+
+            @Volatile
+            var shown: LyricsWatch.Shown = LyricsWatch.Shown.Nothing
+
+            init {
+                remote.timer.ask {
+                    watch = LyricsWatch(
+                        remote.timer,
+                        send = { asking -> remote.request(Request.Lyrics(asking.ref, asking.ask)) { watch.answered(asking, it) } },
+                        changed = { shown = watch.shown },
+                    )
+                    watch.isOpen = true
+                }
+            }
+
+            /** Tells the page what Music is on, as each state does. */
+            fun looks() = remote.timer.ask {
+                val track = remote.state?.track
+                watch.track(track?.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) }, remote.state?.music?.player == Player.Playing)
+                shown = watch.shown
+            }
+
+            fun says(yes: Boolean) = remote.timer.ask { watch.asks = if (yes) listOf(LyricsWatch.LRCLIB) else emptyList() }
+
+            fun hasWords() = shown is LyricsWatch.Shown.Words
+        }
+
+        val living = Page(connected(helper, "Living room"))
+        val kitchen = Page(connected(helper, "Kitchen"))
+
+        /** Has Music go on, and both remotes know of it. */
+        fun next() {
+            val before = assertNotNull(living.remote.state?.track?.artwork)
+            assertIs<Outcome.Done>(living.remote.ask(Request.Transport(TransportAction.Next)))
+            for (page in listOf(living, kitchen)) {
+                page.remote.await("the next track should be there") { page.remote.state?.track?.artwork.let { it != null && it != before } }
+                page.looks()
+            }
+        }
+        living.looks()
+        living.remote.await("the listener should be asked first") { living.shown == LyricsWatch.Shown.Leave }
+        assertEquals(0, helper.lookups)
+        living.says(yes = true)
+        living.remote.await("the words should come after a yes") { living.hasWords() }
+
+        // The other device has said nothing. It has the words of this track, and is asked itself for the next one.
+        kitchen.looks()
+        kitchen.remote.await("a second device should have the words that are there") { kitchen.hasWords() }
+        assertEquals(living.shown, kitchen.shown)
+
+        // The service takes its time, so that the second device asks for the next track before its words are there.
+        helper.wordsTake = 1_000
+        next()
+        kitchen.remote.await("the second listener should be asked") { kitchen.shown == LyricsWatch.Shown.Leave }
+        living.remote.await("the first one is not asked again") { living.hasWords() }
+        assertEquals(2, helper.lookups)
+
+        // A yes that is taken back: nothing is looked up for this device any more.
+        living.says(yes = false)
+        next()
+        living.remote.await("the listener should be asked again") { living.shown == LyricsWatch.Shown.Leave }
+        assertEquals(2, helper.lookups)
     }
 
     @Test
@@ -2578,7 +2830,7 @@ class LinkTests {
             helper.knowsTheLists, helper.knowsShuffle, helper.knowsPlayNext, helper.home == StandInHelper.Home.Given, helper.knowsRepeat, helper.knowsArtists,
             helper.knowsCovers, helper.knowsStar, helper.knowsAdding, helper.knowsUpdates, helper.knowsStations, helper.saysMusicWentOn, helper.knowsUpNext,
             helper.saysWhatGoesBy, helper.goesStraight, helper.opensMusic, helper.knowsEditions, helper.namesEveryCover, helper.passesTheLevelOn,
-            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn,
+            helper.passesTheMatchOn, helper.goesPast, helper.passesTheMasterOn, helper.tellsOfStations, helper.knowsLyrics,
         )
         // As it begins, the stand-in is the newest of them.
         assertTrue(has().all { it })
@@ -2806,6 +3058,49 @@ class LinkTests {
     }
 
     @Test
+    fun aSongPutNextWhileAStationPlaysMakesTheMusicLouderByWhatWasSaidBefore() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.stationsKept = true
+        fun state(): RemoteState = assertNotNull(remote.state)
+        fun level(): Int? = state().music.soundCheckLevel
+        // An album gets no louder, and is not taken for a station.
+        assertNull(LouderNext.asks(state()))
+        assertNull(state().music.station)
+
+        val home = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Home)).reply.home)
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(home.sections[0].lines.single().item)).last().stage)
+        remote.await("the helper should say that a station plays") { state().music.station == true }
+        while (LouderNext.asks(state()) == null) {
+            val before = state().track?.title
+            assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Next)))
+            remote.await("the station should go on") { remote.state?.track.let { it != null && it.title != before } }
+        }
+        val asked = assertNotNull(LouderNext.asks(state()))
+        assertEquals((20 * log10(100.0 / assertNotNull(level()))).roundToInt(), asked.decibels)
+
+        // Nobody has read the level yet, as in a track's first moments. The station is what there is to go by.
+        helper.change { saysLevel = false }
+        remote.await("the level should not be known") { level() == null }
+        val unknown = assertNotNull(LouderNext.asksAgain(asked, state()))
+        assertNull(unknown.decibels)
+        assertNull(LouderNext.asksAgain(unknown, state()))
+        helper.change { saysLevel = true }
+        remote.await("the level should be known") { level() != null }
+
+        // It gets louder by as much as was said, and by no more for a second song.
+        val song = assertNotNull(assertIs<Outcome.Done>(remote.ask(Request.Search("take five", SearchScope.Catalog, SearchKind.Songs, 25))).reply.results).first()
+        assertIs<Outcome.Done>(remote.ask(Request.PlayNext(assertNotNull(song.item))))
+        remote.await("the track should be left alone") { level() == 100 }
+        assertNull(LouderNext.asks(state()))
+        assertNull(LouderNext.asksAgain(asked, state()))
+
+        // Something else is chosen, and no station plays any more.
+        assertEquals(PlayStage.Playing, remote.play(assertNotNull(song.item)).last().stage)
+        remote.await("no station should be said to play") { state().track != null && state().music.station == null }
+    }
+
+    @Test
     fun howATrackWasMasteredComesWithTheStateForAnAlbumToo() {
         val helper = helper()
         val remote = connected(helper)
@@ -2891,6 +3186,26 @@ class LinkTests {
         assertNull(device()?.match)
         helper.change { report = World.Report.DecoderConfirmed }
         remote.await("RateCue should be sure again") { device()?.match == DeviceMatch.Matches }
+
+        // A device that offers one depth alone is at the track's rate with it, and RateCue has nothing to change.
+        // From its 0.11.5 its words say what the device has. The app shows them as they come, with the device's format before them.
+        val depth = assertNotNull(remote.state?.format?.bitDepth)
+        val offered = if (depth == 16) 24 else 16
+        helper.change { deviceOffers = offered }
+        remote.await("the device should have its own depth") { device()?.bitDepth == offered }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate, with $offered bits for the track's $depth", device()?.matchText)
+        assertEquals(
+            DeviceWatch.Said(device()?.let(FormatWords::device), device()?.matchText),
+            DeviceWatch.behindTheTap(assertNotNull(remote.state), false),
+        )
+        // One that does not say its depth has none in the state, and the words say that it is not known.
+        helper.change { deviceSaysDepth = false }
+        remote.await("the device should say no depth") { device().let { it != null && it.bitDepth == null } }
+        assertEquals(DeviceMatch.Matches, device()?.match)
+        assertEquals("Device has the track's sample rate; its bit depth is not known", device()?.matchText)
+        helper.change { deviceOffers = null; deviceSaysDepth = true }
+        remote.await("the device should have the track's format again") { device()?.matchText == "Device matches the track format" }
 
         // With the option for it on, a track that Music turns down has the device at 24 bits, which RateCue means.
         while (remote.state?.format?.bitDepth != 16) {
@@ -3010,7 +3325,7 @@ class LinkTests {
 
         // Each refusal comes as the note, in the refusal's words.
         helper.home = StandInHelper.Home.Off
-        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", alone().note)
+        assertEquals("Apple Music's Home is off at the Mac. A search needs none of it.", alone().note)
         helper.home = StandInHelper.Home.NotAllowed
         assertEquals("macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.", alone().note)
         helper.home = StandInHelper.Home.NoAnswer
@@ -3055,14 +3370,14 @@ class LinkTests {
         // The app then says how to search, and that Home is not there.
         assertEquals("Search for songs, albums or artists. Home is not here: the helper on the Mac does not have it yet.", Says.noHome(older = true))
 
-        // Home is off until it is turned on at the Mac. The helper says where that is done, and the app says it after the words for searching.
+        // Home is off until it is turned on at the Mac. The helper says so, and the app says it after the words for searching.
         helper.home = StandInHelper.Home.Off
         val off = assertIs<Outcome.Refused>(remote.ask(Request.Home)).error
         assertEquals(Errors.HOME_NOT_ALLOWED, off.code)
         assertFalse(off.unknownRequest)
-        assertEquals("Apple Music's Home is off at the Mac. The helper's setup turns it on there.", off.message)
+        assertEquals("Apple Music's Home is off at the Mac. A search needs none of it.", off.message)
         assertEquals(
-            "Search for songs, albums or artists. Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
+            "Search for songs, albums or artists. Apple Music's Home is off at the Mac. A search needs none of it.",
             Says.noHome(off.message),
         )
 
@@ -3416,6 +3731,41 @@ class LinkTests {
         Thread.sleep(700)
         assertEquals(Link.Removed, remote.link)
         assertEquals(0, helper.connected())
+    }
+
+    @Test
+    fun aHelperThatCannotReadItsListOfRemotesIsAskedAgainWithThePairingThereIs() {
+        val helper = helper()
+        val remote = connected(helper)
+        helper.readsItsList = false
+        helper.cut()
+        remote.await("the remote should have been told why it is not let in") { (remote.link as? Link.Looking)?.why == StandInHelper.LIST_NOT_READ }
+        assertNull(remote.state)
+        assertEquals("${StandInHelper.LIST_NOT_READ} Looking for it…", Says.link(remote.link, "the helper"))
+        assertFalse(Link.Removed in remote.links, "It was not removed, and is not told so.")
+
+        // The helper can read it again, and lets the remote in at one of its next tries.
+        helper.readsItsList = true
+        remote.await("the remote should be connected again", within = 10_000) { remote.link is Link.Connected && remote.state != null }
+        assertEquals(1, helper.handsets().size, "Nobody had to pair again.")
+    }
+
+    @Test
+    fun aHelperThatCannotWriteItsListOfRemotesPairsNoneAndSaysWhy() {
+        val helper = helper()
+        helper.writesItsList = false
+        val secret = Proof.Secret(helper.openPairing().secret)
+        val refused = assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result)
+        // Under any name but "unauthorized" the app says the helper's words alone, and nothing of a code that may be mistyped.
+        assertEquals(Errors.HANDSETS_UNAVAILABLE, refused.code)
+        assertEquals(StandInHelper.LIST_NOT_WRITTEN, refused.message)
+        assertEquals(0, helper.handsets().size)
+
+        // That pairing is over, and one opened once the list can be written goes through.
+        helper.writesItsList = true
+        assertEquals(Errors.UNAUTHORIZED, assertIs<PairingAttempt.Result.Refused>(pair(endpoint(helper), secret).result).code)
+        assertIs<PairingAttempt.Result.Paired>(pair(endpoint(helper), Proof.Secret(helper.openPairing().secret)).result)
+        assertEquals(1, helper.handsets().size)
     }
 
     @Test

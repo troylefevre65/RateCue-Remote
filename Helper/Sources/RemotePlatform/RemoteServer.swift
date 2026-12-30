@@ -87,11 +87,6 @@ public final class RemoteServer {
 
     /// The log's line for a client that had said hello and is gone.
     public static func leftLine(_ who: Gatekeeper.Who, _ why: Leaving, connected: Int) -> String {
-        let name: String
-        switch who {
-        case .thisMac: name = "A client on this Mac"
-        case let .handset(handset): name = "The remote \"\(handset.name)\""
-        }
         let reason: String
         switch why {
         case .closed: reason = "it closed the connection"
@@ -99,7 +94,24 @@ public final class RemoteServer {
         case let .silent(seconds): reason = "nothing was heard from it for \(seconds) seconds"
         case .ended: reason = "the helper ended the connection"
         }
-        return "\(name) left: \(reason). \(connected) connected."
+        return "\(inTheLog(who)) left: \(reason). \(connected) connected."
+    }
+
+    /// What the log calls a client that has said hello. A remote stands there by its id, and `handsets` at the Mac shows
+    /// its name beside that. A report that everybody can read asks for the log, and remotes are named after people.
+    private static func inTheLog(_ who: Gatekeeper.Who) -> String {
+        switch who {
+        case .thisMac: "A client on this Mac"
+        case let .handset(handset): "The remote \(handset.id)"
+        }
+    }
+
+    /// What the log says of a start. The Mac's name is not in it, for the same reason. `paired` is nil where the list of
+    /// remotes could not be read.
+    public static func startLine(port: UInt16, thisMacOnly: Bool, paired: Int?) -> String {
+        "ratecue-remote-helper \(helperVersion)\(helperCommit.map { " (\($0))" } ?? "") is listening on port \(port), "
+            + (thisMacOnly ? "for this Mac only." : "on the home network.")
+            + (paired.map { " \($0) remote\($0 == 1 ? "" : "s") paired." } ?? " Which remotes are paired is not known.")
     }
 
     private final class Session {
@@ -121,6 +133,8 @@ public final class RemoteServer {
     private var gatekeeper: Gatekeeper
     /// Whether any remote is paired. On the server's queue.
     var knowsARemote: Bool { !gatekeeper.handsets.handsets.isEmpty }
+    /// How many are, and nil where the list of them could not be read yet. On the server's queue.
+    public var remotesPaired: Int? { readHandsets == nil ? gatekeeper.handsets.handsets.count : nil }
     public weak var backend: (any RemoteBackend)?
     private var listener: NWListener?
     private var port: UInt16 = 0
@@ -132,8 +146,17 @@ public final class RemoteServer {
 
     /// Called on the queue with a line for the helper's own log. It carries no token and no search text.
     public var log: (String) -> Void = { _ in }
-    /// Called on the queue when the list of handsets has changed, to keep it.
-    public var handsetsChanged: (HandsetList) -> Void = { _ in }
+    /// Called on the queue with the list of handsets as it is to be, to keep it. Only then is it so: where
+    /// this throws, the pairing or the removal is refused, and the list stays as it was. Otherwise a remote
+    /// would be told that it is paired, or somebody at the Mac that it is not any more, until the helper is
+    /// started again.
+    public var keepHandsets: (HandsetList) throws -> Void = { _ in }
+    /// Set where the list of handsets could not be read as the helper started. It is called on the queue each
+    /// time that list is needed, until it gives one. Up to then a remote is told of that, and not that the
+    /// helper does not know it: an app would take it for removed, and stop asking.
+    private var readHandsets: (() -> (list: HandsetList?, problem: String?))?
+    /// What the log last had of a list that could not be read, so that a reason is said once and not at every asking.
+    private var saidOfTheList: String?
     /// Where a connection comes from. The tests replace it, since every test connection is from this Mac.
     public var scope: (NWEndpoint) -> PeerScope = RemoteServer.scope(of:)
     /// Called on the queue when the listener has failed after it had started, as it may when the
@@ -145,6 +168,8 @@ public final class RemoteServer {
     var helloWithin = RemoteServer.helloWithin
     /// When the log last said that there was no room.
     private var saidNoRoom = -Double.infinity
+    /// When the log last said that a connection got nothing, by the line it had for it.
+    private var saidRefused: [String: Double] = [:]
     /// Makes a new token: 256 random bits. The tests replace it.
     public var newToken: () throws -> String = { try HelperFile.newToken() }
 
@@ -303,8 +328,20 @@ public final class RemoteServer {
         let now = Clocks.continuous()
         guard now - saidNoRoom >= 60 else { return }
         saidNoRoom = now
-        log("A connection from \(from == .thisMac ? "this Mac" : "the home network") was turned away for want of room: \(open) are open, and \(strangers) of them have not said hello.")
+        log("A connection from \(Self.place(from)) was turned away for want of room: \(open) are open, and \(strangers) of them have not said hello.")
     }
+
+    /// Says in the log that a connection which never said a good hello got nothing, and why: each such
+    /// line once a minute at most. Until Dec 27, 2026 nothing was said, and a remote the helper does
+    /// not know could not be told from one that never reached it.
+    private func sayItGotNothing(_ session: Session, _ why: String) {
+        let line = "A connection from \(Self.place(session.scope)) \(why)", now = Clocks.continuous()
+        guard now - (saidRefused[line] ?? -.infinity) >= 60 else { return }
+        saidRefused[line] = now
+        log(line)
+    }
+
+    private static func place(_ scope: PeerScope) -> String { scope == .thisMac ? "this Mac" : "the home network" }
 
     private func receive(_ client: Int) {
         guard let session = sessions[client] else { return }
@@ -333,7 +370,11 @@ public final class RemoteServer {
         switch Messages.decode(text) {
         case let .failure(unreadable):
             send(Messages.failure(id: unreadable.id, unreadable.error), to: client)
-            if session.who == nil { drop(client, after: 0.2) }
+            if session.who == nil {
+                // Without the words of the refusal, which may have some of what was sent.
+                sayItGotNothing(session, "was refused: what it sent is no request.")
+                drop(client, after: 0.2)
+            }
         case let .success((id, request)):
             switch request {
             case let .pair(offered, name):
@@ -370,8 +411,9 @@ public final class RemoteServer {
     }
 
     private func hello(token: String, version: Int, app: String, id: Int, client: Int, session: Session) {
+        let unread = readTheList("It lets none in until it can, and tries each time one asks.")
         guard let who = gatekeeper.admit(token: token, from: session.scope) else {
-            refuse(id, client, RemoteError(.unauthorized, "The helper does not know this remote."))
+            refuse(id, client, unread ?? RemoteError(.unauthorized, "The helper does not know this remote."))
             return
         }
         guard version == Wire.version else {
@@ -379,10 +421,7 @@ public final class RemoteServer {
             return
         }
         session.who = who
-        switch who {
-        case .thisMac: log("A client on this Mac said hello (\(app.prefix(40))). \(clientCount) connected.")
-        case let .handset(handset): log("The remote \"\(handset.name)\" said hello (\(app.prefix(40))). \(clientCount) connected.")
-        }
+        log("\(Self.inTheLog(who)) said hello (\(app.prefix(40))). \(clientCount) connected.")
         backend?.clientsChanged(count: clientCount)
         let answer: ([String: Any]) -> Void = { [weak self] state in
             self?.queue.async {
@@ -400,14 +439,71 @@ public final class RemoteServer {
             refuse(id, client, RemoteError(.unauthorized, "No pairing is open for this."))
             return
         }
-        switch gatekeeper.pair(offered: offered, name: name, token: token, from: session.scope, at: now, date: Date()) {
+        var after = gatekeeper
+        let paired = after.pair(offered: offered, name: name, token: token, from: session.scope, at: now, date: Date())
+        if case .success = paired, let refusal = keep(after.handsets, "No remote was paired.") {
+            gatekeeper.endPairing(because: refusal.message)
+            refuse(id, client, refusal)
+            return
+        }
+        gatekeeper = after
+        switch paired {
         case let .success(handset):
-            handsetsChanged(gatekeeper.handsets)
-            log("Paired the remote \"\(handset.name)\" (\(handset.id)).")
+            log("Paired the remote \(handset.id).")
             send(Messages.reply(id: id, ["token": token, "helper": helperName(), "handset": handset.id]), to: client)
         case let .failure(error):
-            if !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
-            refuse(id, client, error)
+            // The remote is told the same as with no pairing open, so that a guess learns nothing. The log is this Mac's
+            // own, and says which of the two it was.
+            // A remote too many had the code, and the pairing ends with it as well.
+            let wrongCode = error.code == .unauthorized
+            if !wrongCode { gatekeeper.endPairing(because: error.message) }
+            refuse(id, client, error, told: wrongCode ? "was refused: it has not the code of the pairing that is open." : nil)
+            if wrongCode, !gatekeeper.pairingIsOpen(at: now) { log("The pairing was ended by wrong tries.") }
+        }
+    }
+
+    /// Has the list of handsets come from the file at `url` and be kept there. For before the start.
+    public func goByTheHandsets(in url: URL = HandsetFile.url) {
+        let kept = HandsetFile.load(from: url)
+        if let problem = kept.problem { log(problem) }
+        saidOfTheList = kept.problem.map(Self.reason)
+        if let list = kept.list { gatekeeper.know(list) } else { readHandsets = { HandsetFile.load(from: url) } }
+        keepHandsets = { try HandsetFile.write($0, to: url) }
+    }
+
+    /// Reads the list of handsets where that could not be done yet. Nil when the helper has it. Otherwise what is
+    /// said of it, and `so` for what that means.
+    private func readTheList(_ so: String) -> RemoteError? {
+        guard let readHandsets else { return nil }
+        let kept = readHandsets()
+        guard let handsets = kept.list else {
+            // Another reason than the log has: a file that can be read now and is damaged, and cannot be moved aside.
+            if let problem = kept.problem, Self.reason(problem) != saidOfTheList {
+                log(problem)
+                saidOfTheList = Self.reason(problem)
+            }
+            return RemoteError(.handsetsUnavailable, "The helper cannot read its list of remotes on the Mac. \(so)")
+        }
+        self.readHandsets = nil
+        gatekeeper.know(handsets)
+        // A list that comes with something to say was damaged and has been moved aside. That, where it went, and that
+        // every remote has to pair again, is what the log needs then.
+        log(kept.problem ?? "The list of remotes could be read now. Remotes paired: \(handsets.handsets.count).")
+        return nil
+    }
+
+    /// The reason in what `HandsetFile.load` says, without the system's words after it: those name a file by the
+    /// second, and so differ from one reading to the next.
+    private static func reason(_ problem: String) -> String { String(problem.prefix { $0 != ":" }) }
+
+    /// Keeps the list as it is to be. Where that fails, what is said of it, and `nothing` for what was not done.
+    private func keep(_ handsets: HandsetList, _ nothing: String) -> RemoteError? {
+        do {
+            try keepHandsets(handsets)
+            return nil
+        } catch {
+            log("The list of remotes could not be kept, and stays as it was: \(error)")
+            return RemoteError(.handsetsUnavailable, "The helper could not write its list of remotes on the Mac. \(nothing)")
         }
     }
 
@@ -416,6 +512,11 @@ public final class RemoteServer {
         let now = Clocks.continuous()
         switch request {
         case .openPairing:
+            // Kept without having been read, a list with one more on it would take the place of the whole one.
+            if let unread = readTheList("No remote can be paired until it can.") {
+                send(Messages.failure(id: id, unread), to: client)
+                return
+            }
             guard let secret = try? newToken() else {
                 send(Messages.failure(id: id, RemoteError(.playFailed, "No random numbers could be had.")), to: client)
                 return
@@ -427,8 +528,13 @@ public final class RemoteServer {
         case .pairingState:
             var fields: [String: Any] = ["open": gatekeeper.pairingIsOpen(at: now), "seconds": gatekeeper.window?.secondsLeft(at: now) ?? 0]
             if let paired = gatekeeper.lastPaired { fields["paired"] = ["id": paired.id, "name": paired.name] }
+            if let problem = gatekeeper.lastProblem { fields["problem"] = problem }
             send(Messages.reply(id: id, fields), to: client)
         case .handsets:
+            if let unread = readTheList("It tries again each time it is asked.") {
+                send(Messages.failure(id: id, unread), to: client)
+                return
+            }
             let connected = Set(sessions.values.compactMap { session -> String? in
                 if case let .handset(handset)? = session.who { return handset.id }
                 return nil
@@ -437,11 +543,20 @@ public final class RemoteServer {
                 ["id": handset.id, "name": handset.name, "pairedAt": Messages.stamp(handset.pairedAt), "connected": connected.contains(handset.id)] as [String: Any]
             }]), to: client)
         case let .forget(handsetID):
-            guard gatekeeper.forget(id: handsetID) else {
+            if let unread = readTheList("No remote was removed.") {
+                send(Messages.failure(id: id, unread), to: client)
+                return
+            }
+            var after = gatekeeper
+            guard after.forget(id: handsetID) else {
                 send(Messages.failure(id: id, RemoteError(.badRequest, "No remote has that identifier.")), to: client)
                 return
             }
-            handsetsChanged(gatekeeper.handsets)
+            if let refusal = keep(after.handsets, "The remote is still paired, and its token still works.") {
+                send(Messages.failure(id: id, refusal), to: client)
+                return
+            }
+            gatekeeper = after
             log("The remote \(handsetID) was removed at the Mac.")
             // A handset that was removed is told so, and its connections are closed.
             for (other, session) in sessions {
@@ -483,7 +598,8 @@ public final class RemoteServer {
         listener?.service?.name ?? Host.current().localizedName ?? "RateCue Remote helper"
     }
 
-    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError) {
+    private func refuse(_ id: Int, _ client: Int, _ error: RemoteError, told why: String? = nil) {
+        if let session = sessions[client], session.who == nil { sayItGotNothing(session, why ?? "was refused with \"\(error.message)\"") }
         send(Messages.failure(id: id, error), to: client)
         drop(client, after: 0.2)
     }
@@ -504,6 +620,7 @@ public final class RemoteServer {
         lastTended = now
         for (client, session) in sessions {
             if session.who == nil, now - session.opened > helloWithin {
+                sayItGotNothing(session, "was closed, since no good hello came in time.")
                 drop(client, after: 0)
             } else if now - session.lastHeard > Self.silentFor {
                 drop(client, after: 0, why: .silent(seconds: Int(Self.silentFor)))

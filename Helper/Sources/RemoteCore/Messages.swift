@@ -25,7 +25,14 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicWentOn
     /// For `addToPlaylist`: Music has not added the track to the playlist.
     case notAdded
+    /// For `addToPlaylist`: Music was told to add the track, and whether the playlist has it could not be
+    /// seen. An app reads the playlist again after it.
+    case notConfirmed
     case tooManyHandsets
+    /// For `hello`, `pair`, and what is done with the list of remotes at the Mac: the helper could not
+    /// read that list, or not write it, and nothing was changed. It is never `unauthorized`, after which an
+    /// app takes the remote for removed and stops asking.
+    case handsetsUnavailable
     /// For `home`: macOS has not let the helper use Apple Music, and nothing was sent to Apple.
     case homeNotAllowed
     /// For `home`: Apple was asked, or could not be, and there is no Home to give.
@@ -41,6 +48,11 @@ public enum ErrorCode: String, Codable, Equatable, Sendable, CaseIterable {
     case musicNotPaired
     /// For `openMusic`: macOS did not open Music.
     case musicNotOpened
+    /// For `lyrics`: the request does not say that the service that has them may be asked, and nothing
+    /// was sent to it.
+    case lyricsNotAllowed
+    /// For `lyrics`: the service did not answer, or is to be left alone for a while.
+    case lyricsUnavailable
 }
 
 /// A failure as the handset is told of it: a code from the protocol and words for the screen.
@@ -76,6 +88,17 @@ public struct RemoteError: Error, Equatable, Sendable {
 
     /// What a remote is told that asked for Music to be opened, when macOS did not open it.
     public static let musicNotOpened = RemoteError(.musicNotOpened, "macOS did not open Music. It has to be opened at the Mac.")
+
+    /// What a remote is told that asked for the lyrics and does not say who may be asked for them.
+    public static let lyricsNotAllowed = RemoteError(
+        .lyricsNotAllowed, "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it."
+    )
+    /// What a remote is told that asked for the lyrics of a track that Music is not on any more.
+    public static let lyricsOfAnotherTrack = RemoteError(.wrongTrack, "Music has gone on to another track.")
+    /// What a remote is told when the service gave none, with the seconds after which it can be asked again.
+    public static func lyricsUnavailable(retryAfter: Int) -> RemoteError {
+        RemoteError(.lyricsUnavailable, "The lyrics could not be looked up just now.", retryAfter: retryAfter)
+    }
 }
 
 /// What the helper made to stand for something that can be played. A handset hands one back
@@ -197,6 +220,9 @@ public enum Request: Equatable, Sendable {
     /// The playing track added to one of the listener's playlists. The track is the one the state
     /// named, by its database identifier, and the playlist one that `playlists` listed.
     case addToPlaylist(databaseID: Int, playlistID: String)
+    /// The words of the playing track. The track is the one the state named, by its database identifier,
+    /// and `ask` has the services outside the Mac that the remote's listener lets the helper ask for them.
+    case lyrics(databaseID: Int, ask: Set<String>)
     /// Apple Music's Home, for the account Music is signed in to at the helper's Mac. It has no fields.
     case home
     /// Whether a newer helper is released, and which app is the newest. With `fresh` the releases
@@ -523,6 +549,16 @@ public enum Messages {
                 return bad("addToPlaylist needs ref, the playing track's name from the state, and playlist, a playlist's reference.")
             }
             return .success((id, .addToPlaylist(databaseID: databaseID, playlistID: playlistID)))
+        case "lyrics":
+            guard let ref = fields["ref"] as? String, let databaseID = PictureTiming.databaseID(inRef: ref), databaseID > 0 else {
+                return bad("lyrics needs ref, the playing track's name from the state.")
+            }
+            // Who may be told of the track is the listener's to say, so what cannot be read is not guessed
+            // at. A service that this helper does not know is no fault: it is not asked.
+            guard let ask = (fields["ask"] ?? [String]()) as? [String] else {
+                return bad("lyrics takes ask, a list of the services that may be asked.")
+            }
+            return .success((id, .lyrics(databaseID: databaseID, ask: Set(ask))))
         case "shuffle":
             guard let on = flag(fields["on"]) else { return bad("shuffle needs on, true or false.") }
             return .success((id, .shuffle(on)))

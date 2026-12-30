@@ -139,8 +139,35 @@ final class FakeCatalog: CatalogSearching {
         ])
     }
 
-    func album(_ albumID: Int) throws -> CatalogAlbum {
+    private var givenUp = 0
+    /// How many questions for an album were given up before this search service answered them.
+    var albumsGivenUp: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return givenUp
+    }
+
+    private var holding = 0.0
+    /// For how many seconds of real time this search service holds back its answer to the next question
+    /// for an album. The one after it is answered at once.
+    var holdsTheNextAlbumFor: Double {
+        get { lock.lock(); defer { lock.unlock() }; return holding }
+        set { lock.lock(); holding = newValue; lock.unlock() }
+    }
+
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum {
         count()
+        let until = Clocks.continuous() + holdsTheNextAlbumFor
+        holdsTheNextAlbumFor = 0
+        while Clocks.continuous() < until {
+            guard wanted() else {
+                lock.lock()
+                givenUp += 1
+                lock.unlock()
+                throw SearchService.Failure.givenUp
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
         guard albumID == Self.album.albumID else { throw CatalogParser.Failure.noAlbum }
         return Self.album
     }
@@ -288,7 +315,8 @@ final class Rig {
         door: Door? = nil, musicOpenedWithin: Double? = nil, musicComesWithin: Double? = nil,
         search: (any CatalogSearching)? = nil, originalsWithin: Double? = nil, originalsUntil: Double? = nil,
         libraryNumbers: (any LibraryNumbering)? = nil, libraryNumbersWaitedFor: Double? = nil, libraryNumbersKeptFor: Double? = nil,
-        libraryNumbersNotAskedAgainFor: Double? = nil, clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
+        libraryNumbersNotAskedAgainFor: Double? = nil, lyrics: (any LyricsService)? = nil,
+        clock: (() -> Date)? = nil, rateCue: @escaping () -> RateCueStatus? = { nil }
     ) throws {
         self.music = music
         self.stations = Stations(stations)
@@ -336,6 +364,8 @@ final class Rig {
         if let playTurnsShuffleOff { parts.playTurnsShuffleOff = playTurnsShuffleOff }
         if let playEndsRepeatOfOne { parts.playEndsRepeatOfOne = playEndsRepeatOfOne }
         parts.home = home
+        // Nobody outside the Mac has any lyrics, unless a test says who does.
+        parts.lyrics = lyrics
         // A helper with no way to Apple's image host has every picture from Music, as before.
         parts.covers = covers
         parts.upNext = upNext
@@ -375,7 +405,7 @@ final class Rig {
         runtime = HelperRuntime(parts: parts, server: server, serverQueue: serverQueue, musicQueue: musicQueue)
         port = try server.start(reach: .thisMacOnly)
         runtime.start()
-        server.handsetsChanged = { [weak self] list in
+        server.keepHandsets = { [weak self] list in
             self?.kept.lock()
             self?.keptHandsets = list
             self?.kept.unlock()
@@ -624,6 +654,27 @@ func code(_ body: () throws -> Void) -> String? {
             "\(ref) was put in the library and added to a playlist, in N s.",
             "\(ref) was not added to a playlist, after N s: The track is in that playlist already. Nothing was added."
         ])
+    }
+
+    /// What was read of a playlist is kept for a minute, and the words send the listener there to look.
+    @Test func anAdditionThatThePlaylistDoesNotShowHasThePlaylistReadAgain() throws {
+        let rig = try Rig()
+        defer { rig.stop() }
+        let client = try rig.client()
+        defer { client.close() }
+        let evening: [String: Any] = ["source": "playlist", "playlistId": "00000000000000AB"]
+        func look() throws { try client.request(["type": "playlist", "playlist": evening]) }
+        _ = try play(["source": "catalog", "albumId": 193085545, "trackId": 3], on: client)
+        let state = try #require(try client.request(["type": "state"])["state"] as? [String: Any])
+        let ref = try #require((state["track"] as? [String: Any])?["artwork"] as? String)
+        try look()
+        try look()
+        #expect(rig.sent.filter { $0.hasPrefix("playlist tracks") }.count == 1)
+        rig.musicQueue.sync { rig.music.addsNothing = true }
+        #expect(words { try client.request(["type": "addToPlaylist", "ref": ref, "playlist": evening]) }
+            == "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again.")
+        try look()
+        #expect(rig.sent.filter { $0.hasPrefix("playlist tracks") }.count == 2)
     }
 
     /// What the helper's log has of additions to a playlist, with each time written as N.
@@ -1196,7 +1247,7 @@ func code(_ body: () throws -> Void) -> String? {
             rig.music.picture = try? picture(400)
             rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000C3")
         }
-        try phone.request(["type": "transport", "action": "seek", "position": 60])
+        try phone.request(["type": "musicVolume", "percent": 100])
         let next = try pictureRef(on: phone, unlike: ref)
         #expect(across(try tablet.request(["type": "artwork", "ref": next, "size": 1_200])) == 400)
         #expect(across(try phone.request(["type": "artwork", "ref": next, "size": 300])) == 300)
@@ -1564,7 +1615,7 @@ func code(_ body: () throws -> Void) -> String? {
         #expect(log() == ["No picture was given for \(ref): Music stopped answering when it was last asked for it."])
         // Another track is asked about as ever.
         rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
-        #expect(code { try client.request(["type": "transport", "action": "seek", "position": 60]) } == nil)
+        #expect(code { try client.request(["type": "musicVolume", "percent": 100]) } == nil)
         #expect(isJPEG(try artwork(try pictureRef(on: client, unlike: ref), on: client)))
         #expect(askedAt(rig).count == 2)
     }
@@ -1600,7 +1651,7 @@ func code(_ body: () throws -> Void) -> String? {
             rig.music.tracksFromTheCloud.insert("00000000000000C3")
             rig.music.begin(album, track: 2, at: 60, length: 300, libraryID: "00000000000000C3")
         }
-        try client.request(["type": "transport", "action": "seek", "position": 60])
+        try client.request(["type": "musicVolume", "percent": 100])
         let another = try pictureRef(on: client, unlike: ref)
         let commanded = Date()
         try client.request(["type": "transport", "action": "seek", "position": 60])
@@ -1610,7 +1661,7 @@ func code(_ body: () throws -> Void) -> String? {
 
         // A track that is not the cloud library's is asked about at once.
         rig.musicQueue.sync { rig.music.begin(album, track: 1, at: 60, length: 300, libraryID: "00000000000000A1") }
-        try client.request(["type": "transport", "action": "seek", "position": 60])
+        try client.request(["type": "musicVolume", "percent": 100])
         let next = try pictureRef(on: client, unlike: another)
         try client.request(["type": "transport", "action": "seek", "position": 60])
         let asked = Date()

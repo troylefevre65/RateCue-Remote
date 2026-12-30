@@ -81,9 +81,18 @@ class TabletPane(
         }
         val now = views(R.layout.now_playing, playingSide, arrangement.playing)
         // Side by side, the ground takes the picture's color behind the library too.
-        playing = NowPlayingPane(activity, now, this, beside, behind = if (beside) root else now, saved = saved?.getBundle(PLAYING), stepsChanged = stepsChanged)
+        playing = NowPlayingPane(
+            activity,
+            now,
+            this,
+            beside,
+            behind = if (beside) root else now,
+            offersLyrics = true,
+            saved = saved?.getBundle(PLAYING),
+            stepsChanged = stepsChanged,
+        )
         place(playing, playingSide)
-        root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
+        root.findViewById<View>(R.id.tablet_settings)?.setOnClickListener { activity.goTo(Intent(activity, SettingsActivity::class.java)) }
 
         ahead = saved?.getBoolean(AHEAD) == true
         // What was open before the window was made again is open still.
@@ -150,10 +159,13 @@ class TabletPane(
         sides()
     }
 
-    // One question is open at a time, over the whole window. How to play a song is the library side's, and the others are Now Playing's.
+    // One question is open at a time, over the whole window. What is asked of a song is the library side's, and the others are Now Playing's.
     override val turned: Question.Of? get() = playing.turned ?: trail.last().turned
 
-    override fun ask(again: Question.Of) = if (again is Question.Of.Song) trail.last().ask(again) else playing.ask(again)
+    override fun ask(again: Question.Of) = when (again) {
+        is Question.Of.Song, is Question.Of.Louder -> trail.last().ask(again)
+        else -> playing.ask(again)
+    }
 
     override fun closed() {
         for (pane in trail.asReversed()) pane.closed()
@@ -238,6 +250,7 @@ class TabletPane(
 
     /** With one at a time, the other side has just been asked for. */
     private fun turn(to: Side, fromTheRight: Boolean) {
+        controller.secondTap.did()
         to.settle()
         sides()
         if (playingUp) update(playing)
@@ -252,10 +265,13 @@ class TabletPane(
     override fun toPart(depth: Int) = push(list(depth))
 
     override fun toSearch() {
+        controller.secondTap.did()
         // The library has another list now than the one it kept its place in.
         kept.remove(trail.first())
         cut(1)
     }
+
+    override fun toLyrics() = activity.openLyrics()
 
     override fun back() {
         if (trail.size > 1) cut(trail.size - 1) else toNowPlaying()
@@ -276,6 +292,7 @@ class TabletPane(
 
     /** Has a pane take the place of the one on show, which it was opened from. */
     private fun push(pane: Pane) {
+        controller.secondTap.did()
         val before = trail.last()
         put(pane)
         librarySide.settle()

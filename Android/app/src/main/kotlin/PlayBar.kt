@@ -51,13 +51,22 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     /** What the bar last said of a choice. It is brought into sight when that changes, and at no other time. */
     private var saidOfChoice: String? = null
 
+    /** True while a tap puts away what the bar says of a choice. */
+    private var isPutAway = false
+
+    /** True from when play and the next track come into the bar by themselves until they are in their places. */
+    private var marksCome = false
+
     /** What the picture's place was last given: a picture, the mark for there being none, or nothing. */
     private var pictureGiven: Any? = Unit
 
     init {
         bar.setOnClickListener {
-            // What was said of a choice that has ended has been read by now.
+            // What was said of a choice that has ended has been read by now. Beside Now Playing the bar goes with it, and a line of the list has its place.
+            activity.controller.secondTap.did()
+            isPutAway = true
             activity.controller.putAway()
+            isPutAway = false
             toNowPlaying?.invoke()
         }
         picture.outlineProvider = object : ViewOutlineProvider() {
@@ -74,6 +83,11 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             activity.controller.transport(if (isPlaying) TransportAction.Pause else TransportAction.Play)
         }
         next.setOnClickListener { activity.controller.transport(TransportAction.Next) }
+        // A finger that is there as soon as they are was on its way to the words before them.
+        bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (marksCome) listOf(play, next).forEach(activity.controller.secondTap::changed)
+            marksCome = false
+        }
         if (opensUnder) {
             (open.parent as ViewGroup).removeView(open)
             val under = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -86,9 +100,17 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
     fun show(controller: Controller, news: Boolean) {
         val progress = controller.progress
         val beside = toNowPlaying == null
-        bar.visibility = if (beside && progress == null) View.GONE else View.VISIBLE
         val state = controller.state
         val track = state?.track
+        // Play or pause, and the next track, while the bar names what plays and Music can be told.
+        val canAct = state != null && state.music.running && state.music.allowed
+        val hasMarks = progress == null && track != null && canAct
+        // What was said of a choice goes by itself after a while. A line of the list has the bar's place then, or play and the next track are in it.
+        if (news && !isPutAway) {
+            if (beside && progress == null) controller.secondTap.changed(bar)
+            marksCome = !beside && hasMarks && play.visibility != View.VISIBLE
+        }
+        bar.visibility = if (beside && progress == null) View.GONE else View.VISIBLE
         var said: String
         var color = R.attr.remoteTextDim
         // What the bar names, where it names a choice or a track.
@@ -121,14 +143,16 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
             said = refused
             if (!controller.saidDone) color = R.attr.remoteWarning
         }
-        // What plays is named on one line. What is becoming of a choice, what was refused, and why there is no track, has the lines it needs.
-        words.atMost(if (progress != null || refused != null || track == null) 4 else 1)
+        // What plays is named on one line. What is becoming of a choice, what was refused, and why there is no track, has every line it needs.
+        // The helper's longest words say last what is to be done at the Mac, and with four lines at most a phone cut that off.
+        words.atMost(if (progress != null || refused != null || track == null) Int.MAX_VALUE else 1)
         words.text = said
         words.setTextColor(context.color(color))
         words.visibility = if (said.isEmpty()) View.GONE else View.VISIBLE
 
         // The playing track's picture, small. With no track there is none, and the words begin where it would be. Beside Now Playing it is there, and large.
-        val shown: Any? = if (track == null || beside) null else controller.artwork ?: R.drawable.ic_no_picture
+        // While the bar names a choice there is none either: it would be another song's than the one that is named.
+        val shown: Any? = if (track == null || beside || progress != null) null else controller.artwork ?: R.drawable.ic_no_picture
         if (shown != pictureGiven) {
             pictureGiven = shown
             when (shown) {
@@ -139,9 +163,7 @@ class PlayBar(private val activity: Activity, private val bar: View, private val
         }
         picture.visibility = if (shown == null) View.GONE else View.VISIBLE
 
-        // Play or pause, and the next track, while the bar names what plays and Music can be told.
-        val canAct = state != null && state.music.running && state.music.allowed
-        val marks = if (progress == null && track != null && canAct) View.VISIBLE else View.GONE
+        val marks = if (hasMarks) View.VISIBLE else View.GONE
         val isPlaying = state?.music?.player == Player.Playing
         play.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = context.getString(if (isPlaying) R.string.pause else R.string.play)

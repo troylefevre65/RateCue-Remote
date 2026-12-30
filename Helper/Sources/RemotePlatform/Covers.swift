@@ -48,7 +48,7 @@ public enum CoverAddress {
 }
 
 /// Asks Apple's image host, with no cookie, no account and no identifier. What goes is the
-/// address of the cover, and so which album's cover is wanted.
+/// address of the cover, and so which album's cover is wanted, and the helper's name as a program.
 public struct AppleCoverFetcher: CoverFetching {
     /// The most a cover may weigh. Of thirteen covers the heaviest was 205 KB at 600 pixels and 665
     /// at 1200.
@@ -58,13 +58,12 @@ public struct AppleCoverFetcher: CoverFetching {
 
     public func cover(at address: String, side: Int) throws -> Data {
         guard let url = CoverAddress.sized(address, side: side) else { throw CoverAddress.Failure.notApples }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 8
-        configuration.timeoutIntervalForResource = 12
-        let session = URLSession(configuration: configuration)
+        return try Self.overTheNetwork(url)
+    }
+
+    /// One request to Apple's image host, as the helper sends it.
+    public static func overTheNetwork(_ url: URL) throws -> Data {
+        let session = URLSession(configuration: Outside.keepingNothing(request: 8, resource: 12))
         defer { session.invalidateAndCancel() }
 
         final class Box: @unchecked Sendable {
@@ -72,7 +71,7 @@ public struct AppleCoverFetcher: CoverFetching {
         }
         let box = Box()
         let done = DispatchSemaphore(value: 0)
-        session.dataTask(with: url) { data, response, error in
+        session.dataTask(with: Outside.request(url)) { data, response, error in
             if let error {
                 box.result = .failure(.noAnswer(error.localizedDescription))
             } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {

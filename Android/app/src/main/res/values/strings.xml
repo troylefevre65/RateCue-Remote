@@ -36,6 +36,13 @@
     <string name="add_words_asked">Asking Music…</string>
     <string name="add_title">Add \"%1$s\" to a playlist</string>
     <!-- Up Next: the words before the title that comes after the playing track, and how the line is spoken with what a tap on it does. -->
+    <!-- The words of the track that plays. The way to them is under its names on a tablet, and the app for the Apple TV has the same word. -->
+    <string name="lyrics">Lyrics</string>
+    <string name="lyrics_back">Back to Now Playing</string>
+    <!-- Said by a screen reader after "Double-tap to". -->
+    <string name="lyrics_from_here">play from here</string>
+    <!-- A stretch of the track with no singing, which has a note on the screen. -->
+    <string name="lyrics_rest">No singing</string>
     <string name="up_next_begins">Up Next:</string>
     <string name="up_next_tap_opens">Up Next: %1$s. A tap shows what comes after this track.</string>
     <string name="up_next_tap_closes">Up Next: %1$s. A tap puts the list away.</string>
@@ -137,6 +144,8 @@
     <!-- %1$s is pair_same_network. The apps for Apple's devices say the same. -->
     <string name="pair_still_looking">Still looking for helpers. The Mac has to have the RateCue Remote helper. %1$s</string>
     <string name="pair_same_network">This device has to be on the same network as the Mac, and not on a guest network.</string>
+    <!-- In its place while a VPN takes what is meant for the home network. WayOut has the same of a connection. -->
+    <string name="pair_vpn">This device has a VPN on. Allow the local network in the VPN\'s settings, or turn it off.</string>
     <string name="pair_address_toggle">Give the address by hand</string>
     <string name="pair_address_gone">The fields for the address are gone</string>
     <string name="pair_address_hint">Mac\'s address</string>
@@ -151,6 +160,9 @@
     <string name="pair_outside">That pairing names an address that is not on the home network, so it is not used.</string>
     <string name="pair_confirm_link_title">Pair with this helper?</string>
     <string name="pair_confirm_link">A pairing link was opened. It names the helper at %1$s, port %2$d. Pair only if you have just started this pairing at your own Mac.</string>
+    <!-- Under it where this remote is paired with another helper. %1$s is that one's name, or pair_another where it gave none. -->
+    <string name="pair_confirm_replaces">This remote is paired with %1$s now. This helper would take its place.</string>
+    <string name="pair_another">another helper</string>
     <!-- Asked only where six digits were typed, which is all that a helper up to 0.3.16 shows. -->
     <string name="pair_check_title">Compare the check number</string>
     <!-- RateCue up to 0.10.1 has the used code there too, larger than the check number, and both have six digits. The code itself is
@@ -163,6 +175,8 @@
     <string name="pair_pick_helper">Choose a helper, or give its address.</string>
     <string name="pair_none_found">The app has not found a helper yet. %1$s If it is, scan the QR code, which says where the helper is.</string>
     <string name="pair_none_found_no_camera">The app has not found a helper yet. %1$s If it is, give the helper\'s address by hand.</string>
+    <!-- %1$s is pair_vpn. -->
+    <string name="pair_none_found_vpn">The app has not found a helper yet. %1$s</string>
     <string name="pair_address_needed">Give an address on the home network, in numbers, and its port.</string>
     <string name="pair_refused_hint">The code may be mistyped, used already, or more than two minutes old. Start a new pairing at the Mac.</string>
     <!-- Of twelve digits, which named the helper that refused. So none of them is mistyped. -->
@@ -229,6 +243,8 @@
     <string name="presentation_note">The screen stays on while Music plays, and for five minutes after. Once nobody has touched it for a while, what plays is shown alone, and any touch brings the rest back. It moves about very slowly, since a screen left on for hours can keep a faint image of what it showed.</string>
     <!-- Said by a screen reader after "Double-tap to". -->
     <string name="presentation_back">bring the rest back</string>
+    <!-- The app for the Apple TV has the same. What is under it is in LyricsWatch, with the page's sentences. -->
+    <string name="lyrics_option">Lyrics from LRCLIB</string>
     <string name="look">Look</string>
     <string name="look_dark">Dark</string>
     <string name="look_light">Light</string>

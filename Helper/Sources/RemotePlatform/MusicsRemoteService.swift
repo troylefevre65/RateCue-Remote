@@ -91,10 +91,13 @@ public final class MusicsRemoteService: UpNextReading, PlayingPictureReading, Li
     /// came within 7 milliseconds in 56 KB, which is some 220 bytes for each, and there are libraries
     /// of more than 100,000.
     public static func ask(port: UInt16, path: String) throws -> Loopback.Answer {
-        let isLibrary = path.hasPrefix("/databases/")
-        return try Loopback.get(
-            port: port, path: path, headers: ["Viewer-Only-Client": "1"], within: isLibrary ? 30 : 3, most: isLibrary ? mostOfALibrary : Loopback.mostBytes
-        )
+        let bounds = bounds(of: path)
+        return try Loopback.get(port: port, path: path, headers: ["Viewer-Only-Client": "1"], within: bounds.within, most: bounds.most)
+    }
+
+    /// How many seconds the answer at this path is waited for, and how many bytes of it are read.
+    static func bounds(of path: String) -> (within: Double, most: Int) {
+        path.hasPrefix("/databases/") ? (30, mostOfALibrary) : (3, Loopback.mostBytes)
     }
 
     /// The most that is read of the answer with the library's tracks, for some 290,000 of them.

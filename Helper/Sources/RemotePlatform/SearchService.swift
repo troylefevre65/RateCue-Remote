@@ -6,7 +6,8 @@ import RemoteCore
 public protocol CatalogSearching {
     func songs(matching text: String, limit: Int) throws -> [CatalogTrack]
     func albums(matching text: String, limit: Int) throws -> [CatalogAlbumSummary]
-    func album(_ albumID: Int) throws -> CatalogAlbum
+    /// Given up as soon as `wanted` says no.
+    func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum
     /// These albums without their tracks, in one question. One the catalog does not have is left out.
     func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary]
     /// Given up as soon as `wanted` says no, as the three below are.
@@ -22,12 +23,14 @@ public protocol CatalogSearching {
 }
 
 extension CatalogSearching {
+    public func album(_ albumID: Int) throws -> CatalogAlbum { try album(albumID) { true } }
     public func artists(matching text: String, limit: Int) throws -> [CatalogArtistSummary] { try artists(matching: text, limit: limit) { true } }
 }
 
 /// Apple's public search service, `itunes.apple.com`. It needs no key and no account. A request
 /// carries the search text or an album's identifier, and the store's country. It carries no cookie
-/// and no identifier, and nothing is kept between requests.
+/// and no identifier, and nothing is kept between requests. It names the helper as a program, and
+/// nothing of the Mac: `Outside` has what every request leaves out.
 public struct SearchService: CatalogSearching {
     public enum Failure: Error, Equatable, CustomStringConvertible {
         case badCountry
@@ -85,11 +88,11 @@ public struct SearchService: CatalogSearching {
         ]))
     }
 
-    public func album(_ albumID: Int) throws -> CatalogAlbum {
+    public func album(_ albumID: Int, while wanted: () -> Bool) throws -> CatalogAlbum {
         try CatalogParser.album(fromLookup: fetch("lookup", [
             URLQueryItem(name: "id", value: String(albumID)), URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "country", value: country)
-        ]))
+        ], while: wanted))
     }
 
     public func albums(numbered albumIDs: [Int]) throws -> [CatalogAlbumSummary] {
@@ -125,13 +128,12 @@ public struct SearchService: CatalogSearching {
         components.path = "/" + path
         components.queryItems = query
         guard let url = components.url else { throw Failure.noAnswer("the request could not be formed") }
+        return try Self.overTheNetwork(url, while: wanted)
+    }
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 15
-        let session = URLSession(configuration: configuration)
+    /// One request to Apple's search service, as the helper sends it.
+    public static func overTheNetwork(_ url: URL, while wanted: () -> Bool = { true }) throws -> Data {
+        let session = URLSession(configuration: Outside.keepingNothing(request: 15))
         defer { session.invalidateAndCancel() }
 
         // `remotectl` runs one request at a time and waits for it.
@@ -140,7 +142,7 @@ public struct SearchService: CatalogSearching {
         }
         let box = Box()
         let done = DispatchSemaphore(value: 0)
-        session.dataTask(with: url) { data, response, error in
+        session.dataTask(with: Outside.request(url)) { data, response, error in
             if let error {
                 box.result = .failure(.noAnswer(error.localizedDescription))
             } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {

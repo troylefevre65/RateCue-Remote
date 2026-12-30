@@ -495,6 +495,9 @@ object Says {
     /** A request to add that got no answer may have been taken. The app does not know which. */
     const val ADD_UNANSWERED = "The helper did not answer. The playlist itself says whether the track was added."
 
+    /** The same for one whose connection went after it was sent. One that was never sent is said as a choice to play is. */
+    const val ADD_LOST = "The connection was lost before the helper answered. The playlist itself says whether the track was added."
+
     // MARK: The check for updates
 
     /** A build in words: its version, then its build's number and its commit where they are said. */
@@ -588,6 +591,21 @@ object Says {
 
     /** A request with no answer, where the screen has no result to show for it. */
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
+
+    /**
+     * How long words stay that the app says and takes away again by itself, in milliseconds. The
+     * more of them there are, the longer: two seconds to find them and sixty milliseconds for each
+     * letter, seven seconds at least and twenty at most. The pace is a choice, and nothing was
+     * measured for it. An accent and a sign outside the usual ones count as the one letter they are
+     * written with.
+     */
+    fun staysFor(words: String): Long =
+        (TO_FIND_THEM + FOR_A_LETTER * words.codePointCount(0, words.length)).coerceIn(STAYS_AT_LEAST, STAYS_AT_MOST)
+
+    private const val TO_FIND_THEM = 2_000L
+    private const val FOR_A_LETTER = 60L
+    private const val STAYS_AT_LEAST = 7_000L
+    private const val STAYS_AT_MOST = 20_000L
 
     /**
      * What a search that found nothing says: what was looked for, and where. `everyKind` is true

@@ -62,6 +62,14 @@ class Options(context: Context) {
         get() = kept.getBoolean("presentation", false)
         set(value) = kept.edit().putBoolean("presentation", value).apply()
 
+    /**
+     * Whether the helper may ask LRCLIB, a service on the web, for the words of what plays. The
+     * listener is asked on the page with the words, once on each device. No, until then.
+     */
+    var lyricsFromLRCLIB: Boolean
+        get() = kept.getBoolean("lyricsFromLRCLIB", false)
+        set(value) = kept.edit().putBoolean("lyricsFromLRCLIB", value).apply()
+
     /** Dark unless chosen: the remote is used in a dark room. */
     var light: Boolean
         get() = kept.getBoolean("light", false)

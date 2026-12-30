@@ -31,6 +31,9 @@ interface Moves {
     /** To the library itself, which was just given something to search for. What is open over it is put away. */
     fun toSearch()
 
+    /** To the words of the track that plays, which have the window to themselves on every device. */
+    fun toLyrics()
+
     /** Back to what the screen was opened from. */
     fun back()
 }
@@ -91,12 +94,16 @@ abstract class Pane(protected val activity: Activity, val root: View) {
     /** The pane has gone from sight. */
     open fun hidden() = Unit
 
-    /** What the pane had open over the screen as the device was turned, for the pane that takes its place. */
+    /** What the pane had open over the screen as the device was turned, or as it went from sight, and is to be asked again. */
     open val turned: Question.Of? get() = question.turned
 
-    /** Asks again what the pane before had open as the device was turned. This one is on show, and has what there is to show. */
+    /** Asks again what was open as the device was turned, or as the screen went from sight. The pane is on show, and has what there is to show. */
     open fun ask(again: Question.Of) {
-        if (again is Question.Of.Song) ways.offer(again.song)
+        when (again) {
+            is Question.Of.Song -> ways.offer(again.song)
+            is Question.Of.Louder -> ways.askAgain(again)
+            else -> Unit
+        }
     }
 
     /** The pane was put away for good, and is not to be made again for a turned screen. */
@@ -134,6 +141,8 @@ abstract class Pane(protected val activity: Activity, val root: View) {
         val least = if (can) (TAPPED * density).roundToInt() else 0
         // The state comes once a second, and the line is made anew only where something is another.
         if (isClickable == can && minHeight == least) return
+        // The list has come by itself, and its first line will be where these words are still.
+        if (isClickable && !can) controller.secondTap.changed(this)
         isClickable = can
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = least

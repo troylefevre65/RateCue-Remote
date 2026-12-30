@@ -242,7 +242,7 @@ What its lines say:
 ## Not tried
 
 - **What is heard.** No account of it is in this record.
-- **A play through the helper,** the helper installed with its launch agent, and a paired remote on another Mac, which is what ends M3.
+- **A play through the helper,** the helper installed with its launch agent, and a paired remote. All three were seen since, as [M3](../../PLAN.md#how-m3-ended) has it.
 - **An album from its top across a change of format.** The one item with no skips needed no change.
 - **More than 20 seconds of a track.** A track that begins in a lesser stream and goes on in a better one was seen once, by chance, and cannot be brought about at will.
 - **A choice made as a track ends,** when RateCue may be about to pause Music for a change of its own.

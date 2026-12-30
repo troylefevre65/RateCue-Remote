@@ -9,10 +9,12 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -118,6 +120,16 @@ class PairActivity : Activity(), Controller.Watcher {
     private var making: Making? = null
     private var asked: Asked? = null
 
+    /** What gives the screen its touches. A second tap on Pair may not say for the listener that the two numbers are the same. */
+    private val touches by lazy { Touches(this, controller.secondTap) { super.dispatchTouchEvent(it) } }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = touches.pass(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        controller.secondTap.focused(this, hasFocus)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         dress()
         super.onCreate(savedInstanceState)
@@ -222,7 +234,12 @@ class PairActivity : Activity(), Controller.Watcher {
             is Asked.Link -> {
                 val link = question.link
                 confirmTitle.setText(R.string.pair_confirm_link_title)
-                confirmText.text = getString(R.string.pair_confirm_link, link.host, link.port)
+                // Only one helper is kept, so whoever has a pairing that works is told that this one would take its place.
+                val before = controller.pairing?.takeIf { link.replaces(it.certificate) }
+                confirmText.text = listOfNotNull(
+                    getString(R.string.pair_confirm_link, link.host, link.port),
+                    before?.let { getString(R.string.pair_confirm_replaces, it.helper.ifBlank { getString(R.string.pair_another) }) },
+                ).joinToString("\n\n")
                 confirmNumber.visibility = View.GONE
                 confirmYes.setText(R.string.pair_go)
                 confirmNo.setText(R.string.cancel)
@@ -315,10 +332,11 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun helpersLine() {
         page.removeCallbacks(becomesLate)
         val none = shownHelpers.isEmpty()
-        if (!none) late = false else if (!late) page.postDelayed(becomesLate, LATE_AFTER)
+        // It is looked at again for as long as there is none. A VPN may have been turned on or off meanwhile, which nobody tells of.
+        if (!none) late = false else page.postDelayed(becomesLate, LATE_AFTER)
         val words = when {
             !none -> getString(R.string.pair_helper_label)
-            late -> getString(R.string.pair_still_looking, getString(R.string.pair_same_network))
+            late -> getString(R.string.pair_still_looking, getString(if (controller.vpnIsInTheWay) R.string.pair_vpn else R.string.pair_same_network))
             else -> getString(R.string.pair_looking)
         }
         helpersLabel.say(words, news = late)
@@ -344,10 +362,8 @@ class PairActivity : Activity(), Controller.Watcher {
         say(null)
         show(scanning, getText(R.string.pair_scan_hint))
         looking = true
-        @Suppress("DEPRECATION")
-        val turned = windowManager.defaultDisplay.rotation
         val scanner = Scanner(
-            camera, turned,
+            camera,
             read = { text ->
                 val link = usable(text)
                 if (link != null) {
@@ -396,8 +412,11 @@ class PairActivity : Activity(), Controller.Watcher {
             // Six digits do not say which Mac they are for, and twelve do not say where it is.
             val scans = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
             lacks(
-                if (shownHelpers.isNotEmpty()) getString(R.string.pair_pick_helper)
-                else getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network)),
+                when {
+                    shownHelpers.isNotEmpty() -> getString(R.string.pair_pick_helper)
+                    controller.vpnIsInTheWay -> getString(R.string.pair_none_found_vpn, getString(R.string.pair_vpn))
+                    else -> getString(if (scans) R.string.pair_none_found else R.string.pair_none_found_no_camera, getString(R.string.pair_same_network))
+                },
             )
             return
         }
@@ -484,7 +503,7 @@ class PairActivity : Activity(), Controller.Watcher {
             goBack(getString(R.string.pair_not_kept))
             return
         }
-        startActivity(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        goTo(Intent(this, NowPlayingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }
 
@@ -499,6 +518,7 @@ class PairActivity : Activity(), Controller.Watcher {
     private fun show(panel: View, name: CharSequence = getText(R.string.pair_title)) {
         asked = null
         if (panel.visibility == View.VISIBLE) return
+        controller.secondTap.did()
         // The fields are on the first alone, and a keyboard that stayed would lie over the answers to a question.
         if (panel !== choose) hideKeyboard()
         for (one in listOf(choose, scanning, confirm, working)) one.visibility = if (one === panel) View.VISIBLE else View.GONE

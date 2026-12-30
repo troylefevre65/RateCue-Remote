@@ -8,6 +8,9 @@
     <attr name="remotePanel" format="color" />
     <attr name="remoteText" format="color" />
     <attr name="remoteTextDim" format="color" />
+    <!-- The words of a track that are not sung now: the text's color, with so much of it left that large
+         letters are still read on the ground. -->
+    <attr name="remoteTextFaint" format="color" />
     <attr name="remoteAccent" format="color" />
     <attr name="remoteOnAccent" format="color" />
     <!-- A format RateCue confirms, as RateCue shows it in green. -->

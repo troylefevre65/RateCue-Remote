@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<defs>
+<linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f8ea"/><stop offset="0.55" stop-color="#9fdcc0"/><stop offset="1" stop-color="#2f8f73"/></linearGradient>
+<linearGradient id="pane" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="1" stop-color="#0f5f4d" stop-opacity="0.35"/></linearGradient>
+</defs>
+<rect width="1200" height="1200" fill="url(#air)"/>
+<circle cx="820" cy="350" r="150" fill="#fff6cf"/><circle cx="820" cy="350" r="214" fill="#fff6cf" opacity=".35"/>
+<g fill="#0c4a3c"><path d="M250 1060C190 860 240 720 330 640 380 780 360 940 300 1060Z"/><path d="M420 1060C330 900 360 770 470 700 520 830 500 960 450 1060Z" fill="#16705a"/><path d="M640 1060C590 830 640 660 740 560 800 730 770 930 700 1060Z"/><path d="M830 1060C770 920 800 800 900 730 950 850 930 970 870 1060Z" fill="#16705a"/><path d="M560 1060C480 980 480 900 540 840 600 900 610 980 590 1060Z" fill="#2a9878"/></g>
+<path d="M150 1060V600L600 300 1050 600V1060Z" fill="url(#pane)"/>
+<path d="M600 300V1060L1050 1060V600Z" fill="#ffffff" opacity=".18"/>
+<g fill="none" stroke="#f7fffa" stroke-width="12" stroke-linejoin="round"><path d="M150 1060V600L600 300 1050 600V1060Z"/><path d="M150 600H1050M150 830H1050M375 450V1060M600 300V1060M825 450V1060" stroke-width="8"/></g>
+<rect y="1060" width="1200" height="140" fill="#08362c"/>
+<text x="600" y="1146" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="46" font-weight="300" letter-spacing="26" fill="#e9f8ea">GLASSHOUSE</text>
+<text x="600" y="150" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="34" letter-spacing="8" fill="#0c4a3c">Quay Lane Players</text>
+</svg>

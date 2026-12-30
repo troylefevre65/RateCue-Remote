@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<!--
+  Puts captures of the app into frames, on one ground. render.js draws it: compose.html?of=NAME&from=FOLDER,
+  with the name of one of the pictures below and the folder the captures are in. The frames are drawn here and
+  are no maker's. The ground is the one of the pictures in Apple/Screenshots, so that all look like one family.
+-->
+<meta charset="utf-8">
+<title>Pictures of RateCue Remote</title>
+<style>
+  html, body { margin: 0; }
+  .ground { position: relative; overflow: hidden; background: radial-gradient(50% 110% at 50% 0%, rgba(216, 214, 234, .5), rgba(216, 214, 234, 0)), linear-gradient(#a1adc5, #55617b); }
+  .frame { position: absolute; box-sizing: border-box; background: #06070a; box-shadow: 0 0 0 2px #14161c, 0 0 0 5px #858a96, 0 36px 80px -8px rgba(18, 22, 36, .62), 0 12px 30px rgba(18, 22, 36, .38); }
+  .frame img { display: block; width: 100%; }
+  .phone { padding: 13px; border-radius: 66px; }
+  .phone img { border-radius: 53px; }
+  .phone::after { content: ""; position: absolute; left: 50%; top: 33px; width: 23px; height: 23px; margin-left: -11.5px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 5px #0b0d12, inset 0 0 0 8px #1b2433; }
+  .tablet { padding: 34px; border-radius: 54px; }
+  .tablet img { border-radius: 22px; }
+  .tablet::after { content: ""; position: absolute; left: 50%; top: 12px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #1b2433; }
+</style>
+<body>
+<script>
+  const pictures = {
+    'android-devices': {
+      wide: 2400, high: 1440,
+      devices: [
+        { frame: 'tablet', capture: 'devices-tablet', left: 120, top: 116, wide: 1760 },
+        { frame: 'phone', capture: 'devices-phone', left: 1784, top: 230, wide: 496 },
+      ],
+    },
+    'android-phone': {
+      wide: 2400, high: 1290,
+      devices: [
+        { frame: 'phone', capture: 'phone-format', left: 92, top: 96, wide: 508 },
+        { frame: 'phone', capture: 'phone-search', left: 661, top: 96, wide: 508 },
+        { frame: 'phone', capture: 'phone-up-next', left: 1231, top: 96, wide: 508 },
+        { frame: 'phone', capture: 'phone-loud', left: 1800, top: 96, wide: 508 },
+      ],
+    },
+    'android-tablet': {
+      wide: 2400, high: 1924,
+      devices: [
+        { frame: 'tablet', capture: 'tablet-side', left: 92, top: 92, wide: 1290 },
+        { frame: 'tablet', capture: 'tablet-presentation', left: 92, top: 1000, wide: 1290 },
+        { frame: 'tablet', capture: 'tablet-upright', left: 1468, top: 280, wide: 840 },
+      ],
+    },
+    'android-lyrics': {
+      wide: 2400, high: 1226,
+      devices: [
+        { frame: 'tablet', capture: 'lyrics-side', left: 92, top: 131, wide: 1500 },
+        { frame: 'tablet', capture: 'lyrics-upright', left: 1664, top: 100, wide: 640 },
+      ],
+    },
+  };
+
+  const asked = new URLSearchParams(location.search);
+  const picture = pictures[asked.get('of')];
+
+  // render.js asks this.
+  function sizeOfPicture() {
+    if (!picture) throw new Error(`compose.html has no picture named ${asked.get('of')}. It has ${Object.keys(pictures).join(', ')}.`);
+    return { width: picture.wide, height: picture.high };
+  }
+
+  if (picture) {
+    const ground = document.createElement('div');
+    ground.className = 'ground';
+    ground.style.cssText = `width: ${picture.wide}px; height: ${picture.high}px`;
+    for (const one of picture.devices) {
+      const frame = document.createElement('div');
+      const screen = new Image();
+      frame.className = `frame ${one.frame}`;
+      frame.style.cssText = `left: ${one.left}px; top: ${one.top}px; width: ${one.wide}px`;
+      screen.src = `${asked.get('from')}/${one.capture}.png`;
+      frame.append(screen);
+      ground.append(frame);
+    }
+    document.body.append(ground);
+  }
+</script>
+</body>
+</html>

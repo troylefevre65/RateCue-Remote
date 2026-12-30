@@ -63,7 +63,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
     private val status: TextView = findViewById(R.id.status)
     private val list: ListView = findViewById(R.id.list)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val steady = Steady(list)
+    private val steady = Steady(list, controller.secondTap, ::lines)
     private val adapter = EntryAdapter(context, controller.covers) { song, place -> if (steady.meant(place, song)) offer(song) }
     private val lists = ListsAdapter(context)
     private val home = HomeAdapter(context)
@@ -134,6 +134,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             if (action == EditorInfo.IME_ACTION_SEARCH || enter) {
                 controller.submitted(search.text.toString())
                 hideKeyboard()
+                controller.secondTap.uncovered(search.rootView)
                 true
             } else {
                 false
@@ -292,7 +293,13 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             moves.back()
             return
         }
-        link.say(Says.link(controller.link, paired.helper), news = settled)
+        steady.through { refresh(paired.helper) }
+    }
+
+    /** Shows what there is now, from this helper. */
+    private fun refresh(helper: String) {
+        val controller = controller
+        link.say(Says.link(controller.link, helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val place = controller.place
@@ -365,9 +372,9 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         }
         status.say(words.orEmpty(), news = settled || failed)
         status.setTextColor(color(if (failed) R.attr.remoteWarning else R.attr.remoteTextDim))
-        status.visibility = if (words == null) View.GONE else View.VISIBLE
         // Where a list did not come, a tap on what says so asks for it again.
         status.asksAgain(failed)
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
         val now: Any? = if (listing || start || !searched) place else controller.foundFor
         val another = now != inList
         val show = {
@@ -404,7 +411,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
         if (another) {
             keepTheSpot()
             // What was found for the words as they are now takes the place of what was found for fewer of them. It comes when it comes, and maybe under a finger.
-            if (typedOn(from = inList, to = now)) steady.changed(from = lines())
+            if (!typedOn(from = inList, to = now)) steady.chosen()
             show()
             inList = now
             // A list whose size changes as other lines come into it, as when a row over it comes or goes, stays where
@@ -418,7 +425,7 @@ class LibraryPane(activity: Activity, root: View, private val moves: Moves, priv
             if (now != null) list.goTo(controller.spots.of(now))
         } else {
             // The same list may have more by itself: the explicit songs that a search had not come to look for, or Home over the playlists.
-            steady.through(::lines, show)
+            steady.keeping(show)
         }
         count(controller.foundFor.takeIf { searched && !listing && !start && !controller.searching && controller.found != null })
         bar.show(controller, news = settled)

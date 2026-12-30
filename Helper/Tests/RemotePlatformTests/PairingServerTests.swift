@@ -188,6 +188,254 @@ import Testing
         #expect(HelperTestsSupport.code { try mac.request(["type": "forget", "handset": handset.id]) } == "badRequest")
     }
 
+    /// A helper whose list of remotes is kept in a file, on a disk that can be full.
+    private final class Kept {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ratecue-remote-kept-\(UUID().uuidString)")
+        var url: URL { folder.appendingPathComponent("handsets.json") }
+        private var isFull = false
+        private var rigs: [Rig] = []
+        static let token = String(repeating: "ab", count: 32)
+
+        init() throws {
+            var list = HandsetList()
+            _ = list.add(name: "Old phone", token: Self.token, at: Date(timeIntervalSince1970: 1_800_000_000))
+            try HandsetFile.write(list, to: url)
+        }
+
+        deinit {
+            rigs.forEach { $0.stop() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        /// A helper that starts with what the file has.
+        func start() throws -> Rig {
+            let rig = try Rig()
+            rigs.append(rig)
+            rig.serverQueue.sync {
+                rig.server.goByTheHandsets(in: url)
+                let write = rig.server.keepHandsets
+                rig.server.keepHandsets = { [unowned self] list in
+                    if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+                    try write(list)
+                }
+            }
+            return rig
+        }
+
+        func fill(_ full: Bool, of rig: Rig) { rig.serverQueue.sync { isFull = full } }
+
+        /// As after a folder was put back from a backup under another account.
+        func letTheFileBeRead(_ may: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: may ? 0o600 : 0o000], ofItemAtPath: url.path)
+        }
+
+        /// Whether a helper that is started now lets this token in.
+        func aNewStartKnows(_ token: String) throws -> Bool {
+            let remote = try start().connection()
+            defer { remote.close() }
+            return HelperTestsSupport.code { try remote.hello(token: token) } == nil
+        }
+    }
+
+    private func names(_ mac: RemoteClient) throws -> [String] {
+        (try mac.request(["type": "handsets"])["handsets"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+    }
+
+    @Test func aPairingThatCannotBeKeptIsRefusedAndNothingIsChanged() throws {
+        let kept = try Kept()
+        let rig = try kept.start()
+        let mac = try rig.client()
+        defer { mac.close() }
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        kept.fill(true, of: rig)
+        let code = try #require(try mac.request(["type": "pairingOpen"])["code"] as? String)
+        let pairing: [String: Any] = ["type": "pair", "code": code, "name": "New phone"]
+        let words = "The helper could not write its list of remotes on the Mac. No remote was paired."
+        let first = rig.connection()
+        defer { first.close() }
+        #expect(HelperTests().words { try first.request(pairing) } == words)
+        // Whoever opened the pairing is told as well, and it is over.
+        let state = try mac.request(["type": "pairingState"])
+        #expect(state["open"] as? Bool == false)
+        #expect(state["paired"] == nil)
+        #expect(state["problem"] as? String == words)
+        #expect(rig.serverQueue.sync { log }.contains { $0.hasPrefix("The list of remotes could not be kept, and stays as it was: ") })
+        let second = rig.connection()
+        defer { second.close() }
+        #expect(HelperTestsSupport.code { try second.request(pairing) } == "unauthorized")
+        // The helper knows whom the file knows.
+        #expect(try names(mac) == ["Old phone"])
+        #expect(HandsetFile.look(at: kept.url)?.handsets.map(\.name) == ["Old phone"])
+
+        // With room on the disk, the next pairing makes a remote that a new start knows too.
+        kept.fill(false, of: rig)
+        let another = try #require(try mac.request(["type": "pairingOpen"])["code"] as? String)
+        #expect(try mac.request(["type": "pairingState"])["problem"] == nil)
+        let third = rig.connection()
+        defer { third.close() }
+        let token = try #require(try third.request(["type": "pair", "code": another, "name": "New phone"])["token"] as? String)
+        #expect(try names(mac) == ["Old phone", "New phone"])
+        #expect(try kept.aNewStartKnows(token))
+    }
+
+    @Test func aRemovalThatCannotBeKeptIsRefusedAndTheRemoteStaysPaired() throws {
+        let kept = try Kept()
+        let rig = try kept.start()
+        let mac = try rig.client()
+        defer { mac.close() }
+        let phone = rig.connection()
+        defer { phone.close() }
+        try phone.hello(token: Kept.token)
+        let id = try #require((try mac.request(["type": "handsets"])["handsets"] as? [[String: Any]])?.first?["id"] as? String)
+        kept.fill(true, of: rig)
+        #expect(HelperTests().words { try mac.request(["type": "forget", "handset": id]) }
+            == "The helper could not write its list of remotes on the Mac. The remote is still paired, and its token still works.")
+        // That is so, now and after a new start: it is served, and may come again.
+        #expect(HelperTestsSupport.code { try phone.request(["type": "state"]) } == nil)
+        #expect(try names(mac) == ["Old phone"])
+        #expect(try kept.aNewStartKnows(Kept.token))
+
+        kept.fill(false, of: rig)
+        #expect(HelperTestsSupport.code { try mac.request(["type": "forget", "handset": id]) } == nil)
+        #expect(try names(mac) == [])
+        #expect(try !kept.aNewStartKnows(Kept.token))
+    }
+
+    /// An app that is answered `unauthorized` says that its remote was removed at the Mac, and asks no more.
+    @Test func whileTheListCannotBeReadARemoteIsToldSoAndNothingIsWrittenOverIt() throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        let mac = try rig.client()
+        defer { mac.close() }
+        for token in [Kept.token, String(repeating: "cd", count: 32)] {
+            let remote = rig.connection()
+            defer { remote.close() }
+            #expect(HelperTests().words { try remote.hello(token: token) }
+                == "The helper cannot read its list of remotes on the Mac. It lets none in until it can, and tries each time one asks.")
+            let again = rig.connection()
+            defer { again.close() }
+            #expect(HelperTestsSupport.code { try again.hello(token: token) } == "handsetsUnavailable")
+        }
+        // The Mac's own commands go on. What needs the list says so, and no pairing is opened.
+        #expect(HelperTestsSupport.code { try mac.request(["type": "state"]) } == nil)
+        for asked in [["type": "pairingOpen"], ["type": "handsets"], ["type": "forget", "handset": "00000000"]] {
+            #expect(HelperTestsSupport.code { try mac.request(asked) } == "handsetsUnavailable")
+        }
+        #expect(try mac.request(["type": "pairingState"])["open"] as? Bool == false)
+        #expect(rig.serverQueue.sync { rig.server.remotesPaired } == nil)
+        try kept.letTheFileBeRead(true)
+        #expect(HandsetFile.look(at: kept.url)?.handsets.map(\.name) == ["Old phone"])
+    }
+
+    /// A file that could not be read when the helper started, and is damaged when it can be. The log says that, and where it went.
+    @Test func aListThatIsDamagedWhenItCanBeReadIsSaidInTheLog() throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let mac = try rig.client()
+        defer { mac.close() }
+        #expect(HelperTestsSupport.code { try mac.request(["type": "handsets"]) } == "handsetsUnavailable")
+        try kept.letTheFileBeRead(true)
+        try Data("no list".utf8).write(to: kept.url)
+        #expect(try names(mac) == [])
+        let said = rig.serverQueue.sync { log }
+        #expect(said.filter {
+            $0.hasPrefix("The list of remotes is damaged. It was kept as handsets.unreadable-") && $0.hasSuffix(".json, and every remote has to pair again.")
+        }.count == 1, "\(said)")
+        #expect(!said.contains { $0.hasPrefix("The list of remotes could be read now.") })
+        // The file is aside, and the remote that was on it is let in no longer.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: kept.folder.path).contains { $0.hasPrefix("handsets.unreadable-") })
+        let remote = rig.connection()
+        defer { remote.close() }
+        #expect(HelperTestsSupport.code { try remote.hello(token: Kept.token) } == "unauthorized")
+    }
+
+    /// A file that can be read now, is damaged, and cannot be moved aside: the new reason is in the log once, however often it is asked for.
+    @Test func aNewReasonForAListThatCannotBeReadIsSaidOnce() throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        var log: [String] = []
+        rig.serverQueue.sync { rig.server.log = { log.append($0) } }
+        let mac = try rig.client()
+        defer { mac.close() }
+        try kept.letTheFileBeRead(true)
+        try Data("no list".utf8).write(to: kept.url)
+        // Nothing can be moved in a folder that takes no change.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: kept.folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: kept.folder.path) }
+        for asking in 1...3 {
+            #expect(HelperTestsSupport.code { try mac.request(["type": "handsets"]) } == "handsetsUnavailable")
+            // The system's words name the file it could not make, by the second: so the next second is waited for once.
+            if asking == 1 { Thread.sleep(forTimeInterval: 1.05) }
+        }
+        let said = rig.serverQueue.sync { log }
+        #expect(said.filter { $0.hasPrefix("The list of remotes is damaged, and could not be moved aside: ") }.count == 1, "\(said)")
+        // The file is where it was.
+        #expect(FileManager.default.fileExists(atPath: kept.url.path))
+    }
+
+    /// Whoever asks first once it can be read.
+    @Test(arguments: ["hello", "pairingOpen", "handsets", "forget"]) func aListThatCanBeReadAgainIsReadAtTheNextAsking(first: String) throws {
+        let kept = try Kept()
+        try kept.letTheFileBeRead(false)
+        let rig = try kept.start()
+        let mac = try rig.client()
+        defer { mac.close() }
+        #expect(HelperTestsSupport.code { try mac.request(["type": "handsets"]) } == "handsetsUnavailable")
+        try kept.letTheFileBeRead(true)
+        var names = ["Old phone"]
+        switch first {
+        case "pairingOpen":
+            // One more is added to those there were.
+            let code = try #require(try mac.request(["type": "pairingOpen"])["code"] as? String)
+            let remote = rig.connection()
+            defer { remote.close() }
+            try remote.request(["type": "pair", "code": code, "name": "New phone"])
+            names.append("New phone")
+        case "forget":
+            #expect(HelperTestsSupport.code { try mac.request(["type": "forget", "handset": "00000000"]) } == "badRequest")
+        default: break
+        }
+        if first != "handsets" {
+            let remote = rig.connection()
+            defer { remote.close() }
+            #expect(HelperTestsSupport.code { try remote.hello(token: Kept.token) } == nil)
+        }
+        #expect(try self.names(mac) == names)
+        #expect(HandsetFile.look(at: kept.url)?.handsets.map(\.name) == names)
+        #expect(rig.serverQueue.sync { rig.server.remotesPaired } == names.count)
+        // It is known now. A remote that is not on it is refused as ever.
+        try kept.letTheFileBeRead(false)
+        let stranger = rig.connection()
+        defer { stranger.close() }
+        #expect(HelperTestsSupport.code { try stranger.hello(token: String(repeating: "cd", count: 32)) } == "unauthorized")
+        try kept.letTheFileBeRead(true)
+    }
+
+    /// The pairings in a damaged list are lost, and the remotes do have to pair again.
+    @Test func aDamagedListIsKeptAsideAndTheRemotesPairAgain() throws {
+        let kept = try Kept()
+        try Data("{ this is not the list".utf8).write(to: kept.url)
+        let rig = try kept.start()
+        let mac = try rig.client()
+        defer { mac.close() }
+        let phone = rig.connection()
+        defer { phone.close() }
+        #expect(HelperTestsSupport.code { try phone.hello(token: Kept.token) } == "unauthorized")
+        let code = try #require(try mac.request(["type": "pairingOpen"])["code"] as? String)
+        let again = rig.connection()
+        defer { again.close() }
+        try again.request(["type": "pair", "code": code, "name": "Old phone"])
+        #expect(try names(mac) == ["Old phone"])
+        let files = try FileManager.default.contentsOfDirectory(atPath: kept.folder.path).sorted()
+        #expect(files.count == 2 && files[0] == "handsets.json" && files[1].hasPrefix("handsets.unreadable-"))
+    }
+
     @Test func aClientThatExpectsAnotherCertificateDoesNotConnect() throws {
         let rig = try Rig()
         defer { rig.stop() }
@@ -325,7 +573,7 @@ import Testing
         let text = try String(contentsOf: url, encoding: .utf8)
         #expect(!text.contains(token))
         #expect(text.contains(Fingerprint.sha256(token)))
-        #expect(HandsetFile.read(from: url) == list)
+        #expect(HandsetFile.look(at: url) == list)
         #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
     }
 

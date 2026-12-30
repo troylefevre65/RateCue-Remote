@@ -269,6 +269,22 @@ import Testing
         #expect(music.sent == ["play", "pause", "playpause", "next", "back", "previous", "seek 61.5"])
     }
 
+    /// A place comes with no track of its own. It is for the one that the state last named, and in another nobody has asked for it.
+    @Test func aMoveMeantForTheTrackBeforeMovesNothing() throws {
+        let music = music()
+        music.startPlaying(FakeMusic.Album(title: "Time Out", tracks: Self.album.tracks.map(\.title)))
+        let service = MusicService(music: music, pacing: music)
+        let playing = try #require(try music.nowPlaying().track?.databaseID)
+        try service.transport(.seek(60), inTrack: playing)
+        let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was moved.")
+        #expect(error { try service.transport(.seek(200), inTrack: playing - 1) } == moved)
+        #expect(music.sent == ["seek 60.0"])
+        // With none named it is for whatever plays. Another command is for Music, whatever plays.
+        try service.transport(.seek(30))
+        try service.transport(.pause, inTrack: playing - 1)
+        #expect(music.sent == ["seek 60.0", "seek 30.0", "pause"])
+    }
+
     @Test func aFailureOfMusicIsNamedAsTheProtocolNamesIt() {
         let music = music()
         let service = MusicService(music: music, pacing: music)
@@ -571,6 +587,257 @@ import Testing
         ))
         #expect(unwilling.now() == asked)
         #expect(unwilling.playlistContents["00000000000000AB"]?.count == 2)
+    }
+
+    private static let evening = "00000000000000AB", morning = "00000000000000AD"
+    /// As long as the track that plays in the tests below, and an edition that is not.
+    private static let itself = LibraryTwin(persistentID: "00000000000000E1", duration: 328.887)
+    private static let otherEdition = LibraryTwin(persistentID: "00000000000000C1", duration: 328.839)
+
+    /// A Music that plays a track of Apple Music from outside a library that has `editions` under the same words.
+    private func outside(_ editions: [LibraryTwin], length: Double? = 328.887) throws -> (music: FakeMusic, service: MusicService, databaseID: Int) {
+        let music = music()
+        music.playlists = [
+            LibraryEntry(persistentID: Self.evening, title: "Evening", trackCount: 0, takesTracks: true),
+            LibraryEntry(persistentID: Self.morning, title: "Morning", trackCount: 0, takesTracks: true),
+            LibraryEntry(persistentID: "00000000000000AC", title: "Recently Played", trackCount: 9)
+        ]
+        music.begin(FakeMusic.Album(title: "Time Out", tracks: ["Take Five"]), at: 60, length: length, moving: false)
+        music.playsFromOutsideTheLibrary = true
+        music.otherEditions = editions
+        return (music, MusicService(music: music, pacing: music), try #require(try music.nowPlaying().track).databaseID)
+    }
+
+    @Test(arguments: [[itself, otherEdition], [otherEdition, itself]]) func ofTwoEditionsInTheLibraryTheOneThatPlaysIsAdded(editions: [LibraryTwin]) throws {
+        let (music, service, databaseID) = try outside(editions)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
+        #expect(music.playlistContents[Self.evening]?.map(\.persistentID).last == "00000000000000E1")
+        // It is there now, and not added again.
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))
+        #expect(music.sent.count == 1)
+    }
+
+    /// Whether the library lists the new one first or last.
+    @Test(arguments: [true, false]) func anotherEditionInTheLibraryIsLeftAloneAndTheOneThatPlaysGoesIn(otherFirst: Bool) throws {
+        // A length in whole seconds is no hindrance here: the one that was not there before is the one asked for.
+        for length in [328.887, 330] {
+            let (music, service, databaseID) = try outside([Self.otherEdition], length: length)
+            music.listsOtherEditionsFirst = otherFirst
+            #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening))
+            #expect(music.sent.first == "library \(databaseID)")
+            #expect(music.sent.count == 2)
+            let added = try #require(music.playlistContents[Self.evening]?.last)
+            #expect(added.title == "Take Five")
+            #expect(added.persistentID != Self.otherEdition.persistentID)
+        }
+        // A library that never has it: the words say what it has.
+        let (music, service, databaseID) = try outside([Self.otherEdition])
+        music.takesIntoTheLibraryIn = 60
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            == "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist. The library has another edition of it, which was left alone. Asking again adds it once Music has it.")
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+    }
+
+    /// A length in whole seconds, or none, does not tell the library's copy from another edition. What was asked for does.
+    @Test(arguments: [328.887, 330, nil] as [Double?]) func aTrackThatWasAskedIntoTheLibraryIsKnownAgain(length: Double?) throws {
+        // An edition that could be it as well, once there is something to compare.
+        let (music, service, databaseID) = try outside([], length: length)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening))
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "The track is in that playlist already. Nothing was added."))
+        // For a second playlist, and not asked into the library again.
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.morning) == false)
+        #expect(music.sent.filter { $0.hasPrefix("library ") }.count == 1)
+        #expect(music.playlistContents[Self.morning]?.map(\.persistentID) == [try #require(music.playlistContents[Self.evening]?.last).persistentID])
+        // Where another edition has come into the library since, there are two that were not there before. Two exact
+        // lengths tell them apart, and the one that plays is known still: it is in that playlist already.
+        music.otherEditions = [Self.otherEdition]
+        let said = error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.morning) }?.message
+        if length == 328.887 {
+            #expect(said == "The track is in that playlist already. Nothing was added.")
+        } else {
+            #expect(said?.hasPrefix("The library has 2 tracks ") == true, "\(said ?? "no error")")
+        }
+    }
+
+    @Test func whatWasAskedIntoTheLibraryIsKnownOfThatTrackAlone() throws {
+        let (music, service, databaseID) = try outside([], length: 330)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening))
+        // Another track under the same number, which was not asked into the library. The library has one edition under
+        // its words, and a length in whole seconds does not say whether that is the one that plays.
+        music.begin(FakeMusic.Album(title: "Time Out", tracks: ["Blue Rondo"]), at: 60, length: 330, moving: false)
+        let next = try #require(try music.nowPlaying().track)
+        #expect(next.databaseID == databaseID)
+        music.otherEditions = [LibraryTwin(persistentID: "00000000000000C2", duration: 330)]
+        let sent = music.sent
+        // Held against what the library had before the first track was asked in, that edition would be taken for a
+        // copy that has come since, and it would be added.
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: next.databaseID, playlist: Self.evening) } == RemoteError(
+            .notAdded,
+            "The library has a track with this title, artist and album, and Music does not say whether that is the one that plays. Nothing was added. It can be added at the Mac."
+        ))
+        #expect(music.sent == sent)
+        #expect(music.playlistContents[Self.evening]?.map(\.title) == ["So What", "Blue in Green", "Take Five"])
+    }
+
+    /// Music said that it took nothing. An edition that comes into the library by another way is then no copy of the track.
+    @Test func whatMusicDidNotTakeIsNotRememberedAsAskedIn() throws {
+        let (music, service, databaseID) = try outside([], length: 330)
+        music.refusesTheLibraryWith = -10006
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            .hasPrefix("Music did not take the track into the library") == true)
+        // An edition comes into the library by another way, and its length in whole seconds says nothing.
+        music.refusesTheLibraryWith = nil
+        music.otherEditions = [LibraryTwin(persistentID: "00000000000000C2", duration: 330)]
+        let sent = music.sent
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+            .notAdded,
+            "The library has a track with this title, artist and album, and Music does not say whether that is the one that plays. Nothing was added. It can be added at the Mac."
+        ))
+        #expect(music.sent == sent)
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+    }
+
+    /// On the way by what was there before, too: a track that has come with another edition's length is not the one that was asked in.
+    @Test func whatCameWithAnotherEditionsLengthIsNotTheOneThatWasAskedIn() throws {
+        let (music, service, databaseID) = try outside([])
+        music.takesIntoTheLibraryIn = 60
+        let notThere = "Music was asked to put the track in the library, and it was not there after 12 seconds. Nothing was added to the playlist."
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            == notThere + " Asking again adds it once Music has it.")
+        // Another edition comes into the library by another way, before the one that was asked for.
+        music.otherEditions = [Self.otherEdition]
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message
+            == notThere + " The library has another edition of it, which was left alone. Asking again adds it once Music has it.")
+        #expect(!music.sent.contains { $0.hasPrefix("add ") })
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+        // Once Music has the one that was asked for, that one goes in.
+        music.sleep(60)
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        let added = try #require(music.playlistContents[Self.evening]?.last)
+        #expect(added.title == "Take Five")
+        #expect(added.persistentID != Self.otherEdition.persistentID)
+        #expect(music.sent.filter { $0.hasPrefix("library ") }.count == 2)
+    }
+
+    /// An error of Music's says that something went wrong, and not always that nothing was added.
+    @Test func anErrorToTheAddIsHeldAgainstThePlaylist() throws {
+        // It added the track all the same, and the playlist shows it.
+        var (music, service, databaseID) = try outside([Self.itself])
+        music.addsAndGivesTheError = -609
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        #expect(music.playlistContents[Self.evening]?.count == 3)
+        #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
+        // It added nothing: the playlist does not show the track, and the words have what Music gave.
+        (music, service, databaseID) = try outside([Self.itself])
+        music.refusesToAddWith = -10006
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error -10006."))
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+        // It does not say what the playlist has after it, so nobody knows.
+        (music, service, databaseID) = try outside([Self.itself])
+        music.addsAndGivesTheError = -609
+        music.playlistLookFailsWith = (-1700, 1)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+            .notConfirmed,
+            "Music gave its error -609 when it was told to add the track, and then did not say whether the playlist has it. Look there before adding it again."
+        ))
+        #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
+    }
+
+    @Test func editionsThatCannotBeToldApartAreRefused() throws {
+        let twice = LibraryTwin(persistentID: "00000000000000E2", duration: 328.887)
+        let (music, service, databaseID) = try outside([Self.itself, twice, Self.otherEdition])
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+            .notAdded, "The library has 2 tracks with this title, artist and album, and Music does not say which of them plays. Nothing was added. It can be added at the Mac."
+        ))
+        #expect(music.sent.isEmpty)
+        // Music gives the length in whole seconds, or not at all.
+        for length in [328, nil] as [Double?] {
+            let (music, service, databaseID) = try outside([Self.otherEdition], length: length)
+            #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(
+                .notAdded,
+                "The library has a track with this title, artist and album, and Music does not say whether that is the one that plays. Nothing was added. It can be added at the Mac."
+            ))
+            #expect(music.sent.isEmpty)
+        }
+    }
+
+    @Test func aQuestionMusicDoesNotAnswerIsNotTakenForANo() throws {
+        // Whether the library has the track.
+        var (music, service, databaseID) = try outside([Self.itself])
+        music.libraryLookFailsWith = -1700
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "Music did not say whether its library has the track, and gave its error -1700. Nothing was added."))
+        #expect(music.sent.isEmpty)
+        // Whether the playlist has it.
+        (music, service, databaseID) = try outside([Self.itself])
+        music.playlistLookFailsWith = (-1700, 0)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+            == RemoteError(.notAdded, "Music did not say whether that playlist has the track already, and gave its error -1700. Nothing was added."))
+        #expect(music.sent.isEmpty)
+        // The same, for a track that went into the library for it.
+        (music, service, databaseID) = try outside([])
+        music.playlistLookFailsWith = (-1700, 0)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }?.message.hasSuffix(
+            "Nothing was added. Music was asked to put the track in the library, and that was not undone."
+        ) == true)
+        #expect(music.sent == ["library \(databaseID)"])
+        #expect(music.playlistContents[Self.evening]?.count == 2)
+    }
+
+    /// A question that was not answered has added nothing. A command may have been carried out all the same.
+    @Test(arguments: FakeMusic.Silence.allCases) func aMusicThatDoesNotAnswerInTimeIsToldByWhatThatLeavesOpen(silence: FakeMusic.Silence) throws {
+        let (music, service, databaseID) = try outside(silence == .intoTheLibrary ? [] : [Self.itself])
+        music.isSilentAt = silence
+        let (words, sent) = switch silence {
+        case .libraryLook, .playlistLook: ("Music did not answer in time. Nothing was added.", [String]())
+        case .intoTheLibrary:
+            ("Music was asked to put the track in the library, and did not answer in time. Nothing was added to the playlist.", ["library \(databaseID)"])
+        case .add:
+            ("Music was told to add the track, and did not answer in time. Look in the playlist before adding it again.", ["add 00000000000000E1 to 00000000000000AB"])
+        }
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(silence == .add ? .notConfirmed : .musicTimeout, words))
+        #expect(music.sent == sent)
+        // Asked again once Music answers, the track is there once.
+        music.isSilentAt = nil
+        music.sleep(10)
+        let again = error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) }
+        #expect(again == (silence == .add ? RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.") : nil))
+        #expect(music.playlistContents[Self.evening]?.count == 3)
+    }
+
+    @Test func aPlaylistThatTakesNoTrackHasNothingAskedIntoTheLibrary() throws {
+        let (music, service, databaseID) = try outside([])
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: "00000000000000AC") }?.message.contains("by a rule of its own") == true)
+        #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: "00000000000000FF") }
+            == RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added."))
+        #expect(music.sent.isEmpty)
+    }
+
+    /// Music gives no error for some things it does not do.
+    @Test func whatThePlaylistDoesNotShowIsNotSaidToBeAdded() throws {
+        for addsNothing in [true, false] {
+            let what = addsNothing ? "the playlist does not show it" : "then did not say whether the playlist has it"
+            let words = "Music was told to add the track and gave no error, and \(what). Look there before adding it again."
+            let (music, service, databaseID) = try outside([Self.itself])
+            // It adds nothing, or it no longer answers what the playlist has.
+            music.addsNothing = addsNothing
+            if !addsNothing { music.playlistLookFailsWith = (-1700, 1) }
+            let began = music.now()
+            #expect(error { try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) } == RemoteError(.notConfirmed, words))
+            // It was told once, and looked at for a while.
+            #expect(music.sent == ["add 00000000000000E1 to 00000000000000AB"])
+            #expect(music.now() - began >= MusicService.playlistWait)
+            #expect(music.now() - began <= MusicService.playlistWait + MusicService.libraryLookEvery)
+        }
+        // One that is slow to show it.
+        let (music, service, databaseID) = try outside([Self.itself])
+        music.showsWhatItAddedAfter = 1.2
+        #expect(try service.addToPlaylist(trackWithDatabaseID: databaseID, playlist: Self.evening) == false)
+        #expect(music.sent.count == 1)
     }
 
     @Test func aTrackMusicWillNotAddAndAMusicInAnAlertAreSaidInWords() throws {
@@ -1491,11 +1758,12 @@ import Testing
     @Test func aPlaylistIsNotBegunAgainForAChoiceThatIsOverOrIntoAnAlert() throws {
         let evening = ItemReference.playlist(persistentID: "00000000000000AB")
         let begun = ["look for playlist 00000000000000AB", "stop", "play playlist 00000000000000AB"]
-        // The sequence asks whether it is over before it asks Music anything, and once more when
-        // Music has said how its shuffle stands: the second time at one and the same moment.
+        // The sequence asks whether it is over before each question to Music about what is playing, and
+        // once more when Music has said how its shuffle stands: the second time at one and the same moment.
         func onceMusicHasSaid(_ music: FakeMusic, _ then: @escaping () -> Bool) -> () -> Bool {
             var askedAt = -1.0
             return {
+                guard music.sent.contains("play playlist 00000000000000AB") else { return false }
                 defer { askedAt = music.now() }
                 return music.now() == askedAt ? then() : false
             }
@@ -1514,6 +1782,34 @@ import Testing
             })
         #expect(shown.outcome.failure == .musicShowsAnAlert)
         #expect(alerted.sent == begun)
+    }
+
+    /// Music can take seconds over the question whether it has what was chosen, and somebody can choose
+    /// something else meanwhile, or pause, or have Music put up an alert.
+    @Test(arguments: [
+        ItemReference.library(persistentID: "D1713CFD2CF13A31"), .playlist(persistentID: "00000000000000AB"),
+        .playlistTrack(playlistID: "00000000000000AB", trackID: "D1713CFD2CF13A31", index: 2)
+    ], ["over", "alert"])
+    func whatHappensWhileMusicIsAskedForAChoiceOfTheLibraryEndsItWithNothingSent(reference: ItemReference, what: String) throws {
+        let music = musicWithThreeInThePlaylist()
+        let on = FakeMusic.Album(title: "Night Shift", tracks: ["Naima", "Spain"])
+        music.startPlaying(on)
+        music.repeats = .one
+        var isOver = false
+        music.whileItCounts = { if what == "over" { isOver = true } else { music.showsAnAlert = true } }
+        var stages: [PlayStage] = []
+        var service = MusicService(music: music, pacing: music)
+        service.straight = music
+        let result = try service.play(
+            reference, album: nil, country: "us", shuffle: true, isCancelled: { isOver }, report: { stages.append($0) }
+        )
+        let failure = what == "over" ? PlayFailure.replaced : .musicShowsAnAlert
+        #expect(result.outcome.failure == failure)
+        #expect(stages == [.failed(failure)])
+        // Questions alone: Music's repeat and shuffle stay as they were, and what plays goes on.
+        #expect(music.sent.allSatisfy { $0.hasPrefix("look for ") || $0.hasPrefix("playlist tracks ") }, "\(music.sent)")
+        #expect(try music.nowPlaying().track?.title == "Naima")
+        #expect(music.state == .playing)
     }
 
     @Test func aPlaylistThatDoesNotStartIsWaitedForOnce() throws {

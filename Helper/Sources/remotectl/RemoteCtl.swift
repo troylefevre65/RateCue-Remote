@@ -74,6 +74,12 @@ enum RemoteCtl {
           up-next                            List what Music has lined up after the track that plays,
                                              the next one first. A track that was put next says so,
                                              and so does one that Music picked itself.
+          lyrics [--words]                   Say how many lines of lyrics there are for the track that
+                                             plays, whether each has its time, and who has them. With
+                                             --words the lyrics are printed. Where the helper has not
+                                             looked them up yet it asks LRCLIB, a free service on the
+                                             web, and sends it the track's title, artist, album and
+                                             length.
           artwork <file.jpg> [--size <n>]    Save the current track's picture, <n> pixels across at
                                              most: \(Wire.usualPicture) unless given, and up to \(Wire.pictureSizes.upperBound).
           cover <album id> <file.jpg> [--size <n>]
@@ -130,7 +136,8 @@ enum RemoteCtl {
                                              moment, or the items named, and record what Music did and
                                              what RateCue's status showed of the track and the device.
 
-        `--json` prints a reply from the helper as it came, and not as lines.
+        `--json` is for a program: each line that is printed is one JSON object, the helper's reply as it came
+        and each event after it. What is refused, and what is asked first, is written beside that.
         `choose`, the transport commands, `direct play`, `direct choose-playlist` and `trial run`
         make Music play.
         `favorite` changes the listener's library, and the account's favourites with it.
@@ -140,6 +147,8 @@ enum RemoteCtl {
         `choose-next` and its two kin change what Music plays after the current track, and Music's
         window with it.
         `--country <cc>` sets the store for `direct` and `trial`, `us` by default.
+        A word too many, a number that is none, and an option that a command does not have are refused, and
+        nothing is asked of the helper or of Music. With `--help` among its words it prints this and does nothing.
         """
 
     static func main() {
@@ -150,16 +159,20 @@ enum RemoteCtl {
             let country = try option("--country", in: &arguments) ?? "us"
             usePairing = flag("--paired", in: &arguments)
             printsJSON = flag("--json", in: &arguments)
-            guard let command = arguments.first else {
+            // Asked for help anywhere among its words, it says what there is and does nothing else.
+            guard let command = arguments.first, !arguments.contains("--help"), !arguments.contains("-h") else {
                 print(usage)
                 return
             }
             arguments.removeFirst()
             switch command {
-            case "--help", "-h", "help": print(usage)
-            case "helpers": helpers()
+            case "help": print(usage)
+            case "helpers":
+                try only(0...0, arguments, for: command)
+                helpers()
             case "pair": try pair(&arguments)
             case "unpair":
+                try only(0...0, arguments, for: command)
                 try? FileManager.default.removeItem(at: ClientPairing.url)
                 print("This Mac's pairing is forgotten. The helper still lists it until it is removed there.")
             case "direct": try Direct.command(&arguments, country: country)
@@ -183,12 +196,22 @@ enum RemoteCtl {
         guard !shuffled || command == "choose-playlist" else { throw Problem("--shuffle is for choose-playlist, with a playlist's id alone.") }
         let louder = flag("--louder", in: &arguments)
         guard !louder || command.hasPrefix("choose-next") else { throw Problem("--louder is for choose-next and its two kin.") }
+        printsWords = flag("--words", in: &arguments)
+        guard !printsWords || command == "lyrics" else { throw Problem("--words is for lyrics.") }
+        // Each command holds its words against how many it takes before anything is asked of anybody: `only` has why.
         switch command {
-        case "state": request = ["type": "state"]
-        case "watch": request = ["type": "state"]
+        case "state":
+            try only(0...0, arguments, for: command)
+            request = ["type": "state"]
+        case "watch":
+            try only(0...1, arguments, for: command)
+            if let given = arguments.first, Double(given) == nil { throw Problem("watch takes a number of seconds, and \"\(given)\" is not one.") }
+            request = ["type": "state"]
         case "play", "pause", "playpause", "next", "back", "previous":
+            try only(0...0, arguments, for: command)
             request = ["type": "transport", "action": command]
         case "seek":
+            try only(1...1, arguments, for: command)
             guard let position = arguments.first.flatMap(Double.init) else { throw Problem("seek needs a number of seconds.") }
             request = ["type": "transport", "action": "seek", "position": position]
         case "search":
@@ -196,52 +219,76 @@ enum RemoteCtl {
             let artists = flag("--artists", in: &arguments)
             let library = flag("--library", in: &arguments)
             guard !(albums && artists) else { throw Problem("search takes --albums or --artists, and not both.") }
-            let limit = try option("--limit", in: &arguments).flatMap(Int.init) ?? 10
+            let limit = try whole("--limit", in: &arguments) ?? 10
+            try only(0...Int.max, arguments, for: command)
             request = [
                 "type": "search", "text": arguments.joined(separator: " "), "scope": library ? "library" : "catalog",
                 "kind": artists ? "artists" : albums ? "albums" : "songs", "limit": limit
             ]
         case "album":
+            try only(1...1, arguments, for: command)
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("album needs an album id.") }
             request = ["type": "album", "album": ["source": "catalog", "albumId": albumID]]
         case "artist":
+            try only(1...1, arguments, for: command)
             guard let artistID = arguments.first.flatMap(Int.init) else { throw Problem("artist needs an artist's id, which a search with --artists gives.") }
             request = ["type": "artist", "artist": ["source": "catalogArtist", "artistId": artistID]]
-        case "playlists": request = ["type": "playlists"]
-        case "up-next": request = ["type": "upNext"]
+        case "playlists":
+            try only(0...0, arguments, for: command)
+            request = ["type": "playlists"]
+        case "up-next":
+            try only(0...0, arguments, for: command)
+            request = ["type": "upNext"]
         case "open-music":
+            try only(0...0, arguments, for: command)
             request = ["type": "openMusic"]
             afterReply = followOpening
-        case "home": request = ["type": "home"]
-        case "updates": request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
+        case "home":
+            try only(0...0, arguments, for: command)
+            request = ["type": "home"]
+        case "updates":
+            request = flag("--fresh", in: &arguments) ? ["type": "updates", "fresh": true] : ["type": "updates"]
+            try only(0...0, arguments, for: command)
         case "playlist":
             let page = try pageOptions(&arguments)
+            try only(1...1, arguments, for: command)
             guard let id = arguments.first else { throw Problem("playlist needs a playlist's id.") }
             request = ["type": "playlist", "playlist": ["source": "playlist", "playlistId": id]].merging(page) { first, _ in first }
         case "library":
             let page = try pageOptions(&arguments)
             let within = try partOptions(&arguments)
+            try only(1...1, arguments, for: command)
             guard let list = arguments.first else { throw Problem("library needs a list: artists, albums, songs, genres or composers.") }
             var fields: [String: Any] = ["type": "library", "list": list]
             if !within.isEmpty { fields["within"] = within.merging(["source": "librarySet"]) { first, _ in first } }
             request = fields.merging(page) { first, _ in first }
         case "choose":
+            try only(1...2, arguments, for: command)
             guard let albumID = arguments.first.flatMap(Int.init) else { throw Problem("choose needs an album id.") }
             var item: [String: Any] = ["source": "catalog", "albumId": albumID]
-            if let trackID = arguments.dropFirst().first.flatMap(Int.init) { item["trackId"] = trackID }
+            // A track that is no number is not passed over: the whole album would play in its place, which nobody asked for.
+            if arguments.count == 2 {
+                guard let trackID = Int(arguments[1]) else {
+                    throw Problem("choose takes a track id after the album's, and \"\(arguments[1])\" is not one. Nothing was asked.")
+                }
+                item["trackId"] = trackID
+            }
             request = ["type": "play", "item": item]
             afterReply = followPlay
         case "choose-station":
+            try only(1...1, arguments, for: command)
             guard let id = arguments.first.flatMap(StationID.read) else {
                 throw Problem("choose-station needs a station's id, which `home` gives, or Apple Music's link to it.")
             }
             request = ["type": "play", "item": ["source": "station", "stationId": id]]
             afterReply = followPlay
         case "choose-library":
+            try only(1...1, arguments, for: command)
             guard let id = arguments.first else { throw Problem("choose-library needs an id.") }
             request = ["type": "play", "item": ["source": "library", "libraryId": id]]
             afterReply = followPlay
         case "choose-playlist":
+            try only(1...3, arguments, for: command)
             guard let id = arguments.first else { throw Problem("choose-playlist needs an id.") }
             if arguments.count >= 3, let place = Int(arguments[2]) {
                 request = ["type": "play", "item": ["source": "playlistTrack", "playlistId": id, "libraryId": arguments[1], "index": place]]
@@ -253,19 +300,23 @@ enum RemoteCtl {
             if shuffled, request["type"] as? String != "playShuffled" { throw Problem("--shuffle is for a playlist from its top.") }
             afterReply = followPlay
         case "artwork":
-            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? Wire.usualPicture
+            let size = try whole("--size", in: &arguments) ?? Wire.usualPicture
+            try only(1...1, arguments, for: command)
             guard let path = arguments.first else { throw Problem("artwork needs a file to write.") }
             request = ["type": "artwork", "ref": "", "size": size]
             afterReply = { _, _ in }
             try saveArtwork(to: path, size: size)
             return
         case "volume":
+            try only(1...1, arguments, for: command)
             guard let percent = arguments.first.flatMap(Int.init) else { throw Problem("volume needs a percent.") }
             request = ["type": "musicVolume", "percent": percent]
         case "shuffle":
+            try only(1...1, arguments, for: command)
             guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("shuffle needs on or off.") }
             request = ["type": "shuffle", "on": word == "on"]
         case "favorite":
+            try only(1...1, arguments, for: command)
             guard let word = arguments.first, ["on", "off"].contains(word) else { throw Problem("favorite needs on or off.") }
             // The track is named as the state names it, so that the mark goes to the track that was
             // playing when this was asked, and to no other.
@@ -274,7 +325,17 @@ enum RemoteCtl {
             asking.close()
             guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
             request = ["type": "favorite", "ref": ref, "on": word == "on"]
+        case "lyrics":
+            try only(0...0, arguments, for: command)
+            // The track is named as the state names it, as for the star. That the service may be asked is said
+            // by whoever runs this, whom the help tells what is sent.
+            let asking = try connect()
+            let state = try asking.request(["type": "state"])["state"] as? [String: Any]
+            asking.close()
+            guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
+            request = ["type": "lyrics", "ref": ref, "ask": [LRCLIBRecords.name]]
         case "add-to-playlist":
+            try only(1...1, arguments, for: command)
             guard let playlist = arguments.first, LibraryEntry.isPersistentID(playlist) else {
                 throw Problem("add-to-playlist needs a playlist's identifier, from: remotectl playlists")
             }
@@ -285,27 +346,33 @@ enum RemoteCtl {
             guard let ref = (state?["track"] as? [String: Any])?["artwork"] as? String else { throw Problem("Music has no current track.") }
             request = ["type": "addToPlaylist", "ref": ref, "playlist": ["source": "playlist", "playlistId": playlist]]
         case "repeat":
+            try only(1...1, arguments, for: command)
             guard let word = arguments.first, SongRepeat(rawValue: word) != nil else { throw Problem("repeat needs off, one or all.") }
             request = ["type": "repeat", "mode": word]
         case "choose-next":
+            try only(2...2, arguments, for: command)
             guard arguments.count >= 2, let albumID = Int(arguments[0]), let trackID = Int(arguments[1]) else {
                 throw Problem("choose-next needs an album id and a track id.")
             }
             request = ["type": "playNext", "item": ["source": "catalog", "albumId": albumID, "trackId": trackID]]
         case "choose-next-library":
+            try only(1...1, arguments, for: command)
             guard let id = arguments.first else { throw Problem("choose-next-library needs an id.") }
             request = ["type": "playNext", "item": ["source": "library", "libraryId": id]]
         case "choose-next-playlist":
+            try only(3...3, arguments, for: command)
             guard arguments.count >= 3, let place = Int(arguments[2]) else {
                 throw Problem("choose-next-playlist needs a playlist's id, a track's id and its place.")
             }
             request = ["type": "playNext", "item": ["source": "playlistTrack", "playlistId": arguments[0], "libraryId": arguments[1], "index": place]]
         case "cover":
-            let size = try option("--size", in: &arguments).flatMap(Int.init) ?? 300
+            let size = try whole("--size", in: &arguments) ?? 300
+            try only(2...2, arguments, for: command)
             guard arguments.count >= 2 else { throw Problem("cover needs an album id and a file to write.") }
             try saveCover(named: Int(arguments[0]).map(CoverName.name(albumID:)) ?? arguments[0], to: arguments[1], size: size)
             return
         case "raw":
+            try only(1...1, arguments, for: command)
             guard let text = arguments.first, let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
                 throw Problem("raw needs a JSON object.")
             }
@@ -318,7 +385,7 @@ enum RemoteCtl {
         if command.hasPrefix("choose-next") { try askBeforeItGetsLouder(client, isToldTo: louder) }
         let reply = try client.request(request, onEvent: { printEvent($0) })
         if command == "watch" {
-            printJSON(reply["state"] ?? reply)
+            if printsJSON { printLine(reply) } else { printJSON(reply["state"] ?? reply) }
             let seconds = arguments.first.flatMap(Double.init) ?? 60
             let until = Date().addingTimeInterval(seconds)
             while Date() < until, let event = client.nextEvent(timeout: until.timeIntervalSinceNow) { printEvent(event) }
@@ -345,6 +412,9 @@ enum RemoteCtl {
 
     /// True when --json was given: a reply is printed as it came.
     nonisolated(unsafe) static var printsJSON = false
+
+    /// True when --words was given: the lyrics themselves are printed, and not only how many lines there are.
+    nonisolated(unsafe) static var printsWords = false
 
     /// True when --paired was given: use the pairing even when a helper runs on this Mac.
     nonisolated(unsafe) static var usePairing = false
@@ -390,8 +460,13 @@ enum RemoteCtl {
     static func pair(_ arguments: inout [String]) throws {
         let name = try option("--name", in: &arguments) ?? "remotectl on \(Host.current().localizedName ?? "a Mac")"
         let host = try option("--host", in: &arguments)
-        let port = try option("--port", in: &arguments).flatMap(UInt16.init)
+        var port: UInt16?
+        if let given = try option("--port", in: &arguments) {
+            guard let number = UInt16(given) else { throw Problem("--port takes a port's number, and \"\(given)\" is not one. Nothing was asked.") }
+            port = number
+        }
         guard !arguments.isEmpty else { throw Problem("pair needs the link or the digits that the helper's Mac shows.") }
+        if let option = arguments.first(where: { $0.hasPrefix("--") }) { throw Problem("pair has no option \(option), or has it once. Nothing was asked.") }
         // The digits may come with the spaces they are shown with, and so as several arguments.
         let offered = arguments.joined(separator: " ")
 
@@ -463,8 +538,18 @@ enum RemoteCtl {
         var state = try client.request(["type": "state"], onEvent: { printEvent($0) })["state"] as? [String: Any] ?? [:]
         while Date() < until {
             let music = state["music"] as? [String: Any]
+            // A Music that is open and that macOS does not let the helper control answers nothing, however long it is waited for.
+            // Until Dec 28, 2026 it was said to be open and to answer.
+            if music?["running"] as? Bool == true, music?["allowed"] as? Bool == false {
+                throw Problem("Music is open, and macOS has not let the helper control it. Allow it in System Settings, Privacy & Security, Automation: Music, under RateCue Remote Helper.")
+            }
             if music?["running"] as? Bool == true, (state["notices"] as? [String])?.contains("musicNotAnswering") != true {
-                print("Music is open and answers, \(String(format: "%.1f", Date().timeIntervalSince(began))) seconds after the helper said yes.")
+                let seconds = Date().timeIntervalSince(began)
+                if printsJSON {
+                    printLine(["type": "opened", "seconds": (seconds * 10).rounded() / 10])
+                } else {
+                    print("Music is open and answers, \(String(format: "%.1f", seconds)) seconds after the helper said yes.")
+                }
                 return
             }
             guard let event = client.nextEvent(timeout: until.timeIntervalSinceNow) else { break }
@@ -486,7 +571,7 @@ enum RemoteCtl {
             throw Problem("The helper sent no picture.")
         }
         try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+        printSaved(data, reply, to: path)
     }
 
     /// Saves the cover a list gives for an album of the catalog, which the helper has from Apple's
@@ -499,14 +584,24 @@ enum RemoteCtl {
             throw Problem("The helper sent no picture.")
         }
         try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        print("\(data.count) bytes of \(reply["mime"] as? String ?? "?") written to \(path)")
+        printSaved(data, reply, to: path)
+    }
+
+    /// Says that a picture was written, in words or for a program.
+    static func printSaved(_ data: Data, _ reply: [String: Any], to path: String) {
+        let mime = reply["mime"] as? String ?? "?"
+        if printsJSON {
+            printLine(["type": "saved", "bytes": data.count, "mime": mime, "file": path])
+        } else {
+            print("\(data.count) bytes of \(mime) written to \(path)")
+        }
     }
 
     // MARK: Printing
 
     static func printReply(_ command: String, _ reply: [String: Any]) {
         if printsJSON {
-            printJSON(reply)
+            printLine(reply)
         } else if let results = (reply["results"] ?? reply["playlists"]) as? [[String: Any]] {
             for result in results { print(line(for: result)) }
             print("\(results.count) found.")
@@ -541,6 +636,19 @@ enum RemoteCtl {
             print(tracks.isEmpty ? "Nothing is lined up." : "\(tracks.count) lined up" + (upNext["more"] as? Bool == true ? ", and more after them." : "."))
         } else if let updates = reply["updates"] as? [String: Any] {
             for line in UpdatesWords.lines(updates) { print(line) }
+        } else if let lyrics = reply["lyrics"] as? [String: Any] {
+            let lines = lyrics["lines"] as? [[String: Any]] ?? []
+            let from = lyrics["from"] as? String ?? "?"
+            if printsWords {
+                for line in lines { print(((line["at"] as? Double).map { String(format: "%7.2f  ", $0) } ?? "") + (line["text"] as? String ?? "")) }
+            }
+            if lyrics["instrumental"] as? Bool == true {
+                print("Nothing is sung in this track, as \(from) has it.")
+            } else if lines.isEmpty {
+                print("\(from) has no lyrics for this track.")
+            } else {
+                print("Lines of lyrics from \(from): \(lines.count), \(lines.contains { $0["at"] != nil } ? "each with its time" : "without times").")
+            }
         } else if let home = reply["home"] as? [String: Any] {
             let sections = home["sections"] as? [[String: Any]] ?? []
             var lines = 0
@@ -617,6 +725,9 @@ enum RemoteCtl {
     }
 
     static func printEvent(_ event: [String: Any]) {
+        // For a program every line is one JSON object: the event as it came. Until Dec 28, 2026 the events were printed in words with
+        // --json too, between the lines of a reply that was spread over many, so that nothing could read the whole.
+        guard !printsJSON else { return printLine(event) }
         switch event["type"] as? String {
         case "play":
             var text = "play: \(event["stage"] ?? "?")"
@@ -647,6 +758,9 @@ enum RemoteCtl {
         }
     }
 
+    /// One JSON object on one line, which is what --json prints: a program reads it line by line.
+    static func printLine(_ value: [String: Any]) { print(Messages.text(value)) }
+
     static func printJSON(_ value: Any) {
         guard JSONSerialization.isValidJSONObject(value),
               let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
@@ -672,11 +786,31 @@ enum RemoteCtl {
         return value
     }
 
+    /// Removes `name <number>` from the arguments and returns the number. One that is no whole number is not passed over for
+    /// the usual one: whoever typed it meant something by it.
+    static func whole(_ name: String, in arguments: inout [String]) throws -> Int? {
+        guard let value = try option(name, in: &arguments) else { return nil }
+        guard let number = Int(value) else { throw Problem("\(name) takes a whole number, and \"\(value)\" is not one. Nothing was asked.") }
+        return number
+    }
+
+    /// Holds what is left of a command's words against how many it takes, before anything is asked of anybody. An option that
+    /// the command does not have, and a word too many, end it there: until Dec 28, 2026 both were passed over, and what was
+    /// asked was not what was typed. Too few are said by the command itself, which knows what is missing.
+    static func only(_ takes: ClosedRange<Int>, _ arguments: [String], for command: String) throws {
+        if let option = arguments.first(where: { $0.hasPrefix("--") }) {
+            throw Problem("\(command) has no option \(option), or has it once. Nothing was asked. Run remotectl --help.")
+        }
+        guard arguments.count > takes.upperBound else { return }
+        let most = takes.upperBound == 0 ? "no word after it" : takes.upperBound == 1 ? "one word after it" : "\(takes.upperBound) words after it at the most"
+        throw Problem("\(command) takes \(most), and \"\(arguments[takes.upperBound])\" is one too many. Nothing was asked.")
+    }
+
     /// Removes --offset, --limit and --fresh from the arguments and returns them as a request's fields.
     static func pageOptions(_ arguments: inout [String]) throws -> [String: Any] {
         var fields: [String: Any] = [:]
-        if let offset = try option("--offset", in: &arguments).flatMap(Int.init) { fields["offset"] = offset }
-        if let limit = try option("--limit", in: &arguments).flatMap(Int.init) { fields["limit"] = limit }
+        if let offset = try whole("--offset", in: &arguments) { fields["offset"] = offset }
+        if let limit = try whole("--limit", in: &arguments) { fields["limit"] = limit }
         if flag("--fresh", in: &arguments) { fields["fresh"] = true }
         return fields
     }

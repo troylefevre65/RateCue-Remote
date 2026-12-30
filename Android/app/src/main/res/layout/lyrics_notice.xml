@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A notice beside a track's words: a line, with the mark of a warning among its words where it is one. What there is to do about it is on Now Playing. -->
+<org.ratecue.remote.FormatLine xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:breakStrategy="balanced"
+    android:gravity="center_horizontal"
+    android:hyphenationFrequency="none"
+    android:textSize="14sp" />

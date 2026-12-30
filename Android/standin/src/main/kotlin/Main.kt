@@ -17,8 +17,12 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 import kotlin.concurrent.thread
 
 private const val USAGE = """ratecue-remote-standin: a stand-in for the RateCue Remote helper.
@@ -41,12 +45,19 @@ Options:
   --name NAME       the name the app is told at pairing. Default "Stand-in Mac".
   --commands FILE   also follow this file, and do each line added to it as a command.
   --no-window       do not open the pairing's QR code in the system's picture viewer.
+  --music FILE      have the music of this file in place of the stand-in's own, made up as that is:
+                    for pictures of the app. Android/pictures/music.json is such a file.
+  --covers DIR      the covers that go with it, each a file NAME.png by the name the music file has
+                    for it. An album without one has a cover drawn here.
 
 Commands, one a line:
   pair [HOST]       open a pairing: shows the QR code and the twelve digits to type, and of these
                     what an older helper shows, the code, with the check number that goes with it
   handsets          list the paired remotes
   forget ID         remove one. It is told so and disconnected.
+  remotes unread|read  whether the helper can read its list of them. While it cannot, it lets none in,
+                    opens no pairing, and tries again each time one asks
+  remotes unwritten|written  whether it can write that list. While it cannot, it pairs none
   play, pause, next, back, previous, seek SECONDS
   volume N          set Music's own volume, as a person at the Mac would
   level N|own       what Music turns every track down or up to by itself, in percent. With own, as
@@ -70,6 +81,11 @@ Commands, one a line:
   adding refused|taken  whether Music will add a track to a playlist when a remote asks
   adding late       Music takes fourteen seconds to have a track from outside the library in
                     it, which is longer than the helper waits, until adding taken
+  adding unseen     Music takes three seconds to have an added track in the playlist, which is longer
+                    than the helper looks for it there, until adding taken
+  window shut|withheld|open  whether macOS lets the helper use Music's window, where a track is put
+                    next: not at all, not while a question of its own waits on the Mac's screen, or
+                    as it begins. A refusal has the helper's own words, which are its longest
   music quit|open|refuse|allow|silent|answer|stuck
   music halts [twice]  Music comes to the next track by itself and does not play it, as after an
                     error at Apple's end. The helper says so, and a play or a skip from a remote
@@ -100,7 +116,15 @@ Commands, one a line:
   library large|small  720 made-up tracks more in the library, for lists longer than a page, or as it began
   library large N   a library of N tracks in all, 100 to 100000, as that of a listener of many years
   library add       add one made-up track to the library, as a listener does in Music
-  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters  answer as a helper built before
+  lyrics timed|plain|none|unsung  what the service on the web has for a track, once a remote has said
+                    that it may be asked: words with a time for every line, words without times, no
+                    words, or that nothing is sung in it. All the words are made up here, and nobody
+                    is asked for them. What was looked up is kept, until lyrics forgotten
+  lyrics down [N]   the service does not answer, and is left alone for N seconds, 10 unless told
+  lyrics nobody     this helper has nobody to ask
+  lyrics late N|prompt  the service takes N seconds to answer, 60 at most, or a third of one
+  lyrics forgotten  forget what was looked up, as a helper that was started anew
+  helper older|lists|shuffles|next|home|newer|artists|covers|star|adds|updates|stations|onalready|upnext|goesby|straight|opens|editions|everyline|levels|matches|goespast|masters|tellsofstations|lyrics  answer as a helper built before
                     the library's lists, as one built with them and with neither Shuffle nor Play
                     next, as one with Shuffle and without Play next, as one with both and without
                     Home, as one with Home that does not look at Music's repeat, as one that looks
@@ -118,8 +142,9 @@ Commands, one a line:
                     track to, as one that says that and not whether the device has the track's
                     format, as one that says that too and leaves a Music that did not play a track
                     as it is, as one that goes past that track and does not say how a track was
-                    mastered, or as one with everything. The last eighteen say which commit they
-                    were built from
+                    mastered, as one that says that and not that a station plays, as one that says
+                    that and has no lyrics, or as one with everything. The last twenty say which
+                    commit they were built from
   upnext music|account|refused|unpaired  where Up Next is taken from: Music's own list, the helper's
                     account of what it had Music line up, or nowhere, since Music does not say, or
                     since Music does not know the helper as one of its remotes. With Music's own
@@ -148,12 +173,25 @@ Commands, one a line:
   switching on|off  whether RateCue itself switches the device
   device stays|follows  whether the device stays at the format it has, whatever RateCue sets it to,
                     as one does that does not offer a track's rate
+  device bits 16|24|32  the one bit depth the device offers, whatever the track has. At the track's
+                    rate RateCue then has nothing to change, and says what the device has, as from
+                    its 0.11.5
+  device bits unsaid  a device that does not say which bit depth it has
+  device bits every  one that offers every track's depth and says it, as it begins
   room on|off       whether RateCue sets the device to 24 bits for a track whose level Music changes
   match said|unsaid whether RateCue says if the device has the track's format, which it does not up
                     to its 0.11.0
   slider on|off     whether a volume other than 100 may be asked for
   lag MILLISECONDS  how long after a command the changed state is sent
-  state             say what the made-up Mac is doing
+  clock back N      set the Mac's clock back by N seconds, as a time server does with one that is
+                    ahead. From here on it is a clock of its own, and not this computer's
+  clock loses N     that clock loses N millionths of the time, as no two clocks run alike, or gains
+                    them with N below 0. At 50 a remote's own clock is ahead by 4.3 seconds after a day
+  clock own         it is this computer's clock again, as it begins
+  cut               close every connection and say nothing of why, as when the home network goes
+                    for a moment. What a remote had asked for before that is still done
+  state             say what the made-up Mac is doing, and to the thousandth where its track is and
+                    when by this computer's clock, to hold against what a remote shows
   quit              tell the remotes the helper is stopping, and stop
 """
 
@@ -165,6 +203,8 @@ fun main(arguments: Array<String>) {
     var name = "Stand-in Mac"
     var commands: File? = null
     var window = true
+    var music: File? = null
+    var covers: File? = null
     var at = 0
     fun value(): String = arguments.getOrNull(++at) ?: fail("${arguments[at - 1]} needs a value.")
     while (at < arguments.size) {
@@ -179,6 +219,8 @@ fun main(arguments: Array<String>) {
             "--name" -> name = value()
             "--commands" -> commands = File(value())
             "--no-window" -> window = false
+            "--music" -> music = File(value())
+            "--covers" -> covers = File(value())
             "--help", "-h" -> {
                 print(USAGE)
                 return
@@ -191,8 +233,20 @@ fun main(arguments: Array<String>) {
     // Written to a file or a pipe, the output is UTF-8: a format has characters such as ≈ in it.
     if (System.console() == null) System.setOut(java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8"))
 
+    music?.let { file ->
+        val read = try {
+            MusicFile(file.readText())
+        } catch (error: Exception) {
+            fail("The music in ${file.name} was not read: ${error.message}")
+        }
+        Shelf.fill(read)
+        Pictures.given = read.covers.mapNotNull { (album, cover) -> File(covers, "$cover.png").takeIf { it.isFile }?.let { album to ImageIO.read(it) } }.toMap()
+        println("Music from ${file.name}: ${read.albums.size} albums, ${Pictures.given.size} of them with a cover.")
+    }
+
     home.mkdirs()
-    val helper = StandInHelper(identity(home), name, handsets = readHandsets(home))
+    val clock = MadeUpClock()
+    val helper = StandInHelper(identity(home), name, clock, readHandsets(home))
     helper.log = { line -> println("  $line") }
     helper.handsetsChanged = { list -> writeHandsets(home, list) }
     helper.start(port, everyInterface)
@@ -208,7 +262,7 @@ fun main(arguments: Array<String>) {
     val announcement = if (announced) announce(helper, name) else null
     println("Type help for the commands.")
 
-    val console = Console(helper, home, everyInterface, window)
+    val console = Console(helper, clock, home, everyInterface, window)
     val done = CountDownLatch(1)
     commands?.let { file ->
         thread(isDaemon = true, name = "commands-file") { follow(file) { line -> if (!console.run(line)) done.countDown() } }
@@ -262,9 +316,12 @@ private fun fail(why: String): Nothing {
     kotlin.system.exitProcess(2)
 }
 
+private val TO_THE_THOUSANDTH = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT)
+
 /** Does the commands a person types where the helper's own commands would be run, at the Mac. */
 private class Console(
     private val helper: StandInHelper,
+    private val clock: MadeUpClock,
     private val home: File,
     private val everyInterface: Boolean,
     private val window: Boolean,
@@ -287,6 +344,23 @@ private class Console(
                     println("${helper.connected()} connected.")
                 }
                 "forget" -> println(if (helper.forget(argument.orEmpty())) "Removed." else "No remote has that identifier.")
+                "remotes" -> when (argument) {
+                    "unread" -> helper.readsItsList = false
+                    "read" -> helper.readsItsList = true
+                    "unwritten" -> helper.writesItsList = false
+                    "written" -> helper.writesItsList = true
+                    else -> return say("remotes takes unread or read, unwritten or written.")
+                }
+                "clock" -> {
+                    val number = words.getOrNull(2)?.toDoubleOrNull()
+                    when (argument) {
+                        "back" -> clock.setBack(number?.takeIf { it > 0 && it <= 3_600 } ?: return say("clock back needs a number of seconds, 3600 at most."))
+                        "loses" -> clock.lose(number?.takeIf { it >= -1_000 && it <= 1_000 }?.toInt() ?: return say("clock loses needs a number of millionths, 1000 at most."))
+                        "own" -> clock.beThisComputers()
+                        else -> return say("clock takes back or loses with a number, or own.")
+                    }
+                }
+                "cut" -> helper.cut()
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
                 "volume" -> {
@@ -348,10 +422,18 @@ private class Console(
                     "refused" -> helper.change { addsTracks = false }
                     "taken" -> {
                         helper.libraryTakes = StandInHelper.LIBRARY_TAKES
+                        helper.playlistTakes = 0L
                         helper.change { addsTracks = true }
                     }
                     "late" -> helper.libraryTakes = StandInHelper.LIBRARY_LATE
-                    else -> return say("adding takes refused, late or taken.")
+                    "unseen" -> helper.playlistTakes = StandInHelper.PLAYLIST_LATE
+                    else -> return say("adding takes refused, late, unseen or taken.")
+                }
+                "window" -> helper.windowRefusal = when (argument) {
+                    "shut" -> StandInHelper.WINDOW_SHUT
+                    "withheld" -> StandInHelper.WINDOW_WITHHELD
+                    "open" -> null
+                    else -> return say("window takes shut, withheld or open.")
                 }
                 "music" -> when (argument) {
                     "quit" -> helper.change { quitMusic() }
@@ -422,6 +504,21 @@ private class Console(
                     "add" -> println("Added \"${helper.addToLibrary()}\".")
                     else -> return say("library takes large, small or add.")
                 }
+                "lyrics" -> when (argument) {
+                    "timed" -> helper.words = StandInHelper.Words.Timed
+                    "plain" -> helper.words = StandInHelper.Words.Plain
+                    "none" -> helper.words = StandInHelper.Words.None
+                    "unsung" -> helper.words = StandInHelper.Words.Unsung
+                    "nobody" -> helper.words = StandInHelper.Words.Nobody
+                    "down" -> {
+                        helper.leftAloneFor = words.getOrNull(2)?.let { it.toIntOrNull()?.takeIf { long -> long in 1..600 } ?: return say("lyrics down takes a number of seconds, 1 to 600.") } ?: 10
+                        helper.words = StandInHelper.Words.Down
+                    }
+                    "late" -> helper.wordsTake = words.getOrNull(2)?.toLongOrNull()?.takeIf { it in 1..60 }?.let { it * 1_000 } ?: return say("lyrics late needs a number of seconds, 60 at most.")
+                    "prompt" -> helper.wordsTake = StandInHelper.WORDS_TAKE
+                    "forgotten" -> helper.forgetWords()
+                    else -> return say("lyrics takes timed, plain, none, unsung, down, nobody, late, prompt or forgotten.")
+                }
                 "helper" -> helper.answerAs(
                     StandInHelper.Built.entries.firstOrNull { it.word == argument }
                         ?: return say("helper takes ${StandInHelper.Built.entries.dropLast(1).joinToString { it.word }} or ${StandInHelper.Built.entries.last().word}."),
@@ -478,7 +575,13 @@ private class Console(
                 "device" -> when (argument) {
                     "stays" -> helper.change { settle(); deviceStays = true }
                     "follows" -> helper.change { deviceStays = false }
-                    else -> return say("device takes stays or follows.")
+                    "bits" -> when (val bits = words.getOrNull(2)?.lowercase()) {
+                        "every" -> helper.change { deviceOffers = null; deviceSaysDepth = true }
+                        "unsaid" -> helper.change { deviceSaysDepth = false }
+                        "16", "24", "32" -> helper.change { deviceOffers = bits.toInt(); deviceSaysDepth = true }
+                        else -> return say("device bits takes 16, 24, 32, every or unsaid.")
+                    }
+                    else -> return say("device takes stays, follows or bits.")
                 }
                 "match" -> when (argument) {
                     "said" -> helper.change { saysMatch = true }
@@ -501,7 +604,12 @@ private class Console(
                 "state" -> Unit
                 else -> return say("There is no command ${words[0]}. help lists them.")
             }
-            if (words[0].lowercase() !in setOf("help", "?", "pair", "handsets", "forget")) println(describe(helper.change { state() }))
+            if (words[0].lowercase() !in setOf("help", "?", "pair", "handsets", "forget")) {
+                val state = helper.change { state() }
+                val now = LocalTime.now()
+                val place = ((state["track"] as? JsonObject)?.get("position") as? JsonPrimitive)?.doubleOrNull
+                println(describe(state) + if (words[0].lowercase() == "state" && place != null) " | %.3f s into it at %s".format(Locale.ROOT, place, now.format(TO_THE_THOUSANDTH)) else "")
+            }
         } catch (failure: Exception) {
             println("That failed: $failure")
         }
@@ -524,6 +632,10 @@ private class Console(
     }
 
     private fun pair(host: String?) {
+        if (!helper.readsItsList) {
+            println(StandInHelper.NO_PAIRING)
+            return
+        }
         val to = host ?: if (everyInterface) StandInHelper.homeAddresses().firstOrNull() else "127.0.0.1"
         val pairing = helper.openPairing()
         println("A pairing is open for two minutes, for one remote.")

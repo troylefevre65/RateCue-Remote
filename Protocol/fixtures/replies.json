@@ -524,6 +524,69 @@
     },
     "ok" : true
   },
+  "lyrics" : {
+    "id" : 53,
+    "lyrics" : {
+      "credit" : "Lyrics from LRCLIB",
+      "from" : "lrclib",
+      "lines" : [
+        {
+          "at" : 12.4,
+          "text" : "This line is made up"
+        },
+        {
+          "at" : 17,
+          "text" : ""
+        },
+        {
+          "at" : 26.5,
+          "text" : "And so is this one"
+        }
+      ]
+    },
+    "ok" : true
+  },
+  "lyricsNoneKnown" : {
+    "id" : 53,
+    "lyrics" : {
+      "from" : "lrclib",
+      "lines" : [
+
+      ]
+    },
+    "ok" : true
+  },
+  "lyricsNothingSung" : {
+    "id" : 53,
+    "lyrics" : {
+      "credit" : "Lyrics from LRCLIB",
+      "from" : "lrclib",
+      "instrumental" : true,
+      "lines" : [
+
+      ]
+    },
+    "ok" : true
+  },
+  "lyricsWithoutTimes" : {
+    "id" : 53,
+    "lyrics" : {
+      "credit" : "Lyrics from LRCLIB",
+      "from" : "lrclib",
+      "lines" : [
+        {
+          "text" : "This line is made up"
+        },
+        {
+          "text" : ""
+        },
+        {
+          "text" : "And so is this one"
+        }
+      ]
+    },
+    "ok" : true
+  },
   "musicPairing" : {
     "id" : 47,
     "musicPairing" : {
@@ -700,7 +763,7 @@
   "refusedHomeNotAllowed" : {
     "error" : "homeNotAllowed",
     "id" : 34,
-    "message" : "Apple Music's Home is off at the Mac. The helper's setup turns it on there.",
+    "message" : "Apple Music's Home is off at the Mac. A search needs none of it.",
     "ok" : false
   },
   "refusedHomeUnavailable" : {
@@ -708,6 +771,25 @@
     "id" : 34,
     "message" : "Apple Music did not answer.",
     "ok" : false
+  },
+  "refusedLyricsNotAllowed" : {
+    "error" : "lyricsNotAllowed",
+    "id" : 54,
+    "message" : "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.",
+    "ok" : false
+  },
+  "refusedLyricsOfAnotherTrack" : {
+    "error" : "wrongTrack",
+    "id" : 53,
+    "message" : "Music has gone on to another track.",
+    "ok" : false
+  },
+  "refusedLyricsUnavailable" : {
+    "error" : "lyricsUnavailable",
+    "id" : 53,
+    "message" : "The lyrics could not be looked up just now.",
+    "ok" : false,
+    "retryAfter" : 60
   },
   "refusedMusicNotOpened" : {
     "error" : "musicNotOpened",

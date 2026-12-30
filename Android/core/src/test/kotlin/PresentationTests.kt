@@ -54,6 +54,27 @@ class PresentationTests {
     }
 
     @Test
+    fun aPageThatIsReadAlongWithTheMusicKeepsItOnByItself() {
+        plays()
+        watch.follows = true
+        assertTrue(watch.keepsOn)
+        assertEquals(1, changes)
+        timer.pass(3_600_000)
+        assertTrue(watch.keepsOn)
+        assertFalse(watch.isAlone, "What plays is shown alone in Presentation Mode only.")
+        pauses()
+        timer.pass(PresentationWatch.LINGERS - 1)
+        assertTrue(watch.keepsOn)
+        timer.pass(1)
+        assertFalse(watch.keepsOn, "Nothing plays that could be read along with.")
+        plays()
+        assertTrue(watch.keepsOn)
+        watch.follows = false
+        assertFalse(watch.keepsOn)
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
     fun aPauseBetweenTwoRecordsStartsTheFiveMinutesAnewEachTime() {
         watch.isOn = true
         repeat(4) {

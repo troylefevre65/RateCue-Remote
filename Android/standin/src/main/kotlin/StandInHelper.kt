@@ -224,6 +224,73 @@ class StandInHelper(
     var passesTheMasterOn = true
 
     /**
+     * False to answer as a helper that does not say that a station plays. One that does knows of a
+     * station that a remote had it begin, until something else is chosen, and of none that was
+     * begun at the Mac.
+     */
+    @Volatile
+    var tellsOfStations = true
+
+    /** False to answer as a helper up to 0.3.18, which has no lyrics. */
+    @Volatile
+    var knowsLyrics = true
+
+    /** What the made-up service has for a track that it is asked about. */
+    enum class Words {
+        /** Lines with a time each. */
+        Timed,
+
+        /** Lines without times. */
+        Plain,
+
+        /** It has no words for the track. */
+        None,
+
+        /** It says that nothing is sung in the track. */
+        Unsung,
+
+        /** It does not answer, and the helper leaves it alone for [leftAloneFor] seconds. */
+        Down,
+
+        /** There is no such service: a helper that has nobody to ask. */
+        Nobody,
+    }
+
+    @Volatile
+    var words = Words.Timed
+
+    /** How long the service is left alone after it did not answer, in seconds. */
+    @Volatile
+    var leftAloneFor = 10
+
+    /** How long the service takes to answer, in milliseconds. */
+    @Volatile
+    var wordsTake = WORDS_TAKE
+
+    /**
+     * What the service said of the tracks it was asked about, by title, artist, album and length.
+     * Every remote is given it, whether it says that the service may be asked or not.
+     */
+    private val sung = LinkedHashMap<List<Any?>, JsonObject>()
+
+    /** The requests that wait for the service, by the same four. The first of them had it asked, for all of them. */
+    private val waitForWords = HashMap<List<Any?>, MutableList<Pair<Client, Int>>>()
+
+    /** Until when the service is left alone, in the time of [tick]. */
+    private var wordsLeftAloneUntil = 0L
+
+    /** How often the service was asked. */
+    @Volatile
+    var lookups = 0
+        private set
+
+    /** Forgets what the service said, as a helper that was started anew. */
+    fun forgetWords() = ask {
+        sung.clear()
+        wordsLeftAloneUntil = 0L
+    }
+
+    /**
      * False to answer as a helper up to 0.3.16, which says nothing of a Music that came to a track
      * and does not play it, and sends it a play as to any other. A later one says so in its state,
      * and a play or a skip from a remote goes past that track.
@@ -368,6 +435,19 @@ class StandInHelper(
     var settingWait = 1_000L
 
     /**
+     * False while the helper cannot read its list of the paired remotes. It then lets none in and
+     * says why under a name of its own: "unauthorized" would tell a remote that it was removed.
+     * Each time one asks, the helper tries again. No pairing can be opened at the Mac meanwhile,
+     * so a new remote is told what it is told wherever none is open.
+     */
+    @Volatile
+    var readsItsList = true
+
+    /** False while the helper cannot write that list, as on a full disk. A remote is then not paired, and is told so, and the pairing is over. */
+    @Volatile
+    var writesItsList = true
+
+    /**
      * The helpers there have been, in the order they were built, by the words the command `helper`
      * takes. Each has what the ones before it have and one thing more, and the last has everything.
      */
@@ -443,6 +523,12 @@ class StandInHelper(
 
         /** Passes on how the track was mastered, as RateCue reads it in Music's log. None was released with it when this was written. */
         Masters("masters"),
+
+        /** 0.3.18, of the evening of Dec 27, 2026: says that a station plays, where a remote had it begin one. */
+        TellsOfStations("tellsofstations"),
+
+        /** Has the words of the track that plays. None was released with it when this was written. */
+        Lyrics("lyrics"),
     }
 
     /** Answers from now on as that helper did. */
@@ -470,6 +556,8 @@ class StandInHelper(
         passesTheMatchOn = built >= Built.Matches
         goesPast = built >= Built.GoesPast
         passesTheMasterOn = built >= Built.Masters
+        tellsOfStations = built >= Built.TellsOfStations
+        knowsLyrics = built >= Built.Lyrics
         // It has none of the answers that the one before it kept.
         ask {
             kept.clear()
@@ -477,6 +565,8 @@ class StandInHelper(
             foundByWords.clear()
             namedByNumber.clear()
             foundByNumber.clear()
+            sung.clear()
+            wordsLeftAloneUntil = 0L
         }
     }
 
@@ -587,6 +677,25 @@ class StandInHelper(
     /** How long the helper waits for Music to have the track in the library. A test sets it shorter. */
     @Volatile
     var libraryWithin = LIBRARY_WITHIN
+
+    /**
+     * How long Music takes to have a track in a playlist after it was told to add it, in
+     * milliseconds. It had one there at once each time it was looked at. The helper looks for the
+     * track for [playlistWithin] before it says that it is there.
+     */
+    @Volatile
+    var playlistTakes = 0L
+
+    /** How long the helper looks for a track in the playlist that Music was told to add it to. A test sets it shorter. */
+    @Volatile
+    var playlistWithin = PLAYLIST_WITHIN
+
+    /**
+     * What the helper says of a track to put next while macOS keeps it from Music's window, where
+     * that is done: [WINDOW_SHUT] or [WINDOW_WITHHELD]. Null while it may use the window.
+     */
+    @Volatile
+    var windowRefusal: String? = null
 
     /**
      * The most requests one connection may send in two seconds, as the helper has it. A test that
@@ -743,6 +852,15 @@ class StandInHelper(
         }
         thread.shutdownNow()
         server.close()
+    }
+
+    /**
+     * Closes every connection and says nothing of why, as a remote has it when the home network
+     * goes for a moment. The helper stays, and goes on with what it was asked for.
+     */
+    fun cut() = ask {
+        log("Every connection is cut. What was asked for goes on.")
+        for (client in clients.values) drop(client, after = 0)
     }
 
     /**
@@ -981,6 +1099,11 @@ class StandInHelper(
             if (client.handset == null) drop(client, after = 200)
             return
         }
+        if (!readsItsList) {
+            log("A remote was not let in: the list of remotes cannot be read.")
+            refuse(client, id, "handsetsUnavailable", LIST_NOT_READ)
+            return
+        }
         val hash = sha256(token)
         val handset = handsets.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), hash.toByteArray()) }
         if (handset == null) {
@@ -1015,7 +1138,7 @@ class StandInHelper(
         // Anything that is not the open pairing's secret or code is refused in the same words, so
         // that a guess learns nothing from the answer.
         val now = tick()
-        val open = window?.takeIf { it.isOpen(now) }
+        val open = window?.takeIf { it.isOpen(now) && readsItsList }
         val matches = open != null && (same(offered, open.secret) or same(offered, open.code))
         if (open == null || !matches) {
             if (open != null) {
@@ -1029,6 +1152,11 @@ class StandInHelper(
         open.used = true
         if (handsets.size >= MOST_HANDSETS) {
             refuse(client, id, "tooManyHandsets", "The helper has $MOST_HANDSETS remotes paired already. Remove one at the Mac.")
+            return
+        }
+        if (!writesItsList) {
+            log("A remote was not paired: the list of remotes could not be written.")
+            refuse(client, id, "handsetsUnavailable", LIST_NOT_WRITTEN)
             return
         }
         val token = hex(ByteArray(32).also(random::nextBytes))
@@ -1160,7 +1288,7 @@ class StandInHelper(
                     Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
                     // What is not allowed is answered at once, and Apple is not asked.
                     Home.Off ->
-                        without("homeNotAllowed", "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
+                        without("homeNotAllowed", "Apple Music's Home is off at the Mac. A search needs none of it.")
                     Home.NotAllowed ->
                         without("homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
                     Home.NotKnownToApple ->
@@ -1328,6 +1456,25 @@ class StandInHelper(
                     }
                 }
             }
+            "lyrics" -> {
+                if (!knowsLyrics) {
+                    fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
+                    return
+                }
+                val ref = (fields["ref"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith(TRACK) }
+                if (ref == null) {
+                    fail(client, id, "badRequest", "lyrics needs ref, the playing track's name from the state.")
+                    return
+                }
+                // The listener's word on who may be told of the track. What cannot be read as such is not guessed at.
+                val named = (fields["ask"] ?: JsonArray(emptyList())) as? JsonArray
+                val may = named?.mapNotNull { one -> (one as? JsonPrimitive)?.takeIf { it.isString }?.content }
+                if (may == null || may.size != named.size) {
+                    fail(client, id, "badRequest", "lyrics takes ask, a list of the services that may be asked.")
+                    return
+                }
+                lyrics(client, id, ref, LRCLIB in may)
+            }
             "addToPlaylist" -> {
                 if (!knowsAdding) {
                     fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
@@ -1359,7 +1506,9 @@ class StandInHelper(
                     !world.addsTracks -> fail(client, id, "notAdded", "Music did not add the track to the playlist. It gave its error -1728.")
                     else -> {
                         val song = world.song
-                        fun add(toLibrary: Boolean) {
+                        val shows = playlistTakes
+                        val looks = playlistWithin
+                        fun take(toLibrary: Boolean) {
                             val has = world.add(playlist, song)
                             // What was read of the playlist is let go, so that the next `playlist` for it has the track. No event follows.
                             readPlaylists.remove(playlist.persistentId)
@@ -1367,7 +1516,17 @@ class StandInHelper(
                                 "A remote added the track that plays to the playlist \"${playlist.title}\", which has $has tracks now." +
                                     if (toLibrary) " Music put the track in the library first." else "",
                             )
-                            reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
+                            if (shows <= looks) reply(client, id) { if (toLibrary) put("addedToLibrary", true) }
+                        }
+                        fun add(toLibrary: Boolean) {
+                            // A Music that is later than the helper looks has the track there after all, and the helper has said by then that it could not see it.
+                            if (shows > looks) {
+                                later(looks) {
+                                    log("A remote had Music add a track to a playlist, which does not show it.")
+                                    fail(client, id, "notConfirmed", ADD_NOT_SEEN + if (toLibrary) " Music was asked to put the track in the library, and that was not undone." else "")
+                                }
+                            }
+                            if (shows > 0L) later(shows) { take(toLibrary) } else take(toLibrary)
                         }
                         val takes = libraryTakes
                         val within = libraryWithin
@@ -1526,6 +1685,7 @@ class StandInHelper(
                 World.lined(listOf(owned)).single()
             }
         }
+        windowRefusal?.let { return fail(client, id, "musicRefused", it) }
         if (!world.putNext(song)) {
             fail(client, id, "playFailed", "Nothing is playing to put it after.")
             return
@@ -2451,6 +2611,7 @@ class StandInHelper(
         val state = world.state(
             shuffleSaid = knowsShuffle, repeatSaid = knowsRepeat, starSaid = knowsStar,
             opens = opensMusic, levelSaid = passesTheLevelOn, matchSaid = passesTheMatchOn, masterSaid = passesTheMasterOn,
+            station = tellsOfStations && stationOn != null,
         )
         val (text, over) = standstill()?.takeIf { goesPast } ?: return state
         return JsonObject(
@@ -2524,6 +2685,85 @@ class StandInHelper(
     }
 
     /** Sends the state to every handset when a listener would see a difference. */
+    /**
+     * Answers with the words of the track that Music is on. Music is asked for nothing, so they come
+     * while it stands still, and while a play sequence is under way. What was looked up before goes
+     * to every remote, and the service is asked for one alone whose listener said that it may be.
+     */
+    private fun lyrics(client: Client, id: Int, ref: String, may: Boolean) {
+        if (words == Words.Nobody) {
+            fail(client, id, "lyricsUnavailable", "This helper has no way to look lyrics up.")
+            return
+        }
+        fun hasGoneBy(): Boolean {
+            world.settle()
+            return world.artworkRef() != ref
+        }
+        val song = if (hasGoneBy()) null else world.song
+        if (song == null) {
+            fail(client, id, "wrongTrack", "Music has gone on to another track.")
+            return
+        }
+        val key = listOf(song.title, song.artist, song.album, song.duration)
+        val had = sung[key]
+        when {
+            had != null -> reply(client, id) { put("lyrics", had) }
+            !may -> fail(
+                client, id, "lyricsNotAllowed",
+                "The lyrics come from a service on the web, and this remote has not said that it may be asked. Nothing was sent to it.",
+            )
+            tick() < wordsLeftAloneUntil -> notNow(client, id)
+            key in waitForWords -> waitForWords.getValue(key).add(client to id)
+            else -> {
+                waitForWords[key] = arrayListOf(client to id)
+                lookups += 1
+                val has = words
+                later(wordsTake) {
+                    val waited = waitForWords.remove(key).orEmpty()
+                    when {
+                        has == Words.Down -> {
+                            wordsLeftAloneUntil = tick() + leftAloneFor * 1_000L
+                            log("The words of a track could not be had. Whoever has them is left alone for $leftAloneFor seconds.")
+                            for ((who, asked) in waited) notNow(who, asked)
+                        }
+                        hasGoneBy() -> for ((who, asked) in waited) fail(who, asked, "wrongTrack", "Music has gone on to another track.")
+                        else -> {
+                            val found = written(has, song.duration)
+                            sung[key] = found
+                            log("The words of a track were looked up, for a remote that said they may be. Lines: ${(found["lines"] as JsonArray).size}.")
+                            for ((who, asked) in waited) reply(who, asked) { put("lyrics", found) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** That the service is left alone, and for how many seconds more. */
+    private fun notNow(client: Client, id: Int) = fail(client, id, "lyricsUnavailable", "The lyrics could not be looked up just now.") {
+        put("retryAfter", ((wordsLeftAloneUntil - tick() + 999) / 1_000).coerceAtLeast(1))
+    }
+
+    /** The words as the reply to `lyrics` has them. Where none are known nobody is named beside them. */
+    private fun written(has: Words, duration: Double): JsonObject = buildJsonObject {
+        val lines = when (has) {
+            Words.Timed -> MadeUpWords.timed(duration)
+            Words.Plain -> MadeUpWords.plain()
+            else -> emptyList()
+        }
+        put("from", LRCLIB)
+        if (lines.isNotEmpty() || has == Words.Unsung) put("credit", CREDIT)
+        put("lines", buildJsonArray {
+            for (line in lines) {
+                add(buildJsonObject {
+                    line.at?.let { put("at", it) }
+                    put("text", line.text)
+                })
+            }
+        })
+        if (has == Words.Unsung) put("instrumental", true)
+    }
+
     private fun announce() {
         val state = state()
         if (looksTheSame(state, lastSaid)) return
@@ -2607,6 +2847,15 @@ class StandInHelper(
     private fun tick(): Long = System.nanoTime() / 1_000_000
 
     companion object {
+        /** The one service that a remote may say yes to. The stand-in asks nobody: the words are made up, in [MadeUpWords]. */
+        const val LRCLIB = "lrclib"
+
+        /** What stands beside the words: that they are made up. */
+        const val CREDIT = "Made-up lyrics, from the stand-in"
+
+        /** How long the made-up service takes to answer, in milliseconds. */
+        const val WORDS_TAKE = 300L
+
         /** The helper's words for a track Music has no file for, to a `play` and to a `playNext` alike. */
         const val NO_FILE_FOR_IT = "Music has no file for that track, and does not play it. Nothing was sent to Music."
 
@@ -2622,6 +2871,13 @@ class StandInHelper(
 
         /** The most requests one connection may send in two seconds. */
         const val MOST_REQUESTS = 40
+
+        /** The helper's words where it cannot read its list of the paired remotes: to a remote that says hello, and at the Mac to whoever opens a pairing. */
+        const val LIST_NOT_READ = "The helper cannot read its list of remotes on the Mac. It lets none in until it can, and tries each time one asks."
+        const val NO_PAIRING = "The helper cannot read its list of remotes on the Mac. No remote can be paired until it can."
+
+        /** The helper's words to a remote that it did not pair, since it could not write the list with that one on it. */
+        const val LIST_NOT_WRITTEN = "The helper could not write its list of remotes on the Mac. No remote was paired."
 
         /** The helper's words for a track that Music came to and does not play, and for a Music that has let go of it. */
         const val DOES_NOT_PLAY = "Music came to this track and does not play it. Play goes on to the next one."
@@ -2671,6 +2927,17 @@ class StandInHelper(
 
         /** The same for a Music that is late with it: longer than the helper waits. */
         const val LIBRARY_LATE = 14_000L
+
+        /** How long the helper looks for a track in the playlist that Music was told to add it to, in milliseconds, and a Music that takes longer. */
+        const val PLAYLIST_WITHIN = 2_000L
+        const val PLAYLIST_LATE = 3_000L
+
+        /** The helper's words where Music was told to add a track and the playlist does not show it. */
+        const val ADD_NOT_SEEN = "Music was told to add the track and gave no error, and the playlist does not show it. Look there before adding it again."
+
+        /** The helper's words where macOS has not let it use Music's window, which are its longest for something chosen to play, and where macOS is still asking. */
+        const val WINDOW_SHUT = "macOS has not let the helper use Music's window, where a track is put next. It is allowed at the Mac, in Privacy & Security: under System & App Protection Override on macOS 27.3, and under Accessibility before it."
+        const val WINDOW_WITHHELD = "macOS is keeping the helper from Music's window, where a track is put next. Its question about RateCue Remote Helper and Music may be waiting on the Mac's screen."
 
         /** How long the helper waits for Music to have the track in the library before it answers that it was not there. */
         const val LIBRARY_WITHIN = 12_000L

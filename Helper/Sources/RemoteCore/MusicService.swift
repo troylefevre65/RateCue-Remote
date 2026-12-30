@@ -33,12 +33,42 @@ public struct MusicService {
     /// an album is then skipped to, and a track further down a playlist played by itself.
     public var straight: (any LinedUpPlaying)?
 
+    private let askedIn = AskedIntoTheLibrary()
+
     public init(music: any MusicControlling, pacing: any Pacing) {
         self.music = music
         self.pacing = pacing
     }
 
-    public func transport(_ action: TransportAction) throws {
+    /// The last track that was asked into the library, and what that had under its words until then, by the lasting
+    /// identifiers. The library's copy of it is the one that is not among those. So it is known when the track is added
+    /// to a second playlist, or asked for again because Music was slow, also where its length would not tell.
+    private final class AskedIntoTheLibrary {
+        typealias Remembered = (databaseID: Int, words: [String], before: Set<String>)
+        private var last: Remembered?
+
+        /// Remembers the track, and gives what was remembered until then, for `putBack`.
+        func remember(_ track: TrackInfo, before: Set<String>) -> Remembered? {
+            defer { last = (track.databaseID, Self.words(track), before) }
+            return last
+        }
+
+        /// For an asking that Music said it did not take: what was remembered before it stands again. An asking that
+        /// Music left unanswered stays remembered, since Music may have taken the track all the same.
+        func putBack(_ earlier: Remembered?) { last = earlier }
+
+        func before(_ track: TrackInfo) -> Set<String>? {
+            guard let last, last.databaseID == track.databaseID, last.words == Self.words(track) else { return nil }
+            return last.before
+        }
+
+        private static func words(_ track: TrackInfo) -> [String] { [track.title, track.artist, track.album] }
+    }
+
+    /// Sends Music one command. A place in the track is for the one with the identifier `databaseID`, as
+    /// the state named it to whoever asked for the place, so that a move that arrives after Music has gone
+    /// on to another track moves nothing there. With none given it is for whatever plays.
+    public func transport(_ action: TransportAction, inTrack databaseID: Int? = nil) throws {
         try remote {
             // A command sent into an alert is acted on when the alert closes, however late.
             try MusicFitness.checkForAnAlert(music)
@@ -49,7 +79,11 @@ public struct MusicService {
             case .next: try music.nextTrack()
             case .back: try music.backTrack()
             case .previous: try music.previousTrack()
-            case let .seek(position): try music.seek(to: position)
+            case let .seek(position):
+                if let databaseID, let track = try music.nowPlaying().track, track.databaseID != databaseID {
+                    throw RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was moved.")
+                }
+                try music.seek(to: position)
             }
         }
     }
@@ -101,54 +135,164 @@ public struct MusicService {
     /// and added to the playlist when it is there. Music's scripting adds no other track to a
     /// playlist, and Music itself puts such a track in the library when it is added to a playlist
     /// at the Mac, unless its own setting says otherwise. True is the answer when that was done.
+    ///
+    /// Nothing is added on a guess. The library can have another edition under the same words, and
+    /// `LibraryTwin` has how the one that plays is told from it. Of a track that was asked into the library
+    /// it is the one that was not there before. Where it cannot be told, and where Music does not say
+    /// whether the playlist has the track, the answer is a refusal. And what was added is looked for in
+    /// the playlist before the answer says so.
     @discardableResult
-    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> Bool {
+    public func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist playlistID: String) throws -> Bool {
         try remote {
             try MusicFitness.checkForAnAlert(music)
-            let moved = RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added.")
             guard let track = try music.nowPlaying().track else {
                 throw RemoteError(.wrongTrack, "Music has no track to add. Nothing was changed.")
             }
-            guard track.databaseID == databaseID else { throw moved }
-            var answer = try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID)
+            guard track.databaseID == databaseID else { throw Self.movedOn() }
+            var toAdd = try whatToAdd(databaseID, notOneOf: askedIn.before(track))
+            // Before the track is asked into the library, which is for nothing where the playlist takes none.
+            try checkThePlaylist(playlistID, for: toAdd.track, asked: "")
             var askedIntoTheLibrary = false
-            if answer == .notInLibrary {
-                switch try music.addToLibrary(trackWithDatabaseID: databaseID) {
+            // What is said when the track was asked into the library and is in no playlist for it.
+            var butTheLibrary = ""
+            if toAdd.isMissing {
+                let before = toAdd.others
+                // Before Music is asked: one that does not answer in time may have taken the track all the same.
+                let earlier = askedIn.remember(track, before: before)
+                switch try inTime(orSay: "Music was asked to put the track in the library, and did not answer in time. Nothing was added to the playlist.", {
+                    try music.addToLibrary(trackWithDatabaseID: databaseID)
+                }) {
                 case .asked: break
-                case .otherTrack: throw moved
+                case .otherTrack:
+                    askedIn.putBack(earlier)
+                    throw Self.movedOn()
                 case let .refused(number):
+                    askedIn.putBack(earlier)
                     throw RemoteError(.notAdded, "Music did not take the track into the library, and it adds to a playlist only what is there. It gave its error \(number).")
                 }
                 askedIntoTheLibrary = true
+                butTheLibrary = " Music was asked to put the track in the library, and that was not undone."
                 // Music has the track in the library some seconds after it is asked.
                 let began = pacing.now()
                 pacing.sleep(Self.libraryFirstLook)
                 while true {
-                    answer = try music.addToPlaylist(trackWithDatabaseID: databaseID, playlist: persistentID)
-                    guard answer == .notInLibrary, pacing.now() - began < Self.libraryWait else { break }
+                    toAdd = try whatToAdd(databaseID, notOneOf: before, asked: butTheLibrary)
+                    guard toAdd.isMissing else { break }
+                    guard pacing.now() - began < Self.libraryWait else {
+                        throw RemoteError(
+                            .notAdded,
+                            "Music was asked to put the track in the library, and it was not there after \(Int(Self.libraryWait)) seconds. Nothing was added to the playlist."
+                                + (before.isEmpty ? "" : " The library has another edition of it, which was left alone.")
+                                + " Asking again adds it once Music has it."
+                        )
+                    }
                     pacing.sleep(Self.libraryLookEvery)
                 }
+                try checkThePlaylist(playlistID, for: toAdd.track, asked: butTheLibrary)
             }
-            // What is said when the track was asked into the library and is in no playlist for it.
-            let butTheLibrary = askedIntoTheLibrary ? " Music was asked to put the track in the library, and that was not undone." : ""
-            switch answer {
-            case .added: return askedIntoTheLibrary
-            case .otherTrack:
-                throw RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added\(askedIntoTheLibrary ? " to the playlist" : "").\(butTheLibrary)")
-            case .alreadyThere: throw RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.")
-            case .noSuchPlaylist: throw RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added.\(butTheLibrary)")
-            case .takesNoTracks:
-                throw RemoteError(.notAdded, "Music fills that playlist by a rule of its own, and it takes no track. Nothing was added.")
+            switch try inTime(orSay: "Music was told to add the track, and did not answer in time. Look in the playlist before adding it again.\(butTheLibrary)", as: .notConfirmed, {
+                try music.addToPlaylist(playlistID, track: toAdd.plays ? nil : toAdd.track, whilePlaying: databaseID)
+            }) {
+            case .taken: break
+            case .otherTrack: throw Self.movedOn(asked: butTheLibrary)
             case let .refused(number):
-                throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).\(butTheLibrary)")
-            case .notInLibrary:
+                // An error says that something went wrong, and not always that nothing was added: the connection to
+                // Music can end while the add is out. So the playlist is looked at once.
+                switch try? music.look(intoPlaylist: playlistID, forTrack: toAdd.track) {
+                case .has: return askedIntoTheLibrary
+                case .hasNot, .noSuchPlaylist, .takesNoTracks:
+                    throw RemoteError(.notAdded, "Music did not add the track to the playlist. It gave its error \(number).\(butTheLibrary)")
+                case .unsure, nil:
+                    throw RemoteError(
+                        .notConfirmed,
+                        "Music gave its error \(number) when it was told to add the track, and then did not say whether the playlist has it. Look there before adding it again.\(butTheLibrary)"
+                    )
+                }
+            }
+            // Music gives no error for some things it does not do. It had the track there at once on Dec 24, 2026.
+            let told = pacing.now()
+            while true {
+                // A question that fails now is no failure of the add, and is not told as one.
+                let seen = try? music.look(intoPlaylist: playlistID, forTrack: toAdd.track)
+                if seen == .has { return askedIntoTheLibrary }
+                guard pacing.now() - told < Self.playlistWait else {
+                    let what = seen == .hasNot ? "the playlist does not show it" : "then did not say whether the playlist has it"
+                    throw RemoteError(.notConfirmed, "Music was told to add the track and gave no error, and \(what). Look there before adding it again.\(butTheLibrary)")
+                }
+                pacing.sleep(Self.libraryLookEvery)
+            }
+        }
+    }
+
+    /// What is to go into a playlist for the playing track.
+    private struct ToAdd {
+        /// The lasting identifier of a track of the library, or nil where the library has not got it.
+        var track: String?
+        /// Whether that is the very track that plays, and not the library's copy of it.
+        var plays = false
+        /// The library's tracks under the same words that are not the one that plays.
+        var others: Set<String> = []
+
+        var isMissing: Bool { track == nil }
+    }
+
+    /// Looks up which track of the library is the playing one. Where that has been asked into the library, `before` is
+    /// what the library had under its words until then. `asked` is said after a refusal.
+    private func whatToAdd(_ databaseID: Int, notOneOf before: Set<String>? = nil, asked: String = "") throws -> ToAdd {
+        switch try inTime(orSay: Self.unanswered(asked), { try music.addable(trackWithDatabaseID: databaseID) }) {
+        case let .ofTheLibrary(persistentID): return ToAdd(track: persistentID, plays: true)
+        case .otherTrack: throw Self.movedOn(asked: asked)
+        case let .unsure(number):
+            throw RemoteError(.notAdded, "Music did not say whether its library has the track, and gave its error \(number). Nothing was added.\(asked)")
+        case let .fromOutside(duration, twins):
+            let match: LibraryTwin.Match
+            if let before {
+                // The one that was not there before is the one that was asked in, unless its length shows another
+                // edition, which has come into the library by another way.
+                let new = twins.filter { !before.contains($0.persistentID) && !LibraryTwin.showTwoEditions($0.duration, duration) }
+                match = new.count > 1 ? .unclear(new.count) : new.first.map { .one(persistentID: $0.persistentID) } ?? .none
+            } else {
+                match = LibraryTwin.match(for: duration, among: twins)
+            }
+            switch match {
+            case let .one(persistentID): return ToAdd(track: persistentID)
+            case .none: return ToAdd(others: Set(twins.map(\.persistentID)))
+            case let .unclear(count):
+                let has = count == 1 ? "a track" : "\(count) tracks", which = count == 1 ? "whether that is the one that plays" : "which of them plays"
                 throw RemoteError(
-                    .notAdded,
-                    "Music was asked to put the track in the library, and it was not there after \(Int(Self.libraryWait)) seconds. Nothing was added to the playlist. Asking again adds it once Music has it."
+                    .notAdded, "The library has \(has) with this title, artist and album, and Music does not say \(which). Nothing was added. It can be added at the Mac.\(asked)"
                 )
             }
         }
     }
+
+    /// Refuses a playlist that takes no track, and one that has this one already or may have it.
+    private func checkThePlaylist(_ playlistID: String, for persistentID: String?, asked: String) throws {
+        switch try inTime(orSay: Self.unanswered(asked), { try music.look(intoPlaylist: playlistID, forTrack: persistentID) }) {
+        case .hasNot: break
+        case .has: throw RemoteError(.notAdded, "The track is in that playlist already. Nothing was added.")
+        case .noSuchPlaylist: throw RemoteError(.notAdded, "Music no longer has that playlist. Nothing was added.\(asked)")
+        case .takesNoTracks:
+            throw RemoteError(.notAdded, "Music fills that playlist by a rule of its own, and it takes no track. Nothing was added.")
+        case let .unsure(number):
+            throw RemoteError(.notAdded, "Music did not say whether that playlist has the track already, and gave its error \(number). Nothing was added.\(asked)")
+        }
+    }
+
+    /// What Music answers. Where it does not in time, `words` say what that leaves open: a question that was not
+    /// answered has added nothing, and a command may have been carried out all the same.
+    private func inTime<Answer>(orSay words: String, as code: ErrorCode = .musicTimeout, _ ask: () throws -> Answer) throws -> Answer {
+        do { return try ask() } catch MusicError.timedOut { throw RemoteError(code, words) }
+    }
+
+    private static func unanswered(_ asked: String) -> String { "Music did not answer in time. Nothing was added.\(asked)" }
+
+    private static func movedOn(asked: String = "") -> RemoteError {
+        RemoteError(.wrongTrack, "Music has gone on to another track. Nothing was added\(asked.isEmpty ? "" : " to the playlist").\(asked)")
+    }
+
+    /// How long a playlist is looked at for the track that Music took for it.
+    public static let playlistWait = 2.0
 
     /// How long after the asking the library is first looked at for a track asked into it, how
     /// often after that, and for how long. Music had one there about four seconds after the asking

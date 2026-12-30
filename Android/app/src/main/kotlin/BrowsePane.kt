@@ -58,7 +58,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
     private val list: ListView = findViewById(R.id.list)
     private val strip: LetterStrip = findViewById(R.id.letters)
     private val bar = PlayBar(activity, findViewById(R.id.bar), if (beside) null else moves::toNowPlaying)
-    private val steady = Steady(list)
+    private val steady = Steady(list, controller.secondTap, ::lines)
     private val adapter = EntryAdapter(context, controller.covers) { song, place -> if (steady.meant(place, song)) ways.offer(song) }
 
     /** The list this screen shows. It is the same one for as long as the screen lasts. */
@@ -111,7 +111,7 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         }
         list.setOnItemClickListener { _, _, position, _ ->
             val entry = adapter.getItem(position) ?: return@setOnItemClickListener
-            // It may not be the line that the finger came down on.
+            // It may not be the line that the finger was on its way to.
             if (!steady.meant(position, entry)) return@setOnItemClickListener
             if (entry.opens) open(entry) else controller.play(entry)
         }
@@ -186,8 +186,10 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         moves.toPart(next)
     }
 
+    /** What is in the list, line by line. */
+    private fun lines(): List<Any> = adapter.rows
+
     override fun changed() {
-        val controller = controller
         val paired = controller.pairing
         val part = part
         if (paired == null || controller.link == Link.Removed || part == null || !stands) {
@@ -195,7 +197,14 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
             moves.back()
             return
         }
-        link.say(Says.link(controller.link, paired.helper), news = settled)
+        // Lines come over the first one as the listener goes up, others take the place of all of them after a letter, and words over the list come and go.
+        steady.through { refresh(part, paired.helper) }
+    }
+
+    /** Shows what there is now of this list, from this helper. */
+    private fun refresh(part: Controller.Part, helper: String) {
+        val controller = controller
+        link.say(Says.link(controller.link, helper), news = settled)
         link.setTextColor(color(if (controller.link is Link.Connected) R.attr.remoteTextDim else R.attr.remoteWarning))
 
         val of = part.of
@@ -241,14 +250,13 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
         val words = part.said ?: if (part.asking && total == null) Says.ASKING else null
         status.say(words.orEmpty(), news = settled || part.failed)
         status.setTextColor(color(if (part.failed) R.attr.remoteWarning else R.attr.remoteTextDim))
-        status.visibility = if (words == null) View.GONE else View.VISIBLE
         status.asksAgain(part.failed)
+        status.visibility = if (words == null) View.GONE else View.VISIBLE
 
         val lines = part.lines
         // Where the list stands now, before its lines are changed under it.
         val first = list.firstVisiblePosition
         val top = (list.getChildAt(0)?.top ?: list.paddingTop) - list.paddingTop
-        val before = adapter.rows
         // An album's songs have their numbers, and their artist only where it is not the album's.
         val ofAlbum = of != null && album && part.list == LibraryList.Songs
         adapter.show(
@@ -257,8 +265,6 @@ class BrowsePane(activity: Activity, root: View, private val moves: Moves, priva
             ofAlbumBy = if (ofAlbum) of?.artist.orEmpty() else null,
             discs = ofAlbum && lines.mapNotNull { it.discNumber }.distinct().size > 1,
         )
-        // Lines come over the first one as the listener goes up, and others take the place of all of them after a letter.
-        if (before.isNotEmpty() && (part.run != seenRun || part.before != seenBefore)) steady.changed(from = before)
         if (part.run != seenRun) {
             // Other lines than before: the list from its top, or the page at a letter. They are shown from their first.
             seenRun = part.run

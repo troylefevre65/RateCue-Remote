@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
 
-/// The helper's own log: what it did, with the time. It holds no token and no search text.
+/// The helper's own log: what it did, with the time. It holds no token, no search text and no name of the listener's:
+/// a report that everybody can read asks for it.
 ///
 /// The helper keeps the file itself, so that it can keep it small: when the file passes one
 /// megabyte it becomes `helper.previous.log` and a new one is begun. So the two together never hold
@@ -18,6 +19,9 @@ public final class HelperLog {
     private let previous: URL
     private let largest: Int
     private let lock = NSLock()
+    /// The home folder, which has the account's name in it, as macOS writes it into an error about a file: as a path, and as
+    /// an address, where a space is %20.
+    private let home: [String]
     private let toTerminal = isatty(STDERR_FILENO) != 0
     private let stamp: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -25,18 +29,23 @@ public final class HelperLog {
         return formatter
     }()
 
-    public init(folder: URL = HelperLog.folder, largest: Int = HelperLog.largest) {
+    public init(
+        folder: URL = HelperLog.folder, largest: Int = HelperLog.largest, home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) {
         url = folder.appendingPathComponent("helper.log")
         previous = folder.appendingPathComponent("helper.previous.log")
         self.largest = largest
+        let address = home.absoluteString.replacingOccurrences(of: "file://", with: "")
+        self.home = [home.path, address.hasSuffix("/") ? String(address.dropLast()) : address].filter { $0.count > 1 }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
     public func write(_ line: String) {
         lock.lock()
         defer { lock.unlock() }
-        // One line to an entry, whatever was handed in.
-        let text = "\(stamp.string(from: Date()))  \(line.replacingOccurrences(of: "\n", with: " "))\n"
+        // One line to an entry, whatever was handed in, and the home folder as `~`.
+        let said = home.reduce(line) { $0.replacingOccurrences(of: $1, with: "~") }.replacingOccurrences(of: "\n", with: " ")
+        let text = "\(stamp.string(from: Date()))  \(said)\n"
         if toTerminal { FileHandle.standardError.write(Data(text.utf8)) }
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
         if size + text.utf8.count > largest {

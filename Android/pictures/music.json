@@ -1,0 +1,39 @@
+{
+  "about": "Made-up music for pictures of the apps: no album, no artist and no title here is anybody's, and the covers in the folder beside this file were drawn for it. A search of it for `light` finds one song on each album. `seconds` is a track's length, and an album's format is that of each of its tracks. `playlists` name tracks by their titles, and `home` names albums by theirs.",
+  "albums": [
+    {"title": "Tidewater", "artist": "The Harbor Trio", "cover": "tidewater", "genre": "Jazz", "year": 2023, "rateHz": 96000, "bitDepth": 24, "tracks": [
+      {"title": "Low Lamps", "seconds": 252}, {"title": "First Light", "seconds": 331}, {"title": "The Long Pier", "seconds": 388},
+      {"title": "Tidewater", "seconds": 423}, {"title": "Evening Rain", "seconds": 371}, {"title": "Slack Water", "seconds": 227}]},
+    {"title": "Night Crossing", "artist": "Ada Quill", "cover": "night-crossing", "genre": "Folk", "year": 2025, "rateHz": 192000, "bitDepth": 24, "tracks": [
+      {"title": "Ferry Song", "seconds": 204}, {"title": "Paper Stars", "seconds": 241}, {"title": "Night Crossing", "seconds": 276},
+      {"title": "Light on the Water", "seconds": 219}, {"title": "Kettle Song", "seconds": 187}, {"title": "Rain at the Window", "seconds": 214}]},
+    {"title": "Signal Fires", "artist": "The Tin Lanterns", "cover": "signal-fires", "genre": "Rock", "year": 2019, "rateHz": 44100, "bitDepth": 16, "tracks": [
+      {"title": "Rude Awakening", "seconds": 203}, {"title": "Signal Fires", "seconds": 238}, {"title": "Lightning Rod", "seconds": 192},
+      {"title": "No Manners", "seconds": 241}, {"title": "Last Orders", "seconds": 176}]},
+    {"title": "Field Notes for Piano", "artist": "Elin Marsh", "cover": "field-notes", "genre": "Classical", "year": 2022, "rateHz": 96000, "bitDepth": 24, "tracks": [
+      {"title": "Aubade", "seconds": 182}, {"title": "Study in Half-Light", "seconds": 264}, {"title": "Reverie", "seconds": 305},
+      {"title": "Waltz for a Rainy Sunday", "seconds": 221}, {"title": "Nocturne", "seconds": 346}]},
+    {"title": "Glasshouse", "artist": "Quay Lane Players", "cover": "glasshouse", "genre": "Electronic", "year": 2024, "rateHz": 48000, "bitDepth": 24, "tracks": [
+      {"title": "Condensation", "seconds": 312}, {"title": "Light Through Glass", "seconds": 287}, {"title": "Fernery", "seconds": 254},
+      {"title": "Rain on the Roof", "seconds": 330}]},
+    {"title": "Copper & Rye", "artist": "Marlow Street Band", "cover": "copper-and-rye", "genre": "Soul", "year": 1976, "rateHz": 44100, "bitDepth": 24, "tracks": [
+      {"title": "Copper & Rye", "seconds": 233}, {"title": "Lamplight Shuffle", "seconds": 198}, {"title": "Slow Tide", "seconds": 264},
+      {"title": "Market Day", "seconds": 182}, {"title": "Last Bus Home", "seconds": 245}]},
+    {"title": "Northbound", "artist": "The Paper Planets", "cover": "northbound", "genre": "Electronic", "year": 2021, "rateHz": 48000, "bitDepth": 24, "tracks": [
+      {"title": "Northbound", "seconds": 258}, {"title": "Taillights", "seconds": 226}, {"title": "Ring Road in the Rain", "seconds": 244},
+      {"title": "Night Bus", "seconds": 271}, {"title": "Small Hours", "seconds": 301}]},
+    {"title": "Winter Quarters", "artist": "Orrin Vale", "cover": "winter-quarters", "genre": "Ambient", "year": 2020, "rateHz": 96000, "bitDepth": 24, "tracks": [
+      {"title": "First Snow", "seconds": 274}, {"title": "The Lighthouse in March", "seconds": 318}, {"title": "Woodsmoke", "seconds": 247},
+      {"title": "Long Nights", "seconds": 352}, {"title": "Rain Before Dawn", "seconds": 289}]}
+  ],
+  "playlists": [
+    {"title": "Late, with the Lamps Low", "tracks": ["First Light", "Paper Stars", "Fernery", "Small Hours", "Reverie", "Slow Tide", "Woodsmoke", "Evening Rain", "Night Crossing", "Nocturne"]},
+    {"title": "Sunday Kitchen", "tracks": ["Market Day", "Kettle Song", "Aubade", "Lamplight Shuffle", "Low Lamps", "Waltz for a Rainy Sunday"]},
+    {"title": "The Long Way Home", "tracks": ["Northbound", "Taillights", "Signal Fires", "Last Bus Home", "Night Bus", "Ferry Song", "The Long Pier"]}
+  ],
+  "home": [
+    {"title": "Picked for You", "picks": [{"album": "Tidewater"}, {"station": "The Harbor Trio and Others", "plays": "Tidewater"}, {"album": "Winter Quarters"}]},
+    {"title": "Played Lately", "picks": [{"album": "Night Crossing"}, {"album": "Copper & Rye"}, {"album": "Field Notes for Piano"}]},
+    {"title": "More Like Northbound", "reason": "Because you played Northbound", "picks": [{"album": "Glasshouse"}, {"station": "The Tin Lanterns and Others", "plays": "Signal Fires"}]}
+  ]
+}

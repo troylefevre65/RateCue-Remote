@@ -114,6 +114,7 @@ enum Trial {
     // MARK: Prepare
 
     static func prepare(_ arguments: [String], country: String) throws {
+        try RemoteCtl.only(2...2, arguments, for: "trial prepare")
         guard arguments.count == 2 else { throw RemoteCtl.Problem("trial prepare needs <queries.json> <plan.json>.") }
         let queries = try JSONDecoder().decode([Query].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[0])))
         let service = try SearchService(country: country)
@@ -151,9 +152,13 @@ enum Trial {
 
     static func run(_ arguments: inout [String]) throws {
         var settings = PlaySettings()
-        if let settle = try RemoteCtl.option("--settle", in: &arguments).flatMap(Double.init) { settings.linkSettle = settle }
-        let listen = try RemoteCtl.option("--listen", in: &arguments).flatMap(Double.init) ?? 3
+        // This is the command that plays the most, and it reads its words before it plays anything. Until Dec 28, 2026
+        // `trial run plan.json --dry-run` played the whole plan and wrote its record into a file of that name, and a number of
+        // seconds that was none went back to the usual one without a word. The Hi-Fi Mac's session found it.
+        if let settle = try seconds("--settle", in: &arguments) { settings.linkSettle = settle }
+        let listen = try seconds("--listen", in: &arguments) ?? 3
         let chosen = try RemoteCtl.option("--items", in: &arguments).map(numbers)
+        try RemoteCtl.only(2...2, arguments, for: "trial run")
         guard arguments.count == 2 else { throw RemoteCtl.Problem("trial run needs <plan.json> <record.json>.") }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -263,6 +268,15 @@ enum Trial {
         record.endedAt = Date()
         try write(record, to: arguments[1])
         print(summary(of: record))
+    }
+
+    /// Removes `name <seconds>` from the arguments and returns the number. One that is none is not passed over for the usual one.
+    static func seconds(_ name: String, in arguments: inout [String]) throws -> Double? {
+        guard let value = try RemoteCtl.option(name, in: &arguments) else { return nil }
+        guard let number = Double(value), number.isFinite, number >= 0 else {
+            throw RemoteCtl.Problem("\(name) takes a number of seconds, and \"\(value)\" is not one. Nothing was asked.")
+        }
+        return number
     }
 
     /// The numbers of `--items 3,7,11`, in the order given.

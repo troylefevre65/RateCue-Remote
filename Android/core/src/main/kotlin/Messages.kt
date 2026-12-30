@@ -3,8 +3,10 @@ package org.ratecue.remote.core
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** The helper says which commit it was built from in forty characters at the most. */
 private const val MOST_OF_A_COMMIT = 40
@@ -200,6 +202,15 @@ sealed class Request {
      * request, and Settings then says nothing of releases.
      */
     data class Updates(val fresh: Boolean = false) : Request()
+
+    /**
+     * Asks for the words of the track that plays, while a page shows them. `ref` is the `artwork`
+     * the state gave with the track, handed back unchanged, as for the star. `ask` names the
+     * services on the web that the listener has said the helper may ask for them, and is left out
+     * where there is none: nothing leaves the Mac then. The helper has the request since Dec 28,
+     * 2026. One built before it answers that it does not know it.
+     */
+    data class Lyrics(val ref: String, val ask: List<String> = emptyList()) : Request()
     data class Artwork(val ref: String, val size: Int) : Request()
     data class MusicVolume(val percent: Int) : Request()
 
@@ -314,6 +325,11 @@ sealed class Request {
                 put("type", "updates")
                 if (request.fresh) put("fresh", true)
             }
+            is Lyrics -> {
+                put("type", "lyrics")
+                put("ref", request.ref)
+                if (request.ask.isNotEmpty()) putJsonArray("ask") { request.ask.forEach { add(it) } }
+            }
             is Artwork -> {
                 put("type", "artwork")
                 put("ref", request.ref)
@@ -386,6 +402,14 @@ object Errors {
 
     /** For `addToPlaylist`: Music has not added the track. The playlist has it already, is gone, or is one Music fills, or Music would not. The words say which. */
     const val NOT_ADDED = "notAdded"
+
+    /**
+     * For `addToPlaylist`: Music was told to add the track, and the helper could not see that the
+     * playlist has it. The words say why. It may have been added all the same, so the playlists are
+     * read again: [AddWatch]. Every helper after 0.3.18 looks for the track before it says that it
+     * is there.
+     */
+    const val NOT_CONFIRMED = "notConfirmed"
     const val PLAY_FAILED = "playFailed"
     const val REPLACED = "replaced"
 
@@ -393,6 +417,14 @@ object Errors {
     const val MUSIC_WENT_ON = "musicWentOn"
     const val VOLUME_LOCKED = "volumeLocked"
     const val TOO_MANY_HANDSETS = "tooManyHandsets"
+
+    /**
+     * For `hello` and `pair`: the helper cannot read its list of the paired remotes just now, or
+     * cannot write it. It says nothing against this remote, whose pairing stands. So the session
+     * goes on trying, as it does after every refusal of a `hello` but [UNAUTHORIZED] and
+     * [UNSUPPORTED_PROTOCOL].
+     */
+    const val HANDSETS_UNAVAILABLE = "handsetsUnavailable"
 
     /** For `home`: Home is not turned on at the Mac, or macOS has not let the helper use Apple Music. Nothing was sent to Apple. */
     const val HOME_NOT_ALLOWED = "homeNotAllowed"
@@ -405,6 +437,12 @@ object Errors {
 
     /** For `upNext`: Music says what plays next to the remotes it knows, and the helper is none of them yet. A passcode mends it: [PasscodeWatch]. */
     const val MUSIC_NOT_PAIRED = "musicNotPaired"
+
+    /** For `lyrics`: the words would come from a service on the web, and the request did not say that it may be asked. Nothing was sent. */
+    const val LYRICS_NOT_ALLOWED = "lyricsNotAllowed"
+
+    /** For `lyrics`: the service gave no answer, or is left alone for a while. `retryAfter` says for how long, where that is known. */
+    const val LYRICS_UNAVAILABLE = "lyricsUnavailable"
 
     /** For `updates`: the check for updates is turned off at the Mac, and nobody was asked anything. */
     const val UPDATES_OFF = "updatesOff"
@@ -508,6 +546,9 @@ sealed class Incoming {
 
         /** How it stands with the passcode to be typed in Music, in the reply to `musicPairing`. */
         val passcode: Passcode? get() = fields.part("musicPairing")?.let(Passcode::read)
+
+        /** The words of a track, in the reply to `lyrics`. With no lines none are known for it. Null is a reply with no list. */
+        val lyrics: Lyrics? get() = fields.part("lyrics")?.let(Lyrics::read)
 
         /** Which helper and which app are released, in the reply to `updates`. */
         val releases: Releases? get() = fields.part("updates")?.let(Releases::read)

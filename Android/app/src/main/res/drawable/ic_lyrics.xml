@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The words of a track: what somebody says, with two lines of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5,4.5 H19 a2.5,2.5 0 0 1 2.5,2.5 V14 a2.5,2.5 0 0 1 -2.5,2.5 H11.5 L7.5,20 V16.5 H5 a2.5,2.5 0 0 1 -2.5,-2.5 V7 a2.5,2.5 0 0 1 2.5,-2.5 Z M7,8.75 H17 M7,12.25 H13.5"
+        android:strokeColor="?attr/remoteAccent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.7" />
+</vector>

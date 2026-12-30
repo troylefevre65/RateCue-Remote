@@ -132,24 +132,39 @@ public struct LibraryEntry: Codable, Equatable, Sendable {
     }
 }
 
-/// What became of a track that was to be added to a playlist.
-public enum PlaylistAddition: Equatable, Sendable {
-    /// Music has it in the playlist now.
-    case added
-    /// Music had gone on to another track than the one named. Nothing was added.
+/// What there is of the playing track for a playlist.
+public enum AddableTrack: Equatable, Sendable {
+    /// It is a track of the library, with this lasting identifier.
+    case ofTheLibrary(persistentID: String)
+    /// It is a track of Apple Music that plays from outside the library, and is so long in seconds.
+    /// Music's scripting adds no such track to a playlist: it gave its error -10006 on Dec 24, 2026.
+    /// `twins` are the library's tracks with its title, its artist and its album, as Music lists them.
+    case fromOutside(duration: Double, twins: [LibraryTwin])
+    /// Music had gone on to another track than the one named.
     case otherTrack
-    /// The playlist has the track already. Nothing was added.
-    case alreadyThere
+    /// Music did not say what its library has of it, and gave this error number.
+    case unsure(Int)
+}
+
+/// How a playlist stands to a track.
+public enum PlaylistLook: Equatable, Sendable {
+    case has, hasNot
     /// Music no longer has the playlist.
     case noSuchPlaylist
     /// The playlist is one Music fills by a rule of its own, or a folder, and takes no track.
     case takesNoTracks
+    /// Music did not say, and gave this error number.
+    case unsure(Int)
+}
+
+/// What became of a track that Music was told to add to a playlist.
+public enum PlaylistAddition: Equatable, Sendable {
+    /// Music gave no error. Whether the playlist has the track is another question.
+    case taken
+    /// Music had gone on to another track than the one named. Nothing was added.
+    case otherTrack
     /// Music would not add it, with its own error number.
     case refused(Int)
-    /// The track is one of Apple Music's that plays from outside the library, and the library has
-    /// no track with its title, artist and album. Music's scripting adds no such track to a
-    /// playlist: it gave its error -10006 on Dec 24, 2026. Nothing was added.
-    case notInLibrary
 }
 
 /// What became of a track of Apple Music that was to be taken into the library.
@@ -230,6 +245,9 @@ public protocol MusicControlling {
     // The play sequence.
     func openLocation(_ link: MusicLink) throws
     func stop() throws
+    /// The stop for a Music that is paused with nothing loaded, which then reads as stopped: `MusicFitness.check`
+    /// sends it. It ends nothing that a listener hears. To Music it is the same command as `stop`.
+    func stopWhatLooksStuck() throws
     func play() throws
     func pause() throws
     func nextTrack() throws
@@ -250,10 +268,17 @@ public protocol MusicControlling {
     /// nothing was marked. It is the one thing the helper changes in the listener's library, which
     /// the owner asked for on Dec 24, 2026.
     func setFavorite(_ on: Bool, ofTrack databaseID: Int) throws -> Bool
-    /// Adds Music's current track to one of the listener's playlists, when it is still the track
-    /// with this database identifier, and says what became of it. It is the second thing the
-    /// helper changes in the listener's library, which the owner asked for on Dec 24, 2026.
-    func addToPlaylist(trackWithDatabaseID databaseID: Int, playlist persistentID: String) throws -> PlaylistAddition
+    /// What there is of Music's current track for a playlist, when it is still the track with this
+    /// database identifier. It changes nothing.
+    func addable(trackWithDatabaseID databaseID: Int) throws -> AddableTrack
+    /// Whether one of the listener's playlists takes a track, and whether it has the one with this
+    /// lasting identifier already. With no identifier it is the first alone. It changes nothing.
+    func look(intoPlaylist playlistID: String, forTrack persistentID: String?) throws -> PlaylistLook
+    /// Adds a track to one of the listener's playlists, and says what became of it: the track of the
+    /// library with this lasting identifier, or with none Music's current track, when it is still the
+    /// one with this database identifier. It is the second thing the helper changes in the listener's
+    /// library, which the owner asked for on Dec 24, 2026.
+    func addToPlaylist(_ playlistID: String, track persistentID: String?, whilePlaying databaseID: Int) throws -> PlaylistAddition
     /// Asks Music's current track into the library, when it is still the track with this database
     /// identifier. It is asked only for a track that is to go into a playlist, and that Music adds
     /// to none while it is outside the library.
@@ -289,6 +314,10 @@ public protocol MusicControlling {
     /// the track or the playlist. For a track Music holds as a file and has no file for, it throws
     /// `MusicError.trackHasNoFile`.
     func tracksToPlay(for reference: ItemReference) throws -> Int
+}
+
+public extension MusicControlling {
+    func stopWhatLooksStuck() throws { try stop() }
 }
 
 /// Time, as the play sequence sees it. The tests hand it a clock of their own.

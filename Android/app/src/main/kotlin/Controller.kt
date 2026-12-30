@@ -12,6 +12,7 @@ import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
+import org.ratecue.remote.core.AddWatch
 import org.ratecue.remote.core.AlbumListing
 import org.ratecue.remote.core.ChosenCovers
 import org.ratecue.remote.core.CoverWatch
@@ -35,6 +36,8 @@ import org.ratecue.remote.core.LibraryList
 import org.ratecue.remote.core.Link
 import org.ratecue.remote.core.ListPage
 import org.ratecue.remote.core.ListWatch
+import org.ratecue.remote.core.LouderNext
+import org.ratecue.remote.core.LyricsWatch
 import org.ratecue.remote.core.MusicRepeat
 import org.ratecue.remote.core.Notices
 import org.ratecue.remote.core.OpenWatch
@@ -53,6 +56,7 @@ import org.ratecue.remote.core.Says
 import org.ratecue.remote.core.SearchKind
 import org.ratecue.remote.core.SearchScope
 import org.ratecue.remote.core.SearchWatch
+import org.ratecue.remote.core.SecondTap
 import org.ratecue.remote.core.SeekWatch
 import org.ratecue.remote.core.Session
 import org.ratecue.remote.core.Sighting
@@ -254,6 +258,9 @@ class Controller(private val context: Context) : Session.Listener {
     /** Presentation Mode: whether the screen is kept on, and whether what plays is shown alone. */
     val presentation = PresentationWatch(timer, mayBegin = { stage?.isFree == true }) { presents() }
 
+    /** Which tap is the second half of the one before. It is the same for all of the app's windows. */
+    val secondTap = SecondTap(near = SecondTap.NEAR * context.resources.displayMetrics.density)
+
     /** Whether the listener has Presentation Mode on. It counts at once. */
     var presentationOn: Boolean
         get() = options.presentation
@@ -261,6 +268,31 @@ class Controller(private val context: Context) : Session.Listener {
             options.presentation = value
             presentation.isOn = value
         }
+
+    /** The words of the track that plays, for as long as their page is open. */
+    private val lyricsWatch = LyricsWatch(timer, ::askForLyrics, ::tell).apply { asks = servicesFor(options.lyricsFromLRCLIB) }
+
+    /** What there is to show of them. */
+    val lyrics: LyricsWatch.Shown get() = lyricsWatch.shown
+
+    /**
+     * Whether the listener has said on this device that the helper may ask LRCLIB, a service on the
+     * web, for the words of what plays. The app asks nobody but the helper. It counts at once.
+     */
+    var lyricsFromLRCLIB: Boolean
+        get() = options.lyricsFromLRCLIB
+        set(value) {
+            options.lyricsFromLRCLIB = value
+            lyricsWatch.asks = servicesFor(value)
+        }
+
+    private fun servicesFor(allowed: Boolean): List<String> = if (allowed) listOf(LyricsWatch.LRCLIB) else emptyList()
+
+    /** The page with the words has come on show, or has gone. It is read along with the music, and the screen stays on for it. */
+    fun lyricsShown(on: Boolean) {
+        lyricsWatch.isOpen = on
+        presentation.follows = on
+    }
 
     private fun presents() {
         note { "presentation: the screen is ${if (presentation.keepsOn) "kept on" else "left to the device"}, and what plays is ${if (presentation.isAlone) "shown alone" else "shown with the rest"}" }
@@ -594,8 +626,12 @@ class Controller(private val context: Context) : Session.Listener {
         if (running) finder.wanted(listing || link !is Link.Connected)
     }
 
+    /** True while a VPN on this device takes what is meant for the home network. */
+    val vpnIsInTheWay: Boolean get() = connectivity?.vpnTakesTheHome() == true
+
     /** What to say of a connection that failed where the reason is this device's own network. */
-    private fun unreachable(stayed: Boolean): String? = wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true)
+    private fun unreachable(stayed: Boolean): String? =
+        wayOut.words(stayed, onNetwork = connectivity?.homeNetworks()?.isNotEmpty() ?: true, vpn = vpnIsInTheWay)
 
     fun watch(watcher: Watcher) {
         watchers.add(watcher)
@@ -605,8 +641,9 @@ class Controller(private val context: Context) : Session.Listener {
         watchers.remove(watcher)
     }
 
-    /** A screen of the app has come on show. */
+    /** A screen of the app has come on show. Where none was, the app has come in front, or its screen is made again for a turned device. */
     fun shown() {
+        if (onShow == 0) secondTap.arrives()
         onShow += 1
         leaving?.cancel()
         leaving = null
@@ -673,7 +710,20 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    fun transport(action: TransportAction) = ask(Request.Transport(action))
+    fun transport(action: TransportAction) {
+        if ((action == TransportAction.Play || action == TransportAction.Pause) && !secondTap.turns(SecondTap.Mark.Player)) return
+        ask(Request.Transport(action))
+    }
+
+    /** What has turned into its opposite by this state shows it from here on, whoever has turned it. */
+    private fun turned(before: RemoteState?, now: RemoteState?) {
+        // With no state there was no mark to tap, and whoever waits for the first one may be at it as soon as it is there.
+        if (before == null || now == null) return
+        val plays = now.music.player == Player.Playing
+        if (plays != (before.music.player == Player.Playing)) secondTap.turned(SecondTap.Mark.Player, toPause = plays)
+        if (now.track?.favorite != before.track?.favorite) secondTap.turned(SecondTap.Mark.Star)
+        if (now.music.shuffle != before.music.shuffle) secondTap.turned(SecondTap.Mark.Shuffle)
+    }
 
     /** The position from the finger that let it go until the state has it. */
     private val seeks = SeekWatch()
@@ -682,7 +732,7 @@ class Controller(private val context: Context) : Session.Listener {
     /** A place that is no number, which is what a track with no length would give, is not asked for. */
     fun seek(position: Double) {
         if (!position.isFinite() || position < 0) return
-        val turn = seeks.letGo(position, state?.track?.artwork, timer.tick())
+        val turn = seeks.letGo(position, state?.track?.artwork, timer.tick(), state?.track?.positionAtMillis)
         seekWaiting?.cancel()
         ask(Request.Seek(position)) { taken ->
             seeks.answered(turn, taken, timer.tick())
@@ -708,7 +758,7 @@ class Controller(private val context: Context) : Session.Listener {
      * until the helper's state says how the setting stands, and a refusal is said in its words.
      */
     fun shuffle(on: Boolean) {
-        if (shuffleSent) return
+        if (shuffleSent || !secondTap.turns(SecondTap.Mark.Shuffle)) return
         shuffleSent = true
         note { "music: asking for shuffle ${if (on) "on" else "off"}" }
         ask(Request.Shuffle(on)) { shuffleSent = false }
@@ -764,11 +814,14 @@ class Controller(private val context: Context) : Session.Listener {
         tell()
     }
 
-    /** How long a notice that goes by itself is on show. Since its version 10 Android has a setting for whoever needs longer to read one. */
-    private fun noticeLasts(): Long {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return DeviceWatch.LASTS
-        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return DeviceWatch.LASTS
-        return manager.getRecommendedTimeoutMillis(DeviceWatch.LASTS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+    /** How long a notice that goes by itself is on show. */
+    private fun noticeLasts(): Long = asLongAsAsked(DeviceWatch.LASTS)
+
+    /** This many milliseconds, or more where the device is told to: since its version 10 Android has a setting for whoever needs longer to read what goes by itself. */
+    private fun asLongAsAsked(stays: Long): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return stays
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return stays
+        return manager.getRecommendedTimeoutMillis(stays.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
     }
 
     /** Why there is no track to show, in words. Null where there is one, and with no state. */
@@ -827,7 +880,7 @@ class Controller(private val context: Context) : Session.Listener {
      */
     fun favorite(on: Boolean) {
         val ref = state?.track?.artwork ?: return
-        if (starAsked) return
+        if (starAsked || !secondTap.turns(SecondTap.Mark.Star)) return
         starSent = true
         // The log has the picture's name, as for a picture, and no name of the track.
         note { "star: asking for ${if (on) "on" else "off"}, for $ref" }
@@ -876,9 +929,10 @@ class Controller(private val context: Context) : Session.Listener {
      */
     val takers: List<Entry>? get() = playlists?.filter { it.takesTracks }
 
+    private val adds = AddWatch()
+
     /** True from the choice of a playlist until the helper has answered it. No other is chosen meanwhile. */
-    var addAsked = false
-        private set
+    val addAsked: Boolean get() = adds.isAsked
 
     /** The accessory functions have come on show. The playlists may have changed at the Mac, so they are asked for again. */
     fun accessoriesShown() = wantPlaylists()
@@ -888,22 +942,22 @@ class Controller(private val context: Context) : Session.Listener {
      * app changes in the listener's library, after the star, and the owner asked for it on Dec 24,
      * 2026. `ref` is the name of the track's picture as the state gave it when the playlists were
      * offered: a choice made after Music has gone on to another track adds nothing, and the helper
-     * says so. What it answers is said in its own words.
+     * says so. What it answers is said in its own words, and [AddWatch] has what is said where no
+     * answer came.
      */
     fun addToPlaylist(ref: String, playlist: Entry) {
-        if (addAsked) return
-        addAsked = true
+        if (!adds.asks()) return
         // The log has the picture's name and the playlist's count of tracks, and no name of either.
         note { "add: asking for $ref, to a playlist of ${playlist.trackCount?.let(Says::tracks) ?: "a count not said"}" }
         val began = timer.tick()
         commandAt = began
         session.request(Request.AddToPlaylist(ref, playlist.item)) { outcome ->
-            addAsked = false
+            val unanswered = adds.ended(outcome)
             note {
                 val came = when (outcome) {
                     is Outcome.Done -> if (outcome.reply.addedToLibrary) "added, and to the library" else "added"
                     is Outcome.Refused -> "refused, ${outcome.error.code}, \"${outcome.error.message}\""
-                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not sent, no connection"
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else if (outcome.sent) "no answer, the connection went" else "not sent, no connection"
                 }
                 "add: $came, after ${timer.tick() - began} ms"
             }
@@ -913,9 +967,18 @@ class Controller(private val context: Context) : Session.Listener {
                     // The playlist has a track more, and its line says so once the helper has read it again.
                     wantPlaylists()
                 }
-                is Outcome.Refused -> say(Says.notAdded(outcome.error))
-                // With no connection, the line at the top of the screen already says so.
-                is Outcome.Lost -> if (outcome.connected) say(Says.ADD_UNANSWERED)
+                is Outcome.Refused -> {
+                    say(Says.notAdded(outcome.error))
+                    // Music was told to add, and the helper could not see what came of it. The playlists say which it was.
+                    // They are asked for some seconds after this answer, as after a command: the helper has looked for the
+                    // track until now, and a Music that is late with it is to have its time. After any other refusal nothing
+                    // was added, and there is nothing to read.
+                    if (adds.isInDoubt) {
+                        commandAt = timer.tick()
+                        wantPlaylistsInTime()
+                    }
+                }
+                is Outcome.Lost -> unanswered?.let { say(it) }
             }
             tell()
         }
@@ -994,6 +1057,14 @@ class Controller(private val context: Context) : Session.Listener {
     fun position(): Double? {
         val now = timer.tick()
         return seeks.shown(state?.positionAt(now, session.clock), state?.track?.artwork, now)
+    }
+
+    /** The same for the words, to which a second matters. After a tap on one of them it goes on from there at once. */
+    fun positionForWords(): Double? {
+        val now = timer.tick()
+        val track = state?.track
+        val plays = state?.music?.player == Player.Playing
+        return seeks.forWords(state?.positionAt(now, session.clock), track?.artwork, track?.positionAtMillis, plays, now)
     }
 
     // MARK: Choosing what to play
@@ -1142,6 +1213,7 @@ class Controller(private val context: Context) : Session.Listener {
      * Home that did not come. A search that was answered is left as it is.
      */
     fun again() {
+        secondTap.did()
         when {
             place == Place.Playlists -> wantPlaylists()
             atHome -> {
@@ -1154,6 +1226,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks for the open album's tracks again, when there are none to show. */
     fun listAgain() {
+        secondTap.did()
         val opened = album ?: return
         if (opened.listing == null) list(opened)
     }
@@ -1186,9 +1259,16 @@ class Controller(private val context: Context) : Session.Listener {
      * on after it. Only a song is asked for so, and only one that can be played. Whether there is a
      * track to put it after is the helper's to say: it answers once, and the answer is said where a
      * choice's stages are.
+     *
+     * Where the music gets louder at once for it nothing is sent, and what comes back is to be
+     * asked of the listener first. `said` is what they were asked and went on after.
      */
-    fun playNext(entry: Entry) {
-        if (!entry.canPlayNext) return
+    fun playNext(entry: Entry, said: LouderNext.Asked? = null): LouderNext.Asked? {
+        if (!entry.canPlayNext) return null
+        state?.let { if (said == null) LouderNext.asks(it) else LouderNext.asksAgain(said, it) }?.let { asked ->
+            note { "choice: playNext, asked about first: ${asked.decibels?.let { "$it dB louder" } ?: "how much louder is not known"}" }
+            return asked
+        }
         // Music gives a track put next the cover of what played as it was put in. The line's own cover is kept for it.
         chose(listOf(entry))
         val choice = nexts.next(Says.named(entry))
@@ -1200,6 +1280,7 @@ class Controller(private val context: Context) : Session.Listener {
         }
         if (id != null) note { "choice: playNext sent as request $id" }
         nexts.sent(choice, id)
+        return null
     }
 
     /**
@@ -1289,6 +1370,28 @@ class Controller(private val context: Context) : Session.Listener {
         if (id != null) note { "up next: asked for, as request $id" }
     }
 
+    /** Asks the helper for the words of the track. [LyricsWatch] says when to, and whether the answer still counts. */
+    private fun askForLyrics(asking: LyricsWatch.Asking) {
+        val began = timer.tick()
+        val id = session.request(Request.Lyrics(asking.ref, asking.ask)) { outcome ->
+            lyricsWatch.answered(asking, outcome)
+            // How much came and from whom, and not a word of it.
+            note {
+                val came = when (outcome) {
+                    is Outcome.Done -> outcome.reply.lyrics?.let {
+                        val how = if (it.nothingSung) "nothing is sung" else "${it.lines.size} lines, ${it.lines.count { line -> line.at != null }} with a time"
+                        "$how, from ${it.from ?: "nobody named"}"
+                    } ?: "an answer with no lines in it"
+                    is Outcome.Refused ->
+                        if (outcome.error.unknownRequest) "the helper does not have it" else "refused, ${outcome.error.code}, \"${outcome.error.message}\""
+                    is Outcome.Lost -> if (outcome.connected) "no answer" else "not asked, no connection"
+                }
+                "lyrics: $came, after ${timer.tick() - began} ms"
+            }
+        }
+        if (id != null) note { "lyrics: asked for, as request $id, ${if (asking.ask.isEmpty()) "with no service named" else "naming ${asking.ask.joinToString(", ")}"}" }
+    }
+
     // MARK: The library's lists
 
     /** The screen of the library's lists at `depth`, where 0 is the one opened from the library screen. Null when there is none. */
@@ -1374,7 +1477,10 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** Asks again for what did not come of a list: the listener tapped what says so. */
-    fun again(part: Part) = again(part, unasked = false)
+    fun again(part: Part) {
+        secondTap.did()
+        again(part, unasked = false)
+    }
 
     private fun again(part: Part, unasked: Boolean) {
         if (part.asking || (!unasked && !part.failed)) return
@@ -1493,6 +1599,8 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Asks the helper to play what was chosen. Either request is accepted at once and followed in the same events. */
     private fun choose(title: String, item: ItemReference, shuffled: Boolean = false) {
+        // Two taps on a song ask for it once. Asked for twice, Music would begin it, and then begin it again.
+        secondTap.did()
         // What was said of a track asked to play next lies over a choice's stages. Once it has
         // ended, a new choice puts it away: the listener has gone on, and is to see this one.
         nexts.dismiss()
@@ -1560,7 +1668,7 @@ class Controller(private val context: Context) : Session.Listener {
         // With nothing searched for, the Apple Music list is the start page: Home, and the playlists under it.
         if (atHome && choosing > 0) {
             homes.wanted()
-            wantPlaylistsForTheStart()
+            wantPlaylistsInTime()
         }
         tell()
     }
@@ -1686,28 +1794,34 @@ class Controller(private val context: Context) : Session.Listener {
      * when there are none to show or those there are came ten minutes ago, and then not at the
      * hello, not just after a command of the listener's and not while a choice is under way. The
      * list of playlists itself asks each time it comes in front.
+     *
+     * After an add to a playlist that may have been done and was not seen to be, they are asked for
+     * in the same way, whichever screen is in front: one of them has a track more by now, or has not.
      */
-    private fun wantPlaylistsForTheStart() {
+    private fun wantPlaylistsInTime() {
         startAsking?.cancel()
         startAsking = null
         if (playlistsAsking) return
         val now = timer.tick()
         val wait = StartAsking.wait(
-            have = playlists != null,
+            have = playlists != null && !adds.isInDoubt,
             age = playlistsCame?.let { System.currentTimeMillis() - it },
             sinceHello = connectedAt?.let { now - it },
             sinceCommand = commandAt?.let { now - it },
             busy = progress?.underWay == true,
         ) ?: return
         if (wait == 0L) {
-            note { "playlists: asked for by the start page, which had ${if (playlists == null) "none" else "some that were old"}" }
+            note {
+                val why = if (adds.isInDoubt) "after an add that is in doubt" else "by the start page, which had ${if (playlists == null) "none" else "some that were old"}"
+                "playlists: asked for $why"
+            }
             wantPlaylists()
             return
         }
         // After the wait the page looks again: a tap may have come meanwhile, or the page may have gone.
         startAsking = timer.after(wait) {
             startAsking = null
-            if (atHome && choosing > 0) wantPlaylistsForTheStart()
+            if (adds.isInDoubt || atHome && choosing > 0) wantPlaylistsInTime()
         }
     }
 
@@ -1750,6 +1864,7 @@ class Controller(private val context: Context) : Session.Listener {
                     val listed = outcome.reply.playlists
                     playlists = listed
                     if (listed != null) {
+                        adds.looked()
                         val came = System.currentTimeMillis()
                         playlistsCame = came
                         keepThePlaylists(outcome.reply, came)
@@ -1824,7 +1939,7 @@ class Controller(private val context: Context) : Session.Listener {
         when (place) {
             Place.Playlists -> if (playlistsFailed) wantPlaylists()
             Place.Library -> if (searchFailed) look(submitted = true)
-            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylistsForTheStart()
+            Place.AppleMusic -> if (atHome && playlistsFailed) wantPlaylistsInTime()
         }
         // The library's lists and a playlist's tracks are Music's to give too.
         inFront?.let { if (it.failed) again(it, unasked = true) }
@@ -1846,6 +1961,7 @@ class Controller(private val context: Context) : Session.Listener {
         playlistsFailed = false
         homes.forget()
         queue.forget()
+        lyricsWatch.forget()
         passcodes.forget()
         opens.forget()
         albumAgain?.cancel()
@@ -1875,11 +1991,12 @@ class Controller(private val context: Context) : Session.Listener {
         }
     }
 
+    /** Says these words at the top of the screen, for as long as they take to read. */
     private fun say(words: String, done: Boolean = false) {
         said = words
         saidDone = done
         unsaying?.cancel()
-        unsaying = timer.after(SAID_FOR) {
+        unsaying = timer.after(asLongAsAsked(Says.staysFor(words))) {
             said = null
             tell()
         }
@@ -1943,8 +2060,11 @@ class Controller(private val context: Context) : Session.Listener {
             if (settingsOnShow) wantReleases()
             homes.connected()
             queue.connected()
+            lyricsWatch.connected()
             passcodes.connected()
             resume()
+            // An add went out on the connection before this one, and had no answer. The playlists say what came of it.
+            if (adds.isInDoubt) wantPlaylistsInTime()
         } else {
             connectedAt = null
             // A play sequence under way is never heard of again on another connection, nor is a track asked to play next.
@@ -1971,6 +2091,7 @@ class Controller(private val context: Context) : Session.Listener {
 
     /** Has a state shown, or that there is none. [StateWatch] says which, and when. */
     private fun show(state: RemoteState?) {
+        turned(before = this.state, now = state)
         this.state = state
         opens.state(state)
         deviceWatch.state(state)
@@ -2021,8 +2142,15 @@ class Controller(private val context: Context) : Session.Listener {
             starWaiting = null
         }
         picture()
+        words()
         state?.let(queue::state)
         tell()
+    }
+
+    /** Has the words follow to the track that plays now. The helper knows it by its own picture's name, whichever cover stands here. */
+    private fun words() {
+        val of = state?.track?.let { track -> track.artwork?.let { PictureWatch.Of(it, track.title, track.artist, track.album) } }
+        lyricsWatch.track(of, plays = state?.music?.player == Player.Playing)
     }
 
     /** Has the playing track's picture asked for when the track has changed. The old one is not shown for the new track. */
@@ -2199,7 +2327,6 @@ class Controller(private val context: Context) : Session.Listener {
 
         /** Long enough for one screen to give way to another, or for the phone to be turned. */
         const val LEAVE_AFTER = 1_500L
-        const val SAID_FOR = 7_000L
 
         /** How many results a search is asked for: the most the helper gives. */
         const val MOST_RESULTS = 50

@@ -293,5 +293,26 @@
     "type": "updates",
     "id": 43,
     "fresh": "now"
+  },
+  "lyricsWithNoTrack": {
+    "type": "lyrics",
+    "id": 53,
+    "ask": [
+      "lrclib"
+    ]
+  },
+  "lyricsWithACoverForTheTrack": {
+    "type": "lyrics",
+    "id": 53,
+    "ref": "cover-193085545",
+    "ask": [
+      "lrclib"
+    ]
+  },
+  "lyricsWithAnAskThatIsNoList": {
+    "type": "lyrics",
+    "id": 53,
+    "ref": "track-4102",
+    "ask": true
   }
 }
