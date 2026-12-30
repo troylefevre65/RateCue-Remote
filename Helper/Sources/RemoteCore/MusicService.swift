@@ -383,8 +383,8 @@ public struct MusicService {
             let endsRepeat = endsRepeatOfOne && fit.repeats == .one
             let sequence = PlaySequence(settings: settings)
             let outcome: PlayOutcome
-            let underWay = lastStation.underWay
-            lastStation.underWay = nil
+            // Until Music is handed another station's link it has this one, whatever became of the tap.
+            if case .station = reference {} else { lastStation.underWay = nil }
             switch reference {
             case let .catalog(_, trackID):
                 guard let album else { throw RemoteError(.badRequest, "The album was not looked up.") }
@@ -415,7 +415,7 @@ public struct MusicService {
                     throw RemoteError(.badRequest, "No link could be made for that station.")
                 }
                 outcome = try sequence.runStation(
-                    link, underWay: underWay, music: music, pacing: pacing, endsRepeatOfOne: endsRepeat, isCancelled: isCancelled,
+                    link, underWay: lastStation.underWay, music: music, pacing: pacing, endsRepeatOfOne: endsRepeat, isCancelled: isCancelled,
                     handed: { lastStation.underWay = $0 }, playsOn: playsOn, report: report
                 )
             }

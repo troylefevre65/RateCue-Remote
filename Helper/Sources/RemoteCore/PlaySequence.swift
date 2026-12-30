@@ -414,7 +414,7 @@ public struct PlaySequence {
     /// ended first, as for every choice.
     ///
     /// Whoever hears nothing yet taps the station once more. `underWay` is the link that Music was handed
-    /// last, where nothing else was chosen since, and `handed` is told of the one it is handed here. Where
+    /// last, where nothing else was chosen since, and `handed` is told of each that it is handed here. Where
     /// that is the same station, a moment ago, and Music has gone on to it, heard or not, the second tap is
     /// the same choice: Music is sent nothing, and the wait is for the track it is on. On Dec 30, 2026 a
     /// station took 9.2 seconds to be heard at the Hi-Fi Mac, which had just been started, and was tapped
@@ -466,9 +466,10 @@ public struct PlaySequence {
             // For the first time, or anew: a Music that goes on with what it played, or stands silent, may
             // have taken no notice of the link.
             under = StationUnderWay(link: link, at: pacing.now(), before: was.state == .playing ? was.track : nil, position: was.position ?? 0)
+            // Before it is sent: a Music that leaves it unanswered may have taken it.
+            handed(under)
             try music.openLocation(link)
         }
-        handed(under)
         var saidAt = pacing.now()
         let begins: (NowPlaying) -> TrackInfo? = { now in
             guard now.state == .playing, (now.position ?? 0) > 0 else { return nil }
@@ -487,6 +488,7 @@ public struct PlaySequence {
             if now.state != .playing {
                 if now.track != nil { try music.stop() }
                 outcome.linkRetried = true
+                handed(StationUnderWay(link: link, at: pacing.now(), before: nil, position: 0))
                 try music.openLocation(link)
             }
             heard = try waitFor(music: music, pacing: pacing, timeout: settings.startTimeout, isCancelled: isCancelled, where: begins)

@@ -1894,20 +1894,30 @@ func code(_ body: () throws -> Void) -> String? {
         rig.music.stations = [try #require(MusicLink.station(Self.station)?.text): station]
         let client = try rig.client()
         defer { client.close() }
+        let other = try rig.client()
+        defer { other.close() }
         let item: [String: Any] = ["source": "station", "stationId": Self.station]
         #expect(try play(item, on: client).last?["stage"] as? String == "playing")
         // The looks that follow a choice are through, and the station has been on for a while when it goes
         // on to its next track and is tapped again.
         Thread.sleep(forTimeInterval: 1.2)
+        var toldMeanwhile = false
         rig.musicQueue.sync {
             rig.music.sleep(60)
             rig.music.begin(station, track: 1, at: 30)
+            // The stand-in's 15 seconds are over at once. So the wait is held in its middle, on Music's own
+            // queue, until a remote has been told: nobody else can look at Music as long as that.
+            let tapped = rig.music.now()
+            rig.music.whenItIsAsked = { [music = rig.music] in
+                guard music.now() > tapped + 5 else { return }
+                music.whenItIsAsked = nil
+                while !toldMeanwhile, let event = other.nextEvent(timeout: 10) {
+                    toldMeanwhile = event["type"] as? String == "state" && (event["track"] as? [String: Any])?["title"] as? String == "Spain"
+                }
+            }
         }
-        var events: [[String: Any]] = []
-        try client.request(["type": "play", "item": item], onEvent: { events.append($0) })
-        while !events.contains(where: { $0["stage"] as? String == "failed" }), let event = client.nextEvent(timeout: 10) { events.append(event) }
-        #expect(events.last?["reason"] as? String == "musicWentOn")
-        #expect(events.contains { $0["type"] as? String == "state" && ($0["track"] as? [String: Any])?["title"] as? String == "Spain" })
+        #expect(try play(item, on: client).last?["reason"] as? String == "musicWentOn")
+        #expect(toldMeanwhile)
     }
 
     @Test func musicAtVolumeZeroIsSaidAndNotPlayed() throws {

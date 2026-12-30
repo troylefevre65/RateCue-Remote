@@ -367,6 +367,35 @@ import Testing
         }
     }
 
+    /// A third tap can come while the second still asks Music how it is, and that takes long where Music
+    /// was just opened. The second has sent Music nothing then, and Music has the link of the first.
+    @Test func aTapThatIsReplacedBeforeItSentAnythingIsAsIfItHadNotBeen() throws {
+        let music = music()
+        music.buffering = 9
+        let service = MusicService(music: music, pacing: music)
+        let tapped = music.now()
+        #expect(try choose(with: service, isCancelled: { music.now() > tapped + 7 }).failure == .replaced)
+        #expect(try choose(with: service, isCancelled: { true }).failure == .replaced)
+        #expect(try choose(with: service).played)
+        #expect(music.now() - tapped < music.stationTakes + music.buffering + 0.5)
+        #expect(music.sent == ["open \(Self.link.text)"])
+    }
+
+    /// A Music that stands silent is handed the link once more after five seconds, and the quarter of a
+    /// minute is from then.
+    @Test func aStationThatWasHandedOverOnceMoreIsTheSameChoiceForAsLongAfterThat() throws {
+        let music = music()
+        music.linksNotActedOn = 1
+        music.buffering = 8
+        let service = MusicService(music: music, pacing: music)
+        let tapped = music.now()
+        #expect(try choose(with: service).played)
+        music.sleep(3)
+        #expect(music.now() - tapped > 15)
+        #expect(try choose(with: service).played)
+        #expect(music.sent == ["open \(Self.link.text)", "open \(Self.link.text)"])
+    }
+
     @Test func aStationTappedAgainAsItIsHeardIsNotWaitedForAnew() throws {
         let music = music()
         music.startPlaying(Self.kindOfBlue)
