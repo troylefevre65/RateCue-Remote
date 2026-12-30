@@ -109,6 +109,13 @@ public struct LyricsSheet: Equatable, Sendable {
         return rows.firstIndex { $0.at == last.at }
     }
 
+    /// How long after this position each row comes to its place that has not yet, in seconds, the next one first. A page that looks at
+    /// these moments has every row in time. Empty after the last one, and for words without times.
+    public func comes(after position: Double) -> [Double] {
+        guard isTimed else { return [] }
+        return rows.compactMap { row in row.at.map { $0 - Self.ahead - position } }.filter { $0 > 0 }
+    }
+
     /// True for the row that is sung, which is the one at the place `sung`, and for another that is begun with it.
     public func isSung(_ row: Row, with sung: Int?) -> Bool { isTimed && self.row(sung).map { $0.at == row.at } ?? false }
 
@@ -120,4 +127,24 @@ public struct LyricsSheet: Equatable, Sendable {
 
     /// How long before its time a row comes to its place, in seconds: about half of what it takes to get there.
     public static let ahead = 0.2
+}
+
+/// The moments at which a page with words that go by looks where the music is, in seconds from the first look on: ten times a second, and
+/// besides at the moment of each row. By the ten times alone a row came up to a tenth of a second late, and by as much all through a song.
+public struct LyricsLooks: Sequence, IteratorProtocol {
+    /// How long after the first look each row comes that is still to come, the next one first.
+    private var rows: ArraySlice<Double>
+    private var beats = 0
+
+    public init(rows: [Double]) { self.rows = rows[...] }
+
+    public mutating func next() -> Double? {
+        let beat = Double(beats) / 10
+        if let row = rows.first, row < beat {
+            rows.removeFirst()
+            return row
+        }
+        beats += 1
+        return beat
+    }
 }

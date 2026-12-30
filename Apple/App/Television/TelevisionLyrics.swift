@@ -28,8 +28,12 @@ struct TelevisionLyrics: View {
     /// The services on the web that the listener has said yes to on this Apple TV.
     private var asks: [String] { options.lyricsFromLRCLIB ? [LyricsWatch.lrclib] : [] }
     private var track: RemoteState.Track? { controller.state?.track }
+    /// Where the words are, which is a little further on than the music: a television shows a picture some time after it is given it, and
+    /// the music does not go through the television here. Sets take from 0.02 s for games to about 0.1 s for films, by what others have
+    /// measured of them, and an app is not told which. Words that come a little early are read all the same.
+    private var place: Double? { controller.positionForWords.map { $0 + 0.1 } }
     /// The row that is sung now.
-    private var sung: Int? { controller.positionForWords.flatMap { sheet?.row(at: $0) } }
+    private var sung: Int? { place.flatMap { sheet?.row(at: $0) } }
 
     var body: some View {
         HStack(alignment: .center, spacing: 90) {
@@ -39,8 +43,8 @@ struct TelevisionLyrics: View {
             // with every track.
             ZStack {
                 if let sheet {
-                    // It is looked at ten times a second, and the rows are drawn anew when it is another one.
-                    TimelineView(.animation(minimumInterval: 0.1, paused: !controller.isPlaying)) { _ in
+                    // The rows are drawn anew when it is another one.
+                    TimelineView(WordsSchedule(sheet, at: controller.isPlaying ? place : nil)) { _ in
                         LyricLines(sheet: sheet, sung: sung, chosen: going.chosen, isLit: going.isLit)
                     }
                     .id(track?.artwork)
@@ -233,7 +237,7 @@ private struct LyricLines: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 24).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: Measure.corner, style: .continuous).fill(isChosen ? Look.text : .clear))
-        .animation(.easeOut(duration: 0.3), value: bright)
+        .animation(.easeOut(duration: brightensIn), value: bright)
         // A press is seen at once. That the listener is back with the music, or has come to the words, may take its time.
         .animation(chosen == nil ? .easeOut(duration: 0.3) : nil, value: isLit)
     }

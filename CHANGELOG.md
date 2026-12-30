@@ -6,6 +6,10 @@ Each line says what a listener notices, and the number after it is the pull requ
 
 ## The helper
 
+### In `main`, for the next one
+
+- **A remote has the music where it is.** Every remote was behind it by a tenth of a second and more, and as far behind all through a song. A position bar does not show that, and lyrics that go by with the music lit up late ([#240]).
+
 ### 0.4.0, Dec 29, 2026
 
 Mends alone, for the first beta.
@@ -240,6 +244,10 @@ The first release. The app pairs by the QR code or the six digits that the helpe
 
 It goes to my own devices by TestFlight, and nobody else can get a build yet. Whoever wants it now builds it from this source, as [its page](Apple/README.md#how-it-gets-onto-a-device) says. The builds up to 1313 were 0.1.0, each with a number of its own. From the first beta's set on a build has the set's version.
 
+### In `main`, for 0.4.1
+
+- **The lyrics light up in time on an iPad and on an Apple TV.** A line was white up to 0.18 seconds after its time, even where the app knew exactly where the music was ([#241]).
+
 ### 0.4.0, build 1349, Dec 29, 2026
 
 - With very large letters the line at the head of Now Playing on an iPhone no longer cuts its longest sentences ([#231]).
@@ -385,4 +393,6 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#223]: https://github.com/troylefevre65/RateCue-Remote/pull/223
 [#224]: https://github.com/troylefevre65/RateCue-Remote/pull/224
 [#231]: https://github.com/troylefevre65/RateCue-Remote/pull/231
+[#240]: https://github.com/troylefevre65/RateCue-Remote/pull/240
+[#241]: https://github.com/troylefevre65/RateCue-Remote/pull/241
 [#242]: https://github.com/troylefevre65/RateCue-Remote/pull/242

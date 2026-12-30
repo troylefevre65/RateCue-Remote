@@ -6,11 +6,16 @@
 /// stood still for one, the remote is that second out from then on, until the next state. On a bar for the whole track nobody sees
 /// that. Words that go by with the music show it at every line.
 ///
-/// One look at Music does not say so: where Music takes its time to answer, the place is older than the look is. So a place that is
-/// off by little is told once two looks, one after the other, have it off by about as much. One that is off by more is told at once.
+/// One look at Music does not say so: right after a skip Music says 0 for up to a fifth of a second, with the track that far in already,
+/// and an answer that was long on its way can be of a moment before. So a place that is off by little is told once two looks, one after
+/// the other, have it off by about as much. One that is off by more is told at once.
+///
+/// Music itself is no reason for a wider margin: its answers in a track's first two seconds were within 0.009 s of those after them, at
+/// seven beginnings on the Hi-Fi Mac on Dec 29, 2026. Up to helper 0.4.0 it was 0.3 s, and what the first look at a track had wrong by
+/// less stayed for all of it.
 public struct PlaceTold: Sendable {
     /// From how many seconds on a place is another one, when two looks agree on it.
-    public static let near = 0.3
+    public static let near = 0.1
     /// And from how many on when one look has it so.
     public static let far = 1.5
 

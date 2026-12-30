@@ -175,6 +175,9 @@ public final class Controller: ObservableObject, SessionListener {
     private lazy var devices = DeviceWatch(clock: clock) { [weak self] in self?.tell() }
     /// The words of the track that plays, for the page that shows them.
     lazy var words = LyricsWatch(clock: clock, send: { [weak self] in self?.askForLyrics($0) }) { [weak self] in self?.tell() }
+    private var clockToSet: (any Pending)?
+    /// How long after the page with the words has come, or the connection behind it, the app has nothing left to draw, in milliseconds.
+    static let restsAfter = 1_000
     /// The screens that have Now Playing in sight.
     private var inSight: Set<AnyHashable> = []
     /// The screens that have the words on the format open.
@@ -605,7 +608,18 @@ public final class Controller: ObservableObject, SessionListener {
     /// Their page has come on show, or has gone. They are asked for while it is there, and at no other time.
     public func lyrics(shown: Bool) {
         words.isOpen = shown
+        setTheClock()
         tell()
+    }
+
+    /// The words go by the helper's clock, which is known as well as a state is quick on its way. The first one comes as the app draws its
+    /// first page, and in a simulator it was taken up to 0.07 s late. Every line was as late as that until the next state came, which is
+    /// with the next track as a rule. So the helper is asked for one more once the page has come to rest. It asks Music nothing for that.
+    private func setTheClock() {
+        clockToSet?.cancel()
+        clockToSet = words.isOpen ? clock.after(Self.restsAfter) { [weak self] in
+            self?.session.request(.state) { [weak self] _ in self?.tell() }
+        } : nil
     }
 
     /// The services on the web that the listener has said the helper may ask for them, on this device. None until the listener says so.
@@ -777,6 +791,7 @@ public final class Controller: ObservableObject, SessionListener {
             queue.connected()
             passcodes.connected()
             words.connected()
+            setTheClock()
             resume()
             // An asking to add went out on the connection before this one and had no answer. The playlists say what came of it.
             if addLost {
