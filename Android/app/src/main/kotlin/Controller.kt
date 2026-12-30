@@ -213,7 +213,7 @@ class Controller(private val context: Context) : Session.Listener {
     val pairingUnreadable: Boolean get() = vault.unreadable
 
     private var whereabouts: Whereabouts? = pairing?.let { Whereabouts(it.certificate, it.host, it.port) }
-    private val line = HelperLine(::endpoint, timer::post, ::unreachable)
+    private val line = HelperLine(::endpoint, timer::post, timer::tick, ::unreachable)
     /** The covers of a list's lines, which the helper names and gives by name. The screens that show lists put them in. */
     val covers = Covers(context, timer, { link is Link.Connected }, ::askForCover).also { it.of(pairing?.certificate?.hex) }
 
@@ -1976,7 +1976,7 @@ class Controller(private val context: Context) : Session.Listener {
     }
 
     /** A connection of its own for a pairing, which never shares the session's. */
-    fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post, ::unreachable)
+    fun pairingLine(to: Endpoint): HelperLine = HelperLine({ to }, timer::post, timer::tick, ::unreachable)
 
     private fun ask(request: Request, answered: (taken: Boolean) -> Unit = {}) {
         commandAt = timer.tick()
