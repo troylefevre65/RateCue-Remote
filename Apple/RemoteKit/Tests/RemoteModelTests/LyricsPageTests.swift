@@ -33,6 +33,47 @@ import Testing
         #expect(controller.lyrics == .nothing)
     }
 
+    /// The first state of a connection comes while the app draws its first page. In a simulator it was taken 0.07 s late, and every line was
+    /// lit as late as that until the next track.
+    @Test func thePageAsksForOneMoreStateOnceItHasComeToRest() {
+        remote.connect(Playing())
+        remote.pass(5_000)
+        #expect(remote.asked("state").isEmpty, "On no other page does so little matter.")
+        controller.lyrics(shown: true)
+        remote.pass(999)
+        #expect(remote.asked("state").isEmpty)
+        remote.pass(1)
+        #expect(remote.asked("state").count == 1)
+        let before = remote.told
+        remote.answer("state", ["state": .object(Playing().fields)])
+        #expect(remote.told > before, "The page looks anew when the next line is due.")
+        remote.pass(60_000)
+        #expect(remote.asked("state").isEmpty, "Once is enough.")
+        // Behind a new connection the first state comes as the one before did.
+        remote.reconnect()
+        remote.pass(1_000)
+        #expect(remote.asked("state").count == 1)
+        controller.lyrics(shown: false)
+        controller.lyrics(shown: true)
+        controller.lyrics(shown: false)
+        remote.passOver()
+        remote.pass(5_000)
+        #expect(remote.asked("state").isEmpty, "It had gone before it came to rest.")
+    }
+
+    @Test func aStateThatWasQuickerPutsTheWordsInTime() {
+        let playing = Playing(position: 20, duration: 200, readAt: "2026-12-29T12:00:00.000Z").fields
+        // The helper says this at noon, and the app comes to it 0.08 s later.
+        remote.connect()
+        remote.line.hear(playing.merging(["type": "state", "at": "2026-12-29T12:00:00.000Z"]) { $1 })
+        controller.lyrics(shown: true)
+        #expect(controller.positionForWords == 20)
+        remote.pass(1_000)
+        #expect(controller.positionForWords == 21, "And it is 0.08 s further on.")
+        remote.answer("state", ["state": .object(playing.merging(["at": "2026-12-29T12:00:01.080Z"]) { $1 })])
+        #expect(controller.positionForWords == 21.08)
+    }
+
     @Test func theListenerIsAskedBeforeTheMacTellsAServiceWhatPlays() {
         remote.connect(Playing())
         controller.lyrics(shown: true)

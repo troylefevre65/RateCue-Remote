@@ -203,10 +203,13 @@ public final class Session {
     }
 
     private func read(_ message: String) {
+        // When it came is noted before anything is done with it: a state is told by that where the helper's clock stands. Behind the
+        // answer to hello the app draws its page first, and every line of the lyrics was late by as long as that takes.
+        let came = clockwork.tick()
         switch Incoming(reading: message) {
         case let .reply(reply):
-            if reply.id == helloID, !link.isConnected { greeted(reply) } else { answered(reply) }
-        case let .state(state): if link.isConnected { keep(state) }
+            if reply.id == helloID, !link.isConnected { greeted(reply, came) } else { answered(reply, came) }
+        case let .state(state): if link.isConnected { keep(state, came) }
         case let .play(event): if link.isConnected { listener?.played(event) }
         case .bye("removed"): finish(.removed)
         case .bye("stopping"): lost("The helper has stopped.")
@@ -215,13 +218,13 @@ public final class Session {
         }
     }
 
-    private func greeted(_ reply: Reply) {
+    private func greeted(_ reply: Reply, _ came: Int) {
         helloTimeout?.cancel()
         helloTimeout = nil
         guard let error = reply.error else {
             failures = 0
             show(.connected(helperVersion: reply.helper ?? "", helperCommit: reply.commit))
-            if link.isConnected, let state = reply.state { keep(state) }
+            if link.isConnected, let state = reply.state { keep(state, came) }
             return
         }
         switch error.code {
@@ -231,19 +234,19 @@ public final class Session {
         }
     }
 
-    private func answered(_ reply: Reply) {
+    private func answered(_ reply: Reply, _ came: Int) {
         guard let id = reply.id, let asked = take(id) else { return }
         asked.timeout.cancel()
         if let error = reply.error {
             asked.done(.refused(error))
         } else {
-            if let state = reply.state { keep(state) }
+            if let state = reply.state { keep(state, came) }
             asked.done(.done(reply))
         }
     }
 
-    private func keep(_ next: RemoteState) {
-        if let at = next.atMillis { clock.saw(helperMillis: at, tick: clockwork.tick()) }
+    private func keep(_ next: RemoteState, _ came: Int) {
+        if let at = next.atMillis { clock.saw(helperMillis: at, tick: came) }
         guard next != state else { return }
         state = next
         listener?.stateChanged(next)
