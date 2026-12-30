@@ -34,7 +34,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **In Up Next:** Play later, and a track taken out of the list or moved in it.
 - **In the library:** an album played in its order, and covers in its lists and in playlists.
 - **On Now Playing:** a way straight to the album of the track that plays, lyrics on a phone, lyrics word by word, and AirPlay outputs.
-- **On an iPhone Duo that is opened out:** the lyrics, which a foldable with Android has then, by its source. The app for iPhone, iPad and Apple TV shows their page only where the device says that it is an iPad, and the Duo is taken to say that it is an iPhone. Known by reading the source alone, and not seen on a device.
+- **On an iPhone Duo that is opened out:** the lyrics, which a foldable with Android has then, by its source. The app for iPhone, iPad and Apple TV shows their page only where the device says that it is an iPad, and the Duo says that it is an iPhone. Seen so in a simulator on Dec 30, 2026, with the app's 0.4.1: opened out it has the library and Now Playing side by side, and no way to the lyrics. Not seen on a device.
 - **In a search:** the format of a track before it plays.
 - **In half of a phone that is held sideways,** with another app beside this one: the album picture, with the star and Add to a playlist behind it, and more than one line of a search at a time.
 - **In the app for Android:** a second try where the phone's key store does not open the pairing as the app starts. The app says then that the pairing can no longer be read, and is right again once it is closed and opened. It is known from [a trial on emulated phones](Android/TRIALS.md#dec-29-2026) alone.
