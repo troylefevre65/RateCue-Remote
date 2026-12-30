@@ -39,7 +39,7 @@ So the lock is a commit. Whoever merges the last line says so on [pull request 3
 - **On the Mac:** a helper that installs itself when it is opened, a released helper for Intel, and Play Next where Music is not in English.
 - **In a pairing:** apps and `remotectl` that take twelve digits and no longer six. The set's helper shows twelve, and the pages say to type them all.
 - **In a store:** versions for Google Play and the App Store.
-- **In RateCue:** the mends for seven cases that are known from trials with a made-up DAC alone. In them the DAC is left at another track's format, or a format that is right is not shown as confirmed. [Its guide](https://github.com/troylefevre65/RateCue/blob/main/DEVELOPER-ENGINEER.md#a-made-up-device) has them under "Known failures".
+- **In RateCue:** the mends for seven cases that are known from trials with a made-up DAC alone. In them the DAC is left at another track's format, is set once more than it had to be, or a format that is right is not shown as confirmed. [Its guide](https://github.com/troylefevre65/RateCue/blob/main/DEVELOPER-ENGINEER.md#a-made-up-device) has them under "Known failures".
 
 The beta's notes say what of this a listener would run into: the store of the United States, Apple silicon, Music in English for Play Next, and RateCue's seven cases.
 
@@ -69,7 +69,7 @@ The beta's notes say what of this a listener would run into: the store of the Un
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
-**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait.
+**A blocker is a fault that does one of these.** One that is mended begins the week anew. It holds up the beta and not the lock. Every other fault is named in the beta's notes and can wait. A case that is known from a test environment alone, and may never come about outside one, is not meant either. The owner decided on Dec 29, 2026 that such a case is mended where a reasonable effort does it and recorded as a test failure where not, and that the project does not wait for it. RateCue's seven known failures are such cases.
 
 - It stops the music, keeps it from starting, or makes it louder without asking.
 - It does something late, twice, or to another track than the one that was tapped, or it changes the library without being asked. An album whose link fails twice, where the remote says at once that another album plays and names it, is not meant: the owner accepted that on Dec 29, 2026, as [the specification](SPECIFICATION.md#4-playing-a-search-result) has it. Every other choice that fails stays a blocker.
