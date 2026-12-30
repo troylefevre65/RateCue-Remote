@@ -154,4 +154,8 @@ public struct PairingLink: Equatable, Sendable {
         self.certificate = certificate
         self.secret = secret
     }
+
+    /// Whether a pairing by this link takes the place of the one with the helper of the certificate `paired`. The same helper, paired anew,
+    /// takes nobody's place.
+    public func replaces(_ paired: Fingerprint?) -> Bool { paired != nil && paired != certificate }
 }
