@@ -2164,8 +2164,11 @@ public final class HelperRuntime: RemoteBackend {
         let music: Result<NowPlaying, MusicError>
         var isBetweenTracks = false
         var isAStation = false
+        // The position is the last thing that Music is asked, so this is when it was read. What comes after takes time of its own.
+        var readAt: Date?
         do {
             let now = try self.music.nowPlaying()
+            readAt = parts.clock()
             noteWhatPlays(now)
             let seen = Clocks.continuous()
             isBetweenTracks = between.take(now, at: seen)
@@ -2205,7 +2208,7 @@ public final class HelperRuntime: RemoteBackend {
             stuckSince = nil
         }
         let state = StateBuilder.make(
-            music: music, rateCue: parts.rateCue(), now: parts.clock(), stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
+            music: music, rateCue: parts.rateCue(), now: parts.clock(), readAt: readAt, stuckIsConfirmed: confirmed, showsAnAlert: parts.music.showsAnAlert,
             opensMusic: parts.openMusic != nil, standstill: standstill.told(at: Clocks.continuous()), station: isAStation
         )
         return (state, isBetweenTracks)

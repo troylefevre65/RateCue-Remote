@@ -27,8 +27,26 @@ import Testing
         return nil
     }
 
-    @Test(arguments: [1.2, -0.8])
-    func aMoveOfAboutASecondReachesTheRemotes(_ seconds: Double) throws {
+    /// RateCue's status is read once Music has answered, and the state is made after that. Up to helper 0.4.0 the position was stamped
+    /// then, and every remote was behind the music by as much: words that go by with it lit up late.
+    @Test func thePositionIsStampedAsMusicGaveIt() throws {
+        let rig = try Rig(rateCue: {
+            Thread.sleep(forTimeInterval: 0.4)
+            return nil
+        })
+        defer { rig.stop() }
+        let album = try #require(rig.music.albums.values.first)
+        rig.musicQueue.sync { rig.music.begin(album, at: 100, length: 300) }
+        let began = ProcessInfo.processInfo.systemUptime
+        let client = try rig.client()
+        defer { client.close() }
+        let answer = try client.request(["type": "state"])
+        let had = try place(try #require(answer["state"] as? [String: Any]))
+        #expect(abs(had - (100 + ProcessInfo.processInfo.systemUptime - began)) < 0.15)
+    }
+
+    @Test(arguments: [1.2, -0.8, 0.25])
+    func aMoveOfASecondAndLessReachesTheRemotes(_ seconds: Double) throws {
         let rig = try Rig()
         defer { rig.stop() }
         let album = try #require(rig.music.albums.values.first)
@@ -41,7 +59,7 @@ import Testing
         let there = try place(before) + seconds
         rig.musicQueue.sync { rig.music.begin(album, at: there, length: 300) }
         let state = try #require(next(client, within: 6))
-        #expect(abs(try place(state) - (try place(before) + seconds)) < 0.25)
+        #expect(abs(try place(state) - (try place(before) + seconds)) < 0.15)
         #expect(next(client, within: 2.5) == nil, "It is told once.")
     }
 }
