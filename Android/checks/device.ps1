@@ -416,6 +416,104 @@ function Read-Settings([int]$screens = 2, [string]$for = "") {
     $said
 }
 
+# ---- the stand-in ---------------------------------------------------------------------------
+
+# Has the stand-in do something: a line for each command, in the file that it follows.
+function Tell([string[]]$lines) { [System.IO.File]::AppendAllText($Commands, (($lines -join "`n") + "`n")) }
+
+# ---- the library and its lists --------------------------------------------------------------
+
+# A check that goes through the library has $state, whose sought is the word that it left in the
+# search field, and nothing while the field is empty. shots counts its pictures.
+
+# The lines of the list on the screen, by the views they are made of. They have no names.
+function Get-Lines($views) {
+    $list = Find-View $views "list"
+    if (-not $list) { return }
+    $line = $null
+    $within = $false
+    foreach ($view in $views) {
+        if ([object]::ReferenceEquals($view, $list)) { $within = $true; continue }
+        if (-not $within) { continue }
+        if ($view.Depth -le $list.Depth) { break }
+        if ([object]::ReferenceEquals($view.In, $list)) {
+            if ($line -and $line.Named) { $line }
+            $line = [pscustomobject]@{ Title = $null; Named = $false; Opens = $false; More = $false; Whole = $view.Shown -and $view.T -ge $list.T -and $view.B -le $list.B; Box = $view }
+        } elseif ($line -and $view.Shown) {
+            switch ($view.Id) { "row_title" { $line.Named = $true } "row_opens" { $line.Opens = $true } "row_more" { $line.More = $true } }
+        }
+    }
+    if ($line -and $line.Named) { $line }
+}
+
+# Waits for lines in the list on the screen, with no word over them such as that a search is on its way. It reads no words, and so is quick.
+function Wait-Lines([double]$seconds = 25) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        $views = @(Get-Views)
+        if (@(Get-Lines $views).Count -gt 0 -and -not (Find-View $views "status")) { return }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
+# How many there are of something, in words.
+function Get-Count([int]$count, [string]$of) { "$count $of$(if ($count -ne 1) { 's' })" }
+
+function Save-Shot([string]$name) {
+    if (-not $Shots) { return }
+    $state.shots++
+    Sh "screencap -p /sdcard/rcr-check.png" | Out-Null
+    & $adb @sel pull /sdcard/rcr-check.png (Join-Path $Out ("{0:00}-{1}.png" -f $state.shots, $name)) 2>&1 | Out-Null
+    Sh "rm -f /sdcard/rcr-check.png" | Out-Null
+}
+
+# A finger drawn up the list on the screen. It moves the list by about half of what is in sight of it, and taps nothing.
+function Move-List {
+    $list = Get-TopBox "list"
+    Assert-Safe "any"
+    $high = $list.B - $list.T
+    Sh "input swipe $($list.X) $([int]($list.T + $high * 0.8)) $($list.X) $([int]($list.T + $high * 0.3)) 600" | Out-Null
+    Set-Mine
+    Start-Sleep -Milliseconds 900
+}
+
+# Whether the app asks something in a window over its screen. Each such question can be left with nothing chosen.
+function Test-Asked { $xml = Get-Xml; [bool]($xml -and $xml.SelectSingleNode("//node[@package='$app' and @resource-id='android:id/button2']")) }
+
+function Open-Library {
+    if (Find-View (Get-Views) "places") { return }
+    Send-Tap (Get-TopBox "library") "any" 1
+    for ($i = 0; $i -lt 6; $i++) { if (Find-View (Get-Views) "places") { return }; Start-Sleep -Milliseconds 400 }
+    throw "STOP: the library did not open."
+}
+
+function Open-Place([string]$id) { Open-Library; Send-Tap (Get-TopBox $id) "any" 0.6 }
+
+function Search-For([string]$word) {
+    if ($state.sought) { Clear-Search }
+    Send-Tap (Get-TopBox "search") "any" 0.6
+    Assert-Safe "any"
+    $state.sought = $word
+    Sh "input text $word" | Out-Null
+    # Enter sends the search at once, and the app puts its keyboard away.
+    Sh "input keyevent KEYCODE_ENTER" | Out-Null
+    Set-Mine
+    Start-Sleep -Milliseconds 500
+    Hide-Keyboard
+}
+
+function Clear-Search {
+    $clear = Find-View (Get-Views) "search_clear"
+    if ($clear) { Send-Tap $clear "any" 0.6; Hide-Keyboard }
+    $state.sought = ""
+}
+
+# The number of the app's process, or nothing while it has none. An older Android lists all of them for "ps", and a newer one for "ps -A".
+# Android's "pidof" is not asked: that of Android 6 lists every process there is, whatever name it is given.
+function Get-AppProcess {
+    foreach ($line in @(Sh "(ps; ps -A) 2>/dev/null | grep $app")) { if ($line -match "^\S+\s+(\d+)\s.*\s$([regex]::Escape($app))\s*$") { return $Matches[1] } }
+}
+
 # ---- the results ---------------------------------------------------------------------------
 
 $script:results = New-Object System.Collections.Generic.List[object]

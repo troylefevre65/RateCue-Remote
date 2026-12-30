@@ -3831,6 +3831,68 @@ class LinkTests {
         assertEquals("Take Five", remote.state?.track?.title)
     }
 
+    /**
+     * As an update puts a new helper on the Mac while a remote waits for an answer. The question is
+     * over with the old one and is said to be so once, and the new one is found with nobody's help.
+     * The music went on meanwhile, and the remote has it where it is.
+     */
+    @Test
+    fun aHelperThatIsReplacedInTheMiddleOfAQuestionIsFoundAgainAndTheMusicIsWhereItIs() {
+        val helper = helper()
+        val remote = connected(helper)
+        assertIs<Outcome.Done>(remote.ask(Request.Seek(100.0)))
+        assertIs<Outcome.Done>(remote.ask(Request.Transport(TransportAction.Play)))
+        remote.await("Music should be playing") { remote.state?.music?.player == Player.Playing }
+        val from = assertNotNull(remote.position())
+        val began = System.nanoTime()
+
+        // The service has the words after five seconds, and the old helper is not there any more by then.
+        helper.wordsTake = 5_000
+        val track = assertNotNull(remote.state?.track?.artwork)
+        val ended = java.util.concurrent.CopyOnWriteArrayList<Outcome>()
+        remote.timer.run { remote.request(Request.Lyrics(track, listOf(LyricsWatch.LRCLIB))) { ended.add(it) } }
+        remote.await("the service should have been asked") { helper.lookups == 1 }
+        helper.replace(away = 700)
+        remote.await("the new helper should have been found") { remote.links.count { it is Link.Connected } == 2 && remote.state != null }
+        assertEquals(Link.Looking(1, "The helper has stopped."), remote.links.dropWhile { it !is Link.Connected }.first { it is Link.Looking })
+
+        val position = assertNotNull(remote.position())
+        val gone = (System.nanoTime() - began) / 1e9
+        assertTrue(position - from - gone in -0.25..0.25, "The music went on for $gone s, from $from, and the remote has it at $position.")
+        assertEquals(track, remote.state?.track?.artwork)
+
+        // The new one was asked nothing yet, and looks the words up itself.
+        assertEquals(1, helper.lookups)
+        helper.wordsTake = 50
+        assertIs<Outcome.Done>(remote.ask(Request.Lyrics(track, listOf(LyricsWatch.LRCLIB))))
+        assertEquals(2, helper.lookups)
+        assertEquals<List<Outcome>>(listOf(Outcome.Lost(connected = false, sent = true)), ended)
+    }
+
+    /**
+     * A helper that falls over says no goodbye, and neither does one that macOS ends because what it
+     * is in the middle of takes too long. Another is started then. The remote finds it as it finds
+     * any, and the choice that the old one had begun with is not begun again by anybody.
+     */
+    @Test
+    fun aHelperThatFallsInTheMiddleOfAChoiceIsFoundAgainAndTheChoiceIsNotMadeAgain() {
+        val helper = helper()
+        val remote = connected(helper)
+        val album = remote.search("blue train", kind = SearchKind.Albums).single()
+        helper.pace = 600
+        remote.choose(album.item)
+        remote.await("the helper should have begun with it") { remote.plays.isNotEmpty() }
+        helper.replace(away = 700, falls = true)
+        remote.await("the new helper should have been found") { remote.links.count { it is Link.Connected } == 2 && remote.state != null }
+        assertEquals(Link.Looking(1, HelperLine.CANNOT_BE_REACHED), remote.links.dropWhile { it !is Link.Connected }.first { it is Link.Looking })
+
+        // Time enough for every step that the old one had left to do.
+        Thread.sleep(2_500)
+        assertEquals("Take Five", remote.state?.track?.title)
+        assertFalse(remote.plays.any { it.ends }, "Nobody says how it ended: ${remote.plays}")
+        assertEquals(1, said.count { Regex("Play \\d+: opening\\.") in it }, "It is not begun again: $said")
+    }
+
     @Test
     fun aHelperWhoseAddressChangedIsFoundAtTheNewOne() {
         val identity = StandInHelper.newIdentity()

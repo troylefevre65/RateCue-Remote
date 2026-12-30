@@ -559,15 +559,17 @@ class StandInHelper(
         tellsOfStations = built >= Built.TellsOfStations
         knowsLyrics = built >= Built.Lyrics
         // It has none of the answers that the one before it kept.
-        ask {
-            kept.clear()
-            namedByWords.clear()
-            foundByWords.clear()
-            namedByNumber.clear()
-            foundByNumber.clear()
-            sung.clear()
-            wordsLeftAloneUntil = 0L
-        }
+        ask { forgetWhatWasLookedUp() }
+    }
+
+    private fun forgetWhatWasLookedUp() {
+        kept.clear()
+        namedByWords.clear()
+        foundByWords.clear()
+        namedByNumber.clear()
+        foundByNumber.clear()
+        sung.clear()
+        wordsLeftAloneUntil = 0L
     }
 
     /** Where a helper that has Up Next takes it from. */
@@ -767,7 +769,15 @@ class StandInHelper(
     private val thread = Executors.newSingleThreadScheduledExecutor { work ->
         Thread(work, "ratecue-remote-standin").apply { isDaemon = true }
     }
-    private val server = MockWebServer()
+
+    /** What listens at the port. A helper that is put there anew has another. */
+    @Volatile
+    private var server = MockWebServer()
+    private var everyInterface = false
+
+    /** When a helper that was put there anew began to listen, in the time of [tick]. */
+    @Volatile
+    private var anewSince: Long? = null
     private val clients = LinkedHashMap<WebSocket, Client>()
     private val handsets = ArrayList(handsets)
     private var window: Window? = null
@@ -815,6 +825,13 @@ class StandInHelper(
      * `everyInterface`, only this computer can connect.
      */
     fun start(port: Int = 0, everyInterface: Boolean = false): Int {
+        this.everyInterface = everyInterface
+        listen(port)
+        thread.scheduleWithFixedDelay({ guarded { if (old == 0 && clients.values.any { it.handset != null }) announce() } }, 500, 500, TimeUnit.MILLISECONDS)
+        return server.port
+    }
+
+    private fun listen(port: Int) {
         server.useHttps(HandshakeCertificates.Builder().heldCertificate(identity).build().sslSocketFactory())
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -831,27 +848,75 @@ class StandInHelper(
             }
         }
         server.start(InetAddress.getByName(if (everyInterface) "0.0.0.0" else "127.0.0.1"), port)
-        thread.scheduleWithFixedDelay({ guarded { if (old == 0 && clients.values.any { it.handset != null }) announce() } }, 500, 500, TimeUnit.MILLISECONDS)
-        return server.port
     }
 
     /** Tells every handset the helper is going, and stops listening. */
     fun stop() {
         try {
-            ask {
-                val bye = buildJsonObject {
-                    put("type", "bye")
-                    put("reason", "stopping")
-                }.toString()
-                for (client in clients.values) if (client.handset != null) client.socket.send(bye)
-                for (client in clients.values) client.socket.close(1001, null)
-            }
-            Thread.sleep(150)
+            sayGoodbye()
         } catch (_: Exception) {
             // The thread has gone already: there is nobody left to tell.
         }
         thread.shutdownNow()
         server.close()
+    }
+
+    private fun sayGoodbye() {
+        ask {
+            val bye = buildJsonObject {
+                put("type", "bye")
+                put("reason", "stopping")
+            }.toString()
+            for (client in clients.values) if (client.handset != null) client.socket.send(bye)
+            for (client in clients.values) client.socket.close(1001, null)
+        }
+        Thread.sleep(150)
+    }
+
+    /**
+     * Has the helper put on the Mac anew, as an update does it: it says goodbye, for so many
+     * milliseconds nobody listens, and then one is there at the same port, with the same
+     * certificate and the same remotes. On the Hi-Fi Mac that took one or two seconds. Music and
+     * RateCue go on meanwhile. What the one before had looked up, and what it was in the middle of,
+     * is gone with it. This comes back once the new one listens.
+     *
+     * One that `falls` says no goodbye, and its connections are gone with it. That is how a helper
+     * goes that falls over, and one that macOS ends in the middle of a choice: told to stop, a real
+     * one finishes the choice first, and macOS waits five seconds for it.
+     */
+    fun replace(away: Long = AWAY, falls: Boolean = false) {
+        val port = port
+        if (!falls) sayGoodbye()
+        server.close()
+        ask {
+            for (client in clients.values.toList()) left(client.socket)
+            knowNothing()
+            log("The helper has ${if (falls) "fallen" else "stopped"}. A new one is there in $away ms.")
+        }
+        Thread.sleep(away)
+        server = MockWebServer()
+        anewSince = tick()
+        listen(port)
+        ask { log("The new helper listens.") }
+    }
+
+    /** Forgets what a helper has in its mind alone: what it looked up, what it was asked, and what it was in the middle of. */
+    private fun knowNothing() {
+        forgetWhatWasLookedUp()
+        waitForWords.clear()
+        searched.clear()
+        limitedUntil = 0L
+        readLibrary = null
+        readPlaylists.clear()
+        lookedAt = null
+        window = null
+        forMusic = null
+        stationOn = null
+        sequence = null
+        isOpening = false
+        standsStill = false
+        wentOn = false
+        lastSaid = null
     }
 
     /**
@@ -1117,7 +1182,8 @@ class StandInHelper(
             return
         }
         client.handset = handset
-        log("The remote \"${handset.name}\" said hello (${fields.text("app").orEmpty().take(40)}). ${clients.values.count { it.handset != null }} connected.")
+        val back = anewSince?.let { tick() - it }?.takeIf { it < 60_000 }?.let { " It is back $it ms after the new helper." }.orEmpty()
+        log("The remote \"${handset.name}\" said hello (${fields.text("app").orEmpty().take(40)}). ${clients.values.count { it.handset != null }} connected.$back")
         val state = state()
         lastSaid = state
         reply(client, id) {
@@ -2849,6 +2915,9 @@ class StandInHelper(
     companion object {
         /** The one service that a remote may say yes to. The stand-in asks nobody: the words are made up, in [MadeUpWords]. */
         const val LRCLIB = "lrclib"
+
+        /** How long nobody listens while the helper is put on the Mac anew, in milliseconds. */
+        const val AWAY = 1_300L
 
         /** What stands beside the words: that they are made up. */
         const val CREDIT = "Made-up lyrics, from the stand-in"

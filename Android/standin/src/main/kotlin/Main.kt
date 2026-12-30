@@ -190,6 +190,11 @@ Commands, one a line:
   clock own         it is this computer's clock again, as it begins
   cut               close every connection and say nothing of why, as when the home network goes
                     for a moment. What a remote had asked for before that is still done
+  anew [N]          put the helper on the Mac anew, as an update does it: it says goodbye, for N seconds
+                    nobody listens, 1.3 unless told, and then one is there that knows the same
+                    remotes and has nothing looked up. Music goes on meanwhile
+  falls [N]         the same without the goodbye, as with a helper that falls over, or that macOS
+                    ends in the middle of a choice: its connections are gone, and another is there
   state             say what the made-up Mac is doing, and to the thousandth where its track is and
                     when by this computer's clock, to hold against what a remote shows
   quit              tell the remotes the helper is stopping, and stop
@@ -361,6 +366,11 @@ private class Console(
                     }
                 }
                 "cut" -> helper.cut()
+                "anew", "falls" -> helper.replace(
+                    if (argument == null) StandInHelper.AWAY
+                    else argument.toDoubleOrNull()?.takeIf { it in 0.0..60.0 }?.let { (it * 1_000).toLong() } ?: return say("${words[0].lowercase()} needs a number of seconds, 60 at most."),
+                    falls = words[0].lowercase() == "falls",
+                )
                 "play", "pause", "playpause", "next", "back", "previous" -> transport(words[0].lowercase(), null)
                 "seek" -> transport("seek", argument?.toDoubleOrNull() ?: return say("seek needs a number of seconds."))
                 "volume" -> {
