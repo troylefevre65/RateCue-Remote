@@ -562,7 +562,7 @@ pwsh checks/random-check.ps1 -Commands FILE -Said SAID -Seed 301 -Runs 1        
 
 | Check | What passes it |
 | --- | --- |
-| `alone` | A packet got out of the emulator while its network was on, and none since it is off. |
+| `alone` | A packet got out of the emulator while its network was on, and none since it is off. Where a firewall helps with that, its rules were read again, and leave the way to the stand-in open. |
 | `touched` | Every run went to its end. The result has the number of touches and the screens that were opened. Android counts a tap as two events, a finger down and a finger up, and `-Events` is in its count: 4000 a run, with some 1080 touches among them, besides keys and turns of the screen. |
 | `crashes` | Android has noted neither a fault nor a hang of the app. For a run with one of them, what Android wrote, which window had the keys and a picture of the screen are kept beside the results. |
 
