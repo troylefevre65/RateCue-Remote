@@ -97,6 +97,8 @@ Each session fills in its own line when the piece is made: the version and the b
 
 **The first set was complete at 7:30 PM on Dec 29, 2026:** helper 0.4.0, App 0.4.3, the Apple app's 0.4.0 and RateCue 0.11.6. That evening the owner saw lines of the lyrics light up late, on the iPad and the Apple TV more than on the Android tablet. A line that is bright as it is heard belongs to what has to be seen once, so the helper and both apps were mended before the week of listening: pull requests [240](https://github.com/troylefevre65/RateCue-Remote/pull/240), [241](https://github.com/troylefevre65/RateCue-Remote/pull/241) and [242](https://github.com/troylefevre65/RateCue-Remote/pull/242). Helper 0.4.1, App 0.4.4 and the Apple app's 0.4.1 were made from one commit, `53d4571`, shortly before midnight. RateCue stayed as it was.
 
+**This set is in place on every device since 9:06 AM on Dec 30, 2026.** By the helper's log each of the six paired remotes, two with Android and four of Apple's, has been connected with helper 0.4.1 by then, with the app of the table. The week of listening counts from there.
+
 ## Who has agreed
 
 | Session | Answer |
