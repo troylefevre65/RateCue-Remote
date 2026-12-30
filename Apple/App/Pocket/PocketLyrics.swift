@@ -239,8 +239,8 @@ struct PocketLyrics: View {
         VStack(spacing: 4) {
             Group {
                 if let sheet {
-                    // It is looked at ten times a second, and the rows are drawn anew when another one is sung.
-                    TimelineView(.animation(minimumInterval: 0.1, paused: !controller.isPlaying)) { _ in
+                    // The rows are drawn anew when another one is sung.
+                    TimelineView(WordsSchedule(sheet, at: controller.isPlaying ? controller.positionForWords : nil)) { _ in
                         LyricRows(
                             sheet: sheet, sung: controller.positionForWords.flatMap { sheet.row(at: $0) },
                             goes: !going.place.isMoved && !going.place.isHeld && read == nil, moved: going.place.isMoved, read: $read,
@@ -394,7 +394,7 @@ private struct LyricRows: View {
             .lineStyle()
             // In the light look a row that is not sung was hard to read at a third: seen in a simulator on Dec 28, 2026.
             .opacity(bright ? 1 : moved ? 0.7 : 0.45)
-            .animation(.easeOut(duration: 0.3), value: bright)
+            .animation(.easeOut(duration: brightensIn), value: bright)
             .animation(.easeOut(duration: 0.3), value: moved)
             .accessibilityFocused(read, equals: row.id)
             .accessibilityLabel(row.text.isEmpty ? "No singing" : row.text)

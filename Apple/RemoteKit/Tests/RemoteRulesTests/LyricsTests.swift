@@ -647,4 +647,23 @@ import Testing
         clock.pass(LyricsPlace.waits)
         #expect(!place.isMoved)
     }
+
+    @Test func aPageKnowsWhenEachRowComesToItsPlace() throws {
+        let sheet = try #require(LyricsSheet(Lyrics(lines: [.init(at: 6, text: "One"), .init(at: 8, text: "Two"), .init(at: 8, text: "Too"), .init(at: 11, text: "Three")])))
+        #expect(sheet.rows.map(\.at) == [0, 6, 8, 8, 11])
+        func near(_ one: [Double], _ other: [Double]) -> Bool { one.count == other.count && zip(one, other).allSatisfy { abs($0 - $1) < 0.000_1 } }
+        #expect(near(sheet.comes(after: 0), [5.8, 7.8, 7.8, 10.8]), "Each comes a little before its time.")
+        #expect(near(sheet.comes(after: 5.8), [2, 2, 5]), "And the one that is there by then no more.")
+        #expect(sheet.comes(after: 10.8).isEmpty)
+        // At that very moment it is the row that is sung.
+        #expect(sheet.row(at: 5.8) == 1 && sheet.row(at: 5.799) == 0)
+        #expect(try #require(LyricsSheet(Lyrics(lines: [.init(text: "No time")]))).comes(after: 0).isEmpty)
+    }
+
+    @Test func aPageLooksAtTheMomentOfEachRowAndTenTimesASecond() {
+        #expect(Array(LyricsLooks(rows: [0.05, 0.2, 0.31]).prefix(7)) == [0, 0.05, 0.1, 0.2, 0.2, 0.3, 0.31])
+        #expect(Array(LyricsLooks(rows: []).prefix(3)) == [0, 0.1, 0.2])
+        // An hour on it is still in step.
+        #expect(LyricsLooks(rows: []).dropFirst(36_000).first { _ in true } == 3_600)
+    }
 }
