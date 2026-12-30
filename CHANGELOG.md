@@ -11,13 +11,13 @@ Each line says what a listener notices, and the number after it is the pull requ
 Mends alone, for the first beta.
 
 - **A move of the position's bar that was meant for the track before no longer moves the next one.** The helper refuses it, and the remote says so ([#224]).
-- **The helper's command takes only the words it knows.** It passed over a word it did not know, and ran ([#223]).
+- **The helper's command takes only the words it knows.** It passed over a word it did not know, and ran: `setup --help` set the helper up. `Packaging/uninstall.sh --dry-run` removed the helper, and now says what it would remove and removes nothing ([#223]).
 - **The setup leaves Apple Music's Home off,** since Apple does not know this helper yet and gives it none. macOS asks nobody about Apple Music any more ([#220]).
 - **The helper's log has no names in it.** A report of a fault asks for that log ([#192]).
 
 ### 0.3.19, Dec 28, 2026
 
-- **Lyrics, from LRCLIB,** for a remote whose listener has said yes to it. The helper sends the title, artist, album and length of the track that plays, and nothing else ([#151]).
+- **Lyrics, from LRCLIB,** for a remote whose listener has said yes to it. The helper sends the title, artist, album and length of the track that plays, and nothing else of the track. It says which program asks, as LRCLIB requires ([#151]).
 - **An add to a playlist is sure or refused.** Only the track that plays is added, and where Music does not say whether the playlist has it, the helper says so ([#172], [#178]).
 - **Nothing is changed late.** The five seconds that a tap has include the lookup at Apple's search ([#167]).
 - **The helper's requests to Apple and to GitHub name neither the Mac's languages nor its system** ([#174]).
