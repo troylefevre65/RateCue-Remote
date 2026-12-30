@@ -29,9 +29,9 @@ enum HelperMain {
                               It opens System Settings where the access to Music's window is given,
                               which Play Next takes, and looks for it to come. It adds the helper to
                               Music's remotes, which Up Next takes, unless --no-up-next is given.
-                              And it turns Apple Music's Home on, unless --no-home is given. It
-                              waits five minutes for each answer, or as long as --wait says. With
-                              --no-open it opens nothing.
+                              Where Apple Music's Home was turned on here, it says how that
+                              stands, unless --no-home is given. It waits five minutes for each
+                              answer, or as long as --wait says. With --no-open it opens nothing.
           up-next [--pair [--no-open] [--wait <seconds>]]
                               Say whether Music tells the helper what it plays next. Music tells it
                               to the remotes it knows, as it does Apple's Remote app, and has to be
@@ -765,27 +765,26 @@ enum HelperMain {
             say(upNext == true ? "Music tells the helper what it plays next. Up Next is ready." : "\(told.says ?? "") Everything but Up Next works without it.")
         }
 
-        // Apple Music's Home. Turned on here unless it was said not to be.
+        // Apple Music's Home is not turned on here. Apple does not know this helper yet and gives it none, so macOS would ask somebody
+        // about it for nothing. Until Dec 29, 2026 it was turned on, and what nobody at the Mac can mend was among what is left to do.
         var home: (on: Bool, leave: String, apple: Bool?, says: String?)?
+        // True once Apple is found to know the helper. What keeps Home from the remotes then is at this Mac.
+        var appleKnows = false
         if wantsHome {
-            var state = try client.request(["type": "homeLeave", "allow": true])
-            if state["asking"] as? Bool == true {
-                say("")
-                say("macOS is asking whether RateCue Remote Helper may use Apple Music, for Home on the remotes. Allow it.")
-                let homeBy = Date().addingTimeInterval(wait)
-                while state["asking"] as? Bool == true, Date() < homeBy {
-                    Thread.sleep(forTimeInterval: 1)
-                    state = try client.request(["type": "homeLeave"])
-                }
+            let state = try client.request(["type": "homeLeave"])
+            if state["on"] as? Bool == true {
+                home = (true, state["leave"] as? String ?? "", nil, nil)
+            } else {
+                say("Apple Music's Home is left off: Apple does not know this helper yet, and gives it none. Searching Apple Music works without it.")
             }
-            home = (state["on"] as? Bool == true, state["leave"] as? String ?? "", nil, nil)
-            if home?.on == true, home?.leave == "allowed" {
+            if home?.leave == "allowed" {
                 say("Apple Music's Home is turned on. To turn it off: ratecue-remote-helper home --off")
                 // Apple is asked afresh whether it knows the helper, and then for Home once, as a
                 // remote would ask, so that what Apple answers is said here and not first on a
                 // remote. A refusal the helper was given a moment ago does not answer in Apple's
                 // place. What Home holds is counted and not shown.
                 let known = knownToApple(client)
+                appleKnows = known.known
                 do {
                     if !known.known { throw RemoteClient.Failure.refused(code: "homeUnavailable", message: known.says ?? "Apple did not answer.", fields: [:]) }
                     let given = try client.request(["type": "home"], timeout: 45)["home"] as? [String: Any]
@@ -806,7 +805,7 @@ enum HelperMain {
                     home?.says = "The helper did not answer about Home: \(error)"
                     say(home?.says ?? "")
                 }
-            } else {
+            } else if home != nil {
                 say("Apple Music's Home is turned on, and macOS has not let the helper use Apple Music (\(home?.leave ?? "")). ratecue-remote-helper home says how it stands.")
             }
         }
@@ -834,8 +833,9 @@ enum HelperMain {
             handsetsProblem = "The helper did not say which remotes are paired: \(error)."
         }
 
+        let homeAtStake = appleKnows ? home : nil
         let ready = music == "allowed" && handsetsProblem == nil && window && upNext != false
-            && (home.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
+            && (homeAtStake.map { $0.on && $0.leave == "allowed" && $0.apple == true } ?? true)
         if json {
             print(AtTheMac.setup(
                 music: music, window: window, upNext: upNext, home: home, handsets: handsets, handsetsProblem: handsetsProblem, ready: ready
@@ -843,7 +843,7 @@ enum HelperMain {
         } else {
             say("")
             for line in AtTheMac.setupEnding(
-                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: home, handsetsProblem: handsetsProblem
+                music: music, window: window, upNext: upNext, upNextSays: upNextSays, home: homeAtStake, handsetsProblem: handsetsProblem
             ) { say(line) }
         }
         if !ready {

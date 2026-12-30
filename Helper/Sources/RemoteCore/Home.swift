@@ -221,7 +221,7 @@ extension RemoteError {
     public init(_ failure: HomeFailure) {
         switch failure {
         case .turnedOff:
-            self.init(.homeNotAllowed, "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
+            self.init(.homeNotAllowed, "Apple Music's Home is off at the Mac. A search needs none of it.")
         case .leave(.notAsked):
             self.init(.homeNotAllowed, "macOS has not yet said whether the helper may use Apple Music. Its question may be waiting on the Mac's screen.")
         case .leave(.refused):

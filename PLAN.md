@@ -2117,7 +2117,7 @@ Begun on Dec 25, 2026, at the owner's asking that evening. It was to come [later
 
 **That Music does not play a track is said in the app,** in its source since the afternoon of Dec 27, 2026, as on Android and in [the helper's words](PROTOCOL.md#a-track-that-music-does-not-play). An Apple TV that shows what plays alone brings its controls back for it, since a click on Play is what goes past the track.
 
-**How it gets onto a device** is [written down](Apple/README.md#how-it-gets-onto-a-device) since Dec 26, as Apple's own pages have it. The owner said yes to TestFlight on the morning of that day, for the owner's own devices alone. **The first build is there since Dec 27, 2026:** 0.1.0, build 801, for iPhone and iPad and for Apple TV. Build 937 followed that evening. Build 1097 followed on the afternoon of Dec 28, with the lyrics.
+**How it gets onto a device** is [written down](Apple/README.md#how-it-gets-onto-a-device) since Dec 26, as Apple's own pages have it. The owner said yes to TestFlight on the morning of that day, for the owner's own devices alone. **The first build is there since Dec 27, 2026:** 0.1.0, build 801, for iPhone and iPad and for Apple TV. Build 937 followed that evening. Build 1097 followed on the afternoon of Dec 28, with the lyrics. Build 1313 followed on the afternoon of Dec 29, with the transport beside them on an Apple TV.
 
 **On devices since 12:47 PM that day:** the owner's iPhone, iPad and Apple TV, all three paired with the helper on the Hi-Fi Mac by 1:18 PM. The iPhone found no helper at first, because it was on a guest network, and the app did not say that this could be why. It does from build 937 on. [Apple/README.md](Apple/README.md#what-was-seen-and-what-was-not) has more.
 

@@ -30,8 +30,8 @@ These are the versions that are planned. The app's Settings shows its own versio
 
 | Piece | Runs on | Version |
 | --- | --- | --- |
-| RateCue | The Mac | *To fill in.* Until then, [the newest preview](https://github.com/troylefevre65/RateCue#get-the-preview) |
-| RateCue Remote Helper | The Mac | *To fill in.* Until then, the newest, which [its guide](INSTALL.md#the-short-way) gets by itself |
+| RateCue | The Mac | [0.11.6](https://github.com/troylefevre65/RateCue/releases/tag/v0.11.6) |
+| RateCue Remote Helper | The Mac | [0.4.0](https://github.com/troylefevre65/RateCue-Remote/releases/tag/helper-0.4.0-9b1d901), which [its guide](INSTALL.md#the-short-way) gets by itself |
 | RateCue Remote, the app | The phone or tablet | [0.4.3 (build 20)](https://github.com/troylefevre65/RateCue-Remote/releases/tag/app-0.4.3-a0c662a) |
 
 ## Setting it up
@@ -78,6 +78,8 @@ Two more things are set up once for each Mac, and both can wait:
 - **Choose an AirPlay speaker,** or say in a search which format a song has.
 
 Two things may look like faults and are none. Play Next brings Music to the front on the Mac for a second or two. And Music can take a minute or more to start, and answers nobody until it has.
+
+**As a track begins, its title can be there a second before its format.** Until then the format of the track before still stands beside it.
 
 **An album may not start.** Music does not always take the album that it is handed. The helper hands it over once more then, and in my trials that was enough each time. Should it fail twice, Music plays the album whose page it still had open. The app says so at once, and names the track that plays and its album. Tap your choice again then.
 

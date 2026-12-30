@@ -100,6 +100,8 @@ The first time, Android puts a note of its own over it, "Viewing full screen". T
 3. **See whether a VPN is on.** The phone shows a small key at the top of its screen then. A VPN can take what is meant for the Mac along with everything else, and the app says so. Many VPN apps have a setting that leaves the home network alone. In Proton VPN it is [**LAN connections**](https://protonvpn.com/support/lan-connections), and in Mullvad [**Local network sharing**](https://mullvad.net/en/help/using-mullvad-vpn-on-android). Turn it on, or turn the VPN off while you use the remote.
 4. **Turn the phone's Wi-Fi off and on again,** and if that does not help, start the phone again. Try this first when a browser on the phone opens nothing either.
 
+**"The pairing can no longer be read"** has nothing to do with the Mac. The phone's own key store did not open the pairing as the app started. The pairing may still be there, so close the app in the list of recent apps first, and open it again. If it says the same then, pair it again.
+
 ## If no format is shown
 
 The app shows the format that RateCue reads at the Mac, and works out none of its own. Where RateCue has none, the app has "No format" there, or a dash. The pairing is not at fault then, and the controls work as before. At the Mac:

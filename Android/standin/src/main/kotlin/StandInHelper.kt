@@ -1288,7 +1288,7 @@ class StandInHelper(
                     Home.Unknown -> fail(client, id, "badRequest", "The helper does not know the request \"$type\".")
                     // What is not allowed is answered at once, and Apple is not asked.
                     Home.Off ->
-                        without("homeNotAllowed", "Apple Music's Home is off at the Mac. The helper's setup turns it on there.")
+                        without("homeNotAllowed", "Apple Music's Home is off at the Mac. A search needs none of it.")
                     Home.NotAllowed ->
                         without("homeNotAllowed", "macOS has not let the helper use Apple Music. It is allowed at the Mac, in Privacy & Security, under Media & Apple Music.")
                     Home.NotKnownToApple ->

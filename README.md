@@ -59,6 +59,8 @@ RateCue-Remote/
   INSTALL.md           installing the helper on the Mac that plays the music
   BETA-NOTES.md        for whoever tries the first beta: what to know before it, and how to report
   BETA.md              when features are locked before the first beta, and what makes a set the beta
+  CONTRIBUTING.md      for whoever wants to change something: the checks, and what a change must keep
+  CHANGELOG.md         what changed, release by release, in the helper and in the two apps
   CLAUDE.md            for the sessions that work here: the rules, and what is settled
   Trials/
     M1/                the record of milestone M1, with what was played and what Music did
@@ -85,7 +87,7 @@ RateCue-Remote/
   Scripts/check.sh     the helper's one check, which runs on a Mac
 ```
 
-Today there are the seven documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
+Today there are the nine documents and `CLAUDE.md`, the license and the notice, `Trials/M1`, `Trials/M4`, `Trials/Hardening`, `Protocol/fixtures`, `Scripts/check.sh`, `Packaging/`, all of `Helper/`, and `Android/` as far as [M5](PLAN.md#m5-the-android-app-transport-and-format) and the start of [M6](PLAN.md#m6-the-android-app-search-and-play) have taken it.
 
 Since the evening of Dec 27, 2026 there is `Apple/` too, as far as [M8](PLAN.md#m8-the-apps-for-iphone-ipad-and-apple-tv) has taken it, and `Protocol/rules` has the rules that the apps share.
 
@@ -105,6 +107,8 @@ Three things, each tried on Dec 21, 2026. [PLAN.md](PLAN.md#what-this-rests-on) 
 - [Installation](INSTALL.md): putting the helper on the Mac that plays the music, and pairing a remote with it.
 - [The notes for the first beta](BETA-NOTES.md): what to know before you try it.
 - [The first beta](BETA.md): when features are locked before it, what waits until after it, and what makes a set of releases the beta.
+- [Contributing](CONTRIBUTING.md): how to report a fault and how to change something, the check of each part, and what a change must keep.
+- [Changelog](CHANGELOG.md): what changed in each release of the helper and of the two apps.
 
 ## Status
 
