@@ -128,12 +128,14 @@ The first public release, signed and notarized. The helper watches Music and wha
 - **The second of two quick taps does nothing** where the first has put something else under the finger. It played, paused or moved the music ([#204], [#206]).
 - **A tap just as something changes by itself does nothing there.** It paused the music, or played a song nobody chose ([#210]).
 - **A search plays the song that was tapped,** and not the one below it ([#211]).
+- The app's icon brings back what was open, also for whoever first opened the app from Android's installer ([#206]).
 - A pairing link says which pairing it takes the place of ([#216]).
 
 ### 0.4.2, Dec 28, 2026
 
 - A remote that stays connected for days no longer shows the position ahead of the music ([#193]).
-- A VPN in the way is named, back and next are whole in half of the screen, and two more mends ([#197]).
+- A VPN that keeps the app from the helper is named ([#197]).
+- Back and next are whole in half of a phone's screen, and a song's words have room in a tablet's smallest window. The camera's picture is upright after a tablet was turned right round ([#197]).
 
 ### 0.4.1, Dec 28, 2026
 
@@ -141,7 +143,7 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 ### 0.4.0, Dec 28, 2026
 
-- **Lyrics on a tablet** ([#162]).
+- **Lyrics on a tablet,** from LRCLIB, for a listener who has said yes to it ([#162]).
 - After an add that the helper could not confirm, the playlists are read again ([#170]).
 
 ### 0.3.2, Dec 28, 2026
@@ -183,7 +185,8 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 ### 0.2.5, Dec 26, 2026
 
-- Below Android 14 the app asks the network itself, and says which number to compare ([#85]).
+- **A phone with Android 7.0 no longer loses its whole network** a second after the app has connected. Below Android 14 the app looks for the helper in a way of its own now ([#85]).
+- The app says when the device's own network is the reason that nobody is reached, and after a typed code which number to compare ([#85]).
 
 ### 0.2.4, Dec 26, 2026
 
@@ -196,14 +199,16 @@ The first public release, signed and notarized. The helper watches Music and wha
 - **What is on show stays,** through a look that fails, a look at another list, and a turn of the device ([#70], [#72]).
 - Titles have two lines, and the largest letters have room ([#69]).
 - The code is in sight while it is typed, and shuffle and repeat take one tap at a time ([#63]).
-- A library of 30,000 songs is read ([#56]).
+- The words that say why a line is dimmed can be read, and those that say that a list did not come show that a tap asks again ([#59], [#68]).
+- A large number has its comma, as in "30,036 songs" ([#56]). With a language that is read from the right the screens are laid out as with every other ([#73]).
 
 ### 0.2.2, Dec 25, 2026
 
 - **The helper is looked for anew when nobody is reached,** and followed to a new address ([#35], [#39]).
 - The position stays where it was let go ([#39]).
 - The app says where Apple Music lists fewer tracks than an album has ([#40], [#44]).
-- A pairing goes on when the device is turned ([#46]).
+- Among several songs of one name only the one that plays is marked ([#50]).
+- A pairing goes on when the device is turned, and the button that stops the scanning is in sight on a small tablet's side ([#46], [#47]).
 
 ### 0.2.1, Dec 25, 2026
 
@@ -213,6 +218,7 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 - **On a tablet** the library and Now Playing are on the screen together ([#23]).
 - **Up Next:** what is queued ([#25]).
+- The words beside the passcode say not to press Return or Enter, with which Music 1.7.3 quits ([#28]).
 
 ### 0.1.2, Dec 25, 2026
 
@@ -224,7 +230,7 @@ The first public release, signed and notarized. The helper watches Music and wha
 
 ### 0.1.0, Dec 25, 2026
 
-The first release. The app pairs by the QR code in RateCue's window, shows what plays with its format and its picture, searches Apple Music and the library, plays an album, a playlist or a song, shuffles a playlist and puts a song next, marks a favourite, and adds the playing track to a playlist.
+The first release. The app pairs by the QR code or the six digits that the helper shows, and shows what plays with its format and its picture. It searches Apple Music and the library, plays an album, a playlist or a song, shuffles a playlist and puts a song next. It marks a favourite, adds the playing track to a playlist, and says when a newer app or helper is released.
 
 ## The app for iPhone, iPad and Apple TV
 
@@ -273,6 +279,7 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#25]: https://github.com/troylefevre65/RateCue-Remote/pull/25
 [#26]: https://github.com/troylefevre65/RateCue-Remote/pull/26
 [#27]: https://github.com/troylefevre65/RateCue-Remote/pull/27
+[#28]: https://github.com/troylefevre65/RateCue-Remote/pull/28
 [#29]: https://github.com/troylefevre65/RateCue-Remote/pull/29
 [#31]: https://github.com/troylefevre65/RateCue-Remote/pull/31
 [#33]: https://github.com/troylefevre65/RateCue-Remote/pull/33
@@ -284,18 +291,23 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#43]: https://github.com/troylefevre65/RateCue-Remote/pull/43
 [#44]: https://github.com/troylefevre65/RateCue-Remote/pull/44
 [#46]: https://github.com/troylefevre65/RateCue-Remote/pull/46
+[#47]: https://github.com/troylefevre65/RateCue-Remote/pull/47
 [#48]: https://github.com/troylefevre65/RateCue-Remote/pull/48
 [#49]: https://github.com/troylefevre65/RateCue-Remote/pull/49
+[#50]: https://github.com/troylefevre65/RateCue-Remote/pull/50
 [#51]: https://github.com/troylefevre65/RateCue-Remote/pull/51
 [#56]: https://github.com/troylefevre65/RateCue-Remote/pull/56
+[#59]: https://github.com/troylefevre65/RateCue-Remote/pull/59
 [#61]: https://github.com/troylefevre65/RateCue-Remote/pull/61
 [#62]: https://github.com/troylefevre65/RateCue-Remote/pull/62
 [#63]: https://github.com/troylefevre65/RateCue-Remote/pull/63
 [#65]: https://github.com/troylefevre65/RateCue-Remote/pull/65
+[#68]: https://github.com/troylefevre65/RateCue-Remote/pull/68
 [#69]: https://github.com/troylefevre65/RateCue-Remote/pull/69
 [#70]: https://github.com/troylefevre65/RateCue-Remote/pull/70
 [#71]: https://github.com/troylefevre65/RateCue-Remote/pull/71
 [#72]: https://github.com/troylefevre65/RateCue-Remote/pull/72
+[#73]: https://github.com/troylefevre65/RateCue-Remote/pull/73
 [#77]: https://github.com/troylefevre65/RateCue-Remote/pull/77
 [#79]: https://github.com/troylefevre65/RateCue-Remote/pull/79
 [#80]: https://github.com/troylefevre65/RateCue-Remote/pull/80
