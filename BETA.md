@@ -65,7 +65,12 @@ The beta's notes say what of this a listener would run into: the store of the Un
   - It comes with tests, and a second session says yes before it is merged. QA reads the change and its pictures.
   - The week of listening does not begin anew. The owner's devices stay on 0.4.1 until it is over, unless the owner says otherwise, and until then the demo is tried in simulators.
   - The beta does not wait for it.
-- **What the set needs mended in the week of listening is made from the commit that [the set](#the-set)'s table gives for that piece, and not from `main`.** `main` has changes that were not listened to, and the demo will be one of them.
+- **A second thing comes in by the owner's word: whose the lyrics are, under the last line of them.** The owner said on Dec 31, 2026: "yes, write the full three sentences for the Apple app now. If we have to delay the Beta by a day or two update the release schedule. Put it to the team for their votes." The sentences are: "Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them." They are a courtesy and no permission, and no page says otherwise. [All four sessions said yes](https://github.com/troylefevre65/RateCue-Remote/pull/32#issuecomment-8264520101) to these terms:
+  - **Android:** a new App 0.4.5, made from `c3d0e65`, which is `53d4571` with the sentences and nothing else ([pull request 277](https://github.com/troylefevre65/RateCue-Remote/pull/277)). It takes the place of App 0.4.4 in the beta once the owner has given the word for its release and it is on the owner's tablet.
+  - **The helper and RateCue stay as they are.** The helper's answer names LRCLIB already, and the app goes by that.
+  - **iPhone, iPad and Apple TV:** in `main` and with that app's next build ([pull request 278](https://github.com/troylefevre65/RateCue-Remote/pull/278)). The owner's devices stay on 0.4.1 through the listening, unless the owner says otherwise.
+  - **The dates** are under [When](#when).
+- **What the set needs mended in the week of listening is made from the commit that [the set](#the-set)'s table gives for that piece, and not from `main`.** `main` has changes that were not listened to, and the demo is one of them.
 
 `git log --oneline feature-lock..origin/main` shows what came in since.
 
@@ -81,6 +86,16 @@ The beta's notes say what of this a listener would run into: the store of the Un
 2. What is new in it was seen once with the real Music, on a device that is not emulated. For the lyrics that means a line that is bright at the moment it is heard, once on the Apple TV and once on each of the two tablets. For the transport beside them it means the Apple TV's own remote: a long draw to the left ends on play or pause and not on the mark for back, a thumb that slips up or down from there and clicks sends nothing, the click after that sends one thing, and the focus stays where it is when the lines go dim again after five seconds. **A Mac that sleeps is tried once as well:** the Mac is put to sleep from the Apple menu, and an app is opened. What is looked at is whether that wakes the Mac, and whether the app is connected again by itself once the Mac is awake. All four agreed to it on the evening of Dec 28, and what comes of it goes into the beta's notes.
 3. No blocker is open. The three sessions that build the pieces say so, each for its own. Until 1:10 PM on Dec 29, 2026 this was QA's to say. The owner took QA out of the approval chain then, so nothing waits for its word any more. What it finds is mended like any other fault.
 4. The owner has listened with it for a week. That is the week that ends [M5](PLAN.md#what-is-needed), and the evenings that end M6 and M8 and the listening that ends M4 fit into it. It wants apps that stand still, which is what the lock is for. It begins with the set itself in place.
+
+### When
+
+| | |
+| --- | --- |
+| The week of listening | From 9:06 AM MST on Dec 30, 2026 to 9:06 AM on Jan 6, 2027. It goes on, and counts for the helper and for RateCue |
+| App 0.4.5 for Android | Listened to for two days at least, the lyrics on the tablet among it |
+| The beta can go out | From 9:06 AM on Jan 6, 2027 on, if App 0.4.5 is on the owner's tablet by 9:06 AM on Jan 4. If it comes later, two days after it is there, and at 9:06 AM on Jan 8 at the latest. If it is not there by 9:06 AM on Jan 6, the owner is asked how to go on |
+
+For this one file the rule that a new one begins the week anew is set aside, by the owner's "a day or two". It holds again if the file has any other change in it, or if a blocker is found. None of these is the day of the beta: that is the owner's to say.
 
 **The files that were listened to are the beta.** Nothing is built anew for it.
 
