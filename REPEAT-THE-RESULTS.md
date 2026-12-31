@@ -12,7 +12,7 @@ You need a Mac with Apple silicon, an Apple Music subscription, [RateCue](https:
 | Every other DAC, Mac and amplifier in the films | Drawn |
 | Times, rates and counts | Measured on one Mac and one DAC, on the day that stands beside them |
 | Phones, tablets and televisions | Drawn, or pictures from an emulator or a simulator, unless a page says that it was a real one |
-| The music on their screens, with its covers and lyrics | **Made up for this project.** No real album looks like that, and you will not find it |
+| The music on their screens, with its covers and lyrics | **Made up for this project.** If a real song or album has the same name, that is chance |
 | Six songs | Real, and named so that you can find them: [the list](https://github.com/troylefevre65/RateCue/blob/main/REPEAT-THE-TEST.md#every-change-between-the-rates) |
 
 So use your own music. The names of songs, artists and albums are all you need from me. This project gives you no audio, no cover and no lyrics of real music.
