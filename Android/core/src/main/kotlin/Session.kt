@@ -76,8 +76,9 @@ sealed class Outcome {
     /**
      * No answer came: there is no connection, or the helper did not reply in time. `sent` is true
      * for a request that went out. The Mac may have done what that one asked for all the same.
+     * `letGo` is true where the app ended the connection itself, or the helper ended the pairing.
      */
-    data class Lost(val connected: Boolean, val sent: Boolean = connected) : Outcome()
+    data class Lost(val connected: Boolean, val sent: Boolean = connected, val letGo: Boolean = false) : Outcome()
 }
 
 /**
@@ -312,9 +313,11 @@ class Session(
         clock.forget()
         val asked = waiting.values.toList()
         waiting.clear()
+        // Whoever ends it for good has taken the token away before.
+        val letGo = token == null
         for (one in asked) {
             one.timeout.cancel()
-            one.done(Outcome.Lost(connected = false, sent = true))
+            one.done(Outcome.Lost(connected = false, sent = true, letGo = letGo))
         }
         if (state != null) {
             state = null

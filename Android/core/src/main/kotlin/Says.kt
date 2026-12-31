@@ -593,6 +593,23 @@ object Says {
     fun unanswered(connected: Boolean): String = if (connected) "The helper did not answer." else "Not connected to the helper."
 
     /**
+     * What is said when a tap on one of the controls had no answer: play, pause, a skip, the
+     * position, shuffle, repeat, Music's volume, opening Music and the star. Null where nothing is
+     * to be said: with no connection at the tap the line at the top has said so already, and where
+     * the app let the connection go itself nobody waits for it.
+     *
+     * A Mac that falls asleep says nothing, and the app learns of it some seconds later. A tap in
+     * between can be lost. It may have arrived as well, so nothing is sent again.
+     */
+    fun tapUnanswered(lost: Outcome.Lost, withConnection: String = unanswered(connected = true)): String? = when {
+        lost.connected -> withConnection
+        lost.sent && !lost.letGo -> TAP_LOST
+        else -> null
+    }
+
+    const val TAP_LOST = "That may not have reached the Mac. If nothing has changed once it is connected, tap again."
+
+    /**
      * How long words stay that the app says and takes away again by itself, in milliseconds. The
      * more of them there are, the longer: two seconds to find them and sixty milliseconds for each
      * letter, seven seconds at least and twenty at most. The pace is a choice, and nothing was

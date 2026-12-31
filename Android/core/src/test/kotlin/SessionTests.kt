@@ -295,7 +295,49 @@ class SessionTests {
         outcome = null
         session.request(Request.Transport(TransportAction.Pause)) { outcome = it }
         session.stop()
-        assertEquals(Outcome.Lost(connected = false, sent = true), outcome)
+        assertEquals(Outcome.Lost(connected = false, sent = true, letGo = true), outcome)
+    }
+
+    @Test
+    fun aTapThatTheMacMayNotHaveIsSaidAndNoOther() {
+        fun said(outcome: Outcome?) = Says.tapUnanswered(outcome as Outcome.Lost)
+        var outcome: Outcome? = null
+        fun tap() = session.request(Request.Transport(TransportAction.Play)) { outcome = it }
+
+        // With no connection the line at the top has said so already.
+        tap()
+        assertNull(said(outcome))
+
+        // The Mac has gone to sleep, and that is noticed only after the tap. It is said, and the tap is not sent again.
+        connect()
+        tap()
+        line.events!!.closed(null)
+        assertEquals(Says.TAP_LOST, said(outcome))
+        connect()
+        assertEquals("hello", line.last().text("type"))
+
+        // The helper stops with the tap unanswered.
+        tap()
+        line.events!!.text("""{"type":"bye","reason":"stopping"}""")
+        assertEquals(Says.TAP_LOST, said(outcome))
+
+        // The app has gone out of sight, and has let the connection go itself.
+        connect()
+        tap()
+        session.stop()
+        assertNull(said(outcome))
+
+        // The remote was removed at the Mac. The screen says that.
+        connect()
+        tap()
+        line.events!!.text("""{"type":"bye","reason":"removed"}""")
+        assertNull(said(outcome))
+
+        // The connection holds, and no answer comes.
+        connect()
+        tap()
+        timer.pass(Session.ANSWER_WITHIN)
+        assertEquals("The helper did not answer.", said(outcome))
     }
 
     @Test
