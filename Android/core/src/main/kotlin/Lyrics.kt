@@ -49,7 +49,15 @@ class LyricsSheet private constructor(
     val isTimed: Boolean,
     /** Whom the words are from, where somebody is to be named. */
     val credit: String?,
+    /** Who had them, for the program to read, as `lrclib`. Null where the helper did not say. */
+    val from: String?,
 ) {
+    /**
+     * True for words that LRCLIB had. They belong to their writers and publishers, and the page says that after the last of them.
+     * It is no row of the words.
+     */
+    val saysWhoseTheyAre: Boolean get() = from == LRCLIB
+
     /**
      * One row, and where in the track it is begun, in seconds, which is null for words without
      * times. The text is empty for a stretch with no singing, and for the room between two verses
@@ -80,13 +88,15 @@ class LyricsSheet private constructor(
         return isTimed && at != null && rows.getOrNull(place)?.at == at
     }
 
-    override fun equals(other: Any?): Boolean = other is LyricsSheet && rows == other.rows && isTimed == other.isTimed && credit == other.credit
+    override fun equals(other: Any?): Boolean = other is LyricsSheet && rows == other.rows && isTimed == other.isTimed && credit == other.credit && from == other.from
 
     override fun hashCode(): Int = rows.hashCode()
 
     companion object {
         /** How long a stretch with no singing has to be for a row of its own, in seconds. */
         const val RESTS_FROM = 5.0
+
+        private const val LRCLIB = "lrclib"
 
         /** How long before its time a row comes to its place, in seconds: about half of what it takes to get there. */
         const val AHEAD = 0.2
@@ -105,7 +115,7 @@ class LyricsSheet private constructor(
             val isTimed = timed.any { it.text.isNotEmpty() }
             val rows = if (isTimed) timed(timed) else plain(lyrics.lines)
             if (rows.all { it.text.isEmpty() }) return null
-            return LyricsSheet(rows, isTimed, lyrics.credit)
+            return LyricsSheet(rows, isTimed, lyrics.credit, lyrics.from)
         }
 
         private fun begins(row: Row): Double = row.at ?: Double.POSITIVE_INFINITY

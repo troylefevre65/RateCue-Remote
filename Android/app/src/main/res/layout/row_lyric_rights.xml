@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Whose a track's words are, under the last of them. It goes by with them, and is nothing to tap. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:breakStrategy="balanced"
+    android:gravity="start"
+    android:hyphenationFrequency="none"
+    android:paddingStart="12dp"
+    android:paddingTop="24dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="2dp"
+    android:text="@string/lyrics_rights"
+    android:textColor="?attr/remoteTextDim"
+    android:textSize="14sp" />
