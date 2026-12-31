@@ -9,6 +9,7 @@ Each line says what a listener notices, and the number after it is the pull requ
 ### In `main`, for the next one
 
 - **The question before a song put next comes for a station that began late, too.** Where something else had been tapped before Music began it, the helper did not take it for a station. Without RateCue's level of the track, a song put next could then make the music louder with nobody asked ([#255]).
+- **Music that a remote starts on a Mac that slept is to be heard.** The remote said that it played, and nothing was heard until the Mac was woken fully. The helper now tells macOS that a user is active, once a remote starts music after a sleep. That turns the Mac's screen on ([#275]).
 - **A station that is tapped again as it begins counts as one choice.** The helper waited for yet another track, and for 15 seconds every remote went on saying what it said before, such as "Nothing is playing", with the music on. While it does have to wait for a station, it tells the remotes every second what plays ([#259]).
 
 ### 0.4.1, Dec 29, 2026
@@ -408,3 +409,4 @@ The first build on an iPhone, an iPad and an Apple TV: the three apps do what th
 [#255]: https://github.com/troylefevre65/RateCue-Remote/pull/255
 [#259]: https://github.com/troylefevre65/RateCue-Remote/pull/259
 [#270]: https://github.com/troylefevre65/RateCue-Remote/pull/270
+[#275]: https://github.com/troylefevre65/RateCue-Remote/pull/275

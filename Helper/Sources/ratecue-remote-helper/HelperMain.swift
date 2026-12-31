@@ -216,6 +216,9 @@ enum HelperMain {
         // the main thread knows of it, since this is asked on a queue of its own.
         var sought = MusicProcessFollower()
         parts.openMusic = { done in MusicOpener.open(isOpen: MusicApp.process(&sought) != nil, done: done) }
+        // A Mac that the network woke is silent until it is woken fully, as when a remote starts music.
+        parts.lastWake = MacAwake.lastWake
+        parts.saySomebodyIsThere = MacAwake.saySomebodyIsThere
         // The words of the track that plays, which the owner allowed on Dec 28, 2026. LRCLIB is told of a
         // track by its title, its artist, its album and its length, and of none before the listener at a
         // remote has said that it may be. `LyricsLookup` has when it is asked.
