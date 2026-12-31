@@ -53,6 +53,16 @@ class LyricsTests {
     // MARK: The rows
 
     @Test
+    fun wordsThatLrclibHadSayWhoseTheyAreAndOthersDoNot() {
+        fun from(who: String?) = assertNotNull(LyricsSheet.of(Lyrics(listOf(line(null, "One")), from = who)))
+        assertTrue(from("lrclib").saysWhoseTheyAre)
+        assertFalse(from("elsewhere").saysWhoseTheyAre)
+        assertFalse(from(null).saysWhoseTheyAre)
+        // The same words from another are another sheet, so that the page is drawn anew.
+        assertFalse(from("lrclib") == from("elsewhere"))
+    }
+
+    @Test
     fun aStretchWithNoSingingHasARowWhereItIsLong() {
         val sheet = sheet(line(5.0, "One"), line(8.0, ""), line(12.9, "Two"), line(20.0, ""), line(22.0, ""), line(25.0, "Three"), line(30.0, ""))
         assertEquals(listOf("0.0 -", "5.0 One", "12.9 Two", "20.0 -", "25.0 Three", "30.0 -"), short(sheet))

@@ -143,6 +143,8 @@ class LyricsView(context: Context, attributes: AttributeSet?) : ScrollView(conte
             column.addView(view)
             lines.add(Line(view))
         }
+        // Whose they are, under the last of them. It is none of the rows: nothing lights it, and a tap on it does nothing.
+        if (sheet.saysWhoseTheyAre) column.addView(inflater.inflate(R.layout.row_lyric_rights, column, false))
         isVerticalScrollBarEnabled = !sheet.isTimed
         placed = false
         fresh = true

@@ -41,6 +41,8 @@
     <string name="lyrics_back">Back to Now Playing</string>
     <!-- Said by a screen reader after "Double-tap to". -->
     <string name="lyrics_from_here">play from here</string>
+    <!-- Under the last line of words that LRCLIB had. The owner of the project has these words as they are. -->
+    <string name="lyrics_rights">Lyrics belong to their writers and publishers. Provided by LRCLIB, a community database. RateCue Remote claims no rights in them.</string>
     <!-- A stretch of the track with no singing, which has a note on the screen. -->
     <string name="lyrics_rest">No singing</string>
     <string name="up_next_begins">Up Next:</string>
