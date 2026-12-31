@@ -63,6 +63,17 @@ extension View {
     func demoMarked(leaves: Bool = false) -> some View { modifier(DemoMarked(leaves: leaves)) }
 }
 
+/// The mark by itself. Where what plays is shown alone it stands with the names, and moves about with them.
+struct DemoMark: View {
+    /// False where the words about it stand beside it.
+    var alone = true
+
+    var body: some View {
+        Text(Demo.mark).fontWeight(.bold).foregroundColor(Look.onAccent).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Look.accent))
+            .accessibilityLabel(alone ? "\(Demo.mark). \(Demo.said)" : Demo.mark)
+    }
+}
+
 private struct DemoMarked: ViewModifier {
     /// True where the way out stands beside it.
     let leaves: Bool
@@ -73,7 +84,7 @@ private struct DemoMarked: ViewModifier {
         if controller.isDemo {
             #if os(tvOS)
             // In the corner, where neither the tabs nor a page has anything, and nothing the focus comes to.
-            content.overlay(alignment: .topTrailing) { mark.font(.headline).padding(.top, 8).accessibilityLabel("\(Demo.mark). \(Demo.said)") }
+            content.overlay(alignment: .topTrailing) { DemoMark().font(.headline).padding(.top, 8) }
             #else
             // Above the page and not inset into it: the title bar of a sheet takes no notice of an inset, and lay under it with its buttons.
             VStack(spacing: 0) {
@@ -86,14 +97,10 @@ private struct DemoMarked: ViewModifier {
         }
     }
 
-    private var mark: some View {
-        Text(Demo.mark).fontWeight(.bold).foregroundColor(Look.onAccent).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Look.accent))
-    }
-
     #if os(iOS)
     private var bar: some View {
         HStack(spacing: 10) {
-            mark.accessibilityAddTraits(.isHeader)
+            DemoMark(alone: false).accessibilityAddTraits(.isHeader)
             Text(Demo.said).foregroundColor(Look.dim).lineLimit(2).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             if leaves {

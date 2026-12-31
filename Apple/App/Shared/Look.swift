@@ -59,15 +59,18 @@ extension View {
     /// for that one alone. An Apple TV takes a page that says nothing of its look as one in the system's, and that is dark as a rule.
     ///
     /// A page that a finger opened also says when it is in its place, for the second of two taps. On an Apple TV the focus says so.
-    func inTheChosenLook() -> some View { modifier(ChosenLook()) }
+    ///
+    /// `marked` is false for a page that has the demo's mark within it.
+    func inTheChosenLook(marked: Bool = true) -> some View { modifier(ChosenLook(marked: marked)) }
 }
 
 private struct ChosenLook: ViewModifier {
+    let marked: Bool
     @EnvironmentObject private var options: Options
     @EnvironmentObject private var controller: Controller
 
     func body(content: Content) -> some View {
-        let page = content.demoMarked().preferredColorScheme(options.light ? .light : .dark)
+        let page = Group { if marked { content.demoMarked() } else { content } }.preferredColorScheme(options.light ? .light : .dark)
         #if os(iOS)
         page.background(Coming(controller: controller).frame(width: 0, height: 0))
         #else
